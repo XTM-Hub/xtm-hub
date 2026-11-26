@@ -141,7 +141,8 @@ const deactivateRegistration = async ({
   actorId: UserId;
 }): Promise<boolean> => {
   const deactivated = await PlatformConfigurationDomain.deactivateConfiguration(
-    registration.service_instance_id
+    registration.service_instance_id,
+    { explicit: true }
   );
   if (!deactivated) {
     return false;
@@ -380,14 +381,13 @@ export const RegistrationApp = {
       id: organizationId as OrganizationId,
     });
 
-    await withTransaction(async () => {
+    const takeover = await withTransaction(async () => {
       if (platformConfiguration) {
-        await RegistrationDomain.refreshExistingPlatform({
+        return RegistrationDomain.refreshExistingPlatform({
           serviceInstanceId: platformConfiguration.service_instance_id,
           targetOrganizationId: organizationId as OrganizationId,
           configuration,
         });
-        return;
       }
       await RegistrationDomain.registerNewPlatform({
         serviceDefinitionId: serviceDefinition.id,
@@ -395,7 +395,17 @@ export const RegistrationApp = {
         configuration,
         platformIdentifier: identifier,
       });
+      return null;
     });
+    if (takeover) {
+      logApp.info('Platform taken over by another organization', {
+        serviceInstanceId: takeover.serviceInstanceId,
+        previousOrganizationId: takeover.previousOrganizationId,
+        organizationId: takeover.organizationId,
+        actorId: user.id,
+        previousUnregisteredAt: takeover.previousUnregisteredAt,
+      });
+    }
 
     // Fire and forget: it never throws and must not delay nor break the registration
     void NewsFeedApp.backfillBlogpostsForPlatform({

@@ -326,24 +326,44 @@ export const PlatformConfigurationDomain = {
     return row ? resolvePlatformFromJoinedRow(row) : undefined;
   },
 
-  // Only an active registration moves to inactive, so of two concurrent calls only the first gets true.
-  deactivateConfiguration: async (
+  loadConfigurationByServiceInstance: async (
     serviceInstanceId: ServiceInstanceId
+  ): Promise<PlatformConfiguration | undefined> =>
+    db<PlatformConfiguration>('PlatformConfiguration')
+      .select('*')
+      .where('service_instance_id', '=', serviceInstanceId)
+      .first(),
+
+  // Only an active registration moves to inactive, so of two concurrent calls only the first gets true. explicit marks
+  // the unregistration as asked for by the owner organization or a platform admin: only then may another organization
+  // connect the platform. Any other deactivation (connectivity check, platform reporting itself removed) leaves the
+  // marker null, and the registration stays with its owner organization.
+  deactivateConfiguration: async (
+    serviceInstanceId: ServiceInstanceId,
+    { explicit }: { explicit: boolean }
   ): Promise<boolean> => {
     const updated = await db<PlatformConfiguration>('PlatformConfiguration')
-      .update({ status: PlatformConfigurationStatus.Inactive })
+      .update({
+        status: PlatformConfigurationStatus.Inactive,
+        ...(explicit ? { unregistered_at: new Date() } : {}),
+      })
       .where('service_instance_id', '=', serviceInstanceId)
       .where('status', '=', PlatformConfigurationStatus.Active)
       .returning('service_instance_id');
     return updated.length > 0;
   },
 
+  // A registration that becomes active again is no longer unregistered.
   updateConfiguration: async (
     serviceInstanceId: ServiceInstanceId,
     mutator: PlatformConfigurationMutator
   ) => {
     await db<PlatformConfiguration>('PlatformConfiguration')
-      .update(mutator)
+      .update(
+        mutator.status === PlatformConfigurationStatus.Active
+          ? { ...mutator, unregistered_at: null }
+          : mutator
+      )
       .where('service_instance_id', '=', serviceInstanceId);
   },
 
