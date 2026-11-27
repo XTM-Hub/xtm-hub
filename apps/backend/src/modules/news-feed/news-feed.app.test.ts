@@ -2304,19 +2304,42 @@ describe('newsFeedApp', () => {
       }
     );
 
-    it('should create the item but provision no platform when the shipped gates are used', async () => {
+    it('should provision a non-LTS release only to the platforms at the shipped non-LTS gate when the shipped gates are used', async () => {
       // Given
       RequiredPlatformVersions.NewsFeedGithubReleaseSupport =
         originalGithubReleaseSupport;
       RequiredPlatformVersions.NewsFeedGithubReleaseLtsSupport =
         originalGithubReleaseLtsSupport;
-      await createPlatformWithVersion('99.0.0');
+      await createPlatformWithVersion('7.261203.0');
+      const platformAtGateId = await createPlatformWithVersion('7.261204.0');
       await createPlatformWithVersion('99.0.0-lts.1');
 
       // When
       await NewsFeedApp.createGithubReleaseNewsFeedItem({
         product: PlatformIdentifier.Opencti,
         version: NON_LTS_RELEASE_VERSION,
+      });
+
+      // Then
+      const [item] = await loadGithubReleaseItems();
+      expect(await loadProvisionedPlatformIds(item!.id)).toEqual([
+        platformAtGateId,
+      ]);
+    });
+
+    it('should create an LTS release but provision no platform when the shipped LTS gate is null', async () => {
+      // Given
+      RequiredPlatformVersions.NewsFeedGithubReleaseSupport =
+        originalGithubReleaseSupport;
+      RequiredPlatformVersions.NewsFeedGithubReleaseLtsSupport =
+        originalGithubReleaseLtsSupport;
+      await createPlatformWithVersion('7.261204.0');
+      await createPlatformWithVersion('99.0.0-lts.1');
+
+      // When
+      await NewsFeedApp.createGithubReleaseNewsFeedItem({
+        product: PlatformIdentifier.Opencti,
+        version: LTS_RELEASE_VERSION,
       });
 
       // Then
