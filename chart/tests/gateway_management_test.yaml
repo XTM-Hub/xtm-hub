@@ -191,6 +191,35 @@ tests:
           path: metadata.name
           value: ns-rel-kibana-policy
 
+  - it: should prefer the allowlist when both Kibana annotations are set
+    set:
+      gatewayApi.mode: kgateway
+      gatewayApi.migrateManagement: true
+      kibana.ingress.annotations:
+        nginx.ingress.kubernetes.io/allowlist-source-range: 203.0.113.0/24
+        nginx.ingress.kubernetes.io/whitelist-source-range: 192.0.2.0/24
+    template: templates/gateway-management.yaml
+    asserts:
+      - equal:
+          path: spec.acl.rules[0].cidrs
+          value:
+            - 203.0.113.0/24
+        documentSelector:
+          path: metadata.name
+          value: ns-rel-kibana-policy
+
+  - it: should reject an empty Kibana allowlist even when a whitelist is set
+    set:
+      gatewayApi.mode: kgateway
+      gatewayApi.migrateManagement: true
+      kibana.ingress.annotations:
+        nginx.ingress.kubernetes.io/allowlist-source-range: ""
+        nginx.ingress.kubernetes.io/whitelist-source-range: 192.0.2.0/24
+    template: templates/gateway-management.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: 'gatewayApi.migrateManagement=true requires an IP whitelist for kibana: set its whitelist source range'
+
   - it: gives every route its backend, and kibana its long timeouts
     set:
       gatewayApi.mode: kgateway
