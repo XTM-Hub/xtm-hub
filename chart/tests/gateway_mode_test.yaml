@@ -59,6 +59,20 @@ tests:
           path: metadata.name
           value: ns-rel-route
 
+  - it: keeps the www redirect and its certificate host on the Ingress in dual mode with nginx DNS
+    set:
+      gatewayApi.mode: dual
+      xtmhub.host: hub.example.io
+      xtmhub.wwwRedirect: true
+    template: templates/ingress.yaml
+    asserts:
+      - equal:
+          path: metadata.annotations["nginx.ingress.kubernetes.io/from-to-www-redirect"]
+          value: "true"
+      - contains:
+          path: spec.tls[0].hosts
+          content: www.hub.example.io
+
   - it: switches the DNS to kgateway in dual mode with dnsOwner kgateway
     set:
       gatewayApi.mode: dual
