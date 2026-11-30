@@ -1,6 +1,9 @@
 {{- /* Defaults to nginx when unset. An unsupported value fails: a typo must not silently drop the gateway resources. */ -}}
 {{- define "gatewayApi.mode" -}}
-{{- $mode := (.Values.gatewayApi).mode | default "nginx" -}}
+{{- $mode := "nginx" -}}
+{{- if ne (.Values.gatewayApi).mode nil -}}
+{{- $mode = (.Values.gatewayApi).mode -}}
+{{- end -}}
 {{- if not (has $mode (list "nginx" "dual" "kgateway")) -}}
 {{- fail (printf "gatewayApi.mode %q is not supported: use nginx, dual or kgateway" $mode) -}}
 {{- end -}}
@@ -19,7 +22,10 @@
 
 {{- /* Defaults to nginx when unset. An unsupported value fails: a typo must not silently move the DNS back to nginx. */ -}}
 {{- define "gatewayApi.dnsOwner" -}}
-{{- $dnsOwner := (.Values.gatewayApi).dnsOwner | default "nginx" -}}
+{{- $dnsOwner := "nginx" -}}
+{{- if ne (.Values.gatewayApi).dnsOwner nil -}}
+{{- $dnsOwner = (.Values.gatewayApi).dnsOwner -}}
+{{- end -}}
 {{- if not (has $dnsOwner (list "nginx" "kgateway")) -}}
 {{- fail (printf "gatewayApi.dnsOwner %q is not supported: use nginx or kgateway" $dnsOwner) -}}
 {{- end -}}
