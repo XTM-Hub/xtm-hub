@@ -9,7 +9,18 @@ is HTTPS and its annotations carry the mTLS settings.
 `gatewayApi.mode` and `gatewayApi.dnsOwner` default to `nginx` when unset. Any other value than the ones above
 fails the render, so a typo cannot silently put a release back on nginx.
 
-## Management whitelists and client addresses
+## Client addresses and management whitelists
+
+The Hub API needs the original client address when its DNS moves to kgateway, even when management
+migration is disabled. Its anonymous GraphQL and document download IP limits skip private `req.ip`
+values, while other IP limits group callers by this address. If the API resolves a node or proxy
+address instead of the client address, those limits can be bypassed or shared by unrelated callers.
+
+Configure the pool's forwarded headers and the API's `TRUST_PROXY` for the verified proxy path. Do not
+increase the trusted-hop count without validating every path by which requests can reach the API.
+Before switching the Hub DNS, test the gateway directly with the intended hostname and verify that
+the API resolves the public address of the test client, including when the request carries a forged
+`X-Forwarded-For: 10.0.0.1`. Do not switch the Hub DNS until these checks pass.
 
 With `gatewayApi.migrateManagement: true`, the pool must present the original client address to the
 kgateway IP whitelists, or derive it through a correctly configured trusted proxy. If all requests
