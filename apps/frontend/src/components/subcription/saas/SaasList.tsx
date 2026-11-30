@@ -399,6 +399,7 @@ export const SaasList = () => {
             }}
             toolbar={
               <DataTableToolbar
+                searchClassName="sm:w-90"
                 search={
                   <div {...saasListTourTarget(SAAS_LIST_TOUR_TARGET.Search)}>
                     <label
@@ -409,7 +410,7 @@ export const SaasList = () => {
                     <SearchField
                       id="saas-platforms-search"
                       fullWidth
-                      placeholder={t('CSMBoard.SearchPlatform')}
+                      placeholder={t('CSMBoard.SearchPlatformPlaceholder')}
                       clearLabel={t('CSMBoard.ClearSearch')}
                       onChange={onSearchChange}
                       onClear={onSearchClear}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  escapeLikePattern,
   formatName,
   percentToRatio,
   toFiniteNumber,
@@ -139,5 +140,18 @@ describe('formatName', () => {
 
   it('should trim leading and trailing whitespace', () => {
     expect(formatName('  john  ')).toBe('John');
+  });
+});
+
+describe('escapeLikePattern', () => {
+  it.each`
+    value            | expected
+    ${'plain text'}  | ${'plain text'}
+    ${'100%'}        | ${'100\\%'}
+    ${'snake_case'}  | ${'snake\\_case'}
+    ${'back\\slash'} | ${'back\\\\slash'}
+    ${''}            | ${''}
+  `('should return $expected for $value', ({ value, expected }) => {
+    expect(escapeLikePattern(value)).toBe(expected);
   });
 });

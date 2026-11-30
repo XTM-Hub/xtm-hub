@@ -31,7 +31,9 @@ import Subscription, {
 import { UserId } from '../../model/kanel/public/User';
 import { securityGuard } from '../../security/guard';
 import { ErrorCode } from '../../utils/error/error.code';
+import { escapeLikePattern } from '../../utils/format';
 import { OrganizationDomain } from '../organization-management/organization/organization.domain';
+import { selectOrganizationIdsWithCapabilityUserEmailLike } from '../organization-management/user/user-domain/user.domain';
 import { AuthHelper } from '../security-management/capability/auth.helper';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
 import { SubscriptionDomain } from '../subscription/subscription.domain';
@@ -121,8 +123,6 @@ const ADMIN_REGISTERED_PLATFORM_SEARCH_COLUMNS = [
 
 // The term is matched as %term% over every search column: a longer one cannot match more, it only costs more.
 export const ADMIN_REGISTERED_PLATFORMS_SEARCH_TERM_MAX_LENGTH = 100;
-
-const escapeLikePattern = (value: string) => value.replace(/[\\%_]/g, '\\$&');
 
 // Both the user's and the admin's lists of registered platforms hide a disabled service instance.
 const excludeDisabledServiceInstances = (query: Knex.QueryBuilder) =>
@@ -684,6 +684,49 @@ const getRegisteredPlatformsBaseQuery = () =>
       'ServiceInstance.service_definition_id'
     )
     .modify(excludeDisabledServiceInstances);
+
+/**
+ * The platform ids of the registrations SaasPlatform.registered_platform reads whose owner organization has a name, or
+ * an administrator with an email, that the ILIKE pattern matches. Every organization: only a READ_SAAS_METRICS holder
+ * lists the SaaS platforms, and its loader skips the organization filter. Any such registration of a platform id
+ * matches, while the display keeps its most recently seen one.
+ */
+export const selectSaasPlatformIdsByOwnerOrganizationLike = (
+  pattern: string
+): Knex.QueryBuilder =>
+  getRegisteredPlatformsBaseQuery()
+    .join(
+      getPlatformOwnerSubscriptionsQuery()
+        .select('service_instance_id', 'organization_id')
+        .as('OwnerSubscription'),
+      'OwnerSubscription.service_instance_id',
+      '=',
+      'ServiceInstance.id'
+    )
+    .join(
+      'Organization',
+      'Organization.id',
+      '=',
+      'OwnerSubscription.organization_id'
+    )
+    .where(
+      'PlatformConfiguration.status',
+      '=',
+      PlatformConfigurationStatus.Active
+    )
+    .modify(whereSaasCommercialModel)
+    .where((owner) =>
+      owner
+        .whereILike('Organization.name', pattern)
+        .orWhereIn(
+          'Organization.id',
+          selectOrganizationIdsWithCapabilityUserEmailLike(
+            OrganizationCapability.AdministrateOrganization,
+            pattern
+          )
+        )
+    )
+    .select('PlatformConfiguration.platform_id');
 
 const getRegisteredPlatformsDataQuery = ({
   skipOrganizationFilter = false,

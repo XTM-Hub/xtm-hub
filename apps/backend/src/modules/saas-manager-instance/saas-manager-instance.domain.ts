@@ -1,4 +1,4 @@
-import { applySearch, db, dbConnections, dbRaw } from '../../../knexfile';
+import { db, dbConnections, dbRaw } from '../../../knexfile';
 import {
   OrderingMode,
   SaasPlatformOrdering,
@@ -9,9 +9,14 @@ import type {
   SaasManagerInstanceId,
   SaasManagerInstanceInitializer,
 } from '../../model/kanel/public/SaasManagerInstance';
+import { escapeLikePattern } from '../../utils/format';
+import { selectSaasPlatformIdsByOwnerOrganizationLike } from '../registration/registration.domain';
 import { IN_SERVICE_STATUS_FAMILY } from './saas-manager-instance.schema';
 
 const TABLE = 'SaasManagerInstance';
+
+// The columns of the row a search matches, besides the organization of the Hub that owns the platform.
+const SEARCH_COLUMNS = ['customer_name', 'customer_techname'];
 
 // A row to write: its JSON serialized, its end date as a day (YYYY-MM-DD).
 export type SaasManagerInstanceRow = Omit<
@@ -105,7 +110,19 @@ export const SaasManagerInstanceDomain = {
     if (product) {
       query.where({ product });
     }
-    await applySearch(TABLE, query, searchTerm);
+    if (searchTerm) {
+      // The term is literal: its % and _ match themselves.
+      const pattern = `%${escapeLikePattern(searchTerm)}%`;
+      query.where((search) => {
+        SEARCH_COLUMNS.forEach((column) =>
+          search.orWhereILike(`${TABLE}.${column}`, pattern)
+        );
+        search.orWhereIn(
+          `${TABLE}.id`,
+          selectSaasPlatformIdsByOwnerOrganizationLike(pattern)
+        );
+      });
+    }
 
     const totalCountQuery = query
       .clone()

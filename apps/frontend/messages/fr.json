@@ -54,10 +54,11 @@
     "AskCustomer": "Demandez à votre client de connecter son produit",
     "ViewMetrics": "Voir les métriques",
     "SearchPlatform": "Rechercher une plateforme",
+    "SearchPlatformPlaceholder": "Client, organisation ou email d'admin",
     "ClearSearch": "Effacer la recherche",
     "Tour": {
       "Table": "Ce tableau liste toutes les plateformes SaaS du SaaS Manager, avec les données qu'il remonte.",
-      "Search": "Recherchez une plateforme par nom de client.",
+      "Search": "Recherchez une plateforme par nom de client, organisation ou email d'un admin de l'organisation.",
       "ProductFilter": "N'affichez que les plateformes d'un produit.",
       "HubColumns": "Ces colonnes se remplissent dès que le client connecte son produit à XTM Hub. Cliquez sur « {viewMetrics} » pour accéder à plus de métriques sur la plateforme.",
       "HoverDetails": "Survolez une cellule de ces colonnes pour plus de détails : e-mails des administrateurs, version du produit et date exacte de fin de contrat.",

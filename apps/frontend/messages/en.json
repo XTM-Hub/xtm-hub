@@ -54,10 +54,11 @@
     "AskCustomer": "Ask your customer to connect their product",
     "ViewMetrics": "View metrics",
     "SearchPlatform": "Search platform",
+    "SearchPlatformPlaceholder": "Customer, organization or admin email",
     "ClearSearch": "Clear search",
     "Tour": {
       "Table": "This board lists every SaaS platform from the SaaS Manager, with the data it reports.",
-      "Search": "Search for a platform by customer name.",
+      "Search": "Search for a platform by customer name, organization or organization admin email.",
       "ProductFilter": "Show only the platforms of one product.",
       "HubColumns": "These columns fill in once the customer connects their product to XTM Hub. Click \"{viewMetrics}\" for more metrics on the platform.",
       "HoverDetails": "Hover over a cell in these columns for details: administrator emails, product version and exact contract end date.",

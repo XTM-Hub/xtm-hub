@@ -48,3 +48,7 @@ export const formatName = (name: string | undefined | null): string => {
       (_, separator, letter) => separator + letter.toUpperCase()
     );
 };
+
+/** The value as a literal inside a LIKE / ILIKE pattern: its backslashes, % and _ escaped with the default escape. */
+export const escapeLikePattern = (value: string): string =>
+  value.replace(/[\\%_]/g, '\\$&');
