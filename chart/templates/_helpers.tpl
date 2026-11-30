@@ -21,7 +21,7 @@ Returns "true" or "".
 */ -}}
 {{- define "gatewayApi.dnsOnGateway" -}}
 {{- $mode := include "gatewayApi.mode" . -}}
-{{- if or (eq $mode "kgateway") (and (eq $mode "dual") (eq ((.Values.gatewayApi).dnsOwner | default "nginx") "kgateway")) -}}true{{- end -}}
+{{- if or (eq $mode "kgateway") (and (eq $mode "dual") (eq ((.Values.gatewayApi).dnsOwner | default "nginx" | toString) "kgateway")) -}}true{{- end -}}
 {{- end }}
 
 {{- /*
