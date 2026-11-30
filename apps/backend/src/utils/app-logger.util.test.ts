@@ -62,6 +62,40 @@ describe('logApp', () => {
     );
   });
 
+  it('takes the client from the meta when the request context holds none, and prefers the context otherwise', () => {
+    logApp.info('flow without client', {
+      ip: '198.51.100.20',
+      user_agent: 'Mozilla/5.0 (meta)',
+    });
+    requestContext.set({
+      ip: '203.0.113.10',
+      userAgent: 'Mozilla/5.0 (context)',
+    } as RequestContext);
+    logApp.info('flow with client', {
+      ip: '198.51.100.20',
+      user_agent: 'Mozilla/5.0 (meta)',
+    });
+
+    expect(appLogger.log).toHaveBeenNthCalledWith(
+      1,
+      'info',
+      'flow without client',
+      expect.objectContaining({
+        ip: '198.51.100.20',
+        user_agent: 'Mozilla/5.0 (meta)',
+      })
+    );
+    expect(appLogger.log).toHaveBeenNthCalledWith(
+      2,
+      'info',
+      'flow with client',
+      expect.objectContaining({
+        ip: '203.0.113.10',
+        user_agent: 'Mozilla/5.0 (context)',
+      })
+    );
+  });
+
   it('prefers the organization id from an explicitly passed user over the request context', () => {
     requestContext.set({
       organizationId: 'org-from-context',

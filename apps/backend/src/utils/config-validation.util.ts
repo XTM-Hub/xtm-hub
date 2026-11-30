@@ -193,18 +193,34 @@ export const validateDevUserPartial = (
 };
 
 /**
- * Parses the Express `trust proxy` hop count. Only a non-negative integer is
- * accepted: Express reads `true` as "trust everything" and a raw string such
- * as "1" (node-config returns env vars as strings) as a list of trusted
- * addresses. 0 becomes `false` so express-rate-limit still flags an
- * unexpected X-Forwarded-For header.
+ * The `internal` trust mode: the proxies are trusted by address, the Express presets for the loopback, link-local and
+ * private ranges (10/8, 172.16/12, 192.168/16, fc00::/7). `req.ip` is then the first address of X-Forwarded-For, read
+ * from the right, that is not one of them: the client, however many internal hops (ingress, frontend server, sidecar)
+ * sit in front of the API, and whatever a caller wrote to the left of it. A peer outside these ranges is not a proxy:
+ * its X-Forwarded-For is ignored.
+ */
+export const TRUST_PROXY_INTERNAL = 'internal';
+export const INTERNAL_PROXY_ADDRESSES = [
+  'loopback',
+  'linklocal',
+  'uniquelocal',
+] as const;
+
+/**
+ * Parses the Express `trust proxy` setting: the keyword `internal`, or a non-negative integer hop count. Anything
+ * else is refused: Express reads `true` as "trust everything" and a raw string such as "1" (node-config returns env
+ * vars as strings) as a list of trusted addresses. 0 becomes `false` so express-rate-limit still flags an unexpected
+ * X-Forwarded-For header.
  *
  * An invalid value logs an error and falls back to `false` (trust no proxy)
  * instead of failing the boot. Behind the ingress, `false` makes `req.ip` the
  * front pod IP, so every user then shares one rate-limit key: the error log is
  * the signal to fix TRUST_PROXY.
  */
-export const parseTrustProxy = (value: unknown): number | false => {
+export const parseTrustProxy = (value: unknown): number | false | string[] => {
+  if (value === TRUST_PROXY_INTERNAL) {
+    return [...INTERNAL_PROXY_ADDRESSES];
+  }
   const hops =
     typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
   if (typeof hops !== 'number' || !Number.isSafeInteger(hops) || hops < 0) {
@@ -224,7 +240,8 @@ export const parseTrustProxy = (value: unknown): number | false => {
 export const resolveTrustProxy = (
   configured: unknown,
   localDev: boolean
-): number | false => (localDev ? false : parseTrustProxy(configured));
+): number | false | string[] =>
+  localDev ? false : parseTrustProxy(configured);
 
 // Elasticsearch index name rules: lowercase, no leading '-', '_', '+' or '.',
 // none of \ / * ? " < > | , # : or spaces. '_' is also refused, as it separates
