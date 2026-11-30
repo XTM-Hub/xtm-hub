@@ -6,8 +6,8 @@
 follow with `gatewayApi.migrateManagement: true`. The elasticsearch Ingress stays on nginx: its backend
 is HTTPS and its annotations carry the mTLS settings.
 
-`gatewayApi.mode` and `gatewayApi.dnsOwner` default to `nginx` when unset. Any other value than the ones above
-fails the render, so a typo cannot silently put a release back on nginx.
+Anything but `dual` or `kgateway` for `gatewayApi.mode`, and anything but `kgateway` for
+`gatewayApi.dnsOwner`, is `nginx`, a typo included: check the rendered resources after changing them.
 
 ## Client addresses and management whitelists
 
