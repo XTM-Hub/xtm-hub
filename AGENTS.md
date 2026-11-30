@@ -38,7 +38,8 @@ yarn workspace @xtm-hub/frontend test:ci   # lint + tests
 ```
 
 Backend tests need PostgreSQL and Silo (S3) running, target `test_database` via `VITEST_MODE=true` and run with
-`fileParallelism: false`. E2E tests need the frontend and backend already running. Add no tooling that does not
+`fileParallelism: false`. Helm chart changes have their own checks (`helm lint`, `helm unittest`): see the Deployment
+section of [`ci.md`](.claude/rules/ci.md). E2E tests need the frontend and backend already running. Add no tooling that does not
 already exist. The `typescript-eslint` version warning is non-blocking.
 
 ## Critical rules
