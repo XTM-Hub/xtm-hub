@@ -1,14 +1,14 @@
 tls_issuer: le-staging
 ingressClass: nginx
 # -- Gateway API migration mode: "nginx" (Ingress only) | "dual" (Ingress and kgateway) |
-# "kgateway" (kgateway only, no Ingress). Any other value is "nginx".
+# "kgateway" (kgateway only, no Ingress). Any other value fails the render.
 # The DNS of the gateway path needs external-dns started with --gateway-listener-sets
 # (the HTTPS routes are parented by a ListenerSet).
 gatewayApi:
   mode: "nginx"
   # -- Which IP external-dns publishes in "dual" mode: "nginx" (default) or "kgateway" to switch
   # the DNS to kgateway. Ignored in the other modes (always nginx in "nginx" mode, always kgateway
-  # in "kgateway" mode).
+  # in "kgateway" mode). Any other value fails the render.
   dnsOwner: "nginx"
   # -- Also move the minio, pgadmin and kibana interfaces to the gateway. The elasticsearch Ingress
   # stays on nginx.

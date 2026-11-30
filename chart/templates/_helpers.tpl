@@ -1,7 +1,10 @@
-{{- /* Anything but dual or kgateway (unset, "nginx", a typo) is nginx. */ -}}
+{{- /* Defaults to nginx when unset. An unsupported value fails: a typo must not silently drop the gateway resources. */ -}}
 {{- define "gatewayApi.mode" -}}
 {{- $mode := (.Values.gatewayApi).mode | default "nginx" -}}
-{{- if has $mode (list "dual" "kgateway") -}}{{ $mode }}{{- else -}}nginx{{- end -}}
+{{- if not (has $mode (list "nginx" "dual" "kgateway")) -}}
+{{- fail (printf "gatewayApi.mode %q is not supported: use nginx, dual or kgateway" $mode) -}}
+{{- end -}}
+{{ $mode }}
 {{- end }}
 
 {{- /* The gateway objects (ListenerSet, HTTPRoutes, policies) are rendered. Returns "true" or "". */ -}}
@@ -14,14 +17,23 @@
 {{- if ne (include "gatewayApi.mode" .) "kgateway" -}}true{{- end -}}
 {{- end }}
 
+{{- /* Defaults to nginx when unset. An unsupported value fails: a typo must not silently move the DNS back to nginx. */ -}}
+{{- define "gatewayApi.dnsOwner" -}}
+{{- $dnsOwner := (.Values.gatewayApi).dnsOwner | default "nginx" -}}
+{{- if not (has $dnsOwner (list "nginx" "kgateway")) -}}
+{{- fail (printf "gatewayApi.dnsOwner %q is not supported: use nginx or kgateway" $dnsOwner) -}}
+{{- end -}}
+{{ $dnsOwner }}
+{{- end }}
+
 {{- /*
 external-dns publishes the gateway IP: always in kgateway mode, and in dual mode only once
-gatewayApi.dnsOwner is set to kgateway (manual switch). Anything else stays on nginx.
-Returns "true" or "".
+gatewayApi.dnsOwner is set to kgateway (manual switch). Returns "true" or "".
 */ -}}
 {{- define "gatewayApi.dnsOnGateway" -}}
 {{- $mode := include "gatewayApi.mode" . -}}
-{{- if or (eq $mode "kgateway") (and (eq $mode "dual") (eq ((.Values.gatewayApi).dnsOwner | default "nginx") "kgateway")) -}}true{{- end -}}
+{{- $dnsOwner := include "gatewayApi.dnsOwner" . -}}
+{{- if or (eq $mode "kgateway") (and (eq $mode "dual") (eq $dnsOwner "kgateway")) -}}true{{- end -}}
 {{- end }}
 
 {{- /*

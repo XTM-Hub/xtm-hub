@@ -75,14 +75,14 @@ tests:
           path: metadata.name
           value: ns-rel-route
 
-  - it: keeps the DNS on nginx in dual mode when dnsOwner is unknown
+  - it: rejects an unknown dnsOwner
     set:
       gatewayApi.mode: dual
       gatewayApi.dnsOwner: haproxy
     template: templates/ingress.yaml
     asserts:
-      - notExists:
-          path: metadata.annotations["external-dns.alpha.kubernetes.io/controller"]
+      - failedTemplate:
+          errorMessage: 'gatewayApi.dnsOwner "haproxy" is not supported: use nginx or kgateway'
 
   - it: renders only the gateway objects in kgateway mode, whatever dnsOwner is
     set:
@@ -111,16 +111,13 @@ tests:
           path: metadata.name
           value: ns-rel-redirect
 
-  - it: falls back to nginx when the mode is unknown
+  - it: rejects an unknown mode
     set:
-      gatewayApi.mode: cutover
+      gatewayApi.mode: kgatway
+    template: templates/ingress.yaml
     asserts:
-      - hasDocuments:
-          count: 0
-        template: templates/gateway.yaml
-      - hasDocuments:
-          count: 1
-        template: templates/ingress.yaml
+      - failedTemplate:
+          errorMessage: 'gatewayApi.mode "kgatway" is not supported: use nginx, dual or kgateway'
 
   - it: leaves the Certificate to the Ingress cert-manager shim while the Ingress exists
     set:
