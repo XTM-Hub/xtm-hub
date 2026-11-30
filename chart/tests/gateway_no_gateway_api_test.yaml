@@ -8,10 +8,12 @@ release:
 capabilities:
   apiVersions:
     - gateway.kgateway.dev/v1alpha1
+    - gateway.kgateway.dev/v1alpha1/TrafficPolicy
+    - gateway.kgateway.dev/v1alpha1/BackendConfigPolicy
 set:
   gatewayApi.mode: kgateway
 tests:
   - it: fails the render
     asserts:
       - failedTemplate:
-          errorMessage: 'gatewayApi.mode (dual/kgateway) requires the Gateway API CRDs (gateway.networking.k8s.io/v1) on the target cluster'
+          errorMessage: 'gatewayApi.mode (dual/kgateway) requires the Gateway API kinds ListenerSet and HTTPRoute (gateway.networking.k8s.io/v1) on the target cluster'

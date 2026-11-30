@@ -12,7 +12,11 @@ release:
 capabilities:
   apiVersions:
     - gateway.networking.k8s.io/v1
+    - gateway.networking.k8s.io/v1/ListenerSet
+    - gateway.networking.k8s.io/v1/HTTPRoute
     - gateway.kgateway.dev/v1alpha1
+    - gateway.kgateway.dev/v1alpha1/TrafficPolicy
+    - gateway.kgateway.dev/v1alpha1/BackendConfigPolicy
 set:
   xtmhub.host: hub.example.io
   elasticsearch.ingress.enabled: true
@@ -207,7 +211,7 @@ tests:
           value: ns-rel-pgadmin-route
       - equal:
           path: spec.rules[0].timeouts.request
-          value: 1800s
+          value: 0s
         documentSelector:
           path: metadata.name
           value: ns-rel-kibana-route

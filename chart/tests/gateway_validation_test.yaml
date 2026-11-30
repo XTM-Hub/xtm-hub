@@ -9,7 +9,11 @@ release:
 capabilities:
   apiVersions:
     - gateway.networking.k8s.io/v1
+    - gateway.networking.k8s.io/v1/ListenerSet
+    - gateway.networking.k8s.io/v1/HTTPRoute
     - gateway.kgateway.dev/v1alpha1
+    - gateway.kgateway.dev/v1alpha1/TrafficPolicy
+    - gateway.kgateway.dev/v1alpha1/BackendConfigPolicy
 set:
   gatewayApi.mode: kgateway
 tests:
@@ -19,7 +23,7 @@ tests:
       xtmhub.wwwRedirect: true
     asserts:
       - failedTemplate:
-          errorMessage: 'xtmhub.wwwRedirect relies on ingress-nginx and is not supported in kgateway mode yet: unset it'
+          errorMessage: 'xtmhub.wwwRedirect relies on ingress-nginx and is not supported while DNS is on kgateway: unset it'
 
   - it: keeps the www redirect on nginx in dual mode
     template: templates/gateway.yaml
