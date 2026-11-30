@@ -127,6 +127,7 @@ describe('manageProductVersionApp', () => {
     });
 
     afterEach(async () => {
+      vi.useRealTimers();
       vi.restoreAllMocks();
       await TestHelper.productVersion.delete({});
     });
@@ -340,7 +341,8 @@ describe('manageProductVersionApp', () => {
       'should accept a release date %s ahead of the clock and forward it as given',
       async (_description, aheadMs) => {
         // Given
-        vi.spyOn(Date, 'now').mockReturnValue(FROZEN_NOW);
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(FROZEN_NOW);
         const releasedAt = new Date(FROZEN_NOW + aheadMs);
 
         // When
@@ -361,7 +363,8 @@ describe('manageProductVersionApp', () => {
 
     it('should reject the release date and create nothing when it is 5 minutes and 1 ms ahead of the clock', async () => {
       // Given
-      vi.spyOn(Date, 'now').mockReturnValue(FROZEN_NOW);
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(FROZEN_NOW);
 
       // When
       const call = ManageProductVersionApp.handleNewProductVersion({
