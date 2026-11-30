@@ -25,6 +25,16 @@ tests:
       - failedTemplate:
           errorMessage: 'xtmhub.wwwRedirect relies on ingress-nginx and is not supported while DNS is on kgateway: unset it'
 
+  - it: should reject the www redirect when dual-mode DNS is on kgateway
+    template: templates/gateway.yaml
+    set:
+      gatewayApi.mode: dual
+      gatewayApi.dnsOwner: kgateway
+      xtmhub.wwwRedirect: true
+    asserts:
+      - failedTemplate:
+          errorMessage: 'xtmhub.wwwRedirect relies on ingress-nginx and is not supported while DNS is on kgateway: unset it'
+
   - it: keeps the www redirect on nginx in dual mode
     template: templates/gateway.yaml
     set:
