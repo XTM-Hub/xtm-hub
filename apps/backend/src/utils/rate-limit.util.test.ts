@@ -17,6 +17,8 @@ import { logApp } from './app-logger.util';
 import { parseTrustProxy } from './config-validation.util';
 import { ErrorCode } from './error/error.code';
 import {
+  API_TOKEN_RATE_LIMIT,
+  buildApiTokenRateLimiterOptions,
   buildDocumentDownloadIpRateLimiterOptions,
   buildDocumentDownloadUserRateLimiterOptions,
   buildGraphqlAnonymousRateLimiterOptions,
@@ -26,8 +28,13 @@ import {
   buildRateLimiterOptions,
   buildVerificationEmailIpRateLimiterOptions,
   buildVerificationEmailSubjectRateLimiterOptions,
+  createFailureThrottle,
+  createGraphqlValidationErrorThrottleMiddleware,
   createKeyRateLimiter,
+  graphqlClientKey,
+  isGraphqlValidationError,
   isPrivateIp,
+  recordGraphqlValidationErrors,
 } from './rate-limit.util';
 
 const CLIENT_A = '198.51.100.20';
@@ -721,6 +728,329 @@ describe('buildProductVersionRateLimiterOptions', () => {
     expect(await limited.json()).toEqual({
       code: 429,
       message: 'Too many requests, please try again later',
+    });
+  });
+});
+
+// endregion
+
+// region API token budget and validation error throttle
+
+const TOKEN_ID = 'token-1';
+const OTHER_TOKEN_ID = 'token-2';
+const withApiTokenId = <T>(id: string, callback: () => T): T =>
+  requestContext.run(
+    { apiToken: { id, userId: SESSION_USER_ID } } as unknown as RequestContext,
+    callback
+  );
+
+describe('buildApiTokenRateLimiterOptions', () => {
+  it('should key the budget by the token, whoever owns it and wherever it comes from', async () => {
+    // Given
+    const keyGenerator = buildApiTokenRateLimiterOptions().keyGenerator!;
+
+    // When
+    const keys = await Promise.all(
+      [TOKEN_ID, OTHER_TOKEN_ID].map((id) =>
+        withApiTokenId(id, () =>
+          keyGenerator(buildMockRequest({ ip: PUBLIC_IP }), {} as Response)
+        )
+      )
+    );
+
+    // Then
+    expect(keys).toEqual([
+      `api-token:${TOKEN_ID}`,
+      `api-token:${OTHER_TOKEN_ID}`,
+    ]);
+  });
+
+  it('should leave a request without a token to the other limiters', async () => {
+    // When
+    const skipped = await buildApiTokenRateLimiterOptions().skip!(
+      buildMockRequest({ sessionUserId: SESSION_USER_ID }),
+      {} as Response
+    );
+
+    // Then
+    expect(skipped).toBe(true);
+  });
+
+  it('should refuse the token once its budget is spent, with the API token error body', async () => {
+    // Given
+    vi.spyOn(logApp, 'warn').mockImplementation(() => undefined);
+    const { server, url } = await startServer(
+      rateLimit({ ...buildApiTokenRateLimiterOptions(), limit: 1 }),
+      (_req, _res, next) =>
+        requestContext.run(
+          {
+            apiToken: { id: TOKEN_ID, userId: SESSION_USER_ID },
+          } as unknown as RequestContext,
+          next
+        )
+    );
+
+    try {
+      // When
+      const allowed = await fetch(url, {
+        headers: { 'x-forwarded-for': PUBLIC_IP },
+      });
+      const limited = await fetch(url, {
+        headers: { 'x-forwarded-for': CLIENT_B },
+      });
+
+      // Then
+      expect(allowed.status).toBe(204);
+      expect(limited.status).toBe(429);
+      expect(await limited.json()).toEqual({
+        errors: [
+          {
+            message: 'TOO_MANY_REQUESTS',
+            extensions: { code: 'TOO_MANY_REQUESTS' },
+          },
+        ],
+      });
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  it('should hold a budget of 300 requests a minute for a token', () => {
+    expect(buildApiTokenRateLimiterOptions()).toMatchObject({
+      limit: API_TOKEN_RATE_LIMIT,
+      windowMs: 60 * 1000,
+    });
+    expect(API_TOKEN_RATE_LIMIT).toBe(300);
+  });
+});
+
+describe('isGraphqlValidationError', () => {
+  it.each`
+    description                               | error                                                                                   | expected
+    ${'an unknown field'}                     | ${{ message: 'Cannot query field', extensions: { code: 'GRAPHQL_VALIDATION_FAILED' } }} | ${true}
+    ${'a document that does not parse'}       | ${{ message: 'Syntax Error', extensions: { code: 'GRAPHQL_PARSE_FAILED' } }}            | ${true}
+    ${'a variable of the wrong type'}         | ${{ message: 'Variable $id', extensions: { code: 'BAD_USER_INPUT' } }}                  | ${true}
+    ${'a malformed identifier in a resolver'} | ${{ message: 'INVALID_IDENTIFIER', extensions: { code: 'BAD_REQUEST' } }}               | ${true}
+    ${'a value the database refused'}         | ${{ message: 'INVALID_INPUT', extensions: { code: 'BAD_REQUEST' } }}                    | ${true}
+    ${'a rule of the business'}               | ${{ message: 'INVALID_EMAIL', extensions: { code: 'BAD_REQUEST' } }}                    | ${false}
+    ${'an access denial'}                     | ${{ message: 'FORBIDDEN_ACCESS', extensions: { code: 'FORBIDDEN_ACCESS' } }}            | ${false}
+    ${'an unknown error'}                     | ${{ message: 'UNKNOWN_ERROR', extensions: { code: 'UNKNOWN_ERROR' } }}                  | ${false}
+  `('should answer $expected for $description', ({ error, expected }) => {
+    expect(isGraphqlValidationError(error)).toBe(expected);
+  });
+});
+
+describe('graphqlClientKey', () => {
+  it('should prefer the token, then the user, then the public IP', () => {
+    // When
+    const keys = [
+      withApiTokenId(TOKEN_ID, () =>
+        graphqlClientKey(buildMockRequest({ sessionUserId: SESSION_USER_ID }))
+      ),
+      graphqlClientKey(buildMockRequest({ sessionUserId: SESSION_USER_ID })),
+      graphqlClientKey(buildMockRequest({ ip: PUBLIC_IP })),
+    ];
+
+    // Then
+    expect(keys).toEqual([
+      `api-token:${TOKEN_ID}`,
+      `user:${SESSION_USER_ID}`,
+      expect.stringContaining(`ip:${PUBLIC_IP}`),
+    ]);
+  });
+
+  it('should have no key for an anonymous caller on a private address, which tells visitors apart no better', () => {
+    expect(
+      graphqlClientKey(buildMockRequest({ ip: '10.0.3.12' }))
+    ).toBeUndefined();
+  });
+});
+
+describe('createFailureThrottle', () => {
+  it('should refuse a key once it holds the limit of failures, and only that key', async () => {
+    // Given
+    const throttle = createFailureThrottle({ windowMs: 60 * 1000, limit: 2 });
+
+    // When
+    const crossed = [
+      await throttle.recordFailure('a'),
+      await throttle.recordFailure('a'),
+      await throttle.recordFailure('a'),
+    ];
+
+    // Then
+    expect(crossed).toEqual([false, true, false]);
+    expect(await throttle.retryAfterSeconds('a')).toBeGreaterThan(0);
+    expect(await throttle.retryAfterSeconds('b')).toBe(0);
+  });
+
+  it('should not refuse a key that stays under the limit', async () => {
+    // Given
+    const throttle = createFailureThrottle({ windowMs: 60 * 1000, limit: 3 });
+
+    // When
+    await throttle.recordFailure('a');
+    await throttle.recordFailure('a');
+
+    // Then
+    expect(await throttle.retryAfterSeconds('a')).toBe(0);
+  });
+
+  it('should let the key call again once reset', async () => {
+    // Given
+    const throttle = createFailureThrottle({ windowMs: 60 * 1000, limit: 1 });
+    await throttle.recordFailure('a');
+
+    // When
+    await throttle.reset();
+
+    // Then
+    expect(await throttle.retryAfterSeconds('a')).toBe(0);
+  });
+});
+
+describe('the validation error throttle of GraphQL', () => {
+  const VALIDATION_ERROR = {
+    message: 'Cannot query field',
+    extensions: { code: 'GRAPHQL_VALIDATION_FAILED' },
+  };
+  const BUSINESS_ERROR = {
+    message: 'INVALID_EMAIL',
+    extensions: { code: 'BAD_REQUEST' },
+  };
+  let throttle = createFailureThrottle({ windowMs: 60 * 1000, limit: 2 });
+
+  beforeEach(() => {
+    vi.restoreAllMocks();
+    vi.spyOn(logApp, 'warn').mockImplementation(() => undefined);
+    throttle = createFailureThrottle({ windowMs: 60 * 1000, limit: 2 });
+  });
+
+  const send = async (url: string, forwardedFor: string) =>
+    fetch(url, { headers: { 'x-forwarded-for': forwardedFor } });
+
+  // The recorded client is the one of the request, like Apollo does once it has answered
+  const recordFor = async (ip: string, errors: GraphqlTestError[]) =>
+    recordGraphqlValidationErrors(buildMockRequest({ ip }), errors, throttle);
+  type GraphqlTestError = typeof VALIDATION_ERROR;
+
+  it('should refuse a client with a 429 and a Retry-After once it sent too many malformed operations', async () => {
+    // Given
+    const { server, url } = await startServer(
+      createGraphqlValidationErrorThrottleMiddleware(throttle)
+    );
+    try {
+      await recordFor(PUBLIC_IP, [VALIDATION_ERROR]);
+      await recordFor(PUBLIC_IP, [VALIDATION_ERROR]);
+
+      // When
+      const refused = await send(url, PUBLIC_IP);
+      const other = await send(url, CLIENT_B);
+
+      // Then
+      expect(refused.status).toBe(429);
+      expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0);
+      expect(await refused.json()).toEqual({
+        errors: [
+          {
+            message: 'TOO_MANY_REQUESTS',
+            extensions: { code: 'TOO_MANY_REQUESTS' },
+          },
+        ],
+      });
+      expect(other.status).toBe(204);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  it('should count a request once, whatever its number of errors', async () => {
+    // Given
+    const { server, url } = await startServer(
+      createGraphqlValidationErrorThrottleMiddleware(throttle)
+    );
+    try {
+      // When
+      await recordFor(PUBLIC_IP, [
+        VALIDATION_ERROR,
+        VALIDATION_ERROR,
+        VALIDATION_ERROR,
+      ]);
+
+      // Then
+      expect((await send(url, PUBLIC_IP)).status).toBe(204);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  it('should not count the errors of a rule of the business', async () => {
+    // Given
+    const { server, url } = await startServer(
+      createGraphqlValidationErrorThrottleMiddleware(throttle)
+    );
+    try {
+      // When
+      await recordFor(PUBLIC_IP, [BUSINESS_ERROR]);
+      await recordFor(PUBLIC_IP, [BUSINESS_ERROR]);
+      await recordFor(PUBLIC_IP, [BUSINESS_ERROR]);
+
+      // Then
+      expect((await send(url, PUBLIC_IP)).status).toBe(204);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  it('should never throttle an anonymous caller on a private address', async () => {
+    // Given
+    const { server, url } = await startServer(
+      createGraphqlValidationErrorThrottleMiddleware(throttle)
+    );
+    try {
+      // When
+      await recordFor('10.0.3.12', [VALIDATION_ERROR]);
+      await recordFor('10.0.3.12', [VALIDATION_ERROR]);
+      await recordFor('10.0.3.12', [VALIDATION_ERROR]);
+
+      // Then
+      expect((await send(url, '10.0.3.12')).status).toBe(204);
+    } finally {
+      await new Promise((resolve) => server.close(resolve));
+    }
+  });
+
+  it('should log once, without the address, when a client reaches the limit', async () => {
+    // Given
+    const warn = vi.spyOn(logApp, 'warn');
+
+    // When
+    await recordFor(PUBLIC_IP, [VALIDATION_ERROR]);
+    await recordFor(PUBLIC_IP, [VALIDATION_ERROR]);
+    await recordFor(PUBLIC_IP, [VALIDATION_ERROR]);
+
+    // Then
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(JSON.stringify(warn.mock.calls)).not.toContain(PUBLIC_IP);
+  });
+
+  it('should throttle a token and a user on their own, not by the address', async () => {
+    // Given
+    const record = (req: Request) =>
+      recordGraphqlValidationErrors(req, [VALIDATION_ERROR], throttle);
+    const userRequest = (ip: string) =>
+      buildMockRequest({ sessionUserId: SESSION_USER_ID, ip });
+
+    // When
+    await record(userRequest(PUBLIC_IP));
+    await record(userRequest(CLIENT_B));
+
+    // Then
+    expect(
+      await throttle.retryAfterSeconds(`user:${SESSION_USER_ID}`)
+    ).toBeGreaterThan(0);
+    await withApiTokenId(TOKEN_ID, async () => {
+      expect(await throttle.retryAfterSeconds(`api-token:${TOKEN_ID}`)).toBe(0);
     });
   });
 });

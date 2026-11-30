@@ -1,6 +1,4 @@
 import { ApolloServerPlugin } from '@apollo/server';
-import type { Request, Response } from 'express';
-import { rateLimit } from 'express-rate-limit';
 import {
   type DocumentNode,
   type FragmentDefinitionNode,
@@ -17,7 +15,6 @@ import { logApp } from '../../utils/app-logger.util';
 import { ForbiddenErrorCode } from '../../utils/error/error.code';
 import { mapToGraphQLError } from '../../utils/error/error.mapping';
 import { getApiTokenAuthentication } from './api-token.auth';
-import { API_TOKEN_ERRORS, sendApiTokenError } from './api-token.errors';
 
 /**
  * Mutations no token runs, whatever its scope: they act on the caller's own account, or issue a credential that would
@@ -43,31 +40,6 @@ export const API_TOKEN_DENIED_FIELDS: ReadonlySet<string> = new Set<
   'requestTransferPersonalSpace',
   'transferPersonalSpace',
 ]);
-
-const API_TOKEN_RATE_LIMIT_WINDOW_MS = 60 * 1000;
-const API_TOKEN_RATE_LIMIT = 300;
-
-/**
- * Per token, not per IP: one token cannot starve the others behind the same proxy. A request without a token is not
- * counted here.
- * Per process: the counters live in memory (no shared express-rate-limit store exists in the backend), so a restart
- * resets them and N replicas allow N x API_TOKEN_RATE_LIMIT calls per window.
- */
-export const apiTokenRateLimiter = rateLimit({
-  windowMs: API_TOKEN_RATE_LIMIT_WINDOW_MS,
-  limit: API_TOKEN_RATE_LIMIT,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-  skip: (req: Request) => !getApiTokenAuthentication(req),
-  keyGenerator: (req: Request) =>
-    `api-token:${getApiTokenAuthentication(req)?.token.id ?? ''}`,
-  handler: (req: Request, res: Response) => {
-    logApp.warn('[RATE-LIMIT] API token rate limited', {
-      api_token_id: getApiTokenAuthentication(req)?.token.id,
-    });
-    sendApiTokenError(res, API_TOKEN_ERRORS.TooManyRequests);
-  },
-});
 
 /**
  * The root fields an operation runs, fragments included: `mutation { ...F } fragment F on Mutation { logout }` runs

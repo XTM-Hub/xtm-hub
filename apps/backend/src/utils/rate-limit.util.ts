@@ -1,3 +1,4 @@
+import { ApolloServerErrorCode } from '@apollo/server/errors';
 import type { Request, RequestHandler, Response } from 'express';
 import rateLimit, {
   ipKeyGenerator,
@@ -7,6 +8,10 @@ import rateLimit, {
 import { createHash } from 'node:crypto';
 import { BlockList, isIP } from 'node:net';
 import { requestContext } from '../context/request.context';
+import {
+  API_TOKEN_ERRORS,
+  sendApiTokenError,
+} from '../modules/api-token/api-token.errors';
 import {
   MANIFEST_ERRORS,
   sendManifestError,
@@ -20,7 +25,7 @@ import {
   VERSIONS_MATRIX_ERRORS,
 } from '../server/endpoints/versions-matrix/versions-matrix-endpoint.errors';
 import { AppLogsCategory, logApp } from './app-logger.util';
-import { ErrorCode } from './error/error.code';
+import { BadRequestErrorCode, ErrorCode } from './error/error.code';
 
 /**
  * Every rate limiter of the API, with the helpers they are built from. Each in-memory store counts on its own API
@@ -278,6 +283,183 @@ export const createGraphqlRateLimiters = (): RequestHandler[] => [
   rateLimit(buildGraphqlUserRateLimiterOptions()),
   rateLimit(buildGraphqlAnonymousRateLimiterOptions()),
 ];
+
+const API_TOKEN_RATE_WINDOW_MS = 60 * 1000;
+export const API_TOKEN_RATE_LIMIT = 300;
+
+const apiTokenIdOf = () => requestContext.get()?.apiToken?.id;
+
+/**
+ * Per API token, on top of the budget of the user who owns it: one token cannot starve the others behind the same
+ * proxy, nor use up the whole budget of its owner. A request without a token is not counted here. The request context
+ * is set by `requestContextMiddleware`, which runs before it.
+ */
+export const buildApiTokenRateLimiterOptions = (): Partial<Options> => ({
+  windowMs: API_TOKEN_RATE_WINDOW_MS,
+  limit: API_TOKEN_RATE_LIMIT,
+  standardHeaders: 'draft-8',
+  legacyHeaders: false,
+  skip: () => !apiTokenIdOf(),
+  keyGenerator: () => `api-token:${apiTokenIdOf() ?? ''}`,
+  handler: (_req: Request, res: Response) => {
+    logApp.warn('[RATE-LIMIT] API token rate limited', {
+      api_token_id: apiTokenIdOf(),
+    });
+    sendApiTokenError(res, API_TOKEN_ERRORS.TooManyRequests);
+  },
+});
+
+export const apiTokenRateLimiter = rateLimit(buildApiTokenRateLimiterOptions());
+
+// region GraphQL validation errors
+
+const GRAPHQL_ERROR_WINDOW_MS = 60 * 1000;
+// A page of the Hub never sends a malformed operation: a client that does so more than this in a minute is guessing
+// at the schema, or is broken
+export const GRAPHQL_VALIDATION_ERROR_LIMIT = 20;
+
+/**
+ * The operations the schema or its inputs refuse, before a resolver runs: an unknown field, a malformed document, a
+ * value of the wrong type. A malformed identifier that reaches a resolver is the same mistake. A rule of the business
+ * (an invalid email, a missing capability) is not counted: a user who mistypes is not probing.
+ */
+const GRAPHQL_VALIDATION_ERROR_CODES: ReadonlySet<string> = new Set([
+  ApolloServerErrorCode.GRAPHQL_VALIDATION_FAILED,
+  ApolloServerErrorCode.GRAPHQL_PARSE_FAILED,
+  ApolloServerErrorCode.BAD_USER_INPUT,
+]);
+const GRAPHQL_VALIDATION_ERROR_MESSAGES: ReadonlySet<string> = new Set([
+  BadRequestErrorCode.InvalidIdentifier,
+  BadRequestErrorCode.InvalidInput,
+]);
+
+export interface GraphqlResponseError {
+  message: string;
+  extensions?: { code?: unknown };
+}
+
+export const isGraphqlValidationError = ({
+  message,
+  extensions,
+}: GraphqlResponseError) =>
+  (typeof extensions?.code === 'string' &&
+    GRAPHQL_VALIDATION_ERROR_CODES.has(extensions.code)) ||
+  GRAPHQL_VALIDATION_ERROR_MESSAGES.has(message);
+
+/**
+ * Who the validation errors are counted for: the API token first (a token has its own budget, whoever owns it), then
+ * the signed-in user, then the IP of an anonymous caller. Undefined for an anonymous caller on a private address,
+ * which does not tell visitors apart: the frontend server rendering a public page would throttle every visitor.
+ */
+export const graphqlClientKey = (req: Request): string | undefined => {
+  const apiTokenId = apiTokenIdOf();
+  if (apiTokenId) {
+    return `api-token:${apiTokenId}`;
+  }
+  const userId = signedInUserId(req);
+  if (userId) {
+    return `user:${userId}`;
+  }
+  return isPrivateIp(req.ip) ? undefined : `ip:${clientIpKey(req)}`;
+};
+
+export interface FailureThrottle {
+  /** Counts one failure for the key. Returns true when this one brings the key to the limit. */
+  recordFailure: (key: string) => Promise<boolean>;
+  /** Seconds until the key may call again, or 0 when it may. */
+  retryAfterSeconds: (key: string) => Promise<number>;
+  reset: () => Promise<void>;
+}
+
+/**
+ * Counts failures per key in a fixed window and refuses the key once it holds `limit` of them, until the window
+ * ends. Unlike an express-rate-limit budget, which counts every request, only the failures a caller records count: a
+ * client that sends valid operations is never refused. In memory, so each API replica counts for itself.
+ */
+export const createFailureThrottle = ({
+  windowMs,
+  limit,
+}: {
+  windowMs: number;
+  limit: number;
+}): FailureThrottle => {
+  const store = new MemoryStore();
+  store.init({ windowMs } as Options);
+  return {
+    recordFailure: async (key) =>
+      (await store.increment(key)).totalHits === limit,
+    retryAfterSeconds: async (key) => {
+      const hits = await store.get(key);
+      if (!hits || hits.totalHits < limit || !hits.resetTime) {
+        return 0;
+      }
+      return Math.max(
+        1,
+        Math.ceil((hits.resetTime.getTime() - Date.now()) / 1000)
+      );
+    },
+    reset: () => store.resetAll(),
+  };
+};
+
+export const graphqlValidationErrorThrottle = createFailureThrottle({
+  windowMs: GRAPHQL_ERROR_WINDOW_MS,
+  limit: GRAPHQL_VALIDATION_ERROR_LIMIT,
+});
+
+/**
+ * Refuses the requests of a client that already sent too many malformed operations this minute, before the body is
+ * read. The errors are counted by `recordGraphqlValidationErrors`, once Apollo has answered.
+ */
+export const createGraphqlValidationErrorThrottleMiddleware =
+  (
+    throttle: FailureThrottle = graphqlValidationErrorThrottle
+  ): RequestHandler =>
+  async (req, res, next) => {
+    try {
+      const key = graphqlClientKey(req);
+      const retryAfter = key ? await throttle.retryAfterSeconds(key) : 0;
+      if (retryAfter > 0) {
+        res.set('Retry-After', String(retryAfter));
+        sendGraphqlTooManyRequests(res);
+        return;
+      }
+      next();
+    } catch (error) {
+      next(error);
+    }
+  };
+
+export const graphqlValidationErrorThrottleMiddleware =
+  createGraphqlValidationErrorThrottleMiddleware();
+
+/**
+ * Counts one failure for the client of a request whose answer holds a validation error. A request counts once,
+ * whatever its number of errors.
+ */
+export const recordGraphqlValidationErrors = async (
+  req: Request,
+  errors: readonly GraphqlResponseError[],
+  throttle: FailureThrottle = graphqlValidationErrorThrottle
+) => {
+  const key = graphqlClientKey(req);
+  if (!key || !errors.some(isGraphqlValidationError)) {
+    return;
+  }
+  if (await throttle.recordFailure(key)) {
+    logApp.warn(
+      '[RATE-LIMIT] GraphQL client throttled after validation errors',
+      {
+        limit: GRAPHQL_VALIDATION_ERROR_LIMIT,
+        windowMs: GRAPHQL_ERROR_WINDOW_MS,
+        throttled_client: key.split(':')[0],
+        api_token_id: apiTokenIdOf(),
+      }
+    );
+  }
+};
+
+// endregion
 
 // The share counter is public and the mutation needs no session: one share per address and document per hour.
 const SHARE_COUNT_RATE_WINDOW_MS = 60 * 60 * 1000;

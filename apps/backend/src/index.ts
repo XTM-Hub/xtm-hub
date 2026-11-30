@@ -20,7 +20,6 @@ import {
   getApiTokenAuthentication,
   refuseApiTokenMiddleware,
 } from './modules/api-token/api-token.auth';
-import { apiTokenRateLimiter } from './modules/api-token/api-token.plugin';
 import { DeploymentRequestDataLoader } from './modules/deployment/deployment.dataloader';
 import { DocumentDataLoader } from './modules/document/document.dataloader';
 import { FeatureVotingDataLoader } from './modules/feature-voting/feature-voting.dataloader';
@@ -56,7 +55,11 @@ import { runESMigrations } from './thirdparty/elasticsearch/migrate';
 import { PgBossApp } from './thirdparty/pgboss/pgboss';
 import { logApp } from './utils/app-logger.util';
 import { getErrorStringProperty } from './utils/error/error-guard.util';
-import { createGraphqlRateLimiters } from './utils/rate-limit.util';
+import {
+  apiTokenRateLimiter,
+  createGraphqlRateLimiters,
+  graphqlValidationErrorThrottleMiddleware,
+} from './utils/rate-limit.util';
 import {
   startSessionCleanup,
   stopSessionCleanup,
@@ -361,6 +364,7 @@ app.use(
   PORTAL_GRAPHQL_PATH,
   sessionMiddleware,
   ...graphqlRateLimiters,
+  graphqlValidationErrorThrottleMiddleware,
   json(),
   apiTokenRateLimiter,
   middlewareExpress
