@@ -10,7 +10,13 @@ import { isInstance as isCustomApolloError } from 'apollo-errors';
 import type { GraphQLFormattedError, GraphQLSchema } from 'graphql';
 import { Server } from 'http';
 import { apiTokenPlugin } from '../modules/api-token/api-token.plugin';
-import { ErrorCode, UnknownErrorCode } from '../utils/error/error.code';
+import { isDatabaseDataException } from '../utils/error/error-guard.util';
+import {
+  BadRequestErrorCode,
+  ErrorCode,
+  UnknownErrorCode,
+} from '../utils/error/error.code';
+import { ErrorType } from '../utils/error/error.type';
 import { Context, errorLoggingPlugin } from './apollo-plugins/log';
 import { operationMetricsPlugin } from './apollo-plugins/metrics';
 import { QUERY_LIMIT_RULES } from './graphql-query-limits';
@@ -71,6 +77,15 @@ export const createApolloServer = ({
     includeStacktraceInErrorResponses: exposeSchemaDetails,
     formatError: (formattedError, error) => {
       const originalError = unwrapResolverError(error);
+      // A database refusal of a value the client sent (a malformed uuid) that no resolver mapped: still a client error
+      if (isDatabaseDataException(originalError)) {
+        return {
+          message: BadRequestErrorCode.InvalidInput,
+          locations: formattedError.locations,
+          path: formattedError.path,
+          extensions: { code: ErrorType.BadRequest },
+        };
+      }
       if (!isClientSafeError(formattedError, originalError)) {
         return {
           message: UnknownErrorCode.UnknownError,

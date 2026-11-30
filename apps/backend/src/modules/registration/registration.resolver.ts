@@ -17,6 +17,7 @@ import {
 } from '../../utils/error/error.code';
 import { mapToGraphQLError } from '../../utils/error/error.mapping';
 import { BadRequestError } from '../../utils/error/error.util';
+import { assertUuid } from '../../utils/uuid.util';
 import { DeploymentRequestDomain } from '../deployment/deployment.domain';
 import { ServiceGroupApp } from '../deployment/group/service-group.app';
 import { extractPlatformToken } from '../security-management/token/platform-token.util';
@@ -89,6 +90,7 @@ const resolvers: Resolvers = {
     },
     canUnregisterPlatform: async (_, { input }) => {
       try {
+        assertUuid(input.platformId);
         const response = await RegistrationApp.canUnregisterPlatform(input);
 
         return {
@@ -152,7 +154,7 @@ const resolvers: Resolvers = {
         const payload = {
           ...input,
           // type may not be an OrganizationId, but can be a IsPlatformRegisteredOrganization
-          organizationId,
+          organizationId: assertUuid(organizationId),
         };
         return await RegistrationApp.registerPlatform(payload);
       } catch (error) {

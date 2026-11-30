@@ -81,7 +81,7 @@ export const BadRequestError: ErrorBuilder = (
   information?: ErrorInformation,
   data?: Record<string, unknown>
 ): CustomApolloError => {
-  return errorUtil(
+  const error = errorUtil(
     ErrorType.BadRequest,
     message || 'Request is invalid',
     {
@@ -91,6 +91,8 @@ export const BadRequestError: ErrorBuilder = (
     },
     information
   );
+  error.extensions = { code: ErrorType.BadRequest };
+  return error;
 };
 
 export const UnknownError: ErrorBuilder = (

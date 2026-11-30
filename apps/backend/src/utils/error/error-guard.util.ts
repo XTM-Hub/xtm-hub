@@ -71,3 +71,16 @@ export const isUniqueConstraintViolation = (
 
   return getErrorMessage(error).includes(constraintName);
 };
+
+// SQLSTATE class 22 (data exception): the value the client sent does not fit the column, such as `22P02` for a
+// malformed uuid. It is a client mistake, not a failure of the server.
+const POSTGRES_DATA_EXCEPTION_CLASS = '22';
+
+export const isDatabaseDataException = (error: unknown): boolean => {
+  const code = getErrorStringProperty(error, 'code');
+  return (
+    code !== undefined &&
+    code.length === 5 &&
+    code.startsWith(POSTGRES_DATA_EXCEPTION_CLASS)
+  );
+};
