@@ -95,6 +95,11 @@ const SCHEMA_PROBES = [
 ];
 
 const INTROSPECTION_QUERY = '{ __schema { queryType { name } } }';
+const TYPE_PROBE_QUERY = '{ __type(name: "User") { name fields { name } } }';
+// A page of 100 documents, each asked for with 300 fields
+const COST_BOMB_QUERY = `{ documents(first: 100, orderBy: created_at, orderMode: desc, serviceInstanceId: "${VALID_UUID}") {
+  edges { node { ${'id '.repeat(300)} } }
+} }`;
 
 const DATABASE_ERROR_MESSAGE = 'invalid input syntax for type uuid: "x"';
 const CUSTOM_APOLLO_ERROR_MESSAGE = 'Invalid platform token provided';
@@ -206,6 +211,29 @@ describe('createApolloServer', () => {
       expect(result.errors?.[0].message).toContain('introspection');
     });
 
+    it('should refuse a __type probe, which would reveal one type at a time', async () => {
+      // Given / When
+      const result = await execute(server, TYPE_PROBE_QUERY);
+
+      // Then
+      expect(result.data).toBeUndefined();
+      expect(result.errors?.[0].message).toContain('introspection');
+      expect(JSON.stringify(result)).not.toContain('email');
+    });
+
+    it('should refuse an operation above the cost limit before running it', async () => {
+      // Given / When
+      const result = await execute(server, COST_BOMB_QUERY);
+
+      // Then
+      expect(result.data).toBeUndefined();
+      expect(result.errors?.[0].extensions?.code).toBe(
+        'GRAPHQL_VALIDATION_FAILED'
+      );
+      expect(result.errors?.[0].message).toMatch(
+        /^Query cost \d+ exceeds the limit of \d+$/
+      );
+    });
     it('should scrub a message echoing a large literal in linear time', async () => {
       // Given a literal made of repeated hint openers, which makes a backtracking regex quadratic
       const hugeLiteral = 'Did you mean '.repeat(25_000);
@@ -316,6 +344,14 @@ describe('createApolloServer', () => {
     });
 
     it('should return a stack trace when a request fails', async () => {
+      it('should answer a __type probe', async () => {
+        // Given / When
+        const result = await execute(server, TYPE_PROBE_QUERY);
+
+        // Then
+        expect(result.errors).toBeUndefined();
+        expect(result.data).toMatchObject({ __type: { name: 'User' } });
+      });
       // Given / When
       const result = await execute(server, 'mutation { autoRegisterPlatfrm }');
 

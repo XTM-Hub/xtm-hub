@@ -1,8 +1,18 @@
 // The CommonJS build, like the graphql-sse validate that withQueryLimitRules wraps
-import { buildSchema, parse, specifiedRules, validate } from 'graphql/index.js';
+import {
+  buildSchema,
+  Kind,
+  parse,
+  specifiedRules,
+  validate,
+} from 'graphql/index.js';
+import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
+  ASSUMED_PAGE_SIZE,
   createQueryLimitsRule,
+  MAX_QUERY_COST,
   QUERY_LIMIT_RULES,
   withQueryLimitRules,
 } from './graphql-query-limits';
@@ -70,6 +80,142 @@ describe('createQueryLimitsRule', () => {
     expect(errors).toEqual(
       expect.arrayContaining([expect.stringContaining('Cannot spread')])
     );
+  });
+});
+
+describe('the cost limit of createQueryLimitsRule', () => {
+  const costSchema = buildSchema(`
+    type Item {
+      id: ID!
+      name: String
+      children(first: Int, limit: Int): [Item!]!
+    }
+    type Query {
+      items(first: Int, last: Int): [Item!]!
+      item: Item
+    }
+  `);
+  const validateCost = (query: string, maxCost: number) =>
+    validate(costSchema, parse(query), [
+      ...specifiedRules,
+      createQueryLimitsRule({ maxDepth: 100, maxAliases: 100, maxCost }),
+    ]).map((error) => error.message);
+
+  it.each`
+    description                                  | query                                                                      | cost
+    ${'a field and its scalars'}                 | ${'{ item { id name } }'}                                                  | ${3}
+    ${'a list of the size of its first literal'} | ${'{ items(first: 10) { id name } }'}                                      | ${21}
+    ${'a list of the size of its last literal'}  | ${'{ items(last: 4) { id } }'}                                             | ${5}
+    ${'a list nested in a list'}                 | ${'{ items(first: 10) { children(limit: 10) { id } } }'}                   | ${1 + 10 * (1 + 10 * 1)}
+    ${'a fragment, once for each spread'}        | ${'{ item { ...F } other: item { ...F } } fragment F on Item { id name }'} | ${6}
+  `(
+    'should cost $description: $cost',
+    ({ query, cost }: { query: string; cost: number }) => {
+      // When
+      const exactLimit = validateCost(query, cost);
+      const belowLimit = validateCost(query, cost - 1);
+
+      // Then
+      expect(exactLimit).toEqual([]);
+      expect(belowLimit).toEqual([
+        `Query cost ${cost} exceeds the limit of ${cost - 1}`,
+      ]);
+    }
+  );
+
+  it('should assume the largest page when the page size is a variable', () => {
+    // Given
+    const query = 'query ($n: Int) { items(first: $n) { id } }';
+
+    // When
+    const errors = validateCost(query, 1);
+
+    // Then
+    expect(errors).toEqual([
+      `Query cost ${1 + ASSUMED_PAGE_SIZE} exceeds the limit of 1`,
+    ]);
+  });
+
+  it('should cap a literal page size at the largest page', () => {
+    // Given
+    const query = '{ items(first: 1000000) { id } }';
+
+    // When
+    const errors = validateCost(query, 1);
+
+    // Then
+    expect(errors).toEqual([
+      `Query cost ${1 + ASSUMED_PAGE_SIZE} exceeds the limit of 1`,
+    ]);
+  });
+
+  it('should not limit the cost when no limit is given', () => {
+    // Given
+    const query =
+      '{ items(first: 100) { children(first: 100) { children(first: 100) { id } } } }';
+
+    // When
+    const errors = validate(costSchema, parse(query), [
+      ...specifiedRules,
+      createQueryLimitsRule({ maxDepth: 100, maxAliases: 100 }),
+    ]);
+
+    // Then
+    expect(errors).toEqual([]);
+  });
+
+  it('should refuse a list of lists of the largest pages with the default limits', () => {
+    // Given
+    const query = `{ items(first: 100) { children(first: 100) { children(first: 100) { id } } } }`;
+
+    // When
+    const errors = validate(costSchema, parse(query), [
+      ...specifiedRules,
+      ...QUERY_LIMIT_RULES,
+    ]).map(({ message }) => message);
+
+    // Then
+    expect(errors).toEqual([
+      expect.stringContaining(`exceeds the limit of ${MAX_QUERY_COST}`),
+    ]);
+  });
+});
+
+// The limit is only worth having if the pages of the Hub stay under it: this reads the operations the frontend ships
+describe('the operations of the frontend', () => {
+  const frontend = resolve(import.meta.dirname, '../../../frontend');
+  const listGraphqlFiles = (directory: string): string[] =>
+    readdirSync(directory).flatMap((name) => {
+      const path = join(directory, name);
+      if (statSync(path).isDirectory()) {
+        return listGraphqlFiles(path);
+      }
+      return path.endsWith('.graphql') ? [path] : [];
+    });
+
+  it('should all stay under the depth, alias and cost limits', () => {
+    // Given
+    const schema = buildSchema(
+      readFileSync(join(frontend, 'schema.graphql'), 'utf8')
+    );
+    const sources = listGraphqlFiles(join(frontend, 'graphql')).map((path) =>
+      readFileSync(path, 'utf8')
+    );
+    // Every file may use the fragments of the others
+    const document = parse(sources.join('\n'));
+
+    // When
+    const errors = validate(schema, document, [...QUERY_LIMIT_RULES]).map(
+      ({ message }) => message
+    );
+
+    // Then
+    expect(
+      document.definitions.some(
+        ({ kind }) => kind === Kind.OPERATION_DEFINITION
+      )
+    ).toBe(true);
+    expect(errors).toEqual([]);
   });
 });
 
