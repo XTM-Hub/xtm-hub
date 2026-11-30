@@ -111,12 +111,8 @@ const OrganizationList = () => {
       },
       {
         accessorKey: 'members_count',
-        id: 'members_count',
         header: t('OrganizationForm.Total'),
         enableSorting: false,
-        cell: ({ row }) => {
-          return <>{row.original.members_count}</>;
-        },
       },
       ...(canManageOrganizations
         ? [
