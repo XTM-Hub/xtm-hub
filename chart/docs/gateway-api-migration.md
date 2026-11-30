@@ -6,6 +6,18 @@
 follow with `gatewayApi.migrateManagement: true`. The elasticsearch Ingress stays on nginx: its backend
 is HTTPS and its annotations carry the mTLS settings.
 
+## Management whitelists and client addresses
+
+With `gatewayApi.migrateManagement: true`, the pool must present the original client address to the
+kgateway IP whitelists, or derive it through a correctly configured trusted proxy. If all requests
+appear to come from a node or proxy address inside an allowed range, the whitelist cannot distinguish
+outside clients; the default whitelists include `10.0.0.0/8`.
+
+Before switching DNS, verify the client address used by the pool's IP checks. Test the gateway directly
+with the intended hostname from both an allowed address and an address outside the whitelist: the first
+must reach the interface and the second must be rejected. Do not migrate management traffic until this
+check passes for every enabled interface.
+
 ## Handing a Certificate over to the chart (`dual` to `kgateway`)
 
 The cert-manager shim of the Ingresses creates the Certificates while the Ingresses exist. Once they are
