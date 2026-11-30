@@ -1,28 +1,34 @@
 name: 'Project dates'
 description: >
-  Writes the task tracking dates on the XTM Hub project items of the issues a pull request or a release carries:
-  `start` sets Dev start date when it is empty and alerts when Planned ETA is empty; `merge`
-  sets Adjusted ETA (the latest merge wins); `release` sets Prod date and moves the tasks in Ready to Deploy to Done.
-  Needs a token able to write the organization project (the project GitHub App token), and a checkout of
-  `.github/actions/project-dates`. The project is read from `ORGANIZATION` and `PROJECT_NUMBER` of the calling
-  workflow, defaulting to the organization of the repository and project 1.
+  Keeps the XTM Hub project items of the issues a pull request or a release carries up to date, Status and dates.
+  `start` (a pull request that is not closed) moves the tasks to Development (draft) or Code review, sets Dev start
+  date when it is empty and alerts when Planned ETA is empty; `merge` moves them to Ready to Deploy and sets Adjusted ETA
+  (the latest merge wins); `ready` moves them to Ready to Merge when the pull request is approved, its checks passed and
+  it skips the feature environment; `release` sets Prod date and moves the tasks in Ready to Deploy to Done.
+  Needs a token able to write the organization project (the project GitHub App token) and read the pull request, and a
+  checkout of `.github/actions/project-dates`. The project is read from `ORGANIZATION` and `PROJECT_NUMBER` of the
+  calling workflow, defaulting to the organization of the repository and project 1.
 inputs:
   event:
-    description: 'start, merge or release.'
+    description: 'start, merge, ready or release.'
     required: true
   token:
     description: 'Token allowed to write the organization project.'
     required: true
   issues:
-    description: 'Comma separated issue numbers (start and merge).'
+    description: 'Comma separated issue numbers (start, merge and ready).'
     required: false
     default: ''
   pr-number:
-    description: 'Pull request number, sent with the alerts (start and merge).'
+    description: 'Pull request number: sent with the alerts, and read by ready (start, merge and ready).'
     required: false
     default: ''
   pr-url:
     description: 'Pull request URL, sent with the alerts (start and merge).'
+    required: false
+    default: ''
+  pr-draft:
+    description: 'true when the pull request is a draft: the status is then Development instead of Code review (start).'
     required: false
     default: ''
   pr-author:
@@ -67,10 +73,11 @@ runs:
         PR_NUMBER: ${{ inputs.pr-number }}
         PR_URL: ${{ inputs.pr-url }}
         PR_AUTHOR: ${{ inputs.pr-author }}
+        PR_DRAFT: ${{ inputs.pr-draft }}
         TAG: ${{ inputs.tag }}
         PREVIOUS_TAG: ${{ inputs.previous-tag }}
         EVENT_DATE: ${{ inputs.event-date }}
       run: |
         node "${GITHUB_ACTION_PATH}/project-dates.mjs" --event "$EVENT" --issues "$ISSUES" \
-          --pr-number "$PR_NUMBER" --pr-url "$PR_URL" --pr-author "$PR_AUTHOR" \
+          --pr-number "$PR_NUMBER" --pr-url "$PR_URL" --pr-author "$PR_AUTHOR" --pr-draft "$PR_DRAFT" \
           --tag "$TAG" --previous-tag "$PREVIOUS_TAG" --event-date "$EVENT_DATE"

@@ -4,12 +4,14 @@ import {
   ALERTS,
   ALERT_TYPES,
   FIELDS,
-  FROZEN_STATUSES,
+  STATUS,
   buildAlert,
   dayOf,
   extractIssueNumbers,
   planUpdate,
+  readyToMerge,
   requiredFields,
+  targetStatus,
 } from './project-dates-lib.mjs';
 
 const day = '2026-11-26';
@@ -34,39 +36,73 @@ test('extractIssueNumbers resumes at a heading of the same or a higher level', (
 });
 
 test('start writes the Dev start date and warns when the Planned ETA is empty', () => {
-  const plan = planUpdate('start', { status: 'Development', dates: {} }, day);
+  const plan = planUpdate('start', { status: 'Backlog', dates: {} }, day, { draft: true });
   assert.deepEqual(plan.set, [{ field: FIELDS.start, date: day }]);
   assert.deepEqual(plan.warnings, [ALERTS.plannedEtaMissing]);
+  assert.equal(plan.status, STATUS.development);
 });
 
 test('start does not warn when the Planned ETA is set', () => {
-  const plan = planUpdate('start', { status: 'Development', dates: { [FIELDS.planned]: '2026-12-01' } }, day);
+  const plan = planUpdate('start', { status: 'Backlog', dates: { [FIELDS.planned]: '2026-12-01' } }, day);
   assert.deepEqual(plan.set, [{ field: FIELDS.start, date: day }]);
   assert.deepEqual(plan.warnings, []);
 });
 
-test('start never overwrites a Dev start date, and warns only once', () => {
-  const plan = planUpdate('start', { status: 'Code review', dates: { [FIELDS.start]: '2026-11-20' } }, day);
-  assert.deepEqual(plan.set, []);
-  assert.deepEqual(plan.warnings, []);
-  assert.match(plan.skipped, /already 2026-11-20/);
+test('start moves a draft to Development and a pull request in review to Code review', () => {
+  assert.equal(targetStatus('start', { draft: true }), STATUS.development);
+  assert.equal(targetStatus('start', { draft: false }), STATUS.codeReview);
+  assert.equal(planUpdate('start', { status: 'Development', dates: {} }, day, { draft: false }).status, STATUS.codeReview);
+  assert.equal(planUpdate('start', { status: 'Code review', dates: {} }, day, { draft: true }).status, STATUS.development);
 });
 
-test('merge overwrites the Adjusted ETA so the latest merge wins', () => {
+test('start never overwrites a Dev start date, and warns only once, but still moves the status', () => {
+  const plan = planUpdate('start', { status: 'Backlog', dates: { [FIELDS.start]: '2026-11-20' } }, day);
+  assert.deepEqual(plan.set, []);
+  assert.deepEqual(plan.warnings, []);
+  assert.equal(plan.status, STATUS.codeReview);
+});
+
+test('start has nothing to do when the date is set and the status already right', () => {
+  const plan = planUpdate('start', { status: 'Code review', dates: { [FIELDS.start]: '2026-11-20' } }, day);
+  assert.deepEqual(plan.set, []);
+  assert.equal(plan.status, null);
+  assert.equal(plan.skipped, 'nothing to change');
+});
+
+test('start moves a task Ready to Merge back to Code review, as the Status step always did', () => {
+  const plan = planUpdate('start', { status: 'Ready to Merge', dates: { [FIELDS.start]: '2026-11-20' } }, day);
+  assert.equal(plan.status, STATUS.codeReview);
+});
+
+test('merge overwrites the Adjusted ETA so the latest merge wins, and moves to Ready to Deploy', () => {
   const plan = planUpdate('merge', { status: 'Code review', dates: { [FIELDS.adjusted]: '2026-11-01' } }, day);
   assert.deepEqual(plan.set, [{ field: FIELDS.adjusted, date: day }]);
+  assert.equal(plan.status, STATUS.readyToDeploy);
+});
+
+test('merge rewrites the Adjusted ETA of a task already in Ready to Deploy, without a status change', () => {
+  const plan = planUpdate('merge', { status: 'Ready to Deploy', dates: {} }, day);
+  assert.deepEqual(plan.set, [{ field: FIELDS.adjusted, date: day }]);
+  assert.equal(plan.status, null);
+});
+
+test('ready moves a task to Ready to Merge, once', () => {
+  assert.equal(planUpdate('ready', { status: 'Code review', dates: {} }, day).status, STATUS.readyToMerge);
+  const again = planUpdate('ready', { status: 'Ready to Merge', dates: {} }, day);
+  assert.equal(again.status, null);
+  assert.match(again.skipped, /Ready to Merge/);
 });
 
 test('release sets the Prod date and Done for a task in Ready to Deploy', () => {
   const plan = planUpdate('release', { status: 'Ready to Deploy', dates: {} }, day);
   assert.deepEqual(plan.set, [{ field: FIELDS.prod, date: day }]);
-  assert.equal(plan.status, 'Done');
+  assert.equal(plan.status, STATUS.done);
 });
 
 test('release keeps an existing Prod date but still moves the task to Done', () => {
   const plan = planUpdate('release', { status: 'Ready to Deploy', dates: { [FIELDS.prod]: '2026-11-10' } }, day);
   assert.deepEqual(plan.set, []);
-  assert.equal(plan.status, 'Done');
+  assert.equal(plan.status, STATUS.done);
 });
 
 test('release ignores a task that is not in Ready to Deploy', () => {
@@ -78,7 +114,7 @@ test('release ignores a task that is not in Ready to Deploy', () => {
 
 test('done, cancelled and archived tasks are never modified', () => {
   for (const status of ['Done', 'Cancelled', 'Archived']) {
-    for (const event of ['start', 'merge', 'release']) {
+    for (const event of ['start', 'merge', 'release', 'ready']) {
       const plan = planUpdate(event, { status, dates: {} }, day);
       assert.deepEqual(plan.set, [], `${event} on ${status}`);
       assert.equal(plan.status, null);
@@ -91,14 +127,43 @@ test('an unknown event is rejected', () => {
 });
 
 test('every event needs its own project fields, and an unknown event is rejected', () => {
-  assert.deepEqual(requiredFields('start'), [FIELDS.start, FIELDS.planned]);
-  assert.deepEqual(requiredFields('merge'), [FIELDS.adjusted]);
+  assert.deepEqual(requiredFields('start'), [FIELDS.start, FIELDS.planned, FIELDS.status]);
+  assert.deepEqual(requiredFields('merge'), [FIELDS.adjusted, FIELDS.status]);
   assert.deepEqual(requiredFields('release'), [FIELDS.prod, FIELDS.status]);
+  assert.deepEqual(requiredFields('ready'), [FIELDS.status]);
   assert.throws(() => requiredFields('other'), /Unknown event/);
+  assert.throws(() => targetStatus('other'), /Unknown event/);
 });
 
-test('frozen statuses are lowercase, as planUpdate compares them', () => {
-  assert.deepEqual(FROZEN_STATUSES, ['done', 'cancelled', 'archived']);
+const approved = [{ state: 'APPROVED' }];
+const passed = [{ name: 'Check quality backend', status: 'completed', conclusion: 'success' }, { name: 'deploy-feature-env', status: 'completed', conclusion: 'skipped' }];
+const skipLabel = [{ name: 'skip-feature-env' }];
+
+test('readyToMerge needs the approval, the passed checks and the skip-feature-env label', () => {
+  assert.equal(readyToMerge({ reviews: approved, checkRuns: passed, labels: skipLabel }).ready, true);
+  assert.match(readyToMerge({ reviews: [], checkRuns: passed, labels: skipLabel }).reason, /waiting for the approval/);
+  assert.match(readyToMerge({ reviews: [{ state: 'COMMENTED' }], checkRuns: passed, labels: skipLabel }).reason, /approval/);
+  assert.match(readyToMerge({ reviews: approved, checkRuns: [], labels: skipLabel }).reason, /waiting for the checks/);
+  assert.match(readyToMerge({ reviews: [], checkRuns: [], labels: skipLabel }).reason, /both/);
+  const noLabel = readyToMerge({ reviews: approved, checkRuns: passed, labels: [{ name: 'bug' }] });
+  assert.equal(noLabel.ready, false);
+  assert.match(noLabel.reason, /feature environment/);
+});
+
+test('readyToMerge waits for running or failed checks, and ignores this workflow and the platform e2e tests', () => {
+  const running = [...passed, { name: 'Check quality e2e', status: 'in_progress', conclusion: null }];
+  assert.equal(readyToMerge({ reviews: approved, checkRuns: running, labels: skipLabel }).ready, false);
+  const failed = [...passed, { name: 'Check quality e2e', status: 'completed', conclusion: 'failure' }];
+  assert.equal(readyToMerge({ reviews: approved, checkRuns: failed, labels: skipLabel }).ready, false);
+  const ignored = [
+    ...passed,
+    { name: 'manage-pr-and-issues', status: 'in_progress', conclusion: null },
+    { name: 'PR and Issue Status Management / manage-pr-and-issues', status: 'in_progress', conclusion: null },
+    { name: 'run-e2e-platform-tests (opencti)', status: 'completed', conclusion: 'failure' },
+  ];
+  assert.equal(readyToMerge({ reviews: approved, checkRuns: ignored, labels: skipLabel }).ready, true);
+  // only ignored checks: nothing says the checks passed
+  assert.equal(readyToMerge({ reviews: approved, checkRuns: [ignored[3]], labels: skipLabel }).ready, false);
 });
 
 test('dayOf is the UTC day of the event, so a rerun the next day keeps the date', () => {

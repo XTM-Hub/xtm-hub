@@ -1,18 +1,21 @@
-// Writes the task tracking dates on the project items of the issues a pull request or a release carries.
-//   node project-dates.mjs --event start|merge --issues 12,34 [--pr-number 5 --pr-url ... --pr-author ...]
+// Keeps the project items of the issues a pull request or a release carries up to date: Status and dates.
+//   node project-dates.mjs --event start|merge|ready --issues 12,34 [--pr-number 5 --pr-url ... --pr-author ... --pr-draft true]
 //   node project-dates.mjs --event release --tag v3.261126.0 --previous-tag v3.261124.0
+// `ready` reads the pull request (reviews, checks, labels) and moves the tasks to Ready to Merge when it is ready.
 // `--event-date` is the ISO timestamp the written date comes from (the merge, the release run), now when absent.
 // `--dry-run` reads everything and writes nothing. Failures on one issue never stop the others.
 import { parseArgs } from 'node:util';
 import {
   ALERTS,
-  DONE_STATUS,
+  EVENTS,
   FIELDS,
   buildAlert,
   dayOf,
   extractIssueNumbers,
   planUpdate,
+  readyToMerge,
   requiredFields,
+  targetStatus,
 } from './project-dates-lib.mjs';
 
 const { values: args } = parseArgs({
@@ -24,6 +27,7 @@ const { values: args } = parseArgs({
     'pr-number': { type: 'string', default: '' },
     'pr-url': { type: 'string', default: '' },
     'pr-author': { type: 'string', default: '' },
+    'pr-draft': { type: 'string', default: '' },
     'event-date': { type: 'string', default: '' },
     'dry-run': { type: 'boolean', default: false },
   },
@@ -44,10 +48,21 @@ const runUrl = process.env.GITHUB_RUN_ID
   : '';
 const dryRun = args['dry-run'];
 
-if (!token || !repository || !['start', 'merge', 'release'].includes(args.event)) {
-  console.error('Usage: GH_TOKEN and GITHUB_REPOSITORY are required, --event is start, merge or release');
+if (!token || !repository || !EVENTS.includes(args.event)) {
+  console.error(`Usage: GH_TOKEN and GITHUB_REPOSITORY are required, --event is one of ${EVENTS.join(', ')}`);
   process.exit(1);
 }
+
+// The pull request an alert is about. `ready` completes it with what it reads from GitHub.
+const prNumber = args['pr-number'];
+const pullRequestInfo = prNumber
+  ? {
+      number: prNumber,
+      url: args['pr-url'] || `${process.env.GITHUB_SERVER_URL || 'https://github.com'}/${repository}/pull/${prNumber}`,
+      author: args['pr-author'],
+    }
+  : null;
+const draft = args['pr-draft'] === 'true';
 
 // Every alert is shown as a workflow annotation and sent to the n8n webhook at the end of the run.
 const alerts = [];
@@ -63,9 +78,7 @@ async function sendAlerts() {
     return;
   }
   if (dryRun) return;
-  const pullRequest = args['pr-number']
-    ? { number: args['pr-number'], url: args['pr-url'], author: args['pr-author'] }
-    : null;
+  const pullRequest = pullRequestInfo;
   const release = args.event === 'release' ? { tag: args.tag, previous_tag: args['previous-tag'] || null } : null;
   for (const { type, message, issues } of alerts) {
     try {
@@ -114,6 +127,26 @@ async function graphql(query, variables) {
 }
 
 const rest = (path) => request(`${apiUrl}${path}`);
+
+/** Every page of a GitHub list. `pick` takes the array out of the page (check runs come in an object). */
+async function restAll(path, pick = (page) => page) {
+  const items = [];
+  for (let page = 1; ; page++) {
+    const batch = pick(await rest(`${path}${path.includes('?') ? '&' : '?'}per_page=100&page=${page}`));
+    items.push(...batch);
+    if (batch.length < 100) return items;
+  }
+}
+
+/** The pull request, its reviews and the check runs of its head: what decides Ready to Merge. */
+async function loadPullRequestState(number) {
+  const pullRequest = await rest(`/repos/${repository}/pulls/${number}`);
+  const [reviews, checkRuns] = await Promise.all([
+    restAll(`/repos/${repository}/pulls/${number}/reviews`),
+    restAll(`/repos/${repository}/commits/${pullRequest.head.sha}/check-runs`, (page) => page.check_runs),
+  ]);
+  return { pullRequest, reviews, checkRuns };
+}
 
 async function loadProject() {
   const data = await graphql(
@@ -212,6 +245,14 @@ const taskRefs = (numbers) => numbers.map((number) => ({ number }));
 async function main() {
   const day = dayOf(args['event-date']);
   let issueNumbers = args.issues.split(',').filter(Boolean);
+  if (args.event === 'ready') {
+    if (!prNumber) throw new Error('--pr-number is required for the ready event');
+    const { pullRequest, reviews, checkRuns } = await loadPullRequestState(prNumber);
+    pullRequestInfo.author ||= pullRequest.user?.login || '';
+    const verdict = readyToMerge({ reviews, checkRuns, labels: pullRequest.labels });
+    console.log(`Pull request #${prNumber}: ${verdict.reason}`);
+    if (!verdict.ready) return;
+  }
   if (args.event === 'release') {
     if (!args.tag || !args['previous-tag']) {
       alert(ALERTS.previousTagMissing, `No release tag before ${args.tag || 'this release'}, no Prod date written`);
@@ -237,9 +278,10 @@ async function main() {
     return;
   }
   const statusField = project.fields.get(FIELDS.status);
-  const doneOption = statusField?.options?.find((option) => option.name.toLowerCase() === DONE_STATUS.toLowerCase());
-  if (args.event === 'release' && !doneOption) {
-    alert(ALERTS.statusNotFound, `Status "${DONE_STATUS}" not found, nothing written for ${issueNumbers.map((n) => `#${n}`).join(', ')}`, taskRefs(issueNumbers));
+  const targetName = targetStatus(args.event, { draft });
+  const targetOption = statusField.options?.find((option) => option.name.toLowerCase() === targetName.toLowerCase());
+  if (!targetOption) {
+    alert(ALERTS.statusNotFound, `Status "${targetName}" not found, nothing written for ${issueNumbers.map((n) => `#${n}`).join(', ')}`, taskRefs(issueNumbers));
     return;
   }
 
@@ -253,7 +295,7 @@ async function main() {
         continue;
       }
 
-      const plan = planUpdate(args.event, item, day);
+      const plan = planUpdate(args.event, item, day, { draft });
       if (plan.skipped) {
         console.log(`#${issueNumber} skipped: ${plan.skipped}`);
         continue;
@@ -264,8 +306,8 @@ async function main() {
         if (!dryRun) await writeField(project, item.id, project.fields.get(name), { date });
       }
       if (plan.status) {
-        console.log(`#${issueNumber}: ${FIELDS.status} = ${plan.status}`);
-        if (!dryRun) await writeField(project, item.id, statusField, { singleSelectOptionId: doneOption.id });
+        console.log(`#${issueNumber}: ${FIELDS.status} ${item.status || 'empty'} -> ${plan.status}`);
+        if (!dryRun) await writeField(project, item.id, statusField, { singleSelectOptionId: targetOption.id });
       }
 
       if (plan.warnings.includes(ALERTS.plannedEtaMissing)) {

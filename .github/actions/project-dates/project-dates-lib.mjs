@@ -1,5 +1,6 @@
-// Pure rules of the task tracking dates (Planned ETA, Dev start date, Adjusted ETA, Prod date).
-// No network access here: project-dates.mjs reads the project, calls these functions and applies the result.
+// Pure rules of the task tracking on the project: the dates (Planned ETA, Dev start date, Adjusted ETA, Prod date) and
+// the Status a pull request moves a task to. No network access here: project-dates.mjs reads the project and the pull
+// request, calls these functions and applies the result.
 
 // The project fields this action reads or writes, by name.
 export const FIELDS = {
@@ -10,11 +11,19 @@ export const FIELDS = {
   status: 'Status',
 };
 
-// The status a release moves tasks to. The project must offer it as an option.
-export const DONE_STATUS = 'Done';
-const READY_TO_DEPLOY = 'ready to deploy';
-// Statuses pr-issue-automation.yml never modifies (lowercase). The workflow reads this list from here.
-export const FROZEN_STATUSES = ['done', 'cancelled', 'archived'];
+// The Status options this action moves tasks to.
+export const STATUS = {
+  development: 'Development',
+  codeReview: 'Code review',
+  readyToMerge: 'Ready to Merge',
+  readyToDeploy: 'Ready to Deploy',
+  done: 'Done',
+};
+
+// Statuses a task is never moved out of. A task already Ready to Merge is not moved to it again either.
+const FROZEN_STATUSES = ['done', 'cancelled', 'archived'];
+
+export const EVENTS = ['start', 'merge', 'release', 'ready'];
 
 export const ALERTS = {
   plannedEtaMissing: 'planned_eta_missing', // development started on tasks without a Planned ETA
@@ -57,45 +66,57 @@ export function dayOf(timestamp) {
   return date.toISOString().slice(0, 10);
 }
 
+/** The Status an event moves a task to. `draft` tells a draft pull request (Development) from one in review. */
+export function targetStatus(event, { draft = false } = {}) {
+  if (event === 'start') return draft ? STATUS.development : STATUS.codeReview;
+  if (event === 'merge') return STATUS.readyToDeploy;
+  if (event === 'release') return STATUS.done;
+  if (event === 'ready') return STATUS.readyToMerge;
+  throw new Error(`Unknown event "${event}"`);
+}
+
 /**
- * What to write on a project item for an event.
+ * What to write on a project item for an event: dates in `set`, a status in `status`.
  *
- * - start: Dev start date, only when still empty. When this run just started the task and Planned ETA is empty,
- *   it also reports `planned_eta_missing`, once per task since the start date is never written twice.
- * - merge: Adjusted ETA, overwritten, so the latest merge wins.
- * - release: Prod date (only when empty) and the Done status, only for a task waiting in "Ready to Deploy".
+ * - start (a pull request that is not closed): Status Development for a draft, Code review otherwise. Dev start date
+ *   when still empty. When this run just started the task and Planned ETA is empty, it also reports
+ *   `planned_eta_missing`, once per task since the start date is never written twice.
+ * - merge: Adjusted ETA, overwritten, so the latest merge wins. Status Ready to Deploy.
+ * - release: Prod date (only when empty) and Status Done, only for a task waiting in "Ready to Deploy".
+ * - ready (approved, checks passed): Status Ready to Merge.
  *
- * `item` is `{ status, dates }`, `dates` being the date field values by field name.
+ * Done, Cancelled and Archived tasks are never modified. `item` is `{ status, dates }`, `dates` being the date field
+ * values by field name.
  */
-export function planUpdate(event, item, day) {
+export function planUpdate(event, item, day, { draft = false } = {}) {
   const status = (item.status || '').toLowerCase();
   const dates = item.dates || {};
   const plan = { set: [], status: null, warnings: [], skipped: null };
+  const target = targetStatus(event, { draft });
 
-  if (FROZEN_STATUSES.includes(status)) {
+  const frozen = event === 'ready' ? [...FROZEN_STATUSES, STATUS.readyToMerge.toLowerCase()] : FROZEN_STATUSES;
+  if (frozen.includes(status)) {
     plan.skipped = `status is "${item.status}"`;
     return plan;
   }
 
   if (event === 'start') {
-    if (dates[FIELDS.start]) {
-      plan.skipped = `${FIELDS.start} is already ${dates[FIELDS.start]}`;
-      return plan;
+    if (!dates[FIELDS.start]) {
+      plan.set.push({ field: FIELDS.start, date: day });
+      if (!dates[FIELDS.planned]) plan.warnings.push(ALERTS.plannedEtaMissing);
     }
-    plan.set.push({ field: FIELDS.start, date: day });
-    if (!dates[FIELDS.planned]) plan.warnings.push(ALERTS.plannedEtaMissing);
   } else if (event === 'merge') {
     plan.set.push({ field: FIELDS.adjusted, date: day });
   } else if (event === 'release') {
-    if (status !== READY_TO_DEPLOY) {
-      plan.skipped = `status is "${item.status || 'empty'}", not "Ready to Deploy"`;
+    if (status !== STATUS.readyToDeploy.toLowerCase()) {
+      plan.skipped = `status is "${item.status || 'empty'}", not "${STATUS.readyToDeploy}"`;
       return plan;
     }
     if (!dates[FIELDS.prod]) plan.set.push({ field: FIELDS.prod, date: day });
-    plan.status = DONE_STATUS;
-  } else {
-    throw new Error(`Unknown event "${event}"`);
   }
+
+  if (status !== target.toLowerCase()) plan.status = target;
+  if (plan.set.length === 0 && !plan.status) plan.skipped = 'nothing to change';
   return plan;
 }
 
@@ -104,10 +125,37 @@ export function planUpdate(event, item, day) {
  * instead of leaving a task half updated. `start` also reads Planned ETA, to know whether to alert.
  */
 export function requiredFields(event) {
-  if (event === 'start') return [FIELDS.start, FIELDS.planned];
-  if (event === 'merge') return [FIELDS.adjusted];
+  if (event === 'start') return [FIELDS.start, FIELDS.planned, FIELDS.status];
+  if (event === 'merge') return [FIELDS.adjusted, FIELDS.status];
   if (event === 'release') return [FIELDS.prod, FIELDS.status];
+  if (event === 'ready') return [FIELDS.status];
   throw new Error(`Unknown event "${event}"`);
+}
+
+// Checks that say nothing about the pull request: this workflow itself, and the advisory platform e2e tests (rolling
+// OpenCTI / OpenAEV / XTM One images).
+const IGNORED_CHECKS = (name) =>
+  name.includes('PR and Issue Status Management') || name.includes('manage-pr-and-issues') || name.startsWith('run-e2e-platform-tests');
+// Opt-out of the feature environment: without it, the pull request waits for its tests before being mergeable.
+export const SKIP_FEATURE_ENV_LABEL = 'skip-feature-env';
+
+/**
+ * Whether a pull request is ready to merge: approved, every relevant check completed and passed (skipped counts), and
+ * opted out of the feature environment. `reason` says what it waits for, for the logs.
+ */
+export function readyToMerge({ reviews = [], checkRuns = [], labels = [] }) {
+  const hasApproval = reviews.some((review) => review.state === 'APPROVED');
+  const relevant = checkRuns.filter((check) => !IGNORED_CHECKS(check.name));
+  const checksPassed =
+    relevant.length > 0 && relevant.every((check) => check.status === 'completed' && (check.conclusion === 'success' || check.conclusion === 'skipped'));
+
+  if (!hasApproval && !checksPassed) return { ready: false, reason: 'waiting for both the approval and the checks' };
+  if (!hasApproval) return { ready: false, reason: 'checks passed, waiting for the approval' };
+  if (!checksPassed) return { ready: false, reason: 'approved, waiting for the checks to pass' };
+  if (!labels.some((label) => label.name === SKIP_FEATURE_ENV_LABEL)) {
+    return { ready: false, reason: `approved and checks passed, waiting for the feature environment tests (no "${SKIP_FEATURE_ENV_LABEL}" label)` };
+  }
+  return { ready: true, reason: 'approved, checks passed and no feature environment needed' };
 }
 
 /**
