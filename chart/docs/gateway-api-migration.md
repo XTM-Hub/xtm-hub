@@ -38,8 +38,9 @@ instead of the solver. Every host of this chart has its own certificate: use a D
 
 ## www redirect
 
-`xtmhub.wwwRedirect` is an ingress-nginx annotation. It keeps working in `dual` mode, but the chart refuses
-it in `kgateway` mode: unset it first.
+`xtmhub.wwwRedirect` is an ingress-nginx annotation. It keeps working in `dual` mode while nginx owns the
+DNS, but the chart refuses it once the DNS is on kgateway (`kgateway` mode, or `dual` with
+`gatewayApi.dnsOwner: kgateway`): unset it first.
 
 ## Cache headers of the static assets
 

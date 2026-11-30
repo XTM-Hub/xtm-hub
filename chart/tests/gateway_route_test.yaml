@@ -8,7 +8,11 @@ release:
 capabilities:
   apiVersions:
     - gateway.networking.k8s.io/v1
+    - gateway.networking.k8s.io/v1/ListenerSet
+    - gateway.networking.k8s.io/v1/HTTPRoute
     - gateway.kgateway.dev/v1alpha1
+    - gateway.kgateway.dev/v1alpha1/TrafficPolicy
+    - gateway.kgateway.dev/v1alpha1/BackendConfigPolicy
 set:
   gatewayApi.mode: kgateway
   xtmhub.host: hub.example.io

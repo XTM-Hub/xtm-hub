@@ -1,0 +1,21 @@
+# The group/version can be served without the ListenerSet kind (older Gateway API CRDs).
+suite: gateway no listenerset
+templates:
+  - templates/gateway.yaml
+release:
+  name: rel
+  namespace: ns
+capabilities:
+  apiVersions:
+    - gateway.networking.k8s.io/v1
+    - gateway.networking.k8s.io/v1/HTTPRoute
+    - gateway.kgateway.dev/v1alpha1
+    - gateway.kgateway.dev/v1alpha1/TrafficPolicy
+    - gateway.kgateway.dev/v1alpha1/BackendConfigPolicy
+set:
+  gatewayApi.mode: kgateway
+tests:
+  - it: fails the render
+    asserts:
+      - failedTemplate:
+          errorMessage: 'gatewayApi.mode (dual/kgateway) requires the Gateway API kinds ListenerSet and HTTPRoute (gateway.networking.k8s.io/v1) on the target cluster'
