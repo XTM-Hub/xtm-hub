@@ -63,7 +63,7 @@ metadata:
 spec:
   secretName: {{ $svc.secret }}
   issuerRef:
-    name: {{ $root.Values.tls_issuer }}
+    name: {{ ternary (index $kibanaAnnotations "cert-manager.io/cluster-issuer" | default $root.Values.tls_issuer) $root.Values.tls_issuer (eq $svc.key "kibana") }}
     kind: ClusterIssuer
   dnsNames:
     - {{ $svc.host }}
