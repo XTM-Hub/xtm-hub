@@ -101,7 +101,7 @@ spec:
         - type: RequestRedirect
           requestRedirect:
             scheme: https
-            statusCode: 301
+            statusCode: 308
 ---
 apiVersion: gateway.kgateway.dev/v1alpha1
 kind: TrafficPolicy
