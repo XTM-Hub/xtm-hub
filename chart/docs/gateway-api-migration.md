@@ -32,6 +32,11 @@ with the intended hostname from both an allowed address and an address outside t
 must reach the interface and the second must be rejected. Do not migrate management traffic until this
 check passes for every enabled interface.
 
+Helm creates the management routes before their whitelist policies (it applies the kinds it does not know
+in alphabetical order), and the routes do not depend on the policies. A failed upgrade can therefore leave
+a route open until the policy exists. Upgrade with `--atomic` (`--rollback-on-failure` on Helm 4) so a
+failure rolls back, then check that an address outside the whitelist is rejected on every interface.
+
 ## Handing a Certificate over to the chart (`dual` to `kgateway`)
 
 The cert-manager shim of the Ingresses creates the Certificates while the Ingresses exist. Once they are
