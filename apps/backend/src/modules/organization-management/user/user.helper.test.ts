@@ -135,6 +135,7 @@ describe('userHelper', () => {
         expect(updateUserSessionSpy).toHaveBeenCalledExactlyOnceWith(
           expect.objectContaining({
             id: simpleUserId,
+            selected_organization_id: organizationId,
             selected_org_capabilities: [OrganizationCapability.ManageAccess],
             capabilities: expect.any(Array),
           })
