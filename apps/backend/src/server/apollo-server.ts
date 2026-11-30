@@ -17,6 +17,7 @@ import {
   UnknownErrorCode,
 } from '../utils/error/error.code';
 import { ErrorType } from '../utils/error/error.type';
+import { auditPlugin } from './apollo-plugins/audit';
 import { Context, errorLoggingPlugin } from './apollo-plugins/log';
 import { operationMetricsPlugin } from './apollo-plugins/metrics';
 import { QUERY_LIMIT_RULES } from './graphql-query-limits';
@@ -120,6 +121,7 @@ export const createApolloServer = ({
           })
         : ApolloServerPluginLandingPageDisabled(),
       errorLoggingPlugin(),
+      auditPlugin,
       operationMetricsPlugin,
       apiTokenPlugin,
     ],

@@ -20,6 +20,7 @@ export enum AppLogsCategory {
   GRAPHQL = 'BACKEND_GRAPHQL',
   FRONTEND = 'FRONTEND',
   LOGIN_PROVIDER = 'LOGIN_PROVIDER',
+  AUDIT = 'AUDIT',
 }
 
 /*
