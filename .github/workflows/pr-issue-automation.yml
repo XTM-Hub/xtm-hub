@@ -33,11 +33,12 @@ jobs:
           private-key: ${{ secrets.FILIGRANHQ_PROJECT_APP_PRIVATE_KEY }}
           owner: ${{ github.repository_owner }}
 
-      # A pull request of this repository runs its own project-dates action: its author already controls this
-      # workflow file, so that adds no access, and it lets a change to the action run on its own pull request.
-      # A pull request from a fork runs the default branch version, never code from the fork.
+      # Every event needs the project-dates module: it extracts the issue numbers and lists the frozen statuses for all
+      # the steps below, and the action writes the dates. A pull request of this repository runs its own copy: its
+      # author already controls this workflow file, so that adds no access, and a change to the action runs on its own
+      # pull request. Any other run, a pull request from a fork included, gets the default branch copy, never code
+      # from the fork.
       - name: Checkout the project dates action
-        if: github.event_name == 'pull_request'
         uses: actions/checkout@v6
         with:
           ref: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.sha || github.event.repository.default_branch }}
@@ -146,37 +147,12 @@ jobs:
             }
 
             console.log(`Processing PR #${prNumber}: ${pullRequest.title}`);
-            const issueNumbers = new Set();
 
-            // Extract from PR body - excluding release notes sections
-            const body = pullRequest.body || '';
-            if (body) {
-              // Remove release notes sections (case-insensitive)
-              const cleanedBody = body.replace(/#{1,}\s*release\s*notes?\s*[\s\S]*?(?=#{1,}|$)/gi, '');
+            // One parser for every step and for the project dates action: it ignores the Release notes section
+            const { extractIssueNumbers } = await import(`${process.env.GITHUB_WORKSPACE}/.github/actions/project-dates/project-dates-lib.mjs`);
+            const uniqueIssues = extractIssueNumbers({ title: pullRequest.title, body: pullRequest.body });
 
-              // Extract issue numbers from cleaned body
-              const bodyMatches = cleanedBody.matchAll(/#(\d+)/g);
-              for (const match of bodyMatches) {
-                issueNumbers.add(match[1]);
-              }
-
-              // Log if release notes were found and excluded
-              if (body !== cleanedBody) {
-                console.log('ℹ️ Excluded issue references from Release Notes section');
-              }
-            }
-
-            // Extract from PR title
-            const title = pullRequest.title || '';
-            if (title) {
-              const titleMatches = title.matchAll(/#(\d+)/g);
-              for (const match of titleMatches) {
-                issueNumbers.add(match[1]);
-              }
-            }
-
-            // Convert Set to Array and output
-            const uniqueIssues = Array.from(issueNumbers);
+            // Output
             core.setOutput('issue_numbers', uniqueIssues.join(','));
             core.setOutput('pr_number', prNumber.toString());
 
@@ -340,12 +316,9 @@ jobs:
             const pr = context.payload.pull_request;
             let status = '';
 
-            // List of statuses we should NOT modify (immutable statuses)
-            const immutableStatuses = [
-              'done',
-              'cancelled',
-              'archived'
-            ];
+            // Statuses we should NOT modify (immutable statuses), shared with the project dates action
+            const { FROZEN_STATUSES } = await import(`${process.env.GITHUB_WORKSPACE}/.github/actions/project-dates/project-dates-lib.mjs`);
+            const immutableStatuses = FROZEN_STATUSES;
 
             // Determine the status based on PR state
             if (context.eventName === 'pull_request') {
@@ -572,12 +545,9 @@ jobs:
               return;
             }
 
-            // List of statuses we should NOT modify (immutable statuses)
-            const immutableStatuses = [
-              'done',
-              'cancelled',
-              'archived'
-            ];
+            // Statuses we should NOT modify (immutable statuses), shared with the project dates action
+            const { FROZEN_STATUSES } = await import(`${process.env.GITHUB_WORKSPACE}/.github/actions/project-dates/project-dates-lib.mjs`);
+            const immutableStatuses = FROZEN_STATUSES;
 
             const newStatus = 'Ready to Deploy';
             console.log(`PR merged! Updating ${issueNumbers.length} issue(s) to status: "${newStatus}"`);
@@ -749,6 +719,7 @@ jobs:
           event: merge
           token: ${{ steps.app-token.outputs.token }}
           issues: ${{ steps.extract_issues.outputs.issue_numbers }}
+          event-date: ${{ github.event.pull_request.merged_at }}
           pr-number: ${{ github.event.pull_request.number }}
           pr-url: ${{ github.event.pull_request.html_url }}
           pr-author: ${{ github.event.pull_request.user.login }}
@@ -771,13 +742,9 @@ jobs:
               return;
             }
 
-            // List of statuses we should NOT modify (immutable statuses)
-            const immutableStatuses = [
-              'done',
-              'cancelled',
-              'archived',
-              'ready to merge'
-            ];
+            // Statuses we should NOT modify (immutable statuses): the shared ones, and a task already waiting to merge
+            const { FROZEN_STATUSES } = await import(`${process.env.GITHUB_WORKSPACE}/.github/actions/project-dates/project-dates-lib.mjs`);
+            const immutableStatuses = [...FROZEN_STATUSES, 'ready to merge'];
 
             // Get PR data using the PR number from extract_issues step
             const { data: pr } = await github.rest.pulls.get({

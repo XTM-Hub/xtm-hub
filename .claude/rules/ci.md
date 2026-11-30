@@ -160,23 +160,30 @@ be installed explicitly.
 
 Each task of the XTM Hub project (organization project 1) carries four date fields. Planned ETA is set by a person at
 planning; the other three are written by CI, through the composite action `.github/actions/project-dates`, on the
-issues a pull request refers to (`#123` in its title or body, outside a "Release notes" section).
+issues a pull request refers to (`#123` in its title or body, outside a "Release notes" section and its subsections).
+Every step of `pr-issue-automation.yml` takes its issue numbers and its frozen statuses from the same module,
+`project-dates-lib.mjs`, so the Status updates and the dates always target the same tasks.
 
 | Field | Set when | Rule |
 | --- | --- | --- |
 | Planned ETA | Planning, by a person | Mandatory, never written by CI |
-| Dev start date | `pr-issue-automation.yml`: a draft pull request is opened (status Development) or a pull request is opened or ready for review (status Code review) | Written only when empty. When it is written and Planned ETA is empty, an alert goes to the n8n webhook |
-| Adjusted ETA | `pr-issue-automation.yml`: the pull request is merged | Overwritten on every merge, so the latest merge wins (a reopened pull request, or the last pull request of a task) |
-| Prod date | `release-project-sync.yml`: "Run XTM Hub CI/CD" succeeded for a `vX.Y.Z` tag | Written only when empty, together with the status Done, for the tasks in Ready to Deploy of the pull requests merged since the previous tag |
+| Dev start date | `pr-issue-automation.yml`: the first pull request event that is not a close (opened, edited, ready for review, converted to draft: a draft is status Development, a pull request in review is Code review) | Written only when empty. When it is written and Planned ETA is empty, an alert goes to the n8n webhook |
+| Adjusted ETA | `pr-issue-automation.yml`: the pull request is merged, on the day of the merge | Overwritten on every merge, so the latest merge wins (the last pull request of a task, or a pull request reopened and merged again). Tasks in Done, Cancelled or Archived are never modified, so a reopened pull request on a task already released keeps its Adjusted ETA |
+| Prod date | `release-project-sync.yml`: "Run XTM Hub CI/CD" succeeded for a `vX.Y.Z` tag, on the day that run ended | Written only when empty, together with the status Done, for the tasks in Ready to Deploy of the pull requests merged since the previous tag. It means the pipeline succeeded, not that the deployment is confirmed: the AWX job is not awaited |
+
+Dates are UTC days. They come from the event itself (`event-date` input: the merge, the end of the release run), not from
+the clock of the run, so rerunning a workflow the next day writes the same date.
 
 Every alert of the action is a POST of one JSON body to the n8n webhook of the `N8N_NOTIF_DEPLOYMENT_WEBHOOK` secret,
 the one the deployment notifications use. n8n decides what happens next (Teams included): CI only reports. The body
 has `source`, `type`, `severity`, `event` (`start`, `merge` or `release`), `repository`, `occurred_at`, `run_url`,
 `pull_request` (number, url, author) or `release` (tag, previous_tag), `issues` and a ready to display `message`.
+`issues` always holds `{ number, title, url }` objects, `title` and `url` being null for a task that was not read.
 The `type` is one of `planned_eta_missing` (development started without a Planned ETA, one alert per run listing the
 tasks), `project_field_not_found`, `status_not_found`, `update_failed`, `previous_tag_missing` and `script_failed`.
-Alerts also show as workflow annotations. They are skipped when the secret is empty, as on a pull request from a fork,
-and an alert, like the action itself (`continue-on-error`), never blocks the rest of the automation.
+Alerts also show as workflow annotations. They are skipped when the secret is empty, as on a pull request from a fork.
+The request has a 10 second deadline and never carries the GitHub token, and an alert, like the action itself
+(`continue-on-error`), never blocks the rest of the automation.
 
 A pull request of this repository runs its own copy of the action, so a change to it runs on its own pull request; a
 pull request from a fork runs the default branch copy.
@@ -184,8 +191,10 @@ pull request from a fork runs the default branch copy.
 The rules live in `.github/actions/project-dates/project-dates-lib.mjs`, covered by `project-dates.test.mjs` (Node's
 built-in runner, run by the `backend` leg of `run-lint`). Run it with
 `node --test .github/actions/project-dates/project-dates.test.mjs` after changing the script. The script reads the
-project fields by name (`Dev start date`, `Planned ETA`, `Adjusted ETA`, `Prod date`, `Status`): renaming one in the
-project turns that update into a warning. `--dry-run` reads everything and writes nothing.
+project fields by name (`Dev start date`, `Planned ETA`, `Adjusted ETA`, `Prod date`, `Status`) and checks, before it
+touches any task, that every field its event needs exists (and, for a release, the Done status option). Renaming one in
+the project writes nothing and sends `project_field_not_found` (or `status_not_found`) instead of leaving tasks half
+updated. `--dry-run` reads everything and writes nothing.
 
 CI sees a pull request being opened, not a status dragged on the board: a task moved to Development by hand gets its
 Dev start date at its first pull request event.

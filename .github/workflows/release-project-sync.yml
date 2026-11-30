@@ -62,4 +62,5 @@ jobs:
           token: ${{ steps.app-token.outputs.token }}
           tag: ${{ steps.tags.outputs.tag }}
           previous-tag: ${{ steps.previous.outputs.previous }}
+          event-date: ${{ github.event.workflow_run.updated_at }}
           webhook-url: ${{ secrets.N8N_NOTIF_DEPLOYMENT_WEBHOOK }}

@@ -1,6 +1,16 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { ALERT_TYPES, FIELDS, buildAlert, extractIssueNumbers, planUpdate, previousTag } from './project-dates-lib.mjs';
+import {
+  ALERTS,
+  ALERT_TYPES,
+  FIELDS,
+  FROZEN_STATUSES,
+  buildAlert,
+  dayOf,
+  extractIssueNumbers,
+  planUpdate,
+  requiredFields,
+} from './project-dates-lib.mjs';
 
 const day = '2026-11-26';
 
@@ -10,10 +20,23 @@ test('extractIssueNumbers reads the title and the body but not the release notes
   assert.deepEqual(extractIssueNumbers({}), []);
 });
 
+test('extractIssueNumbers keeps ignoring the subsections of the release notes', () => {
+  const body = '#12\n\n## Release notes\n### Fixes\nFixes #99\n#### Details\n#98\n## Other\nSee #13';
+  assert.deepEqual(extractIssueNumbers({ body }).sort(), ['12', '13']);
+});
+
+test('extractIssueNumbers resumes at a heading of the same or a higher level', () => {
+  assert.deepEqual(extractIssueNumbers({ body: '### Release notes\n#99\n### Context\n#12' }), ['12']);
+  assert.deepEqual(extractIssueNumbers({ body: '### Release notes\n#99\n## Context\n#12' }), ['12']);
+  assert.deepEqual(extractIssueNumbers({ body: '## Release notes\n#99' }), []);
+  // "#12 title" at the start of a line is a reference, not a heading
+  assert.deepEqual(extractIssueNumbers({ body: '## Release notes\n#99\n## Related\n#12 is the issue' }), ['12']);
+});
+
 test('start writes the Dev start date and warns when the Planned ETA is empty', () => {
   const plan = planUpdate('start', { status: 'Development', dates: {} }, day);
   assert.deepEqual(plan.set, [{ field: FIELDS.start, date: day }]);
-  assert.deepEqual(plan.warnings, ['planned_eta_missing']);
+  assert.deepEqual(plan.warnings, [ALERTS.plannedEtaMissing]);
 });
 
 test('start does not warn when the Planned ETA is set', () => {
@@ -67,16 +90,27 @@ test('an unknown event is rejected', () => {
   assert.throws(() => planUpdate('other', { status: 'Development', dates: {} }, day), /Unknown event/);
 });
 
-test('previousTag returns the release just before the current one', () => {
-  const tags = ['v3.261126.0', 'v3.261124.0', 'v3.261120.0'];
-  assert.equal(previousTag(tags, 'v3.261126.0'), 'v3.261124.0');
-  assert.equal(previousTag(tags, 'v3.261120.0'), null);
-  assert.equal(previousTag(tags, 'v9.0.0'), null);
+test('every event needs its own project fields, and an unknown event is rejected', () => {
+  assert.deepEqual(requiredFields('start'), [FIELDS.start, FIELDS.planned]);
+  assert.deepEqual(requiredFields('merge'), [FIELDS.adjusted]);
+  assert.deepEqual(requiredFields('release'), [FIELDS.prod, FIELDS.status]);
+  assert.throws(() => requiredFields('other'), /Unknown event/);
+});
+
+test('frozen statuses are lowercase, as planUpdate compares them', () => {
+  assert.deepEqual(FROZEN_STATUSES, ['done', 'cancelled', 'archived']);
+});
+
+test('dayOf is the UTC day of the event, so a rerun the next day keeps the date', () => {
+  assert.equal(dayOf('2026-11-26T23:59:59Z'), '2026-11-26');
+  assert.equal(dayOf('2026-11-27T00:00:01Z'), '2026-11-27');
+  assert.equal(dayOf(''), new Date().toISOString().slice(0, 10));
+  assert.throws(() => dayOf('not a date'), /Invalid event date/);
 });
 
 test('buildAlert carries everything n8n needs to handle the alert', () => {
   const body = buildAlert({
-    type: 'planned_eta_missing',
+    type: ALERTS.plannedEtaMissing,
     message: 'Development started without a Planned ETA: #12 Add dates.',
     issues: [{ number: '12', title: 'Add dates', url: 'https://example.test/12' }],
     event: 'start',
@@ -105,6 +139,9 @@ test('buildAlert leaves optional context empty and rejects an unknown type', () 
   assert.equal(body.run_url, null);
   assert.equal(body.pull_request, null);
   assert.deepEqual(body.issues, []);
+  // an issue known by its number only has the same shape as a task that was read
+  const bare = buildAlert({ type: 'update_failed', message: 'x', issues: [{ number: 7 }], event: 'merge', repository: 'r' });
+  assert.deepEqual(bare.issues, [{ number: '7', title: null, url: null }]);
   assert.throws(() => buildAlert({ type: 'other', message: 'x' }), /Unknown alert type/);
-  assert.ok(ALERT_TYPES.includes('update_failed'));
+  assert.deepEqual(ALERT_TYPES.sort(), Object.values(ALERTS).sort());
 });

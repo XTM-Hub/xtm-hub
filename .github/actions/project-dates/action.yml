@@ -4,7 +4,8 @@ description: >
   `start` sets Dev start date when it is empty and alerts when Planned ETA is empty; `merge`
   sets Adjusted ETA (the latest merge wins); `release` sets Prod date and moves the tasks in Ready to Deploy to Done.
   Needs a token able to write the organization project (the project GitHub App token), and a checkout of
-  `.github/actions/project-dates` from the default branch.
+  `.github/actions/project-dates`. The project is read from `ORGANIZATION` and `PROJECT_NUMBER` of the calling
+  workflow, defaulting to the organization of the repository and project 1.
 inputs:
   event:
     description: 'start, merge or release.'
@@ -42,14 +43,12 @@ inputs:
       JSON body. n8n decides what to do with it, Teams included. Empty means alerts only show as annotations.
     required: false
     default: ''
-  organization:
-    description: 'Organization owning the project.'
+  event-date:
+    description: >
+      ISO timestamp the written date comes from: the merge of the pull request, the end of the release run. A rerun
+      then writes the same date as the first run. Empty means now.
     required: false
-    default: 'XTM-Hub'
-  project-number:
-    description: 'Number of the project.'
-    required: false
-    default: '1'
+    default: ''
 runs:
   using: 'composite'
   steps:
@@ -62,8 +61,6 @@ runs:
       shell: bash
       env:
         GH_TOKEN: ${{ inputs.token }}
-        ORGANIZATION: ${{ inputs.organization }}
-        PROJECT_NUMBER: ${{ inputs.project-number }}
         ALERT_WEBHOOK_URL: ${{ inputs.webhook-url }}
         EVENT: ${{ inputs.event }}
         ISSUES: ${{ inputs.issues }}
@@ -72,7 +69,8 @@ runs:
         PR_AUTHOR: ${{ inputs.pr-author }}
         TAG: ${{ inputs.tag }}
         PREVIOUS_TAG: ${{ inputs.previous-tag }}
+        EVENT_DATE: ${{ inputs.event-date }}
       run: |
         node "${GITHUB_ACTION_PATH}/project-dates.mjs" --event "$EVENT" --issues "$ISSUES" \
           --pr-number "$PR_NUMBER" --pr-url "$PR_URL" --pr-author "$PR_AUTHOR" \
-          --tag "$TAG" --previous-tag "$PREVIOUS_TAG"
+          --tag "$TAG" --previous-tag "$PREVIOUS_TAG" --event-date "$EVENT_DATE"

@@ -1,9 +1,19 @@
 // Writes the task tracking dates on the project items of the issues a pull request or a release carries.
 //   node project-dates.mjs --event start|merge --issues 12,34 [--pr-number 5 --pr-url ... --pr-author ...]
 //   node project-dates.mjs --event release --tag v3.261126.0 --previous-tag v3.261124.0
+// `--event-date` is the ISO timestamp the written date comes from (the merge, the release run), now when absent.
 // `--dry-run` reads everything and writes nothing. Failures on one issue never stop the others.
 import { parseArgs } from 'node:util';
-import { FIELDS, buildAlert, extractIssueNumbers, planUpdate, today } from './project-dates-lib.mjs';
+import {
+  ALERTS,
+  DONE_STATUS,
+  FIELDS,
+  buildAlert,
+  dayOf,
+  extractIssueNumbers,
+  planUpdate,
+  requiredFields,
+} from './project-dates-lib.mjs';
 
 const { values: args } = parseArgs({
   options: {
@@ -14,6 +24,7 @@ const { values: args } = parseArgs({
     'pr-number': { type: 'string', default: '' },
     'pr-url': { type: 'string', default: '' },
     'pr-author': { type: 'string', default: '' },
+    'event-date': { type: 'string', default: '' },
     'dry-run': { type: 'boolean', default: false },
   },
 });
@@ -25,6 +36,9 @@ const organization = process.env.ORGANIZATION || owner;
 const projectNumber = parseInt(process.env.PROJECT_NUMBER || '1', 10);
 const apiUrl = process.env.GITHUB_API_URL || 'https://api.github.com';
 const webhookUrl = process.env.ALERT_WEBHOOK_URL || '';
+// Nothing may keep the workflow waiting: every request, the reading of its body included, has a deadline.
+const GITHUB_TIMEOUT_MS = 30_000;
+const WEBHOOK_TIMEOUT_MS = 10_000;
 const runUrl = process.env.GITHUB_RUN_ID
   ? `${process.env.GITHUB_SERVER_URL || 'https://github.com'}/${repository}/actions/runs/${process.env.GITHUB_RUN_ID}`
   : '';
@@ -56,7 +70,7 @@ async function sendAlerts() {
   for (const { type, message, issues } of alerts) {
     try {
       const body = buildAlert({ type, message, issues, event: args.event, repository, runUrl, pullRequest, release });
-      await request(webhookUrl, { method: 'POST', body: JSON.stringify(body) });
+      await post(webhookUrl, body);
       console.log(`Alert "${type}" sent to n8n`);
     } catch (error) {
       // An alert never fails the workflow, and the URL may carry a secret: do not print it.
@@ -65,9 +79,11 @@ async function sendAlerts() {
   }
 }
 
+// The project token belongs to GitHub requests only. The webhook is another service and never receives it.
 async function request(url, options = {}) {
   const response = await fetch(url, {
     ...options,
+    signal: AbortSignal.timeout(GITHUB_TIMEOUT_MS),
     headers: {
       Authorization: `Bearer ${token}`,
       Accept: 'application/vnd.github+json',
@@ -76,13 +92,19 @@ async function request(url, options = {}) {
     },
   });
   if (!response.ok) throw new Error(`${options.method || 'GET'} ${url} failed with ${response.status}`);
-  // GitHub answers JSON. A webhook may answer text or nothing, which is not an error.
-  const text = await response.text();
-  try {
-    return text ? JSON.parse(text) : null;
-  } catch {
-    return null;
-  }
+  return response.json();
+}
+
+async function post(url, body) {
+  const response = await fetch(url, {
+    method: 'POST',
+    signal: AbortSignal.timeout(WEBHOOK_TIMEOUT_MS),
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(body),
+  });
+  // The answer of the webhook is not read: only whether it accepted the alert matters.
+  await response.body?.cancel();
+  if (!response.ok) throw new Error(`POST failed with ${response.status}`);
 }
 
 async function graphql(query, variables) {
@@ -147,7 +169,7 @@ async function loadItem(issueNumber) {
   const dates = {};
   let status = '';
   for (const value of projectItem.fieldValues.nodes) {
-    if (value.__typename === 'ProjectV2ItemFieldSingleSelectValue' && value.field?.name === 'Status') status = value.name;
+    if (value.__typename === 'ProjectV2ItemFieldSingleSelectValue' && value.field?.name === FIELDS.status) status = value.name;
     if (value.__typename === 'ProjectV2ItemFieldDateValue' && value.field?.name) dates[value.field.name] = value.date;
   }
   return { id: projectItem.id, title: issue.title, url: issue.url, status, dates };
@@ -168,7 +190,8 @@ async function writeField(project, itemId, field, value) {
 async function issuesOfRelease(tag, previousTag) {
   const shas = [];
   for (let page = 1; ; page++) {
-    const compare = await rest(`/repos/${repository}/compare/${previousTag}...${tag}?per_page=100&page=${page}`);
+    const range = `${encodeURIComponent(previousTag)}...${encodeURIComponent(tag)}`;
+    const compare = await rest(`/repos/${repository}/compare/${range}?per_page=100&page=${page}`);
     shas.push(...compare.commits.map((commit) => commit.sha));
     if (compare.commits.length < 100) break;
   }
@@ -183,11 +206,15 @@ async function issuesOfRelease(tag, previousTag) {
   return [...new Set([...pullRequests.values()].flatMap((pr) => extractIssueNumbers(pr)))];
 }
 
+/** Tasks as alert entries; the title and url are known only for the tasks that were read. */
+const taskRefs = (numbers) => numbers.map((number) => ({ number }));
+
 async function main() {
+  const day = dayOf(args['event-date']);
   let issueNumbers = args.issues.split(',').filter(Boolean);
   if (args.event === 'release') {
     if (!args.tag || !args['previous-tag']) {
-      alert('previous_tag_missing', `No release tag before ${args.tag || 'this release'}, no Prod date written`);
+      alert(ALERTS.previousTagMissing, `No release tag before ${args.tag || 'this release'}, no Prod date written`);
       return;
     }
     issueNumbers = await issuesOfRelease(args.tag, args['previous-tag']);
@@ -197,8 +224,25 @@ async function main() {
     return;
   }
 
+  // Everything the event writes or reads must exist before the first task is touched: a renamed field would otherwise
+  // leave a task half updated (Done without a Prod date, which a rerun cannot repair) or silence the Planned ETA alert.
   const project = await loadProject();
-  const day = today();
+  const missingFields = requiredFields(args.event).filter((name) => !project.fields.has(name));
+  if (missingFields.length > 0) {
+    alert(
+      ALERTS.fieldNotFound,
+      `Project field(s) not found: ${missingFields.map((name) => `"${name}"`).join(', ')}. Nothing written for ${issueNumbers.map((n) => `#${n}`).join(', ')}`,
+      taskRefs(issueNumbers),
+    );
+    return;
+  }
+  const statusField = project.fields.get(FIELDS.status);
+  const doneOption = statusField?.options?.find((option) => option.name.toLowerCase() === DONE_STATUS.toLowerCase());
+  if (args.event === 'release' && !doneOption) {
+    alert(ALERTS.statusNotFound, `Status "${DONE_STATUS}" not found, nothing written for ${issueNumbers.map((n) => `#${n}`).join(', ')}`, taskRefs(issueNumbers));
+    return;
+  }
+
   const missingPlannedEta = [];
 
   for (const issueNumber of issueNumbers) {
@@ -216,47 +260,34 @@ async function main() {
       }
 
       for (const { field: name, date } of plan.set) {
-        const field = project.fields.get(name);
-        if (!field) {
-          alert('project_field_not_found', `Project field "${name}" not found, #${issueNumber} not updated`, [{ number: issueNumber }]);
-          continue;
-        }
         console.log(`#${issueNumber}: ${name} = ${date}`);
-        if (!dryRun) await writeField(project, item.id, field, { date });
+        if (!dryRun) await writeField(project, item.id, project.fields.get(name), { date });
       }
-
       if (plan.status) {
-        const field = project.fields.get('Status');
-        const option = field?.options?.find((o) => o.name.toLowerCase() === plan.status.toLowerCase());
-        if (!option) {
-          alert('status_not_found', `Status "${plan.status}" not found, #${issueNumber} not moved`, [{ number: issueNumber }]);
-        } else {
-          console.log(`#${issueNumber}: Status = ${plan.status}`);
-          if (!dryRun) await writeField(project, item.id, field, { singleSelectOptionId: option.id });
-        }
+        console.log(`#${issueNumber}: ${FIELDS.status} = ${plan.status}`);
+        if (!dryRun) await writeField(project, item.id, statusField, { singleSelectOptionId: doneOption.id });
       }
 
-      // Without the Planned ETA field in the project, an empty value says nothing.
-      if (plan.warnings.includes('planned_eta_missing') && project.fields.has(FIELDS.planned)) {
+      if (plan.warnings.includes(ALERTS.plannedEtaMissing)) {
         missingPlannedEta.push({ number: issueNumber, title: item.title, url: item.url });
       }
     } catch (error) {
       // A "#123" in a pull request can be a pull request or an issue of another repository.
       if (/Could not resolve to an Issue/.test(error.message)) console.log(`#${issueNumber} is not an issue of ${repository}, skipping`);
-      else alert('update_failed', `#${issueNumber} not updated: ${error.message}`, [{ number: issueNumber }]);
+      else alert(ALERTS.updateFailed, `#${issueNumber} not updated: ${error.message}`, taskRefs([issueNumber]));
     }
   }
 
   if (missingPlannedEta.length > 0) {
     const list = missingPlannedEta.map((issue) => `#${issue.number} ${issue.title}`).join(', ');
-    alert('planned_eta_missing', `Development started without a Planned ETA: ${list}. Set the Planned ETA in the XTM Hub project.`, missingPlannedEta);
+    alert(ALERTS.plannedEtaMissing, `Development started without a Planned ETA: ${list}. Set the Planned ETA in the XTM Hub project.`, missingPlannedEta);
   }
 }
 
 try {
   await main();
 } catch (error) {
-  alert('script_failed', `project-dates failed: ${error.message}`);
+  alert(ALERTS.scriptFailed, `project-dates failed: ${error.message}`);
   process.exitCode = 1;
 }
 await sendAlerts();

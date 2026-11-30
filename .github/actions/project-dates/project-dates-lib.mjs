@@ -1,26 +1,46 @@
 // Pure rules of the task tracking dates (Planned ETA, Dev start date, Adjusted ETA, Prod date).
 // No network access here: project-dates.mjs reads the project, calls these functions and applies the result.
 
+// The project fields this action reads or writes, by name.
 export const FIELDS = {
   start: 'Dev start date',
   planned: 'Planned ETA',
   adjusted: 'Adjusted ETA',
   prod: 'Prod date',
+  status: 'Status',
 };
 
+// The status a release moves tasks to. The project must offer it as an option.
 export const DONE_STATUS = 'Done';
 const READY_TO_DEPLOY = 'ready to deploy';
-// The same statuses pr-issue-automation.yml never modifies.
-const FROZEN_STATUSES = ['done', 'cancelled', 'archived'];
+// Statuses pr-issue-automation.yml never modifies (lowercase). The workflow reads this list from here.
+export const FROZEN_STATUSES = ['done', 'cancelled', 'archived'];
 
-/** Issue numbers a pull request refers to, ignoring everything under its "Release notes" heading. */
+export const ALERTS = {
+  plannedEtaMissing: 'planned_eta_missing', // development started on tasks without a Planned ETA
+  fieldNotFound: 'project_field_not_found', // a project field this action needs was renamed or removed
+  statusNotFound: 'status_not_found', // the Done status is not an option of the project any more
+  updateFailed: 'update_failed', // the GitHub API refused to read or write a task
+  previousTagMissing: 'previous_tag_missing', // a release without a previous release tag: no Prod date written
+  scriptFailed: 'script_failed', // the script itself crashed
+};
+export const ALERT_TYPES = Object.values(ALERTS);
+
+/**
+ * Issue numbers a pull request refers to, ignoring everything under its "Release notes" heading: the section
+ * ends at the next heading of the same level or a higher one, so its own subsections stay excluded.
+ */
 export function extractIssueNumbers({ title = '', body = '' }) {
-  let inReleaseNotes = false;
+  let releaseNotesLevel = 0; // 0 outside the section, else the level (number of #) of its heading
   const kept = [];
   for (const line of (body || '').split('\n')) {
-    if (/^#{1,6}\s*release\s*notes?\b/i.test(line)) inReleaseNotes = true;
-    else if (/^#{1,6}\s/.test(line)) inReleaseNotes = false;
-    if (!inReleaseNotes) kept.push(line);
+    const heading = line.match(/^(#{1,6})\s+(.*)/);
+    if (heading) {
+      const level = heading[1].length;
+      if (/^release\s*notes?\b/i.test(heading[2])) releaseNotesLevel = level;
+      else if (releaseNotesLevel && level <= releaseNotesLevel) releaseNotesLevel = 0;
+    }
+    if (!releaseNotesLevel) kept.push(line);
   }
 
   const numbers = new Set();
@@ -30,8 +50,11 @@ export function extractIssueNumbers({ title = '', body = '' }) {
   return [...numbers];
 }
 
-export function today(now = new Date()) {
-  return now.toISOString().slice(0, 10);
+/** The UTC day (YYYY-MM-DD) of an ISO timestamp, or of now when there is none. */
+export function dayOf(timestamp) {
+  const date = timestamp ? new Date(timestamp) : new Date();
+  if (Number.isNaN(date.getTime())) throw new Error(`Invalid event date "${timestamp}"`);
+  return date.toISOString().slice(0, 10);
 }
 
 /**
@@ -60,7 +83,7 @@ export function planUpdate(event, item, day) {
       return plan;
     }
     plan.set.push({ field: FIELDS.start, date: day });
-    if (!dates[FIELDS.planned]) plan.warnings.push('planned_eta_missing');
+    if (!dates[FIELDS.planned]) plan.warnings.push(ALERTS.plannedEtaMissing);
   } else if (event === 'merge') {
     plan.set.push({ field: FIELDS.adjusted, date: day });
   } else if (event === 'release') {
@@ -76,21 +99,16 @@ export function planUpdate(event, item, day) {
   return plan;
 }
 
-/** The tag released just before `current`, from tags sorted newest first. Null for the first release. */
-export function previousTag(tagsNewestFirst, current) {
-  const index = tagsNewestFirst.indexOf(current);
-  if (index === -1) return null;
-  return tagsNewestFirst[index + 1] ?? null;
+/**
+ * The project fields an event needs, checked before anything is written: a renamed or removed field must stop the run
+ * instead of leaving a task half updated. `start` also reads Planned ETA, to know whether to alert.
+ */
+export function requiredFields(event) {
+  if (event === 'start') return [FIELDS.start, FIELDS.planned];
+  if (event === 'merge') return [FIELDS.adjusted];
+  if (event === 'release') return [FIELDS.prod, FIELDS.status];
+  throw new Error(`Unknown event "${event}"`);
 }
-
-export const ALERT_TYPES = [
-  'planned_eta_missing', // development started on tasks without a Planned ETA
-  'project_field_not_found', // a project field this script writes was renamed or removed
-  'status_not_found', // the Done status is not an option of the project any more
-  'update_failed', // the GitHub API refused to read or write a task
-  'previous_tag_missing', // a release without a previous release tag: no Prod date written
-  'script_failed', // the script itself crashed
-];
 
 /**
  * Body posted to the n8n webhook for one alert. n8n owns what happens next (Teams, routing, formatting), so the body
@@ -108,7 +126,8 @@ export function buildAlert({ type, message, issues = [], event, repository, runU
     run_url: runUrl || null,
     pull_request: pullRequest,
     release,
-    issues,
+    // Always the same shape, whatever the alert: title and url are null when the task was not read.
+    issues: issues.map((issue) => ({ number: String(issue.number), title: issue.title ?? null, url: issue.url ?? null })),
     message,
   };
 }
