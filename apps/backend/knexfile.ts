@@ -13,12 +13,15 @@ import {
   ServiceInstanceFilter,
   ServiceInstanceFilterKey,
   SubscriptionFilter,
+  SubscriptionFilterKey,
 } from './src/__generated__/resolvers-types';
 import portalConfig from './src/config';
 import { databaseContext } from './src/context/database.context';
 import { DocumentHelper } from './src/modules/document/document.helper';
-import { INTEGRATION_METADATA_KEYS } from './src/modules/shareable-resource/opencti/integration/integration.model';
 import { logApp } from './src/utils/app-logger.util';
+import { BadRequestErrorCode } from './src/utils/error/error.code';
+import { ErrorType } from './src/utils/error/error.type';
+import { BadRequestError } from './src/utils/error/error.util';
 import { isFeatureEnabled } from './src/utils/feature-flag.util';
 import { extractId } from './src/utils/utils';
 import { compareVersions, isValidVersion } from './src/utils/versioning';
@@ -117,6 +120,8 @@ export type ActionType = 'add' | 'edit' | 'delete' | 'merge' | 'invalidate';
 export type MethodType = 'select' | 'insert' | 'update' | 'del';
 
 interface Pagination {
+  // The filter allow-list the keys are checked against; defaults to the queried table (see FILTER_ALLOW_LISTS)
+  filterScope?: FilterScope;
   first?: number | null;
   after?: string | null;
   orderMode?: string | null;
@@ -284,13 +289,11 @@ type WhereFn = (
 ) => void;
 
 type FilterHandler = {
-  key: string;
   addJoin?: JoinFn;
   addWhere: WhereFn;
 };
 
 const createLabelFilter = (): FilterHandler => ({
-  key: FilterKey.Label,
   addWhere: (qb, type, values) => {
     if (!values.length) return;
     qb.whereExists(function () {
@@ -303,7 +306,6 @@ const createLabelFilter = (): FilterHandler => ({
 });
 
 const createSolutionCategoryFilter = (): FilterHandler => ({
-  key: FilterKey.SolutionCategory,
   addWhere: (qb, type, values) => {
     if (!values.length) return;
     qb.whereExists(function () {
@@ -316,7 +318,6 @@ const createSolutionCategoryFilter = (): FilterHandler => ({
 });
 
 const createEntityTypeFilter = (): FilterHandler => ({
-  key: FilterKey.EntityType,
   addWhere: (qb, _type, values) => {
     if (!values.length) return;
     const placeholders = values.map(() => '?').join(',');
@@ -338,7 +339,6 @@ const createEntityTypeFilter = (): FilterHandler => ({
 });
 
 const createTagsFilter = (): FilterHandler => ({
-  key: ServiceInstanceFilterKey.Tags,
   addWhere: (qb, _type, values) => {
     if (!values.length) return;
     const placeholders = values.map(() => '?').join(',');
@@ -350,7 +350,6 @@ const createTagsFilter = (): FilterHandler => ({
 });
 
 const createServiceDefinitionIdentifierFilter = (): FilterHandler => ({
-  key: ServiceInstanceFilterKey.ServiceDefinitionIdentifier,
   addJoin: (qb, type) => {
     qb.leftJoin(
       'ServiceDefinition',
@@ -366,7 +365,6 @@ const createServiceDefinitionIdentifierFilter = (): FilterHandler => ({
 });
 
 const createProductVersionFilter = (): FilterHandler => ({
-  key: FilterKey.ProductVersion,
   addWhere: (qb, _type, values) => {
     if (!values.length) return;
     const lowestVersion = [...values]
@@ -405,18 +403,9 @@ const createProductVersionFilter = (): FilterHandler => ({
   },
 });
 
-const createPlatformIdentifierFilterHandler = (): FilterHandler => ({
-  key: DeploymentRequestFilterKey.PlatformIdentifier,
-  addWhere: (qb, _type, values) => {
-    if (!values.length) return;
-    qb.whereIn('platform_identifier', values);
-  },
-});
-
 const NULL_FILTER_VALUE = 'null';
 
 const createParentIdFilterHandler = (): FilterHandler => ({
-  key: DeploymentRequestFilterKey.ParentId,
   addWhere: (qb, _type, values) => {
     if (!values.includes(NULL_FILTER_VALUE)) return;
     qb.whereNull('DeploymentRequest.parent_id');
@@ -424,7 +413,6 @@ const createParentIdFilterHandler = (): FilterHandler => ({
 });
 
 const createMetadataFilterHandler = (key: string): FilterHandler => ({
-  key,
   addWhere: (qb, _type, values) => {
     if (!values.length) return;
     qb.whereExists(function () {
@@ -437,26 +425,27 @@ const createMetadataFilterHandler = (key: string): FilterHandler => ({
   },
 });
 
-const createIdFilterHandler = (key: string): FilterHandler => ({
-  key,
+// `column` is written by the code of the entity it filters, never read from a request
+const createColumnFilterHandler = (column: string): FilterHandler => ({
   addWhere: (qb, _type, values) => {
     if (!values.length) return;
-    qb.whereIn(key, values.map(extractId));
+    qb.whereIn(column, values);
   },
 });
 
-const createDefaultFilterHandler = (key: string): FilterHandler => ({
-  key,
+// The values are Relay global ids, the column holds the raw ids
+const createIdColumnFilterHandler = (column: string): FilterHandler => ({
   addWhere: (qb, _type, values) => {
     if (!values.length) return;
-    qb.whereIn(key, values);
+    qb.whereIn(column, values.map(extractId));
   },
 });
 
 export const applyFilterJoins = (
   type: DatabaseType,
   queryContext: Knex.QueryBuilder,
-  filters: Filters | undefined | null
+  filters: Filters | undefined | null,
+  scope: string = type
 ) => {
   if (!filters?.length) return queryContext;
 
@@ -466,7 +455,7 @@ export const applyFilterJoins = (
     if (!key || keysSet.has(key)) continue;
     keysSet.add(key);
 
-    const f = getFilterHandler(key);
+    const f = getFilterHandler(scope, key);
     if (f.addJoin) {
       f.addJoin(queryContext, type);
     }
@@ -475,36 +464,117 @@ export const applyFilterJoins = (
   return queryContext;
 };
 
-const filterHandlers: Record<string, FilterHandler> = {
-  [FilterKey.Label]: createLabelFilter(),
-  [FilterKey.SolutionCategory]: createSolutionCategoryFilter(),
-  [FilterKey.EntityType]: createEntityTypeFilter(),
-  [ServiceInstanceFilterKey.Tags]: createTagsFilter(),
-  [ServiceInstanceFilterKey.ServiceDefinitionIdentifier]:
-    createServiceDefinitionIdentifierFilter(),
-  [FilterKey.ProductVersion]: createProductVersionFilter(),
-  [DeploymentRequestFilterKey.PlatformIdentifier]:
-    createPlatformIdentifierFilterHandler(),
-  [DeploymentRequestFilterKey.ParentId]: createParentIdFilterHandler(),
-};
+// What a request may filter on, per entity: the filter key of the request mapped to the handler that names the
+// column. A key that is not listed is refused (getFilterHandler); nothing falls back to using the key as a column.
+// An entity with no list refuses every filter.
+const FILTER_ALLOW_LISTS = {
+  Document: {
+    [FilterKey.Label]: createLabelFilter(),
+    [FilterKey.SolutionCategory]: createSolutionCategoryFilter(),
+    [FilterKey.EntityType]: createEntityTypeFilter(),
+    [FilterKey.ProductVersion]: createProductVersionFilter(),
+    [FilterKey.Slug]: createColumnFilterHandler('Document.slug'),
+    [FilterKey.IntegrationType]: createMetadataFilterHandler(
+      DocumentMetadataKeyCode.IntegrationType
+    ),
+    [FilterKey.ManagerSupported]: createMetadataFilterHandler(
+      DocumentMetadataKeyCode.ManagerSupported
+    ),
+    [FilterKey.Verified]: createMetadataFilterHandler(
+      DocumentMetadataKeyCode.Verified
+    ),
+    [FilterKey.LicenseType]: createMetadataFilterHandler(
+      DocumentMetadataKeyCode.LicenseType
+    ),
+    [FilterKey.FeedUrl]: createMetadataFilterHandler(
+      DocumentMetadataKeyCode.FeedUrl
+    ),
+  },
+  ServiceInstance: {
+    [ServiceInstanceFilterKey.Id]:
+      createIdColumnFilterHandler('ServiceInstance.id'),
+    [ServiceInstanceFilterKey.Tags]: createTagsFilter(),
+    [ServiceInstanceFilterKey.ServiceDefinitionIdentifier]:
+      createServiceDefinitionIdentifierFilter(),
+    [ServiceInstanceFilterKey.Public]: createColumnFilterHandler(
+      'ServiceInstance.public'
+    ),
+  },
+  Subscription: {
+    [SubscriptionFilterKey.OrganizationId]: createIdColumnFilterHandler(
+      'Subscription.organization_id'
+    ),
+    [SubscriptionFilterKey.ServiceInstanceId]: createIdColumnFilterHandler(
+      'Subscription.service_instance_id'
+    ),
+  },
+  DeploymentRequest: {
+    [DeploymentRequestFilterKey.Region]: createColumnFilterHandler(
+      'DeploymentRequest.region'
+    ),
+    [DeploymentRequestFilterKey.Type]: createColumnFilterHandler(
+      'DeploymentRequest.type'
+    ),
+    [DeploymentRequestFilterKey.HubStatus]: createColumnFilterHandler(
+      'DeploymentRequest.hub_status'
+    ),
+    [DeploymentRequestFilterKey.TargetState]: createColumnFilterHandler(
+      'DeploymentRequest.target_state'
+    ),
+    [DeploymentRequestFilterKey.ActualState]: createColumnFilterHandler(
+      'DeploymentRequest.actual_state'
+    ),
+    [DeploymentRequestFilterKey.PlatformIdentifier]: createColumnFilterHandler(
+      'DeploymentRequest.platform_identifier'
+    ),
+    [DeploymentRequestFilterKey.ParentId]: createParentIdFilterHandler(),
+  },
+  // The organisations of the members listed by the `users` query (alias of loadUserConnection)
+  User: {
+    [FilterKey.OrganizationId]: createIdColumnFilterHandler(
+      'UserOrg.organization_id'
+    ),
+  },
+  // The organisation of the pending users listed by the `pendingUsers` query (alias of loadPendingUsers)
+  PendingUser: {
+    [FilterKey.OrganizationId]: createIdColumnFilterHandler(
+      'UserOrgPendingFilter.organization_id'
+    ),
+  },
+  User_Organization_Pending: {
+    [FilterKey.OrganizationId]: createIdColumnFilterHandler(
+      'User_Organization_Pending.organization_id'
+    ),
+  },
+  // Set by the code of loadOrganizations, the `organizations` query takes no filter
+  Organization: {
+    [FilterKey.PersonalSpace]: createColumnFilterHandler(
+      'Organization.personal_space'
+    ),
+  },
+} satisfies Record<string, Record<string, FilterHandler>>;
 
-const getFilterHandler = (key: string): FilterHandler => {
-  if (filterHandlers[key]) {
-    return filterHandlers[key];
+export type FilterScope = keyof typeof FILTER_ALLOW_LISTS;
+
+// Maps rather than the objects themselves: a key such as `constructor` must not find anything
+const FILTER_HANDLERS_BY_SCOPE = new Map<string, Map<string, FilterHandler>>(
+  Object.entries(FILTER_ALLOW_LISTS).map(([scope, allowList]) => [
+    scope,
+    new Map<string, FilterHandler>(Object.entries(allowList)),
+  ])
+);
+
+// Throws before any query is built, with a client error that carries neither the key nor anything of the database
+const getFilterHandler = (scope: string, key: string): FilterHandler => {
+  const handler = FILTER_HANDLERS_BY_SCOPE.get(scope)?.get(key);
+  if (!handler) {
+    logApp.warn('Filter key refused', { scope, key });
+    const error = BadRequestError(BadRequestErrorCode.InvalidFilterKey);
+    // BadRequestError sets no code of its own, and Apollo would answer INTERNAL_SERVER_ERROR
+    error.extensions = { code: ErrorType.BadRequest };
+    throw error;
   }
-
-  // Check if it's a metadata filter
-  if (INTEGRATION_METADATA_KEYS.includes(key as DocumentMetadataKeyCode)) {
-    return createMetadataFilterHandler(key);
-  }
-
-  // Check if it's an ID filter
-  if (key.includes('id')) {
-    return createIdFilterHandler(key);
-  }
-
-  // Use default handler
-  return createDefaultFilterHandler(key);
+  return handler;
 };
 
 export const applyFilter = (
@@ -514,10 +584,11 @@ export const applyFilter = (
     | Filter
     | DeploymentRequestFilter
     | ServiceInstanceFilter
-    | SubscriptionFilter
+    | SubscriptionFilter,
+  scope: string = type
 ) => {
   if (!filter.key) return queryContext;
-  const f = getFilterHandler(filter.key);
+  const f = getFilterHandler(scope, filter.key);
   f.addWhere(queryContext, type, filter.value);
   return queryContext;
 };
@@ -525,12 +596,14 @@ export const applyFilter = (
 export const applyFilters = async (
   type: DatabaseType,
   queryContext: Knex.QueryBuilder,
-  filters: Filters
+  filters: Filters,
+  scope: string = type
 ) => {
   if (!filters?.length) return queryContext;
 
-  applyFilterJoins(type, queryContext, filters);
-  filters.forEach((filter) => applyFilter(queryContext, type, filter));
+  // Every key is checked by the joins, before any condition is added
+  applyFilterJoins(type, queryContext, filters, scope);
+  filters.forEach((filter) => applyFilter(queryContext, type, filter, scope));
 
   return queryContext;
 };
@@ -612,7 +685,8 @@ const collectLogicalFilterLeaves = (expr: LogicalFilterInput): Filter[] => {
 const applyLogicalFilterJoins = (
   type: DatabaseType,
   qb: Knex.QueryBuilder,
-  expr: LogicalFilterInput
+  expr: LogicalFilterInput,
+  scope: string
 ) => {
   const leaves = collectLogicalFilterLeaves(expr);
   const seenKeys = new Set<string>();
@@ -621,7 +695,7 @@ const applyLogicalFilterJoins = (
     if (!leaf.key || seenKeys.has(leaf.key)) continue;
     seenKeys.add(leaf.key);
 
-    const filter = getFilterHandler(leaf.key);
+    const filter = getFilterHandler(scope, leaf.key);
     if (filter.addJoin) {
       filter.addJoin(qb, type);
     }
@@ -631,10 +705,11 @@ const applyLogicalFilterJoins = (
 const applyLogicalFilterWhere = (
   type: DatabaseType,
   qb: Knex.QueryBuilder,
-  logicalFilter: LogicalFilterInput
+  logicalFilter: LogicalFilterInput,
+  scope: string
 ) => {
   if (logicalFilter.leaf) {
-    const filter = getFilterHandler(logicalFilter.leaf.key);
+    const filter = getFilterHandler(scope, logicalFilter.leaf.key);
     filter.addWhere(qb, type, logicalFilter.leaf.value);
     return;
   }
@@ -644,18 +719,18 @@ const applyLogicalFilterWhere = (
       children.forEach((child, index) => {
         if (index === 0) {
           groupQb.where((subQb) => {
-            applyLogicalFilterWhere(type, subQb, child);
+            applyLogicalFilterWhere(type, subQb, child, scope);
           });
           return;
         }
 
         if (logicalFilter.operator === LogicalOperator.Or) {
           groupQb.orWhere((subQb) => {
-            applyLogicalFilterWhere(type, subQb, child);
+            applyLogicalFilterWhere(type, subQb, child, scope);
           });
         } else {
           groupQb.andWhere((subQb) => {
-            applyLogicalFilterWhere(type, subQb, child);
+            applyLogicalFilterWhere(type, subQb, child, scope);
           });
         }
       });
@@ -666,11 +741,13 @@ const applyLogicalFilterWhere = (
 export const applyLogicalFilter = (
   type: DatabaseType,
   qb: Knex.QueryBuilder,
-  logicalFilter?: LogicalFilterInput
+  logicalFilter?: LogicalFilterInput,
+  scope: string = type
 ) => {
   if (!logicalFilter) return qb;
-  applyLogicalFilterJoins(type, qb, logicalFilter);
-  applyLogicalFilterWhere(type, qb, logicalFilter);
+  // Every key is checked by the joins, before any condition is added
+  applyLogicalFilterJoins(type, qb, logicalFilter, scope);
+  applyLogicalFilterWhere(type, qb, logicalFilter, scope);
 };
 
 export const paginate = async <T extends object, U>(
@@ -687,6 +764,7 @@ export const paginate = async <T extends object, U>(
     filters,
     logicalFilters,
     searchTerm,
+    filterScope = type,
   } = pagination;
   const currentOffset = decodeOffsetCursor(after);
   queryContext.queryContext({
@@ -695,10 +773,15 @@ export const paginate = async <T extends object, U>(
     connection: true,
   });
 
-  applyLogicalFilter(type, queryContext, logicalFilters ?? undefined);
+  applyLogicalFilter(
+    type,
+    queryContext,
+    logicalFilters ?? undefined,
+    filterScope
+  );
 
   if (filters) {
-    await applyFilters(type, queryContext, filters);
+    await applyFilters(type, queryContext, filters, filterScope);
   }
 
   await applySearch(

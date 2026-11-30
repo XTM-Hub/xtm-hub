@@ -95,6 +95,15 @@ before adding a lock, read [`.claude/skills/postgres-concurrency/SKILL.md`](../s
 
 `knexconfig.ts` holds the base connection; `knexfile.ts` layers on migrations, seeds, security and pagination.
 
+### Filters
+
+A filter key from a request is never used as a column name. `FILTER_ALLOW_LISTS` in `knexfile.ts` lists, per entity
+(the queried table, or the `filterScope` a `paginate` call names when one table backs two queries), the keys that
+entity accepts, each mapped to the handler that writes its column or join. `applyFilters`, `applyFilterJoins` and
+`applyLogicalFilter` refuse any other key with `INVALID_FILTER_KEY` (a client error) before a condition is added, and
+an entity with no list refuses every key. **A new filter is not usable until it is added to the list of its entity.**
+A new key in a GraphQL filter enum changes nothing on its own.
+
 ### Free-text search
 
 `searchTerm` on a paginated query is served by `applySearch` in `knexfile.ts`, which builds its `ILIKE` clauses from
