@@ -502,6 +502,65 @@ describe('usersOrganizationApp', () => {
       expect(acceptedUser?.id).toBe(user.id);
     });
 
+    it('should refresh the sessions of the accepted user', async () => {
+      // Given
+      requestContext.set({
+        user: contextAdminSecondOrga.user,
+      });
+      const updateUserSessionSpy = vi
+        .spyOn(sessionStoreManager, 'updateUserSession')
+        .mockResolvedValue();
+      const user = await insertTestUser();
+      await UserOrganizationPendingDomain.insertNewUserOrganizationPending({
+        user_id: user.id,
+        organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+      });
+
+      // When
+      await UserOrganizationApp.acceptPendingUserInOrganization({
+        userId: user.id,
+        organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+      });
+
+      // Then
+      expect(updateUserSessionSpy).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          id: user.id,
+          organizations: expect.arrayContaining([
+            expect.objectContaining({
+              id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+            }),
+          ]),
+          selected_org_capabilities: expect.any(Array),
+          capabilities: expect.any(Array),
+        })
+      );
+    });
+
+    it('should not refresh the sessions when the user has no pending request', async () => {
+      // Given
+      requestContext.set({
+        user: contextAdminSecondOrga.user,
+      });
+      const updateUserSessionSpy = vi
+        .spyOn(sessionStoreManager, 'updateUserSession')
+        .mockResolvedValue();
+      const user = await insertTestUser();
+      await TestHelper.user_Organization.create({
+        user_id: user.id,
+        organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+      });
+
+      // When
+      await UserOrganizationApp.acceptPendingUserInOrganization({
+        userId: user.id,
+        organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+      });
+
+      // Then
+      expect(updateUserSessionSpy).not.toHaveBeenCalled();
+    });
+
     it('should return null when user is neither pending nor member of the organization', async () => {
       requestContext.set({
         user: contextAdminSecondOrga.user,

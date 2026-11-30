@@ -196,6 +196,80 @@ describe('users admin app', () => {
       });
     });
 
+    describe('session refresh', () => {
+      const createdUserIds: UserId[] = [];
+
+      beforeEach(() => {
+        requestContext.set(requestContextAdminUser);
+      });
+
+      afterEach(async () => {
+        await Promise.all(
+          createdUserIds.splice(0).map((id) => UserHelper.removeUser({ id }))
+        );
+      });
+
+      const insertUser = async () => {
+        const user = await TestHelper.user.insert({
+          email: `edit-user-session-${uuidv4()}@second-orga.com`,
+          selected_organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        });
+        createdUserIds.push(user.id);
+        return user;
+      };
+
+      it('should refresh the sessions of the edited user with its new capabilities', async () => {
+        // Given
+        const updateUserSessionSpy = vi
+          .spyOn(sessionStoreManager, 'updateUserSession')
+          .mockResolvedValue();
+        const user = await insertUser();
+
+        // When
+        await UserAdminApp.editUser({
+          userId: user.id,
+          input: {
+            organization_capabilities: [
+              {
+                organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+                capabilities: [OrganizationCapability.ManageAccess],
+              },
+            ],
+          },
+        });
+
+        // Then
+        expect(updateUserSessionSpy).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            id: user.id,
+            selected_org_capabilities: [OrganizationCapability.ManageAccess],
+            capabilities: expect.any(Array),
+          })
+        );
+      });
+
+      it('should destroy the sessions of a disabled user instead of updating them', async () => {
+        // Given
+        const updateUserSessionSpy = vi
+          .spyOn(sessionStoreManager, 'updateUserSession')
+          .mockResolvedValue();
+        const destroyUserSessionsSpy = vi
+          .spyOn(sessionStoreManager, 'destroyUserSessions')
+          .mockResolvedValue();
+        const user = await insertUser();
+
+        // When
+        await UserAdminApp.editUser({
+          userId: user.id,
+          input: { disabled: true },
+        });
+
+        // Then
+        expect(destroyUserSessionsSpy).toHaveBeenCalledExactlyOnceWith(user.id);
+        expect(updateUserSessionSpy).not.toHaveBeenCalled();
+      });
+    });
+
     describe('last administrator protection', () => {
       it('should prevent deletion of the last organization administrator', async () => {
         requestContext.set(requestContextAdminUser);
@@ -403,6 +477,37 @@ describe('users admin app', () => {
 
       await expect(call).rejects.toThrow(ErrorCode.CantAddUserToPersonalSpace);
     });
+
+    it('should refresh the sessions of the accepted user with the granted capabilities', async () => {
+      // Given
+      requestContext.set(requestContextAdminSecondOrga);
+      const updateUserSessionSpy = vi
+        .spyOn(sessionStoreManager, 'updateUserSession')
+        .mockResolvedValue();
+      const pendingUser = await TestHelper.user.insertWithPendingOrganization(
+        {
+          email: `edit-capabilities-${uuidv4()}@second-orga.com`,
+          selected_organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        },
+        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID
+      );
+      createdUsers.push(pendingUser);
+
+      // When
+      await UserAdminApp.editUserCapabilities({
+        userId: pendingUser.id,
+        input: { capabilities: [OrganizationCapability.ManageAccess] },
+      });
+
+      // Then
+      expect(updateUserSessionSpy).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          id: pendingUser.id,
+          selected_org_capabilities: [OrganizationCapability.ManageAccess],
+          capabilities: expect.any(Array),
+        })
+      );
+    });
   });
 
   describe('addUser', () => {
@@ -592,6 +697,9 @@ describe('users admin app', () => {
   });
 
   describe('bulkAcceptPendingUserInOrganization', () => {
+    // Captured before beforeEach spies on it, to let a test call through
+    const acceptPendingUserWithCapabilities =
+      UserHelper.acceptPendingUserWithCapabilities;
     let createdUsers: User[];
     let mockAcceptPendingUser: MockInstance<
       typeof UserHelper.acceptPendingUserWithCapabilities
@@ -830,6 +938,43 @@ describe('users admin app', () => {
         organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
         orgCapabilities: [],
       });
+    });
+
+    it('should refresh the sessions of each accepted user and skip a user whose acceptance failed', async () => {
+      // Given
+      const [failingUser, acceptedUser] = createdUsers;
+      const updateUserSessionSpy = vi
+        .spyOn(sessionStoreManager, 'updateUserSession')
+        .mockResolvedValue();
+      mockAcceptPendingUser.mockImplementation((input) => {
+        if (input.user_id === failingUser!.id) {
+          return Promise.reject(new Error('boom'));
+        }
+        return acceptPendingUserWithCapabilities(input);
+      });
+
+      // When
+      await UserAdminApp.bulkAcceptPendingUserInOrganization(
+        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        [failingUser!.id, acceptedUser!.id],
+        undefined,
+        [],
+        []
+      );
+
+      // Then
+      expect(updateUserSessionSpy).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          id: acceptedUser!.id,
+          organizations: expect.arrayContaining([
+            expect.objectContaining({
+              id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+            }),
+          ]),
+          selected_org_capabilities: expect.any(Array),
+          capabilities: expect.any(Array),
+        })
+      );
     });
   });
   describe('bulkRemovePendingUserFromOrganization', () => {
