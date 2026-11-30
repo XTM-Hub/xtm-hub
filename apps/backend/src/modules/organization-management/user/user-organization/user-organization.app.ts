@@ -324,18 +324,20 @@ export const UserOrganizationApp = {
         );
 
       if (!pendingUser) {
-        return false;
+        return undefined;
       }
 
-      await UserHelper.acceptPendingUserWithCapabilities({
+      return UserHelper.acceptPendingUserInDatabase({
         user_id: userId,
         organization_id: organizationId,
         orgCapabilities: [],
       });
-      return true;
     });
     if (accepted) {
-      await UserHelper.refreshUserSessions(userId);
+      await UserHelper.publishAcceptedUser({
+        ...accepted,
+        organization_id: organizationId,
+      });
     }
 
     const user = await UserDomain.loadUserBy({

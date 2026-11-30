@@ -250,7 +250,12 @@ export const UserHelper = {
     }
   },
 
-  acceptPendingUserWithCapabilities: async ({
+  /**
+   * Database part of a pending user acceptance, with no side effect: it may
+   * run inside a caller's transaction. Once that transaction commits, pass the
+   * result to publishAcceptedUser.
+   */
+  acceptPendingUserInDatabase: ({
     user_id,
     organization_id,
     orgCapabilities,
@@ -258,8 +263,8 @@ export const UserHelper = {
     user_id: UserId;
     organization_id: OrganizationId;
     orgCapabilities?: string[] | null;
-  }) => {
-    const { user, userMapped } = await withTransaction(async () => {
+  }) =>
+    withTransaction(async () => {
       await UserOrganizationDomain.createUserOrganizationRelationAndRemovePending(
         {
           user_id,
@@ -267,12 +272,28 @@ export const UserHelper = {
         }
       );
 
-      return await updateUserCapabilities({
+      return updateUserCapabilities({
         user_id,
         organization_id,
         orgCapabilities,
       });
-    });
+    }),
+
+  /**
+   * Refresh the sessions before the events: the MeUser event makes the
+   * client query with its new capabilities, which @auth reads from the session.
+   * Call it after the acceptance commits.
+   */
+  publishAcceptedUser: async ({
+    user,
+    userMapped,
+    organization_id,
+  }: {
+    user: UserWithOrganizationsAndRole;
+    userMapped: GraphqlUser;
+    organization_id: OrganizationId;
+  }) => {
+    await refreshUserSessions(user.id);
 
     await dispatch('User', 'edit', user);
     await dispatch('MeUser', 'edit', userMapped, 'User');
@@ -283,7 +304,23 @@ export const UserHelper = {
 
     await dispatch('UserPending', 'delete', userPendingPayload, 'User');
     await dispatch('User', 'add', user);
-    return user;
+  },
+
+  /**
+   * Accept and publish in one go. Not for a caller inside a transaction: it
+   * would publish before that transaction commits.
+   */
+  acceptPendingUserWithCapabilities: async (input: {
+    user_id: UserId;
+    organization_id: OrganizationId;
+    orgCapabilities?: string[] | null;
+  }) => {
+    const accepted = await UserHelper.acceptPendingUserInDatabase(input);
+    await UserHelper.publishAcceptedUser({
+      ...accepted,
+      organization_id: input.organization_id,
+    });
+    return accepted.user;
   },
 
   updateUserOrgCapabilitiesAndDispatch: async ({

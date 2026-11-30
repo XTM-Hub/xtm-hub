@@ -508,6 +508,35 @@ describe('users admin app', () => {
         })
       );
     });
+
+    it('should refresh the sessions before notifying the accepted user', async () => {
+      // Given
+      requestContext.set(requestContextAdminSecondOrga);
+      const updateUserSessionSpy = vi
+        .spyOn(sessionStoreManager, 'updateUserSession')
+        .mockResolvedValue();
+      const dispatchSpy = vi.spyOn(pub, 'dispatch').mockResolvedValue();
+      const pendingUser = await TestHelper.user.insertWithPendingOrganization(
+        { email: `edit-capabilities-${uuidv4()}@second-orga.com` },
+        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID
+      );
+      createdUsers.push(pendingUser);
+
+      // When
+      await UserAdminApp.editUserCapabilities({
+        userId: pendingUser.id,
+        input: { capabilities: [OrganizationCapability.ManageAccess] },
+      });
+
+      // Then
+      const meUserEventIndex = dispatchSpy.mock.calls.findIndex(
+        ([type]) => type === 'MeUser'
+      );
+      expect(meUserEventIndex).not.toBe(-1);
+      expect(updateUserSessionSpy.mock.invocationCallOrder[0]).toBeLessThan(
+        dispatchSpy.mock.invocationCallOrder[meUserEventIndex]!
+      );
+    });
   });
 
   describe('addUser', () => {
