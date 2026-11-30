@@ -6,6 +6,7 @@ import { TestHelper } from '../../../../../tests/helper/test.helper';
 import {
   contextAdminSecondOrga,
   contextSimpleUserSecondOrga,
+  requestContextAdminSecondOrga,
   // eslint-disable-next-line no-restricted-imports -- needed to test platform admin bypass behavior in removeUserFromOrganization authorization
   requestContextAdminUser,
   TEST_ORGANIZATIONS,
@@ -397,6 +398,56 @@ describe('usersOrganizationApp', () => {
       await expect(call).rejects.toThrow(
         ErrorCode.EmailOutsideOrganizationError
       );
+    });
+  });
+  describe('assertUserCanBeAddedToOrganization', () => {
+    let organization: Organization;
+
+    beforeEach(async () => {
+      requestContext.set(requestContextAdminSecondOrga);
+      organization = await TestHelper.organization.create({
+        domains: ['acme.example'],
+      });
+    });
+
+    afterEach(async () => {
+      await TestHelper.organization.delete({ id: organization.id });
+    });
+
+    it.each([
+      '@acme.example@attacker.example',
+      'x..@acme.example',
+      '@acme.example',
+      'a@attacker.example#@acme.example',
+      'a@sub.acme.example',
+      'a@attacker.example',
+      'a@acme.example%00',
+      'a@acme.example\u0000',
+      'a%00@acme.example',
+      'a@\u0430cme.example',
+      '\u0430@acme.example',
+    ])('should refuse %j', async (email) => {
+      const call = UserOrganizationApp.assertUserCanBeAddedToOrganization({
+        organization,
+        email,
+      });
+
+      await expect(call).rejects.toThrow(
+        ErrorCode.EmailOutsideOrganizationError
+      );
+    });
+
+    it.each([
+      'a@acme.example',
+      'a@ACME.example',
+      'First.Last+tag@Acme.Example',
+    ])('should accept %j', async (email) => {
+      const call = UserOrganizationApp.assertUserCanBeAddedToOrganization({
+        organization,
+        email,
+      });
+
+      await expect(call).resolves.toBeUndefined();
     });
   });
   describe('changeSelectedOrganization', () => {

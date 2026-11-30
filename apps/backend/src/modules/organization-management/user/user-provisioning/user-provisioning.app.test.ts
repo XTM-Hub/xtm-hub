@@ -445,6 +445,37 @@ describe('userProvisioningApp', () => {
       expect(dispatchSpy).toHaveBeenCalledWith('User', 'add', user);
     });
 
+    it.each([
+      '@acme.example@attacker.example',
+      'x..@acme.example',
+      '@acme.example',
+      'a@attacker.example#@acme.example',
+      'a@acme.example%00',
+      'a@\u0430cme.example',
+    ])(
+      'should reject %j before checking the caller or creating any account',
+      async (email) => {
+        const sendMailSpy = vi
+          .spyOn(MailService, 'sendMail')
+          .mockResolvedValue();
+
+        const call = UserProvisioningApp.provisionUserForOrganizations({
+          userData: { email },
+          orgCapabilities: [
+            {
+              organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+              capabilities: [],
+            },
+          ],
+          mode: 'add',
+        });
+
+        await expect(call).rejects.toThrow(ErrorCode.InvalidEmail);
+        expect(await UserDomain.loadUserBy({ email })).toBeUndefined();
+        expect(sendMailSpy).not.toHaveBeenCalled();
+      }
+    );
+
     it('should reject and not create the user when the caller lacks capabilities on one of the target organizations', async () => {
       const email = `provision-${uuidv4()}@filigran.io`;
 

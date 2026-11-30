@@ -441,6 +441,57 @@ describe('users admin app', () => {
       expect(capabilities).toEqual([OrganizationCapability.ManageAccess]);
     });
 
+    it.each([
+      '@acme.example@attacker.example',
+      'x..@acme.example',
+      '@acme.example',
+      'a@attacker.example#@acme.example',
+    ])(
+      'should refuse %j, even for a platform admin, and create no account',
+      async (email) => {
+        const call = UserAdminApp.addUser({
+          email,
+          organization_capabilities: [
+            {
+              organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+              capabilities: [],
+            },
+          ],
+        });
+
+        await expect(call).rejects.toThrow(ErrorCode.InvalidEmail);
+        expect(await UserDomain.loadUserBy({ email })).toBeUndefined();
+      }
+    );
+
+    it.each([
+      '@second-orga.com@attacker.example',
+      'x..@second-orga.com',
+      '@second-orga.com',
+      'a@attacker.example#@second-orga.com',
+      'a@sub.second-orga.com',
+    ])(
+      'should refuse %j for an organization admin with EmailOutsideOrganizationError',
+      async (email) => {
+        requestContext.set(requestContextAdminSecondOrga);
+
+        const call = UserAdminApp.addUser({
+          email,
+          organization_capabilities: [
+            {
+              organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+              capabilities: [],
+            },
+          ],
+        });
+
+        await expect(call).rejects.toThrow(
+          ErrorCode.EmailOutsideOrganizationError
+        );
+        expect(await UserDomain.loadUserBy({ email })).toBeUndefined();
+      }
+    );
+
     it('should replace prior organization memberships instead of adding to them', async () => {
       const email = `add-user-${uuidv4()}@second-orga.com`;
       createdEmails.push(email);

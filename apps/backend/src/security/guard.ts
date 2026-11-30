@@ -17,6 +17,7 @@ import { UserServiceDomain } from '../modules/user-service/user-service.domain';
 import { logApp } from '../utils/app-logger.util';
 import { ErrorCode } from '../utils/error/error.code';
 import { BadRequestError, ForbiddenAccess } from '../utils/error/error.util';
+import { isValidEmail } from '../utils/verify-email.util';
 import { isUserAdminPlatform } from './access';
 import { ApiTokenReach } from './api-token-reach';
 
@@ -141,8 +142,10 @@ export const securityGuard = {
   ) => {
     if (isUserAdminPlatform(user)) return;
 
-    const [organizationFromEmail] =
-      await OrganizationDomain.loadOrganizationsFromEmail(email);
+    // Strict check first: a malformed address never belongs to an organization, whatever the lookup returns
+    const [organizationFromEmail] = isValidEmail(email)
+      ? await OrganizationDomain.loadOrganizationsFromEmail(email)
+      : [];
 
     if (organizationId !== organizationFromEmail?.id) {
       logApp.warn(
