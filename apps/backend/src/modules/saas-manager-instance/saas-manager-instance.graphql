@@ -49,15 +49,15 @@ type Mutation {
 
 # How many platforms in service each value of a filter of saasManagerPlatforms keeps, as its enum value. Each facet
 # applies the search and the other filters, never its own, so that checking a value leaves the counts of the others.
-# A value no platform has is left out; the values are sorted by count, the largest first, then by value.
+# A value no platform has is left out; the values come in no particular order.
 type SaasManagerInstanceFacets {
   # The platforms of a product the Hub does not know are not counted.
   products: [FacetBucket!]!
   # Whatever the case of the plan; the plans not named as a size are not counted.
   plans: [FacetBucket!]!
-  # Each contract end counts the platforms of its own days, so they overlap: under_90_days counts the ones
-  # under_30_days does. With contractEndRange, custom counts the platforms within its days. The platforms without an
-  # end date are not counted.
+  # Each contract end counts the platforms of its own end dates, so they overlap: under_90_days counts the ones
+  # under_30_days does. With contractEndRange, custom counts the platforms ending within its days. The platforms
+  # without an end date are not counted.
   contract_ends: [FacetBucket!]!
   hub_connections: [FacetBucket!]!
   # The issues overlap: a platform with several counts in each. A platform without any measure is not counted.

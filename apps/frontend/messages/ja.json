@@ -33,7 +33,6 @@
   "CSMBoard": {
     "Customer": "顧客",
     "Organization": "組織",
-    "Administrators": "管理者",
     "Products": "製品",
     "ProductVersion": "バージョン: {version}",
     "Plan": "プラン",
@@ -47,7 +46,6 @@
     "Database": "データベース",
     "FileStorage": "ファイルストレージ",
     "Availability": "可用性",
-    "Version": "バージョン",
     "ContractEnd": "契約終了日",
     "ContractEndUnder30Days": "30日未満",
     "ContractEndUnder60Days": "60日未満",
@@ -69,6 +67,7 @@
     "Tour": {
       "Table": "この表には、SaaS Manager のすべての SaaS プラットフォームと、そこから取得したデータが表示されます。",
       "Search": "顧客名、組織、または組織管理者のメールアドレスでプラットフォームを検索できます。",
+      "Filters": "製品、プラン、契約終了日、Hub への接続、ヘルスでリストを絞り込めます。フィルターは自由に組み合わせられます。",
       "ProductFilter": "特定の製品のプラットフォームだけを表示できます。",
       "HubColumns": "顧客が製品を XTM Hub に接続すると、これらの列に情報が表示されます。「{viewMetrics}」をクリックすると、プラットフォームの詳細なメトリクスを確認できます。",
       "HoverDetails": "これらの列のセルにカーソルを合わせると、管理者のメールアドレス、製品のバージョン、正確な契約終了日などの詳細が表示されます。",

@@ -741,16 +741,11 @@ export const selectSaasPlatformIdsByOwnerOrganizationLike = (
     .select('PlatformConfiguration.platform_id');
 
 /**
- * The platform ids of the SaaS registrations the board links to their metrics: any but an XTM One registration, which
- * has no metrics page. Never null, so that NOT IN on them is safe.
+ * The platform ids of the SaaS registrations the board links to their metrics. Never null, so that NOT IN on them is
+ * safe.
  */
 export const selectConnectedSaasPlatformIds = (): Knex.QueryBuilder =>
-  selectActiveSaasRegistrations()
-    .whereNot(
-      'ServiceDefinition.identifier',
-      ServiceDefinitionIdentifier.XtmoneRegistration
-    )
-    .select('PlatformConfiguration.platform_id');
+  selectActiveSaasRegistrations().select('PlatformConfiguration.platform_id');
 
 /**
  * The name of the organization SaasPlatform.registered_platform shows for the platform whose id is at the column, as a

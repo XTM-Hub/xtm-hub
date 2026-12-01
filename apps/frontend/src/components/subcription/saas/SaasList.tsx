@@ -9,7 +9,6 @@ import { useSaasListLocalstorage } from '@/components/subcription/saas/saas-list
 import {
   getDatabaseUsagePercent,
   getSaasPlatformServicePath,
-  NO_SAAS_LIST_FILTERS,
   type SaasListFilters,
   toSaasListFacetCounts,
   toSaasListFilterVariables,
@@ -66,7 +65,7 @@ import {
 import { keepPreviousData } from '@tanstack/react-query';
 import { ColumnDef } from '@tanstack/react-table';
 import { useFormatter } from 'next-intl';
-import { ChangeEvent, useMemo, useState } from 'react';
+import { ChangeEvent, useCallback, useMemo, useState } from 'react';
 import { useDebounceCallback } from 'usehooks-ts';
 
 export const SaasList = () => {
@@ -285,11 +284,12 @@ export const SaasList = () => {
     setColumnVisibility,
     columnSizing,
     setColumnSizing,
+    filters,
+    setFilters,
     resetAll,
     removeOrder,
   } = useSaasListLocalstorage(columns);
   const [searchTerm, setSearchTerm] = useState<string | null>(null);
-  const [filters, setFilters] = useState<SaasListFilters>(NO_SAAS_LIST_FILTERS);
   const { pagination, cursor, setPagination, onPaginationChange } =
     useTablePagination({
       pageSize,
@@ -345,11 +345,14 @@ export const SaasList = () => {
     [data]
   );
 
-  const resetToFirstPage = () =>
-    setPagination((previousPagination) => ({
-      ...previousPagination,
-      pageIndex: 0,
-    }));
+  const resetToFirstPage = useCallback(
+    () =>
+      setPagination((previousPagination) => ({
+        ...previousPagination,
+        pageIndex: 0,
+      })),
+    [setPagination]
+  );
 
   const updateSearchTerm = (nextSearchTerm: string) => {
     setSearchTerm(nextSearchTerm.trim() || null);
@@ -367,16 +370,19 @@ export const SaasList = () => {
     updateSearchTerm('');
   };
 
-  const updateFilters = (nextFilters: Partial<SaasListFilters>) => {
-    setFilters((previousFilters) => ({ ...previousFilters, ...nextFilters }));
-    resetToFirstPage();
-  };
+  // Stable, so the filters rebuild their sections only when the filters or their counts change.
+  const updateFilters = useCallback(
+    (nextFilters: Partial<SaasListFilters>) => {
+      setFilters((previousFilters) => ({ ...previousFilters, ...nextFilters }));
+      resetToFirstPage();
+    },
+    [setFilters, resetToFirstPage]
+  );
 
-  const filterProps = {
-    filters,
-    facetCounts,
-    onFiltersChange: updateFilters,
-  };
+  const filterProps = useMemo(
+    () => ({ filters, facetCounts, onFiltersChange: updateFilters }),
+    [filters, facetCounts, updateFilters]
+  );
 
   const onSortingChange = (updater: unknown) => {
     handleSortingChange<SaasPlatformOrdering>({
@@ -406,7 +412,9 @@ export const SaasList = () => {
               sticks to the top of the page. */}
           <div className="grid grid-cols-[minmax(0,1fr)] gap-y-3 sm:grid-cols-[250px_minmax(0,1fr)] sm:gap-x-3 sm:gap-y-4 [--list-header-height:0px]">
             {/* Stretched over the row of the table, so the sidebar sticks while the table scrolls. */}
-            <div className="max-sm:hidden sm:col-start-1 sm:row-start-2">
+            <div
+              {...saasListTourTarget(SAAS_LIST_TOUR_TARGET.Filters)}
+              className="max-sm:hidden sm:col-start-1 sm:row-start-2">
               <SaasListFilter
                 variant="sidebar"
                 {...filterProps}

@@ -161,9 +161,9 @@ enum SaasPlatformPlan {
   XL
 }
 
-# How soon the contract of a platform ends, counted in started days as contract_status: each under_N_days keeps the
-# contracts not ended with less than N days left, ended the ones contract_status shows as ended. A platform without an
-# end date has none of them.
+# How soon the contract of a platform ends, counted in started days from now to the instant of its end date, as
+# contract_status: each under_N_days keeps the contracts not ended with less than N days left, ended the ones
+# contract_status shows as ended. A platform without an end date has none of them.
 enum SaasPlatformContractEnd {
   under_30_days
   under_60_days
@@ -187,9 +187,10 @@ enum SaasPlatformHubConnection {
   not_connected
 }
 
-# The days of the end date, both included: each bound is the UTC day of the Date sent, a day (YYYY-MM-DD) or a date with
-# its offset. A platform without an end date is never in it. Refused with INVALID_SAAS_PLATFORM_CONTRACT_END_RANGE
-# without any bound, with a bound that is not a date, or with from after to.
+# The UTC days of the end date, both whole: from the midnight UTC that starts from, up to the one that ends to. Each
+# bound is the UTC day of the Date sent, a day (YYYY-MM-DD) or a date with its offset. A platform without an end date is
+# never in it. Refused with INVALID_SAAS_PLATFORM_CONTRACT_END_RANGE without any bound, with a bound that is not a
+# date, or with from after to.
 input SaasPlatformContractEndRangeInput {
   # On this day or after it; null, from the first one.
   from: Date

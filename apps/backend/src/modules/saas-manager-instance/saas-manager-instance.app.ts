@@ -13,14 +13,14 @@ import { toUtcDay } from '../../utils/format';
 import { isRecord } from '../../utils/typescript';
 import { isUuid } from '../../utils/uuid.util';
 import {
-  toSaasPlatformContractEndBuckets,
-  toSaasPlatformEndDateRanges,
-} from '../product-information/product-information.helper';
-import {
   SaasManagerInstanceDomain,
   type SaasManagerInstanceRow,
 } from './saas-manager-instance.domain';
-import { toSaasProduct } from './saas-manager-instance.helper';
+import {
+  toSaasPlatformContractEndBuckets,
+  toSaasPlatformEndDateRanges,
+  toSaasProduct,
+} from './saas-manager-instance.helper';
 import {
   SaasManagerInstanceSchema,
   type ValidSaasManagerInstance,

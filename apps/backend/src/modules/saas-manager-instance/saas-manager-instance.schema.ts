@@ -11,7 +11,7 @@ export const STATUS_FAMILIES = [
 // SaaS Manager lists only the instances in service to the Hub.
 export const IN_SERVICE_STATUS_FAMILY = STATUS_FAMILIES[0];
 
-// A day, or a date with its offset: the Hub reads the UTC day of either.
+// A day, read at its midnight UTC, or a date with its seconds and its offset.
 export const IsoDayOrDateTime = z.union([
   z.iso.date(),
   z.iso.datetime({ offset: true }),
@@ -37,7 +37,7 @@ const InstanceData = z.looseObject({
   product: z.string().nullish(),
   commercial_model: z.string().nullish(),
   start_date: z.iso.date().nullish(),
-  // A day, or a date with its offset, of which the list serves the UTC day.
+  // The list shows and filters on its instant, and orders on its UTC day.
   end_date: IsoDayOrDateTime.nullish(),
   sla_cmtd: z.number().nullish(),
   storage: z

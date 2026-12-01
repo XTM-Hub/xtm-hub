@@ -1,27 +1,22 @@
 import { ClearAllFiltersButton } from '@/components/service/components/header/filter/ClearAllFiltersButton';
 import {
-  type FilterAnalyticsIds,
-  RESOURCE_FILTER_ANALYTICS_IDS,
-} from '@/components/service/components/header/filter/filter-analytics-ids';
+  FilterPanelState,
+  type FilterPanelStateProps,
+  type ResolvedFilterPanelState,
+} from '@/components/service/components/header/filter/FilterPanelState';
 import { ServiceListFilterSection } from '@/components/service/components/header/filter/ServiceListFilterSection';
-import {
-  type FiltersClearState,
-  useClearAllFilters,
-  useServiceListFiltersClearState,
-} from '@/components/service/components/header/filter/use-clear-all-filters';
+import { useClearAllFilters } from '@/components/service/components/header/filter/use-clear-all-filters';
 import { FilterMap } from '@/components/service/components/header/ServiceListHeader';
 import { useTranslate } from '@/hooks/use-translate';
 import { Text } from '@filigran/design-system';
 import { useIsClient } from 'usehooks-ts';
 
-interface FilterSidebarProps {
+interface FilterSidebarProps extends Omit<FilterPanelStateProps, 'children'> {
   filters: FilterMap;
-  /** The filters of a list that keeps them itself; by default, those of the service list storage. */
-  clearState?: FiltersClearState;
-  analyticsIds?: FilterAnalyticsIds;
 }
 
-type FilterSidebarContentProps = Required<FilterSidebarProps>;
+type FilterSidebarContentProps = Pick<FilterSidebarProps, 'filters'> &
+  ResolvedFilterPanelState;
 
 /**
  * Sticky filter column shared by the public and private document lists and
@@ -77,32 +72,19 @@ const FilterSidebarContent = ({
   );
 };
 
-const ServiceListFilterSidebar = (
-  props: Omit<FilterSidebarContentProps, 'clearState'>
-) => {
-  const clearState = useServiceListFiltersClearState();
-  return (
-    <FilterSidebarContent
-      {...props}
-      clearState={clearState}
-    />
-  );
-};
-
 export const FilterSidebar = ({
+  filters,
   clearState,
-  analyticsIds = RESOURCE_FILTER_ANALYTICS_IDS,
-  ...props
-}: FilterSidebarProps) =>
-  clearState ? (
-    <FilterSidebarContent
-      {...props}
-      clearState={clearState}
-      analyticsIds={analyticsIds}
-    />
-  ) : (
-    <ServiceListFilterSidebar
-      {...props}
-      analyticsIds={analyticsIds}
-    />
-  );
+  analyticsIds,
+}: FilterSidebarProps) => (
+  <FilterPanelState
+    clearState={clearState}
+    analyticsIds={analyticsIds}>
+    {(state) => (
+      <FilterSidebarContent
+        filters={filters}
+        {...state}
+      />
+    )}
+  </FilterPanelState>
+);

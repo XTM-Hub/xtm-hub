@@ -1,7 +1,7 @@
 import type { Knex } from 'knex';
 import { db, dbConnections, dbRaw } from '../../../knexfile';
 import {
-  FacetBucket,
+  type FacetBucket,
   OrderingMode,
   SaasManagerInstanceFacets,
   SaasPlatformHealth,
@@ -25,6 +25,8 @@ import {
   SAAS_PLATFORM_SLA_RATIO_SCALE,
   SAAS_PLATFORM_SLA_TARGET,
   SAAS_PLATFORM_STORAGE_USAGE_HIGH_PERCENT,
+  type SaasManagerInstanceContractEndRange,
+  type SaasManagerInstanceEndDateRange,
 } from './saas-manager-instance.helper';
 import { IN_SERVICE_STATUS_FAMILY } from './saas-manager-instance.schema';
 
@@ -56,17 +58,6 @@ export interface SaasManagerInstancePagination extends SaasManagerInstanceFilter
   orderMode: OrderingMode;
 }
 
-// UTC days, as YYYY-MM-DD, both included, at least one: a bound left out does not limit the end date. An instance
-// without an end date is never in a range.
-export type SaasManagerInstanceEndDateRange =
-  { from: string; to?: string } | { from?: string; to: string };
-
-// The contract ends the facets count, each with the days of its end dates.
-export interface SaasManagerInstanceContractEndRange {
-  value: string;
-  range: SaasManagerInstanceEndDateRange;
-}
-
 // The plan names that are sizes, from the smallest: the plans the list filters on.
 const PLAN_SIZES: SaasPlatformPlan[] = [
   SaasPlatformPlan.S,
@@ -80,15 +71,48 @@ const SAAS_PRODUCTS: SaasProduct[] = Object.values(SaasProduct);
 // The plan as a size, whatever its case: what the list filters, orders and counts on.
 const planSizeOf = () => dbRaw('UPPER(??)', [`${TABLE}.plan_name`]);
 
-// Compared as dates: the days are bound as text, read without any time zone. NULL is in no range.
+/*
+ * The end date of an instance, as the board reads it to show its contract_status (parseSaasPlatformContractStatus of
+ * product-information.helper.ts): the instant of data.end_date, not the UTC day of the end_date column, which only
+ * orders the list. A change of how either reads it must be made in both. The parity test of
+ * product-information.helper.test.ts checks they agree.
+ */
+
+// The shapes of IsoDayOrDateTime (saas-manager-instance.schema.ts), which the push accepts: a day, or a date with its
+// seconds and its offset.
+const END_DATE_DAY_PATTERN = '^\\d{4}-\\d{2}-\\d{2}$';
+const END_DATE_TIME_PATTERN =
+  '^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d+)?(Z|[+-]([01]\\d|2[0-3]):[0-5]\\d)$';
+
+/**
+ * The end date of the instance as a timestamptz, read as Date.parse does: a day at its midnight UTC, a date at its own
+ * offset, whatever the TimeZone of the session, to the millisecond. NULL without an end date: none, not a string, an
+ * empty one, or a value of another shape or that is not a date, which never fails the query. An offset beyond ±15:59,
+ * which no time zone has and PostgreSQL does not take, is read as no end date too.
+ */
+const endDateOf = (): Knex.Raw => {
+  const sent = dbRaw("(?? ->> 'end_date')", [`${TABLE}.data`]);
+  const dateTime = dbRaw(
+    "(CASE WHEN ? ~ ? THEN ? || 'T00:00:00Z' WHEN ? ~ ? THEN ? END)",
+    [sent, END_DATE_DAY_PATTERN, sent, sent, END_DATE_TIME_PATTERN, sent]
+  );
+  return dbRaw(
+    "(CASE WHEN pg_input_is_valid(?, 'timestamptz') THEN date_trunc('milliseconds', ?::timestamptz, 'UTC') END)",
+    [dateTime, dateTime]
+  );
+};
+
+// Compared as instants: each bound is bound as an ISO string and cast to timestamptz. NULL is in no range.
 const isEndDateIn = ({ from, to }: SaasManagerInstanceEndDateRange) => {
-  const bounds: { operator: '>=' | '<='; day: string }[] = [
-    ...(from ? [{ operator: '>=' as const, day: from }] : []),
-    ...(to ? [{ operator: '<=' as const, day: to }] : []),
+  const bounds: { operator: '>=' | '>' | '<=' | '<'; at: string }[] = [
+    ...(from
+      ? [{ operator: from.included ? '>=' : '>', at: from.at } as const]
+      : []),
+    ...(to ? [{ operator: to.included ? '<=' : '<', at: to.at } as const] : []),
   ];
   return dbRaw(
-    `(${bounds.map(({ operator }) => `?? ${operator} ?`).join(' AND ')})`,
-    bounds.flatMap(({ day }) => [`${TABLE}.end_date`, day])
+    `(${bounds.map(({ operator }) => `? ${operator} ?::timestamptz`).join(' AND ')})`,
+    bounds.flatMap(({ at }) => [endDateOf(), at])
   );
 };
 
@@ -292,22 +316,14 @@ const selectInServiceInstances = ({
   return query;
 };
 
-const compareValues = (first: string, second: string): number => {
-  if (first === second) {
-    return 0;
-  }
-  return first < second ? -1 : 1;
-};
-
-// The values some instance has, the most frequent first, then by value, as the document facets.
+/**
+ * The values some instance has, in no order. Each bucket is rebuilt from its value and count: a row db() reads also
+ * carries the __typename of its table (postProcessResponse of knexfile.ts), which is not the one of a FacetBucket.
+ */
 const toFacetBuckets = (counts: FacetBucket[]): FacetBucket[] =>
   counts
     .filter(({ count }) => count > 0)
-    .map(({ value, count }) => ({ value, count }))
-    .sort(
-      (first, second) =>
-        second.count - first.count || compareValues(first.value, second.value)
-    );
+    .map(({ value, count }) => ({ value, count }));
 
 export const SaasManagerInstanceDomain = {
   /**
@@ -434,7 +450,7 @@ export const SaasManagerInstanceDomain = {
         dbRaw('? as value', [planSizeOf()]),
         dbRaw('COUNT(*)::int as count')
       );
-    // The contract ends overlap: one row, each counted on its own days.
+    // The contract ends overlap: one row, each counted on its own end dates.
     const contractEndsQuery = selectInServiceInstances({
       ...filters,
       endDateRanges: null,

@@ -1,14 +1,11 @@
 import { ClearAllFiltersButton } from '@/components/service/components/header/filter/ClearAllFiltersButton';
 import {
-  type FilterAnalyticsIds,
-  RESOURCE_FILTER_ANALYTICS_IDS,
-} from '@/components/service/components/header/filter/filter-analytics-ids';
+  FilterPanelState,
+  type FilterPanelStateProps,
+  type ResolvedFilterPanelState,
+} from '@/components/service/components/header/filter/FilterPanelState';
 import { ServiceListFilterSection } from '@/components/service/components/header/filter/ServiceListFilterSection';
-import {
-  type FiltersClearState,
-  useClearAllFilters,
-  useServiceListFiltersClearState,
-} from '@/components/service/components/header/filter/use-clear-all-filters';
+import { useClearAllFilters } from '@/components/service/components/header/filter/use-clear-all-filters';
 import { FilterMap } from '@/components/service/components/header/ServiceListHeader';
 import {
   Sheet,
@@ -22,14 +19,12 @@ import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { IconButton } from '@filigran/design-system';
 import { Funnel } from 'lucide-react';
 
-interface FilterSheetProps {
+interface FilterSheetProps extends Omit<FilterPanelStateProps, 'children'> {
   filters: FilterMap;
-  /** The filters of a list that keeps them itself; by default, those of the service list storage. */
-  clearState?: FiltersClearState;
-  analyticsIds?: FilterAnalyticsIds;
 }
 
-type FilterSheetContentProps = Required<FilterSheetProps>;
+type FilterSheetContentProps = Pick<FilterSheetProps, 'filters'> &
+  ResolvedFilterPanelState;
 
 const FilterSheetContent = ({
   filters,
@@ -87,32 +82,19 @@ const FilterSheetContent = ({
   );
 };
 
-const ServiceListFilterSheet = (
-  props: Omit<FilterSheetContentProps, 'clearState'>
-) => {
-  const clearState = useServiceListFiltersClearState();
-  return (
-    <FilterSheetContent
-      {...props}
-      clearState={clearState}
-    />
-  );
-};
-
 export const FilterSheet = ({
+  filters,
   clearState,
-  analyticsIds = RESOURCE_FILTER_ANALYTICS_IDS,
-  ...props
-}: FilterSheetProps) =>
-  clearState ? (
-    <FilterSheetContent
-      {...props}
-      clearState={clearState}
-      analyticsIds={analyticsIds}
-    />
-  ) : (
-    <ServiceListFilterSheet
-      {...props}
-      analyticsIds={analyticsIds}
-    />
-  );
+  analyticsIds,
+}: FilterSheetProps) => (
+  <FilterPanelState
+    clearState={clearState}
+    analyticsIds={analyticsIds}>
+    {(state) => (
+      <FilterSheetContent
+        filters={filters}
+        {...state}
+      />
+    )}
+  </FilterPanelState>
+);

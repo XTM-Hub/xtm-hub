@@ -2,7 +2,6 @@ import {
   MetricType,
   SaasPlatform,
   SaasPlatformConnection,
-  SaasPlatformContractEnd,
   SaasPlatformContractStatus,
   SaasPlatformDailySla,
   SaasPlatformData,
@@ -18,35 +17,32 @@ import {
   SaasPlatformStorage,
   SaasPlatformStorageUsage,
   SaasProduct,
-  type SaasPlatformContractEndRangeInput,
 } from '../../__generated__/resolvers-types';
 import type { SaasManagerInstanceId } from '../../model/kanel/public/SaasManagerInstance';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { logApp } from '../../utils/app-logger.util';
-import { BadRequestErrorCode } from '../../utils/error/error.code';
 import {
   percentToRatio,
   toFiniteNumber,
   toIsoDate,
-  toUtcDay,
   toUtcDayStart,
   toUtcMonthStart,
 } from '../../utils/format';
 import { isRecord, readNonEmptyString } from '../../utils/typescript';
 import {
   SaasManagerInstanceDomain,
-  type SaasManagerInstanceContractEndRange,
-  type SaasManagerInstanceEndDateRange,
   type SaasManagerInstancePagination,
 } from '../saas-manager-instance/saas-manager-instance.domain';
 import {
   isSaasManagerInstanceStale,
+  SAAS_PLATFORM_CONTRACT_ENDING_SOON_DAYS,
   SAAS_PLATFORM_SLA_RATIO_SCALE,
   SAAS_PLATFORM_SLA_TARGET,
   SAAS_PLATFORM_STORAGE_USAGE_HIGH_PERCENT,
+  toSaasPlatformEndDateRanges,
   toSaasProduct,
+  type SaasPlatformContractEndFilter,
 } from '../saas-manager-instance/saas-manager-instance.helper';
-import { IsoDayOrDateTime } from '../saas-manager-instance/saas-manager-instance.schema';
 
 // The SaaS Manager pushes the metrics of some numbers of days back from now: each period reads the smallest one that
 // covers its first SLA month from its midnight, at most 32, 95 and 187 days back, and shows only its own days.
@@ -72,21 +68,7 @@ const SAAS_PLATFORM_METRICS_PERIODS: Record<
   },
 };
 
-// Under this many days left, the renewal of the contract is due.
-const SAAS_PLATFORM_CONTRACT_ENDING_SOON_DAYS = 90;
-
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
-// The days left each contract end keeps a contract under, as contract_status counts them.
-const SAAS_PLATFORM_CONTRACT_END_DAYS: Record<
-  Exclude<SaasPlatformContractEnd, SaasPlatformContractEnd.Ended>,
-  number
-> = {
-  [SaasPlatformContractEnd.Under_30Days]: 30,
-  [SaasPlatformContractEnd.Under_60Days]: 60,
-  [SaasPlatformContractEnd.Under_90Days]:
-    SAAS_PLATFORM_CONTRACT_ENDING_SOON_DAYS,
-};
 
 const METRIC_TYPES: ReadonlySet<string> = new Set(Object.values(MetricType));
 
@@ -367,7 +349,13 @@ const parseSaasPlatformHealthIssues = (
   );
 };
 
-// Counted in started days, as the board shows them: a contract that ends in 89.5 days has 90 days left.
+/**
+ * Counted in started days, as the board shows them: a contract that ends in 89.5 days has 90 days left. The contract-end
+ * filter and facet keep the end dates of each contract end by the same count (toSaasPlatformEndDateRange of
+ * saas-manager-instance.helper.ts), compared in SQL to the end date read as Date.parse does (endDateOf of
+ * saas-manager-instance.domain.ts): a change of this count, or of how the end date is read, must be made there too. The
+ * parity test of product-information.helper.test.ts checks both agree.
+ */
 const parseSaasPlatformContractStatus = (
   endDate: string | null,
   now: Date
@@ -440,104 +428,6 @@ const parseSaasPlatform = (
     contract_status: parseSaasPlatformContractStatus(metadata.end_date, now),
   };
 };
-
-/**
- * The UTC days of the end dates a contract end keeps, the bounds of parseSaasPlatformContractStatus at now: a contract
- * ends at the midnight UTC of its end date, so it has ended when that day is today or before, and has less than N
- * started days left from the day after today up to N - 1 days after it.
- */
-export const toSaasPlatformEndDateRange = (
-  contractEnd: SaasPlatformContractEnd,
-  now: Date
-): SaasManagerInstanceEndDateRange => {
-  const today = toUtcDayStart(now);
-  const toDay = (daysFromToday: number) =>
-    new Date(today + daysFromToday * MS_PER_DAY).toISOString().slice(0, 10);
-  if (contractEnd === SaasPlatformContractEnd.Ended) {
-    return { to: toDay(0) };
-  }
-  return {
-    from: toDay(1),
-    to: toDay(SAAS_PLATFORM_CONTRACT_END_DAYS[contractEnd] - 1),
-  };
-};
-
-// The facet value of the platforms within the days of contractEndRange.
-export const SAAS_PLATFORM_CUSTOM_CONTRACT_END = 'custom';
-
-const refuseContractEndRange = (): never => {
-  throw new Error(BadRequestErrorCode.InvalidSaasPlatformContractEndRange);
-};
-
-// The UTC day of a bound, as the end date of a platform is stored; undefined without one.
-const readContractEndRangeBound = (bound: unknown): string | undefined => {
-  if (bound === null || bound === undefined) {
-    return undefined;
-  }
-  const parsed = IsoDayOrDateTime.safeParse(bound);
-  return (
-    (parsed.success ? toUtcDay(parsed.data) : null) ?? refuseContractEndRange()
-  );
-};
-
-/** The days of a custom range, refused without any bound, with a bound that is not a date, or with from after to. */
-export const toSaasPlatformCustomEndDateRange = ({
-  from,
-  to,
-}: SaasPlatformContractEndRangeInput): SaasManagerInstanceEndDateRange => {
-  const fromDay = readContractEndRangeBound(from);
-  const toDay = readContractEndRangeBound(to);
-  if (fromDay !== undefined && toDay !== undefined) {
-    return fromDay <= toDay
-      ? { from: fromDay, to: toDay }
-      : refuseContractEndRange();
-  }
-  if (fromDay !== undefined) {
-    return { from: fromDay };
-  }
-  return toDay !== undefined ? { to: toDay } : refuseContractEndRange();
-};
-
-// The filter on the contract end, as the list and its facets take it
-export interface SaasPlatformContractEndFilter {
-  contractEnds?: SaasPlatformContractEnd[] | null;
-  contractEndRange?: SaasPlatformContractEndRangeInput | null;
-}
-
-// The days the filter keeps, any of them: those of each contract end at now, and the custom range; none, unfiltered.
-export const toSaasPlatformEndDateRanges = (
-  { contractEnds, contractEndRange }: SaasPlatformContractEndFilter,
-  now: Date
-): SaasManagerInstanceEndDateRange[] | undefined => {
-  const ranges = [
-    ...[...new Set(contractEnds ?? [])].map((contractEnd) =>
-      toSaasPlatformEndDateRange(contractEnd, now)
-    ),
-    ...(contractEndRange
-      ? [toSaasPlatformCustomEndDateRange(contractEndRange)]
-      : []),
-  ];
-  return ranges.length > 0 ? ranges : undefined;
-};
-
-// What the contract-end facet counts: every contract end at now, and custom with a custom range.
-export const toSaasPlatformContractEndBuckets = (
-  contractEndRange: SaasPlatformContractEndRangeInput | null | undefined,
-  now: Date
-): SaasManagerInstanceContractEndRange[] => [
-  ...Object.values(SaasPlatformContractEnd).map((contractEnd) => ({
-    value: contractEnd,
-    range: toSaasPlatformEndDateRange(contractEnd, now),
-  })),
-  ...(contractEndRange
-    ? [
-        {
-          value: SAAS_PLATFORM_CUSTOM_CONTRACT_END,
-          range: toSaasPlatformCustomEndDateRange(contractEndRange),
-        },
-      ]
-    : []),
-];
 
 // The platforms list as GraphQL asks for it: the contract ends are read at the time of the page.
 export type SaasPlatformsPagination = Omit<

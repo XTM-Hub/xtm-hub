@@ -18,21 +18,21 @@ import {
 } from '../../__generated__/resolvers-types';
 import { OrganizationId } from '../../model/kanel/public/Organization';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
+import { SaasManagerInstanceDomain } from './saas-manager-instance.domain';
 import {
   toSaasPlatformContractEndBuckets,
   toSaasPlatformEndDateRanges,
-} from '../product-information/product-information.helper';
-import { SaasManagerInstanceDomain } from './saas-manager-instance.domain';
+} from './saas-manager-instance.helper';
 
 const CUSTOMER = 'Domain test customer';
 // XS is not a size: a plan named so is ordered, filtered and counted as any plan not named as a size.
 const PLANS = ['XL', 'XS', 'S', 'l', 'M'];
 
-// Midday UTC, so that each end date is a number of started days away: the ones on the day boundaries are the unit
-// tests of toSaasPlatformEndDateRange.
+// Midday UTC, so that each end date, a day read at its midnight UTC, is a number of started days away: the boundaries
+// are in the unit tests of toSaasPlatformEndDateRange and the parity test of product-information.helper.test.ts.
 const NOW = new Date('2026-10-28T12:00:00.000Z');
 
-// The days the filter on the contract end keeps at NOW
+// The end dates the filter on the contract end keeps at NOW
 const endDateRangesOf = (
   contractEnds: SaasPlatformContractEnd[],
   contractEndRange?: SaasPlatformContractEndRangeInput
@@ -531,6 +531,90 @@ describe('saas manager instance domain', () => {
     });
   });
 
+  describe('loadInServiceInstances filtered on the contract ends of end dates the push does not accept', () => {
+    const UNREAD_CUSTOMER = 'Unread end date test customer';
+    // Each read by the filter as no end date: never kept by a contract end nor counted, and never failing the query. The
+    // push refuses them all; the board may still show some, read by the leniency of Date.parse.
+    const UNREAD_END_DATES = {
+      notADate: 'soon',
+      dayThatDoesNotExist: '2026-02-30',
+      withoutOffset: '2026-10-28T10:00:00',
+      withoutSeconds: '2026-10-28T10:00Z',
+      withASpace: '2026-10-28 10:00:00Z',
+      number: 20261028,
+      object: { day: '2026-10-28' },
+      empty: '',
+    };
+    // Every contract end, and a custom range that would hold every date above.
+    const EVERY_END_DATE = {
+      contractEnds: Object.values(SaasPlatformContractEnd),
+      contractEndRange: { from: '2026-01-01' },
+    };
+    const ids: string[] = [];
+    let readId: string;
+
+    beforeAll(async () => {
+      for (const endDate of Object.values(UNREAD_END_DATES)) {
+        ids.push(
+          await TestHelper.saasManagerInstance.create({
+            customer_name: UNREAD_CUSTOMER,
+            data: { end_date: endDate },
+          })
+        );
+      }
+      // 20 hours after NOW, on the UTC day after it.
+      readId = await TestHelper.saasManagerInstance.create({
+        customer_name: UNREAD_CUSTOMER,
+        data: { end_date: '2026-10-29T10:00:00+02:00' },
+      });
+      ids.push(readId);
+    });
+
+    afterAll(async () => {
+      await TestHelper.saasManagerInstance.delete(ids);
+    });
+
+    it('should keep only the instance with an end date the push accepts', async () => {
+      // When
+      const connection = await SaasManagerInstanceDomain.loadInServiceInstances(
+        {
+          first: 50,
+          orderBy: SaasPlatformOrdering.EndDate,
+          orderMode: OrderingMode.Asc,
+          searchTerm: UNREAD_CUSTOMER,
+          endDateRanges: endDateRangesOf(
+            EVERY_END_DATE.contractEnds,
+            EVERY_END_DATE.contractEndRange
+          ),
+        }
+      );
+
+      // Then
+      expect({
+        totalCount: connection.totalCount,
+        ids: connection.edges.map(({ node }) => node.id),
+      }).toEqual({ totalCount: 1, ids: [readId] });
+    });
+
+    it('should count in the contract ends only the instance with an end date the push accepts', async () => {
+      // When
+      const facets = await SaasManagerInstanceDomain.loadInServiceFacets(
+        { searchTerm: UNREAD_CUSTOMER },
+        contractEndBucketsOf(EVERY_END_DATE.contractEndRange)
+      );
+
+      // Then
+      expect(
+        TestHelper.saasManagerInstance.facetCounts(facets).contract_ends
+      ).toEqual({
+        [SaasPlatformContractEnd.Under_30Days]: 1,
+        [SaasPlatformContractEnd.Under_60Days]: 1,
+        [SaasPlatformContractEnd.Under_90Days]: 1,
+        custom: 1,
+      });
+    });
+  });
+
   describe('loadInServiceFacets', () => {
     type FacetField = 'products' | 'plans' | 'contract_ends';
     interface FacetFilters {
@@ -633,37 +717,35 @@ describe('saas manager instance domain', () => {
     const countOf = (buckets: FacetBucket[], value: string) =>
       buckets.find((bucket) => bucket.value === value)?.count ?? 0;
 
-    it('should count each value the instances have, the most frequent first, without the unknown product, the plans not named as a size and the end dates no contract end keeps', async () => {
+    it('should count each value the instances have, without the unknown product, the plans not named as a size and the end dates no contract end keeps', async () => {
       // When
       const facets = await facetsOf({});
 
       // Then
-      expect(facets).toEqual({
-        products: [
-          { value: SaasProduct.Octi, count: 3 },
-          { value: SaasProduct.Oaev, count: 2 },
-          { value: SaasProduct.One, count: 1 },
-        ],
-        plans: [
-          { value: SaasPlatformPlan.L, count: 2 },
-          { value: SaasPlatformPlan.M, count: 1 },
-          { value: SaasPlatformPlan.S, count: 1 },
-          { value: SaasPlatformPlan.Xl, count: 1 },
-        ],
-        contract_ends: [
-          { value: SaasPlatformContractEnd.Under_90Days, count: 4 },
-          { value: SaasPlatformContractEnd.Under_60Days, count: 3 },
-          { value: SaasPlatformContractEnd.Under_30Days, count: 2 },
-          { value: SaasPlatformContractEnd.Ended, count: 1 },
-        ],
-        hub_connections: [
-          { value: SaasPlatformHubConnection.NotConnected, count: 7 },
-        ],
-        health: [],
+      expect(TestHelper.saasManagerInstance.facetCounts(facets)).toEqual({
+        products: {
+          [SaasProduct.Octi]: 3,
+          [SaasProduct.Oaev]: 2,
+          [SaasProduct.One]: 1,
+        },
+        plans: {
+          [SaasPlatformPlan.L]: 2,
+          [SaasPlatformPlan.M]: 1,
+          [SaasPlatformPlan.S]: 1,
+          [SaasPlatformPlan.Xl]: 1,
+        },
+        contract_ends: {
+          [SaasPlatformContractEnd.Under_90Days]: 4,
+          [SaasPlatformContractEnd.Under_60Days]: 3,
+          [SaasPlatformContractEnd.Under_30Days]: 2,
+          [SaasPlatformContractEnd.Ended]: 1,
+        },
+        hub_connections: { [SaasPlatformHubConnection.NotConnected]: 7 },
+        health: {},
       });
     });
 
-    it.each<[FacetField, FacetFilters, FacetBucket[]]>([
+    it.each<[FacetField, FacetFilters, Record<string, number>]>([
       [
         'products',
         {
@@ -671,10 +753,7 @@ describe('saas manager instance domain', () => {
           plans: [SaasPlatformPlan.L],
           contractEnds: [SaasPlatformContractEnd.Under_30Days],
         },
-        [
-          { value: SaasProduct.Oaev, count: 1 },
-          { value: SaasProduct.Octi, count: 1 },
-        ],
+        { [SaasProduct.Oaev]: 1, [SaasProduct.Octi]: 1 },
       ],
       [
         'plans',
@@ -683,10 +762,7 @@ describe('saas manager instance domain', () => {
           plans: [SaasPlatformPlan.L],
           contractEnds: [SaasPlatformContractEnd.Under_60Days],
         },
-        [
-          { value: SaasPlatformPlan.L, count: 2 },
-          { value: SaasPlatformPlan.Xl, count: 1 },
-        ],
+        { [SaasPlatformPlan.L]: 2, [SaasPlatformPlan.Xl]: 1 },
       ],
       [
         'contract_ends',
@@ -695,11 +771,11 @@ describe('saas manager instance domain', () => {
           plans: [SaasPlatformPlan.L, SaasPlatformPlan.S],
           contractEnds: [SaasPlatformContractEnd.Ended],
         },
-        [
-          { value: SaasPlatformContractEnd.Under_30Days, count: 1 },
-          { value: SaasPlatformContractEnd.Under_60Days, count: 1 },
-          { value: SaasPlatformContractEnd.Under_90Days, count: 1 },
-        ],
+        {
+          [SaasPlatformContractEnd.Under_30Days]: 1,
+          [SaasPlatformContractEnd.Under_60Days]: 1,
+          [SaasPlatformContractEnd.Under_90Days]: 1,
+        },
       ],
       [
         'products',
@@ -708,10 +784,7 @@ describe('saas manager instance domain', () => {
           contractEnds: [SaasPlatformContractEnd.Ended],
           contractEndRange: { from: '2027-01-25' },
         },
-        [
-          { value: SaasProduct.Octi, count: 1 },
-          { value: SaasProduct.One, count: 1 },
-        ],
+        { [SaasProduct.Octi]: 1, [SaasProduct.One]: 1 },
       ],
       [
         'contract_ends',
@@ -720,12 +793,12 @@ describe('saas manager instance domain', () => {
           contractEnds: [SaasPlatformContractEnd.Ended],
           contractEndRange: { from: '2026-11-26', to: '2027-01-25' },
         },
-        [
-          { value: 'custom', count: 3 },
-          { value: SaasPlatformContractEnd.Under_90Days, count: 3 },
-          { value: SaasPlatformContractEnd.Under_60Days, count: 2 },
-          { value: SaasPlatformContractEnd.Under_30Days, count: 1 },
-        ],
+        {
+          custom: 3,
+          [SaasPlatformContractEnd.Under_90Days]: 3,
+          [SaasPlatformContractEnd.Under_60Days]: 2,
+          [SaasPlatformContractEnd.Under_30Days]: 1,
+        },
       ],
     ])(
       'should count the %s with the other filters, but not its own',
@@ -734,7 +807,9 @@ describe('saas manager instance domain', () => {
         const facets = await facetsOf(filters);
 
         // Then
-        expect(facets[facet]).toEqual(expected);
+        expect(
+          TestHelper.saasManagerInstance.facetCounts(facets)[facet]
+        ).toEqual(expected);
       }
     );
 
@@ -853,8 +928,8 @@ describe('saas manager instance domain', () => {
 
   describe('loadInServiceInstances filtered on the hub connection', () => {
     const HUB_CUSTOMER = 'Hub connection test customer';
-    // Connected when the board links to its metrics: an active SaaS registration on a service instance not disabled,
-    // that is not an XTM One one. Each instance OCTI and L, but connectedOaev.
+    // Connected when the board links to its metrics: an active SaaS registration on a service instance not disabled.
+    // Each instance OCTI and L, but connectedOaev.
     const REGISTRATIONS = {
       connected: {},
       connectedOaev: {},
@@ -862,9 +937,6 @@ describe('saas manager instance domain', () => {
       inactive: { status: PlatformConfigurationStatus.Inactive },
       nonSaas: { commercialModel: CommercialModel.Other },
       disabled: { creationStatus: ServiceInstanceCreationStatus.Disabled },
-      xtmOne: {
-        serviceDefinitionId: SERVICES.DEFINITIONS.XTMONE_REGISTRATION.ID,
-      },
     };
     type RegistrationKey = keyof typeof REGISTRATIONS;
     const CONNECTED: RegistrationKey[] = ['connected', 'connectedOaev'];
@@ -873,7 +945,6 @@ describe('saas manager instance domain', () => {
       'inactive',
       'nonSaas',
       'disabled',
-      'xtmOne',
     ];
     type HubFilters = Omit<
       Parameters<typeof SaasManagerInstanceDomain.loadInServiceFacets>[0],
@@ -949,7 +1020,7 @@ describe('saas manager instance domain', () => {
     it.each<[string, SaasPlatformHubConnection[] | null, RegistrationKey[]]>([
       ['connected', [SaasPlatformHubConnection.Connected], CONNECTED],
       [
-        'not connected, through no, an inactive, a non-SaaS, a disabled or an XTM One registration',
+        'not connected, through no, an inactive, a non-SaaS or a disabled registration',
         [SaasPlatformHubConnection.NotConnected],
         NOT_CONNECTED,
       ],
@@ -992,17 +1063,19 @@ describe('saas manager instance domain', () => {
       });
     });
 
-    it.each<['products' | 'hub_connections', HubFilters, FacetBucket[]]>([
+    it.each<
+      ['products' | 'hub_connections', HubFilters, Record<string, number>]
+    >([
       [
         'hub_connections',
         {
           hubConnections: [SaasPlatformHubConnection.Connected],
           products: [SaasProduct.Octi],
         },
-        [
-          { value: SaasPlatformHubConnection.NotConnected, count: 5 },
-          { value: SaasPlatformHubConnection.Connected, count: 1 },
-        ],
+        {
+          [SaasPlatformHubConnection.NotConnected]: 4,
+          [SaasPlatformHubConnection.Connected]: 1,
+        },
       ],
       [
         'products',
@@ -1010,10 +1083,7 @@ describe('saas manager instance domain', () => {
           hubConnections: [SaasPlatformHubConnection.Connected],
           products: [SaasProduct.Octi],
         },
-        [
-          { value: SaasProduct.Oaev, count: 1 },
-          { value: SaasProduct.Octi, count: 1 },
-        ],
+        { [SaasProduct.Oaev]: 1, [SaasProduct.Octi]: 1 },
       ],
     ])(
       'should count the %s with the other filters, but not its own',
@@ -1022,7 +1092,9 @@ describe('saas manager instance domain', () => {
         const facets = await facetsOf(filters);
 
         // Then
-        expect(facets[facet]).toEqual(expected);
+        expect(
+          TestHelper.saasManagerInstance.facetCounts(facets)[facet]
+        ).toEqual(expected);
       }
     );
 
@@ -1038,7 +1110,7 @@ describe('saas manager instance domain', () => {
           hubConnections: [SaasPlatformHubConnection.NotConnected],
           products: [SaasProduct.Octi],
         },
-        5,
+        4,
       ],
     ])(
       'should count in the hub connections as many instances as the list keeps when %s alone is checked',
@@ -1179,16 +1251,16 @@ describe('saas manager instance domain', () => {
       });
     });
 
-    it.each<['products' | 'health', HealthFilters, FacetBucket[]]>([
+    it.each<['products' | 'health', HealthFilters, Record<string, number>]>([
       [
         'health',
         {},
-        [
-          { value: SaasPlatformHealth.Availability, count: 2 },
-          { value: SaasPlatformHealth.Database, count: 1 },
-          { value: SaasPlatformHealth.FileStorage, count: 1 },
-          { value: SaasPlatformHealth.Healthy, count: 1 },
-        ],
+        {
+          [SaasPlatformHealth.Availability]: 2,
+          [SaasPlatformHealth.Database]: 1,
+          [SaasPlatformHealth.FileStorage]: 1,
+          [SaasPlatformHealth.Healthy]: 1,
+        },
       ],
       [
         'health',
@@ -1196,19 +1268,16 @@ describe('saas manager instance domain', () => {
           health: [SaasPlatformHealth.Healthy],
           products: [SaasProduct.Octi],
         },
-        [
-          { value: SaasPlatformHealth.Availability, count: 1 },
-          { value: SaasPlatformHealth.FileStorage, count: 1 },
-          { value: SaasPlatformHealth.Healthy, count: 1 },
-        ],
+        {
+          [SaasPlatformHealth.Availability]: 1,
+          [SaasPlatformHealth.FileStorage]: 1,
+          [SaasPlatformHealth.Healthy]: 1,
+        },
       ],
       [
         'products',
         { health: [SaasPlatformHealth.Availability] },
-        [
-          { value: SaasProduct.Oaev, count: 1 },
-          { value: SaasProduct.Octi, count: 1 },
-        ],
+        { [SaasProduct.Oaev]: 1, [SaasProduct.Octi]: 1 },
       ],
     ])(
       'should count the %s with the other filters, but not its own, an instance in each of its issues',
@@ -1217,7 +1286,9 @@ describe('saas manager instance domain', () => {
         const facets = await facetsOf(filters);
 
         // Then
-        expect(facets[facet]).toEqual(expected);
+        expect(
+          TestHelper.saasManagerInstance.facetCounts(facets)[facet]
+        ).toEqual(expected);
       }
     );
 
@@ -1484,7 +1555,7 @@ describe('saas manager instance domain', () => {
       // Then
       expect(ids).toEqual(
         expectedIdsOf(
-          ['twoRegistrations', 'elasticsearch'],
+          ['twoRegistrations', 'xtmOne', 'elasticsearch'],
           ['noOwner', 'newestWithoutOwner']
         )
       );

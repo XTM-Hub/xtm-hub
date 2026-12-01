@@ -9,6 +9,7 @@ import {
   OrderingMode,
   PortalCapability,
   type SaasManagerPlatformFacetsQuery,
+  type SaasManagerPlatformFacetsQueryVariables,
   SaasPlatformContractEnd,
   SaasPlatformContractStatus,
   SaasPlatformHealth,
@@ -138,18 +139,6 @@ const mockSaasPlatforms = (nodes: SaasPlatformRowFragment[]) =>
     },
     isLoading: false,
   });
-
-const getAdministratorsCell = () => {
-  const administratorsColumnIndex = screen
-    .getAllByRole('columnheader')
-    .findIndex((header) =>
-      within(header).queryByText('CSMBoard.Administrators')
-    );
-  const [firstRow] = screen
-    .getAllByRole('row')
-    .filter((row) => within(row).queryAllByRole('cell').length > 0);
-  return within(firstRow).getAllByRole('cell')[administratorsColumnIndex];
-};
 
 type User = ReturnType<typeof testRender>['user'];
 
@@ -324,6 +313,63 @@ describe('SaasList', () => {
       contractEndRange: null,
       hubConnections: null,
       health: null,
+    });
+  });
+
+  it('should fetch saas platforms and their facets with the filters stored in localStorage', () => {
+    // Given a user who previously filtered the list, with a custom contract end from a day
+    localStorage.setItem(
+      'filtersSaasList',
+      JSON.stringify({
+        products: [SaasProduct.Octi],
+        plans: [SaasPlatformPlan.M],
+        contractEnds: [SaasPlatformContractEnd.Ended],
+        contractEndRange: { from: '2027-03-15', to: null },
+        hubConnections: [SaasPlatformHubConnection.Connected],
+        health: [SaasPlatformHealth.Database],
+      })
+    );
+
+    // When the list is rendered
+    renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+
+    // Then the list and its facets are fetched with the stored filters, and the filters show them checked
+    const storedFilterVariables = {
+      products: [SaasProduct.Octi],
+      plans: [SaasPlatformPlan.M],
+      contractEnds: [SaasPlatformContractEnd.Ended],
+      contractEndRange: { from: '2027-03-15', to: null },
+      hubConnections: [SaasPlatformHubConnection.Connected],
+      health: [SaasPlatformHealth.Database],
+    };
+    expect(lastQueryVariables()).toMatchObject({
+      ...storedFilterVariables,
+      after: FIRST_PAGE_CURSOR,
+    });
+    expect(lastFacetsCall()?.[1]).toMatchObject(storedFilterVariables);
+    expect(screen.getByRole('checkbox', { name: PRODUCT_NAME })).toBeChecked();
+    expect(
+      screen.getByRole('button', { name: CLEAR_ALL_FILTERS_LABEL })
+    ).toBeInTheDocument();
+  });
+
+  it('should keep the filters the user checked when they come back to the list', async () => {
+    // Given a user who filtered the list on a product and a custom contract end from a day
+    const { user, unmount } = renderWithCapabilities([
+      PortalCapability.ReadSaasMetrics,
+    ]);
+    await checkFilter(user, 'CSMBoard.Products', 'OpenAEV');
+    await checkCustomContractEnd(user);
+    await enterContractEndDate(user, CONTRACT_END_FROM_LABEL, '03/15/2027');
+    unmount();
+
+    // When the list is rendered again
+    renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+
+    // Then it is fetched with the same filters, the range on the same day
+    expect(lastQueryVariables()).toMatchObject({
+      products: [SaasProduct.Oaev],
+      contractEndRange: { from: '2027-03-15', to: null },
     });
   });
 
@@ -546,37 +592,6 @@ describe('SaasList', () => {
     }
   );
 
-  it.each([
-    [
-      'its organization has no administrator',
-      {
-        ...registeredPlatform,
-        organization: {
-          id: 'organization-id',
-          name: ORGANIZATION_NAME,
-          administrator_emails: [],
-        },
-      },
-    ],
-    [
-      'it has no organization in the Hub',
-      { ...registeredPlatform, organization: null },
-    ],
-    ['it is not registered in the Hub', null],
-  ])(
-    'should display no administrator for a saas platform when %s',
-    (_, registered_platform) => {
-      // Given a saas platform without any organization administrator
-      mockSaasPlatforms([buildSaasPlatform({ registered_platform })]);
-
-      // When the list is rendered
-      renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
-
-      // Then the administrators cell of its row is empty
-      expect(getAdministratorsCell().textContent).toBe('');
-    }
-  );
-
   it('should display no metrics link for a saas platform that is not registered in the Hub', () => {
     // Given a saas platform the Hub does not know
     mockSaasPlatforms([buildSaasPlatform({ registered_platform: null })]);
@@ -617,12 +632,7 @@ describe('SaasList', () => {
     }
   );
 
-  it.each([
-    ['CSMBoard.Administrators'],
-    ['CSMBoard.Health'],
-    ['CSMBoard.Version'],
-    ['CSMBoard.Link'],
-  ])(
+  it.each([['CSMBoard.Health'], ['CSMBoard.Link']])(
     'should keep the ordering when the user clicks the %s column header',
     (header) => {
       // Given the list ordered by customer ascending by default
@@ -1080,24 +1090,32 @@ describe('SaasList', () => {
     expect(lastFacetsCall()?.[1]).toMatchObject({ contractEndRange: null });
   });
 
-  it('should show the count of the custom contract end only once its range filters the list', async () => {
-    // Given facets counting the platforms of a custom contract end
-    mockFacets({
-      products: [],
-      plans: [],
-      contract_ends: [{ value: 'custom', count: 3 }],
-      hub_connections: [],
-      health: [],
-    });
+  it('should show the count of the custom contract end the facets return for its range', async () => {
+    // Given facets that count the custom contract end only when they are fetched with a range, as the API does
+    mocks.useSaasManagerPlatformFacetsQuery.mockImplementation(
+      (_client, variables: SaasManagerPlatformFacetsQueryVariables) => ({
+        data: {
+          saasManagerPlatformFacets: {
+            products: [],
+            plans: [],
+            contract_ends: variables.contractEndRange
+              ? [{ value: 'custom', count: 3 }]
+              : [],
+            hub_connections: [],
+            health: [],
+          },
+        },
+      })
+    );
     const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
     await checkCustomContractEnd(user);
     const customRow = () => getFilterValueRow(CUSTOM_CONTRACT_END_LABEL);
-    expect(customRow()?.textContent).toBe(CUSTOM_CONTRACT_END_LABEL);
+    expect(customRow()?.textContent).toBe(`${CUSTOM_CONTRACT_END_LABEL}0`);
 
     // When the user enters a date of the range
     await enterContractEndDate(user, CONTRACT_END_TO_LABEL, '06/30/2027');
 
-    // Then the custom contract end shows its count
+    // Then the custom contract end shows the count of its range
     expect(customRow()?.textContent).toBe(`${CUSTOM_CONTRACT_END_LABEL}3`);
   });
 
@@ -1377,15 +1395,15 @@ describe('SaasList', () => {
   it.each([
     [
       'the columns of the Hub',
-      3,
+      4,
       'CSMBoard.Tour.HubColumns',
       [SaasPlatformOrdering.Product, SaasPlatformOrdering.Plan],
     ],
     [
       'the columns with more information on hover',
-      4,
+      5,
       'CSMBoard.Tour.HoverDetails',
-      [SaasPlatformOrdering.Plan, 'link'],
+      [SaasPlatformOrdering.CustomerName, SaasPlatformOrdering.Plan, 'link'],
     ],
   ])(
     'should dim the columns in between on the step about %s',
@@ -1405,9 +1423,11 @@ describe('SaasList', () => {
 
       // Then the header and cell of each column in between are dimmed
       const list = container.querySelector('[data-tour="saas-list"]');
+      // The `_` of a column id is escaped in the class: Tailwind would read it as a space
       expect(list).toHaveClass(
         ...dimmedColumnIds.map(
-          (columnId) => `[&_[data-column-id=${columnId}]]:opacity-30`
+          (columnId) =>
+            `[&_[data-column-id=${columnId.replaceAll('_', String.raw`\_`)}]]:opacity-30`
         )
       );
       expect(

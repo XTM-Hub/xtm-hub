@@ -787,19 +787,17 @@ describe('saas manager instance app', () => {
       });
 
       // Then
-      expect(facets).toEqual({
-        products: [{ value: SaasProduct.Octi, count: 1 }],
-        plans: [{ value: SaasPlatformPlan.S, count: 1 }],
-        contract_ends: [
-          { value: SaasPlatformContractEnd.Ended, count: 1 },
-          { value: SaasPlatformContractEnd.Under_30Days, count: 1 },
-          { value: SaasPlatformContractEnd.Under_60Days, count: 1 },
-          { value: SaasPlatformContractEnd.Under_90Days, count: 1 },
-        ],
-        hub_connections: [
-          { value: SaasPlatformHubConnection.NotConnected, count: 1 },
-        ],
-        health: [],
+      expect(TestHelper.saasManagerInstance.facetCounts(facets)).toEqual({
+        products: { [SaasProduct.Octi]: 1 },
+        plans: { [SaasPlatformPlan.S]: 1 },
+        contract_ends: {
+          [SaasPlatformContractEnd.Ended]: 1,
+          [SaasPlatformContractEnd.Under_30Days]: 1,
+          [SaasPlatformContractEnd.Under_60Days]: 1,
+          [SaasPlatformContractEnd.Under_90Days]: 1,
+        },
+        hub_connections: { [SaasPlatformHubConnection.NotConnected]: 1 },
+        health: {},
       });
     });
 

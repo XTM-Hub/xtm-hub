@@ -1,7 +1,6 @@
 import {
   PlatformMetadata,
   PlatformMetadataMapping,
-  ServiceDefinitionIdentifierToPlatformIdentifier,
 } from '@/components/registration/PlatformIdentifierMapping';
 import { toFacetCountMap } from '@/components/service/components/header/filter/service-list-facet-counts';
 import { type LogicalMultiSelectSelection } from '@/components/ui/shareable-resource/logical-multi-select/LogicalMultiSelectFormField';
@@ -297,16 +296,6 @@ export const getHealthIssueRatio = (
 // Counted in started days, as the backend rates the contract status.
 export const getContractDaysLeft = (endDate: Date | string): number =>
   daysUntil(new Date(endDate));
-
-export const getSaasPlatformMetadata = (
-  identifier: ServiceDefinitionIdentifier
-): PlatformMetadata | undefined => {
-  const platformIdentifier =
-    ServiceDefinitionIdentifierToPlatformIdentifier[identifier];
-  return platformIdentifier
-    ? PlatformMetadataMapping[platformIdentifier]
-    : undefined;
-};
 
 export const getSaasPlatformServicePath = ({
   identifier,

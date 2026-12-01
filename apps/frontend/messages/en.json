@@ -33,7 +33,6 @@
   "CSMBoard": {
     "Customer": "Customer",
     "Organization": "Organization",
-    "Administrators": "Administrators",
     "Products": "Products",
     "ProductVersion": "Version: {version}",
     "Plan": "Plan",
@@ -47,7 +46,6 @@
     "Database": "Database",
     "FileStorage": "File storage",
     "Availability": "Availability",
-    "Version": "Version",
     "ContractEnd": "Contract end",
     "ContractEndUnder30Days": "Under 30 days",
     "ContractEndUnder60Days": "Under 60 days",
@@ -69,6 +67,7 @@
     "Tour": {
       "Table": "This board lists every SaaS platform from the SaaS Manager, with the data it reports.",
       "Search": "Search for a platform by customer name, organization or organization admin email.",
+      "Filters": "Narrow the list down by product, plan, contract end, Hub connection or health, and combine the filters as you need.",
       "ProductFilter": "Show only the platforms of one product.",
       "HubColumns": "These columns fill in once the customer connects their product to XTM Hub. Click \"{viewMetrics}\" for more metrics on the platform.",
       "HoverDetails": "Hover over a cell in these columns for details: administrator emails, product version and exact contract end date.",

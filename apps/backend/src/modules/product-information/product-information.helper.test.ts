@@ -19,16 +19,14 @@ import {
   SaasPlatformMetricsPeriod,
   SaasPlatformOrdering,
   SaasProduct,
+  type SaasPlatform,
 } from '../../__generated__/resolvers-types';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { logApp } from '../../utils/app-logger.util';
 import { BadRequestErrorCode } from '../../utils/error/error.code';
+import { SaasManagerInstanceApp } from '../saas-manager-instance/saas-manager-instance.app';
 import { SaasManagerInstanceDomain } from '../saas-manager-instance/saas-manager-instance.domain';
-import {
-  ProductInformationHelper,
-  toSaasPlatformCustomEndDateRange,
-  toSaasPlatformEndDateRange,
-} from './product-information.helper';
+import { ProductInformationHelper } from './product-information.helper';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -1129,9 +1127,15 @@ describe('product information helper', () => {
       expect(callSpy).toHaveBeenCalledExactlyOnceWith({
         ...pagination,
         endDateRanges: [
-          { from: '2026-10-29', to: '2027-01-25' },
-          { to: '2026-10-28' },
-          { from: '2027-06-01', to: '2027-06-30' },
+          {
+            from: { at: '2026-10-28T12:00:00.000Z', included: false },
+            to: { at: '2027-01-25T12:00:00.000Z', included: true },
+          },
+          { to: { at: '2026-10-28T12:00:00.000Z', included: true } },
+          {
+            from: { at: '2027-06-01T00:00:00.000Z', included: true },
+            to: { at: '2027-07-01T00:00:00.000Z', included: false },
+          },
         ],
       });
     });
@@ -1622,98 +1626,321 @@ describe('product information helper', () => {
     );
   });
 
-  describe('toSaasPlatformEndDateRange', () => {
-    it.each([
-      [
-        'ended from the midnight UTC of its end date',
-        SaasPlatformContractEnd.Ended,
-        '2026-10-28T00:00:00.000Z',
-        { to: '2026-10-28' },
-      ],
-      [
-        'not ended on the last millisecond of the day before its end date',
-        SaasPlatformContractEnd.Ended,
-        '2026-10-27T23:59:59.999Z',
-        { to: '2026-10-27' },
-      ],
-      [
-        'under 30 days, without the contract exactly 30 days from midnight',
-        SaasPlatformContractEnd.Under_30Days,
-        '2026-10-28T00:00:00.000Z',
-        { from: '2026-10-29', to: '2026-11-26' },
-      ],
-      [
-        'under 30 days with 29 started days left on the last millisecond of the day',
-        SaasPlatformContractEnd.Under_30Days,
-        '2026-10-28T23:59:59.999Z',
-        { from: '2026-10-29', to: '2026-11-26' },
-      ],
-      [
-        'under 60 days',
-        SaasPlatformContractEnd.Under_60Days,
-        '2026-10-28T12:00:00.000Z',
-        { from: '2026-10-29', to: '2026-12-26' },
-      ],
-      [
-        'under 90 days, the contracts ending soon, over the end of the year',
-        SaasPlatformContractEnd.Under_90Days,
-        '2026-12-15T12:00:00.000Z',
-        { from: '2026-12-16', to: '2027-03-14' },
-      ],
-    ])(
-      'should return the end dates of a contract %s',
-      (_, contractEnd, now, expected) => {
-        // When
-        const range = toSaasPlatformEndDateRange(contractEnd, new Date(now));
-
-        // Then
-        expect(range).toEqual(expected);
+  // The contract-end filter and facet compare the end dates in SQL (saas-manager-instance.domain.ts): they must keep the
+  // platforms the board shows with each contract end, read here from contract_status and the days left to the end date
+  // the list shows, on the same data.
+  describe('loadSaasPlatforms reading the contract end as the contract-end filter does', () => {
+    const PARITY_CUSTOMER = 'Contract end parity customer';
+    // Half past midnight UTC: an end date sent with a negative offset is on the UTC day after its own.
+    const NOW = '2027-01-11T00:30:00.000Z';
+    // The day of the custom range: the platforms the board shows ending on it, at their UTC day.
+    const CUSTOM_DAY = '2027-01-11';
+    const UNDER_30_DAYS = [
+      SaasPlatformContractEnd.Under_30Days,
+      SaasPlatformContractEnd.Under_60Days,
+      SaasPlatformContractEnd.Under_90Days,
+    ];
+    const UNDER_60_DAYS = [
+      SaasPlatformContractEnd.Under_60Days,
+      SaasPlatformContractEnd.Under_90Days,
+    ];
+    const UNDER_90_DAYS = [SaasPlatformContractEnd.Under_90Days];
+    // The data of each case, the contract_status and the contract ends the board shows it with, and whether it ends on
+    // CUSTOM_DAY. The boundaries are NOW, NOW + 29 days (2027-02-09T00:30Z), + 59 days (2027-03-11T00:30Z) and + 89 days
+    // (2027-04-10T00:30Z).
+    const CASES: Record<
+      string,
+      {
+        data: Record<string, unknown>;
+        status: SaasPlatformContractStatus | null;
+        contractEnds: SaasPlatformContractEnd[];
+        onCustomDay: boolean;
       }
-    );
-  });
+    > = {
+      'a day before now, at its midnight UTC': {
+        data: { end_date: '2027-01-11' },
+        status: SaasPlatformContractStatus.Ended,
+        contractEnds: [SaasPlatformContractEnd.Ended],
+        onCustomDay: true,
+      },
+      'a day after now, at its midnight UTC': {
+        data: { end_date: '2027-01-12' },
+        status: SaasPlatformContractStatus.EndingSoon,
+        contractEnds: UNDER_30_DAYS,
+        onCustomDay: false,
+      },
+      'an hour before now, on the UTC day before': {
+        data: { end_date: '2027-01-10T18:30:00-05:00' },
+        status: SaasPlatformContractStatus.Ended,
+        contractEnds: [SaasPlatformContractEnd.Ended],
+        onCustomDay: false,
+      },
+      'a millisecond before now, on the day after at its offset': {
+        data: { end_date: '2027-01-11T02:29:59.999+02:00' },
+        status: SaasPlatformContractStatus.Ended,
+        contractEnds: [SaasPlatformContractEnd.Ended],
+        onCustomDay: true,
+      },
+      'now, on the day before at its offset': {
+        data: { end_date: '2027-01-10T19:30:00-05:00' },
+        status: SaasPlatformContractStatus.Ended,
+        contractEnds: [SaasPlatformContractEnd.Ended],
+        onCustomDay: true,
+      },
+      'now, with more digits than the milliseconds': {
+        data: { end_date: '2027-01-11T00:30:00.0009Z' },
+        status: SaasPlatformContractStatus.Ended,
+        contractEnds: [SaasPlatformContractEnd.Ended],
+        onCustomDay: true,
+      },
+      'a millisecond after now, on the day before at its offset': {
+        data: { end_date: '2027-01-10T19:30:00.001-05:00' },
+        status: SaasPlatformContractStatus.EndingSoon,
+        contractEnds: UNDER_30_DAYS,
+        onCustomDay: true,
+      },
+      'half an hour after now, on the day before at its offset': {
+        data: { end_date: '2027-01-10T20:00:00-05:00' },
+        status: SaasPlatformContractStatus.EndingSoon,
+        contractEnds: UNDER_30_DAYS,
+        onCustomDay: true,
+      },
+      '29 days after now': {
+        data: { end_date: '2027-02-09T05:30:00+05:00' },
+        status: SaasPlatformContractStatus.EndingSoon,
+        contractEnds: UNDER_30_DAYS,
+        onCustomDay: false,
+      },
+      'a millisecond after 29 days after now': {
+        data: { end_date: '2027-02-08T19:30:00.001-05:00' },
+        status: SaasPlatformContractStatus.EndingSoon,
+        contractEnds: UNDER_60_DAYS,
+        onCustomDay: false,
+      },
+      '59 days after now': {
+        data: { end_date: '2027-03-10T20:30:00-04:00' },
+        status: SaasPlatformContractStatus.EndingSoon,
+        contractEnds: UNDER_60_DAYS,
+        onCustomDay: false,
+      },
+      'a millisecond after 59 days after now': {
+        data: { end_date: '2027-03-11T01:30:00.001+01:00' },
+        status: SaasPlatformContractStatus.EndingSoon,
+        contractEnds: UNDER_90_DAYS,
+        onCustomDay: false,
+      },
+      '89 days after now': {
+        data: { end_date: '2027-04-10T09:30:00+09:00' },
+        status: SaasPlatformContractStatus.EndingSoon,
+        contractEnds: UNDER_90_DAYS,
+        onCustomDay: false,
+      },
+      'a millisecond after 89 days after now': {
+        data: { end_date: '2027-04-09T14:30:00.001-10:00' },
+        status: SaasPlatformContractStatus.Active,
+        contractEnds: [],
+        onCustomDay: false,
+      },
+      'no end date': {
+        data: {},
+        status: null,
+        contractEnds: [],
+        onCustomDay: false,
+      },
+      'an end date that is not a string': {
+        data: { end_date: 20270111 },
+        status: null,
+        contractEnds: [],
+        onCustomDay: false,
+      },
+      'an empty end date': {
+        data: { end_date: '' },
+        status: null,
+        contractEnds: [],
+        onCustomDay: false,
+      },
+      'an end date that is not a date': {
+        data: { end_date: 'soon' },
+        status: null,
+        contractEnds: [],
+        onCustomDay: false,
+      },
+    };
+    // The started days left each contract end keeps a contract under, as the board counts them.
+    const CONTRACT_END_DAYS: [SaasPlatformContractEnd, number][] = [
+      [SaasPlatformContractEnd.Under_30Days, 30],
+      [SaasPlatformContractEnd.Under_60Days, 60],
+      [SaasPlatformContractEnd.Under_90Days, 90],
+    ];
+    const CUSTOM_RANGE = { from: CUSTOM_DAY, to: CUSTOM_DAY };
+    const caseById = new Map<string, string>();
 
-  describe('toSaasPlatformCustomEndDateRange', () => {
-    it.each([
-      [
-        'both days',
-        { from: '2026-11-01', to: '2026-11-30' },
-        { from: '2026-11-01', to: '2026-11-30' },
-      ],
-      [
-        'a single day',
-        { from: '2026-11-01', to: '2026-11-01' },
-        { from: '2026-11-01', to: '2026-11-01' },
-      ],
-      ['from alone', { from: '2026-11-01', to: null }, { from: '2026-11-01' }],
-      ['to alone', { to: '2026-11-30' }, { to: '2026-11-30' }],
-      [
-        'the UTC days of dates with their offsets',
-        { from: '2026-11-01T01:00:00+02:00', to: '2026-11-30T23:00:00-02:00' },
-        { from: '2026-10-31', to: '2026-12-01' },
-      ],
-    ])('should return the days of %s', (_, range, expected) => {
-      // When
-      const days = toSaasPlatformCustomEndDateRange(range);
+    const pagination = {
+      first: 50,
+      orderBy: SaasPlatformOrdering.CustomerName,
+      orderMode: OrderingMode.Asc,
+      searchTerm: PARITY_CUSTOMER,
+    };
 
-      // Then
-      expect(days).toEqual(expected);
+    // The contract ends of a platform as the board shows it: ended, or the days left to the end date it shows.
+    const toContractEnds = ({
+      contract_status,
+      metadata,
+    }: SaasPlatform): SaasPlatformContractEnd[] => {
+      if (contract_status === SaasPlatformContractStatus.Ended) {
+        return [SaasPlatformContractEnd.Ended];
+      }
+      if (!metadata.end_date) {
+        return [];
+      }
+      const daysLeft = Math.ceil(
+        (Date.parse(metadata.end_date) - Date.parse(NOW)) / MS_PER_DAY
+      );
+      return CONTRACT_END_DAYS.filter(([, days]) => daysLeft < days).map(
+        ([contractEnd]) => contractEnd
+      );
+    };
+
+    const namesOf = (page: { edges: { node: SaasPlatform }[] }) =>
+      page.edges.map(({ node }) => caseById.get(node.id) ?? node.id).sort();
+
+    beforeAll(async () => {
+      for (const [name, { data }] of Object.entries(CASES)) {
+        caseById.set(
+          await TestHelper.saasManagerInstance.create({
+            customer_name: PARITY_CUSTOMER,
+            data,
+          }),
+          name
+        );
+      }
     });
 
-    it.each([
-      ['from after to', { from: '2026-12-01', to: '2026-11-30' }],
-      ['no bound', { from: null, to: null }],
-      ['a bound that is not a date', { from: 'next week' }],
-      ['a day that does not exist', { to: '2026-02-30' }],
-      ['a date without its offset', { from: '2026-11-01T10:00:00' }],
-      ['a timestamp', { to: 1793491200000 }],
-    ])('should refuse a range with %s', (_, range) => {
+    beforeEach(() => {
+      vi.useFakeTimers({ toFake: ['Date'], now: new Date(NOW) });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    afterAll(async () => {
+      await TestHelper.saasManagerInstance.delete([...caseById.keys()]);
+    });
+
+    // Each case as the board shows it and as the filter and the facet keep it: read once for every case.
+    const rateEveryCase = async () => {
+      const board = new Map<
+        string,
+        {
+          status: SaasPlatformContractStatus | null | undefined;
+          contractEnds: SaasPlatformContractEnd[];
+          onCustomDay: boolean;
+        }
+      >();
+      const page = await ProductInformationHelper.loadSaasPlatforms(pagination);
+      for (const { node } of page.edges) {
+        board.set(caseById.get(node.id) ?? node.id, {
+          status: node.contract_status,
+          contractEnds: toContractEnds(node),
+          onCustomDay: node.metadata.end_date?.startsWith(CUSTOM_DAY) ?? false,
+        });
+      }
+      const filter = new Map<string, SaasPlatformContractEnd[]>();
+      for (const contractEnd of Object.values(SaasPlatformContractEnd)) {
+        const kept = await ProductInformationHelper.loadSaasPlatforms({
+          ...pagination,
+          contractEnds: [contractEnd],
+        });
+        for (const name of namesOf(kept)) {
+          filter.set(name, [...(filter.get(name) ?? []), contractEnd]);
+        }
+      }
+      const keptByCustomRange = namesOf(
+        await ProductInformationHelper.loadSaasPlatforms({
+          ...pagination,
+          contractEndRange: CUSTOM_RANGE,
+        })
+      );
+      const facets = await SaasManagerInstanceApp.loadInServiceFacets({
+        searchTerm: PARITY_CUSTOMER,
+        contractEndRange: CUSTOM_RANGE,
+      });
+      return { board, filter, keptByCustomRange, facets };
+    };
+    let rated: ReturnType<typeof rateEveryCase> | undefined;
+
+    it.each(Object.entries(CASES))(
+      'should keep an end date %s with the contract ends the board shows it with',
+      async (name, { status, contractEnds }) => {
+        // When
+        rated ??= rateEveryCase();
+        const { board, filter } = await rated;
+
+        // Then
+        expect({
+          status: board.get(name)?.status,
+          board: board.get(name)?.contractEnds,
+          filter: Object.values(SaasPlatformContractEnd).filter((value) =>
+            filter.get(name)?.includes(value)
+          ),
+        }).toEqual({ status, board: contractEnds, filter: contractEnds });
+      }
+    );
+
+    it('should keep in a custom range of a day the platforms the board shows ending on that day', async () => {
       // When
-      const read = () => toSaasPlatformCustomEndDateRange(range);
+      rated ??= rateEveryCase();
+      const { board, keptByCustomRange } = await rated;
 
       // Then
-      expect(read).toThrow(
-        BadRequestErrorCode.InvalidSaasPlatformContractEndRange
-      );
+      const expected = Object.entries(CASES)
+        .filter(([, { onCustomDay }]) => onCustomDay)
+        .map(([name]) => name)
+        .sort();
+      expect({
+        board: [...board]
+          .filter(([, { onCustomDay }]) => onCustomDay)
+          .map(([name]) => name)
+          .sort(),
+        filter: keptByCustomRange,
+      }).toEqual({ board: expected, filter: expected });
+    });
+
+    it('should count in the contract-end facet the platforms the board shows with each contract end', async () => {
+      // When
+      rated ??= rateEveryCase();
+      const { board, facets } = await rated;
+
+      // Then
+      const boardCounts: Record<string, number> = {};
+      for (const { contractEnds, onCustomDay } of board.values()) {
+        for (const value of [
+          ...contractEnds,
+          ...(onCustomDay ? ['custom'] : []),
+        ]) {
+          boardCounts[value] = (boardCounts[value] ?? 0) + 1;
+        }
+      }
+      expect({
+        board: boardCounts,
+        facet: TestHelper.saasManagerInstance.facetCounts(facets).contract_ends,
+      }).toEqual({
+        board: {
+          [SaasPlatformContractEnd.Ended]: 5,
+          [SaasPlatformContractEnd.Under_30Days]: 4,
+          [SaasPlatformContractEnd.Under_60Days]: 6,
+          [SaasPlatformContractEnd.Under_90Days]: 8,
+          custom: 6,
+        },
+        facet: {
+          [SaasPlatformContractEnd.Ended]: 5,
+          [SaasPlatformContractEnd.Under_30Days]: 4,
+          [SaasPlatformContractEnd.Under_60Days]: 6,
+          [SaasPlatformContractEnd.Under_90Days]: 8,
+          custom: 6,
+        },
+      });
     });
   });
 });

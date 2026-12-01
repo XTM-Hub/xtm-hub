@@ -4,6 +4,8 @@ import {
   CommercialModel,
   PlatformConfigurationStatus,
   ServiceInstanceCreationStatus,
+  type FacetBucket,
+  type SaasManagerInstanceFacets,
 } from '../../src/__generated__/resolvers-types';
 import SaasManagerInstance, {
   SaasManagerInstanceId,
@@ -37,6 +39,10 @@ interface SaasManagerInstanceRegistration {
   serviceDefinitionId?: ServiceDefinitionId;
   lastConnectivityCheck?: Date | null;
 }
+
+// The count of each value of a facet, keyed by value.
+const toCounts = (buckets: FacetBucket[]): Record<string, number> =>
+  Object.fromEntries(buckets.map(({ value, count }) => [value, count]));
 
 export const TestSaasManagerInstanceHelper = {
   saasManagerInstance: {
@@ -100,6 +106,14 @@ export const TestSaasManagerInstanceHelper = {
       });
       return serviceInstanceId;
     },
+    // The count of each value of every facet, keyed by value: the facets give their values in no order.
+    facetCounts: (facets: SaasManagerInstanceFacets) => ({
+      products: toCounts(facets.products),
+      plans: toCounts(facets.plans),
+      contract_ends: toCounts(facets.contract_ends),
+      hub_connections: toCounts(facets.hub_connections),
+      health: toCounts(facets.health),
+    }),
     // The registrations, once their subscriptions are deleted.
     unregister: async (serviceInstanceIds: ServiceInstanceId[]) => {
       for (const id of serviceInstanceIds) {

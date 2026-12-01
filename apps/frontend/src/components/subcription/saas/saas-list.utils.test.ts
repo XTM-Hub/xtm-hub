@@ -6,7 +6,6 @@ import {
   getContractDaysLeft,
   getDatabaseUsagePercent,
   getHealthIssueRatio,
-  getSaasPlatformMetadata,
   getSaasPlatformServicePath,
   getSaasProductName,
   getSaasProductPlatformMetadata,
@@ -31,39 +30,6 @@ import {
   SaasProduct,
   ServiceDefinitionIdentifier,
 } from '@graphql/generated';
-
-describe('getSaasPlatformMetadata', () => {
-  it.each([
-    [
-      ServiceDefinitionIdentifier.OpenctiRegistration,
-      PlatformIdentifier.Opencti,
-    ],
-    [
-      ServiceDefinitionIdentifier.OpenaevRegistration,
-      PlatformIdentifier.Openaev,
-    ],
-    [ServiceDefinitionIdentifier.XtmoneRegistration, PlatformIdentifier.Xtmone],
-  ])(
-    'should return the metadata of the product of a %s platform',
-    (identifier, platformIdentifier) => {
-      // Given a platform registered for a known product
-      // When its metadata is resolved
-      const metadata = getSaasPlatformMetadata(identifier);
-
-      // Then the metadata of its product is returned
-      expect(metadata).toBe(PlatformMetadataMapping[platformIdentifier]);
-    }
-  );
-
-  it('should return no metadata for an identifier that is not a product', () => {
-    // Given an identifier that does not match any registered product
-    // When its metadata is resolved
-    const metadata = getSaasPlatformMetadata(ServiceDefinitionIdentifier.Link);
-
-    // Then no metadata is returned
-    expect(metadata).toBeUndefined();
-  });
-});
 
 describe('getSaasPlatformServicePath', () => {
   it('should return the service page path of the platform service instance, opened from the CSM board', () => {
