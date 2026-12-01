@@ -188,6 +188,15 @@ const watchExecution = (type: DatabaseType) => {
   return { queryContext, execute };
 };
 
+// A query that is captured instead of sent: its page is empty, so only the SQL it built can be read
+const captureQuery = (type: DatabaseType) => {
+  const queryContext = database(type);
+  vi.spyOn(queryContext, 'then').mockImplementation((onFulfilled, onRejected) =>
+    Promise.resolve<never[]>([]).then(onFulfilled, onRejected)
+  );
+  return queryContext;
+};
+
 const fakeType = (): DatabaseType =>
   `test-only-${crypto.randomUUID()}` as DatabaseType;
 
@@ -682,11 +691,8 @@ describe('knexfile', () => {
     it.each(LEGITIMATE)(
       'should order $type by $orderBy $orderMode on the column it names',
       async ({ type, orderBy, orderMode, expectedSql }) => {
-        // Given — the query is captured instead of sent, only the count of the page reaches the database
-        const queryContext = database(type);
-        vi.spyOn(queryContext, 'then').mockImplementation(((
-          onFulfilled: (rows: unknown[]) => unknown
-        ) => Promise.resolve([]).then(onFulfilled)) as never);
+        // Given
+        const queryContext = captureQuery(type);
 
         // When
         await paginate(
@@ -758,7 +764,7 @@ describe('knexfile', () => {
 
     it.each(
       ['Document', 'User', 'Subscription', 'ServiceInstance'].flatMap((type) =>
-        NOT_LISTED.filter(Boolean).map((orderBy) => ({
+        NOT_LISTED.map((orderBy) => ({
           type: type as DatabaseType,
           orderBy,
         }))
@@ -846,10 +852,7 @@ describe('knexfile', () => {
 
     it('should not order, nor refuse, a request without orderBy', async () => {
       // Given
-      const queryContext = database('Document');
-      vi.spyOn(queryContext, 'then').mockImplementation(((
-        onFulfilled: (rows: unknown[]) => unknown
-      ) => Promise.resolve([]).then(onFulfilled)) as never);
+      const queryContext = captureQuery('Document');
 
       // When
       await paginate(

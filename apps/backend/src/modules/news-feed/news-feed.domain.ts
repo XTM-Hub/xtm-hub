@@ -1,6 +1,10 @@
 import { toGlobalId } from 'graphql-relay/node/node.js';
 import { v4 as uuidv4 } from 'uuid';
-import { db, paginate } from '../../../knexfile';
+import {
+  db,
+  NEWS_FEED_CREATION_DATE_ORDERING,
+  paginate,
+} from '../../../knexfile';
 import {
   NewsFeedItemConnection,
   NewsFeedItemMetadataKey,
@@ -394,7 +398,7 @@ export const NewsFeedDomain = {
     return paginate<NewsFeedItem, NewsFeedItemConnection>('NewsFeedItem', {
       first,
       after: after ?? undefined,
-      orderBy: 'creation_date',
+      orderBy: NEWS_FEED_CREATION_DATE_ORDERING,
       orderMode: 'desc',
     });
   },

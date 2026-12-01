@@ -594,6 +594,9 @@ const getFilterHandler = (scope: string, key: string): FilterHandler => {
   return handler;
 };
 
+// The news feed has no GraphQL ordering enum: loadPaginatedNewsFeedItems sets this value itself, the list below maps it
+export const NEWS_FEED_CREATION_DATE_ORDERING = 'creation_date';
+
 // What a request may order on, per entity: the `orderBy` of the request (a value of a GraphQL ordering enum) mapped to
 // the column it sorts, qualified with its table or the alias of the query. An `orderBy` that is not listed is refused
 // (getOrderColumn); nothing falls back to using the value as a column. An entity with no list refuses every `orderBy`.
@@ -630,9 +633,8 @@ const ORDER_ALLOW_LISTS = {
   Epic: {
     [EpicOrdering.Title]: 'Epic.title',
   },
-  // Set by the code of loadPaginatedNewsFeedItems, the news feed has no ordering enum
   NewsFeedItem: {
-    creation_date: 'NewsFeedItem.creation_date',
+    [NEWS_FEED_CREATION_DATE_ORDERING]: 'NewsFeedItem.creation_date',
   },
   Organization: {
     [OrganizationOrdering.Name]: 'Organization.name',
@@ -886,7 +888,9 @@ export const paginate = async <T extends object, U>(
     filterScope = type,
   } = pagination;
   // Checked before the query is built, like the filter keys
-  const orderColumn = orderBy ? getOrderColumn(type, orderBy) : undefined;
+  // (an empty value is an orderBy, so it is refused, not read as "no ordering")
+  const orderColumn =
+    orderBy != null ? getOrderColumn(type, orderBy) : undefined;
   const currentOffset = decodeOffsetCursor(after);
   queryContext.queryContext({
     ...queryContext.queryContext(),
