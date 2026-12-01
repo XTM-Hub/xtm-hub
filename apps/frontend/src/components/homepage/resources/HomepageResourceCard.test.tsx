@@ -55,7 +55,7 @@ describe('HomepageResourceCard', () => {
         />
       );
 
-      const img = screen.getByRole('img', { name: 'OpenCTI logo' });
+      const img = screen.getByRole('img', { name: 'Accessibility.LogoAlt' });
       expect(img).toBeInTheDocument();
       expect(img).toHaveAttribute('src');
     });
@@ -66,7 +66,7 @@ describe('HomepageResourceCard', () => {
       );
 
       expect(
-        screen.queryByRole('img', { name: 'OpenCTI logo' })
+        screen.queryByRole('img', { name: 'Accessibility.LogoAlt' })
       ).not.toBeInTheDocument();
     });
   });

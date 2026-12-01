@@ -2,6 +2,7 @@
 
 import { ResolvedServiceInstanceLink } from '@/components/service/service-instance-link.util';
 import useScrollPosition from '@/hooks/use-scroll-position';
+import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { cn } from '@/lib/utils';
 import { ArrowOutwardIcon, LogoFiligranIcon } from '@filigran/icon';
@@ -34,6 +35,7 @@ const ServiceInstanceCard = ({
   className,
   link,
 }: ServiceInstanceCardProps) => {
+  const t = useTranslate();
   const { reset } = useScrollPosition();
   const { href, target } = link;
   useEffect(() => {
@@ -65,7 +67,9 @@ const ServiceInstanceCard = ({
                 src={serviceInstance.illustrationDocumentUrl}
                 objectPosition="top"
                 objectFit="cover"
-                alt={`Illustration of ${serviceInstance.name}`}
+                alt={t('Accessibility.IllustrationAlt', {
+                  name: serviceInstance.name,
+                })}
               />
             )}
           </div>

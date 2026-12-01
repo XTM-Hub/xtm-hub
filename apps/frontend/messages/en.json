@@ -2752,5 +2752,11 @@
   },
   "SkipLink": {
     "Label": "Skip to main content"
+  },
+  "Accessibility": {
+    "LogoAlt": "{name} logo",
+    "IllustrationAlt": "Illustration of {name}",
+    "PictureAlt": "Picture of {name}",
+    "HomeLinkLabel": "XTM Hub by Filigran"
   }
 }

@@ -111,7 +111,9 @@ const ShareableResourceConnectorSlug = ({
               width={96}
               height={96}
               loading="lazy"
-              alt={`${documentData.name} logo`}
+              alt={t('Accessibility.LogoAlt', {
+                name: documentData.name ?? '',
+              })}
               className="w-full h-full object-contain rounded"
             />
           </div>
