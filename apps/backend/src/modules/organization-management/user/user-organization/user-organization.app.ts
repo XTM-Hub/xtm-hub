@@ -316,7 +316,7 @@ export const UserOrganizationApp = {
       organizationId
     );
 
-    await withTransaction(async () => {
+    const accepted = await withTransaction(async () => {
       const pendingUser =
         await UserOrganizationPendingDomain.lockUserOrganizationPending(
           userId,
@@ -324,15 +324,21 @@ export const UserOrganizationApp = {
         );
 
       if (!pendingUser) {
-        return;
+        return undefined;
       }
 
-      await UserHelper.acceptPendingUserWithCapabilities({
+      return UserHelper.acceptPendingUserInDatabase({
         user_id: userId,
         organization_id: organizationId,
         orgCapabilities: [],
       });
     });
+    if (accepted) {
+      await UserHelper.publishAcceptedUser({
+        ...accepted,
+        organization_id: organizationId,
+      });
+    }
 
     const user = await UserDomain.loadUserBy({
       'User.id': userId,
