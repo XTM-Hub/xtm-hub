@@ -14,6 +14,7 @@ import {
   PlatformContract,
   PlatformIdentifier,
   SaasPlatformContractEnd,
+  SaasPlatformHealth,
   SaasPlatformHubConnection,
   SaasPlatformMetricsPeriod,
   SaasPlatformOrdering,
@@ -421,7 +422,7 @@ describe('product information app', () => {
       expect(callSpy).toHaveBeenCalledExactlyOnceWith(args);
     });
 
-    it('should read the page of the plans, the contract ends and the hub connections asked for', async () => {
+    it('should read the page of the plans, the contract ends, the hub connections and the health asked for', async () => {
       // Given
       vi.useFakeTimers({
         toFake: ['Date'],
@@ -430,6 +431,7 @@ describe('product information app', () => {
       const callSpy = mockSaasManagerPage();
       const plans = [SaasPlatformPlan.L, SaasPlatformPlan.Xl];
       const hubConnections = [SaasPlatformHubConnection.Connected];
+      const health = [SaasPlatformHealth.Healthy];
 
       // When
       await ProductInformationApp.loadSaasManagerPlatforms({
@@ -437,6 +439,7 @@ describe('product information app', () => {
         plans,
         contractEnds: [SaasPlatformContractEnd.Ended],
         hubConnections,
+        health,
       });
 
       // Then
@@ -444,6 +447,7 @@ describe('product information app', () => {
         ...args,
         plans,
         hubConnections,
+        health,
         endDateRanges: [{ to: '2026-10-28' }],
       });
     });

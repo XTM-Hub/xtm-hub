@@ -16,6 +16,8 @@ import {
   NO_SAAS_LIST_FILTERS,
   SAAS_CONTRACT_END_OPTION_LABEL_KEYS,
   SAAS_CONTRACT_END_OPTIONS,
+  SAAS_PLATFORM_HEALTH_LABEL_KEYS,
+  SAAS_PLATFORM_HEALTHS,
   SAAS_PLATFORM_HUB_CONNECTION_LABEL_KEYS,
   SAAS_PLATFORM_HUB_CONNECTIONS,
   SAAS_PLATFORM_PLANS,
@@ -492,6 +494,21 @@ export const SaasList = () => {
           onSelectedValuesChange={(hubConnections) =>
             updateFilters({ hubConnections })
           }
+        />
+      ),
+    },
+    health: {
+      title: t('CSMBoard.Health'),
+      node: (
+        <SaasListFilter
+          label={t('CSMBoard.Health')}
+          options={SAAS_PLATFORM_HEALTHS}
+          getOptionLabel={(health) =>
+            t(SAAS_PLATFORM_HEALTH_LABEL_KEYS[health])
+          }
+          selectedValues={filters.health}
+          facetCounts={facetCounts?.health}
+          onSelectedValuesChange={(health) => updateFilters({ health })}
         />
       ),
     },

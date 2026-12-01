@@ -23,6 +23,7 @@ import {
 import {
   PlatformIdentifier,
   SaasPlatformContractEnd,
+  SaasPlatformHealth,
   SaasPlatformHealthIssue,
   SaasPlatformHubConnection,
   SaasPlatformPlan,
@@ -191,6 +192,7 @@ describe('toSaasListFilterVariables', () => {
       contractEnds: null,
       contractEndRange: null,
       hubConnections: null,
+      health: null,
     });
   });
 
@@ -202,6 +204,7 @@ describe('toSaasListFilterVariables', () => {
       contractEnds: [SaasPlatformContractEnd.Ended],
       contractEndRange: { from: new Date(2027, 2, 15), to: null },
       hubConnections: [SaasPlatformHubConnection.Connected],
+      health: [SaasPlatformHealth.Database],
     };
 
     // When
@@ -223,6 +226,7 @@ describe('hasSaasListFilters', () => {
     ${'a plan'}                  | ${{ ...NO_SAAS_LIST_FILTERS, plans: [SaasPlatformPlan.S] }}                           | ${true}
     ${'a contract end'}          | ${{ ...NO_SAAS_LIST_FILTERS, contractEnds: [SaasPlatformContractEnd.Ended] }}         | ${true}
     ${'a hub connection'}        | ${{ ...NO_SAAS_LIST_FILTERS, hubConnections: [SaasPlatformHubConnection.Connected] }} | ${true}
+    ${'a health'}                | ${{ ...NO_SAAS_LIST_FILTERS, health: [SaasPlatformHealth.Healthy] }}                  | ${true}
     ${'the custom contract end'} | ${{ ...NO_SAAS_LIST_FILTERS, contractEndRange: { from: null, to: null } }}            | ${true}
   `(
     'should return $expected when $checked is checked',
@@ -273,6 +277,7 @@ describe('toSaasListFacetCounts', () => {
       hub_connections: [
         { value: SaasPlatformHubConnection.NotConnected, count: 4 },
       ],
+      health: [{ value: SaasPlatformHealth.Healthy, count: 6 }],
     };
 
     // When
@@ -284,6 +289,7 @@ describe('toSaasListFacetCounts', () => {
       plans: { [SaasPlatformPlan.Xl]: 5, [SaasPlatformPlan.S]: 2 },
       contractEnds: { [SaasPlatformContractEnd.Ended]: 1 },
       hubConnections: { [SaasPlatformHubConnection.NotConnected]: 4 },
+      health: { [SaasPlatformHealth.Healthy]: 6 },
     });
   });
 });

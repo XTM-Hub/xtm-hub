@@ -1,9 +1,20 @@
 import { v4 as uuidv4 } from 'uuid';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
+import { TestHelper } from '../../../tests/helper/test.helper';
 import {
   OrderingMode,
   SaasPlatformContractEnd,
   SaasPlatformContractStatus,
+  SaasPlatformHealth,
   SaasPlatformHealthIssue,
   SaasPlatformMetricsPeriod,
   SaasPlatformOrdering,
@@ -1425,6 +1436,190 @@ describe('product information helper', () => {
       // Then
       await expect(result).rejects.toThrow('connection refused');
     });
+  });
+
+  // The health filter rates the platforms in SQL (saas-manager-instance.domain.ts): it must keep the ones the board
+  // shows with each health, read here from health_issues, on the same data.
+  describe('loadSaasPlatforms rating the health as the health filter does', () => {
+    const PARITY_CUSTOMER = 'Health parity customer';
+    const usage = (percent: unknown, limit: unknown = 100) => ({
+      percent,
+      used: 1,
+      limit,
+    });
+    const MEASURED = { sla_cmtd: 99.99 };
+    // The data of each case, and the healths the board shows it with: an empty list without any measure.
+    const CASES: Record<
+      string,
+      { data: Record<string, unknown>; healths: SaasPlatformHealth[] }
+    > = {
+      'an availability shown at the target': {
+        data: { sla_cmtd: 99.975 },
+        healths: [SaasPlatformHealth.Healthy],
+      },
+      'an availability just under the target': {
+        data: { sla_cmtd: 99.974 },
+        healths: [SaasPlatformHealth.Availability],
+      },
+      'an availability that is not a number': {
+        data: { sla_cmtd: '99.9' },
+        healths: [],
+      },
+      'no availability but a storage': {
+        data: { storage: { s3_used_size: usage(10) } },
+        healths: [SaasPlatformHealth.Healthy],
+      },
+      'no measure at all': { data: {}, healths: [] },
+      'a storage that is not an object': {
+        data: { ...MEASURED, storage: ['es_used_size'] },
+        healths: [SaasPlatformHealth.Healthy],
+      },
+      'the PostgreSQL usage over the Elasticsearch one': {
+        data: {
+          ...MEASURED,
+          storage: { postgres_used_size: usage(10), es_used_size: usage(95) },
+        },
+        healths: [SaasPlatformHealth.Healthy],
+      },
+      'the Elasticsearch usage without PostgreSQL': {
+        data: { ...MEASURED, storage: { es_used_size: usage(95) } },
+        healths: [SaasPlatformHealth.Database],
+      },
+      'a PostgreSQL usage that is not an object': {
+        data: {
+          ...MEASURED,
+          storage: { postgres_used_size: 'n/a', es_used_size: usage(95) },
+        },
+        healths: [SaasPlatformHealth.Database],
+      },
+      'a PostgreSQL usage without limit, over the Elasticsearch one': {
+        data: {
+          ...MEASURED,
+          storage: {
+            postgres_used_size: usage(95, 0),
+            es_used_size: usage(95),
+          },
+        },
+        healths: [SaasPlatformHealth.Healthy],
+      },
+      'a database at 80 %': {
+        data: { storage: { postgres_used_size: usage(80) } },
+        healths: [SaasPlatformHealth.Healthy],
+      },
+      'a database just over 80 %': {
+        data: { storage: { postgres_used_size: usage(80.01) } },
+        healths: [SaasPlatformHealth.Database],
+      },
+      'a database percent that is not a number': {
+        data: { storage: { es_used_size: usage('95') } },
+        healths: [],
+      },
+      'a file storage over 80 %': {
+        data: { ...MEASURED, storage: { s3_used_size: usage(93) } },
+        healths: [SaasPlatformHealth.FileStorage],
+      },
+      'a file storage limit that is not a number': {
+        data: { storage: { s3_used_size: usage(93, '100') } },
+        healths: [],
+      },
+      'a file storage with a negative limit': {
+        data: { storage: { s3_used_size: usage(93, -1) } },
+        healths: [],
+      },
+      'every issue at once': {
+        data: {
+          sla_cmtd: 95,
+          storage: { es_used_size: usage(90), s3_used_size: usage(93) },
+        },
+        healths: [
+          SaasPlatformHealth.Availability,
+          SaasPlatformHealth.Database,
+          SaasPlatformHealth.FileStorage,
+        ],
+      },
+    };
+    const HEALTH_OF_ISSUE: Record<SaasPlatformHealthIssue, SaasPlatformHealth> =
+      {
+        [SaasPlatformHealthIssue.Availability]: SaasPlatformHealth.Availability,
+        [SaasPlatformHealthIssue.Database]: SaasPlatformHealth.Database,
+        [SaasPlatformHealthIssue.FileStorage]: SaasPlatformHealth.FileStorage,
+      };
+    const caseById = new Map<string, string>();
+
+    const pagination = {
+      first: 50,
+      orderBy: SaasPlatformOrdering.CustomerName,
+      orderMode: OrderingMode.Asc,
+      searchTerm: PARITY_CUSTOMER,
+    };
+
+    // health_issues as the health filter values: healthy for an empty list, none without any measure.
+    const toHealths = (
+      issues: SaasPlatformHealthIssue[] | null | undefined
+    ): SaasPlatformHealth[] => {
+      if (!issues) {
+        return [];
+      }
+      return issues.length === 0
+        ? [SaasPlatformHealth.Healthy]
+        : issues.map((issue) => HEALTH_OF_ISSUE[issue]);
+    };
+
+    beforeAll(async () => {
+      for (const [name, { data }] of Object.entries(CASES)) {
+        caseById.set(
+          await TestHelper.saasManagerInstance.create({
+            customer_name: PARITY_CUSTOMER,
+            data,
+          }),
+          name
+        );
+      }
+    });
+
+    // The healths of each case, as the board shows them and as the filter keeps them: read once for every case.
+    const rateEveryCase = async () => {
+      const board = new Map<string, SaasPlatformHealth[]>();
+      const filter = new Map<string, SaasPlatformHealth[]>();
+      const page = await ProductInformationHelper.loadSaasPlatforms(pagination);
+      for (const { node } of page.edges) {
+        board.set(
+          caseById.get(node.id) ?? node.id,
+          toHealths(node.health_issues)
+        );
+      }
+      for (const health of Object.values(SaasPlatformHealth)) {
+        const kept = await SaasManagerInstanceDomain.loadInServiceInstances({
+          ...pagination,
+          health: [health],
+        });
+        for (const { node } of kept.edges) {
+          const name = caseById.get(node.id) ?? node.id;
+          filter.set(name, [...(filter.get(name) ?? []), health]);
+        }
+      }
+      return { board, filter };
+    };
+    let rated: ReturnType<typeof rateEveryCase> | undefined;
+
+    afterAll(async () => {
+      await TestHelper.saasManagerInstance.delete([...caseById.keys()]);
+    });
+
+    it.each(Object.entries(CASES))(
+      'should keep %s with the healths the board shows it with',
+      async (name, { healths }) => {
+        // When
+        rated ??= rateEveryCase();
+        const { board, filter } = await rated;
+
+        // Then
+        expect({
+          board: board.get(name),
+          filter: filter.get(name) ?? [],
+        }).toEqual({ board: healths, filter: healths });
+      }
+    );
   });
 
   describe('toSaasPlatformEndDateRange', () => {

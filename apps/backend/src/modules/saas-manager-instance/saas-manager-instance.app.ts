@@ -216,6 +216,7 @@ export const SaasManagerInstanceApp = {
     contractEnds,
     contractEndRange,
     hubConnections,
+    health,
   }: QuerySaasManagerPlatformFacetsArgs): Promise<SaasManagerInstanceFacets> => {
     const now = new Date();
     return SaasManagerInstanceDomain.loadInServiceFacets(
@@ -224,6 +225,7 @@ export const SaasManagerInstanceApp = {
         products,
         plans,
         hubConnections,
+        health,
         endDateRanges: toSaasPlatformEndDateRanges(
           { contractEnds, contractEndRange },
           now

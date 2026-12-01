@@ -40,6 +40,7 @@
     "Plans": "Plans",
     "Health": "Health",
     "Healthy": "Healthy",
+    "Sla": "SLA",
     "HealthSla": "SLA {percent}",
     "HealthDatabase": "Database {percent}",
     "HealthFileStorage": "File storage {percent}",

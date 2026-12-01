@@ -165,6 +165,15 @@ enum SaasPlatformContractEnd {
   ended
 }
 
+# The health of a platform as health_issues shows it: each issue of SaasPlatformHealthIssue, or healthy for a platform
+# measured without any issue. A platform the SaaS Manager has no measure of has none of them.
+enum SaasPlatformHealth {
+  availability
+  database
+  file_storage
+  healthy
+}
+
 # Whether the board links a platform to its metrics: connected when the Hub knows an active SaaS registration of it that
 # is not an XTM One one, which has no metrics page.
 enum SaasPlatformHubConnection {
@@ -212,5 +221,8 @@ type Query {
     contractEndRange: SaasPlatformContractEndRangeInput
     # The platforms of any of the connections; null, empty or both, every platform.
     hubConnections: [SaasPlatformHubConnection!]
+    # The platforms of any of the healths, a platform with several issues matching each; null or empty, every platform,
+    # the ones without any measure included.
+    health: [SaasPlatformHealth!]
   ): SaasPlatformConnection! @auth(portalCapa: [BYPASS, READ_SAAS_METRICS])
 }

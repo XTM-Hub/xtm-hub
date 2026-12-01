@@ -12,6 +12,7 @@ import {
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
   SaasPlatformContractEnd,
+  SaasPlatformHealth,
   SaasPlatformHubConnection,
   SaasPlatformPlan,
   SaasProduct,
@@ -798,6 +799,7 @@ describe('saas manager instance app', () => {
         hub_connections: [
           { value: SaasPlatformHubConnection.NotConnected, count: 1 },
         ],
+        health: [],
       });
     });
 
@@ -816,6 +818,24 @@ describe('saas manager instance app', () => {
         hub_connections: [
           { value: SaasPlatformHubConnection.NotConnected, count: 2 },
         ],
+        health: [],
+      });
+    });
+
+    it('should count only the platforms of the health asked for', async () => {
+      // When
+      const facets = await SaasManagerInstanceApp.loadInServiceFacets({
+        searchTerm: FACET_CUSTOMER,
+        health: [SaasPlatformHealth.Healthy],
+      });
+
+      // Then
+      expect(facets).toEqual({
+        products: [],
+        plans: [],
+        contract_ends: [],
+        hub_connections: [],
+        health: [],
       });
     });
 

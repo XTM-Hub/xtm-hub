@@ -41,6 +41,9 @@ import {
 } from '../saas-manager-instance/saas-manager-instance.domain';
 import {
   isSaasManagerInstanceStale,
+  SAAS_PLATFORM_SLA_RATIO_SCALE,
+  SAAS_PLATFORM_SLA_TARGET,
+  SAAS_PLATFORM_STORAGE_USAGE_HIGH_PERCENT,
   toSaasProduct,
 } from '../saas-manager-instance/saas-manager-instance.helper';
 import { IsoDayOrDateTime } from '../saas-manager-instance/saas-manager-instance.schema';
@@ -68,15 +71,6 @@ const SAAS_PLATFORM_METRICS_PERIODS: Record<
     slaMonths: 6,
   },
 };
-
-// The availability the contract commits to, as a ratio (1 is 100 %).
-const SAAS_PLATFORM_SLA_TARGET = 0.9998;
-
-// Rated on the availability as displayed, a percent with two decimals: 99.975 % shows as 99.98 % and meets the target.
-const SAAS_PLATFORM_SLA_RATIO_SCALE = 10_000;
-
-// Above this share of its capacity, in percent, a storage needs room soon.
-const SAAS_PLATFORM_STORAGE_USAGE_HIGH_PERCENT = 80;
 
 // Under this many days left, the renewal of the contract is due.
 const SAAS_PLATFORM_CONTRACT_ENDING_SOON_DAYS = 90;
@@ -333,7 +327,12 @@ const getDatabaseUsage = (
 const isStorageUsageHigh = (percent: number): boolean =>
   percent > SAAS_PLATFORM_STORAGE_USAGE_HIGH_PERCENT;
 
-// The issues the most severe first: a missed SLA already breaks the contract, a full storage only will.
+/**
+ * The issues the most severe first: a missed SLA already breaks the contract, a full storage only will. The health
+ * filter and facet rate the platforms in SQL with the fragments of saas-manager-instance.domain.ts (hasHealthIssue,
+ * isHealthy), on the data as parseSaasPlatform reads it: a change of these rules, or of how the measures are read,
+ * must be made there too. The parity test of product-information.helper.test.ts checks both agree.
+ */
 const parseSaasPlatformHealthIssues = (
   availability: number | null,
   storage: SaasPlatformStorage | null

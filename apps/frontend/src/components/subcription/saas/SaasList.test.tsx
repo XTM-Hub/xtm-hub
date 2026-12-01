@@ -11,6 +11,7 @@ import {
   type SaasManagerPlatformFacetsQuery,
   SaasPlatformContractEnd,
   SaasPlatformContractStatus,
+  SaasPlatformHealth,
   SaasPlatformHealthIssue,
   SaasPlatformHubConnection,
   SaasPlatformOrdering,
@@ -322,6 +323,7 @@ describe('SaasList', () => {
       contractEnds: null,
       contractEndRange: null,
       hubConnections: null,
+      health: null,
     });
   });
 
@@ -653,7 +655,7 @@ describe('SaasList', () => {
       renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
 
       // When the user clicks a column header that cannot be sorted
-      fireEvent.click(screen.getByText(header));
+      fireEvent.click(within(screen.getByRole('table')).getByText(header));
 
       // Then the saas platforms are still fetched in the default order
       expect(lastQueryVariables()).toMatchObject({
@@ -910,6 +912,7 @@ describe('SaasList', () => {
         contractEnds: [SaasPlatformContractEnd.Ended],
         contractEndRange: null,
         hubConnections: null,
+        health: null,
       })
     );
   });
@@ -928,6 +931,7 @@ describe('SaasList', () => {
         { value: SaasPlatformContractEnd.Under_30Days, count: 2 },
       ],
       hub_connections: [],
+      health: [],
     });
     const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
 
@@ -1064,26 +1068,21 @@ describe('SaasList', () => {
     expect(lastFacetsCall()?.[1]).toMatchObject({ contractEndRange: null });
   });
 
-  it('should show 0 for the custom contract end until its range filters the list, then its count', async () => {
-    // Given facets that count no custom contract end, as without a range
-    const facets = {
+  it('should show the count of the custom contract end only once its range filters the list', async () => {
+    // Given facets counting the platforms of a custom contract end
+    mockFacets({
       products: [],
       plans: [],
-      contract_ends: [],
+      contract_ends: [{ value: 'custom', count: 3 }],
       hub_connections: [],
       health: [],
-    };
-    mockFacets(facets);
+    });
     const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
     await checkCustomContractEnd(user);
     const customRow = () => getFilterValueRow(CUSTOM_CONTRACT_END_LABEL);
-    expect(customRow()?.textContent).toBe(`${CUSTOM_CONTRACT_END_LABEL}0`);
+    expect(customRow()?.textContent).toBe(CUSTOM_CONTRACT_END_LABEL);
 
-    // When the user enters a date of the range, which the facets then count
-    mockFacets({
-      ...facets,
-      contract_ends: [{ value: 'custom', count: 3 }],
-    });
+    // When the user enters a date of the range
     await enterContractEndDate(user, CONTRACT_END_TO_LABEL, '06/30/2027');
 
     // Then the custom contract end shows its count
@@ -1170,6 +1169,7 @@ describe('SaasList', () => {
       hub_connections: [
         { value: SaasPlatformHubConnection.Connected, count: 9 },
       ],
+      health: [],
     });
     const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
 
@@ -1206,6 +1206,103 @@ describe('SaasList', () => {
       screen.getByRole('checkbox', {
         name: 'XtmPlatformTrial.Products.StatusNotConnected',
       })
+    ).not.toBeChecked();
+  });
+
+  it.each`
+    optionLabels                                | health
+    ${['CSMBoard.Sla']}                         | ${[SaasPlatformHealth.Availability]}
+    ${['CSMBoard.Database']}                    | ${[SaasPlatformHealth.Database]}
+    ${['CSMBoard.FileStorage']}                 | ${[SaasPlatformHealth.FileStorage]}
+    ${['CSMBoard.Healthy']}                     | ${[SaasPlatformHealth.Healthy]}
+    ${['CSMBoard.FileStorage', 'CSMBoard.Sla']} | ${[SaasPlatformHealth.Availability, SaasPlatformHealth.FileStorage]}
+  `(
+    'should fetch the first page of the saas platforms and their facets with the health $health',
+    async ({ optionLabels, health }) => {
+      // Given a list on its second page
+      mockSeveralPages();
+      const { user } = renderWithCapabilities([
+        PortalCapability.ReadSaasMetrics,
+      ]);
+      await goToSecondPage(user);
+
+      // When the user checks health values
+      for (const optionLabel of optionLabels) {
+        await checkFilter(user, 'CSMBoard.Health', optionLabel);
+      }
+
+      // Then the first page of the list and the facets are fetched with them, in the order of the options
+      expect(lastQueryVariables()).toMatchObject({
+        health,
+        after: FIRST_PAGE_CURSOR,
+      });
+      expect(lastFacetsCall()?.[1]).toMatchObject({ health });
+    }
+  );
+
+  it('should fetch the saas platforms of any health again when the user unchecks it', async () => {
+    // Given a list filtered on the healthy platforms
+    const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+    await checkFilter(user, 'CSMBoard.Health', 'CSMBoard.Healthy');
+
+    // When the user unchecks it
+    await user.click(
+      screen.getByRole('checkbox', { name: 'CSMBoard.Healthy' })
+    );
+
+    // Then the list and its facets are fetched without health filter
+    expect(lastQueryVariables()).toMatchObject({ health: null });
+    expect(lastFacetsCall()?.[1]).toMatchObject({ health: null });
+  });
+
+  it('should show the count of each health value, one with no platform at 0', async () => {
+    // Given overlapping facets sorted by count, with no platform over its file storage
+    mockFacets({
+      products: [],
+      plans: [],
+      contract_ends: [],
+      hub_connections: [],
+      health: [
+        { value: SaasPlatformHealth.Healthy, count: 40 },
+        { value: SaasPlatformHealth.Availability, count: 5 },
+        { value: SaasPlatformHealth.Database, count: 3 },
+      ],
+    });
+    const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+
+    // When the user opens the health filter
+    await expandFilterSection(user, 'CSMBoard.Health');
+
+    // Then each health value shows its own count
+    expect(
+      [
+        'CSMBoard.Sla',
+        'CSMBoard.Database',
+        'CSMBoard.FileStorage',
+        'CSMBoard.Healthy',
+      ].map((optionLabel) => getFilterValueRow(optionLabel)?.textContent)
+    ).toEqual([
+      'CSMBoard.Sla5',
+      'CSMBoard.Database3',
+      'CSMBoard.FileStorage0',
+      'CSMBoard.Healthy40',
+    ]);
+  });
+
+  it('should clear the health when the user clears all the filters', async () => {
+    // Given a list filtered on the platforms that miss their SLA
+    const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+    await checkFilter(user, 'CSMBoard.Health', 'CSMBoard.Sla');
+
+    // When the user clears all the filters
+    await user.click(
+      screen.getByRole('button', { name: CLEAR_ALL_FILTERS_LABEL })
+    );
+
+    // Then the list is fetched without health filter
+    expect(lastQueryVariables()).toMatchObject({ health: null });
+    expect(
+      screen.getByRole('checkbox', { name: 'CSMBoard.Sla' })
     ).not.toBeChecked();
   });
 

@@ -135,7 +135,7 @@ type Query {
   users(first: Int!, after: ID, orderBy: UserOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [Filter!]): UserConnection!
   pendingUsers(first: Int!, after: ID, orderBy: UserOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [Filter!]): UserConnection!
   registeredSaasPlatformData(input: RegisteredSaasPlatformDataInput!): SaasPlatformData
-  saasManagerPlatforms(first: Int!, after: ID, orderBy: SaasPlatformOrdering!, orderMode: OrderingMode!, searchTerm: String, products: [SaasProduct!], plans: [SaasPlatformPlan!], contractEnds: [SaasPlatformContractEnd!], contractEndRange: SaasPlatformContractEndRangeInput, hubConnections: [SaasPlatformHubConnection!]): SaasPlatformConnection!
+  saasManagerPlatforms(first: Int!, after: ID, orderBy: SaasPlatformOrdering!, orderMode: OrderingMode!, searchTerm: String, products: [SaasProduct!], plans: [SaasPlatformPlan!], contractEnds: [SaasPlatformContractEnd!], contractEndRange: SaasPlatformContractEndRangeInput, hubConnections: [SaasPlatformHubConnection!], health: [SaasPlatformHealth!]): SaasPlatformConnection!
   openCTIPlatformRegistrationStatus(input: OpenCTIPlatformRegistrationStatusInput!): OpenCTIPlatformRegistrationStatusResponse! @deprecated(reason: "Use `refreshPlatformRegistrationConnectivityStatus` instead. This field is no longer used in the OpenCTI platform due to refactoring and the addition of a version value in the endpoint.")
   isPlatformRegistered(input: IsPlatformRegisteredInput!): IsPlatformRegisteredResponse!
   canUnregisterPlatform(input: CanUnregisterPlatformInput!): CanUnregisterResponse!
@@ -158,7 +158,7 @@ type Query {
   ): AdminRegisteredPlatformConnection!
   rolePortals: [RolePortal!]!
   ssoGroupRolePortals: [SSOGroupRolePortal!]!
-  saasManagerPlatformFacets(searchTerm: String, products: [SaasProduct!], plans: [SaasPlatformPlan!], contractEnds: [SaasPlatformContractEnd!], contractEndRange: SaasPlatformContractEndRangeInput, hubConnections: [SaasPlatformHubConnection!]): SaasManagerInstanceFacets!
+  saasManagerPlatformFacets(searchTerm: String, products: [SaasProduct!], plans: [SaasPlatformPlan!], contractEnds: [SaasPlatformContractEnd!], contractEndRange: SaasPlatformContractEndRangeInput, hubConnections: [SaasPlatformHubConnection!], health: [SaasPlatformHealth!]): SaasManagerInstanceFacets!
   userServiceCapabilities(service_instance_id: ServiceInstanceId!): UserServiceCapabilitiesResponse!
   seoServiceInstanceMetadata(service_instance_id: ServiceInstanceId!, language: Locale): [SeoServiceInstanceMetadata!]!
   serviceInstances(first: Int!, after: ID, orderBy: ServiceInstanceOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [ServiceInstanceFilter!], includeInaccessible: Boolean): ServiceConnection!
@@ -1547,6 +1547,13 @@ enum SaasPlatformContractEnd {
   ended
 }
 
+enum SaasPlatformHealth {
+  availability
+  database
+  file_storage
+  healthy
+}
+
 enum SaasPlatformHubConnection {
   connected
   not_connected
@@ -1896,6 +1903,7 @@ type SaasManagerInstanceFacets {
   plans: [FacetBucket!]!
   contract_ends: [FacetBucket!]!
   hub_connections: [FacetBucket!]!
+  health: [FacetBucket!]!
 }
 
 """

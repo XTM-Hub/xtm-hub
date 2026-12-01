@@ -9,6 +9,7 @@ import {
   PlatformConfigurationStatus,
   SaasPlatformContractEnd,
   type SaasPlatformContractEndRangeInput,
+  SaasPlatformHealth,
   SaasPlatformHubConnection,
   SaasPlatformOrdering,
   SaasPlatformPlan,
@@ -658,6 +659,7 @@ describe('saas manager instance domain', () => {
         hub_connections: [
           { value: SaasPlatformHubConnection.NotConnected, count: 7 },
         ],
+        health: [],
       });
     });
 
@@ -1057,6 +1059,200 @@ describe('saas manager instance domain', () => {
     );
   });
 
+  describe('loadInServiceInstances filtered on the health', () => {
+    const HEALTH_CUSTOMER = 'Health test customer';
+    const usage = (percent: number) => ({ percent, used: 1, limit: 100 });
+    // Each instance OCTI but slaAndDatabase. The rules at their boundaries are in the parity test of
+    // product-information.helper.test.ts.
+    const HEALTH_INSTANCES = {
+      healthy: { sla_cmtd: 99.99, storage: { es_used_size: usage(10) } },
+      sla: { sla_cmtd: 99.5 },
+      slaAndDatabase: { sla_cmtd: 95, storage: { es_used_size: usage(90) } },
+      fileStorage: { sla_cmtd: 99.99, storage: { s3_used_size: usage(95) } },
+      noMeasure: {},
+    };
+    type HealthKey = keyof typeof HEALTH_INSTANCES;
+    type HealthFilters = Omit<
+      Parameters<typeof SaasManagerInstanceDomain.loadInServiceFacets>[0],
+      'searchTerm'
+    >;
+    const idsByHealth = new Map<string, string>();
+
+    beforeAll(async () => {
+      for (const [key, data] of Object.entries(HEALTH_INSTANCES)) {
+        idsByHealth.set(
+          key,
+          await TestHelper.saasManagerInstance.create({
+            customer_name: HEALTH_CUSTOMER,
+            product:
+              key === 'slaAndDatabase' ? SaasProduct.Oaev : SaasProduct.Octi,
+            data,
+          })
+        );
+      }
+    });
+
+    afterAll(async () => {
+      await TestHelper.saasManagerInstance.delete([...idsByHealth.values()]);
+    });
+
+    const facetsOf = (filters: HealthFilters) =>
+      SaasManagerInstanceDomain.loadInServiceFacets(
+        { searchTerm: HEALTH_CUSTOMER, ...filters },
+        contractEndBucketsOf()
+      );
+
+    const sortedIdsOf = async (filters: HealthFilters) => {
+      const connection = await SaasManagerInstanceDomain.loadInServiceInstances(
+        {
+          first: 50,
+          orderBy: SaasPlatformOrdering.CustomerName,
+          orderMode: OrderingMode.Asc,
+          searchTerm: HEALTH_CUSTOMER,
+          ...filters,
+        }
+      );
+      return {
+        totalCount: connection.totalCount,
+        ids: connection.edges.map(({ node }) => node.id).sort(),
+      };
+    };
+
+    const sortedIdsOfKeys = (keys: HealthKey[]) =>
+      keys.map((key) => idsByHealth.get(key)).sort();
+
+    it.each<[string, SaasPlatformHealth[] | null, HealthKey[]]>([
+      [
+        'an availability issue, alone or with another',
+        [SaasPlatformHealth.Availability],
+        ['sla', 'slaAndDatabase'],
+      ],
+      ['a database issue', [SaasPlatformHealth.Database], ['slaAndDatabase']],
+      [
+        'a file storage issue',
+        [SaasPlatformHealth.FileStorage],
+        ['fileStorage'],
+      ],
+      ['no issue', [SaasPlatformHealth.Healthy], ['healthy']],
+      [
+        'any of the healths checked',
+        [SaasPlatformHealth.Database, SaasPlatformHealth.Healthy],
+        ['healthy', 'slaAndDatabase'],
+      ],
+      [
+        'any health, without the one without any measure',
+        Object.values(SaasPlatformHealth),
+        ['healthy', 'sla', 'slaAndDatabase', 'fileStorage'],
+      ],
+      [
+        'any health or none, when filtered on an empty list',
+        [],
+        ['healthy', 'sla', 'slaAndDatabase', 'fileStorage', 'noMeasure'],
+      ],
+      [
+        'any health or none, when not filtered',
+        null,
+        ['healthy', 'sla', 'slaAndDatabase', 'fileStorage', 'noMeasure'],
+      ],
+    ])('should keep the instances with %s', async (_, health, expectedKeys) => {
+      // When
+      const result = await sortedIdsOf({ health });
+
+      // Then
+      expect(result).toEqual({
+        totalCount: expectedKeys.length,
+        ids: sortedIdsOfKeys(expectedKeys),
+      });
+    });
+
+    it('should keep the instances of both the health, the products and the search term', async () => {
+      // When
+      const result = await sortedIdsOf({
+        health: [SaasPlatformHealth.Availability],
+        products: [SaasProduct.Oaev],
+      });
+
+      // Then
+      expect(result).toEqual({
+        totalCount: 1,
+        ids: sortedIdsOfKeys(['slaAndDatabase']),
+      });
+    });
+
+    it.each<['products' | 'health', HealthFilters, FacetBucket[]]>([
+      [
+        'health',
+        {},
+        [
+          { value: SaasPlatformHealth.Availability, count: 2 },
+          { value: SaasPlatformHealth.Database, count: 1 },
+          { value: SaasPlatformHealth.FileStorage, count: 1 },
+          { value: SaasPlatformHealth.Healthy, count: 1 },
+        ],
+      ],
+      [
+        'health',
+        {
+          health: [SaasPlatformHealth.Healthy],
+          products: [SaasProduct.Octi],
+        },
+        [
+          { value: SaasPlatformHealth.Availability, count: 1 },
+          { value: SaasPlatformHealth.FileStorage, count: 1 },
+          { value: SaasPlatformHealth.Healthy, count: 1 },
+        ],
+      ],
+      [
+        'products',
+        { health: [SaasPlatformHealth.Availability] },
+        [
+          { value: SaasProduct.Oaev, count: 1 },
+          { value: SaasProduct.Octi, count: 1 },
+        ],
+      ],
+    ])(
+      'should count the %s with the other filters, but not its own, an instance in each of its issues',
+      async (facet, filters, expected) => {
+        // When
+        const facets = await facetsOf(filters);
+
+        // Then
+        expect(facets[facet]).toEqual(expected);
+      }
+    );
+
+    it.each<[SaasPlatformHealth, HealthFilters, number]>([
+      [
+        SaasPlatformHealth.Availability,
+        { health: [SaasPlatformHealth.Availability] },
+        2,
+      ],
+      [
+        SaasPlatformHealth.Healthy,
+        {
+          health: [SaasPlatformHealth.Healthy],
+          products: [SaasProduct.Octi],
+        },
+        1,
+      ],
+    ])(
+      'should count in the health as many instances as the list keeps when %s alone is checked',
+      async (value, filters, expected) => {
+        // When
+        const [facets, { totalCount }] = await Promise.all([
+          facetsOf(filters),
+          sortedIdsOf(filters),
+        ]);
+
+        // Then
+        expect({
+          count: facets.health.find((bucket) => bucket.value === value)?.count,
+          totalCount,
+        }).toEqual({ count: expected, totalCount: expected });
+      }
+    );
+  });
+
   describe('loadInServiceInstances searching the owner organization of the Hub', () => {
     const ORGANIZATION_NAME = 'Owner Search Organization';
     const ADMINISTRATOR_EMAIL = 'owner-search-admin@saas-owner.test';
@@ -1228,6 +1424,7 @@ describe('saas manager instance domain', () => {
         hub_connections: [
           { value: SaasPlatformHubConnection.Connected, count: 1 },
         ],
+        health: [],
       });
     });
 

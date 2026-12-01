@@ -44,6 +44,7 @@ query SaasManagerPlatformsList(
   $contractEnds: [SaasPlatformContractEnd!]
   $contractEndRange: SaasPlatformContractEndRangeInput
   $hubConnections: [SaasPlatformHubConnection!]
+  $health: [SaasPlatformHealth!]
 ) {
   saasManagerPlatforms(
     first: $first
@@ -56,6 +57,7 @@ query SaasManagerPlatformsList(
     contractEnds: $contractEnds
     contractEndRange: $contractEndRange
     hubConnections: $hubConnections
+    health: $health
   ) {
     totalCount
     edges {
@@ -73,6 +75,7 @@ query SaasManagerPlatformFacets(
   $contractEnds: [SaasPlatformContractEnd!]
   $contractEndRange: SaasPlatformContractEndRangeInput
   $hubConnections: [SaasPlatformHubConnection!]
+  $health: [SaasPlatformHealth!]
 ) {
   saasManagerPlatformFacets(
     searchTerm: $searchTerm
@@ -81,6 +84,7 @@ query SaasManagerPlatformFacets(
     contractEnds: $contractEnds
     contractEndRange: $contractEndRange
     hubConnections: $hubConnections
+    health: $health
   ) {
     products {
       value
@@ -95,6 +99,10 @@ query SaasManagerPlatformFacets(
       count
     }
     hub_connections {
+      value
+      count
+    }
+    health {
       value
       count
     }

@@ -22,6 +22,7 @@ body:graphql {
     $contractEnds: [SaasPlatformContractEnd!]
     $contractEndRange: SaasPlatformContractEndRangeInput
     $hubConnections: [SaasPlatformHubConnection!]
+    $health: [SaasPlatformHealth!]
   ) {
     saasManagerPlatformFacets(
       searchTerm: $searchTerm
@@ -30,6 +31,7 @@ body:graphql {
       contractEnds: $contractEnds
       contractEndRange: $contractEndRange
       hubConnections: $hubConnections
+      health: $health
     ) {
       products {
         value
@@ -47,6 +49,10 @@ body:graphql {
         value
         count
       }
+      health {
+        value
+        count
+      }
     }
   }
 }
@@ -58,7 +64,8 @@ body:graphql:vars {
     "plans": null,
     "contractEnds": null,
     "contractEndRange": null,
-    "hubConnections": null
+    "hubConnections": null,
+    "health": null
   }
 }
 
@@ -68,5 +75,5 @@ settings {
 }
 
 docs {
-  Counts the platforms in service of saasManagerPlatforms for each value of its filters, with the same arguments but the paging and the ordering. Each facet applies the search and the other filters, never its own: checking L leaves the count of XL. products leaves out the platforms of a product the Hub does not know, plans the plans not named as a size (matched whatever their case), contract_ends the platforms without an end date. The contract ends overlap: under_90_days counts the platforms under_30_days counts. With contractEndRange, contract_ends also counts custom, the platforms within its days, whatever contractEnds says. A value no platform has is left out; the values are sorted by count, the largest first, then by value. Needs the BYPASS or READ_SAAS_METRICS capability, as saasManagerPlatforms.
+  Counts the platforms in service of saasManagerPlatforms for each value of its filters, with the same arguments but the paging and the ordering. Each facet applies the search and the other filters, never its own: checking L leaves the count of XL. products leaves out the platforms of a product the Hub does not know, plans the plans not named as a size (matched whatever their case), contract_ends the platforms without an end date. The contract ends overlap: under_90_days counts the platforms under_30_days counts. With contractEndRange, contract_ends also counts custom, the platforms within its days, whatever contractEnds says. The health issues overlap too: a platform with several counts in each; one without any measure is not counted. A value no platform has is left out; the values are sorted by count, the largest first, then by value. Needs the BYPASS or READ_SAAS_METRICS capability, as saasManagerPlatforms.
 }
