@@ -58,7 +58,7 @@ describe('ShareableResourceDetails', () => {
     expect(screen.getByText('Threat Intelligence')).toBeInTheDocument();
     expect(
       screen.getByRole('link', {
-        name: /https:\/\/docs\.opencti\.io\/latest\/usage\/import\/csv-feed\//i,
+        name: /https:\/\/filigran\.io\/docs\/opencti\/use\/ingest\/csv-feed\//i,
       })
     ).toBeInTheDocument();
     expect(
@@ -82,7 +82,7 @@ describe('ShareableResourceDetails', () => {
       .querySelector('svg');
     const documentationLinkIcon = screen
       .getByRole('link', {
-        name: /https:\/\/docs\.opencti\.io\/latest\/usage\/import\/csv-feed\//i,
+        name: /https:\/\/filigran\.io\/docs\/opencti\/use\/ingest\/csv-feed\//i,
       })
       .querySelector('svg');
 

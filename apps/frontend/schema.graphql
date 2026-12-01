@@ -113,12 +113,29 @@ type Query {
   organization(id: ID!): Organization
   organizations(first: Int = 50, after: ID, orderBy: OrganizationOrdering!, orderMode: OrderingMode!, searchTerm: String): OrganizationConnection!
   userOrganizations: [Organization!]!
+
+  """
+  The members of an organization, administrators first, then by email.
+  NOT_FOUND to a malformed id or a non-member without BYPASS or READ_ORGANIZATION_MEMBERS, else ORGANIZATION_NOT_FOUND.
+  """
+  organizationMembers(
+    organizationId: OrganizationId!
+
+    """
+    The page size, brought between 0 and 100. 0 returns no member but the totalCount.
+    """
+    first: Int!
+    after: ID
+
+    """Matches the email, the first name or the last name, ignoring case."""
+    searchTerm: String
+  ): OrganizationMemberConnection!
   me: User
   usersWithCapabilitiesInOrganization(input: UsersWithCapabilitiesInOrganizationInput!): [OrganizationMemberContact!]!
   users(first: Int!, after: ID, orderBy: UserOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [Filter!]): UserConnection!
   pendingUsers(first: Int!, after: ID, orderBy: UserOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [Filter!]): UserConnection!
   registeredSaasPlatformData(input: RegisteredSaasPlatformDataInput!): SaasPlatformData
-  saasManagerPlatforms(page: Int!, pageSize: Int!, orderBy: SaasPlatformOrdering!, orderMode: OrderingMode!, searchTerm: String, product: SaasProduct): SaasPlatformPage
+  saasManagerPlatforms(first: Int!, after: ID, orderBy: SaasPlatformOrdering!, orderMode: OrderingMode!, searchTerm: String, product: SaasProduct): SaasPlatformConnection!
   openCTIPlatformRegistrationStatus(input: OpenCTIPlatformRegistrationStatusInput!): OpenCTIPlatformRegistrationStatusResponse! @deprecated(reason: "Use `refreshPlatformRegistrationConnectivityStatus` instead. This field is no longer used in the OpenCTI platform due to refactoring and the addition of a version value in the endpoint.")
   isPlatformRegistered(input: IsPlatformRegisteredInput!): IsPlatformRegisteredResponse!
   canUnregisterPlatform(input: CanUnregisterPlatformInput!): CanUnregisterResponse!
@@ -126,6 +143,19 @@ type Query {
   registeredPlatformByPlatformId(input: RegisteredPlatformByPlatformIdInput!): RegisteredPlatform
   registeredPlatforms(input: RegisteredPlatformsInput!): [RegisteredPlatform!]!
   platformAssociatedOrganization(platformId: String!, tenantId: String): Organization
+
+  """
+  Every platform registration, whatever its organization. searchTerm matches the title, URL, ids, tenant, organization and registerer.
+  """
+  adminRegisteredPlatforms(
+    """Page size, at most 100: a larger value is clamped to 100."""
+    first: Int!
+    after: ID
+    orderBy: AdminRegisteredPlatformOrdering
+    orderMode: OrderingMode
+    searchTerm: String
+    filter: AdminRegisteredPlatformsFilter
+  ): AdminRegisteredPlatformConnection!
   rolePortals: [RolePortal!]!
   ssoGroupRolePortals: [SSOGroupRolePortal!]!
   userServiceCapabilities(service_instance_id: ServiceInstanceId!): UserServiceCapabilitiesResponse!
@@ -181,7 +211,18 @@ type Mutation {
   updateVotableFeature(id: VotableFeatureId!, input: UpdateVotableFeatureInput!, document: [Upload!]): VotableFeature!
   deleteVotableFeature(id: VotableFeatureId!): VotableFeature!
   frontendErrorLog(message: String!, codeStack: String, componentStack: String): Boolean
-  newProductVersion(product: PlatformIdentifier!, version: String!): Success!
+  newProductVersion(
+    product: PlatformIdentifier!
+    version: String!
+
+    """
+    Publication date of the release (the `published_at` of the GitHub release),
+    used as the creation date of its news feed item. An ISO 8601 date-time with
+    an explicit `Z` or `±hh:mm` offset, not more than 5 minutes ahead of the
+    Hub's clock. Defaults to the time of the call.
+    """
+    releasedAt: Date
+  ): Success!
   consumeProvisionedNewsFeedItems: ConsumeProvisionedNewsFeedItemsResponse!
   deleteNewsFeedItem(id: NewsFeedItemId!): Boolean!
   addOrganization(input: OrganizationInput!): Organization
@@ -208,6 +249,11 @@ type Mutation {
   contactUs(message: String, platformId: ID, platformIdentifier: PlatformIdentifier, deploymentRequestType: DeploymentRequestDeploymentType): Success!
   registerPlatform(input: RegisterPlatformInput!): RegistrationResponse!
   unregisterPlatform(input: UnregisterPlatformInput!): Success!
+
+  """
+  Unregisters a platform without being a member of its organization. Does nothing on an inactive registration.
+  """
+  adminUnregisterPlatform(serviceInstanceId: ServiceInstanceId!): Success!
   refreshUserPlatformToken: RefreshUserPlatformTokenResponse!
   refreshPlatformRegistrationConnectivityStatus(input: RefreshPlatformRegistrationConnectivityStatusInput!): RefreshPlatformRegistrationConnectivityStatusResponse!
   refreshPlatformRegistrationConnectivityStatusSingleTenant(input: RefreshPlatformRegistrationConnectivityStatusSingleTenantInput!): RefreshPlatformRegistrationConnectivityStatusResponse!
@@ -219,6 +265,8 @@ type Mutation {
   addRolePortal(input: AddRolePortalInput!): RolePortal!
   updateRolePortal(name: String!, input: UpdateRolePortalInput!): RolePortal!
   deleteRolePortal(name: String!): RolePortal!
+  upsertSaasManagerInstances(generatedAt: Date!, instances: [SaasManagerInstanceInput!]!): SaasManagerSyncResult!
+  purgeSaasManagerInstances(before: Date!): SaasManagerSyncResult!
   addSubscriptionCapability(input: AddSubscriptionCapabilityInput!): [SubscriptionModel!]!
   addCapabilitiesToUserServices(input: UserServicesAddCapabilitiesInput!, service_instance_id: ServiceInstanceId!): [UserService]
   editSeoServiceInstance(service_instance_id: ServiceInstanceId!, language: Locale!, input: EditSeoServiceInstanceInput!): SeoServiceInstanceMetadata!
@@ -1063,6 +1111,7 @@ enum NewsFeedItemType {
   RESOURCE_INTEGRATION
   RESOURCE_SCENARIO
   BLOG_POST
+  GITHUB_RELEASE
 }
 
 enum NewsFeedUtmMedium {
@@ -1088,6 +1137,7 @@ enum NewsFeedItemMetadataKey {
   image_alt
   author_names
   read_minutes
+  product_version
 }
 
 type NewsFeedItemMetadata {
@@ -1167,6 +1217,28 @@ type OrganizationEdge {
 type OrganizationConnection {
   totalCount: Int!
   edges: [OrganizationEdge!]!
+  pageInfo: PageInfo!
+}
+
+"""
+A member of an organization, whatever their status: invited, expired, waiting for validation or disabled.
+"""
+type OrganizationMember {
+  id: UserId!
+  email: String!
+  first_name: String
+  last_name: String
+  capabilities: [OrganizationCapability!]!
+}
+
+type OrganizationMemberEdge {
+  cursor: String!
+  node: OrganizationMember!
+}
+
+type OrganizationMemberConnection {
+  totalCount: Int!
+  edges: [OrganizationMemberEdge!]!
   pageInfo: PageInfo!
 }
 
@@ -1437,13 +1509,19 @@ enum SaasPlatformContractStatus {
   ended
 }
 
-type SaasPlatformPage {
+type SaasPlatformEdge {
+  cursor: String!
+  node: SaasPlatform!
+}
+
+type SaasPlatformConnection {
   totalCount: Int!
-  platforms: [SaasPlatform!]!
+  edges: [SaasPlatformEdge!]!
+  pageInfo: PageInfo!
 }
 
 enum SaasPlatformOrdering {
-  customer__name
+  customer_name
   product
   plan
   end_date
@@ -1656,6 +1734,83 @@ input AutoRegisterPlatformInput {
   existing_users_count: Int
 }
 
+"""
+How a registration authenticates to the Hub. More kinds are expected, so a client must accept a value it does not know.
+"""
+enum RegisteredPlatformCredentialKind {
+  token
+  none
+}
+
+"""
+The current credential of a registration. It says which credential exists, never its value.
+"""
+type RegisteredPlatformCredential {
+  kind: RegisteredPlatformCredentialKind!
+}
+
+type AdminRegisteredPlatformOrganization {
+  id: OrganizationId!
+  name: String!
+}
+
+type AdminRegisteredPlatformRegisterer {
+  id: UserId!
+  email: String!
+  first_name: String
+  last_name: String
+}
+
+type AdminRegisteredPlatform {
+  service_instance_id: ServiceInstanceId!
+  platform_id: String!
+  title: String!
+  url: String!
+  identifier: PlatformIdentifier!
+  version: String
+  contract: PlatformContract!
+  commercial_model: CommercialModel!
+  tenant_id: String
+  tenant_name: String
+  status: PlatformConfigurationStatus!
+  last_connectivity_check: Date
+
+  """
+  The organization owning the registration: the one of its newest subscription.
+  """
+  organization: AdminRegisteredPlatformOrganization
+  registerer: AdminRegisteredPlatformRegisterer
+  credential: RegisteredPlatformCredential!
+
+  """
+  A trial: its contract is trial, or a trial deployment request is linked to it. An admin cannot unregister it.
+  """
+  is_trial: Boolean!
+}
+
+type AdminRegisteredPlatformEdge {
+  cursor: String!
+  node: AdminRegisteredPlatform!
+}
+
+type AdminRegisteredPlatformConnection {
+  totalCount: Int!
+  edges: [AdminRegisteredPlatformEdge!]!
+  pageInfo: PageInfo!
+}
+
+enum AdminRegisteredPlatformOrdering {
+  title
+  last_connectivity_check
+  organization_name
+}
+
+input AdminRegisteredPlatformsFilter {
+  identifier: PlatformIdentifier
+  status: PlatformConfigurationStatus
+  organizationId: OrganizationId
+}
+
 type RolePortal implements Node {
   id: ID!
   name: String!
@@ -1690,6 +1845,26 @@ input UpdateRolePortalInput {
 input DeleteSSOGroupRolePortalInput {
   ssoGroup: String!
   rolePortal: String!
+}
+
+input SaasManagerInstanceInput {
+  data: JSON!
+  index: SaasManagerInstanceIndexInput!
+  metrics: JSON
+}
+
+input SaasManagerInstanceIndexInput {
+  customer_name: String!
+  customer_techname: String
+  plan_code: String @deprecated(reason: "Ignored, the list orders on data.plan")
+  status_family: String
+  upgrade_group: String
+}
+
+type SaasManagerSyncResult {
+  applied: Int!
+  skipped: Int!
+  removed: Int!
 }
 
 """
@@ -2642,6 +2817,7 @@ enum PortalCapability {
   MANAGE_CONNECTORS_INGESTIONS
   MANAGE_MANIFEST_INGESTIONS
   GENERATE_MANIFEST
+  MANAGE_SAAS_MANAGER_INSTANCES
   READ_SAAS_METRICS
   READ_ORGANIZATION_MEMBERS
 }

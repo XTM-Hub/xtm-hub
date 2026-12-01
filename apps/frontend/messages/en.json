@@ -111,6 +111,14 @@
     "EE": "Enterprise Edition",
     "TRIAL": "Free trial"
   },
+  "PlatformStatuses": {
+    "active": "Active",
+    "inactive": "Inactive"
+  },
+  "CommercialModels": {
+    "SAAS": "SaaS",
+    "OTHER": "Other"
+  },
   "XtmPlatformTrial": {
     "BundleInfo": {
       "OrganizationName": "Organisation",
@@ -408,6 +416,7 @@
       "INVALID_PLATFORM_ID": "An unknown error occurred",
       "INVALID_PLATFORM_IDENTIFIER": "Platform identifier is invalid",
       "INVALID_PLATFORM_VERSION": "Invalid platform version",
+      "INVALID_RELEASE_DATE": "Invalid release date",
       "INVALID_SSO_GROUP_ROLE_PORTAL": "Invalid SSO group or role",
       "INVALID_ROLE_PORTAL": "Invalid role",
       "IS_PLATFORM_REGISTERED_UNKNOWN_ERROR": "An unknown error occurred during product connection",
@@ -461,6 +470,7 @@
       "TOO_MANY_EMAILS": "You can invite at most 50 emails at once",
       "TOO_MANY_REQUESTS": "Too many requests. Please try again later.",
       "TRANSFER_ME_ERROR": "Error while requesting personal space transfer.",
+      "TRIAL_PLATFORM_CANNOT_BE_UNREGISTERED": "A trial platform cannot be unregistered",
       "UNAUTHENTICATED": "You must be signed in to do this",
       "UNKNOWN_ERROR": "An unknown error occurred",
       "UNREGISTER_PLATFORM_UNKNOWN_ERROR": "An unknown error occurred during platform unregistration",
@@ -743,7 +753,8 @@
     "SettingsAccess": "Access",
     "SettingsCommunity": "Community",
     "SettingsManagement": "Management",
-    "ServiceCatalog": "Service catalog"
+    "ServiceCatalog": "Service catalog",
+    "RegisteredPlatforms": "Registered platforms"
   },
   "NewsFeedAdminPage": {
     "Title": "Title",
@@ -820,6 +831,10 @@
     "SearchOrganizationWithEmail": "Search organization with email..."
   },
   "OrganizationForm": {
+    "Administrators": "Administrators",
+    "AdministratorsPopoverTitle": "Administrators ({count})",
+    "CopyAdministratorEmail": "Copy {email}",
+    "CopyAll": "Copy all",
     "CreateOrganization": "Create organization",
     "DeleteOrganization": "Delete organization",
     "Domains": "Domains",
@@ -831,8 +846,13 @@
       "DuplicateName": "An organization with this name already exists",
       "Name": "Organization name is required"
     },
+    "Members": "Members",
     "Name": "Name",
-    "SureDeleteOrganization": "Are you sure you want to delete this organization {organizationName}? This action can not be undone."
+    "NoAdministrator": "No administrator",
+    "OtherAdministrators": "+{count} more {count, plural, one {administrator} other {administrators}}",
+    "SeeMembers": "See members",
+    "SureDeleteOrganization": "Are you sure you want to delete this organization {organizationName}? This action can not be undone.",
+    "Total": "Total"
   },
   "OrganizationInServiceAction": {
     "AddOrganization": "Subscribe organization to the",
@@ -2414,6 +2434,8 @@
     "InvitationStatus": "Invitation status",
     "LastLogin": "Last login",
     "LastName": "Last name",
+    "Member": "Member",
+    "Members": "Members",
     "NoUsers": "No users found",
     "Organizations": "Organizations",
     "ResendInvite": "Re-send Invite",
@@ -2665,6 +2687,48 @@
     "Title": "Welcome to XTM Hub",
     "Subtitle": "The unified entry point for the Filigran ecosystem.",
     "Instructions": "Use Edit Translations in the sidebar to turn edit mode on (BYPASS-capability users only), then click the outlined title or subtitle below. Saving creates a draft to publish from the edit mode banner."
+  },
+  "AdminRegisteredPlatforms": {
+    "Search": "Search by title, URL, organization, email or ID",
+    "ClearSearch": "Clear search",
+    "Columns": {
+      "Platform": "Platform",
+      "Product": "Product",
+      "Organization": "Organization",
+      "Tenant": "Tenant",
+      "Contract": "Contract",
+      "Status": "Status",
+      "LastConnectivityCheck": "Last connectivity check",
+      "Registerer": "Registered by",
+      "Credential": "Credential",
+      "Identifiers": "Identifiers"
+    },
+    "Identifiers": {
+      "ServiceInstance": "Service instance",
+      "Platform": "Platform",
+      "Tenant": "Tenant"
+    },
+    "Credential": {
+      "Kind": {
+        "token": "Token",
+        "none": "None"
+      },
+      "TokenStored": "Token stored",
+      "NoTokenStored": "No token stored"
+    },
+    "Filters": {
+      "Product": "Product",
+      "AllProducts": "All products",
+      "Status": "Status",
+      "AllStatuses": "All statuses"
+    },
+    "Unregister": "Unregister",
+    "UnregisterSuccess": "The platform \"{title}\" has been unregistered",
+    "UnregisterDialog": {
+      "Title": "Unregister the platform \"{title}\"?",
+      "Text": "The {product} platform \"{title}\" will be disconnected from the {organization} organization on XTM Hub. The administrators of the organization will be notified by email. To reconnect it, the platform has to go through the connection process again. The platform can no longer use its credential with XTM Hub, other than to learn that it is unregistered.",
+      "TextWithoutOrganization": "The {product} platform \"{title}\" will be disconnected from XTM Hub. It belongs to no organization, so nobody will be notified by email. To reconnect it, the platform has to go through the connection process again. The platform can no longer use its credential with XTM Hub, other than to learn that it is unregistered."
+    }
   },
   "Tour": {
     "GuidedTour": "Guided tour",

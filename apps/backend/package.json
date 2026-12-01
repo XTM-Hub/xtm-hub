@@ -51,8 +51,8 @@
   "dependencies": {
     "@apollo/server": "5.5.2",
     "@as-integrations/express5": "1.1.2",
-    "@aws-sdk/client-s3": "3.1145.0",
-    "@aws-sdk/lib-storage": "3.1145.0",
+    "@aws-sdk/client-s3": "3.1179.0",
+    "@aws-sdk/lib-storage": "3.1179.0",
     "@elastic/elasticsearch": "8.19.2",
     "@elastic/elasticsearch-v9": "npm:@elastic/elasticsearch@9.5.1",
     "@graphql-tools/merge": "9.2.8",
@@ -79,6 +79,7 @@
     "graphql-subscriptions": "3.0.0",
     "graphql-upload": "17.1.0",
     "handlebars": "4.7.10",
+    "jose": "catalog:",
     "knex": "catalog:",
     "migrate": "^2.1.0",
     "node-cron": "4.6.0",
@@ -93,7 +94,7 @@
     "zod": "catalog:"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "0.5.17",
+    "@electric-sql/pglite": "0.6.1",
     "@eslint/js": "catalog:",
     "@graphql-codegen/cli": "catalog:",
     "@graphql-codegen/typescript": "catalog:",
@@ -112,7 +113,7 @@
     "esbuild": "0.28.2",
     "eslint": "catalog:",
     "eslint-config-prettier": "catalog:",
-    "eslint-plugin-jest": "29.17.1",
+    "eslint-plugin-jest": "29.17.2",
     "eslint-plugin-unicorn": "catalog:",
     "globals": "catalog:",
     "kanel": "4.0.6",
@@ -124,5 +125,5 @@
     "vite": "catalog:",
     "vitest": "catalog:"
   },
-  "packageManager": "yarn@4.18.1+sha512.b2e1e7524f654f2749d32b4ebcb4622473cb5bcbc485df2007e12a154e50162a4d795526768bc5f5b8f81717bfd79deb2472813d86fb5ae2eb551fa9c872b08f"
+  "packageManager": "yarn@4.19.0+sha512.2cb9e5a36f7f11f2bc6ff444830d87368d419e0d83b6a0fb6077d3e6fed0f476c9514dff4ba4d84b049bd34ef32954e550f264ad2fbbfebcba6c89e869530bba"
 }

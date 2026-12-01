@@ -192,6 +192,128 @@ describe('newsFeedDomain', () => {
       );
     });
 
+    describe('with GitHub release required versions', () => {
+      const GITHUB_RELEASE_REQUIRED_VERSION = '7.261201.0';
+      const GITHUB_RELEASE_LTS_REQUIRED_VERSION = '7.260309.0-lts.8';
+      const originalGithubReleaseSupport =
+        RequiredPlatformVersions.NewsFeedGithubReleaseSupport;
+      const originalGithubReleaseLtsSupport =
+        RequiredPlatformVersions.NewsFeedGithubReleaseLtsSupport;
+
+      const setRequiredVersions = (requiredVersion: {
+        nonLts: string | null;
+        lts: string | null;
+      }) => {
+        RequiredPlatformVersions.NewsFeedGithubReleaseSupport = {
+          [PlatformIdentifier.Opencti]: requiredVersion.nonLts,
+          [PlatformIdentifier.Openaev]: requiredVersion.nonLts,
+          [PlatformIdentifier.Xtmone]: null,
+        };
+        RequiredPlatformVersions.NewsFeedGithubReleaseLtsSupport = {
+          [PlatformIdentifier.Opencti]: requiredVersion.lts,
+          [PlatformIdentifier.Openaev]: requiredVersion.lts,
+          [PlatformIdentifier.Xtmone]: null,
+        };
+      };
+
+      afterEach(() => {
+        RequiredPlatformVersions.NewsFeedGithubReleaseSupport =
+          originalGithubReleaseSupport;
+        RequiredPlatformVersions.NewsFeedGithubReleaseLtsSupport =
+          originalGithubReleaseLtsSupport;
+      });
+
+      it.each([
+        ['a non-LTS version at the gate', '7.261201.0', true],
+        ['an LTS version below the LTS gate', '7.260309.0-lts.7', false],
+      ])(
+        'should list the GitHub release type for OpenCTI only when the gate of its track passes, for %s',
+        (_description, version, expected) => {
+          // Given
+          setRequiredVersions({
+            nonLts: GITHUB_RELEASE_REQUIRED_VERSION,
+            lts: GITHUB_RELEASE_LTS_REQUIRED_VERSION,
+          });
+
+          // When
+          const result = NewsFeedDomain.loadAvailableNewsFeedTypes(
+            PlatformIdentifier.Opencti,
+            version
+          );
+
+          // Then
+          expect(result.includes(NewsFeedItemType.GithubRelease)).toBe(
+            expected
+          );
+        }
+      );
+
+      it('should not list the GitHub release type for OpenCTI when the gate of its track is null', () => {
+        // Given
+        setRequiredVersions({
+          nonLts: null,
+          lts: GITHUB_RELEASE_LTS_REQUIRED_VERSION,
+        });
+
+        // When
+        const result = NewsFeedDomain.loadAvailableNewsFeedTypes(
+          PlatformIdentifier.Opencti,
+          '99.0.0'
+        );
+
+        // Then
+        expect(result).not.toContain(NewsFeedItemType.GithubRelease);
+      });
+
+      it('should list the GitHub release type for OpenAEV when the gate of its track passes', () => {
+        // Given
+        setRequiredVersions({
+          nonLts: '3.261104.0',
+          lts: GITHUB_RELEASE_LTS_REQUIRED_VERSION,
+        });
+
+        // When
+        const result = NewsFeedDomain.loadAvailableNewsFeedTypes(
+          PlatformIdentifier.Openaev,
+          '3.261104.0'
+        );
+
+        // Then
+        expect(result).toContain(NewsFeedItemType.GithubRelease);
+      });
+
+      it('should not list the GitHub release type for OpenAEV when the gate of its track is null', () => {
+        // Given
+        setRequiredVersions({ nonLts: null, lts: null });
+
+        // When
+        const result = NewsFeedDomain.loadAvailableNewsFeedTypes(
+          PlatformIdentifier.Openaev,
+          '99.0.0'
+        );
+
+        // Then
+        expect(result).not.toContain(NewsFeedItemType.GithubRelease);
+      });
+
+      it('should not list the GitHub release type for a platform that is not mapped to a GitHub release product', () => {
+        // Given
+        setRequiredVersions({
+          nonLts: GITHUB_RELEASE_REQUIRED_VERSION,
+          lts: GITHUB_RELEASE_LTS_REQUIRED_VERSION,
+        });
+
+        // When
+        const result = NewsFeedDomain.loadAvailableNewsFeedTypes(
+          PlatformIdentifier.Xtmone,
+          '99.0.0'
+        );
+
+        // Then
+        expect(result).not.toContain(NewsFeedItemType.GithubRelease);
+      });
+    });
+
     it('should return empty array for a platform with no configured news feed types', () => {
       const result = NewsFeedDomain.loadAvailableNewsFeedTypes(
         'UnknownIdentifier' as PlatformIdentifier
@@ -445,6 +567,201 @@ describe('newsFeedDomain', () => {
         key: NewsFeedItemMetadataKey.UrlPath,
         value: `redirect/${ServiceDefinitionIdentifier.OpenctiCustomDashboards}?document_id=${expectedGlobalDocumentId}`,
       });
+    });
+  });
+
+  describe('loadGithubReleaseItemByProductVersion', () => {
+    const PRODUCT_VERSION = '7.261201.0';
+    const METADATA_ONLY_VERSION = '7.261299.0';
+
+    afterEach(async () => {
+      await TestHelper.newsFeed.deleteItem();
+    });
+
+    const createGithubReleaseItem = async ({
+      type = NewsFeedItemType.GithubRelease,
+      platformIdentifier = PlatformIdentifier.Opencti,
+      productVersion = PRODUCT_VERSION,
+      isDeleted = false,
+    }: {
+      type?: NewsFeedItemType;
+      platformIdentifier?: PlatformIdentifier;
+      productVersion?: string;
+      isDeleted?: boolean;
+    } = {}) => {
+      return TestHelper.newsFeed.createItem({
+        type,
+        platform_identifier: platformIdentifier,
+        title: `OpenCTI ${productVersion}`,
+        key: productVersion,
+        is_deleted: isDeleted,
+      });
+    };
+
+    it.each([
+      ['active', false],
+      ['deleted', true],
+    ])(
+      'should return the item of the version when it is %s',
+      async (_description, isDeleted) => {
+        // Given
+        const item = await createGithubReleaseItem({ isDeleted });
+
+        // When
+        const result =
+          await NewsFeedDomain.loadGithubReleaseItemByProductVersion({
+            platformIdentifier: PlatformIdentifier.Opencti,
+            productVersion: PRODUCT_VERSION,
+          });
+
+        // Then
+        expect(result).toMatchObject({
+          id: item.id,
+          type: NewsFeedItemType.GithubRelease,
+          title: `OpenCTI ${PRODUCT_VERSION}`,
+          is_deleted: isDeleted,
+        });
+      }
+    );
+
+    it.each([
+      ['only another version has an item', { productVersion: '7.261202.0' }],
+      [
+        'only another platform has an item of the version',
+        { platformIdentifier: PlatformIdentifier.Openaev },
+      ],
+      [
+        'only another type has the version',
+        { type: NewsFeedItemType.BlogPost },
+      ],
+    ])(
+      'should return undefined when %s',
+      async (_description, itemOverrides) => {
+        // Given
+        await createGithubReleaseItem(itemOverrides);
+
+        // When
+        const result =
+          await NewsFeedDomain.loadGithubReleaseItemByProductVersion({
+            platformIdentifier: PlatformIdentifier.Opencti,
+            productVersion: PRODUCT_VERSION,
+          });
+
+        // Then
+        expect(result).toBeUndefined();
+      }
+    );
+
+    it('should look the item up by its key, not by its product_version metadata', async () => {
+      // Given
+      const item = await createGithubReleaseItem();
+      await TestHelper.newsFeed.createMetadata({
+        news_feed_item_id: item.id,
+        key: NewsFeedItemMetadataKey.ProductVersion,
+        value: METADATA_ONLY_VERSION,
+      });
+
+      // When
+      const result = await NewsFeedDomain.loadGithubReleaseItemByProductVersion(
+        {
+          platformIdentifier: PlatformIdentifier.Opencti,
+          productVersion: METADATA_ONLY_VERSION,
+        }
+      );
+
+      // Then
+      expect(result).toBeUndefined();
+    });
+  });
+
+  describe('createGithubReleaseNewsFeedItem', () => {
+    const PRODUCT_VERSION = '3.261104.0';
+    const UNIQUE_VIOLATION = '23505';
+
+    afterEach(async () => {
+      await TestHelper.newsFeed.deleteItem();
+    });
+
+    it('should create the item with the version as its key and the redirect url_path', async () => {
+      // Given
+      const releaseInput = {
+        platformIdentifier: PlatformIdentifier.Openaev,
+        title: `OpenAEV ${PRODUCT_VERSION}`,
+        productVersion: PRODUCT_VERSION,
+      };
+
+      // When
+      const item =
+        await NewsFeedDomain.createGithubReleaseNewsFeedItem(releaseInput);
+
+      // Then
+      expect(item).toMatchObject({
+        type: NewsFeedItemType.GithubRelease,
+        platform_identifier: PlatformIdentifier.Openaev,
+        key: PRODUCT_VERSION,
+        title: `OpenAEV ${PRODUCT_VERSION}`,
+      });
+      expect(
+        await TestHelper.newsFeed.loadFirstMetadata({
+          news_feed_item_id: item.id,
+          key: NewsFeedItemMetadataKey.UrlPath,
+        })
+      ).toMatchObject({ value: `redirect/news-feed/${item.id}` });
+      expect(
+        await TestHelper.newsFeed.loadFirstMetadata({
+          news_feed_item_id: item.id,
+          key: NewsFeedItemMetadataKey.ProductVersion,
+        })
+      ).toMatchObject({ value: PRODUCT_VERSION });
+    });
+
+    it('should refuse a second item with the same platform identifier and version', async () => {
+      // Given
+      await NewsFeedDomain.createGithubReleaseNewsFeedItem({
+        platformIdentifier: PlatformIdentifier.Openaev,
+        title: `OpenAEV ${PRODUCT_VERSION}`,
+        productVersion: PRODUCT_VERSION,
+      });
+
+      // When
+      const secondItem = NewsFeedDomain.createGithubReleaseNewsFeedItem({
+        platformIdentifier: PlatformIdentifier.Openaev,
+        title: `OpenAEV ${PRODUCT_VERSION} again`,
+        productVersion: PRODUCT_VERSION,
+      });
+
+      // Then
+      await expect(secondItem).rejects.toMatchObject({
+        code: UNIQUE_VIOLATION,
+      });
+      expect(
+        await TestHelper.newsFeed.loadItems({ key: PRODUCT_VERSION })
+      ).toMatchObject([{ title: `OpenAEV ${PRODUCT_VERSION}` }]);
+    });
+
+    it('should accept the same version for another platform identifier', async () => {
+      // Given
+      await NewsFeedDomain.createGithubReleaseNewsFeedItem({
+        platformIdentifier: PlatformIdentifier.Openaev,
+        title: `OpenAEV ${PRODUCT_VERSION}`,
+        productVersion: PRODUCT_VERSION,
+      });
+
+      // When
+      const secondItem = await NewsFeedDomain.createGithubReleaseNewsFeedItem({
+        platformIdentifier: PlatformIdentifier.Opencti,
+        title: `OpenCTI ${PRODUCT_VERSION}`,
+        productVersion: PRODUCT_VERSION,
+      });
+
+      // Then
+      expect(secondItem).toMatchObject({
+        platform_identifier: PlatformIdentifier.Opencti,
+        key: PRODUCT_VERSION,
+      });
+      expect(
+        await TestHelper.newsFeed.loadItems({ key: PRODUCT_VERSION })
+      ).toHaveLength(2);
     });
   });
 
@@ -1116,6 +1433,38 @@ describe('newsFeedDomain', () => {
           id: item.id,
         });
         expect(remaining === undefined).toBe(shouldBeDeleted);
+      }
+    );
+
+    it.each([
+      ['live', false],
+      ['deleted', true],
+    ])(
+      'should keep an expired GitHub release item that is %s',
+      async (_description, isDeleted) => {
+        // Given
+        const release = await TestHelper.newsFeed.createItem({
+          type: NewsFeedItemType.GithubRelease,
+          platform_identifier: PlatformIdentifier.Opencti,
+          title: 'OpenCTI 7.240101.0',
+          creation_date: monthsAgo(24),
+          is_deleted: isDeleted,
+        });
+        const expiredResource = await createItemWithAge(24);
+
+        // When
+        const deletedCount = await NewsFeedDomain.deleteNewsFeedItemsOlderThan(
+          monthsAgo(6)
+        );
+
+        // Then
+        expect(deletedCount).toBe(1);
+        expect(
+          await TestHelper.newsFeed.loadFirstItem({ id: release.id })
+        ).toMatchObject({ id: release.id, is_deleted: isDeleted });
+        expect(
+          await TestHelper.newsFeed.loadFirstItem({ id: expiredResource.id })
+        ).toBeUndefined();
       }
     );
 

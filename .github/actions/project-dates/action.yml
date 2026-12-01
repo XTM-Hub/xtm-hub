@@ -1,0 +1,83 @@
+name: 'Project dates'
+description: >
+  Keeps the XTM Hub project items of the issues a pull request or a release carries up to date, Status and dates.
+  `start` (a pull request that is not closed) moves the tasks to Development (draft) or Code review, sets Dev start
+  date when it is empty; `merge` moves them to Ready to Deploy and sets Adjusted ETA
+  (the latest merge wins); `ready` moves them to Ready to Merge when the pull request is approved, its checks passed and
+  it skips the feature environment; `release` sets Prod date and moves the tasks in Ready to Deploy to Done.
+  Needs a token able to write the organization project (the project GitHub App token) and read the pull request, and a
+  checkout of `.github/actions/project-dates`. The project is read from `ORGANIZATION` and `PROJECT_NUMBER` of the
+  calling workflow, defaulting to the organization of the repository and project 1.
+inputs:
+  event:
+    description: 'start, merge, ready or release.'
+    required: true
+  token:
+    description: 'Token allowed to write the organization project.'
+    required: true
+  issues:
+    description: 'Comma separated issue numbers (start, merge and ready).'
+    required: false
+    default: ''
+  pr-number:
+    description: 'Pull request number: sent with the alerts, and read by ready (start, merge and ready).'
+    required: false
+    default: ''
+  pr-url:
+    description: 'Pull request URL, sent with the alerts (start and merge).'
+    required: false
+    default: ''
+  pr-draft:
+    description: 'true when the pull request is a draft: the status is then Development instead of Code review (start).'
+    required: false
+    default: ''
+  pr-author:
+    description: 'Pull request author, sent with the alerts (start and merge).'
+    required: false
+    default: ''
+  tag:
+    description: 'Release tag (release).'
+    required: false
+    default: ''
+  previous-tag:
+    description: 'Release tag before it (release).'
+    required: false
+    default: ''
+  webhook-url:
+    description: >
+      n8n webhook that receives every alert (field or status not found, update failed...) as a
+      JSON body. n8n decides what to do with it, Teams included. Empty means alerts only show as annotations.
+    required: false
+    default: ''
+  event-date:
+    description: >
+      ISO timestamp the written date comes from: the merge of the pull request, the end of the release run. A rerun
+      then writes the same date as the first run. Empty means now.
+    required: false
+    default: ''
+runs:
+  using: 'composite'
+  steps:
+    - name: Set up Node.js
+      uses: actions/setup-node@v6
+      with:
+        node-version-file: .nvmrc
+
+    - name: Write the dates
+      shell: bash
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        ALERT_WEBHOOK_URL: ${{ inputs.webhook-url }}
+        EVENT: ${{ inputs.event }}
+        ISSUES: ${{ inputs.issues }}
+        PR_NUMBER: ${{ inputs.pr-number }}
+        PR_URL: ${{ inputs.pr-url }}
+        PR_AUTHOR: ${{ inputs.pr-author }}
+        PR_DRAFT: ${{ inputs.pr-draft }}
+        TAG: ${{ inputs.tag }}
+        PREVIOUS_TAG: ${{ inputs.previous-tag }}
+        EVENT_DATE: ${{ inputs.event-date }}
+      run: |
+        node "${GITHUB_ACTION_PATH}/project-dates.mjs" --event "$EVENT" --issues "$ISSUES" \
+          --pr-number "$PR_NUMBER" --pr-url "$PR_URL" --pr-author "$PR_AUTHOR" --pr-draft "$PR_DRAFT" \
+          --tag "$TAG" --previous-tag "$PREVIOUS_TAG" --event-date "$EVENT_DATE"

@@ -12,7 +12,7 @@ export const DataTableMeta: ComponentMeta = {
   sizes: [],
   examples: [
     '<DataTable columns={columns} data={users} tableOptions={{ manualPagination: true, manualSorting: true, rowCount: total, onPaginationChange, onSortingChange }} tableState={{ pagination, sorting }} onClickRow={(row) => router.push(`/users/${row.original.id}`)} />',
-    '<DataTable columns={columns} data={pendingUsers} selectionOptions={{ selectionState: { state: selection, onSelectionChange: setSelection }, selectionHeader: { actions: ({ selectionState }) => <Button onClick={() => approve(selectionState)}>Approve</Button> } }} toolbar={<DataTableToolbar search={<SearchField fullWidth />} filters={<UserOrganizationFilter />} actions={<DataTableHeadBarOptions />} />} />',
+    '<DataTable columns={columns} data={pendingUsers} selectionOptions={{ selectionState: { state: selection, onSelectionChange: setSelection }, selectionHeader: { actions: ({ selectionState }) => <Button onClick={() => approve(selectionState)}>Approve</Button> } }} toolbar={<DataTableToolbar search={<SearchField fullWidth />} filters={<OrganizationFilter />} actions={<DataTableHeadBarOptions />} />} />',
     '<DataTable columns={columns} data={rows} isLoading={isLoading} previousPageLabel={t("DesignSystem.DataTable.PreviousPage")} nextPageLabel={t("DesignSystem.DataTable.NextPage")} selectedCountLabel={(count) => t("DesignSystem.DataTable.SelectedCount", { count })} />',
   ],
   props: {
@@ -37,6 +37,8 @@ export const DataTableMeta: ComponentMeta = {
       '() => void (optional) - called after table.reset() when the Reset item of the table menu is picked.',
     selectionOptions:
       '{ selectionState?: { state: SelectionState; onSelectionChange: Dispatch<SetStateAction<SelectionState>> }; selectionHeader?: { actions?: ({ selectionState }) => ReactNode } } (optional) - adds the pinned checkbox column and the selection bar; without selectionState the table keeps its own.',
+    pageSizeOptions:
+      'number[] (optional, default [50, 100, 200, 300, 500]) - the sizes listed in the Rows per page sub-menu of the table menu; the current page size is left as it is.',
     previousPageLabel:
       "string (optional, default 'Go to previous page') - the accessible name of the previous button; pass a translation.",
     nextPageLabel:

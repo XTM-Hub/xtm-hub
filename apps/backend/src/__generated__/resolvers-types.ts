@@ -121,6 +121,67 @@ export type AdminEditUserInput = {
   password?: InputMaybe<Scalars['String']['input']>;
 };
 
+export type AdminRegisteredPlatform = {
+  __typename?: 'AdminRegisteredPlatform';
+  commercial_model: CommercialModel;
+  contract: PlatformContract;
+  credential: RegisteredPlatformCredential;
+  identifier: PlatformIdentifier;
+  /** A trial: its contract is trial, or a trial deployment request is linked to it. An admin cannot unregister it. */
+  is_trial: Scalars['Boolean']['output'];
+  last_connectivity_check?: Maybe<Scalars['Date']['output']>;
+  /** The organization owning the registration: the one of its newest subscription. */
+  organization?: Maybe<AdminRegisteredPlatformOrganization>;
+  platform_id: Scalars['String']['output'];
+  registerer?: Maybe<AdminRegisteredPlatformRegisterer>;
+  service_instance_id: Scalars['ServiceInstanceId']['output'];
+  status: PlatformConfigurationStatus;
+  tenant_id?: Maybe<Scalars['String']['output']>;
+  tenant_name?: Maybe<Scalars['String']['output']>;
+  title: Scalars['String']['output'];
+  url: Scalars['String']['output'];
+  version?: Maybe<Scalars['String']['output']>;
+};
+
+export type AdminRegisteredPlatformConnection = {
+  __typename?: 'AdminRegisteredPlatformConnection';
+  edges: Array<AdminRegisteredPlatformEdge>;
+  pageInfo: PageInfo;
+  totalCount: Scalars['Int']['output'];
+};
+
+export type AdminRegisteredPlatformEdge = {
+  __typename?: 'AdminRegisteredPlatformEdge';
+  cursor: Scalars['String']['output'];
+  node: AdminRegisteredPlatform;
+};
+
+export enum AdminRegisteredPlatformOrdering {
+  LastConnectivityCheck = 'last_connectivity_check',
+  OrganizationName = 'organization_name',
+  Title = 'title'
+}
+
+export type AdminRegisteredPlatformOrganization = {
+  __typename?: 'AdminRegisteredPlatformOrganization';
+  id: Scalars['OrganizationId']['output'];
+  name: Scalars['String']['output'];
+};
+
+export type AdminRegisteredPlatformRegisterer = {
+  __typename?: 'AdminRegisteredPlatformRegisterer';
+  email: Scalars['String']['output'];
+  first_name?: Maybe<Scalars['String']['output']>;
+  id: Scalars['UserId']['output'];
+  last_name?: Maybe<Scalars['String']['output']>;
+};
+
+export type AdminRegisteredPlatformsFilter = {
+  identifier?: InputMaybe<PlatformIdentifier>;
+  organizationId?: InputMaybe<Scalars['OrganizationId']['input']>;
+  status?: InputMaybe<PlatformConfigurationStatus>;
+};
+
 export type ApiToken = Node & {
   __typename?: 'ApiToken';
   created_at: Scalars['Date']['output'];
@@ -1149,6 +1210,8 @@ export type Mutation = {
   adminAddUser?: Maybe<User>;
   adminCancelDeploymentRequest?: Maybe<DeploymentRequest>;
   adminEditUser: User;
+  /** Unregisters a platform without being a member of its organization. Does nothing on an inactive registration. */
+  adminUnregisterPlatform: Success;
   autoRegisterPlatform: Success;
   bulkAcceptPendingUserInOrganization?: Maybe<Success>;
   bulkRemovePendingUserFromOrganization?: Maybe<Success>;
@@ -1195,6 +1258,7 @@ export type Mutation = {
   logout: Scalars['ID']['output'];
   newProductVersion: Success;
   publishContentTranslationDrafts: Array<ContentTranslationEntry>;
+  purgeSaasManagerInstances: SaasManagerSyncResult;
   refreshPlatformRegistrationConnectivityStatus: RefreshPlatformRegistrationConnectivityStatusResponse;
   refreshPlatformRegistrationConnectivityStatusAllTenants: RefreshPlatformRegistrationConnectivityStatusAllTenantsResponse;
   refreshPlatformRegistrationConnectivityStatusSingleTenant: RefreshPlatformRegistrationConnectivityStatusResponse;
@@ -1227,6 +1291,7 @@ export type Mutation = {
   updateVotableFeature: VotableFeature;
   updateVotingRound: VotingRound;
   uploadUserPicture: User;
+  upsertSaasManagerInstances: SaasManagerSyncResult;
   voteForFeature: Array<VotableFeature>;
 };
 
@@ -1310,6 +1375,11 @@ export type MutationAdminCancelDeploymentRequestArgs = {
 export type MutationAdminEditUserArgs = {
   id: Scalars['ID']['input'];
   input: AdminEditUserInput;
+};
+
+
+export type MutationAdminUnregisterPlatformArgs = {
+  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
 };
 
 
@@ -1545,7 +1615,13 @@ export type MutationLoginArgs = {
 
 export type MutationNewProductVersionArgs = {
   product: PlatformIdentifier;
+  releasedAt?: InputMaybe<Scalars['Date']['input']>;
   version: Scalars['String']['input'];
+};
+
+
+export type MutationPurgeSaasManagerInstancesArgs = {
+  before: Scalars['Date']['input'];
 };
 
 
@@ -1709,6 +1785,12 @@ export type MutationUploadUserPictureArgs = {
 };
 
 
+export type MutationUpsertSaasManagerInstancesArgs = {
+  generatedAt: Scalars['Date']['input'];
+  instances: Array<SaasManagerInstanceInput>;
+};
+
+
 export type MutationVoteForFeatureArgs = {
   feature_id: Scalars['VotableFeatureId']['input'];
 };
@@ -1750,12 +1832,14 @@ export enum NewsFeedItemMetadataKey {
   DocumentId = 'document_id',
   ImageAlt = 'image_alt',
   ImageUrl = 'image_url',
+  ProductVersion = 'product_version',
   ReadMinutes = 'read_minutes',
   UrlPath = 'url_path'
 }
 
 export enum NewsFeedItemType {
   BlogPost = 'BLOG_POST',
+  GithubRelease = 'GITHUB_RELEASE',
   ResourceCustomDashboard = 'RESOURCE_CUSTOM_DASHBOARD',
   ResourceCustomView = 'RESOURCE_CUSTOM_VIEW',
   ResourceIntegration = 'RESOURCE_INTEGRATION',
@@ -1916,12 +2000,35 @@ export type OrganizationInput = {
   name: Scalars['String']['input'];
 };
 
+/** A member of an organization, whatever their status: invited, expired, waiting for validation or disabled. */
+export type OrganizationMember = {
+  __typename?: 'OrganizationMember';
+  capabilities: Array<OrganizationCapability>;
+  email: Scalars['String']['output'];
+  first_name?: Maybe<Scalars['String']['output']>;
+  id: Scalars['UserId']['output'];
+  last_name?: Maybe<Scalars['String']['output']>;
+};
+
+export type OrganizationMemberConnection = {
+  __typename?: 'OrganizationMemberConnection';
+  edges: Array<OrganizationMemberEdge>;
+  pageInfo: PageInfo;
+  totalCount: Scalars['Int']['output'];
+};
+
 export type OrganizationMemberContact = {
   __typename?: 'OrganizationMemberContact';
   email: Scalars['String']['output'];
   first_name?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   last_name?: Maybe<Scalars['String']['output']>;
+};
+
+export type OrganizationMemberEdge = {
+  __typename?: 'OrganizationMemberEdge';
+  cursor: Scalars['String']['output'];
+  node: OrganizationMember;
 };
 
 export enum OrganizationOrdering {
@@ -2042,6 +2149,7 @@ export enum PortalCapability {
   ManageConnectorsIngestions = 'MANAGE_CONNECTORS_INGESTIONS',
   ManageDeployment = 'MANAGE_DEPLOYMENT',
   ManageManifestIngestions = 'MANAGE_MANIFEST_INGESTIONS',
+  ManageSaasManagerInstances = 'MANAGE_SAAS_MANAGER_INSTANCES',
   ModifyCompetitors = 'MODIFY_COMPETITORS',
   ModifyServiceMetadata = 'MODIFY_SERVICE_METADATA',
   ModifyTrials = 'MODIFY_TRIALS',
@@ -2076,6 +2184,8 @@ export type PublicDocumentSlugInfo = {
 
 export type Query = {
   __typename?: 'Query';
+  /** Every platform registration, whatever its organization. searchTerm matches the title, URL, ids, tenant, organization and registerer. */
+  adminRegisteredPlatforms: AdminRegisteredPlatformConnection;
   /** The current user's API tokens, revoked and expired ones included */
   apiTokens: Array<ApiToken>;
   bundleProducts: Array<PlatformIdentifier>;
@@ -2110,6 +2220,11 @@ export type Query = {
   organization?: Maybe<Organization>;
   /** The API tokens of the selected organization, for its administrators */
   organizationApiTokens: Array<ApiToken>;
+  /**
+   * The members of an organization, administrators first, then by email.
+   * NOT_FOUND to a malformed id or a non-member without BYPASS or READ_ORGANIZATION_MEMBERS, else ORGANIZATION_NOT_FOUND.
+   */
+  organizationMembers: OrganizationMemberConnection;
   organizations: OrganizationConnection;
   pendingUsers: UserConnection;
   platformAssociatedOrganization?: Maybe<Organization>;
@@ -2129,7 +2244,7 @@ export type Query = {
   registeredProductVersions: Array<RegisteredProductVersion>;
   registeredSaasPlatformData?: Maybe<SaasPlatformData>;
   rolePortals: Array<RolePortal>;
-  saasManagerPlatforms?: Maybe<SaasPlatformPage>;
+  saasManagerPlatforms: SaasPlatformConnection;
   seoServiceInstance: SeoServiceInstance;
   seoServiceInstanceMetadata: Array<SeoServiceInstanceMetadata>;
   seoServiceInstances: Array<SeoServiceInstance>;
@@ -2154,6 +2269,16 @@ export type Query = {
   votingRounds: Array<VotingRound>;
   xtmPlatformBundle?: Maybe<DeploymentRequest>;
   xtmonePlatformIntegrationStatus?: Maybe<XtmoneIntegrationStatus>;
+};
+
+
+export type QueryAdminRegisteredPlatformsArgs = {
+  after?: InputMaybe<Scalars['ID']['input']>;
+  filter?: InputMaybe<AdminRegisteredPlatformsFilter>;
+  first: Scalars['Int']['input'];
+  orderBy?: InputMaybe<AdminRegisteredPlatformOrdering>;
+  orderMode?: InputMaybe<OrderingMode>;
+  searchTerm?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -2285,6 +2410,14 @@ export type QueryOrganizationArgs = {
 };
 
 
+export type QueryOrganizationMembersArgs = {
+  after?: InputMaybe<Scalars['ID']['input']>;
+  first: Scalars['Int']['input'];
+  organizationId: Scalars['OrganizationId']['input'];
+  searchTerm?: InputMaybe<Scalars['String']['input']>;
+};
+
+
 export type QueryOrganizationsArgs = {
   after?: InputMaybe<Scalars['ID']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
@@ -2370,10 +2503,10 @@ export type QueryRegisteredSaasPlatformDataArgs = {
 
 
 export type QuerySaasManagerPlatformsArgs = {
+  after?: InputMaybe<Scalars['ID']['input']>;
+  first: Scalars['Int']['input'];
   orderBy: SaasPlatformOrdering;
   orderMode: OrderingMode;
-  page: Scalars['Int']['input'];
-  pageSize: Scalars['Int']['input'];
   product?: InputMaybe<SaasProduct>;
   searchTerm?: InputMaybe<Scalars['String']['input']>;
 };
@@ -2583,6 +2716,18 @@ export type RegisteredPlatformByPlatformIdInput = {
   tenantId?: InputMaybe<Scalars['String']['input']>;
 };
 
+/** The current credential of a registration. It says which credential exists, never its value. */
+export type RegisteredPlatformCredential = {
+  __typename?: 'RegisteredPlatformCredential';
+  kind: RegisteredPlatformCredentialKind;
+};
+
+/** How a registration authenticates to the Hub. More kinds are expected, so a client must accept a value it does not know. */
+export enum RegisteredPlatformCredentialKind {
+  None = 'none',
+  Token = 'token'
+}
+
 export type RegisteredPlatformInput = {
   service_instance_id: Scalars['ServiceInstanceId']['input'];
 };
@@ -2668,6 +2813,28 @@ export type SsoGroupRolePortal = {
   ssoGroup: Scalars['String']['output'];
 };
 
+export type SaasManagerInstanceIndexInput = {
+  customer_name: Scalars['String']['input'];
+  customer_techname?: InputMaybe<Scalars['String']['input']>;
+  /** @deprecated Ignored, the list orders on data.plan */
+  plan_code?: InputMaybe<Scalars['String']['input']>;
+  status_family?: InputMaybe<Scalars['String']['input']>;
+  upgrade_group?: InputMaybe<Scalars['String']['input']>;
+};
+
+export type SaasManagerInstanceInput = {
+  data: Scalars['JSON']['input'];
+  index: SaasManagerInstanceIndexInput;
+  metrics?: InputMaybe<Scalars['JSON']['input']>;
+};
+
+export type SaasManagerSyncResult = {
+  __typename?: 'SaasManagerSyncResult';
+  applied: Scalars['Int']['output'];
+  removed: Scalars['Int']['output'];
+  skipped: Scalars['Int']['output'];
+};
+
 export type SaasPlatform = {
   __typename?: 'SaasPlatform';
   commercial_model?: Maybe<Scalars['String']['output']>;
@@ -2681,6 +2848,13 @@ export type SaasPlatform = {
   sla_cmtd?: Maybe<Scalars['Float']['output']>;
   status?: Maybe<Scalars['String']['output']>;
   storage?: Maybe<SaasPlatformStorage>;
+};
+
+export type SaasPlatformConnection = {
+  __typename?: 'SaasPlatformConnection';
+  edges: Array<SaasPlatformEdge>;
+  pageInfo: PageInfo;
+  totalCount: Scalars['Int']['output'];
 };
 
 export enum SaasPlatformContractStatus {
@@ -2701,6 +2875,12 @@ export type SaasPlatformData = {
   metrics?: Maybe<SaasPlatformMetrics>;
   sla?: Maybe<SaasPlatformSla>;
   storage?: Maybe<SaasPlatformStorage>;
+};
+
+export type SaasPlatformEdge = {
+  __typename?: 'SaasPlatformEdge';
+  cursor: Scalars['String']['output'];
+  node: SaasPlatform;
 };
 
 export enum SaasPlatformHealthIssue {
@@ -2752,17 +2932,11 @@ export type SaasPlatformMonthlySla = {
 };
 
 export enum SaasPlatformOrdering {
-  CustomerName = 'customer__name',
+  CustomerName = 'customer_name',
   EndDate = 'end_date',
   Plan = 'plan',
   Product = 'product'
 }
-
-export type SaasPlatformPage = {
-  __typename?: 'SaasPlatformPage';
-  platforms: Array<SaasPlatform>;
-  totalCount: Scalars['Int']['output'];
-};
 
 export enum SaasPlatformResolution {
   Day = 'day',
@@ -3702,6 +3876,13 @@ export type ResolversTypes = ResolversObject<{
   AddUsersToBundleGroupsInput: AddUsersToBundleGroupsInput;
   AdminAddUserInput: AdminAddUserInput;
   AdminEditUserInput: AdminEditUserInput;
+  AdminRegisteredPlatform: ResolverTypeWrapper<AdminRegisteredPlatform>;
+  AdminRegisteredPlatformConnection: ResolverTypeWrapper<AdminRegisteredPlatformConnection>;
+  AdminRegisteredPlatformEdge: ResolverTypeWrapper<AdminRegisteredPlatformEdge>;
+  AdminRegisteredPlatformOrdering: AdminRegisteredPlatformOrdering;
+  AdminRegisteredPlatformOrganization: ResolverTypeWrapper<AdminRegisteredPlatformOrganization>;
+  AdminRegisteredPlatformRegisterer: ResolverTypeWrapper<AdminRegisteredPlatformRegisterer>;
+  AdminRegisteredPlatformsFilter: AdminRegisteredPlatformsFilter;
   ApiToken: ResolverTypeWrapper<ApiToken>;
   ApiTokenId: ResolverTypeWrapper<Scalars['ApiTokenId']['output']>;
   ApiTokenScope: ApiTokenScope;
@@ -3835,7 +4016,10 @@ export type ResolversTypes = ResolversObject<{
   OrganizationEdge: ResolverTypeWrapper<OrganizationEdge>;
   OrganizationId: ResolverTypeWrapper<Scalars['OrganizationId']['output']>;
   OrganizationInput: OrganizationInput;
+  OrganizationMember: ResolverTypeWrapper<OrganizationMember>;
+  OrganizationMemberConnection: ResolverTypeWrapper<OrganizationMemberConnection>;
   OrganizationMemberContact: ResolverTypeWrapper<OrganizationMemberContact>;
+  OrganizationMemberEdge: ResolverTypeWrapper<OrganizationMemberEdge>;
   OrganizationOrdering: OrganizationOrdering;
   OrganizationRef: ResolverTypeWrapper<OrganizationRef>;
   PageInfo: ResolverTypeWrapper<PageInfo>;
@@ -3864,6 +4048,8 @@ export type ResolversTypes = ResolversObject<{
   RegisterPlatformInput: RegisterPlatformInput;
   RegisteredPlatform: ResolverTypeWrapper<RegisteredPlatform>;
   RegisteredPlatformByPlatformIdInput: RegisteredPlatformByPlatformIdInput;
+  RegisteredPlatformCredential: ResolverTypeWrapper<RegisteredPlatformCredential>;
+  RegisteredPlatformCredentialKind: RegisteredPlatformCredentialKind;
   RegisteredPlatformInput: RegisteredPlatformInput;
   RegisteredPlatformsInput: RegisteredPlatformsInput;
   RegisteredProductVersion: ResolverTypeWrapper<RegisteredProductVersion>;
@@ -3874,10 +4060,15 @@ export type ResolversTypes = ResolversObject<{
   RolePortal: ResolverTypeWrapper<RolePortal>;
   RssFeed: ResolverTypeWrapper<RssFeed>;
   SSOGroupRolePortal: ResolverTypeWrapper<SsoGroupRolePortal>;
+  SaasManagerInstanceIndexInput: SaasManagerInstanceIndexInput;
+  SaasManagerInstanceInput: SaasManagerInstanceInput;
+  SaasManagerSyncResult: ResolverTypeWrapper<SaasManagerSyncResult>;
   SaasPlatform: ResolverTypeWrapper<SaasPlatform>;
+  SaasPlatformConnection: ResolverTypeWrapper<SaasPlatformConnection>;
   SaasPlatformContractStatus: SaasPlatformContractStatus;
   SaasPlatformDailySla: ResolverTypeWrapper<SaasPlatformDailySla>;
   SaasPlatformData: ResolverTypeWrapper<SaasPlatformData>;
+  SaasPlatformEdge: ResolverTypeWrapper<SaasPlatformEdge>;
   SaasPlatformHealthIssue: SaasPlatformHealthIssue;
   SaasPlatformMetadata: ResolverTypeWrapper<SaasPlatformMetadata>;
   SaasPlatformMetricPoint: ResolverTypeWrapper<SaasPlatformMetricPoint>;
@@ -3886,7 +4077,6 @@ export type ResolversTypes = ResolversObject<{
   SaasPlatformMetricsPeriod: SaasPlatformMetricsPeriod;
   SaasPlatformMonthlySla: ResolverTypeWrapper<SaasPlatformMonthlySla>;
   SaasPlatformOrdering: SaasPlatformOrdering;
-  SaasPlatformPage: ResolverTypeWrapper<SaasPlatformPage>;
   SaasPlatformResolution: SaasPlatformResolution;
   SaasPlatformSla: ResolverTypeWrapper<SaasPlatformSla>;
   SaasPlatformStorage: ResolverTypeWrapper<SaasPlatformStorage>;
@@ -4011,6 +4201,12 @@ export type ResolversParentTypes = ResolversObject<{
   AddUsersToBundleGroupsInput: AddUsersToBundleGroupsInput;
   AdminAddUserInput: AdminAddUserInput;
   AdminEditUserInput: AdminEditUserInput;
+  AdminRegisteredPlatform: AdminRegisteredPlatform;
+  AdminRegisteredPlatformConnection: AdminRegisteredPlatformConnection;
+  AdminRegisteredPlatformEdge: AdminRegisteredPlatformEdge;
+  AdminRegisteredPlatformOrganization: AdminRegisteredPlatformOrganization;
+  AdminRegisteredPlatformRegisterer: AdminRegisteredPlatformRegisterer;
+  AdminRegisteredPlatformsFilter: AdminRegisteredPlatformsFilter;
   ApiToken: ApiToken;
   ApiTokenId: Scalars['ApiTokenId']['output'];
   AutoRegisterPlatformInput: AutoRegisterPlatformInput;
@@ -4106,7 +4302,10 @@ export type ResolversParentTypes = ResolversObject<{
   OrganizationEdge: OrganizationEdge;
   OrganizationId: Scalars['OrganizationId']['output'];
   OrganizationInput: OrganizationInput;
+  OrganizationMember: OrganizationMember;
+  OrganizationMemberConnection: OrganizationMemberConnection;
   OrganizationMemberContact: OrganizationMemberContact;
+  OrganizationMemberEdge: OrganizationMemberEdge;
   OrganizationRef: OrganizationRef;
   PageInfo: PageInfo;
   PlatformDeploymentRequest: PlatformDeploymentRequest;
@@ -4128,6 +4327,7 @@ export type ResolversParentTypes = ResolversObject<{
   RegisterPlatformInput: RegisterPlatformInput;
   RegisteredPlatform: RegisteredPlatform;
   RegisteredPlatformByPlatformIdInput: RegisteredPlatformByPlatformIdInput;
+  RegisteredPlatformCredential: RegisteredPlatformCredential;
   RegisteredPlatformInput: RegisteredPlatformInput;
   RegisteredPlatformsInput: RegisteredPlatformsInput;
   RegisteredProductVersion: RegisteredProductVersion;
@@ -4137,15 +4337,19 @@ export type ResolversParentTypes = ResolversObject<{
   RolePortal: RolePortal;
   RssFeed: RssFeed;
   SSOGroupRolePortal: SsoGroupRolePortal;
+  SaasManagerInstanceIndexInput: SaasManagerInstanceIndexInput;
+  SaasManagerInstanceInput: SaasManagerInstanceInput;
+  SaasManagerSyncResult: SaasManagerSyncResult;
   SaasPlatform: SaasPlatform;
+  SaasPlatformConnection: SaasPlatformConnection;
   SaasPlatformDailySla: SaasPlatformDailySla;
   SaasPlatformData: SaasPlatformData;
+  SaasPlatformEdge: SaasPlatformEdge;
   SaasPlatformMetadata: SaasPlatformMetadata;
   SaasPlatformMetricPoint: SaasPlatformMetricPoint;
   SaasPlatformMetricSeries: SaasPlatformMetricSeries;
   SaasPlatformMetrics: SaasPlatformMetrics;
   SaasPlatformMonthlySla: SaasPlatformMonthlySla;
-  SaasPlatformPage: SaasPlatformPage;
   SaasPlatformSla: SaasPlatformSla;
   SaasPlatformStorage: SaasPlatformStorage;
   SaasPlatformStorageUsage: SaasPlatformStorageUsage;
@@ -4260,6 +4464,53 @@ export type System_TokenDirectiveArgs = {
 };
 
 export type System_TokenDirectiveResolver<Result, Parent, ContextType = PortalContext, Args = System_TokenDirectiveArgs> = DirectiveResolverFn<Result, Parent, ContextType, Args>;
+
+export type AdminRegisteredPlatformResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['AdminRegisteredPlatform'] = ResolversParentTypes['AdminRegisteredPlatform']> = ResolversObject<{
+  commercial_model?: Resolver<ResolversTypes['CommercialModel'], ParentType, ContextType>;
+  contract?: Resolver<ResolversTypes['PlatformContract'], ParentType, ContextType>;
+  credential?: Resolver<ResolversTypes['RegisteredPlatformCredential'], ParentType, ContextType>;
+  identifier?: Resolver<ResolversTypes['PlatformIdentifier'], ParentType, ContextType>;
+  is_trial?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  last_connectivity_check?: Resolver<Maybe<ResolversTypes['Date']>, ParentType, ContextType>;
+  organization?: Resolver<Maybe<ResolversTypes['AdminRegisteredPlatformOrganization']>, ParentType, ContextType>;
+  platform_id?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  registerer?: Resolver<Maybe<ResolversTypes['AdminRegisteredPlatformRegisterer']>, ParentType, ContextType>;
+  service_instance_id?: Resolver<ResolversTypes['ServiceInstanceId'], ParentType, ContextType>;
+  status?: Resolver<ResolversTypes['PlatformConfigurationStatus'], ParentType, ContextType>;
+  tenant_id?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  tenant_name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  title?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  url?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  version?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type AdminRegisteredPlatformConnectionResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['AdminRegisteredPlatformConnection'] = ResolversParentTypes['AdminRegisteredPlatformConnection']> = ResolversObject<{
+  edges?: Resolver<Array<ResolversTypes['AdminRegisteredPlatformEdge']>, ParentType, ContextType>;
+  pageInfo?: Resolver<ResolversTypes['PageInfo'], ParentType, ContextType>;
+  totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type AdminRegisteredPlatformEdgeResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['AdminRegisteredPlatformEdge'] = ResolversParentTypes['AdminRegisteredPlatformEdge']> = ResolversObject<{
+  cursor?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  node?: Resolver<ResolversTypes['AdminRegisteredPlatform'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type AdminRegisteredPlatformOrganizationResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['AdminRegisteredPlatformOrganization'] = ResolversParentTypes['AdminRegisteredPlatformOrganization']> = ResolversObject<{
+  id?: Resolver<ResolversTypes['OrganizationId'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type AdminRegisteredPlatformRegistererResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['AdminRegisteredPlatformRegisterer'] = ResolversParentTypes['AdminRegisteredPlatformRegisterer']> = ResolversObject<{
+  email?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  first_name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['UserId'], ParentType, ContextType>;
+  last_name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
 
 export type ApiTokenResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['ApiToken'] = ResolversParentTypes['ApiToken']> = ResolversObject<{
   created_at?: Resolver<ResolversTypes['Date'], ParentType, ContextType>;
@@ -4795,6 +5046,7 @@ export type MutationResolvers<ContextType = PortalContext, ParentType extends Re
   adminAddUser?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType, RequireFields<MutationAdminAddUserArgs, 'input'>>;
   adminCancelDeploymentRequest?: Resolver<Maybe<ResolversTypes['DeploymentRequest']>, ParentType, ContextType, RequireFields<MutationAdminCancelDeploymentRequestArgs, 'deploymentRequestId'>>;
   adminEditUser?: Resolver<ResolversTypes['User'], ParentType, ContextType, RequireFields<MutationAdminEditUserArgs, 'id' | 'input'>>;
+  adminUnregisterPlatform?: Resolver<ResolversTypes['Success'], ParentType, ContextType, RequireFields<MutationAdminUnregisterPlatformArgs, 'serviceInstanceId'>>;
   autoRegisterPlatform?: Resolver<ResolversTypes['Success'], ParentType, ContextType, Partial<MutationAutoRegisterPlatformArgs>>;
   bulkAcceptPendingUserInOrganization?: Resolver<Maybe<ResolversTypes['Success']>, ParentType, ContextType, RequireFields<MutationBulkAcceptPendingUserInOrganizationArgs, 'input'>>;
   bulkRemovePendingUserFromOrganization?: Resolver<Maybe<ResolversTypes['Success']>, ParentType, ContextType, RequireFields<MutationBulkRemovePendingUserFromOrganizationArgs, 'input'>>;
@@ -4841,6 +5093,7 @@ export type MutationResolvers<ContextType = PortalContext, ParentType extends Re
   logout?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   newProductVersion?: Resolver<ResolversTypes['Success'], ParentType, ContextType, RequireFields<MutationNewProductVersionArgs, 'product' | 'version'>>;
   publishContentTranslationDrafts?: Resolver<Array<ResolversTypes['ContentTranslationEntry']>, ParentType, ContextType>;
+  purgeSaasManagerInstances?: Resolver<ResolversTypes['SaasManagerSyncResult'], ParentType, ContextType, RequireFields<MutationPurgeSaasManagerInstancesArgs, 'before'>>;
   refreshPlatformRegistrationConnectivityStatus?: Resolver<ResolversTypes['RefreshPlatformRegistrationConnectivityStatusResponse'], ParentType, ContextType, RequireFields<MutationRefreshPlatformRegistrationConnectivityStatusArgs, 'input'>>;
   refreshPlatformRegistrationConnectivityStatusAllTenants?: Resolver<ResolversTypes['RefreshPlatformRegistrationConnectivityStatusAllTenantsResponse'], ParentType, ContextType, RequireFields<MutationRefreshPlatformRegistrationConnectivityStatusAllTenantsArgs, 'input'>>;
   refreshPlatformRegistrationConnectivityStatusSingleTenant?: Resolver<ResolversTypes['RefreshPlatformRegistrationConnectivityStatusResponse'], ParentType, ContextType, RequireFields<MutationRefreshPlatformRegistrationConnectivityStatusSingleTenantArgs, 'input'>>;
@@ -4872,6 +5125,7 @@ export type MutationResolvers<ContextType = PortalContext, ParentType extends Re
   updateVotableFeature?: Resolver<ResolversTypes['VotableFeature'], ParentType, ContextType, RequireFields<MutationUpdateVotableFeatureArgs, 'id' | 'input'>>;
   updateVotingRound?: Resolver<ResolversTypes['VotingRound'], ParentType, ContextType, RequireFields<MutationUpdateVotingRoundArgs, 'id' | 'input'>>;
   uploadUserPicture?: Resolver<ResolversTypes['User'], ParentType, ContextType, RequireFields<MutationUploadUserPictureArgs, 'document'>>;
+  upsertSaasManagerInstances?: Resolver<ResolversTypes['SaasManagerSyncResult'], ParentType, ContextType, RequireFields<MutationUpsertSaasManagerInstancesArgs, 'generatedAt' | 'instances'>>;
   voteForFeature?: Resolver<Array<ResolversTypes['VotableFeature']>, ParentType, ContextType, RequireFields<MutationVoteForFeatureArgs, 'feature_id'>>;
 }>;
 
@@ -5006,11 +5260,33 @@ export interface OrganizationIdScalarConfig extends GraphQLScalarTypeConfig<Reso
   name: 'OrganizationId';
 }
 
+export type OrganizationMemberResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['OrganizationMember'] = ResolversParentTypes['OrganizationMember']> = ResolversObject<{
+  capabilities?: Resolver<Array<ResolversTypes['OrganizationCapability']>, ParentType, ContextType>;
+  email?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  first_name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['UserId'], ParentType, ContextType>;
+  last_name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type OrganizationMemberConnectionResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['OrganizationMemberConnection'] = ResolversParentTypes['OrganizationMemberConnection']> = ResolversObject<{
+  edges?: Resolver<Array<ResolversTypes['OrganizationMemberEdge']>, ParentType, ContextType>;
+  pageInfo?: Resolver<ResolversTypes['PageInfo'], ParentType, ContextType>;
+  totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type OrganizationMemberContactResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['OrganizationMemberContact'] = ResolversParentTypes['OrganizationMemberContact']> = ResolversObject<{
   email?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   first_name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   last_name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type OrganizationMemberEdgeResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['OrganizationMemberEdge'] = ResolversParentTypes['OrganizationMemberEdge']> = ResolversObject<{
+  cursor?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  node?: Resolver<ResolversTypes['OrganizationMember'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -5102,6 +5378,7 @@ export type PublicDocumentSlugInfoResolvers<ContextType = PortalContext, ParentT
 }>;
 
 export type QueryResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['Query'] = ResolversParentTypes['Query']> = ResolversObject<{
+  adminRegisteredPlatforms?: Resolver<ResolversTypes['AdminRegisteredPlatformConnection'], ParentType, ContextType, RequireFields<QueryAdminRegisteredPlatformsArgs, 'first'>>;
   apiTokens?: Resolver<Array<ResolversTypes['ApiToken']>, ParentType, ContextType>;
   bundleProducts?: Resolver<Array<ResolversTypes['PlatformIdentifier']>, ParentType, ContextType, RequireFields<QueryBundleProductsArgs, 'serviceInstanceId'>>;
   bundleUserServiceGroups?: Resolver<Array<ResolversTypes['BundleUserServiceGroup']>, ParentType, ContextType, RequireFields<QueryBundleUserServiceGroupsArgs, 'serviceInstanceId'>>;
@@ -5128,6 +5405,7 @@ export type QueryResolvers<ContextType = PortalContext, ParentType extends Resol
   openCTIPlatformRegistrationStatus?: Resolver<ResolversTypes['OpenCTIPlatformRegistrationStatusResponse'], ParentType, ContextType, RequireFields<QueryOpenCtiPlatformRegistrationStatusArgs, 'input'>>;
   organization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType, RequireFields<QueryOrganizationArgs, 'id'>>;
   organizationApiTokens?: Resolver<Array<ResolversTypes['ApiToken']>, ParentType, ContextType>;
+  organizationMembers?: Resolver<ResolversTypes['OrganizationMemberConnection'], ParentType, ContextType, RequireFields<QueryOrganizationMembersArgs, 'first' | 'organizationId'>>;
   organizations?: Resolver<ResolversTypes['OrganizationConnection'], ParentType, ContextType, RequireFields<QueryOrganizationsArgs, 'first' | 'orderBy' | 'orderMode'>>;
   pendingUsers?: Resolver<ResolversTypes['UserConnection'], ParentType, ContextType, RequireFields<QueryPendingUsersArgs, 'first' | 'orderBy' | 'orderMode'>>;
   platformAssociatedOrganization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType, RequireFields<QueryPlatformAssociatedOrganizationArgs, 'platformId'>>;
@@ -5142,7 +5420,7 @@ export type QueryResolvers<ContextType = PortalContext, ParentType extends Resol
   registeredProductVersions?: Resolver<Array<ResolversTypes['RegisteredProductVersion']>, ParentType, ContextType, RequireFields<QueryRegisteredProductVersionsArgs, 'product'>>;
   registeredSaasPlatformData?: Resolver<Maybe<ResolversTypes['SaasPlatformData']>, ParentType, ContextType, RequireFields<QueryRegisteredSaasPlatformDataArgs, 'input'>>;
   rolePortals?: Resolver<Array<ResolversTypes['RolePortal']>, ParentType, ContextType>;
-  saasManagerPlatforms?: Resolver<Maybe<ResolversTypes['SaasPlatformPage']>, ParentType, ContextType, RequireFields<QuerySaasManagerPlatformsArgs, 'orderBy' | 'orderMode' | 'page' | 'pageSize'>>;
+  saasManagerPlatforms?: Resolver<ResolversTypes['SaasPlatformConnection'], ParentType, ContextType, RequireFields<QuerySaasManagerPlatformsArgs, 'first' | 'orderBy' | 'orderMode'>>;
   seoServiceInstance?: Resolver<ResolversTypes['SeoServiceInstance'], ParentType, ContextType, RequireFields<QuerySeoServiceInstanceArgs, 'slug'>>;
   seoServiceInstanceMetadata?: Resolver<Array<ResolversTypes['SeoServiceInstanceMetadata']>, ParentType, ContextType, RequireFields<QuerySeoServiceInstanceMetadataArgs, 'service_instance_id'>>;
   seoServiceInstances?: Resolver<Array<ResolversTypes['SeoServiceInstance']>, ParentType, ContextType>;
@@ -5208,6 +5486,11 @@ export type RegisteredPlatformResolvers<ContextType = PortalContext, ParentType 
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type RegisteredPlatformCredentialResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['RegisteredPlatformCredential'] = ResolversParentTypes['RegisteredPlatformCredential']> = ResolversObject<{
+  kind?: Resolver<ResolversTypes['RegisteredPlatformCredentialKind'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type RegisteredProductVersionResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['RegisteredProductVersion'] = ResolversParentTypes['RegisteredProductVersion']> = ResolversObject<{
   created_at?: Resolver<ResolversTypes['Date'], ParentType, ContextType>;
   product?: Resolver<ResolversTypes['PlatformIdentifier'], ParentType, ContextType>;
@@ -5267,6 +5550,13 @@ export type SsoGroupRolePortalResolvers<ContextType = PortalContext, ParentType 
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type SaasManagerSyncResultResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['SaasManagerSyncResult'] = ResolversParentTypes['SaasManagerSyncResult']> = ResolversObject<{
+  applied?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  removed?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  skipped?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type SaasPlatformResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['SaasPlatform'] = ResolversParentTypes['SaasPlatform']> = ResolversObject<{
   commercial_model?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   contract_status?: Resolver<Maybe<ResolversTypes['SaasPlatformContractStatus']>, ParentType, ContextType>;
@@ -5282,6 +5572,13 @@ export type SaasPlatformResolvers<ContextType = PortalContext, ParentType extend
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type SaasPlatformConnectionResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['SaasPlatformConnection'] = ResolversParentTypes['SaasPlatformConnection']> = ResolversObject<{
+  edges?: Resolver<Array<ResolversTypes['SaasPlatformEdge']>, ParentType, ContextType>;
+  pageInfo?: Resolver<ResolversTypes['PageInfo'], ParentType, ContextType>;
+  totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type SaasPlatformDailySlaResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['SaasPlatformDailySla'] = ResolversParentTypes['SaasPlatformDailySla']> = ResolversObject<{
   availability?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
   day?: Resolver<ResolversTypes['Date'], ParentType, ContextType>;
@@ -5293,6 +5590,12 @@ export type SaasPlatformDataResolvers<ContextType = PortalContext, ParentType ex
   metrics?: Resolver<Maybe<ResolversTypes['SaasPlatformMetrics']>, ParentType, ContextType>;
   sla?: Resolver<Maybe<ResolversTypes['SaasPlatformSla']>, ParentType, ContextType>;
   storage?: Resolver<Maybe<ResolversTypes['SaasPlatformStorage']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type SaasPlatformEdgeResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['SaasPlatformEdge'] = ResolversParentTypes['SaasPlatformEdge']> = ResolversObject<{
+  cursor?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  node?: Resolver<ResolversTypes['SaasPlatform'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -5329,12 +5632,6 @@ export type SaasPlatformMonthlySlaResolvers<ContextType = PortalContext, ParentT
   availability?: Resolver<Maybe<ResolversTypes['Float']>, ParentType, ContextType>;
   days?: Resolver<Array<ResolversTypes['SaasPlatformDailySla']>, ParentType, ContextType>;
   month?: Resolver<ResolversTypes['Date'], ParentType, ContextType>;
-  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
-}>;
-
-export type SaasPlatformPageResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['SaasPlatformPage'] = ResolversParentTypes['SaasPlatformPage']> = ResolversObject<{
-  platforms?: Resolver<Array<ResolversTypes['SaasPlatform']>, ParentType, ContextType>;
-  totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
@@ -5900,6 +6197,11 @@ export type XtmoneIntegrationStatusEntryResolvers<ContextType = PortalContext, P
 }>;
 
 export type Resolvers<ContextType = PortalContext> = ResolversObject<{
+  AdminRegisteredPlatform?: AdminRegisteredPlatformResolvers<ContextType>;
+  AdminRegisteredPlatformConnection?: AdminRegisteredPlatformConnectionResolvers<ContextType>;
+  AdminRegisteredPlatformEdge?: AdminRegisteredPlatformEdgeResolvers<ContextType>;
+  AdminRegisteredPlatformOrganization?: AdminRegisteredPlatformOrganizationResolvers<ContextType>;
+  AdminRegisteredPlatformRegisterer?: AdminRegisteredPlatformRegistererResolvers<ContextType>;
   ApiToken?: ApiTokenResolvers<ContextType>;
   ApiTokenId?: GraphQLScalarType;
   BundleUserServiceGroup?: BundleUserServiceGroupResolvers<ContextType>;
@@ -5959,7 +6261,10 @@ export type Resolvers<ContextType = PortalContext> = ResolversObject<{
   OrganizationConnection?: OrganizationConnectionResolvers<ContextType>;
   OrganizationEdge?: OrganizationEdgeResolvers<ContextType>;
   OrganizationId?: GraphQLScalarType;
+  OrganizationMember?: OrganizationMemberResolvers<ContextType>;
+  OrganizationMemberConnection?: OrganizationMemberConnectionResolvers<ContextType>;
   OrganizationMemberContact?: OrganizationMemberContactResolvers<ContextType>;
+  OrganizationMemberEdge?: OrganizationMemberEdgeResolvers<ContextType>;
   OrganizationRef?: OrganizationRefResolvers<ContextType>;
   PageInfo?: PageInfoResolvers<ContextType>;
   PlatformDeploymentRequest?: PlatformDeploymentRequestResolvers<ContextType>;
@@ -5974,20 +6279,23 @@ export type Resolvers<ContextType = PortalContext> = ResolversObject<{
   RefreshPlatformRegistrationConnectivityStatusResponse?: RefreshPlatformRegistrationConnectivityStatusResponseResolvers<ContextType>;
   RefreshUserPlatformTokenResponse?: RefreshUserPlatformTokenResponseResolvers<ContextType>;
   RegisteredPlatform?: RegisteredPlatformResolvers<ContextType>;
+  RegisteredPlatformCredential?: RegisteredPlatformCredentialResolvers<ContextType>;
   RegisteredProductVersion?: RegisteredProductVersionResolvers<ContextType>;
   RegistrationResponse?: RegistrationResponseResolvers<ContextType>;
   RolePortal?: RolePortalResolvers<ContextType>;
   RssFeed?: RssFeedResolvers<ContextType>;
   SSOGroupRolePortal?: SsoGroupRolePortalResolvers<ContextType>;
+  SaasManagerSyncResult?: SaasManagerSyncResultResolvers<ContextType>;
   SaasPlatform?: SaasPlatformResolvers<ContextType>;
+  SaasPlatformConnection?: SaasPlatformConnectionResolvers<ContextType>;
   SaasPlatformDailySla?: SaasPlatformDailySlaResolvers<ContextType>;
   SaasPlatformData?: SaasPlatformDataResolvers<ContextType>;
+  SaasPlatformEdge?: SaasPlatformEdgeResolvers<ContextType>;
   SaasPlatformMetadata?: SaasPlatformMetadataResolvers<ContextType>;
   SaasPlatformMetricPoint?: SaasPlatformMetricPointResolvers<ContextType>;
   SaasPlatformMetricSeries?: SaasPlatformMetricSeriesResolvers<ContextType>;
   SaasPlatformMetrics?: SaasPlatformMetricsResolvers<ContextType>;
   SaasPlatformMonthlySla?: SaasPlatformMonthlySlaResolvers<ContextType>;
-  SaasPlatformPage?: SaasPlatformPageResolvers<ContextType>;
   SaasPlatformSla?: SaasPlatformSlaResolvers<ContextType>;
   SaasPlatformStorage?: SaasPlatformStorageResolvers<ContextType>;
   SaasPlatformStorageUsage?: SaasPlatformStorageUsageResolvers<ContextType>;

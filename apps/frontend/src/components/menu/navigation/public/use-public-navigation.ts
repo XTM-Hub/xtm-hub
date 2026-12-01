@@ -92,7 +92,7 @@ export const usePublicNavigation = (
           analyticsId: 'nav_live_demo_open',
         },
         {
-          href: 'https://docs.opencti.io/latest/',
+          href: 'https://filigran.io/docs/opencti/',
           label: t('Menu.Documentation'),
           external: true,
           analyticsId: 'nav_documentation_open',
@@ -118,7 +118,7 @@ export const usePublicNavigation = (
           analyticsId: 'nav_live_demo_open',
         },
         {
-          href: 'https://docs.openaev.io/latest',
+          href: 'https://filigran.io/docs/openaev/',
           label: t('Menu.Documentation'),
           external: true,
           analyticsId: 'nav_documentation_open',
@@ -140,7 +140,7 @@ export const usePublicNavigation = (
           analyticsId: 'nav_live_demo_open',
         },
         {
-          href: 'https://docs.xtmone.io/',
+          href: 'https://filigran.io/docs/xtm-one/',
           label: t('Menu.Documentation'),
           external: true,
           analyticsId: 'nav_documentation_open',

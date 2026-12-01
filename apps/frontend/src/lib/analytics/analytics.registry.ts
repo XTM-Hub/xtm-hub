@@ -49,6 +49,18 @@ export const ANALYTICS_ELEMENT_IDS = {
     action: 'Confirm news feed item deletion',
   },
   admin_news_feed_item_open: { action: 'Open news feed item content' },
+  admin_organization_administrator_copy: {
+    action: 'Copy organization administrator email',
+  },
+  admin_organization_administrators_close: {
+    action: 'Close organization administrators',
+  },
+  admin_organization_administrators_copy: {
+    action: 'Copy all organization administrator emails',
+  },
+  admin_organization_administrators_open: {
+    action: 'Open organization administrators',
+  },
   admin_organization_create: { action: 'Create organization' },
   admin_organization_delete: { action: 'Delete organization' },
   admin_organization_deletion_confirm: {
@@ -56,8 +68,25 @@ export const ANALYTICS_ELEMENT_IDS = {
   },
   admin_organization_edit: { action: 'Edit organization' },
   admin_organization_form_submit: { action: 'Save organization' },
+  admin_organization_members_open: { action: 'Open organization members' },
   admin_organization_services_open: {
     action: 'Open organization subscribed services',
+  },
+  admin_registered_platform_organizations_open: {
+    action: 'Show registered platform organization choices',
+  },
+  admin_registered_platform_products_open: {
+    action: 'Show registered platform product choices',
+  },
+  admin_registered_platform_remove: { action: 'Unregister platform' },
+  admin_registered_platform_removal_confirm: {
+    action: 'Confirm platform unregistration',
+  },
+  admin_registered_platform_statuses_open: {
+    action: 'Show registered platform status choices',
+  },
+  admin_registered_platform_url_open: {
+    action: 'Open registered platform URL',
   },
   admin_role_capabilities_select: { action: 'Show role capabilities' },
   admin_role_create: { action: 'Add role' },
@@ -262,6 +291,9 @@ export const ANALYTICS_ELEMENT_IDS = {
   nav_admin_news_feed_open: { action: 'Open news feed administration' },
   nav_admin_organizations_open: { action: 'Open organization administration' },
   nav_admin_parameters_open: { action: 'Open platform parameters' },
+  nav_admin_registered_platforms_open: {
+    action: 'Open registered platform administration',
+  },
   nav_admin_roles_open: { action: 'Open role administration' },
   nav_admin_services_open: {
     action: 'Open service administration from navigation',

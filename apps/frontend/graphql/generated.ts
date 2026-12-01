@@ -128,6 +128,67 @@ export type AdminEditUserInput = {
   password: InputMaybe<Scalars['String']['input']>;
 };
 
+export type AdminRegisteredPlatform = {
+  __typename?: 'AdminRegisteredPlatform';
+  commercial_model: CommercialModel;
+  contract: PlatformContract;
+  credential: RegisteredPlatformCredential;
+  identifier: PlatformIdentifier;
+  /** A trial: its contract is trial, or a trial deployment request is linked to it. An admin cannot unregister it. */
+  is_trial: Scalars['Boolean']['output'];
+  last_connectivity_check: Maybe<Scalars['Date']['output']>;
+  /** The organization owning the registration: the one of its newest subscription. */
+  organization: Maybe<AdminRegisteredPlatformOrganization>;
+  platform_id: Scalars['String']['output'];
+  registerer: Maybe<AdminRegisteredPlatformRegisterer>;
+  service_instance_id: Scalars['ServiceInstanceId']['output'];
+  status: PlatformConfigurationStatus;
+  tenant_id: Maybe<Scalars['String']['output']>;
+  tenant_name: Maybe<Scalars['String']['output']>;
+  title: Scalars['String']['output'];
+  url: Scalars['String']['output'];
+  version: Maybe<Scalars['String']['output']>;
+};
+
+export type AdminRegisteredPlatformConnection = {
+  __typename?: 'AdminRegisteredPlatformConnection';
+  edges: Array<AdminRegisteredPlatformEdge>;
+  pageInfo: PageInfo;
+  totalCount: Scalars['Int']['output'];
+};
+
+export type AdminRegisteredPlatformEdge = {
+  __typename?: 'AdminRegisteredPlatformEdge';
+  cursor: Scalars['String']['output'];
+  node: AdminRegisteredPlatform;
+};
+
+export enum AdminRegisteredPlatformOrdering {
+  LastConnectivityCheck = 'last_connectivity_check',
+  OrganizationName = 'organization_name',
+  Title = 'title'
+}
+
+export type AdminRegisteredPlatformOrganization = {
+  __typename?: 'AdminRegisteredPlatformOrganization';
+  id: Scalars['OrganizationId']['output'];
+  name: Scalars['String']['output'];
+};
+
+export type AdminRegisteredPlatformRegisterer = {
+  __typename?: 'AdminRegisteredPlatformRegisterer';
+  email: Scalars['String']['output'];
+  first_name: Maybe<Scalars['String']['output']>;
+  id: Scalars['UserId']['output'];
+  last_name: Maybe<Scalars['String']['output']>;
+};
+
+export type AdminRegisteredPlatformsFilter = {
+  identifier: InputMaybe<PlatformIdentifier>;
+  organizationId: InputMaybe<Scalars['OrganizationId']['input']>;
+  status: InputMaybe<PlatformConfigurationStatus>;
+};
+
 export type ApiToken = Node & {
   __typename?: 'ApiToken';
   created_at: Scalars['Date']['output'];
@@ -1156,6 +1217,8 @@ export type Mutation = {
   adminAddUser: Maybe<User>;
   adminCancelDeploymentRequest: Maybe<DeploymentRequest>;
   adminEditUser: User;
+  /** Unregisters a platform without being a member of its organization. Does nothing on an inactive registration. */
+  adminUnregisterPlatform: Success;
   autoRegisterPlatform: Success;
   bulkAcceptPendingUserInOrganization: Maybe<Success>;
   bulkRemovePendingUserFromOrganization: Maybe<Success>;
@@ -1202,6 +1265,7 @@ export type Mutation = {
   logout: Scalars['ID']['output'];
   newProductVersion: Success;
   publishContentTranslationDrafts: Array<ContentTranslationEntry>;
+  purgeSaasManagerInstances: SaasManagerSyncResult;
   refreshPlatformRegistrationConnectivityStatus: RefreshPlatformRegistrationConnectivityStatusResponse;
   refreshPlatformRegistrationConnectivityStatusAllTenants: RefreshPlatformRegistrationConnectivityStatusAllTenantsResponse;
   refreshPlatformRegistrationConnectivityStatusSingleTenant: RefreshPlatformRegistrationConnectivityStatusResponse;
@@ -1234,6 +1298,7 @@ export type Mutation = {
   updateVotableFeature: VotableFeature;
   updateVotingRound: VotingRound;
   uploadUserPicture: User;
+  upsertSaasManagerInstances: SaasManagerSyncResult;
   voteForFeature: Array<VotableFeature>;
 };
 
@@ -1317,6 +1382,11 @@ export type MutationAdminCancelDeploymentRequestArgs = {
 export type MutationAdminEditUserArgs = {
   id: Scalars['ID']['input'];
   input: AdminEditUserInput;
+};
+
+
+export type MutationAdminUnregisterPlatformArgs = {
+  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
 };
 
 
@@ -1552,7 +1622,13 @@ export type MutationLoginArgs = {
 
 export type MutationNewProductVersionArgs = {
   product: PlatformIdentifier;
+  releasedAt: InputMaybe<Scalars['Date']['input']>;
   version: Scalars['String']['input'];
+};
+
+
+export type MutationPurgeSaasManagerInstancesArgs = {
+  before: Scalars['Date']['input'];
 };
 
 
@@ -1716,6 +1792,12 @@ export type MutationUploadUserPictureArgs = {
 };
 
 
+export type MutationUpsertSaasManagerInstancesArgs = {
+  generatedAt: Scalars['Date']['input'];
+  instances: Array<SaasManagerInstanceInput>;
+};
+
+
 export type MutationVoteForFeatureArgs = {
   feature_id: Scalars['VotableFeatureId']['input'];
 };
@@ -1757,12 +1839,14 @@ export enum NewsFeedItemMetadataKey {
   DocumentId = 'document_id',
   ImageAlt = 'image_alt',
   ImageUrl = 'image_url',
+  ProductVersion = 'product_version',
   ReadMinutes = 'read_minutes',
   UrlPath = 'url_path'
 }
 
 export enum NewsFeedItemType {
   BlogPost = 'BLOG_POST',
+  GithubRelease = 'GITHUB_RELEASE',
   ResourceCustomDashboard = 'RESOURCE_CUSTOM_DASHBOARD',
   ResourceCustomView = 'RESOURCE_CUSTOM_VIEW',
   ResourceIntegration = 'RESOURCE_INTEGRATION',
@@ -1923,12 +2007,35 @@ export type OrganizationInput = {
   name: Scalars['String']['input'];
 };
 
+/** A member of an organization, whatever their status: invited, expired, waiting for validation or disabled. */
+export type OrganizationMember = {
+  __typename?: 'OrganizationMember';
+  capabilities: Array<OrganizationCapability>;
+  email: Scalars['String']['output'];
+  first_name: Maybe<Scalars['String']['output']>;
+  id: Scalars['UserId']['output'];
+  last_name: Maybe<Scalars['String']['output']>;
+};
+
+export type OrganizationMemberConnection = {
+  __typename?: 'OrganizationMemberConnection';
+  edges: Array<OrganizationMemberEdge>;
+  pageInfo: PageInfo;
+  totalCount: Scalars['Int']['output'];
+};
+
 export type OrganizationMemberContact = {
   __typename?: 'OrganizationMemberContact';
   email: Scalars['String']['output'];
   first_name: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   last_name: Maybe<Scalars['String']['output']>;
+};
+
+export type OrganizationMemberEdge = {
+  __typename?: 'OrganizationMemberEdge';
+  cursor: Scalars['String']['output'];
+  node: OrganizationMember;
 };
 
 export enum OrganizationOrdering {
@@ -2049,6 +2156,7 @@ export enum PortalCapability {
   ManageConnectorsIngestions = 'MANAGE_CONNECTORS_INGESTIONS',
   ManageDeployment = 'MANAGE_DEPLOYMENT',
   ManageManifestIngestions = 'MANAGE_MANIFEST_INGESTIONS',
+  ManageSaasManagerInstances = 'MANAGE_SAAS_MANAGER_INSTANCES',
   ModifyCompetitors = 'MODIFY_COMPETITORS',
   ModifyServiceMetadata = 'MODIFY_SERVICE_METADATA',
   ModifyTrials = 'MODIFY_TRIALS',
@@ -2083,6 +2191,8 @@ export type PublicDocumentSlugInfo = {
 
 export type Query = {
   __typename?: 'Query';
+  /** Every platform registration, whatever its organization. searchTerm matches the title, URL, ids, tenant, organization and registerer. */
+  adminRegisteredPlatforms: AdminRegisteredPlatformConnection;
   /** The current user's API tokens, revoked and expired ones included */
   apiTokens: Array<ApiToken>;
   bundleProducts: Array<PlatformIdentifier>;
@@ -2117,6 +2227,11 @@ export type Query = {
   organization: Maybe<Organization>;
   /** The API tokens of the selected organization, for its administrators */
   organizationApiTokens: Array<ApiToken>;
+  /**
+   * The members of an organization, administrators first, then by email.
+   * NOT_FOUND to a malformed id or a non-member without BYPASS or READ_ORGANIZATION_MEMBERS, else ORGANIZATION_NOT_FOUND.
+   */
+  organizationMembers: OrganizationMemberConnection;
   organizations: OrganizationConnection;
   pendingUsers: UserConnection;
   platformAssociatedOrganization: Maybe<Organization>;
@@ -2136,7 +2251,7 @@ export type Query = {
   registeredProductVersions: Array<RegisteredProductVersion>;
   registeredSaasPlatformData: Maybe<SaasPlatformData>;
   rolePortals: Array<RolePortal>;
-  saasManagerPlatforms: Maybe<SaasPlatformPage>;
+  saasManagerPlatforms: SaasPlatformConnection;
   seoServiceInstance: SeoServiceInstance;
   seoServiceInstanceMetadata: Array<SeoServiceInstanceMetadata>;
   seoServiceInstances: Array<SeoServiceInstance>;
@@ -2161,6 +2276,16 @@ export type Query = {
   votingRounds: Array<VotingRound>;
   xtmPlatformBundle: Maybe<DeploymentRequest>;
   xtmonePlatformIntegrationStatus: Maybe<XtmoneIntegrationStatus>;
+};
+
+
+export type QueryAdminRegisteredPlatformsArgs = {
+  after: InputMaybe<Scalars['ID']['input']>;
+  filter: InputMaybe<AdminRegisteredPlatformsFilter>;
+  first: Scalars['Int']['input'];
+  orderBy: InputMaybe<AdminRegisteredPlatformOrdering>;
+  orderMode: InputMaybe<OrderingMode>;
+  searchTerm: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -2292,6 +2417,14 @@ export type QueryOrganizationArgs = {
 };
 
 
+export type QueryOrganizationMembersArgs = {
+  after: InputMaybe<Scalars['ID']['input']>;
+  first: Scalars['Int']['input'];
+  organizationId: Scalars['OrganizationId']['input'];
+  searchTerm: InputMaybe<Scalars['String']['input']>;
+};
+
+
 export type QueryOrganizationsArgs = {
   after: InputMaybe<Scalars['ID']['input']>;
   first?: InputMaybe<Scalars['Int']['input']>;
@@ -2377,10 +2510,10 @@ export type QueryRegisteredSaasPlatformDataArgs = {
 
 
 export type QuerySaasManagerPlatformsArgs = {
+  after: InputMaybe<Scalars['ID']['input']>;
+  first: Scalars['Int']['input'];
   orderBy: SaasPlatformOrdering;
   orderMode: OrderingMode;
-  page: Scalars['Int']['input'];
-  pageSize: Scalars['Int']['input'];
   product: InputMaybe<SaasProduct>;
   searchTerm: InputMaybe<Scalars['String']['input']>;
 };
@@ -2590,6 +2723,18 @@ export type RegisteredPlatformByPlatformIdInput = {
   tenantId: InputMaybe<Scalars['String']['input']>;
 };
 
+/** The current credential of a registration. It says which credential exists, never its value. */
+export type RegisteredPlatformCredential = {
+  __typename?: 'RegisteredPlatformCredential';
+  kind: RegisteredPlatformCredentialKind;
+};
+
+/** How a registration authenticates to the Hub. More kinds are expected, so a client must accept a value it does not know. */
+export enum RegisteredPlatformCredentialKind {
+  None = 'none',
+  Token = 'token'
+}
+
 export type RegisteredPlatformInput = {
   service_instance_id: Scalars['ServiceInstanceId']['input'];
 };
@@ -2675,6 +2820,28 @@ export type SsoGroupRolePortal = {
   ssoGroup: Scalars['String']['output'];
 };
 
+export type SaasManagerInstanceIndexInput = {
+  customer_name: Scalars['String']['input'];
+  customer_techname: InputMaybe<Scalars['String']['input']>;
+  /** @deprecated Ignored, the list orders on data.plan */
+  plan_code: InputMaybe<Scalars['String']['input']>;
+  status_family: InputMaybe<Scalars['String']['input']>;
+  upgrade_group: InputMaybe<Scalars['String']['input']>;
+};
+
+export type SaasManagerInstanceInput = {
+  data: Scalars['JSON']['input'];
+  index: SaasManagerInstanceIndexInput;
+  metrics: InputMaybe<Scalars['JSON']['input']>;
+};
+
+export type SaasManagerSyncResult = {
+  __typename?: 'SaasManagerSyncResult';
+  applied: Scalars['Int']['output'];
+  removed: Scalars['Int']['output'];
+  skipped: Scalars['Int']['output'];
+};
+
 export type SaasPlatform = {
   __typename?: 'SaasPlatform';
   commercial_model: Maybe<Scalars['String']['output']>;
@@ -2688,6 +2855,13 @@ export type SaasPlatform = {
   sla_cmtd: Maybe<Scalars['Float']['output']>;
   status: Maybe<Scalars['String']['output']>;
   storage: Maybe<SaasPlatformStorage>;
+};
+
+export type SaasPlatformConnection = {
+  __typename?: 'SaasPlatformConnection';
+  edges: Array<SaasPlatformEdge>;
+  pageInfo: PageInfo;
+  totalCount: Scalars['Int']['output'];
 };
 
 export enum SaasPlatformContractStatus {
@@ -2708,6 +2882,12 @@ export type SaasPlatformData = {
   metrics: Maybe<SaasPlatformMetrics>;
   sla: Maybe<SaasPlatformSla>;
   storage: Maybe<SaasPlatformStorage>;
+};
+
+export type SaasPlatformEdge = {
+  __typename?: 'SaasPlatformEdge';
+  cursor: Scalars['String']['output'];
+  node: SaasPlatform;
 };
 
 export enum SaasPlatformHealthIssue {
@@ -2759,17 +2939,11 @@ export type SaasPlatformMonthlySla = {
 };
 
 export enum SaasPlatformOrdering {
-  CustomerName = 'customer__name',
+  CustomerName = 'customer_name',
   EndDate = 'end_date',
   Plan = 'plan',
   Product = 'product'
 }
-
-export type SaasPlatformPage = {
-  __typename?: 'SaasPlatformPage';
-  platforms: Array<SaasPlatform>;
-  totalCount: Scalars['Int']['output'];
-};
 
 export enum SaasPlatformResolution {
   Day = 'day',
@@ -3625,6 +3799,27 @@ export type XtmoneIntegrationStatusEntry = {
   status: Scalars['String']['output'];
 };
 
+export type AdminUnregisterPlatformMutationVariables = Exact<{
+  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
+}>;
+
+
+export type AdminUnregisterPlatformMutation = { __typename?: 'Mutation', adminUnregisterPlatform: { __typename?: 'Success', success: boolean } };
+
+export type AdminRegisteredPlatformRowFragment = { __typename?: 'AdminRegisteredPlatform', service_instance_id: any, platform_id: string, title: string, url: string, identifier: PlatformIdentifier, version: string | null, contract: PlatformContract, commercial_model: CommercialModel, tenant_id: string | null, tenant_name: string | null, status: PlatformConfigurationStatus, last_connectivity_check: any | null, is_trial: boolean, organization: { __typename?: 'AdminRegisteredPlatformOrganization', id: any, name: string } | null, registerer: { __typename?: 'AdminRegisteredPlatformRegisterer', id: any, email: string, first_name: string | null, last_name: string | null } | null, credential: { __typename?: 'RegisteredPlatformCredential', kind: RegisteredPlatformCredentialKind } };
+
+export type AdminRegisteredPlatformsQueryVariables = Exact<{
+  first: Scalars['Int']['input'];
+  after: InputMaybe<Scalars['ID']['input']>;
+  orderBy: AdminRegisteredPlatformOrdering;
+  orderMode: OrderingMode;
+  searchTerm: InputMaybe<Scalars['String']['input']>;
+  filter: InputMaybe<AdminRegisteredPlatformsFilter>;
+}>;
+
+
+export type AdminRegisteredPlatformsQuery = { __typename?: 'Query', adminRegisteredPlatforms: { __typename?: 'AdminRegisteredPlatformConnection', totalCount: number, edges: Array<{ __typename?: 'AdminRegisteredPlatformEdge', node: { __typename?: 'AdminRegisteredPlatform', service_instance_id: any, platform_id: string, title: string, url: string, identifier: PlatformIdentifier, version: string | null, contract: PlatformContract, commercial_model: CommercialModel, tenant_id: string | null, tenant_name: string | null, status: PlatformConfigurationStatus, last_connectivity_check: any | null, is_trial: boolean, organization: { __typename?: 'AdminRegisteredPlatformOrganization', id: any, name: string } | null, registerer: { __typename?: 'AdminRegisteredPlatformRegisterer', id: any, email: string, first_name: string | null, last_name: string | null } | null, credential: { __typename?: 'RegisteredPlatformCredential', kind: RegisteredPlatformCredentialKind } } }> } };
+
 export type ApiTokenCreateMutationVariables = Exact<{
   input: CreateApiTokenInput;
 }>;
@@ -4272,10 +4467,31 @@ export type OrganizationsListQueryVariables = Exact<{
 
 export type OrganizationsListQuery = { __typename?: 'Query', organizations: { __typename?: 'OrganizationConnection', totalCount: number, edges: Array<{ __typename?: 'OrganizationEdge', node: { __typename?: 'Organization', id: string, name: string, domains: Array<string> | null, personal_space: boolean } }> } };
 
+export type OrganizationsAdminListQueryVariables = Exact<{
+  count: InputMaybe<Scalars['Int']['input']>;
+  cursor: InputMaybe<Scalars['ID']['input']>;
+  orderBy: OrganizationOrdering;
+  orderMode: OrderingMode;
+  searchTerm: InputMaybe<Scalars['String']['input']>;
+}>;
+
+
+export type OrganizationsAdminListQuery = { __typename?: 'Query', organizations: { __typename?: 'OrganizationConnection', totalCount: number, edges: Array<{ __typename?: 'OrganizationEdge', node: { __typename?: 'Organization', administrator_emails: Array<string> | null, members_count: number | null, id: string, name: string, domains: Array<string> | null, personal_space: boolean } }> } };
+
 export type UserOrganizationsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
 export type UserOrganizationsQuery = { __typename?: 'Query', userOrganizations: Array<{ __typename?: 'Organization', id: string, name: string, personal_space: boolean }> };
+
+export type OrganizationMembersQueryVariables = Exact<{
+  organizationId: Scalars['OrganizationId']['input'];
+  first: Scalars['Int']['input'];
+  after: InputMaybe<Scalars['ID']['input']>;
+  searchTerm: InputMaybe<Scalars['String']['input']>;
+}>;
+
+
+export type OrganizationMembersQuery = { __typename?: 'Query', organizationMembers: { __typename?: 'OrganizationMemberConnection', totalCount: number, edges: Array<{ __typename?: 'OrganizationMemberEdge', node: { __typename?: 'OrganizationMember', id: any, email: string, first_name: string | null, last_name: string | null, capabilities: Array<OrganizationCapability> } }> } };
 
 export type RegisteredSaasPlatformDataQueryVariables = Exact<{
   input: RegisteredSaasPlatformDataInput;
@@ -4413,8 +4629,8 @@ export type SsoGroupRolePortalsQuery = { __typename?: 'Query', ssoGroupRolePorta
 export type SaasPlatformRowFragment = { __typename?: 'SaasPlatform', id: string, product: SaasProduct | null, customer: string | null, sla_cmtd: number | null, health_issues: Array<SaasPlatformHealthIssue> | null, contract_status: SaasPlatformContractStatus | null, metadata: { __typename?: 'SaasPlatformMetadata', plan: string | null, end_date: any | null }, storage: { __typename?: 'SaasPlatformStorage', es_used_size: { __typename?: 'SaasPlatformStorageUsage', percent: number | null } | null, s3_used_size: { __typename?: 'SaasPlatformStorageUsage', percent: number | null } | null, postgres_used_size: { __typename?: 'SaasPlatformStorageUsage', percent: number | null } | null } | null, registered_platform: { __typename?: 'RegisteredPlatform', id: string, service_instance_id: any, identifier: ServiceDefinitionIdentifier, version: string | null, organization: { __typename?: 'Organization', id: string, name: string, administrator_emails: Array<string> | null } | null } | null };
 
 export type SaasManagerPlatformsListQueryVariables = Exact<{
-  page: Scalars['Int']['input'];
-  pageSize: Scalars['Int']['input'];
+  first: Scalars['Int']['input'];
+  after: InputMaybe<Scalars['ID']['input']>;
   orderBy: SaasPlatformOrdering;
   orderMode: OrderingMode;
   searchTerm: InputMaybe<Scalars['String']['input']>;
@@ -4422,7 +4638,7 @@ export type SaasManagerPlatformsListQueryVariables = Exact<{
 }>;
 
 
-export type SaasManagerPlatformsListQuery = { __typename?: 'Query', saasManagerPlatforms: { __typename?: 'SaasPlatformPage', totalCount: number, platforms: Array<{ __typename?: 'SaasPlatform', id: string, product: SaasProduct | null, customer: string | null, sla_cmtd: number | null, health_issues: Array<SaasPlatformHealthIssue> | null, contract_status: SaasPlatformContractStatus | null, metadata: { __typename?: 'SaasPlatformMetadata', plan: string | null, end_date: any | null }, storage: { __typename?: 'SaasPlatformStorage', es_used_size: { __typename?: 'SaasPlatformStorageUsage', percent: number | null } | null, s3_used_size: { __typename?: 'SaasPlatformStorageUsage', percent: number | null } | null, postgres_used_size: { __typename?: 'SaasPlatformStorageUsage', percent: number | null } | null } | null, registered_platform: { __typename?: 'RegisteredPlatform', id: string, service_instance_id: any, identifier: ServiceDefinitionIdentifier, version: string | null, organization: { __typename?: 'Organization', id: string, name: string, administrator_emails: Array<string> | null } | null } | null }> } | null };
+export type SaasManagerPlatformsListQuery = { __typename?: 'Query', saasManagerPlatforms: { __typename?: 'SaasPlatformConnection', totalCount: number, edges: Array<{ __typename?: 'SaasPlatformEdge', node: { __typename?: 'SaasPlatform', id: string, product: SaasProduct | null, customer: string | null, sla_cmtd: number | null, health_issues: Array<SaasPlatformHealthIssue> | null, contract_status: SaasPlatformContractStatus | null, metadata: { __typename?: 'SaasPlatformMetadata', plan: string | null, end_date: any | null }, storage: { __typename?: 'SaasPlatformStorage', es_used_size: { __typename?: 'SaasPlatformStorageUsage', percent: number | null } | null, s3_used_size: { __typename?: 'SaasPlatformStorageUsage', percent: number | null } | null, postgres_used_size: { __typename?: 'SaasPlatformStorageUsage', percent: number | null } | null } | null, registered_platform: { __typename?: 'RegisteredPlatform', id: string, service_instance_id: any, identifier: ServiceDefinitionIdentifier, version: string | null, organization: { __typename?: 'Organization', id: string, name: string, administrator_emails: Array<string> | null } | null } | null } }> } };
 
 export type AddUsersToBundleGroupsMutationVariables = Exact<{
   serviceInstanceId: Scalars['ServiceInstanceId']['input'];
@@ -4448,6 +4664,13 @@ export type UpdateBundleUserGroupsMutationVariables = Exact<{
 
 export type UpdateBundleUserGroupsMutation = { __typename?: 'Mutation', updateBundleUserGroups: Array<{ __typename?: 'BundleUserServiceGroup', user: { __typename?: 'User', id: string, email: string }, groups: Array<{ __typename?: 'UserPlatformGroup', platformIdentifier: PlatformIdentifier, name: ServiceGroupName }> }> };
 
+export type UpdateServiceGroupsMutationVariables = Exact<{
+  input: UpdateServiceGroupsInput;
+}>;
+
+
+export type UpdateServiceGroupsMutation = { __typename?: 'Mutation', updateServiceGroups: Array<{ __typename?: 'ServiceGroup', id: string }> };
+
 export type BundleUserServiceGroupsQueryVariables = Exact<{
   serviceInstanceId: Scalars['ServiceInstanceId']['input'];
 }>;
@@ -4461,6 +4684,13 @@ export type BundleProductsQueryVariables = Exact<{
 
 
 export type BundleProductsQuery = { __typename?: 'Query', bundleProducts: Array<PlatformIdentifier> };
+
+export type ServiceGroupsQueryVariables = Exact<{
+  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
+}>;
+
+
+export type ServiceGroupsQuery = { __typename?: 'Query', serviceGroups: Array<{ __typename?: 'ServiceGroup', id: string, name: ServiceGroupName, users: Array<{ __typename?: 'User', id: string, email: string }> | null }> };
 
 export type ServiceInstancesListQueryVariables = Exact<{
   count: Scalars['Int']['input'];
@@ -4503,6 +4733,38 @@ export type ServiceInstanceSeoMetadataByIdQueryVariables = Exact<{
 
 export type ServiceInstanceSeoMetadataByIdQuery = { __typename?: 'Query', seoServiceInstanceMetadata: Array<{ __typename?: 'SeoServiceInstanceMetadata', service_instance_id: any, language: Locale, meta_title: string, meta_description: string }> };
 
+export type ServiceInstanceItemFragment = { __typename?: 'ServiceInstance', id: string, name: string, description: string | null, slug: string | null, capabilities: Array<string | null>, service_definition: { __typename?: 'ServiceDefinition', identifier: ServiceDefinitionIdentifier } | null };
+
+export type ServiceInstanceByIdQueryVariables = Exact<{
+  service_instance_id: Scalars['ServiceInstanceId']['input'];
+}>;
+
+
+export type ServiceInstanceByIdQuery = { __typename?: 'Query', serviceInstanceById: { __typename?: 'ServiceInstance', id: string, name: string, description: string | null, slug: string | null, capabilities: Array<string | null>, service_definition: { __typename?: 'ServiceDefinition', identifier: ServiceDefinitionIdentifier } | null } | null };
+
+export type ServiceInstanceWithCapabilitiesItemFragment = { __typename?: 'ServiceInstance', id: string, name: string, description: string | null, tags: Array<ServiceInstanceTag> | null, service_definition: { __typename?: 'ServiceDefinition', service_capability: Array<{ __typename?: 'ServiceCapability', id: string, description: string | null, name: string | null } | null> | null } | null };
+
+export type ServiceInstanceWithCapabilitiesByIdQueryVariables = Exact<{
+  service_instance_id: Scalars['ServiceInstanceId']['input'];
+}>;
+
+
+export type ServiceInstanceWithCapabilitiesByIdQuery = { __typename?: 'Query', serviceInstanceById: { __typename?: 'ServiceInstance', id: string, name: string, description: string | null, tags: Array<ServiceInstanceTag> | null, service_definition: { __typename?: 'ServiceDefinition', service_capability: Array<{ __typename?: 'ServiceCapability', id: string, description: string | null, name: string | null } | null> | null } | null } | null };
+
+export type AdminServiceInstanceItemFragment = { __typename?: 'ServiceInstance', id: string, name: string, description: string | null, creation_status: ServiceInstanceCreationStatus | null, capabilities: Array<string | null>, public: boolean | null, tags: Array<ServiceInstanceTag> | null, logo_document_id: any | null, illustration_document_id: any | null, slug: string | null, ordering: number, links: Array<{ __typename?: 'ServiceLink', name: string | null, url: string | null } | null> | null, service_definition: { __typename?: 'ServiceDefinition', id: string, name: string, identifier: ServiceDefinitionIdentifier } | null };
+
+export type AdminServiceInstancesListQueryVariables = Exact<{
+  count: Scalars['Int']['input'];
+  orderBy: ServiceInstanceOrdering;
+  orderMode: OrderingMode;
+  filters: InputMaybe<Array<ServiceInstanceFilter> | ServiceInstanceFilter>;
+  searchTerm: InputMaybe<Scalars['String']['input']>;
+  includeInaccessible: InputMaybe<Scalars['Boolean']['input']>;
+}>;
+
+
+export type AdminServiceInstancesListQuery = { __typename?: 'Query', serviceInstances: { __typename?: 'ServiceConnection', edges: Array<{ __typename?: 'ServiceInstanceEdge', node: { __typename?: 'ServiceInstance', id: string, name: string, description: string | null, creation_status: ServiceInstanceCreationStatus | null, capabilities: Array<string | null>, public: boolean | null, tags: Array<ServiceInstanceTag> | null, logo_document_id: any | null, illustration_document_id: any | null, slug: string | null, ordering: number, links: Array<{ __typename?: 'ServiceLink', name: string | null, url: string | null } | null> | null, service_definition: { __typename?: 'ServiceDefinition', id: string, name: string, identifier: ServiceDefinitionIdentifier } | null } | null }> } };
+
 export type EditSeoServiceInstanceMetadataMutationVariables = Exact<{
   service_instance_id: Scalars['ServiceInstanceId']['input'];
   language: Locale;
@@ -4518,6 +4780,15 @@ export type UpdatePlatformServiceMetadataMutationVariables = Exact<{
 
 
 export type UpdatePlatformServiceMetadataMutation = { __typename?: 'Mutation', updatePlatformServiceMetadata: { __typename?: 'RegisteredPlatform', id: string, title: string } | null };
+
+export type AddServicePictureMutationVariables = Exact<{
+  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
+  document: InputMaybe<Scalars['Upload']['input']>;
+  isLogo: Scalars['Boolean']['input'];
+}>;
+
+
+export type AddServicePictureMutation = { __typename?: 'Mutation', addServicePicture: { __typename?: 'ServiceInstance', id: string, name: string } | null };
 
 export type ServiceUserCapabilitiesQueryVariables = Exact<{
   service_instance_id: Scalars['ServiceInstanceId']['input'];
@@ -4693,6 +4964,51 @@ export type UseCasesListQueryVariables = Exact<{
 
 
 export type UseCasesListQuery = { __typename?: 'Query', useCases: { __typename?: 'UseCaseConnection', totalCount: number, edges: Array<{ __typename?: 'UseCaseEdge', node: { __typename?: 'UseCase', id: string, name: string, color: string, product: Array<FiligranProduct> } }> } | null };
+
+export type AddUserServiceMutationVariables = Exact<{
+  input: UserServiceAddInput;
+  service_instance_id: Scalars['ServiceInstanceId']['input'];
+}>;
+
+
+export type AddUserServiceMutation = { __typename?: 'Mutation', addUserService: Array<{ __typename?: 'UserService', id: string } | null> | null };
+
+export type EditUserServiceMutationVariables = Exact<{
+  input: UserServiceEditInput;
+  service_instance_id: Scalars['ServiceInstanceId']['input'];
+}>;
+
+
+export type EditUserServiceMutation = { __typename?: 'Mutation', editUserService: { __typename?: 'UserService', id: string } | null };
+
+export type DeleteUserServicesMutationVariables = Exact<{
+  input: UserServicesDeleteInput;
+  service_instance_id: Scalars['ServiceInstanceId']['input'];
+}>;
+
+
+export type DeleteUserServicesMutation = { __typename?: 'Mutation', deleteUserServices: Array<{ __typename?: 'UserService', id: string } | null> | null };
+
+export type AddCapabilitiesToUserServicesMutationVariables = Exact<{
+  input: UserServicesAddCapabilitiesInput;
+  service_instance_id: Scalars['ServiceInstanceId']['input'];
+}>;
+
+
+export type AddCapabilitiesToUserServicesMutation = { __typename?: 'Mutation', addCapabilitiesToUserServices: Array<{ __typename?: 'UserService', id: string } | null> | null };
+
+export type UserServiceItemFragment = { __typename?: 'UserService', id: string, user: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, email: string } | null, subscription: { __typename?: 'SubscriptionModel', service_instance: { __typename?: 'ServiceInstance', id: string, name: string, service_definition: { __typename?: 'ServiceDefinition', identifier: ServiceDefinitionIdentifier } | null } } | null, user_service_capability: Array<{ __typename?: 'UserServiceCapability', id: string, generic_service_capability: { __typename?: 'GenericServiceCapability', id: string, name: string | null } | null, subscription_capability: { __typename?: 'SubscriptionCapability', id: string, service_capability: { __typename?: 'ServiceCapability', id: string, name: string | null } | null } | null } | null> | null };
+
+export type UserServicesFromSubscriptionQueryVariables = Exact<{
+  count: Scalars['Int']['input'];
+  cursor: InputMaybe<Scalars['ID']['input']>;
+  orderBy: UserServiceOrdering;
+  orderMode: OrderingMode;
+  subscriptionId: Scalars['SubscriptionId']['input'];
+}>;
+
+
+export type UserServicesFromSubscriptionQuery = { __typename?: 'Query', userServiceFromSubscription: { __typename?: 'UserServiceConnection', totalCount: number, edges: Array<{ __typename?: 'UserServiceEdge', node: { __typename?: 'UserService', id: string, user: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, email: string } | null, subscription: { __typename?: 'SubscriptionModel', service_instance: { __typename?: 'ServiceInstance', id: string, name: string, service_definition: { __typename?: 'ServiceDefinition', identifier: ServiceDefinitionIdentifier } | null } } | null, user_service_capability: Array<{ __typename?: 'UserServiceCapability', id: string, generic_service_capability: { __typename?: 'GenericServiceCapability', id: string, name: string | null } | null, subscription_capability: { __typename?: 'SubscriptionCapability', id: string, service_capability: { __typename?: 'ServiceCapability', id: string, name: string | null } | null } | null } | null> | null } | null }> } | null };
 
 export type UserDeleteMutationVariables = Exact<{
   id: Scalars['ID']['input'];
@@ -4960,6 +5276,36 @@ export type EpicsQueryVariables = Exact<{
 export type EpicsQuery = { __typename?: 'Query', epics: { __typename?: 'EpicConnection', totalCount: number, edges: Array<{ __typename?: 'EpicEdge', node: { __typename?: 'Epic', id: string, short_description: string, description: string, problem_to_solve: string, proposed_solution: string, expected_value: string, title: string, timeline: Timeline, edition_type: EditionType, products: Array<FiligranProduct>, slack_link: string | null, active: boolean, epic_type: EpicType, created_at: any, updated_at: any | null } }> } | null };
 
 
+export const AdminRegisteredPlatformRowFragmentDoc = `
+    fragment AdminRegisteredPlatformRow on AdminRegisteredPlatform {
+  service_instance_id
+  platform_id
+  title
+  url
+  identifier
+  version
+  contract
+  commercial_model
+  tenant_id
+  tenant_name
+  status
+  last_connectivity_check
+  organization {
+    id
+    name
+  }
+  registerer {
+    id
+    email
+    first_name
+    last_name
+  }
+  credential {
+    kind
+  }
+  is_trial
+}
+    `;
 export const ApiTokenRowFragmentDoc = `
     fragment ApiTokenRow on ApiToken {
   id
@@ -5509,6 +5855,57 @@ export const SeoServiceInstanceMetadataItemFragmentDoc = `
   meta_description
 }
     `;
+export const ServiceInstanceItemFragmentDoc = `
+    fragment ServiceInstanceItem on ServiceInstance {
+  id
+  name
+  description
+  slug
+  capabilities
+  service_definition {
+    identifier
+  }
+}
+    `;
+export const ServiceInstanceWithCapabilitiesItemFragmentDoc = `
+    fragment ServiceInstanceWithCapabilitiesItem on ServiceInstance {
+  id
+  name
+  description
+  tags
+  service_definition {
+    service_capability {
+      id
+      description
+      name
+    }
+  }
+}
+    `;
+export const AdminServiceInstanceItemFragmentDoc = `
+    fragment AdminServiceInstanceItem on ServiceInstance {
+  id
+  name
+  description
+  creation_status
+  capabilities
+  public
+  tags
+  links {
+    name
+    url
+  }
+  service_definition {
+    id
+    name
+    identifier
+  }
+  logo_document_id
+  illustration_document_id
+  slug
+  ordering
+}
+    `;
 export const SolutionCategoryRowFragmentDoc = `
     fragment SolutionCategoryRow on SolutionCategory {
   id
@@ -5546,6 +5943,40 @@ export const UseCaseRowFragmentDoc = `
   name
   color
   product
+}
+    `;
+export const UserServiceItemFragmentDoc = `
+    fragment UserServiceItem on UserService {
+  id
+  user {
+    id
+    first_name
+    last_name
+    email
+  }
+  subscription {
+    service_instance {
+      id
+      name
+      service_definition {
+        identifier
+      }
+    }
+  }
+  user_service_capability {
+    id
+    generic_service_capability {
+      id
+      name
+    }
+    subscription_capability {
+      id
+      service_capability {
+        id
+        name
+      }
+    }
+  }
 }
     `;
 export const VotableFeatureAdminRowFragmentDoc = `
@@ -5598,6 +6029,100 @@ export const EpicFieldsFragmentDoc = `
   updated_at
 }
     `;
+export const AdminUnregisterPlatformDocument = `
+    mutation AdminUnregisterPlatform($serviceInstanceId: ServiceInstanceId!) {
+  adminUnregisterPlatform(serviceInstanceId: $serviceInstanceId) {
+    success
+  }
+}
+    `;
+
+export const useAdminUnregisterPlatformMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<AdminUnregisterPlatformMutation, TError, AdminUnregisterPlatformMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<AdminUnregisterPlatformMutation, TError, AdminUnregisterPlatformMutationVariables, TContext>(
+      {
+    mutationKey: ['AdminUnregisterPlatform'],
+    mutationFn: (variables?: AdminUnregisterPlatformMutationVariables) => fetcher<AdminUnregisterPlatformMutation, AdminUnregisterPlatformMutationVariables>(client, AdminUnregisterPlatformDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+useAdminUnregisterPlatformMutation.getKey = () => ['AdminUnregisterPlatform'];
+useAdminUnregisterPlatformMutation.getRootKey = () => ['AdminUnregisterPlatform'] as const;
+useAdminUnregisterPlatformMutation.fetcher = (client: GraphQLClient, variables: AdminUnregisterPlatformMutationVariables, headers?: RequestInit['headers']) => fetcher<AdminUnregisterPlatformMutation, AdminUnregisterPlatformMutationVariables>(client, AdminUnregisterPlatformDocument, variables, headers);
+
+export const AdminRegisteredPlatformsDocument = `
+    query AdminRegisteredPlatforms($first: Int!, $after: ID, $orderBy: AdminRegisteredPlatformOrdering!, $orderMode: OrderingMode!, $searchTerm: String, $filter: AdminRegisteredPlatformsFilter) {
+  adminRegisteredPlatforms(
+    first: $first
+    after: $after
+    orderBy: $orderBy
+    orderMode: $orderMode
+    searchTerm: $searchTerm
+    filter: $filter
+  ) {
+    totalCount
+    edges {
+      node {
+        ...AdminRegisteredPlatformRow
+      }
+    }
+  }
+}
+    ${AdminRegisteredPlatformRowFragmentDoc}`;
+
+export const useAdminRegisteredPlatformsQuery = <
+      TData = AdminRegisteredPlatformsQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: AdminRegisteredPlatformsQueryVariables,
+      options?: Omit<UseQueryOptions<AdminRegisteredPlatformsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<AdminRegisteredPlatformsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<AdminRegisteredPlatformsQuery, TError, TData>(
+      {
+    queryKey: ['AdminRegisteredPlatforms', variables],
+    queryFn: fetcher<AdminRegisteredPlatformsQuery, AdminRegisteredPlatformsQueryVariables>(client, AdminRegisteredPlatformsDocument, variables, headers),
+    ...options
+  }
+    )};
+
+useAdminRegisteredPlatformsQuery.getKey = (variables: AdminRegisteredPlatformsQueryVariables) => ['AdminRegisteredPlatforms', variables];
+useAdminRegisteredPlatformsQuery.getRootKey = () => ['AdminRegisteredPlatforms'] as const;
+export const useInfiniteAdminRegisteredPlatformsQuery = <
+      TData = InfiniteData<AdminRegisteredPlatformsQuery>,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: AdminRegisteredPlatformsQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<AdminRegisteredPlatformsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<AdminRegisteredPlatformsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useInfiniteQuery<AdminRegisteredPlatformsQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? ['AdminRegisteredPlatforms.infinite', variables],
+      queryFn: (metaData) => fetcher<AdminRegisteredPlatformsQuery, AdminRegisteredPlatformsQueryVariables>(client, AdminRegisteredPlatformsDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteAdminRegisteredPlatformsQuery.getKey = (variables: AdminRegisteredPlatformsQueryVariables) => ['AdminRegisteredPlatforms.infinite', variables];
+useInfiniteAdminRegisteredPlatformsQuery.getRootKey = () => ['AdminRegisteredPlatforms.infinite'] as const;
+useAdminRegisteredPlatformsQuery.fetcher = (client: GraphQLClient, variables: AdminRegisteredPlatformsQueryVariables, headers?: RequestInit['headers']) => fetcher<AdminRegisteredPlatformsQuery, AdminRegisteredPlatformsQueryVariables>(client, AdminRegisteredPlatformsDocument, variables, headers);
+
 export const ApiTokenCreateDocument = `
     mutation ApiTokenCreate($input: CreateApiTokenInput!) {
   createApiToken(input: $input) {
@@ -8489,6 +9014,72 @@ useInfiniteOrganizationsListQuery.getKey = (variables: OrganizationsListQueryVar
 useInfiniteOrganizationsListQuery.getRootKey = () => ['OrganizationsList.infinite'] as const;
 useOrganizationsListQuery.fetcher = (client: GraphQLClient, variables: OrganizationsListQueryVariables, headers?: RequestInit['headers']) => fetcher<OrganizationsListQuery, OrganizationsListQueryVariables>(client, OrganizationsListDocument, variables, headers);
 
+export const OrganizationsAdminListDocument = `
+    query OrganizationsAdminList($count: Int, $cursor: ID, $orderBy: OrganizationOrdering!, $orderMode: OrderingMode!, $searchTerm: String) {
+  organizations(
+    first: $count
+    after: $cursor
+    orderBy: $orderBy
+    orderMode: $orderMode
+    searchTerm: $searchTerm
+  ) {
+    totalCount
+    edges {
+      node {
+        ...OrganizationItem
+        administrator_emails
+        members_count
+      }
+    }
+  }
+}
+    ${OrganizationItemFragmentDoc}`;
+
+export const useOrganizationsAdminListQuery = <
+      TData = OrganizationsAdminListQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: OrganizationsAdminListQueryVariables,
+      options?: Omit<UseQueryOptions<OrganizationsAdminListQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<OrganizationsAdminListQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<OrganizationsAdminListQuery, TError, TData>(
+      {
+    queryKey: ['OrganizationsAdminList', variables],
+    queryFn: fetcher<OrganizationsAdminListQuery, OrganizationsAdminListQueryVariables>(client, OrganizationsAdminListDocument, variables, headers),
+    ...options
+  }
+    )};
+
+useOrganizationsAdminListQuery.getKey = (variables: OrganizationsAdminListQueryVariables) => ['OrganizationsAdminList', variables];
+useOrganizationsAdminListQuery.getRootKey = () => ['OrganizationsAdminList'] as const;
+export const useInfiniteOrganizationsAdminListQuery = <
+      TData = InfiniteData<OrganizationsAdminListQuery>,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: OrganizationsAdminListQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<OrganizationsAdminListQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<OrganizationsAdminListQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useInfiniteQuery<OrganizationsAdminListQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? ['OrganizationsAdminList.infinite', variables],
+      queryFn: (metaData) => fetcher<OrganizationsAdminListQuery, OrganizationsAdminListQueryVariables>(client, OrganizationsAdminListDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteOrganizationsAdminListQuery.getKey = (variables: OrganizationsAdminListQueryVariables) => ['OrganizationsAdminList.infinite', variables];
+useInfiniteOrganizationsAdminListQuery.getRootKey = () => ['OrganizationsAdminList.infinite'] as const;
+useOrganizationsAdminListQuery.fetcher = (client: GraphQLClient, variables: OrganizationsAdminListQueryVariables, headers?: RequestInit['headers']) => fetcher<OrganizationsAdminListQuery, OrganizationsAdminListQueryVariables>(client, OrganizationsAdminListDocument, variables, headers);
+
 export const UserOrganizationsDocument = `
     query UserOrganizations {
   userOrganizations {
@@ -8543,6 +9134,73 @@ export const useInfiniteUserOrganizationsQuery = <
 useInfiniteUserOrganizationsQuery.getKey = (variables?: UserOrganizationsQueryVariables) => variables === undefined ? ['UserOrganizations.infinite'] : ['UserOrganizations.infinite', variables];
 useInfiniteUserOrganizationsQuery.getRootKey = () => ['UserOrganizations.infinite'] as const;
 useUserOrganizationsQuery.fetcher = (client: GraphQLClient, variables?: UserOrganizationsQueryVariables, headers?: RequestInit['headers']) => fetcher<UserOrganizationsQuery, UserOrganizationsQueryVariables>(client, UserOrganizationsDocument, variables, headers);
+
+export const OrganizationMembersDocument = `
+    query OrganizationMembers($organizationId: OrganizationId!, $first: Int!, $after: ID, $searchTerm: String) {
+  organizationMembers(
+    organizationId: $organizationId
+    first: $first
+    after: $after
+    searchTerm: $searchTerm
+  ) {
+    totalCount
+    edges {
+      node {
+        id
+        email
+        first_name
+        last_name
+        capabilities
+      }
+    }
+  }
+}
+    `;
+
+export const useOrganizationMembersQuery = <
+      TData = OrganizationMembersQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: OrganizationMembersQueryVariables,
+      options?: Omit<UseQueryOptions<OrganizationMembersQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<OrganizationMembersQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<OrganizationMembersQuery, TError, TData>(
+      {
+    queryKey: ['OrganizationMembers', variables],
+    queryFn: fetcher<OrganizationMembersQuery, OrganizationMembersQueryVariables>(client, OrganizationMembersDocument, variables, headers),
+    ...options
+  }
+    )};
+
+useOrganizationMembersQuery.getKey = (variables: OrganizationMembersQueryVariables) => ['OrganizationMembers', variables];
+useOrganizationMembersQuery.getRootKey = () => ['OrganizationMembers'] as const;
+export const useInfiniteOrganizationMembersQuery = <
+      TData = InfiniteData<OrganizationMembersQuery>,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: OrganizationMembersQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<OrganizationMembersQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<OrganizationMembersQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useInfiniteQuery<OrganizationMembersQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? ['OrganizationMembers.infinite', variables],
+      queryFn: (metaData) => fetcher<OrganizationMembersQuery, OrganizationMembersQueryVariables>(client, OrganizationMembersDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteOrganizationMembersQuery.getKey = (variables: OrganizationMembersQueryVariables) => ['OrganizationMembers.infinite', variables];
+useInfiniteOrganizationMembersQuery.getRootKey = () => ['OrganizationMembers.infinite'] as const;
+useOrganizationMembersQuery.fetcher = (client: GraphQLClient, variables: OrganizationMembersQueryVariables, headers?: RequestInit['headers']) => fetcher<OrganizationMembersQuery, OrganizationMembersQueryVariables>(client, OrganizationMembersDocument, variables, headers);
 
 export const RegisteredSaasPlatformDataDocument = `
     query RegisteredSaasPlatformData($input: RegisteredSaasPlatformDataInput!) {
@@ -9459,18 +10117,20 @@ useInfiniteSsoGroupRolePortalsQuery.getRootKey = () => ['SSOGroupRolePortals.inf
 useSsoGroupRolePortalsQuery.fetcher = (client: GraphQLClient, variables?: SsoGroupRolePortalsQueryVariables, headers?: RequestInit['headers']) => fetcher<SsoGroupRolePortalsQuery, SsoGroupRolePortalsQueryVariables>(client, SsoGroupRolePortalsDocument, variables, headers);
 
 export const SaasManagerPlatformsListDocument = `
-    query SaasManagerPlatformsList($page: Int!, $pageSize: Int!, $orderBy: SaasPlatformOrdering!, $orderMode: OrderingMode!, $searchTerm: String, $product: SaasProduct) {
+    query SaasManagerPlatformsList($first: Int!, $after: ID, $orderBy: SaasPlatformOrdering!, $orderMode: OrderingMode!, $searchTerm: String, $product: SaasProduct) {
   saasManagerPlatforms(
-    page: $page
-    pageSize: $pageSize
+    first: $first
+    after: $after
     orderBy: $orderBy
     orderMode: $orderMode
     searchTerm: $searchTerm
     product: $product
   ) {
     totalCount
-    platforms {
-      ...SaasPlatformRow
+    edges {
+      node {
+        ...SaasPlatformRow
+      }
     }
   }
 }
@@ -9623,6 +10283,35 @@ useUpdateBundleUserGroupsMutation.getKey = () => ['UpdateBundleUserGroups'];
 useUpdateBundleUserGroupsMutation.getRootKey = () => ['UpdateBundleUserGroups'] as const;
 useUpdateBundleUserGroupsMutation.fetcher = (client: GraphQLClient, variables: UpdateBundleUserGroupsMutationVariables, headers?: RequestInit['headers']) => fetcher<UpdateBundleUserGroupsMutation, UpdateBundleUserGroupsMutationVariables>(client, UpdateBundleUserGroupsDocument, variables, headers);
 
+export const UpdateServiceGroupsDocument = `
+    mutation UpdateServiceGroups($input: UpdateServiceGroupsInput!) {
+  updateServiceGroups(input: $input) {
+    id
+  }
+}
+    `;
+
+export const useUpdateServiceGroupsMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<UpdateServiceGroupsMutation, TError, UpdateServiceGroupsMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<UpdateServiceGroupsMutation, TError, UpdateServiceGroupsMutationVariables, TContext>(
+      {
+    mutationKey: ['UpdateServiceGroups'],
+    mutationFn: (variables?: UpdateServiceGroupsMutationVariables) => fetcher<UpdateServiceGroupsMutation, UpdateServiceGroupsMutationVariables>(client, UpdateServiceGroupsDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+useUpdateServiceGroupsMutation.getKey = () => ['UpdateServiceGroups'];
+useUpdateServiceGroupsMutation.getRootKey = () => ['UpdateServiceGroups'] as const;
+useUpdateServiceGroupsMutation.fetcher = (client: GraphQLClient, variables: UpdateServiceGroupsMutationVariables, headers?: RequestInit['headers']) => fetcher<UpdateServiceGroupsMutation, UpdateServiceGroupsMutationVariables>(client, UpdateServiceGroupsDocument, variables, headers);
+
 export const BundleUserServiceGroupsDocument = `
     query BundleUserServiceGroups($serviceInstanceId: ServiceInstanceId!) {
   bundleUserServiceGroups(serviceInstanceId: $serviceInstanceId) {
@@ -9733,6 +10422,64 @@ export const useInfiniteBundleProductsQuery = <
 useInfiniteBundleProductsQuery.getKey = (variables: BundleProductsQueryVariables) => ['BundleProducts.infinite', variables];
 useInfiniteBundleProductsQuery.getRootKey = () => ['BundleProducts.infinite'] as const;
 useBundleProductsQuery.fetcher = (client: GraphQLClient, variables: BundleProductsQueryVariables, headers?: RequestInit['headers']) => fetcher<BundleProductsQuery, BundleProductsQueryVariables>(client, BundleProductsDocument, variables, headers);
+
+export const ServiceGroupsDocument = `
+    query ServiceGroups($serviceInstanceId: ServiceInstanceId!) {
+  serviceGroups(serviceInstanceId: $serviceInstanceId) {
+    id
+    name
+    users {
+      id
+      email
+    }
+  }
+}
+    `;
+
+export const useServiceGroupsQuery = <
+      TData = ServiceGroupsQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: ServiceGroupsQueryVariables,
+      options?: Omit<UseQueryOptions<ServiceGroupsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<ServiceGroupsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<ServiceGroupsQuery, TError, TData>(
+      {
+    queryKey: ['ServiceGroups', variables],
+    queryFn: fetcher<ServiceGroupsQuery, ServiceGroupsQueryVariables>(client, ServiceGroupsDocument, variables, headers),
+    ...options
+  }
+    )};
+
+useServiceGroupsQuery.getKey = (variables: ServiceGroupsQueryVariables) => ['ServiceGroups', variables];
+useServiceGroupsQuery.getRootKey = () => ['ServiceGroups'] as const;
+export const useInfiniteServiceGroupsQuery = <
+      TData = InfiniteData<ServiceGroupsQuery>,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: ServiceGroupsQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<ServiceGroupsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<ServiceGroupsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useInfiniteQuery<ServiceGroupsQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? ['ServiceGroups.infinite', variables],
+      queryFn: (metaData) => fetcher<ServiceGroupsQuery, ServiceGroupsQueryVariables>(client, ServiceGroupsDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteServiceGroupsQuery.getKey = (variables: ServiceGroupsQueryVariables) => ['ServiceGroups.infinite', variables];
+useInfiniteServiceGroupsQuery.getRootKey = () => ['ServiceGroups.infinite'] as const;
+useServiceGroupsQuery.fetcher = (client: GraphQLClient, variables: ServiceGroupsQueryVariables, headers?: RequestInit['headers']) => fetcher<ServiceGroupsQuery, ServiceGroupsQueryVariables>(client, ServiceGroupsDocument, variables, headers);
 
 export const ServiceInstancesListDocument = `
     query ServiceInstancesList($count: Int!, $orderBy: ServiceInstanceOrdering!, $orderMode: OrderingMode!, $filters: [ServiceInstanceFilter!], $searchTerm: String) {
@@ -10013,6 +10760,176 @@ useInfiniteServiceInstanceSeoMetadataByIdQuery.getKey = (variables: ServiceInsta
 useInfiniteServiceInstanceSeoMetadataByIdQuery.getRootKey = () => ['ServiceInstanceSeoMetadataById.infinite'] as const;
 useServiceInstanceSeoMetadataByIdQuery.fetcher = (client: GraphQLClient, variables: ServiceInstanceSeoMetadataByIdQueryVariables, headers?: RequestInit['headers']) => fetcher<ServiceInstanceSeoMetadataByIdQuery, ServiceInstanceSeoMetadataByIdQueryVariables>(client, ServiceInstanceSeoMetadataByIdDocument, variables, headers);
 
+export const ServiceInstanceByIdDocument = `
+    query ServiceInstanceById($service_instance_id: ServiceInstanceId!) {
+  serviceInstanceById(service_instance_id: $service_instance_id) {
+    ...ServiceInstanceItem
+  }
+}
+    ${ServiceInstanceItemFragmentDoc}`;
+
+export const useServiceInstanceByIdQuery = <
+      TData = ServiceInstanceByIdQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: ServiceInstanceByIdQueryVariables,
+      options?: Omit<UseQueryOptions<ServiceInstanceByIdQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<ServiceInstanceByIdQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<ServiceInstanceByIdQuery, TError, TData>(
+      {
+    queryKey: ['ServiceInstanceById', variables],
+    queryFn: fetcher<ServiceInstanceByIdQuery, ServiceInstanceByIdQueryVariables>(client, ServiceInstanceByIdDocument, variables, headers),
+    ...options
+  }
+    )};
+
+useServiceInstanceByIdQuery.getKey = (variables: ServiceInstanceByIdQueryVariables) => ['ServiceInstanceById', variables];
+useServiceInstanceByIdQuery.getRootKey = () => ['ServiceInstanceById'] as const;
+export const useInfiniteServiceInstanceByIdQuery = <
+      TData = InfiniteData<ServiceInstanceByIdQuery>,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: ServiceInstanceByIdQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<ServiceInstanceByIdQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<ServiceInstanceByIdQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useInfiniteQuery<ServiceInstanceByIdQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? ['ServiceInstanceById.infinite', variables],
+      queryFn: (metaData) => fetcher<ServiceInstanceByIdQuery, ServiceInstanceByIdQueryVariables>(client, ServiceInstanceByIdDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteServiceInstanceByIdQuery.getKey = (variables: ServiceInstanceByIdQueryVariables) => ['ServiceInstanceById.infinite', variables];
+useInfiniteServiceInstanceByIdQuery.getRootKey = () => ['ServiceInstanceById.infinite'] as const;
+useServiceInstanceByIdQuery.fetcher = (client: GraphQLClient, variables: ServiceInstanceByIdQueryVariables, headers?: RequestInit['headers']) => fetcher<ServiceInstanceByIdQuery, ServiceInstanceByIdQueryVariables>(client, ServiceInstanceByIdDocument, variables, headers);
+
+export const ServiceInstanceWithCapabilitiesByIdDocument = `
+    query ServiceInstanceWithCapabilitiesById($service_instance_id: ServiceInstanceId!) {
+  serviceInstanceById(service_instance_id: $service_instance_id) {
+    ...ServiceInstanceWithCapabilitiesItem
+  }
+}
+    ${ServiceInstanceWithCapabilitiesItemFragmentDoc}`;
+
+export const useServiceInstanceWithCapabilitiesByIdQuery = <
+      TData = ServiceInstanceWithCapabilitiesByIdQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: ServiceInstanceWithCapabilitiesByIdQueryVariables,
+      options?: Omit<UseQueryOptions<ServiceInstanceWithCapabilitiesByIdQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<ServiceInstanceWithCapabilitiesByIdQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<ServiceInstanceWithCapabilitiesByIdQuery, TError, TData>(
+      {
+    queryKey: ['ServiceInstanceWithCapabilitiesById', variables],
+    queryFn: fetcher<ServiceInstanceWithCapabilitiesByIdQuery, ServiceInstanceWithCapabilitiesByIdQueryVariables>(client, ServiceInstanceWithCapabilitiesByIdDocument, variables, headers),
+    ...options
+  }
+    )};
+
+useServiceInstanceWithCapabilitiesByIdQuery.getKey = (variables: ServiceInstanceWithCapabilitiesByIdQueryVariables) => ['ServiceInstanceWithCapabilitiesById', variables];
+useServiceInstanceWithCapabilitiesByIdQuery.getRootKey = () => ['ServiceInstanceWithCapabilitiesById'] as const;
+export const useInfiniteServiceInstanceWithCapabilitiesByIdQuery = <
+      TData = InfiniteData<ServiceInstanceWithCapabilitiesByIdQuery>,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: ServiceInstanceWithCapabilitiesByIdQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<ServiceInstanceWithCapabilitiesByIdQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<ServiceInstanceWithCapabilitiesByIdQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useInfiniteQuery<ServiceInstanceWithCapabilitiesByIdQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? ['ServiceInstanceWithCapabilitiesById.infinite', variables],
+      queryFn: (metaData) => fetcher<ServiceInstanceWithCapabilitiesByIdQuery, ServiceInstanceWithCapabilitiesByIdQueryVariables>(client, ServiceInstanceWithCapabilitiesByIdDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteServiceInstanceWithCapabilitiesByIdQuery.getKey = (variables: ServiceInstanceWithCapabilitiesByIdQueryVariables) => ['ServiceInstanceWithCapabilitiesById.infinite', variables];
+useInfiniteServiceInstanceWithCapabilitiesByIdQuery.getRootKey = () => ['ServiceInstanceWithCapabilitiesById.infinite'] as const;
+useServiceInstanceWithCapabilitiesByIdQuery.fetcher = (client: GraphQLClient, variables: ServiceInstanceWithCapabilitiesByIdQueryVariables, headers?: RequestInit['headers']) => fetcher<ServiceInstanceWithCapabilitiesByIdQuery, ServiceInstanceWithCapabilitiesByIdQueryVariables>(client, ServiceInstanceWithCapabilitiesByIdDocument, variables, headers);
+
+export const AdminServiceInstancesListDocument = `
+    query AdminServiceInstancesList($count: Int!, $orderBy: ServiceInstanceOrdering!, $orderMode: OrderingMode!, $filters: [ServiceInstanceFilter!], $searchTerm: String, $includeInaccessible: Boolean) {
+  serviceInstances(
+    first: $count
+    orderBy: $orderBy
+    orderMode: $orderMode
+    filters: $filters
+    searchTerm: $searchTerm
+    includeInaccessible: $includeInaccessible
+  ) {
+    edges {
+      node {
+        ...AdminServiceInstanceItem
+      }
+    }
+  }
+}
+    ${AdminServiceInstanceItemFragmentDoc}`;
+
+export const useAdminServiceInstancesListQuery = <
+      TData = AdminServiceInstancesListQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: AdminServiceInstancesListQueryVariables,
+      options?: Omit<UseQueryOptions<AdminServiceInstancesListQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<AdminServiceInstancesListQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<AdminServiceInstancesListQuery, TError, TData>(
+      {
+    queryKey: ['AdminServiceInstancesList', variables],
+    queryFn: fetcher<AdminServiceInstancesListQuery, AdminServiceInstancesListQueryVariables>(client, AdminServiceInstancesListDocument, variables, headers),
+    ...options
+  }
+    )};
+
+useAdminServiceInstancesListQuery.getKey = (variables: AdminServiceInstancesListQueryVariables) => ['AdminServiceInstancesList', variables];
+useAdminServiceInstancesListQuery.getRootKey = () => ['AdminServiceInstancesList'] as const;
+export const useInfiniteAdminServiceInstancesListQuery = <
+      TData = InfiniteData<AdminServiceInstancesListQuery>,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: AdminServiceInstancesListQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<AdminServiceInstancesListQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<AdminServiceInstancesListQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useInfiniteQuery<AdminServiceInstancesListQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? ['AdminServiceInstancesList.infinite', variables],
+      queryFn: (metaData) => fetcher<AdminServiceInstancesListQuery, AdminServiceInstancesListQueryVariables>(client, AdminServiceInstancesListDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteAdminServiceInstancesListQuery.getKey = (variables: AdminServiceInstancesListQueryVariables) => ['AdminServiceInstancesList.infinite', variables];
+useInfiniteAdminServiceInstancesListQuery.getRootKey = () => ['AdminServiceInstancesList.infinite'] as const;
+useAdminServiceInstancesListQuery.fetcher = (client: GraphQLClient, variables: AdminServiceInstancesListQueryVariables, headers?: RequestInit['headers']) => fetcher<AdminServiceInstancesListQuery, AdminServiceInstancesListQueryVariables>(client, AdminServiceInstancesListDocument, variables, headers);
+
 export const EditSeoServiceInstanceMetadataDocument = `
     mutation EditSeoServiceInstanceMetadata($service_instance_id: ServiceInstanceId!, $language: Locale!, $input: EditSeoServiceInstanceInput!) {
   editSeoServiceInstance(
@@ -10078,6 +10995,40 @@ export const useUpdatePlatformServiceMetadataMutation = <
 useUpdatePlatformServiceMetadataMutation.getKey = () => ['UpdatePlatformServiceMetadata'];
 useUpdatePlatformServiceMetadataMutation.getRootKey = () => ['UpdatePlatformServiceMetadata'] as const;
 useUpdatePlatformServiceMetadataMutation.fetcher = (client: GraphQLClient, variables: UpdatePlatformServiceMetadataMutationVariables, headers?: RequestInit['headers']) => fetcher<UpdatePlatformServiceMetadataMutation, UpdatePlatformServiceMetadataMutationVariables>(client, UpdatePlatformServiceMetadataDocument, variables, headers);
+
+export const AddServicePictureDocument = `
+    mutation AddServicePicture($serviceInstanceId: ServiceInstanceId!, $document: Upload, $isLogo: Boolean!) {
+  addServicePicture(
+    serviceInstanceId: $serviceInstanceId
+    document: $document
+    isLogo: $isLogo
+  ) {
+    id
+    name
+  }
+}
+    `;
+
+export const useAddServicePictureMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<AddServicePictureMutation, TError, AddServicePictureMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<AddServicePictureMutation, TError, AddServicePictureMutationVariables, TContext>(
+      {
+    mutationKey: ['AddServicePicture'],
+    mutationFn: (variables?: AddServicePictureMutationVariables) => fetcher<AddServicePictureMutation, AddServicePictureMutationVariables>(client, AddServicePictureDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+useAddServicePictureMutation.getKey = () => ['AddServicePicture'];
+useAddServicePictureMutation.getRootKey = () => ['AddServicePicture'] as const;
+useAddServicePictureMutation.fetcher = (client: GraphQLClient, variables: AddServicePictureMutationVariables, headers?: RequestInit['headers']) => fetcher<AddServicePictureMutation, AddServicePictureMutationVariables>(client, AddServicePictureDocument, variables, headers);
 
 export const ServiceUserCapabilitiesDocument = `
     query ServiceUserCapabilities($service_instance_id: ServiceInstanceId!) {
@@ -11006,6 +11957,189 @@ export const useInfiniteUseCasesListQuery = <
 useInfiniteUseCasesListQuery.getKey = (variables: UseCasesListQueryVariables) => ['UseCasesList.infinite', variables];
 useInfiniteUseCasesListQuery.getRootKey = () => ['UseCasesList.infinite'] as const;
 useUseCasesListQuery.fetcher = (client: GraphQLClient, variables: UseCasesListQueryVariables, headers?: RequestInit['headers']) => fetcher<UseCasesListQuery, UseCasesListQueryVariables>(client, UseCasesListDocument, variables, headers);
+
+export const AddUserServiceDocument = `
+    mutation AddUserService($input: UserServiceAddInput!, $service_instance_id: ServiceInstanceId!) {
+  addUserService(input: $input, service_instance_id: $service_instance_id) {
+    id
+  }
+}
+    `;
+
+export const useAddUserServiceMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<AddUserServiceMutation, TError, AddUserServiceMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<AddUserServiceMutation, TError, AddUserServiceMutationVariables, TContext>(
+      {
+    mutationKey: ['AddUserService'],
+    mutationFn: (variables?: AddUserServiceMutationVariables) => fetcher<AddUserServiceMutation, AddUserServiceMutationVariables>(client, AddUserServiceDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+useAddUserServiceMutation.getKey = () => ['AddUserService'];
+useAddUserServiceMutation.getRootKey = () => ['AddUserService'] as const;
+useAddUserServiceMutation.fetcher = (client: GraphQLClient, variables: AddUserServiceMutationVariables, headers?: RequestInit['headers']) => fetcher<AddUserServiceMutation, AddUserServiceMutationVariables>(client, AddUserServiceDocument, variables, headers);
+
+export const EditUserServiceDocument = `
+    mutation EditUserService($input: UserServiceEditInput!, $service_instance_id: ServiceInstanceId!) {
+  editUserService(input: $input, service_instance_id: $service_instance_id) {
+    id
+  }
+}
+    `;
+
+export const useEditUserServiceMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<EditUserServiceMutation, TError, EditUserServiceMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<EditUserServiceMutation, TError, EditUserServiceMutationVariables, TContext>(
+      {
+    mutationKey: ['EditUserService'],
+    mutationFn: (variables?: EditUserServiceMutationVariables) => fetcher<EditUserServiceMutation, EditUserServiceMutationVariables>(client, EditUserServiceDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+useEditUserServiceMutation.getKey = () => ['EditUserService'];
+useEditUserServiceMutation.getRootKey = () => ['EditUserService'] as const;
+useEditUserServiceMutation.fetcher = (client: GraphQLClient, variables: EditUserServiceMutationVariables, headers?: RequestInit['headers']) => fetcher<EditUserServiceMutation, EditUserServiceMutationVariables>(client, EditUserServiceDocument, variables, headers);
+
+export const DeleteUserServicesDocument = `
+    mutation DeleteUserServices($input: UserServicesDeleteInput!, $service_instance_id: ServiceInstanceId!) {
+  deleteUserServices(input: $input, service_instance_id: $service_instance_id) {
+    id
+  }
+}
+    `;
+
+export const useDeleteUserServicesMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<DeleteUserServicesMutation, TError, DeleteUserServicesMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<DeleteUserServicesMutation, TError, DeleteUserServicesMutationVariables, TContext>(
+      {
+    mutationKey: ['DeleteUserServices'],
+    mutationFn: (variables?: DeleteUserServicesMutationVariables) => fetcher<DeleteUserServicesMutation, DeleteUserServicesMutationVariables>(client, DeleteUserServicesDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+useDeleteUserServicesMutation.getKey = () => ['DeleteUserServices'];
+useDeleteUserServicesMutation.getRootKey = () => ['DeleteUserServices'] as const;
+useDeleteUserServicesMutation.fetcher = (client: GraphQLClient, variables: DeleteUserServicesMutationVariables, headers?: RequestInit['headers']) => fetcher<DeleteUserServicesMutation, DeleteUserServicesMutationVariables>(client, DeleteUserServicesDocument, variables, headers);
+
+export const AddCapabilitiesToUserServicesDocument = `
+    mutation AddCapabilitiesToUserServices($input: UserServicesAddCapabilitiesInput!, $service_instance_id: ServiceInstanceId!) {
+  addCapabilitiesToUserServices(
+    input: $input
+    service_instance_id: $service_instance_id
+  ) {
+    id
+  }
+}
+    `;
+
+export const useAddCapabilitiesToUserServicesMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<AddCapabilitiesToUserServicesMutation, TError, AddCapabilitiesToUserServicesMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<AddCapabilitiesToUserServicesMutation, TError, AddCapabilitiesToUserServicesMutationVariables, TContext>(
+      {
+    mutationKey: ['AddCapabilitiesToUserServices'],
+    mutationFn: (variables?: AddCapabilitiesToUserServicesMutationVariables) => fetcher<AddCapabilitiesToUserServicesMutation, AddCapabilitiesToUserServicesMutationVariables>(client, AddCapabilitiesToUserServicesDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+useAddCapabilitiesToUserServicesMutation.getKey = () => ['AddCapabilitiesToUserServices'];
+useAddCapabilitiesToUserServicesMutation.getRootKey = () => ['AddCapabilitiesToUserServices'] as const;
+useAddCapabilitiesToUserServicesMutation.fetcher = (client: GraphQLClient, variables: AddCapabilitiesToUserServicesMutationVariables, headers?: RequestInit['headers']) => fetcher<AddCapabilitiesToUserServicesMutation, AddCapabilitiesToUserServicesMutationVariables>(client, AddCapabilitiesToUserServicesDocument, variables, headers);
+
+export const UserServicesFromSubscriptionDocument = `
+    query UserServicesFromSubscription($count: Int!, $cursor: ID, $orderBy: UserServiceOrdering!, $orderMode: OrderingMode!, $subscriptionId: SubscriptionId!) {
+  userServiceFromSubscription(
+    first: $count
+    after: $cursor
+    orderBy: $orderBy
+    orderMode: $orderMode
+    subscription_id: $subscriptionId
+  ) {
+    totalCount
+    edges {
+      node {
+        ...UserServiceItem
+      }
+    }
+  }
+}
+    ${UserServiceItemFragmentDoc}`;
+
+export const useUserServicesFromSubscriptionQuery = <
+      TData = UserServicesFromSubscriptionQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: UserServicesFromSubscriptionQueryVariables,
+      options?: Omit<UseQueryOptions<UserServicesFromSubscriptionQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<UserServicesFromSubscriptionQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<UserServicesFromSubscriptionQuery, TError, TData>(
+      {
+    queryKey: ['UserServicesFromSubscription', variables],
+    queryFn: fetcher<UserServicesFromSubscriptionQuery, UserServicesFromSubscriptionQueryVariables>(client, UserServicesFromSubscriptionDocument, variables, headers),
+    ...options
+  }
+    )};
+
+useUserServicesFromSubscriptionQuery.getKey = (variables: UserServicesFromSubscriptionQueryVariables) => ['UserServicesFromSubscription', variables];
+useUserServicesFromSubscriptionQuery.getRootKey = () => ['UserServicesFromSubscription'] as const;
+export const useInfiniteUserServicesFromSubscriptionQuery = <
+      TData = InfiniteData<UserServicesFromSubscriptionQuery>,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: UserServicesFromSubscriptionQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<UserServicesFromSubscriptionQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<UserServicesFromSubscriptionQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useInfiniteQuery<UserServicesFromSubscriptionQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? ['UserServicesFromSubscription.infinite', variables],
+      queryFn: (metaData) => fetcher<UserServicesFromSubscriptionQuery, UserServicesFromSubscriptionQueryVariables>(client, UserServicesFromSubscriptionDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteUserServicesFromSubscriptionQuery.getKey = (variables: UserServicesFromSubscriptionQueryVariables) => ['UserServicesFromSubscription.infinite', variables];
+useInfiniteUserServicesFromSubscriptionQuery.getRootKey = () => ['UserServicesFromSubscription.infinite'] as const;
+useUserServicesFromSubscriptionQuery.fetcher = (client: GraphQLClient, variables: UserServicesFromSubscriptionQueryVariables, headers?: RequestInit['headers']) => fetcher<UserServicesFromSubscriptionQuery, UserServicesFromSubscriptionQueryVariables>(client, UserServicesFromSubscriptionDocument, variables, headers);
 
 export const UserDeleteDocument = `
     mutation UserDelete($id: ID!) {

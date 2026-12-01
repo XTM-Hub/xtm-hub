@@ -3,11 +3,13 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   NewsFeedItemMetadataKey,
   NewsFeedItemType,
+  PlatformIdentifier,
 } from '../../__generated__/resolvers-types';
 import {
   buildNewsFeedDestination,
   NewsFeedDestinationRegistry,
   NewsFeedRedirectHelper,
+  shouldAddUtmToUrlPath,
 } from './news-feed-redirect.helper';
 
 vi.mock('config', async (importOriginal) => {
@@ -25,6 +27,11 @@ const realConfigGet = vi.mocked(config.get).getMockImplementation();
 const BLOG_POST_SLUG = 'threat-report-2026';
 const BLOG_HOST = new URL(config.get<string>('blog_api.base_url')).hostname;
 const BLOG_POST_URL = `${config.get<string>('blog_api.base_url')}/blog/${BLOG_POST_SLUG}`;
+const GITHUB_HOST = 'github.com';
+const OPENCTI_RELEASES_URL =
+  'https://github.com/OpenCTI-Platform/opencti/releases/tag';
+const OPENAEV_RELEASES_URL =
+  'https://github.com/OpenAEV-Platform/openaev/releases/tag';
 
 const UNSAFE_SEGMENTS: [string, string][] = [
   ['a slash', 'a/b'],
@@ -173,10 +180,14 @@ describe('news-feed-redirect.helper', () => {
 
   describe('buildNewsFeedDestination', () => {
     it('should build the blog post destination from the blog_post_slug metadata', () => {
-      const destination = buildNewsFeedDestination(NewsFeedItemType.BlogPost, {
-        [NewsFeedItemMetadataKey.BlogPostSlug]: BLOG_POST_SLUG,
-        [NewsFeedItemMetadataKey.UrlPath]: 'redirect/news-feed/ignored',
-      });
+      const destination = buildNewsFeedDestination(
+        NewsFeedItemType.BlogPost,
+        {
+          [NewsFeedItemMetadataKey.BlogPostSlug]: BLOG_POST_SLUG,
+          [NewsFeedItemMetadataKey.UrlPath]: 'redirect/news-feed/ignored',
+        },
+        PlatformIdentifier.Opencti
+      );
 
       expect(destination).toEqual({
         url: BLOG_POST_URL,
@@ -190,9 +201,11 @@ describe('news-feed-redirect.helper', () => {
         key === 'blog_api.base_url' ? 'https://blog.test' : realConfigGet?.(key)
       );
 
-      const destination = buildNewsFeedDestination(NewsFeedItemType.BlogPost, {
-        [NewsFeedItemMetadataKey.BlogPostSlug]: BLOG_POST_SLUG,
-      });
+      const destination = buildNewsFeedDestination(
+        NewsFeedItemType.BlogPost,
+        { [NewsFeedItemMetadataKey.BlogPostSlug]: BLOG_POST_SLUG },
+        PlatformIdentifier.Opencti
+      );
 
       expect(destination?.url).toBe(`https://blog.test/blog/${BLOG_POST_SLUG}`);
       expect(destination?.host).toBe('blog.test');
@@ -206,8 +219,91 @@ describe('news-feed-redirect.helper', () => {
       ['no blog_post_slug', {}],
     ])('should refuse a blog post with %s', (_description, metadata) => {
       expect(
-        buildNewsFeedDestination(NewsFeedItemType.BlogPost, metadata)
+        buildNewsFeedDestination(
+          NewsFeedItemType.BlogPost,
+          metadata,
+          PlatformIdentifier.Opencti
+        )
       ).toBeUndefined();
+    });
+
+    it.each([
+      [
+        'an OpenCTI non-LTS',
+        PlatformIdentifier.Opencti,
+        '7.261201.0',
+        OPENCTI_RELEASES_URL,
+      ],
+      [
+        'an OpenCTI LTS',
+        PlatformIdentifier.Opencti,
+        '7.260309.0-lts.8',
+        OPENCTI_RELEASES_URL,
+      ],
+      [
+        'an OpenAEV',
+        PlatformIdentifier.Openaev,
+        '3.261104.0',
+        OPENAEV_RELEASES_URL,
+      ],
+    ])(
+      'should build the release tag destination of the repository of the platform when the release is %s version',
+      (_description, platformIdentifier, productVersion, releasesUrl) => {
+        // When
+        const destination = buildNewsFeedDestination(
+          NewsFeedItemType.GithubRelease,
+          {
+            [NewsFeedItemMetadataKey.ProductVersion]: productVersion,
+            [NewsFeedItemMetadataKey.UrlPath]: 'redirect/news-feed/ignored',
+          },
+          platformIdentifier
+        );
+
+        // Then
+        expect(destination).toEqual({
+          url: `${releasesUrl}/${productVersion}`,
+          host: GITHUB_HOST,
+          forwardUtmParams: false,
+        });
+      }
+    );
+
+    it('should refuse a GitHub release of a platform identifier without GitHub repository', () => {
+      // When
+      const destination = buildNewsFeedDestination(
+        NewsFeedItemType.GithubRelease,
+        { [NewsFeedItemMetadataKey.ProductVersion]: '1.0.0' },
+        PlatformIdentifier.Xtmone
+      );
+
+      // Then
+      expect(destination).toBeUndefined();
+    });
+
+    it.each([
+      [
+        'an unsafe product_version',
+        { [NewsFeedItemMetadataKey.ProductVersion]: '../../evil' },
+      ],
+      [
+        'a product_version with a query',
+        { [NewsFeedItemMetadataKey.ProductVersion]: '7.261201.0?a=1' },
+      ],
+      ['no product_version', {}],
+      [
+        'only a blog_post_slug',
+        { [NewsFeedItemMetadataKey.BlogPostSlug]: BLOG_POST_SLUG },
+      ],
+    ])('should refuse a GitHub release with %s', (_description, metadata) => {
+      // When
+      const destination = buildNewsFeedDestination(
+        NewsFeedItemType.GithubRelease,
+        metadata,
+        PlatformIdentifier.Opencti
+      );
+
+      // Then
+      expect(destination).toBeUndefined();
     });
 
     it.each([
@@ -220,18 +316,39 @@ describe('news-feed-redirect.helper', () => {
       'UNKNOWN_TYPE',
     ])('should have no destination for the type "%s"', (type) => {
       expect(
-        buildNewsFeedDestination(type as NewsFeedItemType, {
-          [NewsFeedItemMetadataKey.BlogPostSlug]: BLOG_POST_SLUG,
-        })
+        buildNewsFeedDestination(
+          type as NewsFeedItemType,
+          { [NewsFeedItemMetadataKey.BlogPostSlug]: BLOG_POST_SLUG },
+          PlatformIdentifier.Opencti
+        )
       ).toBeUndefined();
     });
   });
 
   describe('newsFeedDestinationRegistry', () => {
-    it('should only register the blog post type', () => {
+    it('should only register the blog post and GitHub release types', () => {
       expect(Object.keys(NewsFeedDestinationRegistry)).toEqual([
         NewsFeedItemType.BlogPost,
+        NewsFeedItemType.GithubRelease,
       ]);
     });
+  });
+
+  describe('shouldAddUtmToUrlPath', () => {
+    it.each([
+      [NewsFeedItemType.BlogPost, true],
+      [NewsFeedItemType.ResourceCustomDashboard, true],
+      [NewsFeedItemType.ResourceScenario, true],
+      [NewsFeedItemType.GithubRelease, false],
+    ])(
+      'should add the utm parameters to the url_path of a %s item only when its redirect forwards them: %s',
+      (type, expected) => {
+        // When
+        const result = shouldAddUtmToUrlPath(type);
+
+        // Then
+        expect(result).toBe(expected);
+      }
+    );
   });
 });

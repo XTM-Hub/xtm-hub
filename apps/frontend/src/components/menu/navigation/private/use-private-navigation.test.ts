@@ -40,7 +40,7 @@ const graphqlMocks = vi.hoisted(() => ({
 }));
 
 const XTM_ONE_LIVE_DEMO_URL = 'https://demo.xtmone.io/login';
-const XTM_ONE_DOCUMENTATION_URL = 'https://docs.xtmone.io/';
+const XTM_ONE_DOCUMENTATION_URL = 'https://filigran.io/docs/xtm-one/';
 
 vi.mock('@graphql/generated', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@graphql/generated')>();
@@ -330,9 +330,10 @@ describe('usePrivateNavigation', () => {
 
   it.each`
     capabilities                                                                                           | expectedSettingsLabels
-    ${[PortalCapability.Bypass]}                                                                           | ${['Organization', 'Parameters', 'Roles', 'Security', 'VotingRound', 'NewsFeed', 'Competitors', 'CSMBoard', 'ServiceCatalog', 'Trials']}
+    ${[PortalCapability.Bypass]}                                                                           | ${['Organization', 'Parameters', 'Roles', 'Security', 'VotingRound', 'NewsFeed', 'Competitors', 'CSMBoard', 'RegisteredPlatforms', 'ServiceCatalog', 'Trials']}
     ${[PortalCapability.ReadTrials]}                                                                       | ${['Trials']}
     ${[PortalCapability.ReadSaasMetrics]}                                                                  | ${['CSMBoard']}
+    ${[PortalCapability.ReadOrganizationMembers]}                                                          | ${['Organization']}
     ${[PortalCapability.ModifyCompetitors]}                                                                | ${['Competitors']}
     ${[PortalCapability.ReadTrials, PortalCapability.ModifyCompetitors]}                                   | ${['Competitors', 'Trials']}
     ${[PortalCapability.ReadTrials, PortalCapability.ReadSaasMetrics, PortalCapability.ModifyCompetitors]} | ${['Competitors', 'CSMBoard', 'Trials']}
@@ -379,6 +380,7 @@ describe('usePrivateNavigation', () => {
       ['SettingsCommunity', 'NewsFeed'],
       ['SettingsManagement', 'Competitors'],
       ['SettingsManagement', 'CSMBoard'],
+      ['SettingsManagement', 'RegisteredPlatforms'],
       ['SettingsManagement', 'ServiceCatalog'],
       ['SettingsManagement', 'Trials'],
     ]);
