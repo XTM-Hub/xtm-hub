@@ -161,7 +161,7 @@ test.describe('Registration', () => {
       await expect(detailPage.getProductCard('XTM One')).toBeVisible();
       await expect(
         detailPage.getQuickStartLink(/XTM One Documentation/)
-      ).toHaveAttribute('href', 'https://docs.xtmone.io/');
+      ).toHaveAttribute('href', 'https://filigran.io/docs/xtm-one/');
     });
   });
 });
