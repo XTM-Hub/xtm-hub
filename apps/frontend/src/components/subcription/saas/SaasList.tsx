@@ -1,16 +1,15 @@
 'use client';
 
 import { SLA_PERCENT_FORMAT } from '@/components/service/registration/sla-availability-chart.utils';
-import { SaasAdministrators } from '@/components/subcription/saas/datatable/SaasAdministrators';
 import { SaasContractEnd } from '@/components/subcription/saas/datatable/SaasContractEnd';
 import { SaasPlatformHealth } from '@/components/subcription/saas/datatable/SaasPlatformHealth';
-import { SaasPlatformLink } from '@/components/subcription/saas/datatable/SaasPlatformLink';
-import { SaasProductChip } from '@/components/subcription/saas/datatable/SaasProductChip';
+import { SaasProductLogo } from '@/components/subcription/saas/datatable/SaasProductLogo';
 import { SaasStorageUsage } from '@/components/subcription/saas/datatable/SaasStorageUsage';
 import { useSaasListLocalstorage } from '@/components/subcription/saas/saas-list-localstorage';
 import {
   fromContractEndOptions,
   getDatabaseUsagePercent,
+  getSaasPlatformServicePath,
   getSaasProductName,
   hasSaasListFilters,
   NO_SAAS_LIST_FILTERS,
@@ -108,6 +107,21 @@ export const SaasList = () => {
 
   const columns: ColumnDef<SaasPlatformRowFragment>[] = [
     {
+      id: SaasPlatformOrdering.Product,
+      accessorFn: (platform) => platform.product,
+      sortDescFirst: false,
+      header: t('CSMBoard.Products'),
+      size: 100,
+      cell: ({ row }) =>
+        row.original.product && (
+          <SaasProductLogo
+            product={row.original.product}
+            // Only a platform registered in the Hub reports its version.
+            version={row.original.registered_platform?.version}
+          />
+        ),
+    },
+    {
       id: SaasPlatformOrdering.CustomerName,
       accessorFn: (platform) => platform.customer,
       // Without it, react-table infers the first sort direction from the first row's value
@@ -148,35 +162,7 @@ export const SaasList = () => {
         );
       },
     },
-    {
-      id: 'administrators',
-      header: t('CSMBoard.Administrators'),
-      size: 130,
-      enableSorting: false,
-      cell: ({ row }) => (
-        <SaasAdministrators
-          emails={
-            row.original.registered_platform?.organization
-              ?.administrator_emails ?? []
-          }
-        />
-      ),
-    },
-    {
-      id: SaasPlatformOrdering.Product,
-      accessorFn: (platform) => platform.product,
-      sortDescFirst: false,
-      header: t('CSMBoard.Products'),
-      size: 100,
-      cell: ({ row }) =>
-        row.original.product && (
-          <SaasProductChip
-            product={row.original.product}
-            // Only a platform registered in the Hub reports its version.
-            version={row.original.registered_platform?.version}
-          />
-        ),
-    },
+
     {
       id: SaasPlatformOrdering.Plan,
       accessorFn: (platform) => platform.metadata.plan,
@@ -219,7 +205,14 @@ export const SaasList = () => {
             </Link>
           );
         }
-        return <SaasPlatformLink registeredPlatform={registeredPlatform} />;
+        return (
+          <Link
+            {...analyticsId('admin_saas_platform_metrics_open')}
+            href={getSaasPlatformServicePath(registeredPlatform)}
+            className="truncate text-filigran-brand-primary underline">
+            {t('CSMBoard.ViewMetrics')}
+          </Link>
+        );
       },
     },
     {
@@ -296,18 +289,6 @@ export const SaasList = () => {
           </span>
         );
       },
-    },
-    {
-      id: 'version',
-      header: t('CSMBoard.Version'),
-      size: 90,
-      // The version is the one the platform reports to the Hub: the platforms cannot be ordered by it
-      enableSorting: false,
-      cell: ({ row }) => (
-        <span className="truncate">
-          {row.original.registered_platform?.version}
-        </span>
-      ),
     },
     {
       id: 'health',

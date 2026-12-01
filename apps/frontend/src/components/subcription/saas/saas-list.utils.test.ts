@@ -9,6 +9,7 @@ import {
   getSaasPlatformMetadata,
   getSaasPlatformServicePath,
   getSaasProductName,
+  getSaasProductPlatformMetadata,
   hasSaasListFilters,
   isContractEndRangeInvalid,
   NO_SAAS_LIST_FILTERS,
@@ -126,6 +127,27 @@ describe('getSaasProductName', () => {
     // Then the full name of the product is returned
     expect(productName).toBe(name);
   });
+});
+
+describe('getSaasProductPlatformMetadata', () => {
+  it.each`
+    product             | platform
+    ${SaasProduct.Oaev} | ${PlatformIdentifier.Openaev}
+    ${SaasProduct.Octi} | ${PlatformIdentifier.Opencti}
+    ${SaasProduct.One}  | ${PlatformIdentifier.Opencti}
+  `(
+    'should return the $platform platform for the logo of the $product product',
+    ({ product, platform }) => {
+      // Given a product of the SaaS Manager
+      // When the platform of its logo is resolved
+      const platformMetadata = getSaasProductPlatformMetadata(product);
+
+      // Then OpenAEV is returned for OpenAEV, OpenCTI for any other product
+      expect(platformMetadata).toBe(
+        PlatformMetadataMapping[platform as PlatformIdentifier]
+      );
+    }
+  );
 });
 
 describe('getDatabaseUsagePercent', () => {

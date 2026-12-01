@@ -352,19 +352,19 @@ describe('SaasList', () => {
     });
   });
 
-  it('should display the customer, the full product name and the plan of each saas platform', () => {
+  it('should display the customer, the logo of the product and the plan of each saas platform', () => {
     // Given a saas platform listed by the SaaS Manager
     mockSaasPlatforms([buildSaasPlatform()]);
 
     // When the list is rendered
     renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
 
-    // Then its row shows each of its fields
-    for (const value of [CUSTOMER, PRODUCT_NAME, PLAN]) {
-      expect(
-        within(screen.getByRole('table')).getByText(value)
-      ).toBeInTheDocument();
+    // Then its row shows each of its fields, the product as its logo named after it
+    const table = within(screen.getByRole('table'));
+    for (const value of [CUSTOMER, PLAN]) {
+      expect(table.getByText(value)).toBeInTheDocument();
     }
+    expect(table.getByRole('img', { name: PRODUCT_NAME })).toBeInTheDocument();
   });
 
   it.each`
@@ -420,28 +420,6 @@ describe('SaasList', () => {
     for (const text of [ORGANIZATION_NAME, ...ADMINISTRATOR_EMAILS]) {
       expect(within(tooltip).getByText(text)).toBeInTheDocument();
     }
-  });
-
-  it('should display the version of a saas platform registered in the Hub', () => {
-    // Given a saas platform registered in the Hub
-    mockSaasPlatforms([buildSaasPlatform()]);
-
-    // When the list is rendered
-    renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
-
-    // Then its row shows the version reported to the Hub
-    expect(screen.getByText(VERSION)).toBeInTheDocument();
-  });
-
-  it('should display no version for a saas platform that is not registered in the Hub', () => {
-    // Given a saas platform the Hub does not know
-    mockSaasPlatforms([buildSaasPlatform({ registered_platform: null })]);
-
-    // When the list is rendered
-    renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
-
-    // Then its row shows no version
-    expect(screen.queryByText(VERSION)).not.toBeInTheDocument();
   });
 
   it('should display the database and file storage usages with their bars, the storage with an issue in alert color', () => {

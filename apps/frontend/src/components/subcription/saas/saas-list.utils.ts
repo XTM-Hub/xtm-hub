@@ -44,6 +44,16 @@ export const SAAS_PRODUCTS = [SaasProduct.Octi, SaasProduct.Oaev];
 export const getSaasProductName = (product: SaasProduct): string =>
   PRODUCT_NAME_BY_SAAS_PRODUCT[product];
 
+// The platform whose logo a product shows: OpenAEV for an OpenAEV platform, OpenCTI for any other.
+export const getSaasProductPlatformMetadata = (
+  product: SaasProduct
+): PlatformMetadata =>
+  PlatformMetadataMapping[
+    product === SaasProduct.Oaev
+      ? PlatformIdentifier.Openaev
+      : PlatformIdentifier.Opencti
+  ];
+
 // The plans to filter on, from the smallest to the largest.
 export const SAAS_PLATFORM_PLANS = [
   SaasPlatformPlan.S,
