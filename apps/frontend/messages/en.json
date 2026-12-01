@@ -1104,7 +1104,8 @@
       "TransferPersoSpace": "Transfer personal space",
       "Transfer": "Transfer",
       "TransferConfirmSentence": "Are you sure you want to transfer your personal space's subscriptions? While the new user has not confirmed by email, it won't be effective."
-    }
+    },
+    "PictureAlt": "Avatar of {name}"
   },
   "Register": {
     "AnotherOrganization": {

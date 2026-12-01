@@ -78,6 +78,9 @@ export const ProfileFormPicture = ({ onSubmit }: ProfileFormPictureProps) => {
               preview || me?.picture || undefined,
               PROFILE_PICTURE_SIZE
             )}
+            alt={t('ProfilePage.PictureAlt', {
+              name: [me?.first_name, me?.last_name].filter(Boolean).join(' '),
+            })}
             size={PROFILE_PICTURE_SIZE}
             loading="eager"
           />

@@ -1104,7 +1104,8 @@
       "TransferPersoSpace": "Transférer l'espace personnel",
       "Transfer": "Transférer",
       "TransferConfirmSentence": "Êtes-vous sûr de vouloir transférer les abonnements de votre espace personnel ? Tant que le nouvel utilisateur n'aura pas confirmé par email, le transfert ne sera pas effectif."
-    }
+    },
+    "PictureAlt": "Avatar de {name}"
   },
   "Register": {
     "AnotherOrganization": {

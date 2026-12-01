@@ -1104,7 +1104,8 @@
       "TransferPersoSpace": "パーソナルスペースの譲渡",
       "Transfer": "移動",
       "TransferConfirmSentence": "パーソナルスペースを移管しますか？新しいユーザーがメールで確認していない間は、有効になりません。"
-    }
+    },
+    "PictureAlt": "{name}のアバター"
   },
   "Register": {
     "AnotherOrganization": {

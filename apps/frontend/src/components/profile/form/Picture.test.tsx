@@ -13,8 +13,9 @@ const makeImageFile = (name: string) =>
 const getFileInput = (container: HTMLElement) =>
   container.querySelector<HTMLInputElement>('input[type="file"]')!;
 
-// The picture is decorative (empty alt), hence its "presentation" role.
-const getDisplayedPicture = () => screen.getByRole('presentation');
+// The picture stands alone (no name next to it): it is named after the user.
+const getDisplayedPicture = () =>
+  screen.getByRole('img', { name: 'ProfilePage.PictureAlt' });
 
 describe('ProfileFormPicture', () => {
   beforeEach(() => {
