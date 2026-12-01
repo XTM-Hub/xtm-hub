@@ -46,21 +46,16 @@ const HomepageResourceList = ({
               ? `/app/service/${SHAREABLE_RESOURCE_SERVICE_DEFINITION_IDENTIFIER_MAPPING[resourceType]}/${resource.service_instance_id}/${resource.id}`
               : `/${usedLocale}/${publicPath}`;
 
-          // The card builds the logo url from the service instance id: without
-          // one, drop the logo so the card falls back to its default image.
-          const cardDocument = resource.service_instance_id
-            ? resource
-            : { ...resource, children_documents: null };
-
           return (
             <ShareableResourceCard
               key={resource.id}
-              document={cardDocument}
+              document={resource}
               detailUrl={detailUrl}
               shareLinkUrl={`${baseUrl}/${publicPath}`}
               serviceInstance={{ id: resource.service_instance_id ?? '' }}
               publicPath={!isAuthenticated}
               showOverview
+              headingLevel="h3"
             />
           );
         })}

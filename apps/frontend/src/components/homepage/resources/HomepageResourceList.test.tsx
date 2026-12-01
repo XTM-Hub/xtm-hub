@@ -154,51 +154,45 @@ describe('HomepageResourceList', () => {
       { id: 'logo-1', image_type: DocumentImageType.Logo },
     ];
 
-    it('keeps the logo when the document has a service instance id', () => {
+    it('passes the document as is, so the card owns the logo fallback when the service instance id is missing', () => {
+      const document = buildDocument({
+        service_instance_id: null,
+        children_documents,
+      });
+
       render(
         <HomepageResourceList
           title="Resources"
           baseUrl={BASE_URL}
           paramsLocale="en"
-          documents={[
-            buildDocument({
-              service_instance_id: 'instance-1',
-              children_documents,
-            }),
-          ]}
+          documents={[document]}
         />
       );
 
       expect(mockCard).toHaveBeenCalledWith(
         expect.objectContaining({
-          document: expect.objectContaining({ children_documents }),
+          document,
+          serviceInstance: { id: '' },
         }),
         undefined
       );
     });
+  });
 
-    it('drops the logo when the document has no service instance id, so the card never builds a broken image url', () => {
-      render(
-        <HomepageResourceList
-          title="Resources"
-          baseUrl={BASE_URL}
-          paramsLocale="en"
-          documents={[
-            buildDocument({ service_instance_id: null, children_documents }),
-          ]}
-        />
-      );
+  it('renders the card titles one level under the section heading', () => {
+    render(
+      <HomepageResourceList
+        title="Resources"
+        baseUrl={BASE_URL}
+        paramsLocale="en"
+        documents={[buildDocument()]}
+      />
+    );
 
-      expect(mockCard).toHaveBeenCalledWith(
-        expect.objectContaining({
-          document: expect.objectContaining({
-            id: 'doc-1',
-            children_documents: null,
-          }),
-        }),
-        undefined
-      );
-    });
+    expect(mockCard).toHaveBeenCalledWith(
+      expect.objectContaining({ headingLevel: 'h3' }),
+      undefined
+    );
   });
 
   it.each`

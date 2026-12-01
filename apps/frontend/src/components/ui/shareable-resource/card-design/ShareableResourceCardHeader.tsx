@@ -9,11 +9,14 @@ interface ShareableResourceCardHeaderProps {
   document: DocumentItemFragment | PublicDocumentData;
   serviceInstanceId: string;
   showOverview?: boolean;
+  /** Heading level of the title: `h2` under the page `h1` (libraries), `h3` under a section `h2` (home). */
+  headingLevel?: 'h2' | 'h3';
 }
 export const ShareableResourceCardHeader = ({
   document,
   serviceInstanceId,
   showOverview = false,
+  headingLevel = 'h2',
 }: ShareableResourceCardHeaderProps) => {
   return (
     <div className="flex shrink-0 flex-col gap-4">
@@ -27,7 +30,7 @@ export const ShareableResourceCardHeader = ({
             <ShareableResourceCardOverview document={document} />
           )}
           <Text
-            as="h3"
+            as={headingLevel}
             variant="title-sm"
             title={document.name ?? undefined}
             className="min-w-0 break-words line-clamp-2">

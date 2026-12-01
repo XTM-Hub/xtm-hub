@@ -1,15 +1,13 @@
 import { ShareableResourceType } from '@/utils/shareable-resources/shareable-resources.types';
+import { buildDocumentFixture } from '@/utils/test/document-overrides';
 import testRender from '@/utils/test/test-render';
-import { DocumentItemFragment } from '@graphql/generated';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ShareableResourceCardOverview } from './ShareableResourceCardOverview';
 
 const renderOverview = (type: string) =>
   testRender(
-    <ShareableResourceCardOverview
-      document={{ type } as unknown as DocumentItemFragment}
-    />
+    <ShareableResourceCardOverview document={buildDocumentFixture({ type })} />
   );
 
 describe('ShareableResourceCardOverview', () => {

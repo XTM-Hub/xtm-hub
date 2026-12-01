@@ -39,6 +39,8 @@ interface ShareableResourceCardProps {
   publicPath?: boolean;
   /** Platform and library line above the title: for cards shown outside a library (home). */
   showOverview?: boolean;
+  /** Heading level of the card title: `h2` by default, `h3` when the card sits under a section `h2` (home). */
+  headingLevel?: 'h2' | 'h3';
 }
 
 const FOOTER_VERSIONS_INTEGRATION_TYPES: string[] = [IntegrationType.Connector];
@@ -55,6 +57,7 @@ const ShareableResourceCard = ({
   serviceInstance,
   publicPath = false,
   showOverview = false,
+  headingLevel = 'h2',
 }: ShareableResourceCardProps) => {
   const { save } = useScrollPosition();
   const handleClick = () => {
@@ -82,6 +85,7 @@ const ShareableResourceCard = ({
           document={document}
           serviceInstanceId={serviceInstance.id}
           showOverview={showOverview}
+          headingLevel={headingLevel}
         />
         <ShareableResourceCardDescription
           description={document.short_description}

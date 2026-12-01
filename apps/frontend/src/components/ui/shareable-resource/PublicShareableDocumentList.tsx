@@ -49,7 +49,7 @@ export const PublicShareableDocumentList = ({
             <ShareLinkButton
               analyticsId="resource_share"
               documentId={document.id}
-              url={`${baseUrl}/${publicResourcePath(serviceInstance.slug, document.slug)}`}
+              url={`${baseUrl}/${publicResourcePath(serviceInstance.slug!, document.slug!)}`}
               size="sm"
             />
           </div>
@@ -71,8 +71,8 @@ export const PublicShareableDocumentList = ({
               key={document.id}
               document={document}
               serviceInstance={serviceInstance}
-              detailUrl={`/${locale}/${publicResourcePath(serviceInstance.slug, document.slug)}`}
-              shareLinkUrl={`${baseUrl}/${publicResourcePath(serviceInstance.slug, document.slug)}`}
+              detailUrl={`/${locale}/${publicResourcePath(serviceInstance.slug!, document.slug!)}`}
+              shareLinkUrl={`${baseUrl}/${publicResourcePath(serviceInstance.slug!, document.slug!)}`}
             />
           ))}
         </ul>
@@ -89,7 +89,7 @@ export const PublicShareableDocumentList = ({
           onClickRow={(row) => {
             save();
             router.push(
-              `/${locale}/${publicResourcePath(serviceInstance.slug, row.original.slug)}`
+              `/${locale}/${publicResourcePath(serviceInstance.slug!, row.original.slug!)}`
             );
           }}
         />

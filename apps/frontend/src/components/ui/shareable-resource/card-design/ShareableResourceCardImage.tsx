@@ -18,7 +18,7 @@ export const ShareableResourceCardImage = ({
 
   return (
     <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-elevation-highlight">
-      {logo ? (
+      {logo && serviceInstanceId ? (
         <Image
           src={`/document/images/${serviceInstanceId}/${logo.id}`}
           alt={`${document.name} logo`}

@@ -6,7 +6,7 @@ import { PUBLIC_CYBERSECURITY_SOLUTIONS_PATH } from '@/utils/path/constant';
  * with a locale (`/en/…`) or the platform base url (`https://…/…`).
  */
 export const publicResourcePath = (
-  serviceSlug: string | null | undefined,
-  resourceSlug: string | null | undefined
+  serviceSlug: string,
+  resourceSlug: string
 ): string =>
   `${PUBLIC_CYBERSECURITY_SOLUTIONS_PATH}/${serviceSlug}/${resourceSlug}`;

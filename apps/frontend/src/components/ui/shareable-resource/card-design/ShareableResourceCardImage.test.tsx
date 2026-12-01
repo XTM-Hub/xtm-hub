@@ -47,4 +47,18 @@ describe('ShareableResourceCardImage', () => {
 
     expect(screen.getByTestId('fallback-logo')).toBeInTheDocument();
   });
+
+  it('renders filigran fallback icon when the service instance id is empty', () => {
+    findDocumentLogoMock.mockReturnValue({ id: 'logo-1' });
+
+    testRender(
+      <ShareableResourceCardImage
+        document={{ name: 'My resource' } as DocumentItemFragment}
+        serviceInstanceId=""
+      />
+    );
+
+    expect(screen.getByTestId('fallback-logo')).toBeInTheDocument();
+    expect(screen.queryByAltText('My resource logo')).not.toBeInTheDocument();
+  });
 });

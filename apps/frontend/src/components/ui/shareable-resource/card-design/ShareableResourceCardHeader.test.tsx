@@ -1,5 +1,5 @@
+import { buildDocumentFixture } from '@/utils/test/document-overrides';
 import testRender from '@/utils/test/test-render';
-import { DocumentItemFragment } from '@graphql/generated';
 import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ShareableResourceCardHeader } from './ShareableResourceCardHeader';
@@ -11,13 +11,11 @@ const ENTITY_TYPE = 'Malware';
 const renderHeader = () =>
   testRender(
     <ShareableResourceCardHeader
-      document={
-        {
-          name: NAME,
-          use_cases: [{ id: 'uc-1', name: USE_CASE }],
-          entity_types: [ENTITY_TYPE],
-        } as unknown as DocumentItemFragment
-      }
+      document={buildDocumentFixture({
+        name: NAME,
+        use_cases: [{ id: 'uc-1', name: USE_CASE }],
+        entity_types: [ENTITY_TYPE],
+      })}
       serviceInstanceId="svc-id"
     />
   );
@@ -26,6 +24,20 @@ describe('ShareableResourceCardHeader', () => {
   it('should show the name as the card heading when rendering a resource', () => {
     // Given / When
     renderHeader();
+
+    // Then
+    expect(screen.getByRole('heading', { level: 2 })).toHaveTextContent(NAME);
+  });
+
+  it('should use the requested heading level when the card sits under a section title', () => {
+    // Given / When
+    testRender(
+      <ShareableResourceCardHeader
+        document={buildDocumentFixture({ name: NAME })}
+        serviceInstanceId="svc-id"
+        headingLevel="h3"
+      />
+    );
 
     // Then
     expect(screen.getByRole('heading', { level: 3 })).toHaveTextContent(NAME);
@@ -43,13 +55,11 @@ describe('ShareableResourceCardHeader overview', () => {
   const renderWithType = (showOverview?: boolean) =>
     testRender(
       <ShareableResourceCardHeader
-        document={
-          {
-            name: NAME,
-            type: 'opencti_integration',
-            use_cases: [],
-          } as unknown as DocumentItemFragment
-        }
+        document={buildDocumentFixture({
+          name: NAME,
+          type: 'opencti_integration',
+          use_cases: [],
+        })}
         serviceInstanceId="svc-id"
         showOverview={showOverview}
       />

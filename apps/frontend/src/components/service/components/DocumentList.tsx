@@ -56,7 +56,7 @@ const DocumentList = ({ documents, displayMode }: DocumentListProps) => {
               key={document.id}
               document={document}
               detailUrl={`/${APP_PATH}/service/${serviceInstance.service_definition?.identifier}/${serviceInstance.id}/${document.id}`}
-              shareLinkUrl={`${settings!.base_url_front}/${publicResourcePath(serviceInstance.slug, document.slug)}`}
+              shareLinkUrl={`${settings!.base_url_front}/${publicResourcePath(serviceInstance.slug!, document.slug!)}`}
             />
           ))}
         </ul>
