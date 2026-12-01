@@ -134,7 +134,8 @@ export const UserProvisioningApp = {
     mode: 'replace' | 'add';
     organizationForWelcomeEmail?: Organization;
   }): Promise<UserLoadUserBy> => {
-    // Every path that adds a user to an organization ends here, the platform admin ones included
+    // The sink of the admin add-user paths, the platform admin ones included. The subscription path
+    // (`UserServiceApp.addUserService`) does not end here and validates the address itself
     if (!isValidEmail(userData.email)) {
       throw new Error(ErrorCode.InvalidEmail);
     }
