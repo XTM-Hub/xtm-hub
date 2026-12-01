@@ -57,7 +57,9 @@ describe('ShareableResourceConnectorDetails', () => {
     // When the details panel is rendered
     // Then the icon next to each link text is hidden, the link keeps its text as name
     [CONNECTOR_NAME, 'Service.Connectors.VendorContact'].forEach((name) => {
-      const icon = screen.getByRole('link', { name }).querySelector('svg');
+      const icon = screen
+        .getByRole('link', { name: `${name} Accessibility.OpensInNewTab` })
+        .querySelector('svg');
       expect(icon).toHaveAttribute('aria-hidden', 'true');
     });
   });
@@ -77,7 +79,7 @@ describe('ShareableResourceConnectorDetails', () => {
 
     // When the details panel is rendered
     const datasheetLink = screen.getByRole('link', {
-      name: FILIGRAN_DATASHEET_URL,
+      name: `${FILIGRAN_DATASHEET_URL} Accessibility.OpensInNewTab`,
     });
 
     // Then only the filigran.io link is tagged, and its displayed url stays untouched
@@ -86,7 +88,9 @@ describe('ShareableResourceConnectorDetails', () => {
       `${FILIGRAN_DATASHEET_URL}?utm_source=xtm_hub&utm_medium=referral&utm_campaign=resource_page&utm_content=integration`
     );
     expect(
-      screen.getByRole('link', { name: 'Service.Connectors.VendorContact' })
+      screen.getByRole('link', {
+        name: 'Service.Connectors.VendorContact Accessibility.OpensInNewTab',
+      })
     ).toHaveAttribute('href', VENDOR_URL);
   });
 });

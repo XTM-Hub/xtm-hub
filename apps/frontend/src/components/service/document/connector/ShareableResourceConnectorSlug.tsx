@@ -4,6 +4,7 @@ import {
   BreadcrumbNav,
   BreadcrumbNavLink,
 } from '@/components/ui/BreadcrumbNav';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import { useBuildCompatibilityTranslationKey } from '@/hooks/use-build-compatibility-translation-key';
 import { useDocumentCounter } from '@/hooks/use-document-counter';
 import { useRegisteredPlatforms } from '@/hooks/use-registered-platforms';
@@ -205,8 +206,10 @@ const ShareableResourceConnectorSlug = ({
                 {...analyticsId('resource_repository_open')}
                 href={manifest_url}
                 target="_blank"
+                rel="noopener noreferrer"
                 className="underline">
                 {t('Service.Connectors.GithubRepositoryLink')}
+                <NewTabHint />
               </Link>
             </>
           }

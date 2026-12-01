@@ -195,7 +195,9 @@ describe('PrivateNavigation component — open={true}', () => {
       },
     });
 
-    const slackLink = screen.getByRole('link', { name: 'Slack' });
+    const slackLink = screen.getByRole('link', {
+      name: 'Slack Accessibility.OpensInNewTab',
+    });
     const usersLink = screen.getByRole('link', {
       name: 'Users',
     });
@@ -291,7 +293,9 @@ describe('PrivateNavigation component — open={true}', () => {
 
     await expandSection(user, 'OpenCTI');
 
-    const liveDemoLink = screen.getByRole('link', { name: 'LiveDemo' });
+    const liveDemoLink = screen.getByRole('link', {
+      name: 'LiveDemo Accessibility.OpensInNewTab',
+    });
     expect(liveDemoLink).toHaveAttribute('target', '_blank');
     expect(liveDemoLink).toHaveAttribute('rel', 'noopener noreferrer');
   });

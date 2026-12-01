@@ -187,7 +187,9 @@ describe('PublicSubLink external icon', () => {
     );
 
     // Then
-    const icon = screen.getByRole('link', { name: LABEL }).querySelector('svg');
+    const icon = screen
+      .getByRole('link', { name: `${LABEL} Accessibility.OpensInNewTab` })
+      .querySelector('svg');
     expect(icon).toHaveAttribute('aria-hidden', 'true');
   });
 });

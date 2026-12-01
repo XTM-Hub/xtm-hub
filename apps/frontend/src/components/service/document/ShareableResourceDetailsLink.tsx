@@ -1,3 +1,4 @@
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import {
   FiligranWebsiteUtm,
@@ -47,6 +48,7 @@ export const ShareableResourceDetailsLink = ({
               <span className="max-w-64 overflow-hidden text-ellipsis whitespace-nowrap">
                 {url}
               </span>
+              <NewTabHint />
             </Link>
           </Button>
         </TooltipTrigger>

@@ -4,6 +4,7 @@ import { PlatformMetadataMapping } from '@/components/registration/PlatformIdent
 import { ShareableResourceDetailsLink } from '@/components/service/document/ShareableResourceDetailsLink';
 import { ShareableResourceBasicInformation } from '@/components/service/document/ui/ShareableResourceBasicInformation';
 import { ShareableResourceDetailItem } from '@/components/service/document/ui/ShareableResourceDetailItem';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { roundToNearest } from '@/lib/utils';
@@ -58,12 +59,14 @@ export const ShareableResourceConnectorDetails = ({
             <Link
               {...analyticsId('resource_source_code_open')}
               href={connectorDetails.source_code}
-              target="_blank">
+              target="_blank"
+              rel="noopener noreferrer">
               <LogoGitIcon
                 aria-hidden={true}
                 className="h-4 w-4 mr-2"
               />
               {connectorDetails.name}
+              <NewTabHint />
             </Link>
           </Button>
         </ShareableResourceDetailItem>
@@ -92,6 +95,7 @@ export const ShareableResourceConnectorDetails = ({
                 className="h-4 w-4 mr-2"
               />
               {t('Service.Connectors.VendorContact')}
+              <NewTabHint />
             </Link>
           </Button>
         </ShareableResourceDetailItem>

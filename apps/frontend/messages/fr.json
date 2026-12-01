@@ -2757,6 +2757,7 @@
     "LogoAlt": "Logo de {name}",
     "IllustrationAlt": "Illustration de {name}",
     "PictureAlt": "Image de {name}",
-    "HomeLinkLabel": "XTM Hub par Filigran"
+    "HomeLinkLabel": "XTM Hub par Filigran",
+    "OpensInNewTab": "(s’ouvre dans un nouvel onglet)"
   }
 }

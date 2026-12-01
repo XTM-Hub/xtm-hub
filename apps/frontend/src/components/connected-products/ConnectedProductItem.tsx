@@ -73,10 +73,10 @@ export const ConnectedProductItem = ({
           <IconButton
             priority="tertiary"
             className="h-7 w-7 text-default-primary"
-            aria-label={t('Header.ConnectedProducts.GoToPlatform', {
+            aria-label={`${t('Header.ConnectedProducts.GoToPlatform', {
               title:
                 platform.title ?? platformMeta?.name ?? platform.identifier,
-            })}
+            })} ${t('Accessibility.OpensInNewTab')}`}
             icon={<LinkIcon className="h-4 w-4 shrink-0" />}
             asChild>
             <Link

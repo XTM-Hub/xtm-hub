@@ -49,7 +49,9 @@ describe('EpicItemDetailed', () => {
     // Then
     expect(screen.getByText('description')).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'Epic.JoinCommunity' })
+      screen.getByRole('link', {
+        name: 'Epic.JoinCommunity Accessibility.OpensInNewTab',
+      })
     ).toBeInTheDocument();
   });
 
@@ -118,7 +120,7 @@ describe('EpicItemDetailed', () => {
 
       // Then
       const communityLink = screen.getByRole('link', {
-        name: 'Epic.JoinCommunity',
+        name: 'Epic.JoinCommunity Accessibility.OpensInNewTab',
       });
 
       expect(communityLink).toHaveAttribute('href', expectedLink);

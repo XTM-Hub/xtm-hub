@@ -1,6 +1,7 @@
 'use client';
 
 import { ResolvedServiceInstanceLink } from '@/components/service/service-instance-link.util';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import useScrollPosition from '@/hooks/use-scroll-position';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
@@ -88,6 +89,7 @@ const ServiceInstanceCard = ({
                 className="focus-visible:outline-none after:cursor-pointer after:content-[' '] after:absolute after:inset-0 z-0 aria-disabled:opacity-60 aria-disabled:after:hidden aria-disabled:cursor-auto"
                 aria-disabled={serviceInstance.isLinkDisabled}>
                 <h2>{serviceInstance.name}</h2>
+                {target === '_blank' && <NewTabHint />}
               </Link>
             )}
 

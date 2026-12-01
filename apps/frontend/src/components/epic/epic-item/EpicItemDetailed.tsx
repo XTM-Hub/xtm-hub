@@ -4,6 +4,7 @@ import {
   EPIC_SLACK_LINK_REGEX,
 } from '@/components/epic/epic-slack-links';
 import { MarkdownRenderer } from '@/components/ui/markdown-renderer';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { DialogBody, DialogFooter } from '@filigran/design-system';
@@ -56,6 +57,7 @@ export const EpicItemDetailed = ({ epic }: EpicItemDetailedProps) => {
               <span className="whitespace-nowrap">
                 {t('Epic.JoinCommunity')}
               </span>
+              <NewTabHint />
             </Link>
           </div>
         </EpicItemFooter>

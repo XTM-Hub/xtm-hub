@@ -2757,6 +2757,7 @@
     "LogoAlt": "{name} のロゴ",
     "IllustrationAlt": "{name} のイラスト",
     "PictureAlt": "{name} の画像",
-    "HomeLinkLabel": "Filigran の XTM Hub"
+    "HomeLinkLabel": "Filigran の XTM Hub",
+    "OpensInNewTab": "（新しいタブで開きます）"
   }
 }
