@@ -8,6 +8,12 @@ const CONTACT_LABEL = 'Service.ShareableResources.Details.ContributorContact';
 const CONTACT_VALUE = 'contributor@example.com';
 const CONNECTOR_NAME = 'MISP Intel';
 const FILIGRAN_DATASHEET_URL = 'https://filigran.io/media/datasheet.pdf';
+// The design system Link appends the translated new-tab announcement to the accessible name
+const NEW_TAB_LABEL = 'Service.ShareableResources.Details.OpensInNewTab';
+const withNewTabLabel = (name: string) =>
+  new RegExp(
+    `^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*${NEW_TAB_LABEL}$`
+  );
 const SOURCE_CODE_URL = 'https://github.com/example/connector';
 const VENDOR_URL = 'https://vendor.example.com/contact';
 const RESOURCE_PAGE_UTM = {
@@ -71,7 +77,9 @@ describe('ShareableResourceConnectorDetails', () => {
       );
 
       // When the details panel is rendered
-      const link = screen.getByRole('link', { name });
+      const link = screen.getByRole('link', {
+        name: withNewTabLabel(name),
+      });
 
       // Then it is an anchor opening the external page safely in a new tab, tagged for analytics
       expect(link.tagName).toBe('A');
@@ -79,7 +87,9 @@ describe('ShareableResourceConnectorDetails', () => {
       expect(link).toHaveAttribute('target', '_blank');
       expect(link).toHaveAttribute('rel', 'noopener noreferrer');
       expect(link).toHaveAttribute('data-analytics-id', analyticsId);
-      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: new RegExp(name) })
+      ).not.toBeInTheDocument();
     }
   );
 
@@ -98,7 +108,7 @@ describe('ShareableResourceConnectorDetails', () => {
 
     // When the details panel is rendered
     const datasheetLink = screen.getByRole('link', {
-      name: FILIGRAN_DATASHEET_URL,
+      name: withNewTabLabel(FILIGRAN_DATASHEET_URL),
     });
 
     // Then only the filigran.io link is tagged, and its displayed url stays untouched
@@ -107,7 +117,9 @@ describe('ShareableResourceConnectorDetails', () => {
       `${FILIGRAN_DATASHEET_URL}?utm_source=xtm_hub&utm_medium=referral&utm_campaign=resource_page&utm_content=integration`
     );
     expect(
-      screen.getByRole('link', { name: 'Service.Connectors.VendorContact' })
+      screen.getByRole('link', {
+        name: withNewTabLabel('Service.Connectors.VendorContact'),
+      })
     ).toHaveAttribute('href', VENDOR_URL);
   });
 });

@@ -11,7 +11,7 @@ import {
   FiligranWebsiteUtm,
   withFiligranWebsiteUtm,
 } from '@/utils/filigran-website-utm';
-import { Text } from '@filigran/design-system';
+import { Link } from '@filigran/design-system';
 import { PlatformIdentifier } from '@graphql/generated';
 import * as React from 'react';
 
@@ -49,22 +49,28 @@ export const ShareableResourceConnectorDetails = ({
       {connectorDetails.source_code && (
         <ShareableResourceDetailItem
           label={t('Service.Connectors.IntegrationDocumentationAndCode')}>
-          <Text
+          <Link
             {...analyticsId('resource_source_code_open')}
-            variant="content-compact-link"
-            href={connectorDetails.source_code}
-            target="_blank"
-            rel="noopener noreferrer">
+            size="compact"
+            external
+            externalLabel={t(
+              'Service.ShareableResources.Details.OpensInNewTab'
+            )}
+            href={connectorDetails.source_code}>
             {connectorDetails.name}
-          </Text>
+          </Link>
         </ShareableResourceDetailItem>
       )}
       {connectorDetails.subscription_link && (
         <ShareableResourceDetailItem
           label={t('Service.Connectors.VisitVendor')}>
-          <Text
+          <Link
             {...analyticsId('resource_vendor_open')}
-            variant="content-compact-link"
+            size="compact"
+            external
+            externalLabel={t(
+              'Service.ShareableResources.Details.OpensInNewTab'
+            )}
             href={
               filigranWebsiteUtm
                 ? withFiligranWebsiteUtm(
@@ -72,11 +78,9 @@ export const ShareableResourceConnectorDetails = ({
                     filigranWebsiteUtm
                   )
                 : connectorDetails.subscription_link
-            }
-            target="_blank"
-            rel="noopener noreferrer">
+            }>
             {t('Service.Connectors.VendorContact')}
-          </Text>
+          </Link>
         </ShareableResourceDetailItem>
       )}
       {connectorDetails.integration_type && (

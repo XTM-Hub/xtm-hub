@@ -6,6 +6,12 @@ import { describe, expect, it } from 'vitest';
 
 const EXTERNAL_URL = 'https://docs.example.com/guide';
 const FILIGRAN_URL = 'https://filigran.io/media/datasheet.pdf';
+// The design system Link appends the translated new-tab announcement to the accessible name
+const NEW_TAB_LABEL = 'Service.ShareableResources.Details.OpensInNewTab';
+const withNewTabLabel = (name: string) =>
+  new RegExp(
+    `^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*${NEW_TAB_LABEL}$`
+  );
 
 describe('ShareableResourceDetailsLink', () => {
   it('should render the url as an external anchor and not as a button', () => {
@@ -13,7 +19,9 @@ describe('ShareableResourceDetailsLink', () => {
     testRender(<ShareableResourceDetailsLink url={EXTERNAL_URL} />);
 
     // When the link is rendered
-    const link = screen.getByRole('link', { name: EXTERNAL_URL });
+    const link = screen.getByRole('link', {
+      name: withNewTabLabel(EXTERNAL_URL),
+    });
 
     // Then it is an anchor opening the page safely in a new tab, tagged for analytics
     expect(link.tagName).toBe('A');
@@ -40,7 +48,9 @@ describe('ShareableResourceDetailsLink', () => {
     );
 
     // When the link is rendered
-    const link = screen.getByRole('link', { name: FILIGRAN_URL });
+    const link = screen.getByRole('link', {
+      name: withNewTabLabel(FILIGRAN_URL),
+    });
 
     // Then the href is tagged and the displayed text is the raw url
     expect(link).toHaveAttribute(
@@ -55,7 +65,7 @@ describe('ShareableResourceDetailsLink', () => {
     testRender(<ShareableResourceDetailsLink url={EXTERNAL_URL} />);
 
     // When the link takes the keyboard focus
-    screen.getByRole('link', { name: EXTERNAL_URL }).focus();
+    screen.getByRole('link', { name: withNewTabLabel(EXTERNAL_URL) }).focus();
 
     // Then the tooltip repeats the full url
     expect(

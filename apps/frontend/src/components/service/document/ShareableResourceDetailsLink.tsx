@@ -1,10 +1,11 @@
+import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import {
   FiligranWebsiteUtm,
   withFiligranWebsiteUtm,
 } from '@/utils/filigran-website-utm';
 import {
-  Text,
+  Link,
   Tooltip,
   TooltipContent,
   TooltipProvider,
@@ -21,23 +22,27 @@ export const ShareableResourceDetailsLink = ({
   url,
   filigranWebsiteUtm,
 }: ShareableResourceDetailsLinkProps) => {
+  const t = useTranslate();
+
   return (
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Text
+          <Link
             {...analyticsId('resource_external_link_open')}
-            variant="content-compact-link"
-            className="inline-block max-w-64 truncate align-bottom"
+            size="compact"
+            external
+            externalLabel={t(
+              'Service.ShareableResources.Details.OpensInNewTab'
+            )}
+            className="break-all"
             href={
               filigranWebsiteUtm
                 ? withFiligranWebsiteUtm(url, filigranWebsiteUtm)
                 : url
-            }
-            target="_blank"
-            rel="noopener noreferrer">
+            }>
             {url}
-          </Text>
+          </Link>
         </TooltipTrigger>
         <TooltipContent>{url}</TooltipContent>
       </Tooltip>
