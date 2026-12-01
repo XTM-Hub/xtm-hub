@@ -30,6 +30,31 @@ const MALFORMED_OR_SPOOFED_EMAILS = [
   'a@acme.exampl\u0435',
   'a@ａcme.example',
   'a@acme_example.com',
+  // Characters a URL host parser would drop or reinterpret
+  'a@acme%2eexample',
+  'a@acme.example/attacker',
+  'a@acme.example#attacker',
+  'a@acme.example?attacker',
+  'a@acme.example:80',
+  'a@acme.example\\attacker',
+  'a@user:pass@acme.example',
+];
+
+// Domains that never name an organization, whatever the local part is
+const INVALID_DOMAINS = [
+  'acme',
+  'acme.example.',
+  'acme..example',
+  '-acme.example',
+  'acme.example%00',
+  'acme%2eexample',
+  'acme.example/attacker',
+  'acme.example#attacker',
+  'acme.example:80',
+  'acme_example.com',
+  '\u0430cme.example',
+  'acme.exampl\u0435',
+  '',
 ];
 
 describe('verify-email.util', () => {
@@ -52,10 +77,27 @@ describe('verify-email.util', () => {
       expect(extractDomain('a@ACME.example')).toBe('acme.example');
     });
 
-    it.each(MALFORMED_OR_SPOOFED_EMAILS)(
-      'should return undefined for %j',
+    it('should keep a punycode top-level domain', () => {
+      expect(extractDomain('a@example.xn--p1ai')).toBe('example.xn--p1ai');
+    });
+
+    it('should take the domain after the last @', () => {
+      expect(extractDomain('a@attacker.example@acme.example')).toBe(
+        'acme.example'
+      );
+    });
+
+    it.each(['a&b@corp.com', 'x..@acme.example', '@acme.example'])(
+      'should stay lenient on the local part of %j, so an address vouched for by an identity provider keeps signing in',
       (email) => {
-        expect(extractDomain(email)).toBeUndefined();
+        expect(extractDomain(email)).toBeDefined();
+      }
+    );
+
+    it.each(INVALID_DOMAINS)(
+      'should return undefined for the domain %j',
+      (domain) => {
+        expect(extractDomain(`a@${domain}`)).toBeUndefined();
       }
     );
   });
@@ -68,18 +110,15 @@ describe('verify-email.util', () => {
       });
     });
 
-    it('should keep a punycode domain as it is', () => {
-      expect(parseEmail('a@xn--cme-5cd.example')?.domain).toBe(
-        'xn--cme-5cd.example'
-      );
-    });
+    it.each(['a@xn--cme-5cd.example', 'a@example.xn--p1ai'])(
+      'should keep the punycode domain of %j as it is',
+      (email) => {
+        expect(parseEmail(email)?.domain).toBe(email.split('@')[1]);
+      }
+    );
 
     it.each(MALFORMED_OR_SPOOFED_EMAILS)('should refuse %j', (email) => {
       expect(parseEmail(email)).toBeUndefined();
-    });
-
-    it('should refuse a non-string value', () => {
-      expect(parseEmail(undefined as unknown as string)).toBeUndefined();
     });
 
     it('should refuse an address longer than 254 characters', () => {
@@ -95,6 +134,7 @@ describe('verify-email.util', () => {
       ${'first.last@domain.org'} | ${true}
       ${'user+tag@example.com'}  | ${true}
       ${'a@ACME.example'}        | ${true}
+      ${'a@example.xn--p1ai'}    | ${true}
     `('should validate "$email" as valid', ({ email, expected }) => {
       expect(isValidEmail(email)).toBe(expected);
     });

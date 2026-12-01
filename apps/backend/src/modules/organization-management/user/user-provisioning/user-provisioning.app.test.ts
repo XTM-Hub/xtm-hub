@@ -229,6 +229,19 @@ describe('userProvisioningApp', () => {
       sendMailSpy.mockRestore();
     });
 
+    it.each(['a&b-{id}@filigran.io', 'dotted..{id}@filigran.io'])(
+      'should still sign in %j: the local part is not validated strictly at sign-in',
+      async (emailTemplate) => {
+        const email = emailTemplate.replace('{id}', uuidv4());
+        createdEmails.push(email);
+        vi.spyOn(MailService, 'sendMail').mockResolvedValue();
+
+        await UserProvisioningApp.autoProvisionNewUser({ email });
+
+        expect(await UserDomain.loadUserBy({ email })).toBeTruthy();
+      }
+    );
+
     it('should reject a malformed email without creating a user or sending a welcome email', async () => {
       const sendMailSpy = vi.spyOn(MailService, 'sendMail').mockResolvedValue();
       const malformedEmail = 'not-an-email';

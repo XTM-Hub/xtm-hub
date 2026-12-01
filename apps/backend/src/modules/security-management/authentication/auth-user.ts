@@ -59,7 +59,7 @@ const checkIdpSubject = async (
 };
 
 const isFiligranEmail = (email: string): boolean =>
-  PLATFORM_DOMAIN.includes(extractDomain(email.toLowerCase()) ?? '');
+  PLATFORM_DOMAIN.includes(extractDomain(email) ?? '');
 
 /**
  * Every Filigran account carries the Filigran group, so a Filigran email

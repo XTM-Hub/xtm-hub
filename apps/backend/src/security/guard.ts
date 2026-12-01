@@ -142,7 +142,8 @@ export const securityGuard = {
   ) => {
     if (isUserAdminPlatform(user)) return;
 
-    // Strict check first: a malformed address never belongs to an organization, whatever the lookup returns
+    // The lookup only reads the domain after the last "@" (sign-in relies on that), so the address itself is
+    // validated strictly first: a malformed address never belongs to an organization
     const [organizationFromEmail] = isValidEmail(email)
       ? await OrganizationDomain.loadOrganizationsFromEmail(email)
       : [];

@@ -109,6 +109,67 @@ describe('users admin app', () => {
       });
     });
 
+    describe('e-mail validation', () => {
+      let malformedUser: User;
+
+      beforeEach(async () => {
+        requestContext.set(requestContextAdminUser);
+        malformedUser = await TestHelper.user.insert({
+          email: `x..${uuidv4()}@acme.example`,
+        });
+      });
+
+      afterEach(async () => {
+        await UserHelper.removeUser({ id: malformedUser.id });
+      });
+
+      it('should refuse to attach an account with a malformed e-mail to an organization', async () => {
+        const call = UserAdminApp.editUser({
+          userId: malformedUser.id,
+          input: {
+            organization_capabilities: [
+              {
+                organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+                capabilities: [],
+              },
+            ],
+          },
+        });
+
+        await expect(call).rejects.toThrow(ErrorCode.InvalidEmail);
+        expect(
+          await UserOrganizationDomain.loadUserOrganization({
+            user_id: malformedUser.id,
+            organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+          })
+        ).toHaveLength(0);
+      });
+
+      it.each([
+        '@acme.example@attacker.example',
+        'x..@acme.example',
+        '@acme.example',
+        'a@attacker.example#@acme.example',
+      ])('should refuse to set the e-mail %j', async (email) => {
+        const call = UserAdminApp.editUser({
+          userId: malformedUser.id,
+          input: { email },
+        });
+
+        await expect(call).rejects.toThrow(ErrorCode.InvalidEmail);
+        expect(await UserDomain.loadUserBy({ email })).toBeUndefined();
+      });
+
+      it('should still let an administrator disable an account with a malformed e-mail', async () => {
+        const user = await UserAdminApp.editUser({
+          userId: malformedUser.id,
+          input: { disabled: true },
+        });
+
+        expect(user.disabled).toBe(true);
+      });
+    });
+
     describe('organization capabilities update', () => {
       let simpleUser: UserLoadUserBy;
 

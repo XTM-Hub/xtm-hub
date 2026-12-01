@@ -214,6 +214,8 @@ describe('security Guard', () => {
       '@acme.example',
       'a@attacker.example#@acme.example',
       'a@acme.example%00',
+      'a@acme.example/attacker',
+      'a@acme%2eexample',
       'a@acme.example\u0000',
       'a@\u0430cme.example',
     ])(

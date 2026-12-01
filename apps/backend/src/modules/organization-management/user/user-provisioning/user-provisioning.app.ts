@@ -136,7 +136,7 @@ export const UserProvisioningApp = {
   }): Promise<UserLoadUserBy> => {
     // Every path that adds a user to an organization ends here, the platform admin ones included
     if (!isValidEmail(userData.email)) {
-      throw BadRequestError(BadRequestErrorCode.InvalidEmail);
+      throw new Error(ErrorCode.InvalidEmail);
     }
 
     const { user, organizationsWithRemovedPending } = await withTransaction(
