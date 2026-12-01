@@ -20,8 +20,8 @@
 <path d="M120 150.0H1384" stroke="#CFE3F5" stroke-width="1"/>
 <g fill="#4A5068" transform="translate(83.6 156) scale(0.0170)"><use href="#gb400-two" x="0"/><use href="#gb400-zero" x="600"/></g>
 <g fill="#4A5068" transform="translate(99.6 512) scale(0.0170)"><use href="#gb400-two" x="0"/><use href="#gb400-zero" x="600"/><use href="#gb400-two" x="1200"/><use href="#gb400-five" x="1800"/></g>
-<g fill="#4A5068" transform="translate(661.4 512) scale(0.0170)"><use href="#gb400-two" x="0"/><use href="#gb400-zero" x="600"/><use href="#gb400-two" x="1200"/><use href="#gb400-six" x="1800"/></g>
-<path d="M120.0 459.7L190.2 459.7L260.4 427.1L330.7 410.8L400.9 410.8L471.1 410.8L541.3 410.8L611.6 394.5L681.8 378.2L752.0 345.6L822.2 329.3L892.4 313.0L962.7 313.0L1032.9 313.0L1103.1 264.1L1173.3 264.1L1243.6 247.8L1313.8 215.2L1384.0 215.2L1384.0 476L120.0 476Z" fill="url(#fill-light)"/>
-<path d="M120.0 459.7L190.2 459.7L260.4 427.1L330.7 410.8L400.9 410.8L471.1 410.8L541.3 410.8L611.6 394.5L681.8 378.2L752.0 345.6L822.2 329.3L892.4 313.0L962.7 313.0L1032.9 313.0L1103.1 264.1L1173.3 264.1L1243.6 247.8L1313.8 215.2L1384.0 215.2" stroke="#0015A8" stroke-width="3.5" fill="none" stroke-linejoin="round"/>
+<g fill="#4A5068" transform="translate(631.8 512) scale(0.0170)"><use href="#gb400-two" x="0"/><use href="#gb400-zero" x="600"/><use href="#gb400-two" x="1200"/><use href="#gb400-six" x="1800"/></g>
+<path d="M120.0 459.7L186.5 459.7L253.1 427.1L319.6 410.8L386.1 410.8L452.6 410.8L519.2 410.8L585.7 394.5L652.2 378.2L718.7 345.6L785.3 329.3L851.8 313.0L918.3 313.0L984.8 313.0L1051.4 264.1L1117.9 264.1L1184.4 247.8L1250.9 215.2L1317.5 215.2L1384.0 215.2L1384.0 476L120.0 476Z" fill="url(#fill-light)"/>
+<path d="M120.0 459.7L186.5 459.7L253.1 427.1L319.6 410.8L386.1 410.8L452.6 410.8L519.2 410.8L585.7 394.5L652.2 378.2L718.7 345.6L785.3 329.3L851.8 313.0L918.3 313.0L984.8 313.0L1051.4 264.1L1117.9 264.1L1184.4 247.8L1250.9 215.2L1317.5 215.2L1384.0 215.2" stroke="#0015A8" stroke-width="3.5" fill="none" stroke-linejoin="round"/>
 <circle cx="1384.0" cy="215.2" r="7" fill="#0015A8" stroke="#E6F7FF" stroke-width="3"/>
 </svg>
