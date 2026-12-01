@@ -35,6 +35,7 @@ interface SaasManagerInstanceRegistration {
   commercialModel?: CommercialModel;
   creationStatus?: ServiceInstanceCreationStatus;
   serviceDefinitionId?: ServiceDefinitionId;
+  lastConnectivityCheck?: Date | null;
 }
 
 export const TestSaasManagerInstanceHelper = {
@@ -82,6 +83,7 @@ export const TestSaasManagerInstanceHelper = {
       commercialModel = CommercialModel.Saas,
       creationStatus = ServiceInstanceCreationStatus.Ready,
       serviceDefinitionId = SERVICES.DEFINITIONS.OPENCTI_REGISTRATION.ID,
+      lastConnectivityCheck = new Date(),
     }: SaasManagerInstanceRegistration): Promise<ServiceInstanceId> => {
       const serviceInstanceId = uuidv4() as ServiceInstanceId;
       await TestServiceHelper.serviceInstance.create({
@@ -94,6 +96,7 @@ export const TestSaasManagerInstanceHelper = {
         platform_id: platformId,
         status,
         commercial_model: commercialModel,
+        last_connectivity_check: lastConnectivityCheck,
       });
       return serviceInstanceId;
     },

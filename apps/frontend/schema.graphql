@@ -1522,9 +1522,13 @@ type SaasPlatformConnection {
 
 enum SaasPlatformOrdering {
   customer_name
+  organization
   product
   plan
   end_date
+  database
+  file_storage
+  availability
 }
 
 enum SaasProduct {

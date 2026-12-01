@@ -1253,6 +1253,244 @@ describe('saas manager instance domain', () => {
     );
   });
 
+  describe('loadInServiceInstances ordered as the board shows', () => {
+    const SORT_CUSTOMER = 'Sort test customer';
+    const usage = (percent: number) => ({ percent, used: 1, limit: 100 });
+    // Each platform: its data, and its registrations from the least recently seen, each with the organization that
+    // owns its service instance, null for none. The board shows the owner of the most recently seen one.
+    const registration = (owner: string | null, xtmOne = false) => ({
+      owner,
+      xtmOne,
+    });
+    const SORT_PLATFORMS = {
+      twoRegistrations: {
+        data: {
+          sla_cmtd: 99.5,
+          storage: {
+            postgres_used_size: usage(30),
+            es_used_size: usage(90),
+            s3_used_size: usage(50),
+          },
+        },
+        registrations: [
+          registration('Zulu sort organization'),
+          registration('Alpha sort organization'),
+        ],
+      },
+      elasticsearch: {
+        data: { sla_cmtd: 99.9, storage: { es_used_size: usage(70) } },
+        registrations: [registration('Mike sort organization')],
+      },
+      xtmOne: {
+        data: {
+          storage: { postgres_used_size: usage(10), s3_used_size: usage(90) },
+        },
+        registrations: [registration('Kilo sort organization', true)],
+      },
+      noMeasure: { data: {}, registrations: [] },
+      noOwner: {
+        data: {
+          sla_cmtd: 99.99,
+          storage: { es_used_size: usage(95), s3_used_size: usage(20) },
+        },
+        registrations: [registration(null)],
+      },
+      newestWithoutOwner: {
+        data: {},
+        registrations: [
+          registration('Bravo sort organization'),
+          registration(null),
+        ],
+      },
+    } satisfies Record<
+      string,
+      {
+        data: Record<string, unknown>;
+        registrations: ReturnType<typeof registration>[];
+      }
+    >;
+    type SortKey = keyof typeof SORT_PLATFORMS;
+    const idsByPlatform = new Map<string, string>();
+    const organizationIds = new Map<string, OrganizationId>();
+    const serviceInstanceIds: ServiceInstanceId[] = [];
+
+    beforeAll(async () => {
+      for (const [key, { data, registrations }] of Object.entries(
+        SORT_PLATFORMS
+      )) {
+        const platformId = await TestHelper.saasManagerInstance.create({
+          customer_name: SORT_CUSTOMER,
+          data,
+        });
+        idsByPlatform.set(key, platformId);
+        for (const [seen, { owner, xtmOne }] of registrations.entries()) {
+          const serviceInstanceId =
+            await TestHelper.saasManagerInstance.register({
+              platformId,
+              lastConnectivityCheck: new Date(Date.UTC(2026, seen, 1)),
+              serviceDefinitionId: xtmOne
+                ? SERVICES.DEFINITIONS.XTMONE_REGISTRATION.ID
+                : undefined,
+            });
+          serviceInstanceIds.push(serviceInstanceId);
+          if (owner) {
+            if (!organizationIds.has(owner)) {
+              const { id } = await TestHelper.organization.create({
+                name: owner,
+              });
+              organizationIds.set(owner, id);
+            }
+            await TestHelper.subscription.create({
+              organization_id: organizationIds.get(owner),
+              service_instance_id: serviceInstanceId,
+            });
+          }
+        }
+      }
+    });
+
+    afterAll(async () => {
+      for (const serviceInstanceId of serviceInstanceIds) {
+        await TestHelper.subscription.delete({
+          service_instance_id: serviceInstanceId,
+        });
+      }
+      await TestHelper.saasManagerInstance.unregister(serviceInstanceIds);
+      await TestHelper.saasManagerInstance.delete([...idsByPlatform.values()]);
+      for (const id of organizationIds.values()) {
+        await TestHelper.organization.delete({ id });
+      }
+    });
+
+    const idsOfPage = async (
+      orderBy: SaasPlatformOrdering,
+      orderMode: OrderingMode,
+      page: { first: number; after?: string } = { first: 50 },
+      hubConnections?: SaasPlatformHubConnection[]
+    ) => {
+      const connection = await SaasManagerInstanceDomain.loadInServiceInstances(
+        {
+          ...page,
+          orderBy,
+          orderMode,
+          searchTerm: SORT_CUSTOMER,
+          hubConnections,
+        }
+      );
+      return {
+        ids: connection.edges.map(({ node }) => node.id),
+        hasNextPage: connection.pageInfo.hasNextPage,
+      };
+    };
+
+    // The platforms with a value in their order, then the ones without, by id.
+    const expectedIdsOf = (withValue: SortKey[], withoutValue: SortKey[]) => [
+      ...withValue.map((key) => idsByPlatform.get(key)),
+      ...withoutValue.map((key) => idsByPlatform.get(key)).sort(),
+    ];
+
+    const ORDERS: [SaasPlatformOrdering, OrderingMode, SortKey[], SortKey[]][] =
+      [
+        [
+          SaasPlatformOrdering.Organization,
+          OrderingMode.Asc,
+          ['twoRegistrations', 'xtmOne', 'elasticsearch'],
+          ['noMeasure', 'noOwner', 'newestWithoutOwner'],
+        ],
+        [
+          SaasPlatformOrdering.Organization,
+          OrderingMode.Desc,
+          ['elasticsearch', 'xtmOne', 'twoRegistrations'],
+          ['noMeasure', 'noOwner', 'newestWithoutOwner'],
+        ],
+        [
+          SaasPlatformOrdering.Database,
+          OrderingMode.Asc,
+          ['xtmOne', 'twoRegistrations', 'elasticsearch', 'noOwner'],
+          ['noMeasure', 'newestWithoutOwner'],
+        ],
+        [
+          SaasPlatformOrdering.Database,
+          OrderingMode.Desc,
+          ['noOwner', 'elasticsearch', 'twoRegistrations', 'xtmOne'],
+          ['noMeasure', 'newestWithoutOwner'],
+        ],
+        [
+          SaasPlatformOrdering.FileStorage,
+          OrderingMode.Asc,
+          ['noOwner', 'twoRegistrations', 'xtmOne'],
+          ['elasticsearch', 'noMeasure', 'newestWithoutOwner'],
+        ],
+        [
+          SaasPlatformOrdering.FileStorage,
+          OrderingMode.Desc,
+          ['xtmOne', 'twoRegistrations', 'noOwner'],
+          ['elasticsearch', 'noMeasure', 'newestWithoutOwner'],
+        ],
+        [
+          SaasPlatformOrdering.Availability,
+          OrderingMode.Asc,
+          ['twoRegistrations', 'elasticsearch', 'noOwner'],
+          ['xtmOne', 'noMeasure', 'newestWithoutOwner'],
+        ],
+        [
+          SaasPlatformOrdering.Availability,
+          OrderingMode.Desc,
+          ['noOwner', 'elasticsearch', 'twoRegistrations'],
+          ['xtmOne', 'noMeasure', 'newestWithoutOwner'],
+        ],
+      ];
+
+    it.each(ORDERS)(
+      'should order the platforms by the %s shown, %s, the ones without it last',
+      async (orderBy, orderMode, withValue, withoutValue) => {
+        // When
+        const { ids } = await idsOfPage(orderBy, orderMode);
+
+        // Then
+        expect(ids).toEqual(expectedIdsOf(withValue, withoutValue));
+      }
+    );
+
+    it.each(ORDERS)(
+      'should split the platforms ordered by the %s, %s, in pages that follow each other',
+      async (orderBy, orderMode, withValue, withoutValue) => {
+        // When
+        const [firstPage, secondPage] = await Promise.all([
+          idsOfPage(orderBy, orderMode, { first: 4 }),
+          idsOfPage(orderBy, orderMode, { first: 4, after: btoa('4') }),
+        ]);
+
+        // Then
+        expect({
+          ids: [...firstPage.ids, ...secondPage.ids],
+          hasNextPage: [firstPage.hasNextPage, secondPage.hasNextPage],
+        }).toEqual({
+          ids: expectedIdsOf(withValue, withoutValue),
+          hasNextPage: [true, false],
+        });
+      }
+    );
+
+    it('should order the connected platforms by the organization shown', async () => {
+      // When
+      const { ids } = await idsOfPage(
+        SaasPlatformOrdering.Organization,
+        OrderingMode.Asc,
+        { first: 50 },
+        [SaasPlatformHubConnection.Connected]
+      );
+
+      // Then
+      expect(ids).toEqual(
+        expectedIdsOf(
+          ['twoRegistrations', 'elasticsearch'],
+          ['noOwner', 'newestWithoutOwner']
+        )
+      );
+    });
+  });
+
   describe('loadInServiceInstances searching the owner organization of the Hub', () => {
     const ORGANIZATION_NAME = 'Owner Search Organization';
     const ADMINISTRATOR_EMAIL = 'owner-search-admin@saas-owner.test';

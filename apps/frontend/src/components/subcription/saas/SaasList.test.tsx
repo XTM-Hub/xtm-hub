@@ -640,12 +640,8 @@ describe('SaasList', () => {
   );
 
   it.each([
-    ['CSMBoard.Organization'],
     ['CSMBoard.Administrators'],
     ['CSMBoard.Health'],
-    ['CSMBoard.Database'],
-    ['CSMBoard.FileStorage'],
-    ['CSMBoard.Availability'],
     ['CSMBoard.Version'],
     ['CSMBoard.Link'],
   ])(
@@ -702,6 +698,44 @@ describe('SaasList', () => {
       expect(lastQueryVariables()).toMatchObject({
         orderBy,
         orderMode: OrderingMode.Asc,
+      });
+    }
+  );
+
+  it.each`
+    header                     | orderBy                              | firstOrderMode       | secondOrderMode
+    ${'CSMBoard.Organization'} | ${SaasPlatformOrdering.Organization} | ${OrderingMode.Asc}  | ${OrderingMode.Desc}
+    ${'CSMBoard.Database'}     | ${SaasPlatformOrdering.Database}     | ${OrderingMode.Desc} | ${OrderingMode.Asc}
+    ${'CSMBoard.FileStorage'}  | ${SaasPlatformOrdering.FileStorage}  | ${OrderingMode.Desc} | ${OrderingMode.Asc}
+    ${'CSMBoard.Availability'} | ${SaasPlatformOrdering.Availability} | ${OrderingMode.Asc}  | ${OrderingMode.Desc}
+  `(
+    'should fetch the first page ordered by $orderBy $firstOrderMode, then $secondOrderMode, when the user sorts the $header column twice',
+    async ({ header, orderBy, firstOrderMode, secondOrderMode }) => {
+      // Given a list on its second page
+      mockSeveralPages();
+      const { user } = renderWithCapabilities([
+        PortalCapability.ReadSaasMetrics,
+      ]);
+      await goToSecondPage(user);
+      const columnHeader = within(screen.getByRole('table')).getByText(header);
+
+      // When the user clicks the column header
+      fireEvent.click(columnHeader);
+
+      // Then the first page is fetched ordered by that column, the most urgent platforms first
+      expect(lastQueryVariables()).toMatchObject({
+        orderBy,
+        orderMode: firstOrderMode,
+        after: FIRST_PAGE_CURSOR,
+      });
+
+      // When the user clicks it again
+      fireEvent.click(columnHeader);
+
+      // Then the order is reversed
+      expect(lastQueryVariables()).toMatchObject({
+        orderBy,
+        orderMode: secondOrderMode,
       });
     }
   );

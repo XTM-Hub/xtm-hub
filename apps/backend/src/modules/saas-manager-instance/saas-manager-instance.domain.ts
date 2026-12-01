@@ -19,6 +19,7 @@ import { escapeLikePattern } from '../../utils/format';
 import {
   selectConnectedSaasPlatformIds,
   selectSaasPlatformIdsByOwnerOrganizationLike,
+  selectShownSaasOwnerOrganizationName,
 } from '../registration/registration.domain';
 import {
   SAAS_PLATFORM_SLA_RATIO_SCALE,
@@ -200,6 +201,39 @@ const isHealthy = (): Knex.Raw =>
 const isHealth = (health: SaasPlatformHealth): Knex.Raw =>
   health === SaasPlatformHealth.Healthy ? isHealthy() : hasHealthIssue(health);
 
+// What each ordering sorts on, in that order: the value its column of the board shows, NULL without it.
+const SORT_VALUES: Record<
+  SaasPlatformOrdering,
+  () => (Knex.Raw | Knex.QueryBuilder)[]
+> = {
+  [SaasPlatformOrdering.CustomerName]: () => [
+    dbRaw('??', [`${TABLE}.customer_name`]),
+  ],
+  [SaasPlatformOrdering.Organization]: () => [
+    selectShownSaasOwnerOrganizationName(`${TABLE}.id`),
+  ],
+  [SaasPlatformOrdering.Product]: () => [dbRaw('??', [`${TABLE}.product`])],
+  // The plans named as a size by size, then the others by name.
+  [SaasPlatformOrdering.Plan]: () => [
+    dbRaw(
+      `CASE ? ${PLAN_SIZES.map((_, rank) => `WHEN ? THEN ${rank}`).join(' ')} END`,
+      [planSizeOf(), ...PLAN_SIZES]
+    ),
+    dbRaw('??', [`${TABLE}.plan_name`]),
+  ],
+  [SaasPlatformOrdering.EndDate]: () => [dbRaw('??', [`${TABLE}.end_date`])],
+  // The measures the health rates, as the board shows them.
+  [SaasPlatformOrdering.Database]: () => [
+    HEALTH_MEASURES[SaasPlatformHealth.Database].measure(),
+  ],
+  [SaasPlatformOrdering.FileStorage]: () => [
+    HEALTH_MEASURES[SaasPlatformHealth.FileStorage].measure(),
+  ],
+  [SaasPlatformOrdering.Availability]: () => [
+    HEALTH_MEASURES[SaasPlatformHealth.Availability].measure(),
+  ],
+};
+
 // The instances in service the search and every filter keep. The list and its facets read them from here only.
 const selectInServiceInstances = ({
   searchTerm,
@@ -349,23 +383,13 @@ export const SaasManagerInstanceDomain = {
       .count<{ totalCount: string }[]>('id as totalCount')
       .first();
 
-    if (orderBy === SaasPlatformOrdering.Plan) {
-      // The plans named as a size are ordered by size, before the others, in either direction.
-      query.orderByRaw(
-        `CASE ? ${PLAN_SIZES.map((_, rank) => `WHEN ? THEN ${rank}`).join(' ')} END ${orderMode} NULLS LAST`,
-        [planSizeOf(), ...PLAN_SIZES]
-      );
-    }
+    // Without the value, last in either direction; the id keeps the pages stable.
+    SORT_VALUES[orderBy]().forEach((value) =>
+      query.orderByRaw(`? ${orderMode} NULLS LAST`, [value])
+    );
     const offset = after ? Number(atob(after)) : 0;
     const rowsQuery = query
-      .orderBy([
-        {
-          column: orderBy === SaasPlatformOrdering.Plan ? 'plan_name' : orderBy,
-          order: orderMode,
-          nulls: 'last',
-        },
-        { column: 'id', order: 'asc' },
-      ])
+      .orderBy(`${TABLE}.id`, 'asc')
       .offset(offset)
       .limit(first)
       .select<

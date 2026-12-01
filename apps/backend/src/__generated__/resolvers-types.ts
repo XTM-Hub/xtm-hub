@@ -2981,8 +2981,12 @@ export type SaasPlatformMonthlySla = {
 };
 
 export enum SaasPlatformOrdering {
+  Availability = 'availability',
   CustomerName = 'customer_name',
+  Database = 'database',
   EndDate = 'end_date',
+  FileStorage = 'file_storage',
+  Organization = 'organization',
   Plan = 'plan',
   Product = 'product'
 }

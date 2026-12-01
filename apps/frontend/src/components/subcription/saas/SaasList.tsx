@@ -119,11 +119,12 @@ export const SaasList = () => {
         row.original.customer && <TruncatedText text={row.original.customer} />,
     },
     {
-      id: 'organization',
+      id: SaasPlatformOrdering.Organization,
+      accessorFn: (platform) =>
+        platform.registered_platform?.organization?.name,
+      sortDescFirst: false,
       header: t('CSMBoard.Organization'),
       size: 120,
-      // The platforms cannot be ordered by an organization of the Hub
-      enableSorting: false,
       cell: ({ row }) => {
         const organization = row.original.registered_platform?.organization;
         if (!organization) {
@@ -236,11 +237,12 @@ export const SaasList = () => {
         ),
     },
     {
-      id: 'database',
+      id: SaasPlatformOrdering.Database,
+      accessorFn: (platform) => getDatabaseUsagePercent(platform.storage),
+      // Like the contract end, the first sort shows the most urgent platforms first: here the fullest storages
+      sortDescFirst: true,
       header: t('CSMBoard.Database'),
       size: 100,
-      // The platforms cannot be ordered by the usage of a storage
-      enableSorting: false,
       cell: ({ row }) => (
         <SaasStorageUsage
           percent={getDatabaseUsagePercent(row.original.storage)}
@@ -254,10 +256,11 @@ export const SaasList = () => {
       ),
     },
     {
-      id: 'file_storage',
+      id: SaasPlatformOrdering.FileStorage,
+      accessorFn: (platform) => platform.storage?.s3_used_size?.percent,
+      sortDescFirst: true,
       header: t('CSMBoard.FileStorage'),
       size: 100,
-      enableSorting: false,
       cell: ({ row }) => (
         <SaasStorageUsage
           percent={row.original.storage?.s3_used_size?.percent}
@@ -271,10 +274,12 @@ export const SaasList = () => {
       ),
     },
     {
-      id: 'availability',
+      id: SaasPlatformOrdering.Availability,
+      accessorFn: (platform) => platform.sla_cmtd,
+      // The lowest availabilities, the ones that miss their SLA, first
+      sortDescFirst: false,
       header: t('CSMBoard.Availability'),
       size: 100,
-      enableSorting: false,
       cell: ({ row }) => {
         const { sla_cmtd: availability, health_issues } = row.original;
         if (availability === null) {
