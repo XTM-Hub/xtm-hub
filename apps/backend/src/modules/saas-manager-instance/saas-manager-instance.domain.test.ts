@@ -1,7 +1,6 @@
-import { v4 as uuidv4 } from 'uuid';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
-import { TEST_ORGANIZATIONS } from '../../../tests/tests.const';
+import { SERVICES, TEST_ORGANIZATIONS } from '../../../tests/tests.const';
 import {
   CommercialModel,
   FacetBucket,
@@ -10,6 +9,7 @@ import {
   PlatformConfigurationStatus,
   SaasPlatformContractEnd,
   type SaasPlatformContractEndRangeInput,
+  SaasPlatformHubConnection,
   SaasPlatformOrdering,
   SaasPlatformPlan,
   SaasProduct,
@@ -655,6 +655,9 @@ describe('saas manager instance domain', () => {
           { value: SaasPlatformContractEnd.Under_30Days, count: 2 },
           { value: SaasPlatformContractEnd.Ended, count: 1 },
         ],
+        hub_connections: [
+          { value: SaasPlatformHubConnection.NotConnected, count: 7 },
+        ],
       });
     });
 
@@ -846,6 +849,214 @@ describe('saas manager instance domain', () => {
     );
   });
 
+  describe('loadInServiceInstances filtered on the hub connection', () => {
+    const HUB_CUSTOMER = 'Hub connection test customer';
+    // Connected when the board links to its metrics: an active SaaS registration on a service instance not disabled,
+    // that is not an XTM One one. Each instance OCTI and L, but connectedOaev.
+    const REGISTRATIONS = {
+      connected: {},
+      connectedOaev: {},
+      noRegistration: null,
+      inactive: { status: PlatformConfigurationStatus.Inactive },
+      nonSaas: { commercialModel: CommercialModel.Other },
+      disabled: { creationStatus: ServiceInstanceCreationStatus.Disabled },
+      xtmOne: {
+        serviceDefinitionId: SERVICES.DEFINITIONS.XTMONE_REGISTRATION.ID,
+      },
+    };
+    type RegistrationKey = keyof typeof REGISTRATIONS;
+    const CONNECTED: RegistrationKey[] = ['connected', 'connectedOaev'];
+    const NOT_CONNECTED: RegistrationKey[] = [
+      'noRegistration',
+      'inactive',
+      'nonSaas',
+      'disabled',
+      'xtmOne',
+    ];
+    type HubFilters = Omit<
+      Parameters<typeof SaasManagerInstanceDomain.loadInServiceFacets>[0],
+      'searchTerm'
+    >;
+    const idsByRegistration = new Map<string, string>();
+    const otherIds: string[] = [];
+    const serviceInstanceIds: ServiceInstanceId[] = [];
+
+    beforeAll(async () => {
+      for (const [key, registration] of Object.entries(REGISTRATIONS)) {
+        const platformId = await TestHelper.saasManagerInstance.create({
+          customer_name: HUB_CUSTOMER,
+          product:
+            key === 'connectedOaev' ? SaasProduct.Oaev : SaasProduct.Octi,
+          data: { plan: 'L' },
+        });
+        idsByRegistration.set(key, platformId);
+        if (registration) {
+          serviceInstanceIds.push(
+            await TestHelper.saasManagerInstance.register({
+              platformId,
+              ...registration,
+            })
+          );
+        }
+      }
+      // Connected, but left out by the search.
+      const otherId = await TestHelper.saasManagerInstance.create({
+        customer_name: 'Another hub connection customer',
+        product: SaasProduct.Oaev,
+        data: { plan: 'L' },
+      });
+      otherIds.push(otherId);
+      serviceInstanceIds.push(
+        await TestHelper.saasManagerInstance.register({ platformId: otherId })
+      );
+    });
+
+    afterAll(async () => {
+      await TestHelper.saasManagerInstance.unregister(serviceInstanceIds);
+      await TestHelper.saasManagerInstance.delete([
+        ...idsByRegistration.values(),
+        ...otherIds,
+      ]);
+    });
+
+    const facetsOf = (filters: HubFilters) =>
+      SaasManagerInstanceDomain.loadInServiceFacets(
+        { searchTerm: HUB_CUSTOMER, ...filters },
+        contractEndBucketsOf()
+      );
+
+    const sortedIdsOf = async (filters: HubFilters) => {
+      const connection = await SaasManagerInstanceDomain.loadInServiceInstances(
+        {
+          first: 50,
+          orderBy: SaasPlatformOrdering.CustomerName,
+          orderMode: OrderingMode.Asc,
+          searchTerm: HUB_CUSTOMER,
+          ...filters,
+        }
+      );
+      return {
+        totalCount: connection.totalCount,
+        ids: connection.edges.map(({ node }) => node.id).sort(),
+      };
+    };
+
+    const sortedIdsOfKeys = (keys: RegistrationKey[]) =>
+      keys.map((key) => idsByRegistration.get(key)).sort();
+
+    it.each<[string, SaasPlatformHubConnection[] | null, RegistrationKey[]]>([
+      ['connected', [SaasPlatformHubConnection.Connected], CONNECTED],
+      [
+        'not connected, through no, an inactive, a non-SaaS, a disabled or an XTM One registration',
+        [SaasPlatformHubConnection.NotConnected],
+        NOT_CONNECTED,
+      ],
+      [
+        'of both connections',
+        [
+          SaasPlatformHubConnection.Connected,
+          SaasPlatformHubConnection.NotConnected,
+        ],
+        [...CONNECTED, ...NOT_CONNECTED],
+      ],
+      ['of an empty list', [], [...CONNECTED, ...NOT_CONNECTED]],
+      ['of no list', null, [...CONNECTED, ...NOT_CONNECTED]],
+    ])(
+      'should keep the instances %s',
+      async (_, hubConnections, expectedKeys) => {
+        // When
+        const result = await sortedIdsOf({ hubConnections });
+
+        // Then
+        expect(result).toEqual({
+          totalCount: expectedKeys.length,
+          ids: sortedIdsOfKeys(expectedKeys),
+        });
+      }
+    );
+
+    it('should keep the connected instances of both the products, the plans and the search term', async () => {
+      // When
+      const result = await sortedIdsOf({
+        hubConnections: [SaasPlatformHubConnection.Connected],
+        products: [SaasProduct.Oaev],
+        plans: [SaasPlatformPlan.L],
+      });
+
+      // Then
+      expect(result).toEqual({
+        totalCount: 1,
+        ids: sortedIdsOfKeys(['connectedOaev']),
+      });
+    });
+
+    it.each<['products' | 'hub_connections', HubFilters, FacetBucket[]]>([
+      [
+        'hub_connections',
+        {
+          hubConnections: [SaasPlatformHubConnection.Connected],
+          products: [SaasProduct.Octi],
+        },
+        [
+          { value: SaasPlatformHubConnection.NotConnected, count: 5 },
+          { value: SaasPlatformHubConnection.Connected, count: 1 },
+        ],
+      ],
+      [
+        'products',
+        {
+          hubConnections: [SaasPlatformHubConnection.Connected],
+          products: [SaasProduct.Octi],
+        },
+        [
+          { value: SaasProduct.Oaev, count: 1 },
+          { value: SaasProduct.Octi, count: 1 },
+        ],
+      ],
+    ])(
+      'should count the %s with the other filters, but not its own',
+      async (facet, filters, expected) => {
+        // When
+        const facets = await facetsOf(filters);
+
+        // Then
+        expect(facets[facet]).toEqual(expected);
+      }
+    );
+
+    it.each<[SaasPlatformHubConnection, HubFilters, number]>([
+      [
+        SaasPlatformHubConnection.Connected,
+        { hubConnections: [SaasPlatformHubConnection.Connected] },
+        2,
+      ],
+      [
+        SaasPlatformHubConnection.NotConnected,
+        {
+          hubConnections: [SaasPlatformHubConnection.NotConnected],
+          products: [SaasProduct.Octi],
+        },
+        5,
+      ],
+    ])(
+      'should count in the hub connections as many instances as the list keeps when %s alone is checked',
+      async (value, filters, expected) => {
+        // When
+        const [facets, { totalCount }] = await Promise.all([
+          facetsOf(filters),
+          sortedIdsOf(filters),
+        ]);
+
+        // Then
+        expect({
+          count: facets.hub_connections.find((bucket) => bucket.value === value)
+            ?.count,
+          totalCount,
+        }).toEqual({ count: expected, totalCount: expected });
+      }
+    );
+  });
+
   describe('loadInServiceInstances searching the owner organization of the Hub', () => {
     const ORGANIZATION_NAME = 'Owner Search Organization';
     const ADMINISTRATOR_EMAIL = 'owner-search-admin@saas-owner.test';
@@ -883,18 +1094,13 @@ describe('saas manager instance domain', () => {
         product: SaasProduct.Octi,
         data: { plan: 'XL' },
       });
-      const serviceInstanceId = uuidv4() as ServiceInstanceId;
-      serviceInstanceIds.push(serviceInstanceId);
-      await TestHelper.serviceInstance.create({
-        id: serviceInstanceId,
-        creation_status: creationStatus,
-      });
-      await TestHelper.platformConfiguration.create({
-        service_instance_id: serviceInstanceId,
-        platform_id: platformId,
+      const serviceInstanceId = await TestHelper.saasManagerInstance.register({
+        platformId,
         status,
-        commercial_model: commercialModel,
+        commercialModel,
+        creationStatus,
       });
+      serviceInstanceIds.push(serviceInstanceId);
       for (const subscription of subscriptions) {
         await TestHelper.subscription.create({
           organization_id: subscription.organizationId,
@@ -963,11 +1169,8 @@ describe('saas manager instance domain', () => {
         await TestHelper.subscription.delete({
           service_instance_id: serviceInstanceId,
         });
-        await TestHelper.platformConfiguration.delete({
-          service_instance_id: serviceInstanceId,
-        });
-        await TestHelper.serviceInstance.delete({ id: serviceInstanceId });
       }
+      await TestHelper.saasManagerInstance.unregister(serviceInstanceIds);
       await TestHelper.saasManagerInstance.delete(Object.values(platformIds));
       for (const userOrganizationId of userOrganizationIds) {
         await TestHelper.user_OrganizationCapability.delete({
@@ -1022,6 +1225,9 @@ describe('saas manager instance domain', () => {
         products: [{ value: SaasProduct.Octi, count: 1 }],
         plans: [{ value: SaasPlatformPlan.Xl, count: 1 }],
         contract_ends: [],
+        hub_connections: [
+          { value: SaasPlatformHubConnection.Connected, count: 1 },
+        ],
       });
     });
 

@@ -56,6 +56,7 @@
     "ContractEndFrom": "Du",
     "ContractEndTo": "Au",
     "ContractEndRangeInvalid": "Choisissez une date égale ou postérieure à la date « Du ».",
+    "HubConnection": "Connexion au Hub",
     "EndsIn": "dans {days} j",
     "ContractEnded": "Terminé",
     "Link": "Métriques SaaS",

@@ -59,6 +59,7 @@ type SaasManagerInstanceFacets {
   # under_30_days does. With contractEndRange, custom counts the platforms within its days. The platforms without an
   # end date are not counted.
   contract_ends: [FacetBucket!]!
+  hub_connections: [FacetBucket!]!
 }
 
 type Query {
@@ -69,5 +70,6 @@ type Query {
     plans: [SaasPlatformPlan!]
     contractEnds: [SaasPlatformContractEnd!]
     contractEndRange: SaasPlatformContractEndRangeInput
+    hubConnections: [SaasPlatformHubConnection!]
   ): SaasManagerInstanceFacets!
 }

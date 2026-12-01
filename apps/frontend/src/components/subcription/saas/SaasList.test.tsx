@@ -12,6 +12,7 @@ import {
   SaasPlatformContractEnd,
   SaasPlatformContractStatus,
   SaasPlatformHealthIssue,
+  SaasPlatformHubConnection,
   SaasPlatformOrdering,
   SaasPlatformPlan,
   type SaasPlatformRowFragment,
@@ -320,6 +321,7 @@ describe('SaasList', () => {
       plans: null,
       contractEnds: null,
       contractEndRange: null,
+      hubConnections: null,
     });
   });
 
@@ -907,6 +909,7 @@ describe('SaasList', () => {
         plans: [SaasPlatformPlan.Xl],
         contractEnds: [SaasPlatformContractEnd.Ended],
         contractEndRange: null,
+        hubConnections: null,
       })
     );
   });
@@ -924,6 +927,7 @@ describe('SaasList', () => {
         { value: SaasPlatformContractEnd.Under_90Days, count: 5 },
         { value: SaasPlatformContractEnd.Under_30Days, count: 2 },
       ],
+      hub_connections: [],
     });
     const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
 
@@ -1105,6 +1109,104 @@ describe('SaasList', () => {
       screen.queryByRole('textbox', { name: CONTRACT_END_FROM_LABEL })
     ).not.toBeInTheDocument();
     expect(lastQueryVariables()).toMatchObject({ contractEndRange: null });
+  });
+
+  it.each`
+    optionLabels                                                                                  | hubConnections
+    ${['XtmPlatformTrial.Products.StatusActive']}                                                 | ${[SaasPlatformHubConnection.Connected]}
+    ${['XtmPlatformTrial.Products.StatusNotConnected']}                                           | ${[SaasPlatformHubConnection.NotConnected]}
+    ${['XtmPlatformTrial.Products.StatusNotConnected', 'XtmPlatformTrial.Products.StatusActive']} | ${[SaasPlatformHubConnection.Connected, SaasPlatformHubConnection.NotConnected]}
+  `(
+    'should fetch the first page of the saas platforms and their facets with the hub connections $hubConnections',
+    async ({ optionLabels, hubConnections }) => {
+      // Given a list on its second page
+      mockSeveralPages();
+      const { user } = renderWithCapabilities([
+        PortalCapability.ReadSaasMetrics,
+      ]);
+      await goToSecondPage(user);
+
+      // When the user checks hub connections
+      for (const optionLabel of optionLabels) {
+        await checkFilter(user, 'CSMBoard.HubConnection', optionLabel);
+      }
+
+      // Then the first page of the list and the facets are fetched with them, in the order of the options
+      expect(lastQueryVariables()).toMatchObject({
+        hubConnections,
+        after: FIRST_PAGE_CURSOR,
+      });
+      expect(lastFacetsCall()?.[1]).toMatchObject({ hubConnections });
+    }
+  );
+
+  it('should fetch the saas platforms of every hub connection again when the user unchecks it', async () => {
+    // Given a list filtered on the connected platforms
+    const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+    await checkFilter(
+      user,
+      'CSMBoard.HubConnection',
+      'XtmPlatformTrial.Products.StatusActive'
+    );
+
+    // When the user unchecks it
+    await user.click(
+      screen.getByRole('checkbox', {
+        name: 'XtmPlatformTrial.Products.StatusActive',
+      })
+    );
+
+    // Then the list and its facets are fetched without hub connection filter
+    expect(lastQueryVariables()).toMatchObject({ hubConnections: null });
+    expect(lastFacetsCall()?.[1]).toMatchObject({ hubConnections: null });
+  });
+
+  it('should show the count of each hub connection, one with no platform at 0', async () => {
+    // Given facets counting the connected platforms only
+    mockFacets({
+      products: [],
+      plans: [],
+      contract_ends: [],
+      hub_connections: [
+        { value: SaasPlatformHubConnection.Connected, count: 9 },
+      ],
+    });
+    const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+
+    // When the user opens the hub connection filter
+    await expandFilterSection(user, 'CSMBoard.HubConnection');
+
+    // Then each hub connection shows its count
+    expect(
+      getFilterValueRow('XtmPlatformTrial.Products.StatusActive')?.textContent
+    ).toBe('XtmPlatformTrial.Products.StatusActive9');
+    expect(
+      getFilterValueRow('XtmPlatformTrial.Products.StatusNotConnected')
+        ?.textContent
+    ).toBe('XtmPlatformTrial.Products.StatusNotConnected0');
+  });
+
+  it('should clear the hub connections when the user clears all the filters', async () => {
+    // Given a list filtered on the platforms not connected to the Hub
+    const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+    await checkFilter(
+      user,
+      'CSMBoard.HubConnection',
+      'XtmPlatformTrial.Products.StatusNotConnected'
+    );
+
+    // When the user clears all the filters
+    await user.click(
+      screen.getByRole('button', { name: CLEAR_ALL_FILTERS_LABEL })
+    );
+
+    // Then the list is fetched without hub connection filter
+    expect(lastQueryVariables()).toMatchObject({ hubConnections: null });
+    expect(
+      screen.getByRole('checkbox', {
+        name: 'XtmPlatformTrial.Products.StatusNotConnected',
+      })
+    ).not.toBeChecked();
   });
 
   it('should fetch every saas platform again when the user clears the search', async () => {

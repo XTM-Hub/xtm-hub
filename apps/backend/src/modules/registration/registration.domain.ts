@@ -686,15 +686,28 @@ const getRegisteredPlatformsBaseQuery = () =>
     .modify(excludeDisabledServiceInstances);
 
 /**
- * The platform ids of the registrations SaasPlatform.registered_platform reads whose owner organization has a name, or
- * an administrator with an email, that the ILIKE pattern matches. Every organization: only a READ_SAAS_METRICS holder
- * lists the SaaS platforms, and its loader skips the organization filter. Any such registration of a platform id
- * matches, while the display keeps its most recently seen one.
+ * The registrations SaasPlatform.registered_platform reads, on a service instance not disabled: active and SaaS. Every
+ * organization: only a READ_SAAS_METRICS holder lists the SaaS platforms, and its loader skips the organization filter.
+ * The SaaS platform lists match any such registration of a platform id, while the display keeps its most recently seen
+ * one.
+ */
+const selectActiveSaasRegistrations = (): Knex.QueryBuilder =>
+  getRegisteredPlatformsBaseQuery()
+    .where(
+      'PlatformConfiguration.status',
+      '=',
+      PlatformConfigurationStatus.Active
+    )
+    .modify(whereSaasCommercialModel);
+
+/**
+ * The platform ids of the SaaS registrations whose owner organization has a name, or an administrator with an email,
+ * that the ILIKE pattern matches.
  */
 export const selectSaasPlatformIdsByOwnerOrganizationLike = (
   pattern: string
 ): Knex.QueryBuilder =>
-  getRegisteredPlatformsBaseQuery()
+  selectActiveSaasRegistrations()
     .join(
       getPlatformOwnerSubscriptionsQuery()
         .select('service_instance_id', 'organization_id')
@@ -709,12 +722,6 @@ export const selectSaasPlatformIdsByOwnerOrganizationLike = (
       '=',
       'OwnerSubscription.organization_id'
     )
-    .where(
-      'PlatformConfiguration.status',
-      '=',
-      PlatformConfigurationStatus.Active
-    )
-    .modify(whereSaasCommercialModel)
     .where((owner) =>
       owner
         .whereILike('Organization.name', pattern)
@@ -725,6 +732,18 @@ export const selectSaasPlatformIdsByOwnerOrganizationLike = (
             pattern
           )
         )
+    )
+    .select('PlatformConfiguration.platform_id');
+
+/**
+ * The platform ids of the SaaS registrations the board links to their metrics: any but an XTM One registration, which
+ * has no metrics page. Never null, so that NOT IN on them is safe.
+ */
+export const selectConnectedSaasPlatformIds = (): Knex.QueryBuilder =>
+  selectActiveSaasRegistrations()
+    .whereNot(
+      'ServiceDefinition.identifier',
+      ServiceDefinitionIdentifier.XtmoneRegistration
     )
     .select('PlatformConfiguration.platform_id');
 

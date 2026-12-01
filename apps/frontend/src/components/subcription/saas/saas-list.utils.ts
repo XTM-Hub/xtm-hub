@@ -17,6 +17,7 @@ import {
   SaasPlatformContractEnd,
   type SaasPlatformContractEndRangeInput,
   SaasPlatformHealthIssue,
+  SaasPlatformHubConnection,
   SaasPlatformPlan,
   type SaasPlatformRowFragment,
   SaasProduct,
@@ -80,6 +81,22 @@ export const SAAS_CONTRACT_END_OPTION_LABEL_KEYS: Record<
   [CUSTOM_CONTRACT_END]: 'CSMBoard.ContractEndCustom',
 };
 
+export const SAAS_PLATFORM_HUB_CONNECTIONS = [
+  SaasPlatformHubConnection.Connected,
+  SaasPlatformHubConnection.NotConnected,
+];
+
+// The words the trial already uses for a product connected to the Hub, or not.
+export const SAAS_PLATFORM_HUB_CONNECTION_LABEL_KEYS: Record<
+  SaasPlatformHubConnection,
+  string
+> = {
+  [SaasPlatformHubConnection.Connected]:
+    'XtmPlatformTrial.Products.StatusActive',
+  [SaasPlatformHubConnection.NotConnected]:
+    'XtmPlatformTrial.Products.StatusNotConnected',
+};
+
 // Both bounds are optional and inclusive.
 export interface SaasContractEndRange {
   from: Date | null;
@@ -93,6 +110,7 @@ export interface SaasListFilters {
   contractEnds: SaasPlatformContractEnd[];
   // Null while the custom contract end is not checked.
   contractEndRange: SaasContractEndRange | null;
+  hubConnections: SaasPlatformHubConnection[];
 }
 
 export const NO_SAAS_LIST_FILTERS: SaasListFilters = {
@@ -100,6 +118,7 @@ export const NO_SAAS_LIST_FILTERS: SaasListFilters = {
   plans: [],
   contractEnds: [],
   contractEndRange: null,
+  hubConnections: [],
 };
 
 export const hasSaasListFilters = ({
@@ -107,11 +126,13 @@ export const hasSaasListFilters = ({
   plans,
   contractEnds,
   contractEndRange,
+  hubConnections,
 }: SaasListFilters): boolean =>
   products.length > 0 ||
   plans.length > 0 ||
   contractEnds.length > 0 ||
-  contractEndRange !== null;
+  contractEndRange !== null ||
+  hubConnections.length > 0;
 
 const padDatePart = (part: number) => String(part).padStart(2, '0');
 
@@ -148,11 +169,13 @@ export const toSaasListFilterVariables = ({
   plans,
   contractEnds,
   contractEndRange,
+  hubConnections,
 }: SaasListFilters) => ({
   products: products.length > 0 ? products : null,
   plans: plans.length > 0 ? plans : null,
   contractEnds: contractEnds.length > 0 ? contractEnds : null,
   contractEndRange: toContractEndRangeVariable(contractEndRange),
+  hubConnections: hubConnections.length > 0 ? hubConnections : null,
 });
 
 export const toContractEndOptions = ({
@@ -178,7 +201,8 @@ export const fromContractEndOptions = (
     : null,
 });
 
-export type SaasListFilterKey = 'products' | 'plans' | 'contractEnds';
+export type SaasListFilterKey =
+  'products' | 'plans' | 'contractEnds' | 'hubConnections';
 
 export type SaasListFacetCounts = Record<
   SaasListFilterKey,
@@ -189,10 +213,12 @@ export const toSaasListFacetCounts = ({
   products,
   plans,
   contract_ends,
+  hub_connections,
 }: SaasManagerPlatformFacetsQuery['saasManagerPlatformFacets']): SaasListFacetCounts => ({
   products: toFacetCountMap(products),
   plans: toFacetCountMap(plans),
   contractEnds: toFacetCountMap(contract_ends),
+  hubConnections: toFacetCountMap(hub_connections),
 });
 
 // The checkbox list keys each checked value, with no child value.

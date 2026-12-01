@@ -16,6 +16,8 @@ import {
   NO_SAAS_LIST_FILTERS,
   SAAS_CONTRACT_END_OPTION_LABEL_KEYS,
   SAAS_CONTRACT_END_OPTIONS,
+  SAAS_PLATFORM_HUB_CONNECTION_LABEL_KEYS,
+  SAAS_PLATFORM_HUB_CONNECTIONS,
   SAAS_PLATFORM_PLANS,
   SAAS_PRODUCTS,
   type SaasListFilterKey,
@@ -474,6 +476,23 @@ export const SaasList = () => {
             />
           )}
         </>
+      ),
+    },
+    hubConnections: {
+      title: t('CSMBoard.HubConnection'),
+      node: (
+        <SaasListFilter
+          label={t('CSMBoard.HubConnection')}
+          options={SAAS_PLATFORM_HUB_CONNECTIONS}
+          getOptionLabel={(hubConnection) =>
+            t(SAAS_PLATFORM_HUB_CONNECTION_LABEL_KEYS[hubConnection])
+          }
+          selectedValues={filters.hubConnections}
+          facetCounts={facetCounts?.hubConnections}
+          onSelectedValuesChange={(hubConnections) =>
+            updateFilters({ hubConnections })
+          }
+        />
       ),
     },
   };

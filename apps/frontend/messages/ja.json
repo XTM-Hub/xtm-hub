@@ -56,6 +56,7 @@
     "ContractEndFrom": "開始日",
     "ContractEndTo": "終了日",
     "ContractEndRangeInvalid": "開始日と同じか、それより後の日付を選択してください。",
+    "HubConnection": "Hubへの接続",
     "EndsIn": "あと{days}日",
     "ContractEnded": "終了",
     "Link": "SaaS指標",

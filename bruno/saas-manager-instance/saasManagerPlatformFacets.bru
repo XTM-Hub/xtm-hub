@@ -21,6 +21,7 @@ body:graphql {
     $plans: [SaasPlatformPlan!]
     $contractEnds: [SaasPlatformContractEnd!]
     $contractEndRange: SaasPlatformContractEndRangeInput
+    $hubConnections: [SaasPlatformHubConnection!]
   ) {
     saasManagerPlatformFacets(
       searchTerm: $searchTerm
@@ -28,6 +29,7 @@ body:graphql {
       plans: $plans
       contractEnds: $contractEnds
       contractEndRange: $contractEndRange
+      hubConnections: $hubConnections
     ) {
       products {
         value
@@ -41,6 +43,10 @@ body:graphql {
         value
         count
       }
+      hub_connections {
+        value
+        count
+      }
     }
   }
 }
@@ -51,7 +57,8 @@ body:graphql:vars {
     "products": null,
     "plans": null,
     "contractEnds": null,
-    "contractEndRange": null
+    "contractEndRange": null,
+    "hubConnections": null
   }
 }
 

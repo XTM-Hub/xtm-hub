@@ -3,6 +3,7 @@ import {
   FacetBucket,
   OrderingMode,
   SaasManagerInstanceFacets,
+  SaasPlatformHubConnection,
   SaasPlatformOrdering,
   SaasPlatformPlan,
   SaasProduct,
@@ -13,7 +14,10 @@ import type {
   SaasManagerInstanceInitializer,
 } from '../../model/kanel/public/SaasManagerInstance';
 import { escapeLikePattern } from '../../utils/format';
-import { selectSaasPlatformIdsByOwnerOrganizationLike } from '../registration/registration.domain';
+import {
+  selectConnectedSaasPlatformIds,
+  selectSaasPlatformIdsByOwnerOrganizationLike,
+} from '../registration/registration.domain';
 import { IN_SERVICE_STATUS_FAMILY } from './saas-manager-instance.schema';
 
 const TABLE = 'SaasManagerInstance';
@@ -33,6 +37,7 @@ export interface SaasManagerInstanceFilters {
   products?: SaasProduct[] | null;
   plans?: SaasPlatformPlan[] | null;
   endDateRanges?: SaasManagerInstanceEndDateRange[] | null;
+  hubConnections?: SaasPlatformHubConnection[] | null;
 }
 
 export interface SaasManagerInstancePagination extends SaasManagerInstanceFilters {
@@ -78,12 +83,26 @@ const isEndDateIn = ({ from, to }: SaasManagerInstanceEndDateRange) => {
   );
 };
 
+const HUB_CONNECTIONS: SaasPlatformHubConnection[] = Object.values(
+  SaasPlatformHubConnection
+);
+
+// Whether the board links the instance to its metrics, as its registered_platform shows it.
+const isHubConnection = (hubConnection: SaasPlatformHubConnection) =>
+  dbRaw(
+    hubConnection === SaasPlatformHubConnection.Connected
+      ? '?? IN ?'
+      : '?? NOT IN ?',
+    [`${TABLE}.id`, selectConnectedSaasPlatformIds()]
+  );
+
 // The instances in service the search and every filter keep. The list and its facets read them from here only.
 const selectInServiceInstances = ({
   searchTerm,
   products,
   plans,
   endDateRanges,
+  hubConnections,
 }: SaasManagerInstanceFilters) => {
   const query = db<SaasManagerInstance>(TABLE).where({
     status_family: IN_SERVICE_STATUS_FAMILY,
@@ -102,6 +121,15 @@ const selectInServiceInstances = ({
   if (endDateRanges && endDateRanges.length > 0) {
     query.where((inAnyRange) => {
       endDateRanges.forEach((range) => inAnyRange.orWhere(isEndDateIn(range)));
+    });
+  }
+  const connections = new Set(hubConnections);
+  // Every connection is every instance.
+  if (connections.size > 0 && connections.size < HUB_CONNECTIONS.length) {
+    query.where((inAnyConnection) => {
+      connections.forEach((hubConnection) =>
+        inAnyConnection.orWhere(isHubConnection(hubConnection))
+      );
     });
   }
   if (searchTerm) {
@@ -202,17 +230,9 @@ export const SaasManagerInstanceDomain = {
     after,
     orderBy,
     orderMode,
-    searchTerm,
-    products,
-    plans,
-    endDateRanges,
+    ...filters
   }: SaasManagerInstancePagination) => {
-    const query = selectInServiceInstances({
-      searchTerm,
-      products,
-      plans,
-      endDateRanges,
-    });
+    const query = selectInServiceInstances(filters);
 
     const totalCountQuery = query
       .clone()
@@ -293,10 +313,23 @@ export const SaasManagerInstanceDomain = {
       )
     );
 
-    const [products, plans, contractEnds] = await Promise.all([
+    const hubConnectionsQuery = selectInServiceInstances({
+      ...filters,
+      hubConnections: null,
+    }).first<Partial<Record<string, number>> | undefined>(
+      HUB_CONNECTIONS.map((hubConnection) =>
+        dbRaw('(COUNT(*) FILTER (WHERE ?))::int as ??', [
+          isHubConnection(hubConnection),
+          hubConnection,
+        ])
+      )
+    );
+
+    const [products, plans, contractEnds, hubConnections] = await Promise.all([
       productsQuery,
       plansQuery,
       contractEndsQuery,
+      hubConnectionsQuery,
     ]);
     return {
       products: toFacetBuckets(products),
@@ -305,6 +338,12 @@ export const SaasManagerInstanceDomain = {
         contractEndRanges.map(({ value }) => ({
           value,
           count: contractEnds?.[value] ?? 0,
+        }))
+      ),
+      hub_connections: toFacetBuckets(
+        HUB_CONNECTIONS.map((hubConnection) => ({
+          value: hubConnection,
+          count: hubConnections?.[hubConnection] ?? 0,
         }))
       ),
     };

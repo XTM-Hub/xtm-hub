@@ -14,6 +14,7 @@ import {
   PlatformContract,
   PlatformIdentifier,
   SaasPlatformContractEnd,
+  SaasPlatformHubConnection,
   SaasPlatformMetricsPeriod,
   SaasPlatformOrdering,
   SaasPlatformPlan,
@@ -420,7 +421,7 @@ describe('product information app', () => {
       expect(callSpy).toHaveBeenCalledExactlyOnceWith(args);
     });
 
-    it('should read the page of the plans and the contract ends asked for', async () => {
+    it('should read the page of the plans, the contract ends and the hub connections asked for', async () => {
       // Given
       vi.useFakeTimers({
         toFake: ['Date'],
@@ -428,18 +429,21 @@ describe('product information app', () => {
       });
       const callSpy = mockSaasManagerPage();
       const plans = [SaasPlatformPlan.L, SaasPlatformPlan.Xl];
+      const hubConnections = [SaasPlatformHubConnection.Connected];
 
       // When
       await ProductInformationApp.loadSaasManagerPlatforms({
         ...args,
         plans,
         contractEnds: [SaasPlatformContractEnd.Ended],
+        hubConnections,
       });
 
       // Then
       expect(callSpy).toHaveBeenCalledExactlyOnceWith({
         ...args,
         plans,
+        hubConnections,
         endDateRanges: [{ to: '2026-10-28' }],
       });
     });

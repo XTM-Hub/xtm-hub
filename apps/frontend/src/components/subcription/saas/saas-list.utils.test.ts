@@ -24,6 +24,7 @@ import {
   PlatformIdentifier,
   SaasPlatformContractEnd,
   SaasPlatformHealthIssue,
+  SaasPlatformHubConnection,
   SaasPlatformPlan,
   SaasProduct,
   ServiceDefinitionIdentifier,
@@ -189,6 +190,7 @@ describe('toSaasListFilterVariables', () => {
       plans: null,
       contractEnds: null,
       contractEndRange: null,
+      hubConnections: null,
     });
   });
 
@@ -199,6 +201,7 @@ describe('toSaasListFilterVariables', () => {
       plans: [SaasPlatformPlan.L, SaasPlatformPlan.Xl],
       contractEnds: [SaasPlatformContractEnd.Ended],
       contractEndRange: { from: new Date(2027, 2, 15), to: null },
+      hubConnections: [SaasPlatformHubConnection.Connected],
     };
 
     // When
@@ -214,12 +217,13 @@ describe('toSaasListFilterVariables', () => {
 
 describe('hasSaasListFilters', () => {
   it.each`
-    checked                      | filters                                                                       | expected
-    ${'nothing'}                 | ${NO_SAAS_LIST_FILTERS}                                                       | ${false}
-    ${'a product'}               | ${{ ...NO_SAAS_LIST_FILTERS, products: [SaasProduct.Octi] }}                  | ${true}
-    ${'a plan'}                  | ${{ ...NO_SAAS_LIST_FILTERS, plans: [SaasPlatformPlan.S] }}                   | ${true}
-    ${'a contract end'}          | ${{ ...NO_SAAS_LIST_FILTERS, contractEnds: [SaasPlatformContractEnd.Ended] }} | ${true}
-    ${'the custom contract end'} | ${{ ...NO_SAAS_LIST_FILTERS, contractEndRange: { from: null, to: null } }}    | ${true}
+    checked                      | filters                                                                               | expected
+    ${'nothing'}                 | ${NO_SAAS_LIST_FILTERS}                                                               | ${false}
+    ${'a product'}               | ${{ ...NO_SAAS_LIST_FILTERS, products: [SaasProduct.Octi] }}                          | ${true}
+    ${'a plan'}                  | ${{ ...NO_SAAS_LIST_FILTERS, plans: [SaasPlatformPlan.S] }}                           | ${true}
+    ${'a contract end'}          | ${{ ...NO_SAAS_LIST_FILTERS, contractEnds: [SaasPlatformContractEnd.Ended] }}         | ${true}
+    ${'a hub connection'}        | ${{ ...NO_SAAS_LIST_FILTERS, hubConnections: [SaasPlatformHubConnection.Connected] }} | ${true}
+    ${'the custom contract end'} | ${{ ...NO_SAAS_LIST_FILTERS, contractEndRange: { from: null, to: null } }}            | ${true}
   `(
     'should return $expected when $checked is checked',
     ({ filters, expected }) => {
@@ -266,6 +270,9 @@ describe('toSaasListFacetCounts', () => {
         { value: SaasPlatformPlan.S, count: 2 },
       ],
       contract_ends: [{ value: SaasPlatformContractEnd.Ended, count: 1 }],
+      hub_connections: [
+        { value: SaasPlatformHubConnection.NotConnected, count: 4 },
+      ],
     };
 
     // When
@@ -276,6 +283,7 @@ describe('toSaasListFacetCounts', () => {
       products: { [SaasProduct.Octi]: 3 },
       plans: { [SaasPlatformPlan.Xl]: 5, [SaasPlatformPlan.S]: 2 },
       contractEnds: { [SaasPlatformContractEnd.Ended]: 1 },
+      hubConnections: { [SaasPlatformHubConnection.NotConnected]: 4 },
     });
   });
 });

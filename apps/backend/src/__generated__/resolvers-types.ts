@@ -2505,6 +2505,7 @@ export type QueryRegisteredSaasPlatformDataArgs = {
 export type QuerySaasManagerPlatformFacetsArgs = {
   contractEndRange?: InputMaybe<SaasPlatformContractEndRangeInput>;
   contractEnds?: InputMaybe<Array<SaasPlatformContractEnd>>;
+  hubConnections?: InputMaybe<Array<SaasPlatformHubConnection>>;
   plans?: InputMaybe<Array<SaasPlatformPlan>>;
   products?: InputMaybe<Array<SaasProduct>>;
   searchTerm?: InputMaybe<Scalars['String']['input']>;
@@ -2516,6 +2517,7 @@ export type QuerySaasManagerPlatformsArgs = {
   contractEndRange?: InputMaybe<SaasPlatformContractEndRangeInput>;
   contractEnds?: InputMaybe<Array<SaasPlatformContractEnd>>;
   first: Scalars['Int']['input'];
+  hubConnections?: InputMaybe<Array<SaasPlatformHubConnection>>;
   orderBy: SaasPlatformOrdering;
   orderMode: OrderingMode;
   plans?: InputMaybe<Array<SaasPlatformPlan>>;
@@ -2828,6 +2830,7 @@ export type SsoGroupRolePortal = {
 export type SaasManagerInstanceFacets = {
   __typename?: 'SaasManagerInstanceFacets';
   contract_ends: Array<FacetBucket>;
+  hub_connections: Array<FacetBucket>;
   plans: Array<FacetBucket>;
   products: Array<FacetBucket>;
 };
@@ -2918,6 +2921,11 @@ export enum SaasPlatformHealthIssue {
   Availability = 'availability',
   Database = 'database',
   FileStorage = 'file_storage'
+}
+
+export enum SaasPlatformHubConnection {
+  Connected = 'connected',
+  NotConnected = 'not_connected'
 }
 
 export type SaasPlatformMetadata = {
@@ -4104,6 +4112,7 @@ export type ResolversTypes = ResolversObject<{
   SaasPlatformData: ResolverTypeWrapper<SaasPlatformData>;
   SaasPlatformEdge: ResolverTypeWrapper<SaasPlatformEdge>;
   SaasPlatformHealthIssue: SaasPlatformHealthIssue;
+  SaasPlatformHubConnection: SaasPlatformHubConnection;
   SaasPlatformMetadata: ResolverTypeWrapper<SaasPlatformMetadata>;
   SaasPlatformMetricPoint: ResolverTypeWrapper<SaasPlatformMetricPoint>;
   SaasPlatformMetricSeries: ResolverTypeWrapper<SaasPlatformMetricSeries>;
@@ -5590,6 +5599,7 @@ export type SsoGroupRolePortalResolvers<ContextType = PortalContext, ParentType 
 
 export type SaasManagerInstanceFacetsResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['SaasManagerInstanceFacets'] = ResolversParentTypes['SaasManagerInstanceFacets']> = ResolversObject<{
   contract_ends?: Resolver<Array<ResolversTypes['FacetBucket']>, ParentType, ContextType>;
+  hub_connections?: Resolver<Array<ResolversTypes['FacetBucket']>, ParentType, ContextType>;
   plans?: Resolver<Array<ResolversTypes['FacetBucket']>, ParentType, ContextType>;
   products?: Resolver<Array<ResolversTypes['FacetBucket']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;

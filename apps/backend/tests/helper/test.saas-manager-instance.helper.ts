@@ -1,11 +1,21 @@
 import { v4 as uuidv4 } from 'uuid';
 import { db } from '../../knexfile';
+import {
+  CommercialModel,
+  PlatformConfigurationStatus,
+  ServiceInstanceCreationStatus,
+} from '../../src/__generated__/resolvers-types';
 import SaasManagerInstance, {
   SaasManagerInstanceId,
 } from '../../src/model/kanel/public/SaasManagerInstance';
+import type { ServiceDefinitionId } from '../../src/model/kanel/public/ServiceDefinition';
+import type { ServiceInstanceId } from '../../src/model/kanel/public/ServiceInstance';
 import type { SaasManagerInstanceRow } from '../../src/modules/saas-manager-instance/saas-manager-instance.domain';
 import { IN_SERVICE_STATUS_FAMILY } from '../../src/modules/saas-manager-instance/saas-manager-instance.schema';
 import { toUtcDay } from '../../src/utils/format';
+import { SERVICES } from '../tests.const';
+import { TestPlatformConfigurationHelper } from './test-platform-configuration.helper';
+import { TestServiceHelper } from './test.service.helper';
 
 interface SaasManagerInstanceFixture {
   id?: string;
@@ -17,6 +27,14 @@ interface SaasManagerInstanceFixture {
   product?: string | null;
   status_family?: string | null;
   generated_at?: Date;
+}
+
+interface SaasManagerInstanceRegistration {
+  platformId: string;
+  status?: PlatformConfigurationStatus;
+  commercialModel?: CommercialModel;
+  creationStatus?: ServiceInstanceCreationStatus;
+  serviceDefinitionId?: ServiceDefinitionId;
 }
 
 export const TestSaasManagerInstanceHelper = {
@@ -56,6 +74,37 @@ export const TestSaasManagerInstanceHelper = {
       await db<SaasManagerInstance>('SaasManagerInstance')
         .whereIn('id', ids)
         .del();
+    },
+    // A registration of the instance in the Hub, an active SaaS one of OpenCTI on a ready service instance by default.
+    register: async ({
+      platformId,
+      status = PlatformConfigurationStatus.Active,
+      commercialModel = CommercialModel.Saas,
+      creationStatus = ServiceInstanceCreationStatus.Ready,
+      serviceDefinitionId = SERVICES.DEFINITIONS.OPENCTI_REGISTRATION.ID,
+    }: SaasManagerInstanceRegistration): Promise<ServiceInstanceId> => {
+      const serviceInstanceId = uuidv4() as ServiceInstanceId;
+      await TestServiceHelper.serviceInstance.create({
+        id: serviceInstanceId,
+        creation_status: creationStatus,
+        service_definition_id: serviceDefinitionId,
+      });
+      await TestPlatformConfigurationHelper.platformConfiguration.create({
+        service_instance_id: serviceInstanceId,
+        platform_id: platformId,
+        status,
+        commercial_model: commercialModel,
+      });
+      return serviceInstanceId;
+    },
+    // The registrations, once their subscriptions are deleted.
+    unregister: async (serviceInstanceIds: ServiceInstanceId[]) => {
+      for (const id of serviceInstanceIds) {
+        await TestPlatformConfigurationHelper.platformConfiguration.delete({
+          service_instance_id: id,
+        });
+        await TestServiceHelper.serviceInstance.delete({ id });
+      }
     },
   },
 };
