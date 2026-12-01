@@ -2,18 +2,29 @@ import { type PageInfo } from 'graphql-relay/connection/connection';
 import pkg, { type Knex } from 'knex';
 import { baseConfig } from './knexconfig';
 import {
+  CompetitorOrdering,
   DeploymentRequestFilter,
   DeploymentRequestFilterKey,
+  DeploymentRequestOrdering,
   DocumentMetadataKeyCode,
+  DocumentOrdering,
+  EpicOrdering,
   FeatureFlag,
   Filter,
   FilterKey,
   LogicalFilterInput,
   LogicalOperator,
+  OrganizationOrdering,
   ServiceInstanceFilter,
   ServiceInstanceFilterKey,
+  ServiceInstanceOrdering,
+  SolutionCategoryOrdering,
   SubscriptionFilter,
   SubscriptionFilterKey,
+  SubscriptionOrdering,
+  UseCaseOrdering,
+  UserOrdering,
+  UserServiceOrdering,
 } from './src/__generated__/resolvers-types';
 import portalConfig from './src/config';
 import { databaseContext } from './src/context/database.context';
@@ -125,6 +136,7 @@ interface Pagination {
   first?: number | null;
   after?: string | null;
   orderMode?: string | null;
+  // A value of the ordering enum of the entity, mapped to its column by ORDER_ALLOW_LISTS: any other value is refused
   orderBy?: string | null;
   filters?: Filters | null;
   logicalFilters?: LogicalFilterInput | null;
@@ -564,17 +576,124 @@ const FILTER_HANDLERS_BY_SCOPE = new Map<string, Map<string, FilterHandler>>(
   ])
 );
 
+// A client error that carries neither the refused value nor anything of the database
+const refusedRequestError = (code: BadRequestErrorCode) => {
+  const error = BadRequestError(code);
+  // BadRequestError sets no code of its own, and Apollo would answer INTERNAL_SERVER_ERROR
+  error.extensions = { code: ErrorType.BadRequest };
+  return error;
+};
+
 // Throws before any query is built, with a client error that carries neither the key nor anything of the database
 const getFilterHandler = (scope: string, key: string): FilterHandler => {
   const handler = FILTER_HANDLERS_BY_SCOPE.get(scope)?.get(key);
   if (!handler) {
     logApp.warn('Filter key refused', { scope, key });
-    const error = BadRequestError(BadRequestErrorCode.InvalidFilterKey);
-    // BadRequestError sets no code of its own, and Apollo would answer INTERNAL_SERVER_ERROR
-    error.extensions = { code: ErrorType.BadRequest };
-    throw error;
+    throw refusedRequestError(BadRequestErrorCode.InvalidFilterKey);
   }
   return handler;
+};
+
+// What a request may order on, per entity: the `orderBy` of the request (a value of a GraphQL ordering enum) mapped to
+// the column it sorts, qualified with its table or the alias of the query. An `orderBy` that is not listed is refused
+// (getOrderColumn); nothing falls back to using the value as a column. An entity with no list refuses every `orderBy`.
+// One list per table: the two queries backed by `User` sort on the same columns, so they share it.
+const ORDER_ALLOW_LISTS = {
+  Competitor: {
+    [CompetitorOrdering.Name]: 'Competitor.name',
+    [CompetitorOrdering.Tier]: 'Competitor.tier',
+    [CompetitorOrdering.Domain]: 'Competitor.domain',
+  },
+  DeploymentRequest: {
+    [DeploymentRequestOrdering.RequesterEmail]: 'User.email',
+    [DeploymentRequestOrdering.OrganizationName]: 'Organization.name',
+    [DeploymentRequestOrdering.StartDate]: 'DeploymentRequest.start_date',
+    [DeploymentRequestOrdering.EndDate]: 'DeploymentRequest.end_date',
+    [DeploymentRequestOrdering.HubStatus]: 'DeploymentRequest.hub_status',
+    [DeploymentRequestOrdering.Region]: 'DeploymentRequest.region',
+    [DeploymentRequestOrdering.Ordering]: 'DeploymentRequest.ordering',
+    [DeploymentRequestOrdering.RequestDate]: 'DeploymentRequest.request_date',
+    [DeploymentRequestOrdering.CancellationDate]:
+      'DeploymentRequest.cancellation_date',
+    [DeploymentRequestOrdering.CancellationUserEmail]: 'CancellationUser.email',
+    [DeploymentRequestOrdering.CancellationReason]:
+      'DeploymentRequest.cancellation_reason',
+  },
+  // `download_number` of DocumentOrdering is not a column of Document any more: it is refused
+  Document: {
+    [DocumentOrdering.FileName]: 'Document.file_name',
+    [DocumentOrdering.Description]: 'Document.description',
+    [DocumentOrdering.CreatedAt]: 'Document.created_at',
+    [DocumentOrdering.UpdatedAt]: 'Document.updated_at',
+    [DocumentOrdering.Name]: 'Document.name',
+  },
+  Epic: {
+    [EpicOrdering.Title]: 'Epic.title',
+  },
+  // Set by the code of loadPaginatedNewsFeedItems, the news feed has no ordering enum
+  NewsFeedItem: {
+    creation_date: 'NewsFeedItem.creation_date',
+  },
+  Organization: {
+    [OrganizationOrdering.Name]: 'Organization.name',
+  },
+  ServiceInstance: {
+    [ServiceInstanceOrdering.Name]: 'ServiceInstance.name',
+    [ServiceInstanceOrdering.Description]: 'ServiceInstance.description',
+    [ServiceInstanceOrdering.Ordering]: 'ServiceInstance.ordering',
+  },
+  SolutionCategory: {
+    [SolutionCategoryOrdering.Name]: 'SolutionCategory.name',
+  },
+  // The joins that the ordering needs are made by loadSubscriptions
+  Subscription: {
+    [SubscriptionOrdering.OrganizationName]: 'Organization.name',
+    [SubscriptionOrdering.StartDate]: 'Subscription.start_date',
+    [SubscriptionOrdering.EndDate]: 'Subscription.end_date',
+    [SubscriptionOrdering.ServiceName]: 'ServiceInstance.name',
+    [SubscriptionOrdering.ServiceDescription]: 'ServiceDefinition.description',
+    [SubscriptionOrdering.ServiceType]: 'ServiceDefinition.identifier',
+    [SubscriptionOrdering.ServiceProvider]: 'ServiceDefinition.name',
+  },
+  UseCase: {
+    [UseCaseOrdering.Name]: 'UseCase.name',
+    [UseCaseOrdering.Color]: 'UseCase.color',
+  },
+  // The members listed by `users` and the pending users listed by `pendingUsers` (both loaded from `User`)
+  User: {
+    [UserOrdering.Email]: 'User.email',
+    [UserOrdering.FirstName]: 'User.first_name',
+    [UserOrdering.LastName]: 'User.last_name',
+    [UserOrdering.Disabled]: 'User.disabled',
+    [UserOrdering.Country]: 'User.country',
+    [UserOrdering.LastLogin]: 'User.last_login',
+    [UserOrdering.InvitationDate]: 'User.invitation_date',
+  },
+  // The query of loadUserServiceBySubscription joins `User` as `user` and nothing else: the service and subscription
+  // values of UserServiceOrdering are not columns of that query, they are refused
+  User_Service: {
+    [UserServiceOrdering.FirstName]: 'user.first_name',
+    [UserServiceOrdering.LastName]: 'user.last_name',
+    [UserServiceOrdering.Email]: 'user.email',
+  },
+} satisfies Record<string, Record<string, string>>;
+
+// Maps rather than the objects themselves: a value such as `constructor` must not find anything
+const ORDER_COLUMNS_BY_SCOPE = new Map<string, Map<string, string>>(
+  Object.entries(ORDER_ALLOW_LISTS).map(([scope, allowList]) => [
+    scope,
+    new Map<string, string>(Object.entries(allowList)),
+  ])
+);
+
+// Throws before any query is built, with a client error that carries neither the value nor anything of the database
+const getOrderColumn = (scope: string, orderBy: string): string => {
+  const column = ORDER_COLUMNS_BY_SCOPE.get(scope)?.get(orderBy);
+  if (!column) {
+    logApp.warn('Order by refused', { scope, orderBy });
+    throw refusedRequestError(BadRequestErrorCode.InvalidOrderBy);
+  }
+  return column;
 };
 
 export const applyFilter = (
@@ -766,6 +885,8 @@ export const paginate = async <T extends object, U>(
     searchTerm,
     filterScope = type,
   } = pagination;
+  // Checked before the query is built, like the filter keys
+  const orderColumn = orderBy ? getOrderColumn(type, orderBy) : undefined;
   const currentOffset = decodeOffsetCursor(after);
   queryContext.queryContext({
     ...queryContext.queryContext(),
@@ -799,9 +920,9 @@ export const paginate = async <T extends object, U>(
     .countDistinct(`${type}.id as totalCount`)
     .first();
 
-  if (orderBy) {
+  if (orderColumn) {
     queryContext.orderBy([
-      { column: orderBy, order: orderMode ?? undefined, nulls: 'last' },
+      { column: orderColumn, order: orderMode ?? undefined, nulls: 'last' },
     ]);
   }
   queryContext.offset(currentOffset).select(`${type}.*`);

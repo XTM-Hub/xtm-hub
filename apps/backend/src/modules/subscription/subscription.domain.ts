@@ -24,9 +24,11 @@ import { formatRawObject } from '../../utils/query-raw.util';
 export const SubscriptionDomain = {
   loadSubscriptions: async (opts: QueryOpts) => {
     const { filters, searchTerm, orderBy } = opts;
-    const subscriptionOrderBy = getSubscriptionOrdering(orderBy);
+    // A value that is not an ordering is refused by paginate, which maps the ordering to its column
+    const subscriptionOrderBy: string =
+      orderBy || SubscriptionOrdering.StartDate;
     const normalizedSearchTerm = searchTerm?.trim();
-    const orderingsRequiringServiceInstanceJoin = [
+    const orderingsRequiringServiceInstanceJoin: string[] = [
       SubscriptionOrdering.ServiceName,
       SubscriptionOrdering.ServiceDescription,
       SubscriptionOrdering.ServiceProvider,
@@ -51,7 +53,7 @@ export const SubscriptionDomain = {
       'Subscription',
       {
         ...opts,
-        orderBy: mapSubscriptionOrderingToColumn(subscriptionOrderBy),
+        orderBy: subscriptionOrderBy,
         filters,
         searchTerm: undefined,
       },
@@ -343,30 +345,4 @@ const buildLoadSubscriptionsQuery = ({
   }
 
   return queryContext;
-};
-
-const subscriptionOrderings = new Set(Object.values(SubscriptionOrdering));
-const getSubscriptionOrdering = (
-  orderBy: string | null | undefined
-): SubscriptionOrdering => {
-  if (orderBy && subscriptionOrderings.has(orderBy as SubscriptionOrdering)) {
-    return orderBy as SubscriptionOrdering;
-  }
-  return SubscriptionOrdering.StartDate;
-};
-
-const SUBSCRIPTION_ORDERING_TO_COLUMN: Record<SubscriptionOrdering, string> = {
-  [SubscriptionOrdering.OrganizationName]: 'Organization.name',
-  [SubscriptionOrdering.StartDate]: 'Subscription.start_date',
-  [SubscriptionOrdering.EndDate]: 'Subscription.end_date',
-  [SubscriptionOrdering.ServiceName]: 'ServiceInstance.name',
-  [SubscriptionOrdering.ServiceDescription]: 'ServiceDefinition.description',
-  [SubscriptionOrdering.ServiceType]: 'ServiceDefinition.identifier',
-  [SubscriptionOrdering.ServiceProvider]: 'ServiceDefinition.name',
-};
-
-const mapSubscriptionOrderingToColumn = (
-  orderBy: SubscriptionOrdering
-): string => {
-  return SUBSCRIPTION_ORDERING_TO_COLUMN[orderBy] ?? 'Subscription.start_date';
 };

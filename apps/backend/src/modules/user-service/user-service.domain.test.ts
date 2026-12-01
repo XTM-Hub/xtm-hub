@@ -9,7 +9,10 @@ import {
   // eslint-disable-next-line no-restricted-imports
   requestContextAdminUser,
 } from '../../../tests/tests.const';
-import { ServiceRestriction } from '../../__generated__/resolvers-types';
+import {
+  ServiceRestriction,
+  UserServiceOrdering,
+} from '../../__generated__/resolvers-types';
 import { requestContext } from '../../context/request.context';
 import { GenericServiceCapabilityId } from '../../model/kanel/public/GenericServiceCapability';
 import { OrganizationId } from '../../model/kanel/public/Organization';
@@ -590,7 +593,7 @@ describe('userServiceDomain', () => {
   describe('loadUserServiceBySubscription', () => {
     const defaultOpts = {
       first: 50,
-      orderBy: 'User_Service.id',
+      orderBy: UserServiceOrdering.Email,
       orderMode: 'asc',
     };
 

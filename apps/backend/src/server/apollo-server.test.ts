@@ -106,6 +106,7 @@ const FAILING_SCHEMA = makeExecutableSchema({
     customApolloError: Boolean
     unknownColumn: Boolean
     refusedFilterKey: Boolean
+    refusedOrderBy: Boolean
   }`,
   resolvers: {
     Query: {
@@ -130,6 +131,8 @@ const FAILING_SCHEMA = makeExecutableSchema({
           first: 10,
           filters: [{ key: 'organization_name' as never, value: ['x'] }],
         }),
+      refusedOrderBy: () =>
+        paginate('Document', { first: 10, orderBy: 'download_number' }),
     },
   },
 });
@@ -340,6 +343,28 @@ describe('createApolloServer', () => {
         });
         expect(result.errors?.[0]?.message).not.toMatch(
           /organization_name|does not exist|column/i
+        );
+      }
+    );
+
+    it.each([
+      { exposure: 'hidden', server: hiddenServer },
+      { exposure: 'exposed', server: exposedServer },
+    ])(
+      'should answer an orderBy outside the allow-list with a bad request and nothing of the database when the schema details are $exposure',
+      async ({ server }) => {
+        // Given / When
+        const result = await execute(server, '{ refusedOrderBy }');
+
+        // Then
+        expect(result.errors).toHaveLength(1);
+        expect(result.errors?.[0]).toMatchObject({
+          message: BadRequestErrorCode.InvalidOrderBy,
+          path: ['refusedOrderBy'],
+          extensions: { code: ErrorType.BadRequest },
+        });
+        expect(result.errors?.[0]?.message).not.toMatch(
+          /download_number|does not exist|column/i
         );
       }
     );
