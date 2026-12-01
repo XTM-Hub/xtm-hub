@@ -2747,5 +2747,8 @@
     "PreviousStep": "Aller à l'étape précédente",
     "NextStep": "Aller à l'étape suivante",
     "GoToStep": "Aller à l'étape {step}"
+  },
+  "SkipLink": {
+    "Label": "Aller au contenu principal"
   }
 }

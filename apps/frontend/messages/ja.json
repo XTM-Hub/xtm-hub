@@ -2747,5 +2747,8 @@
     "PreviousStep": "前のステップへ移動",
     "NextStep": "次のステップへ移動",
     "GoToStep": "ステップ {step} へ移動"
+  },
+  "SkipLink": {
+    "Label": "メインコンテンツへスキップ"
   }
 }

@@ -315,6 +315,7 @@ export const ANALYTICS_ELEMENT_IDS = {
   nav_home_open: { action: 'Go to home from logo' },
   nav_library_open: { action: 'Open product library from navigation' },
   nav_live_demo_open: { action: 'Open product live demo' },
+  nav_main_content_open: { action: 'Skip to main content' },
   nav_mobile_menu_open: { action: 'Open mobile menu' },
   nav_my_products_section_toggle: {
     action: 'Expand or collapse My products section',
