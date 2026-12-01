@@ -95,6 +95,71 @@ describe('authenticatePlatform with a token', () => {
     });
   });
 
+  describe('of a trial', () => {
+    const trialHeaders = (platformId: string, token: string) => ({
+      [PLATFORM_ID_HEADER]: platformId,
+      [PLATFORM_TOKEN_HEADER]: token,
+    });
+
+    it('should refuse the deployment request token of a trial whose registration enrolled a key', async () => {
+      // Given: enrolling a key revokes the token of the registration, not the one of the deployment request
+      const platformId = uuidv4();
+      const trial =
+        await TestHelper.deploymentRequest.createWithServiceInstanceAndSubscription(
+          { platform_id: platformId }
+        );
+      const registration = await TestHelper.keyedPlatformCaller.create({
+        platformConfiguration: {
+          platform_id: platformId,
+          service_instance_id: trial.service_instance_id,
+        },
+      });
+      cleanups.push(async () => {
+        await TestHelper.platformConfiguration.delete({
+          service_instance_id: trial.service_instance_id,
+        });
+        await registration.cleanup();
+        await TestHelper.deploymentRequest.deleteAllWithServiceInstanceAndSubscription();
+      });
+
+      // When
+      const authentication = await authenticatePlatform(
+        requestWith(trialHeaders(platformId, trial.platform_token as string))
+      );
+
+      // Then
+      expect(authentication).toEqual({
+        outcome: 'refused',
+        method: 'token',
+        code: UnauthenticatedErrorCode.PlatformTokenRefused,
+      });
+    });
+
+    it('should accept the deployment request token of a trial that has no key', async () => {
+      // Given
+      const platformId = uuidv4();
+      const trial =
+        await TestHelper.deploymentRequest.createWithServiceInstanceAndSubscription(
+          { platform_id: platformId }
+        );
+      cleanups.push(() =>
+        TestHelper.deploymentRequest.deleteAllWithServiceInstanceAndSubscription()
+      );
+
+      // When
+      const authentication = await authenticatePlatform(
+        requestWith(trialHeaders(platformId, trial.platform_token as string))
+      );
+
+      // Then
+      expect(authentication).toMatchObject({
+        outcome: 'token',
+        platformId,
+        match: { credential: 'deploymentRequest' },
+      });
+    });
+  });
+
   it('should not complete a token header with the platform id of the operation', async () => {
     // Given
     const caller = await tokenCaller();
@@ -436,6 +501,11 @@ describe('authenticatePlatform with an assertion', () => {
       label: 'it is signed for no document when the request reads one',
       sign: (caller) => caller.sign(),
       options: () => ({ htu: DOCUMENT_PATH }),
+      code: UnauthenticatedErrorCode.PlatformAssertionInvalid,
+    },
+    {
+      label: 'it is signed for a document and the request names none',
+      sign: (caller) => caller.sign({ claims: { htu: DOCUMENT_PATH } }),
       code: UnauthenticatedErrorCode.PlatformAssertionInvalid,
     },
     {

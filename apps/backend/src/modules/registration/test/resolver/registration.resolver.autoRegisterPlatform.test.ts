@@ -8,6 +8,7 @@ import {
 import { PortalContext } from '../../../../model/portal-context';
 import { BadRequestErrorCode } from '../../../../utils/error/error.code';
 import { ErrorType } from '../../../../utils/error/error.type';
+import { PLATFORM_ASSERTION_HEADER } from '../../../security-management/token/platform-authentication.util';
 import { PLATFORM_TOKEN_HEADER } from '../../../security-management/token/platform-token.util';
 import { RegistrationApp } from '../../registration.app';
 import registrationResolver from '../../registration.resolver';
@@ -40,6 +41,30 @@ describe('mutation.autoRegisterPlatform', () => {
       name: ErrorType.BadRequest,
       message: BadRequestErrorCode.MissingAutoRegisterPlatformArgument,
     });
+  });
+
+  it('should refuse a request that carries a platform assertion, even with a token', async () => {
+    const registerSpy = vi
+      .spyOn(RegistrationApp, 'autoRegisterPlatform')
+      .mockResolvedValue(undefined);
+    const context = {
+      req: {
+        headers: {
+          [PLATFORM_TOKEN_HEADER]: uuidv4(),
+          [PLATFORM_ASSERTION_HEADER]: 'a.signed.assertion',
+        },
+      },
+    } as unknown as PortalContext;
+
+    const call = registrationResolver.Mutation!.autoRegisterPlatform!(
+      {},
+      { input: validInput, platform: null },
+      context,
+      GRAPHQL_RESOLVE_INFO
+    );
+
+    await expect(call).rejects.toMatchObject({ name: ErrorType.BadRequest });
+    expect(registerSpy).not.toHaveBeenCalled();
   });
 
   it('should call autoRegisterPlatform with token from header and return success', async () => {

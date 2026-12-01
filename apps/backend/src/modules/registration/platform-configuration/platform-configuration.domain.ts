@@ -296,6 +296,22 @@ export const PlatformConfigurationDomain = {
     return row !== undefined;
   },
 
+  // Whether the registration of a service instance has enrolled a key. A trial registers with the token of its
+  // deployment request, which enrollment does not revoke: that token must stop authenticating the trial too.
+  hasActiveEnrolledKeyOnServiceInstance: async (
+    service_instance_id: ServiceInstanceId
+  ): Promise<boolean> => {
+    if (!isUuid(service_instance_id)) {
+      return false;
+    }
+    const row = await db<PlatformConfiguration>('PlatformConfiguration')
+      .where('service_instance_id', '=', service_instance_id)
+      .where('status', '=', PlatformConfigurationStatus.Active)
+      .whereNotNull('public_key_id')
+      .first('service_instance_id');
+    return row !== undefined;
+  },
+
   // Stores the key and revokes the token in one statement: of two concurrent enrollments with the same token, only
   // the first matches, so a second key can never replace the first one here.
   enrollKey: async ({

@@ -19,6 +19,7 @@ import { mapToGraphQLError } from '../../utils/error/error.mapping';
 import { BadRequestError } from '../../utils/error/error.util';
 import { DeploymentRequestDomain } from '../deployment/deployment.domain';
 import { ServiceGroupApp } from '../deployment/group/service-group.app';
+import { PLATFORM_ASSERTION_HEADER } from '../security-management/token/platform-authentication.util';
 import { extractPlatformToken } from '../security-management/token/platform-token.util';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
 import { RegistrationApp } from './registration.app';
@@ -215,7 +216,12 @@ const resolvers: Resolvers = {
         );
       }
       const token = extractPlatformToken(context.req);
-      if (!token) {
+      // The registration reads its own token below: an assertion the directive accepted could pair with the token of
+      // another trial. It registers with the token only, until a platform can register with its public key.
+      if (
+        !token ||
+        context.req.headers[PLATFORM_ASSERTION_HEADER] !== undefined
+      ) {
         throw BadRequestError(UnknownErrorCode.UnknownError);
       }
       try {

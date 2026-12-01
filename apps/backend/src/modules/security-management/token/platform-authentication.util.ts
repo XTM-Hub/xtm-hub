@@ -78,7 +78,8 @@ export type PlatformAuthenticationOptions = {
   // What the operation itself names, read only when the headers do not.
   input?: { platformId?: string | null; token?: string | null };
   activeOnly?: boolean;
-  // The path the assertion must be signed for (its htu claim), for a request that reads one resource.
+  // The path the assertion must be signed for (its htu claim), for a request that reads one resource. Without it, an
+  // assertion that carries an htu is refused.
   htu?: string;
 };
 
@@ -285,7 +286,9 @@ const verifyKeyedAssertion = async (
       PlatformAssertionRefusal.TENANT_REQUIRED
     );
   }
-  if (htu !== undefined && claims.htu !== htu) {
+  // An assertion signed for a path opens that path only: a caller that names none refuses it, so a download assertion
+  // cannot authenticate a GraphQL call.
+  if (claims.htu !== htu) {
     return refuse(
       UnauthenticatedErrorCode.PlatformAssertionInvalid,
       PlatformAssertionRefusal.HTU_MISMATCH
@@ -439,6 +442,23 @@ const authenticateWithAssertion = async (
   };
 };
 
+// A platform that enrolled a key authenticates with assertions only. A registration of another OpenAEV tenant still on
+// its token keeps working: without a match, only an active keyed registration refuses the token. A trial registers
+// with the token of its deployment request, which enrollment does not revoke: it is retired with the trial's key.
+const isTokenRetired = async (
+  match: PlatformCredentialMatch | undefined,
+  platformId: string
+): Promise<boolean> => {
+  if (!match) {
+    return PlatformConfigurationDomain.hasActiveEnrolledKey(platformId);
+  }
+  return match.credential === 'registration'
+    ? Boolean(match.registration.platformConfiguration.public_key_id)
+    : PlatformConfigurationDomain.hasActiveEnrolledKeyOnServiceInstance(
+        match.deploymentRequest.service_instance_id
+      );
+};
+
 const authenticateWithToken = async (
   req: PlatformAuthenticationRequest,
   { input, activeOnly }: PlatformAuthenticationOptions
@@ -461,14 +481,7 @@ const authenticateWithToken = async (
     token,
     activeOnly,
   });
-  // A platform that enrolled a key authenticates with assertions only. A registration of another OpenAEV tenant
-  // still on its token keeps working: without a match, only an active keyed registration refuses the token.
-  const isTokenOfKeyedRegistration =
-    match?.credential === 'registration'
-      ? Boolean(match.registration.platformConfiguration.public_key_id)
-      : match === undefined &&
-        (await PlatformConfigurationDomain.hasActiveEnrolledKey(platformId));
-  if (isTokenOfKeyedRegistration) {
+  if (await isTokenRetired(match, platformId)) {
     const code = UnauthenticatedErrorCode.PlatformTokenRefused;
     logApp.warn('Platform authentication refused', {
       method: 'token',
