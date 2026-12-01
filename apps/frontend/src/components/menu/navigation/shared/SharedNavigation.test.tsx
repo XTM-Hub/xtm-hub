@@ -226,4 +226,14 @@ describe('SharedNavigation', () => {
     // Then
     expect(screen.getByRole('link', { name: 'About' })).toBeInTheDocument();
   });
+
+  it('should name the main navigation landmark', () => {
+    // When
+    renderNavigation(OUTSIDE_PATH);
+
+    // Then
+    expect(
+      screen.getByRole('navigation', { name: 'Menu.MainNavigation' })
+    ).toBeInTheDocument();
+  });
 });
