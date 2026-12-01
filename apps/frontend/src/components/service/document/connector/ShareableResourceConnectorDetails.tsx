@@ -35,7 +35,7 @@ export interface ShareableResourceConnectorDetailsProps {
 }
 
 const CONNECTOR_DOCUMENTATION =
-  'https://docs.opencti.io/latest/usage/import/external-connectors/';
+  'https://filigran.io/docs/opencti/use/ingest/connectors/';
 export const ShareableResourceConnectorDetails = ({
   connectorDetails,
   compatibilityItem,

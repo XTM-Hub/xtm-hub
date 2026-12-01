@@ -95,7 +95,7 @@ to upload and configure the Integration according to your specific requirements.
 ### Connectors Compatibility
 
 If you don’t know what a connector is you can check this link for further information:
-[OpenCTI Connectors Documentation](https://docs.opencti.io/latest/deployment/connectors/)
+[OpenCTI Connectors Documentation](https://filigran.io/docs/opencti/use/ingest/connectors/)
 
 All CSV feeds are compatible with every OpenCTI version, whereas Connectors require a minimum product version. 
 You can verify whether a Connector is compatible with your connected products on both the Connector card:

@@ -39,11 +39,11 @@ interface ShareableResourceDetailsProps {
 }
 
 const CSV_FEED_DOCUMENTATION =
-  'https://docs.opencti.io/latest/usage/import/csv-feed/';
+  'https://filigran.io/docs/opencti/use/ingest/csv-feed/';
 const STREAM_DOCUMENTATION =
-  'https://docs.opencti.io/latest/usage/import/internal-streams/';
+  'https://filigran.io/docs/opencti/use/ingest/streams/';
 const TAXII_FEED_DOCUMENTATION =
-  'https://docs.opencti.io/latest/usage/import/taxii-feed/';
+  'https://filigran.io/docs/opencti/use/ingest/taxii-feed/';
 
 const DOCUMENTATION_URLS: Partial<Record<IntegrationType, string>> = {
   [IntegrationType.CsvFeed]: CSV_FEED_DOCUMENTATION,

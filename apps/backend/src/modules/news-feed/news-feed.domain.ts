@@ -12,6 +12,7 @@ import { withTransaction } from '../../context/database.context';
 import Document from '../../model/kanel/public/Document';
 import NewsFeedItem, {
   NewsFeedItemId,
+  NewsFeedItemInitializer,
 } from '../../model/kanel/public/NewsFeedItem';
 import NewsFeedItemMetadata from '../../model/kanel/public/NewsFeedItemMetadata';
 import type { BlogFeedItem } from '../../thirdparty/blog-api/schema';
@@ -23,7 +24,7 @@ import {
 } from './news-feed.helper';
 import {
   blogpostProductMapping,
-  githubReleasePlatformIdentifiers,
+  githubReleaseRepositoryMapping,
   NEWS_FEED_INTERNAL_METADATA_KEYS,
   newsFeedConfigurationMapping,
 } from './news-feed.model';
@@ -94,15 +95,20 @@ const buildBlogpostMetadata = (
 const insertNewsFeedItem = async ({
   item,
   buildMetadata,
+  creationDate = new Date(),
 }: {
-  item: Pick<NewsFeedItem, 'type' | 'platform_identifier' | 'title' | 'tags'>;
+  item: Pick<
+    NewsFeedItemInitializer,
+    'type' | 'platform_identifier' | 'title' | 'tags' | 'key'
+  >;
   buildMetadata: (
     id: NewsFeedItemId
   ) => { key: NewsFeedItemMetadataKey; value: string }[];
+  creationDate?: Date;
 }): Promise<NewsFeedItem> => {
   const id = uuidv4() as NewsFeedItemId;
   const [newsFeedItem] = await db<NewsFeedItem>('NewsFeedItem')
-    .insert({ id, ...item, creation_date: new Date() })
+    .insert({ id, ...item, creation_date: creationDate })
     .returning('*');
 
   if (!newsFeedItem) {
@@ -135,7 +141,7 @@ export const NewsFeedDomain = {
       doesPlatformSupportBlogpostNewsFeed(platformIdentifier, platformVersion);
 
     const supportsGithubRelease =
-      githubReleasePlatformIdentifiers.includes(platformIdentifier) &&
+      githubReleaseRepositoryMapping[platformIdentifier] !== undefined &&
       doesPlatformSupportGithubReleaseNewsFeed(
         platformIdentifier,
         platformVersion
@@ -260,34 +266,32 @@ export const NewsFeedDomain = {
     productVersion: string;
   }): Promise<NewsFeedItem | undefined> =>
     db<NewsFeedItem>('NewsFeedItem')
-      .innerJoin(
-        'NewsFeedItemMetadata',
-        'NewsFeedItemMetadata.news_feed_item_id',
-        'NewsFeedItem.id'
-      )
       .where({
-        'NewsFeedItem.type': NewsFeedItemType.GithubRelease,
-        'NewsFeedItem.platform_identifier': platformIdentifier,
-        'NewsFeedItemMetadata.key': NewsFeedItemMetadataKey.ProductVersion,
-        'NewsFeedItemMetadata.value': productVersion,
+        type: NewsFeedItemType.GithubRelease,
+        platform_identifier: platformIdentifier,
+        key: productVersion,
       })
-      .select('NewsFeedItem.*')
       .first(),
 
-  // Runs in the current transaction, the caller owns it
+  // Runs in the current transaction, the caller owns it. The key is the identity of the release (lookup, unique index);
+  // product_version is what the consumers display and what the redirect reads.
   createGithubReleaseNewsFeedItem: ({
     platformIdentifier,
     title,
     productVersion,
+    creationDate,
   }: {
     platformIdentifier: PlatformIdentifier;
     title: string;
     productVersion: string;
+    creationDate?: Date;
   }): Promise<NewsFeedItem> =>
     insertNewsFeedItem({
+      creationDate,
       item: {
         type: NewsFeedItemType.GithubRelease,
         platform_identifier: platformIdentifier,
+        key: productVersion,
         title,
         tags: [],
       },

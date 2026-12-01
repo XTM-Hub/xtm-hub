@@ -126,6 +126,7 @@ export const usePrivateNavigation = (): NavigationConfig => {
       analyticsId: 'nav_admin_organizations_open',
       label: tMenuLinks('Organization'),
       group: accessGroupLabel,
+      restriction: [PortalCapability.ReadOrganizationMembers],
     },
     {
       href: `/${APP_PATH}/admin/parameters`,
@@ -389,7 +390,7 @@ export const usePrivateNavigation = (): NavigationConfig => {
           analyticsId: 'nav_live_demo_open',
         },
         {
-          href: 'https://docs.opencti.io/latest/',
+          href: 'https://filigran.io/docs/opencti/',
           label: tMenu('Documentation'),
           external: true,
           analyticsId: 'nav_documentation_open',
@@ -413,7 +414,7 @@ export const usePrivateNavigation = (): NavigationConfig => {
           analyticsId: 'nav_live_demo_open',
         },
         {
-          href: 'https://docs.openaev.io/latest',
+          href: 'https://filigran.io/docs/openaev/',
           label: tMenu('Documentation'),
           external: true,
           analyticsId: 'nav_documentation_open',
@@ -436,7 +437,7 @@ export const usePrivateNavigation = (): NavigationConfig => {
           analyticsId: 'nav_live_demo_open',
         },
         {
-          href: 'https://docs.xtmone.io/',
+          href: 'https://filigran.io/docs/xtm-one/',
           label: tMenu('Documentation'),
           external: true,
           analyticsId: 'nav_documentation_open',
