@@ -59,7 +59,7 @@ export const ProfileFormEdit = ({ onSubmit }: ProfileFormEditProps) => {
   return (
     <Card>
       <CardHeader>
-        <CardTitle as="h3">{t('ProfilePage.Title')}</CardTitle>
+        <CardTitle as="h2">{t('ProfilePage.Title')}</CardTitle>
       </CardHeader>
       <CardContent clamp={0}>
         <AutoForm

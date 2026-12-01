@@ -57,7 +57,7 @@ export const ProfileFormPicture = ({ onSubmit }: ProfileFormPictureProps) => {
   return (
     <Card>
       <CardHeader>
-        <CardTitle as="h3">{t('ProfilePage.Picture')}</CardTitle>
+        <CardTitle as="h2">{t('ProfilePage.Picture')}</CardTitle>
       </CardHeader>
       <CardContent clamp={0}>
         <input
