@@ -307,10 +307,10 @@ jobs:
             }
 
       # Pull request opened, edited or moved: the task is in Development (draft) or Code review, and its Dev start date
-      # is written once. When that sets the start date and Planned ETA is empty, an alert goes to the n8n webhook already
-      # used for deployment notifications, which decides what to do with it. A failure of this step never blocks the
-      # rest of the automation.
-      - name: Set Status and Dev start date, alert when Planned ETA is missing
+      # is written once. Alerts (field or status not found...) go to the n8n webhook already used for deployment
+      # notifications, which decides what to do with them. A failure of this step never blocks the rest of the
+      # automation.
+      - name: Set Status and Dev start date
         if: github.event_name == 'pull_request' && github.event.action != 'closed' && steps.extract_issues.outputs.issue_numbers != ''
         continue-on-error: true
         uses: ./.github/actions/project-dates

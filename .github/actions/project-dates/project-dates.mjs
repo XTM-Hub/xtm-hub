@@ -266,7 +266,7 @@ async function main() {
   }
 
   // Everything the event writes or reads must exist before the first task is touched: a renamed field would otherwise
-  // leave a task half updated (Done without a Prod date, which a rerun cannot repair) or silence the Planned ETA alert.
+  // leave a task half updated (Done without a Prod date, which a rerun cannot repair).
   const project = await loadProject();
   const missingFields = requiredFields(args.event).filter((name) => !project.fields.has(name));
   if (missingFields.length > 0) {
@@ -284,8 +284,6 @@ async function main() {
     alert(ALERTS.statusNotFound, `Status "${targetName}" not found, nothing written for ${issueNumbers.map((n) => `#${n}`).join(', ')}`, taskRefs(issueNumbers));
     return;
   }
-
-  const missingPlannedEta = [];
 
   for (const issueNumber of issueNumbers) {
     try {
@@ -309,20 +307,11 @@ async function main() {
         console.log(`#${issueNumber}: ${FIELDS.status} ${item.status || 'empty'} -> ${plan.status}`);
         if (!dryRun) await writeField(project, item.id, statusField, { singleSelectOptionId: targetOption.id });
       }
-
-      if (plan.warnings.includes(ALERTS.plannedEtaMissing)) {
-        missingPlannedEta.push({ number: issueNumber, title: item.title, url: item.url });
-      }
     } catch (error) {
       // A "#123" in a pull request can be a pull request or an issue of another repository.
       if (/Could not resolve to an Issue/.test(error.message)) console.log(`#${issueNumber} is not an issue of ${repository}, skipping`);
       else alert(ALERTS.updateFailed, `#${issueNumber} not updated: ${error.message}`, taskRefs([issueNumber]));
     }
-  }
-
-  if (missingPlannedEta.length > 0) {
-    const list = missingPlannedEta.map((issue) => `#${issue.number} ${issue.title}`).join(', ');
-    alert(ALERTS.plannedEtaMissing, `Development started without a Planned ETA: ${list}. Set the Planned ETA in the XTM Hub project.`, missingPlannedEta);
   }
 }
 

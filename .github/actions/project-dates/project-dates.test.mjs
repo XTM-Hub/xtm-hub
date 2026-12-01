@@ -35,17 +35,10 @@ test('extractIssueNumbers resumes at a heading of the same or a higher level', (
   assert.deepEqual(extractIssueNumbers({ body: '## Release notes\n#99\n## Related\n#12 is the issue' }), ['12']);
 });
 
-test('start writes the Dev start date and warns when the Planned ETA is empty', () => {
+test('start writes the Dev start date and moves a draft to Development', () => {
   const plan = planUpdate('start', { status: 'Backlog', dates: {} }, day, { draft: true });
   assert.deepEqual(plan.set, [{ field: FIELDS.start, date: day }]);
-  assert.deepEqual(plan.warnings, [ALERTS.plannedEtaMissing]);
   assert.equal(plan.status, STATUS.development);
-});
-
-test('start does not warn when the Planned ETA is set', () => {
-  const plan = planUpdate('start', { status: 'Backlog', dates: { [FIELDS.planned]: '2026-12-01' } }, day);
-  assert.deepEqual(plan.set, [{ field: FIELDS.start, date: day }]);
-  assert.deepEqual(plan.warnings, []);
 });
 
 test('start moves a draft to Development and a pull request in review to Code review', () => {
@@ -55,10 +48,9 @@ test('start moves a draft to Development and a pull request in review to Code re
   assert.equal(planUpdate('start', { status: 'Code review', dates: {} }, day, { draft: true }).status, STATUS.development);
 });
 
-test('start never overwrites a Dev start date, and warns only once, but still moves the status', () => {
+test('start never overwrites a Dev start date, but still moves the status', () => {
   const plan = planUpdate('start', { status: 'Backlog', dates: { [FIELDS.start]: '2026-11-20' } }, day);
   assert.deepEqual(plan.set, []);
-  assert.deepEqual(plan.warnings, []);
   assert.equal(plan.status, STATUS.codeReview);
 });
 
@@ -127,7 +119,7 @@ test('an unknown event is rejected', () => {
 });
 
 test('every event needs its own project fields, and an unknown event is rejected', () => {
-  assert.deepEqual(requiredFields('start'), [FIELDS.start, FIELDS.planned, FIELDS.status]);
+  assert.deepEqual(requiredFields('start'), [FIELDS.start, FIELDS.status]);
   assert.deepEqual(requiredFields('merge'), [FIELDS.adjusted, FIELDS.status]);
   assert.deepEqual(requiredFields('release'), [FIELDS.prod, FIELDS.status]);
   assert.deepEqual(requiredFields('ready'), [FIELDS.status]);
@@ -175,8 +167,8 @@ test('dayOf is the UTC day of the event, so a rerun the next day keeps the date'
 
 test('buildAlert carries everything n8n needs to handle the alert', () => {
   const body = buildAlert({
-    type: ALERTS.plannedEtaMissing,
-    message: 'Development started without a Planned ETA: #12 Add dates.',
+    type: ALERTS.updateFailed,
+    message: '#12 not updated: GitHub answered 502.',
     issues: [{ number: '12', title: 'Add dates', url: 'https://example.test/12' }],
     event: 'start',
     repository: 'XTM-Hub/xtm-hub',
@@ -186,7 +178,7 @@ test('buildAlert carries everything n8n needs to handle the alert', () => {
   });
   assert.deepEqual(body, {
     source: 'xtm-hub/project-dates',
-    type: 'planned_eta_missing',
+    type: 'update_failed',
     severity: 'warning',
     event: 'start',
     repository: 'XTM-Hub/xtm-hub',
@@ -195,7 +187,7 @@ test('buildAlert carries everything n8n needs to handle the alert', () => {
     pull_request: { number: '5', url: 'https://example.test/pr/5', author: 'dev' },
     release: null,
     issues: [{ number: '12', title: 'Add dates', url: 'https://example.test/12' }],
-    message: 'Development started without a Planned ETA: #12 Add dates.',
+    message: '#12 not updated: GitHub answered 502.',
   });
 });
 

@@ -1,11 +1,10 @@
-// Pure rules of the task tracking on the project: the dates (Planned ETA, Dev start date, Adjusted ETA, Prod date) and
+// Pure rules of the task tracking on the project: the dates CI writes (Dev start date, Adjusted ETA, Prod date) and
 // the Status a pull request moves a task to. No network access here: project-dates.mjs reads the project and the pull
 // request, calls these functions and applies the result.
 
 // The project fields this action reads or writes, by name.
 export const FIELDS = {
   start: 'Dev start date',
-  planned: 'Planned ETA',
   adjusted: 'Adjusted ETA',
   prod: 'Prod date',
   status: 'Status',
@@ -26,7 +25,6 @@ const FROZEN_STATUSES = ['done', 'cancelled', 'archived'];
 export const EVENTS = ['start', 'merge', 'release', 'ready'];
 
 export const ALERTS = {
-  plannedEtaMissing: 'planned_eta_missing', // development started on tasks without a Planned ETA
   fieldNotFound: 'project_field_not_found', // a project field this action needs was renamed or removed
   statusNotFound: 'status_not_found', // the Done status is not an option of the project any more
   updateFailed: 'update_failed', // the GitHub API refused to read or write a task
@@ -79,8 +77,7 @@ export function targetStatus(event, { draft = false } = {}) {
  * What to write on a project item for an event: dates in `set`, a status in `status`.
  *
  * - start (a pull request that is not closed): Status Development for a draft, Code review otherwise. Dev start date
- *   when still empty. When this run just started the task and Planned ETA is empty, it also reports
- *   `planned_eta_missing`, once per task since the start date is never written twice.
+ *   when still empty.
  * - merge: Adjusted ETA, overwritten, so the latest merge wins. Status Ready to Deploy.
  * - release: Prod date (only when empty) and Status Done, only for a task waiting in "Ready to Deploy".
  * - ready (approved, checks passed): Status Ready to Merge.
@@ -91,7 +88,7 @@ export function targetStatus(event, { draft = false } = {}) {
 export function planUpdate(event, item, day, { draft = false } = {}) {
   const status = (item.status || '').toLowerCase();
   const dates = item.dates || {};
-  const plan = { set: [], status: null, warnings: [], skipped: null };
+  const plan = { set: [], status: null, skipped: null };
   const target = targetStatus(event, { draft });
 
   const frozen = event === 'ready' ? [...FROZEN_STATUSES, STATUS.readyToMerge.toLowerCase()] : FROZEN_STATUSES;
@@ -101,10 +98,7 @@ export function planUpdate(event, item, day, { draft = false } = {}) {
   }
 
   if (event === 'start') {
-    if (!dates[FIELDS.start]) {
-      plan.set.push({ field: FIELDS.start, date: day });
-      if (!dates[FIELDS.planned]) plan.warnings.push(ALERTS.plannedEtaMissing);
-    }
+    if (!dates[FIELDS.start]) plan.set.push({ field: FIELDS.start, date: day });
   } else if (event === 'merge') {
     plan.set.push({ field: FIELDS.adjusted, date: day });
   } else if (event === 'release') {
@@ -122,10 +116,10 @@ export function planUpdate(event, item, day, { draft = false } = {}) {
 
 /**
  * The project fields an event needs, checked before anything is written: a renamed or removed field must stop the run
- * instead of leaving a task half updated. `start` also reads Planned ETA, to know whether to alert.
+ * instead of leaving a task half updated.
  */
 export function requiredFields(event) {
-  if (event === 'start') return [FIELDS.start, FIELDS.planned, FIELDS.status];
+  if (event === 'start') return [FIELDS.start, FIELDS.status];
   if (event === 'merge') return [FIELDS.adjusted, FIELDS.status];
   if (event === 'release') return [FIELDS.prod, FIELDS.status];
   if (event === 'ready') return [FIELDS.status];
