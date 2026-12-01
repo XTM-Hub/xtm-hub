@@ -21,7 +21,7 @@ export default class UserPage {
       .click();
     await this.page
       .getByRole('navigation')
-      .getByRole('link', { name: 'Users', exact: true })
+      .getByRole('link', { name: 'My team', exact: true })
       .click();
 
     await expect(
