@@ -21,6 +21,9 @@ export const STATUS = {
 
 // Statuses a task is never moved out of. A task already Ready to Merge is not moved to it again either.
 const FROZEN_STATUSES = ['done', 'cancelled', 'archived'];
+// Statuses of the validation: a person tests the feature environment, then the task is Ready to Merge. A pull request
+// event (edited, converted to draft...) must not take a task back to Development or Code review from there.
+const VALIDATION_STATUSES = ['product testing', STATUS.readyToMerge.toLowerCase()];
 
 export const EVENTS = ['start', 'merge', 'release', 'ready'];
 
@@ -76,8 +79,8 @@ export function targetStatus(event, { draft = false } = {}) {
 /**
  * What to write on a project item for an event: dates in `set`, a status in `status`.
  *
- * - start (a pull request that is not closed): Status Development for a draft, Code review otherwise. Dev start date
- *   when still empty.
+ * - start (a pull request that is not closed): Status Development for a draft, Code review otherwise, except for a task
+ *   in Product Testing or Ready to Merge, which keeps its status. Dev start date when still empty.
  * - merge: Adjusted ETA, overwritten, so the latest merge wins. Status Ready to Deploy.
  * - release: Prod date (only when empty) and Status Done, only for a task waiting in "Ready to Deploy".
  * - ready (approved, checks passed): Status Ready to Merge.
@@ -109,7 +112,8 @@ export function planUpdate(event, item, day, { draft = false } = {}) {
     if (!dates[FIELDS.prod]) plan.set.push({ field: FIELDS.prod, date: day });
   }
 
-  if (status !== target.toLowerCase()) plan.status = target;
+  const keepsStatus = event === 'start' && VALIDATION_STATUSES.includes(status);
+  if (status !== target.toLowerCase() && !keepsStatus) plan.status = target;
   if (plan.set.length === 0 && !plan.status) plan.skipped = 'nothing to change';
   return plan;
 }

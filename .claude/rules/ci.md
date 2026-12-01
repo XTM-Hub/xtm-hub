@@ -125,9 +125,9 @@ cp ./apps/backend/tests/test-utils.ts ./apps/e2e/test-utils.ts
 
 `deploy-feature-branch` runs for every pull request unless the `skip-feature-env` label is present.
 
-| Label | Feature env deployed? | "Ready for merging" auto-set? |
+| Label | Feature env deployed? | "Ready to Merge" auto-set? |
 | --- | --- | --- |
-| *(none)* | Yes — default | No; requires manual testing first |
+| *(none)* | Yes — default | No; the task waits in Product Testing for manual tests, then a person moves it to Ready to Merge |
 | `skip-feature-env` | No | Yes, once checks and approval pass |
 
 Removing `skip-feature-env` from an open pull request triggers a redeploy through
@@ -156,46 +156,106 @@ be installed explicitly.
 `copilot-setup-steps.yml` preinstalls the toolchain for the Copilot coding agent, and `auto-delete-feature-env.yml` /
 `delete-feature-branch.yml` handle cleanup.
 
-## Task tracking: Status and dates
+## Task lifecycle: the global workflow
 
-Each task of the XTM Hub project (organization project 1) carries a Status and four date fields. Planned ETA is set by
-a person at planning and never read by CI (a daily alert already reports the tasks without one); the Status and the
-other three dates are written by CI, through the composite action
-`.github/actions/project-dates`, on the issues a pull request refers to (`#123` in its title or body, outside a
-"Release notes" section and its subsections). `pr-issue-automation.yml` takes its issue numbers from the same module,
-`project-dates-lib.mjs`, so the Status and the dates always target the same tasks. The action is the only code that
-reads the project and writes these fields; the step of that workflow that sets the Feature env field is the only other
-project request left in it.
+A task of the XTM Hub project (organization project 1) is an issue. From its first pull request to production, four
+workflows move its Status and write its dates; a person does the rest.
 
-| Event | Status | Rule |
+```mermaid
+flowchart TD
+  P[Planning<br/>Planned ETA · person] --> D[Draft pull request<br/>Development · Dev start date · CI]
+  D --> R[Ready for review<br/>Code review · CI]
+  R --> L{skip-feature-env<br/>label?}
+  L -- yes --> A[Approved and checks passed<br/>Ready to Merge · CI]
+  L -- no --> F[Feature environment deployed<br/>Product Testing · person]
+  F --> T[Tests accepted<br/>Ready to Merge · person]
+  A --> M[Merged<br/>Ready to Deploy · Adjusted ETA · CI]
+  T --> M
+  M --> X[vX.Y.Z release succeeds<br/>Done · Prod date · CI]
+```
+
+| Step | Workflow | What it does |
 | --- | --- | --- |
-| A pull request that is not closed (opened, edited, ready for review, converted to draft) | Development for a draft, Code review otherwise | Also moves a task Ready to Merge back to Code review |
-| The pull request is approved, its checks passed and it has the `skip-feature-env` label (review, label or CI/CD run event) | Ready to Merge | The action reads the reviews, the check runs and the labels itself. This workflow's own checks and `run-e2e-platform-tests` do not count. Without the label, the pull request waits for its feature environment tests |
-| The pull request is merged | Ready to Deploy | |
-| A release succeeds | Done | Only for tasks in Ready to Deploy |
+| Pull request, review, label, CI/CD result | `pr-issue-automation.yml` | Calls the action `.github/actions/project-dates` with the `start`, `ready` and `merge` events, sets the Feature env field and redeploys the feature environment when `skip-feature-env` is removed |
+| Checks and images | `dockerbuild-ci.yml` | Lints, tests and builds, deploys the feature environment of a pull request, and on a `vX.Y.Z` tag builds and deploys the release |
+| Release | `release-project-sync.yml` | Runs after "Run XTM Hub CI/CD" and calls the action with the `release` event |
 
-Done, Cancelled and Archived tasks are never modified, and a task already Ready to Merge is not moved to it again.
+Who sets each Status:
 
-| Field | Set when | Rule |
+| Status | Set by | When |
 | --- | --- | --- |
-| Planned ETA | Planning, by a person | Mandatory, never read or written by CI |
-| Dev start date | `pr-issue-automation.yml`: the first pull request event that is not a close (opened, edited, ready for review, converted to draft) | Written only when empty |
-| Adjusted ETA | `pr-issue-automation.yml`: the pull request is merged, on the day of the merge | Overwritten on every merge, so the latest merge wins (the last pull request of a task, or a pull request reopened and merged again). Tasks in Done, Cancelled or Archived are never modified, so a reopened pull request on a task already released keeps its Adjusted ETA |
-| Prod date | `release-project-sync.yml`: "Run XTM Hub CI/CD" succeeded for a `vX.Y.Z` tag, on the day that run ended | Written only when empty, together with the status Done, for the tasks in Ready to Deploy of the pull requests merged since the previous tag. It means the pipeline succeeded, not that the deployment is confirmed: the AWX job is not awaited |
+| Todo, Product definition, Design, Marketing, Ready for Tech Ref, Tech Refinement, Ready for Brainstorm, Dev Brainstorm, Ready for Dev | A person | Planning. This is where Planned ETA is set |
+| Development | CI, `start` | A draft pull request event |
+| Code review | CI, `start` | A pull request in review |
+| Product Testing | A person | Manual tests on the feature environment, for a pull request without `skip-feature-env`. A pull request event never takes a task out of it |
+| Ready to Merge | CI, `ready`, or a person | CI: the pull request is approved, its checks passed and it has `skip-feature-env`. A person: once the tests of Product Testing are accepted. A pull request event never takes a task out of it |
+| Ready to Deploy | CI, `merge` | The pull request is merged |
+| Done | CI, `release` | The release succeeded, only for a task in Ready to Deploy |
+| Blocked, Warning, Pause, Cross-Team review | A person | Set by hand. A pull request event still moves them to Development or Code review |
 
-Dates are UTC days. They come from the event itself (`event-date` input: the merge, the end of the release run), not from
-the clock of the run, so rerunning a workflow the next day writes the same date.
+Done, Cancelled and Archived tasks are never modified by CI.
+
+### The old workflow
+
+Before this change, `pr-issue-automation.yml` moved the Status with three `github-script` steps, each with its own copy
+of the project requests and of the list of untouched statuses:
+
+- On every pull request event that was not a close, the task went to Development (draft) or Code review, whatever its
+  status except Done, Cancelled and Archived. A task in Product Testing or Ready to Merge was taken back to Code review
+  by a simple edit of the pull request.
+- When the pull request was merged, the task went to Ready to Deploy.
+- On a review, a label or a CI/CD run, the task went to Ready to Merge when the pull request was approved, its checks
+  passed and it had `skip-feature-env`. Only the first 30 reviews and check runs were read.
+
+The dates were not tracked: the code that looked for the fields "Start date" and "Effective end date" matched nothing
+since the project was renamed, a later fix wrote Dev start date for draft pull requests only, and nobody wrote
+Adjusted ETA or Prod date. A task reached Done by hand. A missing field or status option only showed as a log line, no
+alert existed, the issue numbers of a pull request included the ones under its "Release notes" heading, and none of it
+was tested.
+
+### The new workflow
+
+The same rules now live in one composite action, `.github/actions/project-dates`, covered by unit tests. The three
+steps are gone from `pr-issue-automation.yml`, which only calls the action:
+
+| Event | Called by | Status | Dates |
+| --- | --- | --- | --- |
+| `start`: a pull request that is not closed (opened, edited, ready for review, converted to draft) | `pr-issue-automation.yml` | Development for a draft, Code review otherwise. A task in Product Testing or Ready to Merge keeps its status | Dev start date, written only when empty |
+| `ready`: a review, a label or a CI/CD run, once the pull request is approved, its checks passed and it has `skip-feature-env` | `pr-issue-automation.yml` | Ready to Merge | None |
+| `merge`: the pull request is merged | `pr-issue-automation.yml` | Ready to Deploy | Adjusted ETA, on the day of the merge. Overwritten on every merge, so the latest merge wins (the last pull request of a task, or a pull request reopened and merged again) |
+| `release`: "Run XTM Hub CI/CD" succeeded for a `vX.Y.Z` tag | `release-project-sync.yml` | Done, for the tasks in Ready to Deploy of the pull requests merged since the previous tag | Prod date, on the day that run ended, written only when empty. It means the pipeline succeeded, not that the deployment is confirmed: the AWX job is not awaited |
+
+What changed:
+
+- The validation holds: a task in Product Testing or Ready to Merge keeps its status when the pull request is edited,
+  converted to draft or marked ready again. The other manual statuses (Blocked, Warning, Pause, Cross-Team review) are
+  still overwritten by a pull request event, as before.
+- Dev start date, Adjusted ETA and Prod date are written by CI. Planned ETA stays a person's field, and CI never reads
+  it: a daily alert already reports the tasks without one.
+- The `ready` rules are unchanged (an approval, every check passed or skipped except this workflow's own and
+  `run-e2e-platform-tests`, the `skip-feature-env` label), but all reviews and check runs are read, not the first 30.
+- A renamed project field or status option no longer passes silently: the run writes nothing and sends an alert.
+- `pr-issue-automation.yml` takes its issue numbers from the same module as the action, so the Status and the dates
+  target the same tasks, and everything under a "Release notes" heading, subsections included, is ignored.
+- The only project request left in `pr-issue-automation.yml` is the step that sets the Feature env field.
+
+Dates are UTC days. They come from the event itself (`event-date` input: the merge, the end of the release run), not
+from the clock of the run, so rerunning a workflow the next day writes the same date.
+
+### Alerts
 
 Every alert of the action is a POST of one JSON body to the n8n webhook of the `N8N_NOTIF_DEPLOYMENT_WEBHOOK` secret,
 the one the deployment notifications use. n8n decides what happens next (Teams included): CI only reports. The body
-has `source`, `type`, `severity`, `event` (`start`, `merge`, `ready` or `release`), `repository`, `occurred_at`, `run_url`,
-`pull_request` (number, url, author) or `release` (tag, previous_tag), `issues` and a ready to display `message`.
-`issues` always holds `{ number, title, url }` objects, `title` and `url` being null for a task that was not read.
-The `type` is one of `project_field_not_found`, `status_not_found`, `update_failed`, `previous_tag_missing` and
-`script_failed`: they report a problem of the project or of the run, never a task without a Planned ETA.
-Alerts also show as workflow annotations. They are skipped when the secret is empty, as on a pull request from a fork.
-The request has a 10 second deadline and never carries the GitHub token, and an alert, like the action itself
+has `source`, `type`, `severity`, `event` (`start`, `merge`, `ready` or `release`), `repository`, `occurred_at`,
+`run_url`, `pull_request` (number, url, author) or `release` (tag, previous_tag), `issues` and a ready to display
+`message`. `issues` always holds `{ number, title, url }` objects, `title` and `url` being null for a task that was not
+read. The `type` is one of `project_field_not_found`, `status_not_found`, `update_failed`, `previous_tag_missing` and
+`script_failed`: they report a problem of the project or of the run, never a task without a Planned ETA. Alerts also
+show as workflow annotations. They are skipped when the secret is empty, as on a pull request from a fork. The request
+has a 10 second deadline and never carries the GitHub token, and an alert, like the action itself
 (`continue-on-error`), never blocks the rest of the automation.
+
+### Maintaining the action
 
 A pull request of this repository runs its own copy of the action, so a change to it runs on its own pull request; a
 pull request from a fork runs the default branch copy.
@@ -203,10 +263,10 @@ pull request from a fork runs the default branch copy.
 The rules live in `.github/actions/project-dates/project-dates-lib.mjs`, covered by `project-dates.test.mjs` (Node's
 built-in runner, run by the `backend` leg of `run-lint`). Run it with
 `node --test .github/actions/project-dates/project-dates.test.mjs` after changing the script. The script reads the
-project fields by name (`Dev start date`, `Adjusted ETA`, `Prod date`, `Status`) and checks, before it
-touches any task, that every field its event needs exists, and the status option it moves tasks to. Renaming one in the
-project writes nothing and sends `project_field_not_found` (or `status_not_found`) instead of leaving tasks half
-updated. `--dry-run` reads everything and writes nothing.
+project fields by name (`Dev start date`, `Adjusted ETA`, `Prod date`, `Status`) and checks, before it touches any
+task, that every field its event needs exists, and the status option it moves tasks to. Renaming one in the project
+writes nothing and sends `project_field_not_found` (or `status_not_found`) instead of leaving tasks half updated.
+`--dry-run` reads everything and writes nothing.
 
 CI sees a pull request being opened, not a status dragged on the board: a task moved to Development by hand gets its
 Dev start date at its first pull request event.

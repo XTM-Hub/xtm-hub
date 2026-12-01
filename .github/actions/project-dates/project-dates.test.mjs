@@ -61,9 +61,26 @@ test('start has nothing to do when the date is set and the status already right'
   assert.equal(plan.skipped, 'nothing to change');
 });
 
-test('start moves a task Ready to Merge back to Code review, as the Status step always did', () => {
-  const plan = planUpdate('start', { status: 'Ready to Merge', dates: { [FIELDS.start]: '2026-11-20' } }, day);
-  assert.equal(plan.status, STATUS.codeReview);
+test('start keeps a task in Product Testing or Ready to Merge, whatever the pull request does', () => {
+  for (const status of ['Product Testing', 'Ready to Merge']) {
+    for (const draft of [true, false]) {
+      const plan = planUpdate('start', { status, dates: { [FIELDS.start]: '2026-11-20' } }, day, { draft });
+      assert.equal(plan.status, null, `${status}, draft ${draft}`);
+      assert.equal(plan.skipped, 'nothing to change');
+    }
+  }
+});
+
+test('start still writes an empty Dev start date on a task in Product Testing', () => {
+  const plan = planUpdate('start', { status: 'Product Testing', dates: {} }, day);
+  assert.deepEqual(plan.set, [{ field: FIELDS.start, date: day }]);
+  assert.equal(plan.status, null);
+});
+
+test('start still takes the other statuses to Development or Code review', () => {
+  for (const status of ['Ready for Dev', 'Warning', 'Blocked', 'Cross-Team review', 'Ready to Deploy']) {
+    assert.equal(planUpdate('start', { status, dates: {} }, day).status, STATUS.codeReview, status);
+  }
 });
 
 test('merge overwrites the Adjusted ETA so the latest merge wins, and moves to Ready to Deploy', () => {
