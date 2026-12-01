@@ -39,7 +39,10 @@ query SaasManagerPlatformsList(
   $orderBy: SaasPlatformOrdering!
   $orderMode: OrderingMode!
   $searchTerm: String
-  $product: SaasProduct
+  $products: [SaasProduct!]
+  $plans: [SaasPlatformPlan!]
+  $contractEnds: [SaasPlatformContractEnd!]
+  $contractEndRange: SaasPlatformContractEndRangeInput
 ) {
   saasManagerPlatforms(
     first: $first
@@ -47,13 +50,45 @@ query SaasManagerPlatformsList(
     orderBy: $orderBy
     orderMode: $orderMode
     searchTerm: $searchTerm
-    product: $product
+    products: $products
+    plans: $plans
+    contractEnds: $contractEnds
+    contractEndRange: $contractEndRange
   ) {
     totalCount
     edges {
       node {
         ...SaasPlatformRow
       }
+    }
+  }
+}
+
+query SaasManagerPlatformFacets(
+  $searchTerm: String
+  $products: [SaasProduct!]
+  $plans: [SaasPlatformPlan!]
+  $contractEnds: [SaasPlatformContractEnd!]
+  $contractEndRange: SaasPlatformContractEndRangeInput
+) {
+  saasManagerPlatformFacets(
+    searchTerm: $searchTerm
+    products: $products
+    plans: $plans
+    contractEnds: $contractEnds
+    contractEndRange: $contractEndRange
+  ) {
+    products {
+      value
+      count
+    }
+    plans {
+      value
+      count
+    }
+    contract_ends {
+      value
+      count
     }
   }
 }

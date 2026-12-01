@@ -3,7 +3,9 @@ import { db } from '../../knexfile';
 import SaasManagerInstance, {
   SaasManagerInstanceId,
 } from '../../src/model/kanel/public/SaasManagerInstance';
+import type { SaasManagerInstanceRow } from '../../src/modules/saas-manager-instance/saas-manager-instance.domain';
 import { IN_SERVICE_STATUS_FAMILY } from '../../src/modules/saas-manager-instance/saas-manager-instance.schema';
+import { toUtcDay } from '../../src/utils/format';
 
 interface SaasManagerInstanceFixture {
   id?: string;
@@ -19,7 +21,7 @@ interface SaasManagerInstanceFixture {
 
 export const TestSaasManagerInstanceHelper = {
   saasManagerInstance: {
-    // An instance in service, its data carrying its id.
+    // An instance in service, its data carrying its id; its plan and the UTC day of its end date read from its data.
     create: async ({
       id = uuidv4(),
       data = {},
@@ -31,7 +33,7 @@ export const TestSaasManagerInstanceHelper = {
       status_family = IN_SERVICE_STATUS_FAMILY,
       generated_at = new Date(),
     }: SaasManagerInstanceFixture = {}): Promise<SaasManagerInstanceId> => {
-      await db<SaasManagerInstance>('SaasManagerInstance').insert({
+      await db<SaasManagerInstanceRow>('SaasManagerInstance').insert({
         id: id as SaasManagerInstanceId,
         data: JSON.stringify({ id, ...data }),
         metrics: metrics === null ? null : JSON.stringify(metrics),
@@ -41,6 +43,7 @@ export const TestSaasManagerInstanceHelper = {
         product,
         plan_name: typeof data.plan === 'string' ? data.plan : 'test-plan',
         status_family,
+        end_date: toUtcDay(data.end_date),
         generated_at,
       });
       return id as SaasManagerInstanceId;

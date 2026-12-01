@@ -17,6 +17,10 @@ export const toIsoDate = (value: unknown): string | null => {
   return Number.isNaN(time) ? null : new Date(time).toISOString();
 };
 
+/** The UTC day (YYYY-MM-DD) of a date string, or null when it is not a parseable date. */
+export const toUtcDay = (value: unknown): string | null =>
+  toIsoDate(value)?.slice(0, 10) ?? null;
+
 /**
  * Midnight UTC on the first day of the month of the date, shifted by monthOffset months, as a timestamp. Date.UTC
  * carries a negative or overflowing month over to the year.

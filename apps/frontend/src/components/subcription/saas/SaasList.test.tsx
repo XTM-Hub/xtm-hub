@@ -8,9 +8,12 @@ import testRender from '@/utils/test/test-render';
 import {
   OrderingMode,
   PortalCapability,
+  type SaasManagerPlatformFacetsQuery,
+  SaasPlatformContractEnd,
   SaasPlatformContractStatus,
   SaasPlatformHealthIssue,
   SaasPlatformOrdering,
+  SaasPlatformPlan,
   type SaasPlatformRowFragment,
   SaasProduct,
   ServiceDefinitionIdentifier,
@@ -33,9 +36,13 @@ const SEARCH_TERM = 'filigran';
 const SERVICE_INSTANCE_ID = 'service-instance-id';
 const ORGANIZATION_NAME = 'Filigran organization';
 const ADMINISTRATOR_EMAILS = ['admin@filigran.io', 'other.admin@filigran.io'];
+const FIRST_PAGE_CURSOR = btoa('0');
+const SECOND_PAGE_CURSOR = btoa('50');
+const CLEAR_ALL_FILTERS_LABEL = 'Service.List.ClearAllFilters';
 
 const mocks = vi.hoisted(() => ({
   useSaasManagerPlatformsListQuery: vi.fn(),
+  useSaasManagerPlatformFacetsQuery: vi.fn(),
 }));
 
 vi.mock('@graphql/generated', async (importOriginal) => {
@@ -47,6 +54,13 @@ vi.mock('@graphql/generated', async (importOriginal) => {
       {
         getKey: actual.useSaasManagerPlatformsListQuery.getKey,
         getRootKey: actual.useSaasManagerPlatformsListQuery.getRootKey,
+      }
+    ),
+    useSaasManagerPlatformFacetsQuery: Object.assign(
+      mocks.useSaasManagerPlatformFacetsQuery,
+      {
+        getKey: actual.useSaasManagerPlatformFacetsQuery.getKey,
+        getRootKey: actual.useSaasManagerPlatformFacetsQuery.getRootKey,
       }
     ),
   };
@@ -135,6 +149,78 @@ const getAdministratorsCell = () => {
   return within(firstRow).getAllByRole('cell')[administratorsColumnIndex];
 };
 
+type User = ReturnType<typeof testRender>['user'];
+
+const mockSeveralPages = () =>
+  mocks.useSaasManagerPlatformsListQuery.mockReturnValue({
+    data: {
+      saasManagerPlatforms: {
+        totalCount: 120,
+        edges: [{ node: buildSaasPlatform() }],
+      },
+    },
+    isLoading: false,
+  });
+
+const goToSecondPage = async (user: User) => {
+  await user.click(
+    screen.getByRole('button', { name: 'DesignSystem.DataTable.NextPage' })
+  );
+  expect(lastQueryVariables()).toMatchObject({ after: SECOND_PAGE_CURSOR });
+};
+
+// The first filter section of the sidebar is the only one expanded at first.
+const expandFilterSection = async (user: User, sectionTitle: string) => {
+  const collapsedSection = screen.queryByRole('button', {
+    name: sectionTitle,
+    expanded: false,
+  });
+  if (collapsedSection) {
+    await user.click(collapsedSection);
+  }
+};
+
+const checkFilter = async (
+  user: User,
+  sectionTitle: string,
+  optionLabel: string
+) => {
+  await expandFilterSection(user, sectionTitle);
+  await user.click(screen.getByRole('checkbox', { name: optionLabel }));
+};
+
+const CUSTOM_CONTRACT_END_LABEL = 'CSMBoard.ContractEndCustom';
+const CONTRACT_END_FROM_LABEL = 'CSMBoard.ContractEndFrom';
+const CONTRACT_END_TO_LABEL = 'CSMBoard.ContractEndTo';
+const CONTRACT_END_RANGE_ERROR = 'CSMBoard.ContractEndRangeInvalid';
+
+const checkCustomContractEnd = (user: User) =>
+  checkFilter(user, 'CSMBoard.ContractEnd', CUSTOM_CONTRACT_END_LABEL);
+
+// Typed in the English pattern of the picker, then committed by leaving the field.
+const enterContractEndDate = async (
+  user: User,
+  fieldLabel: string,
+  date: string
+) => {
+  await user.type(screen.getByRole('textbox', { name: fieldLabel }), date);
+  await user.tab();
+};
+
+const lastFacetsCall = () =>
+  mocks.useSaasManagerPlatformFacetsQuery.mock.lastCall;
+
+const mockFacets = (
+  facets: SaasManagerPlatformFacetsQuery['saasManagerPlatformFacets']
+) =>
+  mocks.useSaasManagerPlatformFacetsQuery.mockReturnValue({
+    data: { saasManagerPlatformFacets: facets },
+  });
+
+// The row of a filter value: its label, then its count when the facets are loaded.
+const getFilterValueRow = (optionLabel: string) =>
+  screen.getByRole('checkbox', { name: optionLabel }).closest('label');
+
 const getColumnHeader = (columnId: string) =>
   document.querySelector(`th[data-column-id="${columnId}"]`);
 
@@ -162,6 +248,10 @@ describe('SaasList', () => {
     mocks.useSaasManagerPlatformsListQuery.mockReturnValue({
       data: undefined,
       isLoading: false,
+    });
+    mocks.useSaasManagerPlatformFacetsQuery.mockReset();
+    mocks.useSaasManagerPlatformFacetsQuery.mockReturnValue({
+      data: undefined,
     });
   });
 
@@ -226,7 +316,10 @@ describe('SaasList', () => {
       orderBy: SaasPlatformOrdering.Plan,
       orderMode: OrderingMode.Desc,
       searchTerm: null,
-      product: null,
+      products: null,
+      plans: null,
+      contractEnds: null,
+      contractEndRange: null,
     });
   });
 
@@ -264,7 +357,9 @@ describe('SaasList', () => {
 
     // Then its row shows each of its fields
     for (const value of [CUSTOMER, PRODUCT_NAME, PLAN]) {
-      expect(screen.getByText(value)).toBeInTheDocument();
+      expect(
+        within(screen.getByRole('table')).getByText(value)
+      ).toBeInTheDocument();
     }
   });
 
@@ -597,7 +692,7 @@ describe('SaasList', () => {
       renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
 
       // When the user clicks another column header
-      fireEvent.click(screen.getByText(header));
+      fireEvent.click(within(screen.getByRole('table')).getByText(header));
 
       // Then the saas platforms are fetched ordered by that column
       expect(lastQueryVariables()).toMatchObject({
@@ -622,55 +717,394 @@ describe('SaasList', () => {
     );
   });
 
-  it('should fetch the saas platforms of the product the user filters on', async () => {
-    // Given the list of saas platforms
-    mockSaasPlatforms([buildSaasPlatform()]);
-    const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
-
-    // When the user filters on a product
-    await user.click(
-      screen.getByRole('combobox', { name: 'CSMBoard.Products' })
-    );
-    await user.click(screen.getByRole('option', { name: 'OpenAEV' }));
-
-    // Then the saas platforms of that product are fetched
-    expect(lastQueryVariables()).toMatchObject({
-      product: SaasProduct.Oaev,
-    });
-  });
-
-  it('should list the products to filter on, after every product', async () => {
-    // Given the list of saas platforms
-    const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
-
-    // When the user opens the product filter
-    await user.click(
-      screen.getByRole('combobox', { name: 'CSMBoard.Products' })
-    );
+  it('should list the products to filter on', () => {
+    // Given / When the list of saas platforms is rendered
+    renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
 
     // Then every product the SaaS Manager can filter on is offered by its full name
     expect(
-      screen.getAllByRole('option').map((option) => option.textContent)
-    ).toEqual(['CSMBoard.AllProducts', 'OpenCTI', 'OpenAEV']);
+      within(
+        screen.getByRole('region', { name: 'CSMBoard.Products' })
+      ).getAllByRole('checkbox')
+    ).toHaveLength(2);
+    expect(
+      screen.getByRole('checkbox', { name: 'OpenCTI' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('checkbox', { name: 'OpenAEV' })
+    ).toBeInTheDocument();
   });
 
-  it('should fetch the saas platforms of every product again when the user picks all products', async () => {
-    // Given a list filtered on a product
-    const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
-    const productFilter = screen.getByRole('combobox', {
-      name: 'CSMBoard.Products',
-    });
-    await user.click(productFilter);
-    await user.click(screen.getByRole('option', { name: 'OpenAEV' }));
+  it.each`
+    sectionTitle              | optionLabel                          | variables
+    ${'CSMBoard.Products'}    | ${'OpenAEV'}                         | ${{ products: [SaasProduct.Oaev] }}
+    ${'CSMBoard.Plans'}       | ${SaasPlatformPlan.Xl}               | ${{ plans: [SaasPlatformPlan.Xl] }}
+    ${'CSMBoard.ContractEnd'} | ${'CSMBoard.ContractEndUnder30Days'} | ${{ contractEnds: [SaasPlatformContractEnd.Under_30Days] }}
+    ${'CSMBoard.ContractEnd'} | ${'CSMBoard.ContractEndUnder60Days'} | ${{ contractEnds: [SaasPlatformContractEnd.Under_60Days] }}
+    ${'CSMBoard.ContractEnd'} | ${'CSMBoard.ContractEndUnder90Days'} | ${{ contractEnds: [SaasPlatformContractEnd.Under_90Days] }}
+    ${'CSMBoard.ContractEnd'} | ${'CSMBoard.ContractEndEnded'}       | ${{ contractEnds: [SaasPlatformContractEnd.Ended] }}
+  `(
+    'should fetch the first page of the saas platforms filtered on $optionLabel when the user checks it in $sectionTitle',
+    async ({ sectionTitle, optionLabel, variables }) => {
+      // Given a list on its second page
+      mockSeveralPages();
+      const { user } = renderWithCapabilities([
+        PortalCapability.ReadSaasMetrics,
+      ]);
+      await goToSecondPage(user);
 
-    // When the user picks all products
-    await user.click(productFilter);
+      // When the user checks a filter value
+      await checkFilter(user, sectionTitle, optionLabel);
+
+      // Then the first page of the saas platforms filtered on that value is fetched
+      expect(lastQueryVariables()).toMatchObject({
+        ...variables,
+        after: FIRST_PAGE_CURSOR,
+      });
+    }
+  );
+
+  it('should fetch the saas platforms of every plan the user checks, in the order of the plans', async () => {
+    // Given the list of saas platforms
+    const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+
+    // When the user checks the XL plan, then the L plan
+    await checkFilter(user, 'CSMBoard.Plans', SaasPlatformPlan.Xl);
+    await checkFilter(user, 'CSMBoard.Plans', SaasPlatformPlan.L);
+
+    // Then the saas platforms of both plans are fetched, the plans from the smallest
+    expect(lastQueryVariables()).toMatchObject({
+      plans: [SaasPlatformPlan.L, SaasPlatformPlan.Xl],
+    });
+  });
+
+  it('should fetch the saas platforms of every plan again when the user unchecks every plan', async () => {
+    // Given a list filtered on two plans
+    const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+    await checkFilter(user, 'CSMBoard.Plans', SaasPlatformPlan.L);
+    await checkFilter(user, 'CSMBoard.Plans', SaasPlatformPlan.Xl);
+
+    // When the user unchecks both
     await user.click(
-      screen.getByRole('option', { name: 'CSMBoard.AllProducts' })
+      screen.getByRole('checkbox', { name: SaasPlatformPlan.L })
+    );
+    await user.click(
+      screen.getByRole('checkbox', { name: SaasPlatformPlan.Xl })
     );
 
-    // Then the saas platforms are fetched without product filter
-    expect(lastQueryVariables()).toMatchObject({ product: null });
+    // Then the saas platforms are fetched without plan filter
+    expect(lastQueryVariables()).toMatchObject({ plans: null });
+  });
+
+  it('should fetch the saas platforms matching every filter and the search together', async () => {
+    // Given the list of saas platforms
+    const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+
+    // When the user searches and filters on a product, plans and contract ends
+    fireEvent.change(screen.getByLabelText('CSMBoard.SearchPlatform'), {
+      target: { value: SEARCH_TERM },
+    });
+    await checkFilter(user, 'CSMBoard.Products', 'OpenCTI');
+    await checkFilter(user, 'CSMBoard.Plans', SaasPlatformPlan.L);
+    await checkFilter(user, 'CSMBoard.Plans', SaasPlatformPlan.Xl);
+    await checkFilter(
+      user,
+      'CSMBoard.ContractEnd',
+      'CSMBoard.ContractEndUnder30Days'
+    );
+    await checkFilter(
+      user,
+      'CSMBoard.ContractEnd',
+      'CSMBoard.ContractEndEnded'
+    );
+
+    // Then the saas platforms are fetched with each of them
+    await waitFor(() =>
+      expect(lastQueryVariables()).toMatchObject({
+        searchTerm: SEARCH_TERM,
+        products: [SaasProduct.Octi],
+        plans: [SaasPlatformPlan.L, SaasPlatformPlan.Xl],
+        contractEnds: [
+          SaasPlatformContractEnd.Under_30Days,
+          SaasPlatformContractEnd.Ended,
+        ],
+      })
+    );
+  });
+
+  it('should not offer to clear the filters when none is checked', () => {
+    // Given / When the list of saas platforms is rendered
+    renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+
+    // Then
+    expect(
+      screen.queryByRole('button', { name: CLEAR_ALL_FILTERS_LABEL })
+    ).not.toBeInTheDocument();
+  });
+
+  it('should fetch the first page of every saas platform again when the user clears all the filters', async () => {
+    // Given a list filtered on a product and a plan, on its second page
+    mockSeveralPages();
+    const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+    await checkFilter(user, 'CSMBoard.Products', 'OpenAEV');
+    await checkFilter(user, 'CSMBoard.Plans', SaasPlatformPlan.M);
+    await goToSecondPage(user);
+
+    // When the user clears all the filters
+    await user.click(
+      screen.getByRole('button', { name: CLEAR_ALL_FILTERS_LABEL })
+    );
+
+    // Then the first page of the saas platforms is fetched without filter
+    expect(lastQueryVariables()).toMatchObject({
+      products: null,
+      plans: null,
+      contractEnds: null,
+      after: FIRST_PAGE_CURSOR,
+    });
+    expect(screen.getByRole('checkbox', { name: 'OpenAEV' })).not.toBeChecked();
+  });
+
+  it.each`
+    capabilities                          | enabled
+    ${[PortalCapability.ReadSaasMetrics]} | ${true}
+    ${[PortalCapability.Bypass]}          | ${true}
+    ${[PortalCapability.ReadTrials]}      | ${false}
+  `(
+    'should fetch the facets only when the user can read saas metrics: $enabled for $capabilities',
+    ({ capabilities, enabled }) => {
+      // Given / When
+      renderWithCapabilities(capabilities);
+
+      // Then
+      expect(lastFacetsCall()?.[2]?.enabled).toBe(enabled);
+    }
+  );
+
+  it('should fetch the facets of the search and the filters, whatever the page and the order', async () => {
+    // Given a list on its second page
+    mockSeveralPages();
+    const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+    await goToSecondPage(user);
+
+    // When the user searches and filters on a product, a plan and a contract end
+    fireEvent.change(screen.getByLabelText('CSMBoard.SearchPlatform'), {
+      target: { value: SEARCH_TERM },
+    });
+    await checkFilter(user, 'CSMBoard.Products', 'OpenAEV');
+    await checkFilter(user, 'CSMBoard.Plans', SaasPlatformPlan.Xl);
+    await checkFilter(
+      user,
+      'CSMBoard.ContractEnd',
+      'CSMBoard.ContractEndEnded'
+    );
+
+    // Then the facets are fetched with the search and the filters only
+    await waitFor(() =>
+      expect(lastFacetsCall()?.[1]).toEqual({
+        searchTerm: SEARCH_TERM,
+        products: [SaasProduct.Oaev],
+        plans: [SaasPlatformPlan.Xl],
+        contractEnds: [SaasPlatformContractEnd.Ended],
+        contractEndRange: null,
+      })
+    );
+  });
+
+  it('should show the count of each filter value next to it, a value with no platform at 0', async () => {
+    // Given facets sorted by count, without the S plan nor the OpenAEV product, which no platform has
+    mockFacets({
+      products: [{ value: SaasProduct.Octi, count: 12 }],
+      plans: [
+        { value: SaasPlatformPlan.Xl, count: 7 },
+        { value: SaasPlatformPlan.L, count: 4 },
+        { value: SaasPlatformPlan.M, count: 1 },
+      ],
+      contract_ends: [
+        { value: SaasPlatformContractEnd.Under_90Days, count: 5 },
+        { value: SaasPlatformContractEnd.Under_30Days, count: 2 },
+      ],
+    });
+    const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+
+    // When the user opens every filter section
+    await expandFilterSection(user, 'CSMBoard.Plans');
+    await expandFilterSection(user, 'CSMBoard.ContractEnd');
+
+    // Then each value shows the count of its own value
+    expect(
+      Object.fromEntries(
+        [
+          'OpenCTI',
+          'OpenAEV',
+          SaasPlatformPlan.S,
+          SaasPlatformPlan.M,
+          SaasPlatformPlan.L,
+          SaasPlatformPlan.Xl,
+          'CSMBoard.ContractEndUnder30Days',
+          'CSMBoard.ContractEndUnder90Days',
+          'CSMBoard.ContractEndEnded',
+        ].map((optionLabel) => [
+          optionLabel,
+          getFilterValueRow(optionLabel)?.textContent,
+        ])
+      )
+    ).toEqual({
+      OpenCTI: 'OpenCTI12',
+      OpenAEV: 'OpenAEV0',
+      [SaasPlatformPlan.S]: 'S0',
+      [SaasPlatformPlan.M]: 'M1',
+      [SaasPlatformPlan.L]: 'L4',
+      [SaasPlatformPlan.Xl]: 'XL7',
+      'CSMBoard.ContractEndUnder30Days': 'CSMBoard.ContractEndUnder30Days2',
+      'CSMBoard.ContractEndUnder90Days': 'CSMBoard.ContractEndUnder90Days5',
+      'CSMBoard.ContractEndEnded': 'CSMBoard.ContractEndEnded0',
+    });
+  });
+
+  it('should show no count while the facets are not loaded', () => {
+    // Given / When the list is rendered before its facets
+    renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+
+    // Then the filter values show their label only
+    expect(getFilterValueRow('OpenCTI')?.textContent).toBe('OpenCTI');
+    expect(getFilterValueRow('OpenAEV')?.textContent).toBe('OpenAEV');
+  });
+
+  it('should fetch the saas platforms of any contract end while the user picks no date of a custom contract end', async () => {
+    // Given the list of saas platforms
+    const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+
+    // When the user checks the custom contract end
+    await checkCustomContractEnd(user);
+
+    // Then its dates show, and the list and its facets are fetched without contract end range
+    expect(
+      screen.getByRole('textbox', { name: CONTRACT_END_FROM_LABEL })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('textbox', { name: CONTRACT_END_TO_LABEL })
+    ).toBeInTheDocument();
+    expect(lastQueryVariables()).toMatchObject({ contractEndRange: null });
+    expect(lastFacetsCall()?.[1]).toMatchObject({ contractEndRange: null });
+  });
+
+  it.each`
+    from            | to              | contractEndRange
+    ${'03/15/2027'} | ${''}           | ${{ from: '2027-03-15', to: null }}
+    ${''}           | ${'06/30/2027'} | ${{ from: null, to: '2027-06-30' }}
+    ${'03/15/2027'} | ${'06/30/2027'} | ${{ from: '2027-03-15', to: '2027-06-30' }}
+    ${'03/15/2027'} | ${'03/15/2027'} | ${{ from: '2027-03-15', to: '2027-03-15' }}
+  `(
+    'should fetch the first page of the saas platforms and their facets with the contract end range $contractEndRange',
+    async ({ from, to, contractEndRange }) => {
+      // Given a list filtered on a custom contract end, on its second page
+      mockSeveralPages();
+      const { user } = renderWithCapabilities([
+        PortalCapability.ReadSaasMetrics,
+      ]);
+      await checkCustomContractEnd(user);
+      await goToSecondPage(user);
+
+      // When the user enters the dates of the range
+      if (from) {
+        await enterContractEndDate(user, CONTRACT_END_FROM_LABEL, from);
+      }
+      if (to) {
+        await enterContractEndDate(user, CONTRACT_END_TO_LABEL, to);
+      }
+
+      // Then the first page of the list and the facets are fetched with that range, as days
+      expect(lastQueryVariables()).toMatchObject({
+        contractEndRange,
+        after: FIRST_PAGE_CURSOR,
+      });
+      expect(lastFacetsCall()?.[1]).toMatchObject({ contractEndRange });
+      expect(
+        screen.queryByText(CONTRACT_END_RANGE_ERROR)
+      ).not.toBeInTheDocument();
+    }
+  );
+
+  it('should show an error and fetch no contract end range while the range starts after it ends', async () => {
+    // Given a list filtered on a custom contract end from a date
+    const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+    await checkCustomContractEnd(user);
+    await enterContractEndDate(user, CONTRACT_END_FROM_LABEL, '06/30/2027');
+
+    // When the user ends the range before it starts
+    await enterContractEndDate(user, CONTRACT_END_TO_LABEL, '03/15/2027');
+
+    // Then the end date shows an error, and the list and its facets are fetched without the range
+    expect(screen.getByText(CONTRACT_END_RANGE_ERROR)).toBeInTheDocument();
+    expect(lastQueryVariables()).toMatchObject({ contractEndRange: null });
+    expect(lastFacetsCall()?.[1]).toMatchObject({ contractEndRange: null });
+  });
+
+  it('should fetch the saas platforms without contract end range again when the user unchecks the custom contract end', async () => {
+    // Given a list filtered on a custom contract end range
+    const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+    await checkCustomContractEnd(user);
+    await enterContractEndDate(user, CONTRACT_END_FROM_LABEL, '03/15/2027');
+
+    // When the user unchecks the custom contract end
+    await user.click(
+      screen.getByRole('checkbox', { name: CUSTOM_CONTRACT_END_LABEL })
+    );
+
+    // Then its dates hide, and the list and its facets are fetched without the range
+    expect(
+      screen.queryByRole('textbox', { name: CONTRACT_END_FROM_LABEL })
+    ).not.toBeInTheDocument();
+    expect(lastQueryVariables()).toMatchObject({ contractEndRange: null });
+    expect(lastFacetsCall()?.[1]).toMatchObject({ contractEndRange: null });
+  });
+
+  it('should show 0 for the custom contract end until its range filters the list, then its count', async () => {
+    // Given facets that count no custom contract end, as without a range
+    const facets = {
+      products: [],
+      plans: [],
+      contract_ends: [],
+      hub_connections: [],
+      health: [],
+    };
+    mockFacets(facets);
+    const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+    await checkCustomContractEnd(user);
+    const customRow = () => getFilterValueRow(CUSTOM_CONTRACT_END_LABEL);
+    expect(customRow()?.textContent).toBe(`${CUSTOM_CONTRACT_END_LABEL}0`);
+
+    // When the user enters a date of the range, which the facets then count
+    mockFacets({
+      ...facets,
+      contract_ends: [{ value: 'custom', count: 3 }],
+    });
+    await enterContractEndDate(user, CONTRACT_END_TO_LABEL, '06/30/2027');
+
+    // Then the custom contract end shows its count
+    expect(customRow()?.textContent).toBe(`${CUSTOM_CONTRACT_END_LABEL}3`);
+  });
+
+  it('should clear the custom contract end and its dates when the user clears all the filters', async () => {
+    // Given a list filtered on a custom contract end range
+    const { user } = renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+    await checkCustomContractEnd(user);
+    await enterContractEndDate(user, CONTRACT_END_FROM_LABEL, '03/15/2027');
+
+    // When the user clears all the filters
+    await user.click(
+      screen.getByRole('button', { name: CLEAR_ALL_FILTERS_LABEL })
+    );
+
+    // Then the custom contract end is unchecked, its dates hidden, and the range not fetched
+    expect(
+      screen.getByRole('checkbox', { name: CUSTOM_CONTRACT_END_LABEL })
+    ).not.toBeChecked();
+    expect(
+      screen.queryByRole('textbox', { name: CONTRACT_END_FROM_LABEL })
+    ).not.toBeInTheDocument();
+    expect(lastQueryVariables()).toMatchObject({ contractEndRange: null });
   });
 
   it('should fetch every saas platform again when the user clears the search', async () => {
@@ -863,5 +1297,25 @@ describe('SaasList', () => {
     expect(
       selectors.filter((selector) => !document.querySelector(selector))
     ).toEqual([]);
+  });
+
+  it('should lay the search with the table toolbar, then the table side by side with the filters', () => {
+    // Given / When the list of saas platforms is rendered
+    renderWithCapabilities([PortalCapability.ReadSaasMetrics]);
+
+    // Then the toolbar, with the search and the tour, and the table are the first two items of the column next to the
+    // filters, which the grid places in two rows so that the filters start at the top of the table
+    const table = screen.getByRole('table');
+    const tableColumn = table.closest('.contents');
+    expect(tableColumn?.children[0]).toContainElement(
+      screen.getByLabelText('CSMBoard.SearchPlatform')
+    );
+    expect(tableColumn?.children[0]).toContainElement(
+      screen.getByRole('button', { name: 'Tour.GuidedTour' })
+    );
+    expect(tableColumn?.children[1]).toContainElement(table);
+    expect(tableColumn?.previousElementSibling).toContainElement(
+      screen.getByRole('heading', { name: 'Service.List.Filters' })
+    );
   });
 });

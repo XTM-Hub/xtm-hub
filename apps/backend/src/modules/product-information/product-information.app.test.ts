@@ -13,8 +13,10 @@ import {
   OrderingMode,
   PlatformContract,
   PlatformIdentifier,
+  SaasPlatformContractEnd,
   SaasPlatformMetricsPeriod,
   SaasPlatformOrdering,
+  SaasPlatformPlan,
   SaasProduct,
 } from '../../__generated__/resolvers-types';
 import { requestContext } from '../../context/request.context';
@@ -376,7 +378,7 @@ describe('product information app', () => {
       orderBy: SaasPlatformOrdering.Plan,
       orderMode: OrderingMode.Desc,
       searchTerm: 'filigran',
-      product: SaasProduct.Oaev,
+      products: [SaasProduct.Oaev],
     };
     const pageInfo = {
       startCursor: btoa('21'),
@@ -384,6 +386,10 @@ describe('product information app', () => {
       hasNextPage: false,
       hasPreviousPage: false,
     };
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
     const mockSaasManagerPage = (totalCount = 1) =>
       vi
@@ -412,6 +418,30 @@ describe('product information app', () => {
 
       // Then
       expect(callSpy).toHaveBeenCalledExactlyOnceWith(args);
+    });
+
+    it('should read the page of the plans and the contract ends asked for', async () => {
+      // Given
+      vi.useFakeTimers({
+        toFake: ['Date'],
+        now: new Date('2026-10-28T12:00:00.000Z'),
+      });
+      const callSpy = mockSaasManagerPage();
+      const plans = [SaasPlatformPlan.L, SaasPlatformPlan.Xl];
+
+      // When
+      await ProductInformationApp.loadSaasManagerPlatforms({
+        ...args,
+        plans,
+        contractEnds: [SaasPlatformContractEnd.Ended],
+      });
+
+      // Then
+      expect(callSpy).toHaveBeenCalledExactlyOnceWith({
+        ...args,
+        plans,
+        endDateRanges: [{ to: '2026-10-28' }],
+      });
     });
 
     it('should return the platforms of the page with the total count', async () => {

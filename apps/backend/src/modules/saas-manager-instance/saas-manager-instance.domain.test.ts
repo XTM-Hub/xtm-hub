@@ -4,19 +4,43 @@ import { TestHelper } from '../../../tests/helper/test.helper';
 import { TEST_ORGANIZATIONS } from '../../../tests/tests.const';
 import {
   CommercialModel,
+  FacetBucket,
   OrderingMode,
   OrganizationCapability,
   PlatformConfigurationStatus,
+  SaasPlatformContractEnd,
+  type SaasPlatformContractEndRangeInput,
   SaasPlatformOrdering,
+  SaasPlatformPlan,
   SaasProduct,
   ServiceInstanceCreationStatus,
 } from '../../__generated__/resolvers-types';
 import { OrganizationId } from '../../model/kanel/public/Organization';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
+import {
+  toSaasPlatformContractEndBuckets,
+  toSaasPlatformEndDateRanges,
+} from '../product-information/product-information.helper';
 import { SaasManagerInstanceDomain } from './saas-manager-instance.domain';
 
 const CUSTOMER = 'Domain test customer';
-const PLANS = ['XL', 'custom', 'S', 'XS', 'l', 'M'];
+// XS is not a size: a plan named so is ordered, filtered and counted as any plan not named as a size.
+const PLANS = ['XL', 'XS', 'S', 'l', 'M'];
+
+// Midday UTC, so that each end date is a number of started days away: the ones on the day boundaries are the unit
+// tests of toSaasPlatformEndDateRange.
+const NOW = new Date('2026-10-28T12:00:00.000Z');
+
+// The days the filter on the contract end keeps at NOW
+const endDateRangesOf = (
+  contractEnds: SaasPlatformContractEnd[],
+  contractEndRange?: SaasPlatformContractEndRangeInput
+) => toSaasPlatformEndDateRanges({ contractEnds, contractEndRange }, NOW);
+
+// What the contract-end facet counts at NOW
+const contractEndBucketsOf = (
+  contractEndRange?: SaasPlatformContractEndRangeInput
+) => toSaasPlatformContractEndBuckets(contractEndRange, NOW);
 
 describe('saas manager instance domain', () => {
   describe('loadInServiceInstances', () => {
@@ -68,16 +92,8 @@ describe('saas manager instance domain', () => {
       connection.edges.map(({ node }) => node.id);
 
     it.each([
-      [
-        'from the smallest',
-        OrderingMode.Asc,
-        ['XS', 'S', 'M', 'l', 'XL', 'custom'],
-      ],
-      [
-        'from the largest',
-        OrderingMode.Desc,
-        ['XL', 'l', 'M', 'S', 'XS', 'custom'],
-      ],
+      ['from the smallest', OrderingMode.Asc, ['S', 'M', 'l', 'XL', 'XS']],
+      ['from the largest', OrderingMode.Desc, ['XL', 'l', 'M', 'S', 'XS']],
     ])(
       'should order the plans named as a size %s, the others after them, leaving out the instances not in service',
       async (_, orderMode, expectedPlans) => {
@@ -112,7 +128,7 @@ describe('saas manager instance domain', () => {
         hasNextPage: connection.pageInfo.hasNextPage,
       }).toEqual({
         totalCount: PLANS.length,
-        ids: [idsByPlan.get('M'), idsByPlan.get('l')],
+        ids: [idsByPlan.get('l'), idsByPlan.get('XL')],
         hasNextPage: true,
       });
     });
@@ -120,11 +136,77 @@ describe('saas manager instance domain', () => {
     it('should keep the instances of the product', async () => {
       // When
       const connection = await SaasManagerInstanceDomain.loadInServiceInstances(
-        { ...pagination, product: SaasProduct.Oaev }
+        { ...pagination, products: [SaasProduct.Oaev] }
       );
 
       // Then
       expect(idsOf(connection)).toEqual([idsByPlan.get('M')]);
+    });
+
+    it.each([
+      ['several sizes', [SaasPlatformPlan.L, SaasPlatformPlan.Xl], ['l', 'XL']],
+      ['a single size', [SaasPlatformPlan.S], ['S']],
+      [
+        'every size, never the plan named XS',
+        [
+          SaasPlatformPlan.S,
+          SaasPlatformPlan.M,
+          SaasPlatformPlan.L,
+          SaasPlatformPlan.Xl,
+        ],
+        ['S', 'M', 'l', 'XL'],
+      ],
+    ])(
+      'should keep only the instances of the plans when filtered on %s, whatever the case of their plan',
+      async (_, plans, expectedPlans) => {
+        // When
+        const connection =
+          await SaasManagerInstanceDomain.loadInServiceInstances({
+            ...pagination,
+            plans,
+          });
+
+        // Then
+        expect({
+          totalCount: connection.totalCount,
+          ids: idsOf(connection),
+        }).toEqual({
+          totalCount: expectedPlans.length,
+          ids: expectedPlans.map((plan) => idsByPlan.get(plan)),
+        });
+      }
+    );
+
+    it.each([
+      ['an empty list', []],
+      ['no list', null],
+    ])(
+      'should keep every plan, the ones not named as a size included, when filtered on %s',
+      async (_, plans) => {
+        // When
+        const connection =
+          await SaasManagerInstanceDomain.loadInServiceInstances({
+            ...pagination,
+            plans,
+          });
+
+        // Then
+        expect(connection.totalCount).toBe(PLANS.length);
+      }
+    );
+
+    it('should keep the instances of both the plans and the product', async () => {
+      // When
+      const connection = await SaasManagerInstanceDomain.loadInServiceInstances(
+        {
+          ...pagination,
+          plans: [SaasPlatformPlan.M, SaasPlatformPlan.L],
+          products: [SaasProduct.Octi],
+        }
+      );
+
+      // Then
+      expect(idsOf(connection)).toEqual([idsByPlan.get('l')]);
     });
 
     it.each([
@@ -198,6 +280,572 @@ describe('saas manager instance domain', () => {
     });
   });
 
+  describe('loadInServiceInstances filtered on the products and the contract ends', () => {
+    const CONTRACT_CUSTOMER = 'Contract end test customer';
+    const OTHER_CONTRACT_CUSTOMER = 'Contract end test other';
+    // The UTC day of each end date, by the started days left at NOW.
+    const END_DATES = {
+      endedYesterday: '2026-10-27',
+      endingToday: '2026-10-28',
+      left1: '2026-10-29',
+      left29: '2026-11-26',
+      left30: '2026-11-27',
+      left59: '2026-12-26',
+      left60: '2026-12-27',
+      left89: '2027-01-25',
+      left90: '2027-01-26',
+    };
+    type EndDateKey = keyof typeof END_DATES;
+    // The instances of another product or plan than OCTI and L, for the filters to tell them apart.
+    const PRODUCTS = new Map<string, SaasProduct>([
+      ['left29' satisfies EndDateKey, SaasProduct.Oaev],
+      ['left59' satisfies EndDateKey, SaasProduct.One],
+    ]);
+    const S_PLANS = new Set<string>([
+      'endingToday',
+      'left1',
+      'left29',
+      'left30',
+    ] satisfies EndDateKey[]);
+    const idsByEndDate = new Map<string, string>();
+    const otherIds: string[] = [];
+
+    beforeAll(async () => {
+      for (const [key, endDate] of Object.entries(END_DATES)) {
+        idsByEndDate.set(
+          key,
+          await TestHelper.saasManagerInstance.create({
+            customer_name: CONTRACT_CUSTOMER,
+            product: PRODUCTS.get(key) ?? SaasProduct.Octi,
+            data: { end_date: endDate, plan: S_PLANS.has(key) ? 'S' : 'L' },
+          })
+        );
+      }
+      idsByEndDate.set(
+        'none',
+        await TestHelper.saasManagerInstance.create({
+          customer_name: CONTRACT_CUSTOMER,
+        })
+      );
+      otherIds.push(
+        await TestHelper.saasManagerInstance.create({
+          customer_name: OTHER_CONTRACT_CUSTOMER,
+          product: SaasProduct.Octi,
+          data: { end_date: END_DATES.left1, plan: 'S' },
+        })
+      );
+    });
+
+    afterAll(async () => {
+      await TestHelper.saasManagerInstance.delete([
+        ...idsByEndDate.values(),
+        ...otherIds,
+      ]);
+    });
+
+    const pagination = {
+      first: 50,
+      orderBy: SaasPlatformOrdering.EndDate,
+      orderMode: OrderingMode.Asc,
+      searchTerm: CONTRACT_CUSTOMER,
+    };
+
+    const idsOf = (connection: { edges: { node: { id: string } }[] }) =>
+      connection.edges.map(({ node }) => node.id);
+
+    it.each([
+      [
+        [SaasPlatformContractEnd.Ended],
+        ['endedYesterday', 'endingToday'] satisfies EndDateKey[],
+      ],
+      [
+        [SaasPlatformContractEnd.Under_30Days],
+        ['left1', 'left29'] satisfies EndDateKey[],
+      ],
+      [
+        [SaasPlatformContractEnd.Under_60Days],
+        ['left1', 'left29', 'left30', 'left59'] satisfies EndDateKey[],
+      ],
+      [
+        [SaasPlatformContractEnd.Under_90Days],
+        [
+          'left1',
+          'left29',
+          'left30',
+          'left59',
+          'left60',
+          'left89',
+        ] satisfies EndDateKey[],
+      ],
+      [
+        [SaasPlatformContractEnd.Under_30Days, SaasPlatformContractEnd.Ended],
+        [
+          'endedYesterday',
+          'endingToday',
+          'left1',
+          'left29',
+        ] satisfies EndDateKey[],
+      ],
+      [
+        [
+          SaasPlatformContractEnd.Under_30Days,
+          SaasPlatformContractEnd.Under_90Days,
+        ],
+        [
+          'left1',
+          'left29',
+          'left30',
+          'left59',
+          'left60',
+          'left89',
+        ] satisfies EndDateKey[],
+      ],
+    ])(
+      'should keep only the instances ending as any of %s, without the ones without an end date',
+      async (contractEnds, expectedEndDates) => {
+        // When
+        const connection =
+          await SaasManagerInstanceDomain.loadInServiceInstances({
+            ...pagination,
+            endDateRanges: endDateRangesOf(contractEnds),
+          });
+
+        // Then
+        expect({
+          totalCount: connection.totalCount,
+          ids: idsOf(connection),
+        }).toEqual({
+          totalCount: expectedEndDates.length,
+          ids: expectedEndDates.map((key) => idsByEndDate.get(key)),
+        });
+      }
+    );
+
+    it.each<
+      [
+        string,
+        SaasPlatformContractEnd[],
+        SaasPlatformContractEndRangeInput,
+        EndDateKey[],
+      ]
+    >([
+      [
+        'both days included, not the day before nor the day after',
+        [],
+        { from: '2026-11-27', to: '2026-12-26' },
+        ['left30', 'left59'],
+      ],
+      ['from a day on', [], { from: '2027-01-26' }, ['left90']],
+      [
+        'up to a day, the ended contracts included',
+        [],
+        { to: '2026-10-28' },
+        ['endedYesterday', 'endingToday'],
+      ],
+      [
+        'besides the ended contracts',
+        [SaasPlatformContractEnd.Ended],
+        { from: '2027-01-25' },
+        ['endedYesterday', 'endingToday', 'left89', 'left90'],
+      ],
+      [
+        'besides the contracts under 30 days',
+        [SaasPlatformContractEnd.Under_30Days],
+        { from: '2026-12-26', to: '2026-12-27' },
+        ['left1', 'left29', 'left59', 'left60'],
+      ],
+    ])(
+      'should keep only the instances ending within a custom range %s, without the ones without an end date',
+      async (_, contractEnds, contractEndRange, expectedEndDates) => {
+        // When
+        const connection =
+          await SaasManagerInstanceDomain.loadInServiceInstances({
+            ...pagination,
+            endDateRanges: endDateRangesOf(contractEnds, contractEndRange),
+          });
+
+        // Then
+        expect({
+          totalCount: connection.totalCount,
+          ids: idsOf(connection),
+        }).toEqual({
+          totalCount: expectedEndDates.length,
+          ids: expectedEndDates.map((key) => idsByEndDate.get(key)),
+        });
+      }
+    );
+
+    it('should keep only the instances of any of the products', async () => {
+      // When
+      const connection = await SaasManagerInstanceDomain.loadInServiceInstances(
+        { ...pagination, products: [SaasProduct.Oaev, SaasProduct.One] }
+      );
+
+      // Then
+      expect(idsOf(connection)).toEqual([
+        idsByEndDate.get('left29'),
+        idsByEndDate.get('left59'),
+      ]);
+    });
+
+    it.each([
+      ['no end date range', { endDateRanges: null }],
+      ['an empty list of end date ranges', { endDateRanges: [] }],
+      ['no product', { products: null }],
+      ['an empty list of products', { products: [] }],
+    ])(
+      'should keep every instance, the ones without an end date or a product included, when filtered on %s',
+      async (_, filter) => {
+        // When
+        const connection =
+          await SaasManagerInstanceDomain.loadInServiceInstances({
+            ...pagination,
+            ...filter,
+          });
+
+        // Then
+        expect(connection.totalCount).toBe(Object.keys(END_DATES).length + 1);
+      }
+    );
+
+    it('should keep the instances of both the products, the plans, the contract ends with a custom range and the search term', async () => {
+      // When
+      const connection = await SaasManagerInstanceDomain.loadInServiceInstances(
+        {
+          ...pagination,
+          products: [SaasProduct.Octi, SaasProduct.One],
+          plans: [SaasPlatformPlan.S, SaasPlatformPlan.M],
+          endDateRanges: endDateRangesOf([SaasPlatformContractEnd.Ended], {
+            from: '2026-10-29',
+            to: '2026-11-26',
+          }),
+        }
+      );
+
+      // Then
+      expect(idsOf(connection)).toEqual([
+        idsByEndDate.get('endingToday'),
+        idsByEndDate.get('left1'),
+      ]);
+    });
+  });
+
+  describe('loadInServiceFacets', () => {
+    type FacetField = 'products' | 'plans' | 'contract_ends';
+    interface FacetFilters {
+      products?: SaasProduct[];
+      plans?: SaasPlatformPlan[];
+      contractEnds?: SaasPlatformContractEnd[];
+      contractEndRange?: SaasPlatformContractEndRangeInput;
+    }
+    const FACET_CUSTOMER = 'Facet test customer';
+    // The instances the search keeps, by the started days left at NOW: each of a product (null for one the Hub does
+    // not know), a plan and an end date.
+    const FACET_INSTANCES = {
+      endingToday: {
+        product: SaasProduct.Octi,
+        // Not a size: never counted in the plans.
+        plan: 'XS',
+        end_date: '2026-10-28',
+      },
+      left1: { product: SaasProduct.Octi, plan: 'l', end_date: '2026-10-29' },
+      left29: { product: SaasProduct.Oaev, plan: 'L', end_date: '2026-11-26' },
+      left30: { product: SaasProduct.Oaev, plan: 'XL', end_date: '2026-11-27' },
+      left89: {
+        product: SaasProduct.One,
+        plan: 'custom',
+        end_date: '2027-01-25',
+      },
+      left90: { product: null, plan: 'M', end_date: '2027-01-26' },
+      noEndDate: { product: SaasProduct.Octi, plan: 'S', end_date: null },
+    };
+    const ids: string[] = [];
+
+    beforeAll(async () => {
+      for (const { product, plan, end_date } of Object.values(
+        FACET_INSTANCES
+      )) {
+        ids.push(
+          await TestHelper.saasManagerInstance.create({
+            customer_name: FACET_CUSTOMER,
+            product,
+            data: { plan, end_date },
+          })
+        );
+      }
+      // Of the values counted, but left out by the search, then by the status.
+      ids.push(
+        await TestHelper.saasManagerInstance.create({
+          customer_name: 'Another facet customer',
+          product: SaasProduct.Octi,
+          data: { plan: 'S', end_date: '2026-10-29' },
+        }),
+        await TestHelper.saasManagerInstance.create({
+          customer_name: FACET_CUSTOMER,
+          status_family: '__removed_family__',
+          product: SaasProduct.Octi,
+          data: { plan: 'S', end_date: '2026-10-29' },
+        })
+      );
+    });
+
+    afterAll(async () => {
+      await TestHelper.saasManagerInstance.delete(ids);
+    });
+
+    const facetsOf = ({
+      products,
+      plans,
+      contractEnds = [],
+      contractEndRange,
+    }: FacetFilters) =>
+      SaasManagerInstanceDomain.loadInServiceFacets(
+        {
+          searchTerm: FACET_CUSTOMER,
+          products,
+          plans,
+          endDateRanges: endDateRangesOf(contractEnds, contractEndRange),
+        },
+        contractEndBucketsOf(contractEndRange)
+      );
+
+    const totalCountOf = async ({
+      products,
+      plans,
+      contractEnds = [],
+      contractEndRange,
+    }: FacetFilters) => {
+      const connection = await SaasManagerInstanceDomain.loadInServiceInstances(
+        {
+          first: 50,
+          orderBy: SaasPlatformOrdering.CustomerName,
+          orderMode: OrderingMode.Asc,
+          searchTerm: FACET_CUSTOMER,
+          products,
+          plans,
+          endDateRanges: endDateRangesOf(contractEnds, contractEndRange),
+        }
+      );
+      return connection.totalCount;
+    };
+
+    const countOf = (buckets: FacetBucket[], value: string) =>
+      buckets.find((bucket) => bucket.value === value)?.count ?? 0;
+
+    it('should count each value the instances have, the most frequent first, without the unknown product, the plans not named as a size and the end dates no contract end keeps', async () => {
+      // When
+      const facets = await facetsOf({});
+
+      // Then
+      expect(facets).toEqual({
+        products: [
+          { value: SaasProduct.Octi, count: 3 },
+          { value: SaasProduct.Oaev, count: 2 },
+          { value: SaasProduct.One, count: 1 },
+        ],
+        plans: [
+          { value: SaasPlatformPlan.L, count: 2 },
+          { value: SaasPlatformPlan.M, count: 1 },
+          { value: SaasPlatformPlan.S, count: 1 },
+          { value: SaasPlatformPlan.Xl, count: 1 },
+        ],
+        contract_ends: [
+          { value: SaasPlatformContractEnd.Under_90Days, count: 4 },
+          { value: SaasPlatformContractEnd.Under_60Days, count: 3 },
+          { value: SaasPlatformContractEnd.Under_30Days, count: 2 },
+          { value: SaasPlatformContractEnd.Ended, count: 1 },
+        ],
+      });
+    });
+
+    it.each<[FacetField, FacetFilters, FacetBucket[]]>([
+      [
+        'products',
+        {
+          products: [SaasProduct.Oaev],
+          plans: [SaasPlatformPlan.L],
+          contractEnds: [SaasPlatformContractEnd.Under_30Days],
+        },
+        [
+          { value: SaasProduct.Oaev, count: 1 },
+          { value: SaasProduct.Octi, count: 1 },
+        ],
+      ],
+      [
+        'plans',
+        {
+          products: [SaasProduct.Octi, SaasProduct.Oaev],
+          plans: [SaasPlatformPlan.L],
+          contractEnds: [SaasPlatformContractEnd.Under_60Days],
+        },
+        [
+          { value: SaasPlatformPlan.L, count: 2 },
+          { value: SaasPlatformPlan.Xl, count: 1 },
+        ],
+      ],
+      [
+        'contract_ends',
+        {
+          products: [SaasProduct.Octi],
+          plans: [SaasPlatformPlan.L, SaasPlatformPlan.S],
+          contractEnds: [SaasPlatformContractEnd.Ended],
+        },
+        [
+          { value: SaasPlatformContractEnd.Under_30Days, count: 1 },
+          { value: SaasPlatformContractEnd.Under_60Days, count: 1 },
+          { value: SaasPlatformContractEnd.Under_90Days, count: 1 },
+        ],
+      ],
+      [
+        'products',
+        {
+          products: [SaasProduct.Oaev],
+          contractEnds: [SaasPlatformContractEnd.Ended],
+          contractEndRange: { from: '2027-01-25' },
+        },
+        [
+          { value: SaasProduct.Octi, count: 1 },
+          { value: SaasProduct.One, count: 1 },
+        ],
+      ],
+      [
+        'contract_ends',
+        {
+          products: [SaasProduct.Oaev, SaasProduct.One],
+          contractEnds: [SaasPlatformContractEnd.Ended],
+          contractEndRange: { from: '2026-11-26', to: '2027-01-25' },
+        },
+        [
+          { value: 'custom', count: 3 },
+          { value: SaasPlatformContractEnd.Under_90Days, count: 3 },
+          { value: SaasPlatformContractEnd.Under_60Days, count: 2 },
+          { value: SaasPlatformContractEnd.Under_30Days, count: 1 },
+        ],
+      ],
+    ])(
+      'should count the %s with the other filters, but not its own',
+      async (facet, filters, expected) => {
+        // When
+        const facets = await facetsOf(filters);
+
+        // Then
+        expect(facets[facet]).toEqual(expected);
+      }
+    );
+
+    it('should leave out the contract ends no instance the other filters keep has', async () => {
+      // When
+      const facets = await facetsOf({ products: [SaasProduct.One] });
+
+      // Then
+      expect(facets.contract_ends).toEqual([
+        { value: SaasPlatformContractEnd.Under_90Days, count: 1 },
+      ]);
+    });
+
+    it.each<[FacetField, string, FacetFilters, number]>([
+      [
+        'products',
+        SaasProduct.Oaev,
+        {
+          products: [SaasProduct.Oaev],
+          plans: [SaasPlatformPlan.L, SaasPlatformPlan.Xl],
+        },
+        2,
+      ],
+      [
+        'plans',
+        SaasPlatformPlan.L,
+        {
+          plans: [SaasPlatformPlan.L],
+          contractEnds: [SaasPlatformContractEnd.Under_60Days],
+        },
+        2,
+      ],
+      [
+        'contract_ends',
+        SaasPlatformContractEnd.Under_90Days,
+        {
+          products: [SaasProduct.Octi, SaasProduct.Oaev],
+          contractEnds: [SaasPlatformContractEnd.Under_90Days],
+        },
+        3,
+      ],
+      [
+        'contract_ends',
+        'custom',
+        { contractEndRange: { from: '2026-11-26', to: '2026-11-27' } },
+        2,
+      ],
+    ])(
+      'should count in the %s as many instances as the list keeps when %s alone is checked',
+      async (facet, value, filters, expected) => {
+        // When
+        const [facets, totalCount] = await Promise.all([
+          facetsOf(filters),
+          totalCountOf(filters),
+        ]);
+
+        // Then
+        expect({ count: countOf(facets[facet], value), totalCount }).toEqual({
+          count: expected,
+          totalCount: expected,
+        });
+      }
+    );
+
+    it.each<
+      [
+        string,
+        FacetField,
+        FacetFilters,
+        string[],
+        { countSum: number; totalCount: number },
+      ]
+    >([
+      [
+        'distinct plans',
+        'plans',
+        { plans: [SaasPlatformPlan.L, SaasPlatformPlan.Xl] },
+        [SaasPlatformPlan.L, SaasPlatformPlan.Xl],
+        { countSum: 3, totalCount: 3 },
+      ],
+      [
+        'overlapping contract ends',
+        'contract_ends',
+        {
+          contractEnds: [
+            SaasPlatformContractEnd.Under_30Days,
+            SaasPlatformContractEnd.Under_90Days,
+          ],
+        },
+        [
+          SaasPlatformContractEnd.Under_30Days,
+          SaasPlatformContractEnd.Under_90Days,
+        ],
+        { countSum: 6, totalCount: 4 },
+      ],
+    ])(
+      'should count in all the %s checked at least the instances the list keeps',
+      async (_, facet, filters, values, expected) => {
+        // When
+        const [facets, totalCount] = await Promise.all([
+          facetsOf(filters),
+          totalCountOf(filters),
+        ]);
+
+        // Then
+        expect({
+          countSum: values.reduce(
+            (sum, value) => sum + countOf(facets[facet], value),
+            0
+          ),
+          totalCount,
+        }).toEqual(expected);
+      }
+    );
+  });
+
   describe('loadInServiceInstances searching the owner organization of the Hub', () => {
     const ORGANIZATION_NAME = 'Owner Search Organization';
     const ADMINISTRATOR_EMAIL = 'owner-search-admin@saas-owner.test';
@@ -231,6 +879,9 @@ describe('saas manager instance domain', () => {
     }): Promise<string> => {
       const platformId = await TestHelper.saasManagerInstance.create({
         customer_name: 'Owner search customer',
+        // Of a product and a size, for the facets to count the platforms the search finds.
+        product: SaasProduct.Octi,
+        data: { plan: 'XL' },
       });
       const serviceInstanceId = uuidv4() as ServiceInstanceId;
       serviceInstanceIds.push(serviceInstanceId);
@@ -358,6 +1009,21 @@ describe('saas manager instance domain', () => {
         expect(result).toEqual({ totalCount: 1, ids: [platformIds.owned] });
       }
     );
+
+    it('should count in the facets the platform the search finds on its owner organization', async () => {
+      // When
+      const facets = await SaasManagerInstanceDomain.loadInServiceFacets(
+        { searchTerm: 'OWNER SEARCH ORGAN' },
+        contractEndBucketsOf()
+      );
+
+      // Then
+      expect(facets).toEqual({
+        products: [{ value: SaasProduct.Octi, count: 1 }],
+        plans: [{ value: SaasPlatformPlan.Xl, count: 1 }],
+        contract_ends: [],
+      });
+    });
 
     it('should not find the platform when the search matches the email of a member who does not administrate its owner organization', async () => {
       // When

@@ -11,6 +11,8 @@ import {
 } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
+  SaasPlatformContractEnd,
+  SaasPlatformPlan,
   SaasProduct,
   type SaasManagerInstanceInput,
 } from '../../__generated__/resolvers-types';
@@ -739,6 +741,73 @@ describe('saas manager instance app', () => {
         BadRequestErrorCode.InvalidSaasManagerInstance
       );
       expect((await TestHelper.saasManagerInstance.load(id))?.id).toBe(id);
+    });
+  });
+
+  describe('loadInServiceFacets', () => {
+    const FACET_CUSTOMER = 'App facet customer';
+    const ids: string[] = [];
+
+    beforeAll(async () => {
+      ids.push(
+        await TestHelper.saasManagerInstance.create({
+          customer_name: FACET_CUSTOMER,
+          product: SaasProduct.Octi,
+          data: { plan: 'S', end_date: '2026-10-28' },
+        }),
+        await TestHelper.saasManagerInstance.create({
+          customer_name: FACET_CUSTOMER,
+          product: SaasProduct.Oaev,
+          data: { plan: 'S', end_date: '2026-10-29' },
+        })
+      );
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    afterAll(async () => {
+      await TestHelper.saasManagerInstance.delete(ids);
+    });
+
+    it('should read the contract ends of the filter and of the facet at the time of the call', async () => {
+      // Given
+      vi.useFakeTimers({
+        toFake: ['Date'],
+        now: new Date('2026-10-28T12:00:00.000Z'),
+      });
+
+      // When
+      const facets = await SaasManagerInstanceApp.loadInServiceFacets({
+        searchTerm: FACET_CUSTOMER,
+        contractEnds: [SaasPlatformContractEnd.Ended],
+      });
+
+      // Then
+      expect(facets).toEqual({
+        products: [{ value: SaasProduct.Octi, count: 1 }],
+        plans: [{ value: SaasPlatformPlan.S, count: 1 }],
+        contract_ends: [
+          { value: SaasPlatformContractEnd.Ended, count: 1 },
+          { value: SaasPlatformContractEnd.Under_30Days, count: 1 },
+          { value: SaasPlatformContractEnd.Under_60Days, count: 1 },
+          { value: SaasPlatformContractEnd.Under_90Days, count: 1 },
+        ],
+      });
+    });
+
+    it('should refuse a custom range ending before it starts', async () => {
+      // When
+      const result = SaasManagerInstanceApp.loadInServiceFacets({
+        searchTerm: FACET_CUSTOMER,
+        contractEndRange: { from: '2026-11-02', to: '2026-11-01' },
+      });
+
+      // Then
+      await expect(result).rejects.toThrow(
+        BadRequestErrorCode.InvalidSaasPlatformContractEndRange
+      );
     });
   });
 });

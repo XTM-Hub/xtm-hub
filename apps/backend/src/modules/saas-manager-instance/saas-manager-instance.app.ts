@@ -1,15 +1,21 @@
 import type z from 'zod';
 import {
   SaasProduct,
+  type QuerySaasManagerPlatformFacetsArgs,
+  type SaasManagerInstanceFacets,
   type SaasManagerInstanceInput,
   type SaasManagerSyncResult,
 } from '../../__generated__/resolvers-types';
 import type { SaasManagerInstanceId } from '../../model/kanel/public/SaasManagerInstance';
 import { logApp } from '../../utils/app-logger.util';
 import { BadRequestErrorCode } from '../../utils/error/error.code';
-import { toIsoDate } from '../../utils/format';
+import { toUtcDay } from '../../utils/format';
 import { isRecord } from '../../utils/typescript';
 import { isUuid } from '../../utils/uuid.util';
+import {
+  toSaasPlatformContractEndBuckets,
+  toSaasPlatformEndDateRanges,
+} from '../product-information/product-information.helper';
 import {
   SaasManagerInstanceDomain,
   type SaasManagerInstanceRow,
@@ -68,7 +74,7 @@ const toRow = (
   product: toSaasProduct(data.product ?? null),
   hostname: data.hostname || null,
   // The UTC day of the end date.
-  end_date: toIsoDate(data.end_date)?.slice(0, 10) ?? null,
+  end_date: toUtcDay(data.end_date),
   generated_at: generatedAt,
 });
 
@@ -200,5 +206,28 @@ export const SaasManagerInstanceApp = {
       });
     }
     return { applied: 0, skipped: 0, removed };
+  },
+
+  // The contract ends are read at one now, for the filter and the facet alike.
+  loadInServiceFacets: async ({
+    searchTerm,
+    products,
+    plans,
+    contractEnds,
+    contractEndRange,
+  }: QuerySaasManagerPlatformFacetsArgs): Promise<SaasManagerInstanceFacets> => {
+    const now = new Date();
+    return SaasManagerInstanceDomain.loadInServiceFacets(
+      {
+        searchTerm,
+        products,
+        plans,
+        endDateRanges: toSaasPlatformEndDateRanges(
+          { contractEnds, contractEndRange },
+          now
+        ),
+      },
+      toSaasPlatformContractEndBuckets(contractEndRange, now)
+    );
   },
 };

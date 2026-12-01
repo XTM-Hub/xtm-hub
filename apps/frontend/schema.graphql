@@ -135,7 +135,7 @@ type Query {
   users(first: Int!, after: ID, orderBy: UserOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [Filter!]): UserConnection!
   pendingUsers(first: Int!, after: ID, orderBy: UserOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [Filter!]): UserConnection!
   registeredSaasPlatformData(input: RegisteredSaasPlatformDataInput!): SaasPlatformData
-  saasManagerPlatforms(first: Int!, after: ID, orderBy: SaasPlatformOrdering!, orderMode: OrderingMode!, searchTerm: String, product: SaasProduct): SaasPlatformConnection!
+  saasManagerPlatforms(first: Int!, after: ID, orderBy: SaasPlatformOrdering!, orderMode: OrderingMode!, searchTerm: String, products: [SaasProduct!], plans: [SaasPlatformPlan!], contractEnds: [SaasPlatformContractEnd!], contractEndRange: SaasPlatformContractEndRangeInput): SaasPlatformConnection!
   openCTIPlatformRegistrationStatus(input: OpenCTIPlatformRegistrationStatusInput!): OpenCTIPlatformRegistrationStatusResponse! @deprecated(reason: "Use `refreshPlatformRegistrationConnectivityStatus` instead. This field is no longer used in the OpenCTI platform due to refactoring and the addition of a version value in the endpoint.")
   isPlatformRegistered(input: IsPlatformRegisteredInput!): IsPlatformRegisteredResponse!
   canUnregisterPlatform(input: CanUnregisterPlatformInput!): CanUnregisterResponse!
@@ -158,6 +158,7 @@ type Query {
   ): AdminRegisteredPlatformConnection!
   rolePortals: [RolePortal!]!
   ssoGroupRolePortals: [SSOGroupRolePortal!]!
+  saasManagerPlatformFacets(searchTerm: String, products: [SaasProduct!], plans: [SaasPlatformPlan!], contractEnds: [SaasPlatformContractEnd!], contractEndRange: SaasPlatformContractEndRangeInput): SaasManagerInstanceFacets!
   userServiceCapabilities(service_instance_id: ServiceInstanceId!): UserServiceCapabilitiesResponse!
   seoServiceInstanceMetadata(service_instance_id: ServiceInstanceId!, language: Locale): [SeoServiceInstanceMetadata!]!
   serviceInstances(first: Int!, after: ID, orderBy: ServiceInstanceOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [ServiceInstanceFilter!], includeInaccessible: Boolean): ServiceConnection!
@@ -345,6 +346,11 @@ input LogicalFilterInput {
 
 type Success {
   success: Boolean!
+}
+
+type FacetBucket {
+  value: String!
+  count: Int!
 }
 
 type ContentTranslationEntry {
@@ -963,11 +969,6 @@ type LastDeployedOverview {
   resources: [DeployedResource!]!
 }
 
-type FacetBucket {
-  value: String!
-  count: Int!
-}
-
 type Facet {
   integration_type: [FacetBucket!]!
   license_type: [FacetBucket!]!
@@ -1532,6 +1533,25 @@ enum SaasProduct {
   ONE
 }
 
+enum SaasPlatformPlan {
+  S
+  M
+  L
+  XL
+}
+
+enum SaasPlatformContractEnd {
+  under_30_days
+  under_60_days
+  under_90_days
+  ended
+}
+
+input SaasPlatformContractEndRangeInput {
+  from: Date
+  to: Date
+}
+
 input RegisteredSaasPlatformDataInput {
   service_instance_id: ServiceInstanceId!
   metrics_period: SaasPlatformMetricsPeriod!
@@ -1864,6 +1884,12 @@ type SaasManagerSyncResult {
   applied: Int!
   skipped: Int!
   removed: Int!
+}
+
+type SaasManagerInstanceFacets {
+  products: [FacetBucket!]!
+  plans: [FacetBucket!]!
+  contract_ends: [FacetBucket!]!
 }
 
 """

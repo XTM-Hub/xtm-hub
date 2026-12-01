@@ -1,18 +1,31 @@
 import { ClearAllFiltersButton } from '@/components/service/components/header/filter/ClearAllFiltersButton';
+import {
+  type FilterAnalyticsIds,
+  RESOURCE_FILTER_ANALYTICS_IDS,
+} from '@/components/service/components/header/filter/filter-analytics-ids';
 import { ServiceListFilterSection } from '@/components/service/components/header/filter/ServiceListFilterSection';
-import { useClearAllFilters } from '@/components/service/components/header/filter/use-clear-all-filters';
-import { ServiceListFilterMap } from '@/components/service/components/header/ServiceListHeader';
+import {
+  type FiltersClearState,
+  useClearAllFilters,
+  useServiceListFiltersClearState,
+} from '@/components/service/components/header/filter/use-clear-all-filters';
+import { FilterMap } from '@/components/service/components/header/ServiceListHeader';
 import { useTranslate } from '@/hooks/use-translate';
 import { Text } from '@filigran/design-system';
 import { useIsClient } from 'usehooks-ts';
 
 interface FilterSidebarProps {
-  filters: ServiceListFilterMap;
+  filters: FilterMap;
+  /** The filters of a list that keeps them itself; by default, those of the service list storage. */
+  clearState?: FiltersClearState;
+  analyticsIds?: FilterAnalyticsIds;
 }
 
+type FilterSidebarContentProps = Required<FilterSidebarProps>;
+
 /**
- * Sticky filter column shared by the public and private document lists.
- * Hidden below `sm`, where the list header's FilterSheet takes over.
+ * Sticky filter column shared by the public and private document lists and
+ * the SaaS board. Hidden below `sm`, where the list's FilterSheet takes over.
  * A fixed 250px flex column: `basis-[250px]` with growth and shrink both
  * disabled, so the sidebar never scales with the viewport and the sibling
  * content column absorbs every width change on its own. The width is an
@@ -28,9 +41,14 @@ interface FilterSidebarProps {
  * sidebar is taller than the page content. Fallbacks cover the first
  * paint before the observer publishes.
  */
-export const FilterSidebar = ({ filters }: FilterSidebarProps) => {
+const FilterSidebarContent = ({
+  filters,
+  clearState,
+  analyticsIds,
+}: FilterSidebarContentProps) => {
   const t = useTranslate();
-  const { headingRef, hasActiveFilters, clearAll } = useClearAllFilters();
+  const { headingRef, hasActiveFilters, clearAll } =
+    useClearAllFilters(clearState);
   const isClient = useIsClient();
 
   return (
@@ -45,10 +63,46 @@ export const FilterSidebar = ({ filters }: FilterSidebarProps) => {
         </Text>
         {/* The server cannot read the stored filters: render the button after mount. */}
         {isClient && hasActiveFilters && (
-          <ClearAllFiltersButton onClick={clearAll} />
+          <ClearAllFiltersButton
+            onClick={clearAll}
+            analyticsElementId={analyticsIds.filtersRemove}
+          />
         )}
       </div>
-      <ServiceListFilterSection filters={filters} />
+      <ServiceListFilterSection
+        filters={filters}
+        analyticsIds={analyticsIds}
+      />
     </div>
   );
 };
+
+const ServiceListFilterSidebar = (
+  props: Omit<FilterSidebarContentProps, 'clearState'>
+) => {
+  const clearState = useServiceListFiltersClearState();
+  return (
+    <FilterSidebarContent
+      {...props}
+      clearState={clearState}
+    />
+  );
+};
+
+export const FilterSidebar = ({
+  clearState,
+  analyticsIds = RESOURCE_FILTER_ANALYTICS_IDS,
+  ...props
+}: FilterSidebarProps) =>
+  clearState ? (
+    <FilterSidebarContent
+      {...props}
+      clearState={clearState}
+      analyticsIds={analyticsIds}
+    />
+  ) : (
+    <ServiceListFilterSidebar
+      {...props}
+      analyticsIds={analyticsIds}
+    />
+  );

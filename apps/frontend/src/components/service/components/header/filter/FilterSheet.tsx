@@ -1,7 +1,15 @@
 import { ClearAllFiltersButton } from '@/components/service/components/header/filter/ClearAllFiltersButton';
+import {
+  type FilterAnalyticsIds,
+  RESOURCE_FILTER_ANALYTICS_IDS,
+} from '@/components/service/components/header/filter/filter-analytics-ids';
 import { ServiceListFilterSection } from '@/components/service/components/header/filter/ServiceListFilterSection';
-import { useClearAllFilters } from '@/components/service/components/header/filter/use-clear-all-filters';
-import { ServiceListFilterMap } from '@/components/service/components/header/ServiceListHeader';
+import {
+  type FiltersClearState,
+  useClearAllFilters,
+  useServiceListFiltersClearState,
+} from '@/components/service/components/header/filter/use-clear-all-filters';
+import { FilterMap } from '@/components/service/components/header/ServiceListHeader';
 import {
   Sheet,
   SheetContent,
@@ -15,19 +23,28 @@ import { IconButton } from '@filigran/design-system';
 import { Funnel } from 'lucide-react';
 
 interface FilterSheetProps {
-  filters: ServiceListFilterMap;
+  filters: FilterMap;
+  /** The filters of a list that keeps them itself; by default, those of the service list storage. */
+  clearState?: FiltersClearState;
+  analyticsIds?: FilterAnalyticsIds;
 }
 
-export const FilterSheet = ({ filters }: FilterSheetProps) => {
+type FilterSheetContentProps = Required<FilterSheetProps>;
+
+const FilterSheetContent = ({
+  filters,
+  clearState,
+  analyticsIds,
+}: FilterSheetContentProps) => {
   const t = useTranslate();
   const { headingRef, hasActiveFilters, focusHeading, clearAll } =
-    useClearAllFilters();
+    useClearAllFilters(clearState);
 
   return (
     <Sheet>
       <SheetTrigger asChild>
         <IconButton
-          {...analyticsId('resource_filters_open')}
+          {...analyticsId(analyticsIds.filtersOpen)}
           priority="secondary"
           className="sm:hidden [-webkit-tap-highlight-color:transparent]"
           aria-label={t('Service.List.Filters')}
@@ -52,14 +69,50 @@ export const FilterSheet = ({ filters }: FilterSheetProps) => {
               tabIndex={-1}>
               {t('Service.List.Filters')}
             </SheetTitle>
-            {hasActiveFilters && <ClearAllFiltersButton onClick={clearAll} />}
+            {hasActiveFilters && (
+              <ClearAllFiltersButton
+                onClick={clearAll}
+                analyticsElementId={analyticsIds.filtersRemove}
+              />
+            )}
           </div>
         </SheetHeader>
         <ServiceListFilterSection
           filters={filters}
           descriptionDisplay="text"
+          analyticsIds={analyticsIds}
         />
       </SheetContent>
     </Sheet>
   );
 };
+
+const ServiceListFilterSheet = (
+  props: Omit<FilterSheetContentProps, 'clearState'>
+) => {
+  const clearState = useServiceListFiltersClearState();
+  return (
+    <FilterSheetContent
+      {...props}
+      clearState={clearState}
+    />
+  );
+};
+
+export const FilterSheet = ({
+  clearState,
+  analyticsIds = RESOURCE_FILTER_ANALYTICS_IDS,
+  ...props
+}: FilterSheetProps) =>
+  clearState ? (
+    <FilterSheetContent
+      {...props}
+      clearState={clearState}
+      analyticsIds={analyticsIds}
+    />
+  ) : (
+    <ServiceListFilterSheet
+      {...props}
+      analyticsIds={analyticsIds}
+    />
+  );

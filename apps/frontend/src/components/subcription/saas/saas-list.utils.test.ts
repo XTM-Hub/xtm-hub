@@ -1,15 +1,30 @@
 import { PlatformMetadataMapping } from '@/components/registration/PlatformIdentifierMapping';
 import {
+  CUSTOM_CONTRACT_END,
+  fromContractEndOptions,
+  fromFilterSelection,
   getContractDaysLeft,
   getDatabaseUsagePercent,
   getHealthIssueRatio,
   getSaasPlatformMetadata,
   getSaasPlatformServicePath,
   getSaasProductName,
+  hasSaasListFilters,
+  isContractEndRangeInvalid,
+  NO_SAAS_LIST_FILTERS,
+  SAAS_PLATFORM_PLANS,
+  toApiDate,
+  toContractEndOptions,
+  toContractEndRangeVariable,
+  toFilterSelection,
+  toSaasListFacetCounts,
+  toSaasListFilterVariables,
 } from '@/components/subcription/saas/saas-list.utils';
 import {
   PlatformIdentifier,
+  SaasPlatformContractEnd,
   SaasPlatformHealthIssue,
+  SaasPlatformPlan,
   SaasProduct,
   ServiceDefinitionIdentifier,
 } from '@graphql/generated';
@@ -160,5 +175,209 @@ describe('getHealthIssueRatio', () => {
 
     // Then there is none
     expect(issueRatio).toBeNull();
+  });
+});
+
+describe('toSaasListFilterVariables', () => {
+  it('should send no filter as null, to keep a single query key', () => {
+    // Given / When
+    const variables = toSaasListFilterVariables(NO_SAAS_LIST_FILTERS);
+
+    // Then
+    expect(variables).toEqual({
+      products: null,
+      plans: null,
+      contractEnds: null,
+      contractEndRange: null,
+    });
+  });
+
+  it('should send the checked values of each filter', () => {
+    // Given
+    const filters = {
+      products: [SaasProduct.Oaev],
+      plans: [SaasPlatformPlan.L, SaasPlatformPlan.Xl],
+      contractEnds: [SaasPlatformContractEnd.Ended],
+      contractEndRange: { from: new Date(2027, 2, 15), to: null },
+    };
+
+    // When
+    const variables = toSaasListFilterVariables(filters);
+
+    // Then
+    expect(variables).toEqual({
+      ...filters,
+      contractEndRange: { from: '2027-03-15', to: null },
+    });
+  });
+});
+
+describe('hasSaasListFilters', () => {
+  it.each`
+    checked                      | filters                                                                       | expected
+    ${'nothing'}                 | ${NO_SAAS_LIST_FILTERS}                                                       | ${false}
+    ${'a product'}               | ${{ ...NO_SAAS_LIST_FILTERS, products: [SaasProduct.Octi] }}                  | ${true}
+    ${'a plan'}                  | ${{ ...NO_SAAS_LIST_FILTERS, plans: [SaasPlatformPlan.S] }}                   | ${true}
+    ${'a contract end'}          | ${{ ...NO_SAAS_LIST_FILTERS, contractEnds: [SaasPlatformContractEnd.Ended] }} | ${true}
+    ${'the custom contract end'} | ${{ ...NO_SAAS_LIST_FILTERS, contractEndRange: { from: null, to: null } }}    | ${true}
+  `(
+    'should return $expected when $checked is checked',
+    ({ filters, expected }) => {
+      // Given / When / Then
+      expect(hasSaasListFilters(filters)).toBe(expected);
+    }
+  );
+});
+
+describe('fromFilterSelection', () => {
+  it('should return the checked values in the order of the options, whatever the order they were checked in', () => {
+    // Given the XL plan, then the S plan checked
+    const selection = toFilterSelection([
+      SaasPlatformPlan.Xl,
+      SaasPlatformPlan.S,
+    ]);
+
+    // When
+    const plans = fromFilterSelection(selection, SAAS_PLATFORM_PLANS);
+
+    // Then
+    expect(plans).toEqual([SaasPlatformPlan.S, SaasPlatformPlan.Xl]);
+  });
+
+  it('should ignore a checked value that is not an option', () => {
+    // Given
+    const selection = toFilterSelection(['XXL', SaasPlatformPlan.M]);
+
+    // When
+    const plans = fromFilterSelection(selection, SAAS_PLATFORM_PLANS);
+
+    // Then
+    expect(plans).toEqual([SaasPlatformPlan.M]);
+  });
+});
+
+describe('toSaasListFacetCounts', () => {
+  it('should key the count of each value by the value, in each filter', () => {
+    // Given facets sorted by count
+    const facets = {
+      products: [{ value: SaasProduct.Octi, count: 3 }],
+      plans: [
+        { value: SaasPlatformPlan.Xl, count: 5 },
+        { value: SaasPlatformPlan.S, count: 2 },
+      ],
+      contract_ends: [{ value: SaasPlatformContractEnd.Ended, count: 1 }],
+    };
+
+    // When
+    const counts = toSaasListFacetCounts(facets);
+
+    // Then
+    expect(counts).toEqual({
+      products: { [SaasProduct.Octi]: 3 },
+      plans: { [SaasPlatformPlan.Xl]: 5, [SaasPlatformPlan.S]: 2 },
+      contractEnds: { [SaasPlatformContractEnd.Ended]: 1 },
+    });
+  });
+});
+
+describe('toApiDate', () => {
+  it.each`
+    date                                  | expected
+    ${new Date(2027, 0, 5)}               | ${'2027-01-05'}
+    ${new Date(2027, 11, 31, 23, 59, 59)} | ${'2027-12-31'}
+  `('should send $date as the day $expected', ({ date, expected }) => {
+    // Given / When / Then
+    expect(toApiDate(date)).toBe(expected);
+  });
+});
+
+describe('isContractEndRangeInvalid', () => {
+  it.each`
+    case                       | from                     | to                       | expected
+    ${'no bound'}              | ${null}                  | ${null}                  | ${false}
+    ${'a start only'}          | ${new Date(2027, 5, 30)} | ${null}                  | ${false}
+    ${'an end only'}           | ${null}                  | ${new Date(2027, 2, 15)} | ${false}
+    ${'a single day'}          | ${new Date(2027, 2, 15)} | ${new Date(2027, 2, 15)} | ${false}
+    ${'a start after its end'} | ${new Date(2027, 5, 30)} | ${new Date(2027, 2, 15)} | ${true}
+  `(
+    'should return $expected for a range with $case',
+    ({ from, to, expected }) => {
+      // Given / When / Then
+      expect(isContractEndRangeInvalid({ from, to })).toBe(expected);
+    }
+  );
+});
+
+describe('toContractEndRangeVariable', () => {
+  it.each`
+    case                                   | range
+    ${'the custom contract end unchecked'} | ${null}
+    ${'no bound'}                          | ${{ from: null, to: null }}
+    ${'a start after its end'}             | ${{ from: new Date(2027, 5, 30), to: new Date(2027, 2, 15) }}
+  `('should send no range for $case', ({ range }) => {
+    // Given / When / Then
+    expect(toContractEndRangeVariable(range)).toBeNull();
+  });
+
+  it('should send each bound as a day', () => {
+    // Given
+    const range = { from: new Date(2027, 2, 15), to: new Date(2027, 5, 30) };
+
+    // When / Then
+    expect(toContractEndRangeVariable(range)).toEqual({
+      from: '2027-03-15',
+      to: '2027-06-30',
+    });
+  });
+});
+
+describe('contract end options', () => {
+  const RANGE = { from: new Date(2027, 2, 15), to: null };
+
+  it('should check the custom contract end while it has a range', () => {
+    // Given / When
+    const options = toContractEndOptions({
+      contractEnds: [SaasPlatformContractEnd.Ended],
+      contractEndRange: RANGE,
+    });
+
+    // Then
+    expect(options).toEqual([
+      SaasPlatformContractEnd.Ended,
+      CUSTOM_CONTRACT_END,
+    ]);
+  });
+
+  it('should start an empty range when the custom contract end is checked', () => {
+    // Given / When
+    const filters = fromContractEndOptions(
+      [SaasPlatformContractEnd.Ended, CUSTOM_CONTRACT_END],
+      null
+    );
+
+    // Then
+    expect(filters).toEqual({
+      contractEnds: [SaasPlatformContractEnd.Ended],
+      contractEndRange: { from: null, to: null },
+    });
+  });
+
+  it('should keep the range while the custom contract end stays checked', () => {
+    // Given / When
+    const filters = fromContractEndOptions([CUSTOM_CONTRACT_END], RANGE);
+
+    // Then
+    expect(filters.contractEndRange).toBe(RANGE);
+  });
+
+  it('should drop the range when the custom contract end is unchecked', () => {
+    // Given / When
+    const filters = fromContractEndOptions(
+      [SaasPlatformContractEnd.Ended],
+      RANGE
+    );
+
+    // Then
+    expect(filters.contractEndRange).toBeNull();
   });
 });

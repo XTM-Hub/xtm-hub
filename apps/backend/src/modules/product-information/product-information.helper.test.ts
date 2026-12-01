@@ -2,6 +2,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   OrderingMode,
+  SaasPlatformContractEnd,
   SaasPlatformContractStatus,
   SaasPlatformHealthIssue,
   SaasPlatformMetricsPeriod,
@@ -10,8 +11,13 @@ import {
 } from '../../__generated__/resolvers-types';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { logApp } from '../../utils/app-logger.util';
+import { BadRequestErrorCode } from '../../utils/error/error.code';
 import { SaasManagerInstanceDomain } from '../saas-manager-instance/saas-manager-instance.domain';
-import { ProductInformationHelper } from './product-information.helper';
+import {
+  ProductInformationHelper,
+  toSaasPlatformCustomEndDateRange,
+  toSaasPlatformEndDateRange,
+} from './product-information.helper';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
@@ -1093,6 +1099,49 @@ describe('product information helper', () => {
       expect(callSpy).toHaveBeenCalledExactlyOnceWith(pagination);
     });
 
+    it('should read the end dates of each contract end at the time the page is read, and of the custom range', async () => {
+      // Given
+      const callSpy = mockSaasManagerBody(page([platform]));
+
+      // When
+      await ProductInformationHelper.loadSaasPlatforms({
+        ...pagination,
+        contractEnds: [
+          SaasPlatformContractEnd.Under_90Days,
+          SaasPlatformContractEnd.Ended,
+          SaasPlatformContractEnd.Under_90Days,
+        ],
+        contractEndRange: { from: '2027-06-01', to: '2027-06-30' },
+      });
+
+      // Then
+      expect(callSpy).toHaveBeenCalledExactlyOnceWith({
+        ...pagination,
+        endDateRanges: [
+          { from: '2026-10-29', to: '2027-01-25' },
+          { to: '2026-10-28' },
+          { from: '2027-06-01', to: '2027-06-30' },
+        ],
+      });
+    });
+
+    it('should refuse a custom range ending before it starts, without reading the platforms', async () => {
+      // Given
+      const callSpy = mockSaasManagerBody(page([platform]));
+
+      // When
+      const result = ProductInformationHelper.loadSaasPlatforms({
+        ...pagination,
+        contractEndRange: { from: '2027-06-02', to: '2027-06-01' },
+      });
+
+      // Then
+      await expect(result).rejects.toThrow(
+        BadRequestErrorCode.InvalidSaasPlatformContractEndRange
+      );
+      expect(callSpy).not.toHaveBeenCalled();
+    });
+
     it('should return the platforms sent by the SaaS Manager without the unknown fields, with the total count', async () => {
       // Given
       mockSaasManagerBody(page([platform]));
@@ -1375,6 +1424,101 @@ describe('product information helper', () => {
 
       // Then
       await expect(result).rejects.toThrow('connection refused');
+    });
+  });
+
+  describe('toSaasPlatformEndDateRange', () => {
+    it.each([
+      [
+        'ended from the midnight UTC of its end date',
+        SaasPlatformContractEnd.Ended,
+        '2026-10-28T00:00:00.000Z',
+        { to: '2026-10-28' },
+      ],
+      [
+        'not ended on the last millisecond of the day before its end date',
+        SaasPlatformContractEnd.Ended,
+        '2026-10-27T23:59:59.999Z',
+        { to: '2026-10-27' },
+      ],
+      [
+        'under 30 days, without the contract exactly 30 days from midnight',
+        SaasPlatformContractEnd.Under_30Days,
+        '2026-10-28T00:00:00.000Z',
+        { from: '2026-10-29', to: '2026-11-26' },
+      ],
+      [
+        'under 30 days with 29 started days left on the last millisecond of the day',
+        SaasPlatformContractEnd.Under_30Days,
+        '2026-10-28T23:59:59.999Z',
+        { from: '2026-10-29', to: '2026-11-26' },
+      ],
+      [
+        'under 60 days',
+        SaasPlatformContractEnd.Under_60Days,
+        '2026-10-28T12:00:00.000Z',
+        { from: '2026-10-29', to: '2026-12-26' },
+      ],
+      [
+        'under 90 days, the contracts ending soon, over the end of the year',
+        SaasPlatformContractEnd.Under_90Days,
+        '2026-12-15T12:00:00.000Z',
+        { from: '2026-12-16', to: '2027-03-14' },
+      ],
+    ])(
+      'should return the end dates of a contract %s',
+      (_, contractEnd, now, expected) => {
+        // When
+        const range = toSaasPlatformEndDateRange(contractEnd, new Date(now));
+
+        // Then
+        expect(range).toEqual(expected);
+      }
+    );
+  });
+
+  describe('toSaasPlatformCustomEndDateRange', () => {
+    it.each([
+      [
+        'both days',
+        { from: '2026-11-01', to: '2026-11-30' },
+        { from: '2026-11-01', to: '2026-11-30' },
+      ],
+      [
+        'a single day',
+        { from: '2026-11-01', to: '2026-11-01' },
+        { from: '2026-11-01', to: '2026-11-01' },
+      ],
+      ['from alone', { from: '2026-11-01', to: null }, { from: '2026-11-01' }],
+      ['to alone', { to: '2026-11-30' }, { to: '2026-11-30' }],
+      [
+        'the UTC days of dates with their offsets',
+        { from: '2026-11-01T01:00:00+02:00', to: '2026-11-30T23:00:00-02:00' },
+        { from: '2026-10-31', to: '2026-12-01' },
+      ],
+    ])('should return the days of %s', (_, range, expected) => {
+      // When
+      const days = toSaasPlatformCustomEndDateRange(range);
+
+      // Then
+      expect(days).toEqual(expected);
+    });
+
+    it.each([
+      ['from after to', { from: '2026-12-01', to: '2026-11-30' }],
+      ['no bound', { from: null, to: null }],
+      ['a bound that is not a date', { from: 'next week' }],
+      ['a day that does not exist', { to: '2026-02-30' }],
+      ['a date without its offset', { from: '2026-11-01T10:00:00' }],
+      ['a timestamp', { to: 1793491200000 }],
+    ])('should refuse a range with %s', (_, range) => {
+      // When
+      const read = () => toSaasPlatformCustomEndDateRange(range);
+
+      // Then
+      expect(read).toThrow(
+        BadRequestErrorCode.InvalidSaasPlatformContractEndRange
+      );
     });
   });
 });

@@ -132,7 +132,7 @@ type SaasPlatformConnection {
   pageInfo: PageInfo!
 }
 
-# The plan is ordered by size (XS, S, M, L, XL), the plans not named as a size after them.
+# The plan is ordered by size (S, M, L, XL), the plans not named as a size after them.
 enum SaasPlatformOrdering {
   customer_name
   product
@@ -145,6 +145,34 @@ enum SaasProduct {
   OCTI
   OAEV
   ONE
+}
+
+# The plans named as a size, the platforms can be filtered on whatever the case of their plan.
+enum SaasPlatformPlan {
+  S
+  M
+  L
+  XL
+}
+
+# How soon the contract of a platform ends, counted in started days as contract_status: each under_N_days keeps the
+# contracts not ended with less than N days left, ended the ones contract_status shows as ended. A platform without an
+# end date has none of them.
+enum SaasPlatformContractEnd {
+  under_30_days
+  under_60_days
+  under_90_days
+  ended
+}
+
+# The days of the end date, both included: each bound is the UTC day of the Date sent, a day (YYYY-MM-DD) or a date with
+# its offset. A platform without an end date is never in it. Refused with INVALID_SAAS_PLATFORM_CONTRACT_END_RANGE
+# without any bound, with a bound that is not a date, or with from after to.
+input SaasPlatformContractEndRangeInput {
+  # On this day or after it; null, from the first one.
+  from: Date
+  # Up to this day; null, the contracts ending after it included.
+  to: Date
 }
 
 input RegisteredSaasPlatformDataInput {
@@ -167,6 +195,13 @@ type Query {
     orderBy: SaasPlatformOrdering!
     orderMode: OrderingMode!
     searchTerm: String
-    product: SaasProduct
+    # The platforms of any of the products; null or empty, every platform, the ones of an unknown product included.
+    products: [SaasProduct!]
+    # The platforms of any of the plans; null or empty, every plan, the ones not named as a size included.
+    plans: [SaasPlatformPlan!]
+    # The platforms with any of the contract ends; null or empty, every platform, the ones without an end date included.
+    contractEnds: [SaasPlatformContractEnd!]
+    # The platforms ending within these days, as one more value of contractEnds.
+    contractEndRange: SaasPlatformContractEndRangeInput
   ): SaasPlatformConnection! @auth(portalCapa: [BYPASS, READ_SAAS_METRICS])
 }

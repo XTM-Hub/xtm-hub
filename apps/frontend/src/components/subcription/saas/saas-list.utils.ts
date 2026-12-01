@@ -3,6 +3,8 @@ import {
   PlatformMetadataMapping,
   ServiceDefinitionIdentifierToPlatformIdentifier,
 } from '@/components/registration/PlatformIdentifierMapping';
+import { toFacetCountMap } from '@/components/service/components/header/filter/service-list-facet-counts';
+import { type LogicalMultiSelectSelection } from '@/components/ui/shareable-resource/logical-multi-select/LogicalMultiSelectFormField';
 import { daysUntil } from '@/utils/date';
 import {
   APP_PATH,
@@ -11,7 +13,11 @@ import {
 } from '@/utils/path/constant';
 import {
   PlatformIdentifier,
+  type SaasManagerPlatformFacetsQuery,
+  SaasPlatformContractEnd,
+  type SaasPlatformContractEndRangeInput,
   SaasPlatformHealthIssue,
+  SaasPlatformPlan,
   type SaasPlatformRowFragment,
   SaasProduct,
   ServiceDefinitionIdentifier,
@@ -35,6 +41,171 @@ export const SAAS_PRODUCTS = [SaasProduct.Octi, SaasProduct.Oaev];
 
 export const getSaasProductName = (product: SaasProduct): string =>
   PRODUCT_NAME_BY_SAAS_PRODUCT[product];
+
+// The plans to filter on, from the smallest to the largest.
+export const SAAS_PLATFORM_PLANS = [
+  SaasPlatformPlan.S,
+  SaasPlatformPlan.M,
+  SaasPlatformPlan.L,
+  SaasPlatformPlan.Xl,
+];
+
+// The contract ends to filter on, from the nearest to the ended contracts.
+export const SAAS_PLATFORM_CONTRACT_ENDS = [
+  SaasPlatformContractEnd.Under_30Days,
+  SaasPlatformContractEnd.Under_60Days,
+  SaasPlatformContractEnd.Under_90Days,
+  SaasPlatformContractEnd.Ended,
+];
+
+// The option of a contract end range the user picks; the facets count it under this value.
+export const CUSTOM_CONTRACT_END = 'custom';
+
+export type SaasContractEndOption =
+  SaasPlatformContractEnd | typeof CUSTOM_CONTRACT_END;
+
+export const SAAS_CONTRACT_END_OPTIONS: SaasContractEndOption[] = [
+  ...SAAS_PLATFORM_CONTRACT_ENDS,
+  CUSTOM_CONTRACT_END,
+];
+
+export const SAAS_CONTRACT_END_OPTION_LABEL_KEYS: Record<
+  SaasContractEndOption,
+  string
+> = {
+  [SaasPlatformContractEnd.Under_30Days]: 'CSMBoard.ContractEndUnder30Days',
+  [SaasPlatformContractEnd.Under_60Days]: 'CSMBoard.ContractEndUnder60Days',
+  [SaasPlatformContractEnd.Under_90Days]: 'CSMBoard.ContractEndUnder90Days',
+  [SaasPlatformContractEnd.Ended]: 'CSMBoard.ContractEndEnded',
+  [CUSTOM_CONTRACT_END]: 'CSMBoard.ContractEndCustom',
+};
+
+// Both bounds are optional and inclusive.
+export interface SaasContractEndRange {
+  from: Date | null;
+  to: Date | null;
+}
+
+// Nothing checked in a filter lists the platforms whatever that value.
+export interface SaasListFilters {
+  products: SaasProduct[];
+  plans: SaasPlatformPlan[];
+  contractEnds: SaasPlatformContractEnd[];
+  // Null while the custom contract end is not checked.
+  contractEndRange: SaasContractEndRange | null;
+}
+
+export const NO_SAAS_LIST_FILTERS: SaasListFilters = {
+  products: [],
+  plans: [],
+  contractEnds: [],
+  contractEndRange: null,
+};
+
+export const hasSaasListFilters = ({
+  products,
+  plans,
+  contractEnds,
+  contractEndRange,
+}: SaasListFilters): boolean =>
+  products.length > 0 ||
+  plans.length > 0 ||
+  contractEnds.length > 0 ||
+  contractEndRange !== null;
+
+const padDatePart = (part: number) => String(part).padStart(2, '0');
+
+// The day the user picked, as the API reads it: the picker holds the midnight of that day in the browser's zone.
+export const toApiDate = (date: Date): string =>
+  `${date.getFullYear()}-${padDatePart(date.getMonth() + 1)}-${padDatePart(date.getDate())}`;
+
+export const isContractEndRangeInvalid = ({
+  from,
+  to,
+}: SaasContractEndRange): boolean =>
+  from !== null && to !== null && toApiDate(from) > toApiDate(to);
+
+// The API refuses a range with no bound, or one that starts after it ends: such a range is not sent.
+export const toContractEndRangeVariable = (
+  range: SaasContractEndRange | null
+): SaasPlatformContractEndRangeInput | null => {
+  if (
+    !range ||
+    (range.from === null && range.to === null) ||
+    isContractEndRangeInvalid(range)
+  ) {
+    return null;
+  }
+  return {
+    from: range.from && toApiDate(range.from),
+    to: range.to && toApiDate(range.to),
+  };
+};
+
+// An empty filter is sent as null, so that no filter has a single query key.
+export const toSaasListFilterVariables = ({
+  products,
+  plans,
+  contractEnds,
+  contractEndRange,
+}: SaasListFilters) => ({
+  products: products.length > 0 ? products : null,
+  plans: plans.length > 0 ? plans : null,
+  contractEnds: contractEnds.length > 0 ? contractEnds : null,
+  contractEndRange: toContractEndRangeVariable(contractEndRange),
+});
+
+export const toContractEndOptions = ({
+  contractEnds,
+  contractEndRange,
+}: Pick<
+  SaasListFilters,
+  'contractEnds' | 'contractEndRange'
+>): SaasContractEndOption[] =>
+  contractEndRange ? [...contractEnds, CUSTOM_CONTRACT_END] : contractEnds;
+
+// Checking the custom contract end starts an empty range, unchecking it drops the range.
+export const fromContractEndOptions = (
+  options: SaasContractEndOption[],
+  previousRange: SaasContractEndRange | null
+): Pick<SaasListFilters, 'contractEnds' | 'contractEndRange'> => ({
+  contractEnds: options.filter(
+    (option): option is SaasPlatformContractEnd =>
+      option !== CUSTOM_CONTRACT_END
+  ),
+  contractEndRange: options.includes(CUSTOM_CONTRACT_END)
+    ? (previousRange ?? { from: null, to: null })
+    : null,
+});
+
+export type SaasListFilterKey = 'products' | 'plans' | 'contractEnds';
+
+export type SaasListFacetCounts = Record<
+  SaasListFilterKey,
+  Record<string, number>
+>;
+
+export const toSaasListFacetCounts = ({
+  products,
+  plans,
+  contract_ends,
+}: SaasManagerPlatformFacetsQuery['saasManagerPlatformFacets']): SaasListFacetCounts => ({
+  products: toFacetCountMap(products),
+  plans: toFacetCountMap(plans),
+  contractEnds: toFacetCountMap(contract_ends),
+});
+
+// The checkbox list keys each checked value, with no child value.
+export const toFilterSelection = (
+  values: readonly string[]
+): LogicalMultiSelectSelection =>
+  Object.fromEntries(values.map((value) => [value, []]));
+
+// In the order of the options, so the query key does not depend on the order the user checked them in.
+export const fromFilterSelection = <Value extends string>(
+  selection: LogicalMultiSelectSelection,
+  options: readonly Value[]
+): Value[] => options.filter((option) => option in selection);
 
 // A platform with PostgreSQL stores its data there and only indexes it in Elasticsearch; one without stores it in Elasticsearch, as the backend rates its database.
 export const getDatabaseUsagePercent = (

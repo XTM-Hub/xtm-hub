@@ -5,6 +5,7 @@ import {
   percentToRatio,
   toFiniteNumber,
   toIsoDate,
+  toUtcDay,
   toUtcDayStart,
   toUtcMonthStart,
 } from './format';
@@ -30,6 +31,25 @@ describe('toIsoDate', () => {
     ${'undefined'}       | ${undefined}
   `('should return null for $case', ({ input }) => {
     expect(toIsoDate(input)).toBeNull();
+  });
+});
+
+describe('toUtcDay', () => {
+  it.each`
+    case                                    | input                          | expected
+    ${'a day as is'}                        | ${'2026-09-22'}                | ${'2026-09-22'}
+    ${'the UTC day of a date ahead of UTC'} | ${'2026-09-22T01:00:00+02:00'} | ${'2026-09-21'}
+    ${'the UTC day of a date behind UTC'}   | ${'2026-09-22T23:00:00-02:00'} | ${'2026-09-23'}
+    ${'the day of a date at midnight UTC'}  | ${'2026-09-22T00:00:00.000Z'}  | ${'2026-09-22'}
+  `('should return $case', ({ input, expected }) => {
+    expect(toUtcDay(input)).toBe(expected);
+  });
+
+  it.each([
+    ['not a date', 'not a date'],
+    ['null', null],
+  ])('should return null for %s', (_, input) => {
+    expect(toUtcDay(input)).toBeNull();
   });
 });
 
