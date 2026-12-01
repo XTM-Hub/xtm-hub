@@ -36,7 +36,10 @@ import {
   registerEndpoints,
   registerReadOnlySessionEndpoints,
 } from './server/endpoints';
-import { withQueryLimitRules } from './server/graphql-query-limits';
+import {
+  withQueryLimitRules,
+  withSubscriptionOnlyRule,
+} from './server/graphql-query-limits';
 import createSchema from './server/graphql-schema';
 import { createHttpMetricsMiddleware } from './server/http-metrics.middleware';
 import platformInit, { minioInit } from './server/initialize';
@@ -332,7 +335,9 @@ const sseSchemaDetailsOptions = createSseSchemaDetailsOptions(
 const handler = createHandler({
   schema,
   ...sseSchemaDetailsOptions,
-  validate: withQueryLimitRules(sseSchemaDetailsOptions.validate),
+  validate: withSubscriptionOnlyRule(
+    withQueryLimitRules(sseSchemaDetailsOptions.validate)
+  ),
   context: async (_req) => {
     const session = await new Promise((resolve) => {
       sessionMiddleware(_req.raw, {} as express.Response, () =>

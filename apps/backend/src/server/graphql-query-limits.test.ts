@@ -6,16 +6,18 @@ import {
   specifiedRules,
   validate,
 } from 'graphql/index.js';
-import { readdirSync, readFileSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
-  ASSUMED_PAGE_SIZE,
   createQueryLimitsRule,
   MAX_QUERY_COST,
   QUERY_LIMIT_RULES,
+  SUBSCRIPTION_ONLY_RULE,
   withQueryLimitRules,
+  withSubscriptionOnlyRule,
 } from './graphql-query-limits';
+import { MAX_PAGE_SIZE } from './page-size-limit';
 
 const schema = buildSchema(`
   type Node {
@@ -132,7 +134,7 @@ describe('the cost limit of createQueryLimitsRule', () => {
 
     // Then
     expect(errors).toEqual([
-      `Query cost ${1 + ASSUMED_PAGE_SIZE} exceeds the limit of 1`,
+      `Query cost ${1 + MAX_PAGE_SIZE} exceeds the limit of 1`,
     ]);
   });
 
@@ -145,7 +147,7 @@ describe('the cost limit of createQueryLimitsRule', () => {
 
     // Then
     expect(errors).toEqual([
-      `Query cost ${1 + ASSUMED_PAGE_SIZE} exceeds the limit of 1`,
+      `Query cost ${1 + MAX_PAGE_SIZE} exceeds the limit of 1`,
     ]);
   });
 
@@ -193,30 +195,38 @@ describe('the operations of the frontend', () => {
       return path.endsWith('.graphql') ? [path] : [];
     });
 
-  it('should all stay under the depth, alias and cost limits', () => {
-    // Given
-    const schema = buildSchema(
-      readFileSync(join(frontend, 'schema.graphql'), 'utf8')
-    );
-    const sources = listGraphqlFiles(join(frontend, 'graphql')).map((path) =>
-      readFileSync(path, 'utf8')
-    );
-    // Every file may use the fragments of the others
-    const document = parse(sources.join('\n'));
+  // The backend test image holds no frontend: the operations are only read where the sources are
+  const hasFrontendSources =
+    existsSync(join(frontend, 'schema.graphql')) &&
+    existsSync(join(frontend, 'graphql'));
 
-    // When
-    const errors = validate(schema, document, [...QUERY_LIMIT_RULES]).map(
-      ({ message }) => message
-    );
+  it.skipIf(!hasFrontendSources)(
+    'should all stay under the depth, alias and cost limits',
+    () => {
+      // Given
+      const schema = buildSchema(
+        readFileSync(join(frontend, 'schema.graphql'), 'utf8')
+      );
+      const sources = listGraphqlFiles(join(frontend, 'graphql')).map((path) =>
+        readFileSync(path, 'utf8')
+      );
+      // Every file may use the fragments of the others
+      const document = parse(sources.join('\n'));
 
-    // Then
-    expect(
-      document.definitions.some(
-        ({ kind }) => kind === Kind.OPERATION_DEFINITION
-      )
-    ).toBe(true);
-    expect(errors).toEqual([]);
-  });
+      // When
+      const errors = validate(schema, document, [...QUERY_LIMIT_RULES]).map(
+        ({ message }) => message
+      );
+
+      // Then
+      expect(
+        document.definitions.some(
+          ({ kind }) => kind === Kind.OPERATION_DEFINITION
+        )
+      ).toBe(true);
+      expect(errors).toEqual([]);
+    }
+  );
 });
 
 describe('withQueryLimitRules', () => {
@@ -241,5 +251,67 @@ describe('withQueryLimitRules', () => {
     expect(errors.map((error) => error.message)).toEqual([
       'Query depth 13 exceeds the limit of 10',
     ]);
+  });
+});
+
+describe('the subscription only rule', () => {
+  const SUBSCRIPTION_SCHEMA = buildSchema(`
+    type Query { ping: Boolean }
+    type Mutation { reset: Boolean }
+    type Subscription { tick: Int }
+  `);
+  const REFUSAL = 'Only subscriptions are served on this endpoint';
+
+  it.each([
+    ['a mutation', 'mutation { reset }'],
+    ['a query', '{ ping }'],
+    [
+      'a mutation next to a subscription',
+      'mutation { reset } subscription S { tick }',
+    ],
+  ])('should refuse %s', (_description, query) => {
+    // Given
+    // query comes from the dataset
+
+    // When
+    const errors = validate(SUBSCRIPTION_SCHEMA, parse(query), [
+      ...specifiedRules,
+      SUBSCRIPTION_ONLY_RULE,
+    ]);
+
+    // Then
+    expect(errors.map((error) => error.message)).toContain(REFUSAL);
+  });
+
+  it('should accept a subscription', () => {
+    // Given
+    const document = parse('subscription { tick }');
+
+    // When
+    const errors = validate(SUBSCRIPTION_SCHEMA, document, [
+      ...specifiedRules,
+      SUBSCRIPTION_ONLY_RULE,
+    ]);
+
+    // Then
+    expect(errors).toEqual([]);
+  });
+
+  it('should add the rule to the rules of the wrapped validate', () => {
+    // Given
+    let receivedRules = 0;
+    const wrapped = withSubscriptionOnlyRule(
+      (schemaArg, documentAST, rules) => {
+        receivedRules = rules?.length ?? 0;
+        return validate(schemaArg, documentAST, rules);
+      }
+    );
+
+    // When
+    const errors = wrapped(SUBSCRIPTION_SCHEMA, parse('mutation { reset }'));
+
+    // Then
+    expect(receivedRules).toBe(specifiedRules.length + 1);
+    expect(errors.map((error) => error.message)).toEqual([REFUSAL]);
   });
 });

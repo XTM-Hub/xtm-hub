@@ -3,23 +3,25 @@ import {
   type FieldNode,
   GraphQLError,
   Kind,
+  OperationTypeNode,
   type SelectionSetNode,
   type ValidationContext,
   type ValidationRule,
 } from 'graphql';
 // The CommonJS build, like graphql-sse: validate() rejects a schema built by another copy of graphql
 import { specifiedRules, validate } from 'graphql/index.js';
+import {
+  clampPageSize,
+  MAX_PAGE_SIZE,
+  PAGE_SIZE_ARGUMENTS,
+} from './page-size-limit';
 
 // The deepest frontend operation has 7 levels and none uses aliases: the margin leaves room for new screens.
 export const MAX_QUERY_DEPTH = 10;
 export const MAX_QUERY_ALIASES = 10;
-// The heaviest frontend operation (the documents list, a page of 100 with its fields) costs 7,401 in this model: the
-// limit leaves it a margin of almost three, and refuses a list nested in a list (a hundred pages of a hundred)
-export const MAX_QUERY_COST = 20_000;
-// Arguments that set how many items a list field returns
-const PAGE_SIZE_ARGUMENTS = new Set(['first', 'last', 'limit']);
-// The page size of a field whose argument is a variable, unknown before execution: the largest page the API serves
-export const ASSUMED_PAGE_SIZE = 100;
+// The heaviest frontend operation (the documents list with its fields, a page of up to MAX_PAGE_SIZE) costs 37,001 in
+// this model: the limit leaves it a margin of almost three, and refuses a list nested in a list (500 pages of 500)
+export const MAX_QUERY_COST = 100_000;
 
 interface QueryCost {
   depth: number;
@@ -39,12 +41,10 @@ const pageSizeOf = (field: FieldNode): number => {
     return 1;
   }
   if (argument.value.kind === Kind.INT) {
-    return Math.min(
-      Math.max(Number(argument.value.value), 1),
-      ASSUMED_PAGE_SIZE
-    );
+    return Math.max(clampPageSize(Number(argument.value.value)), 1);
   }
-  return ASSUMED_PAGE_SIZE;
+  // A variable is only known at execution, where the schema caps it at MAX_PAGE_SIZE
+  return MAX_PAGE_SIZE;
 };
 
 /**
@@ -156,8 +156,38 @@ export const QUERY_LIMIT_RULES: ValidationRule[] = [
   }),
 ];
 
+/**
+ * Refuses an operation that is not a subscription. The audit trail and the validation-error throttle sit on the Apollo
+ * endpoint: a mutation or a query sent to the subscription endpoint, which graphql-sse executes like any other
+ * operation, would go around both.
+ */
+export const SUBSCRIPTION_ONLY_RULE: ValidationRule = (
+  context: ValidationContext
+): ASTVisitor => ({
+  OperationDefinition(operation) {
+    if (operation.operation !== OperationTypeNode.SUBSCRIPTION) {
+      context.reportError(
+        new GraphQLError('Only subscriptions are served on this endpoint', {
+          nodes: [operation],
+        })
+      );
+    }
+  },
+});
+
 /** Adds the query limits to a graphql-sse `validate`, which runs outside Apollo and its `validationRules`. */
 export const withQueryLimitRules =
   (validateFn: typeof validate = validate): typeof validate =>
   (schema, documentAST, rules = specifiedRules, options) =>
     validateFn(schema, documentAST, [...rules, ...QUERY_LIMIT_RULES], options);
+
+/** Adds the subscription-only rule to a graphql-sse `validate`. */
+export const withSubscriptionOnlyRule =
+  (validateFn: typeof validate = validate): typeof validate =>
+  (schema, documentAST, rules = specifiedRules, options) =>
+    validateFn(
+      schema,
+      documentAST,
+      [...rules, SUBSCRIPTION_ONLY_RULE],
+      options
+    );

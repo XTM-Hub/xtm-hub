@@ -194,16 +194,22 @@ export const validateDevUserPartial = (
 
 /**
  * The `internal` trust mode: the proxies are trusted by address, the Express presets for the loopback, link-local and
- * private ranges (10/8, 172.16/12, 192.168/16, fc00::/7). `req.ip` is then the first address of X-Forwarded-For, read
- * from the right, that is not one of them: the client, however many internal hops (ingress, frontend server, sidecar)
- * sit in front of the API, and whatever a caller wrote to the left of it. A peer outside these ranges is not a proxy:
- * its X-Forwarded-For is ignored.
+ * private ranges (10/8, 172.16/12, 192.168/16, fc00::/7) and the shared address space of carrier-grade NAT
+ * (100.64/10), which some clusters use for their pods. These are the ranges `isPrivateIp` of the rate limiters treats
+ * as inside the network: with one list the limiters never see a client where Express saw a proxy.
+ * `req.ip` is then the first address of X-Forwarded-For, read from the right, that is not one of them: the client,
+ * however many internal hops (ingress, frontend server, sidecar) sit in front of the API. A peer outside these ranges
+ * is not a proxy: its X-Forwarded-For is ignored.
+ *
+ * A caller that is itself inside these ranges (a VPN or on-premises user) is read as a proxy: the walk goes on to the
+ * left and `req.ip` is what that caller wrote there. Its address is client-asserted, not verified.
  */
 export const TRUST_PROXY_INTERNAL = 'internal';
 export const INTERNAL_PROXY_ADDRESSES = [
   'loopback',
   'linklocal',
   'uniquelocal',
+  '100.64.0.0/10',
 ] as const;
 
 /**

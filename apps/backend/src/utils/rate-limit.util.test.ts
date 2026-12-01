@@ -35,6 +35,7 @@ import {
   isGraphqlValidationError,
   isPrivateIp,
   recordGraphqlValidationErrors,
+  throttledSecondsOf,
 } from './rate-limit.util';
 
 const CLIENT_A = '198.51.100.20';
@@ -907,6 +908,56 @@ describe('createFailureThrottle', () => {
     // Then
     expect(await throttle.retryAfterSeconds('a')).toBe(0);
   });
+
+  describe('when the window has ended', () => {
+    const WINDOW_MS = 1000;
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    it('should refuse the key for the time left of the window, rounded up', async () => {
+      // Given a key at the limit
+      const throttle = createFailureThrottle({ windowMs: WINDOW_MS, limit: 1 });
+      await throttle.recordFailure('a');
+
+      // When
+      await vi.advanceTimersByTimeAsync(WINDOW_MS - 400);
+
+      // Then
+      expect(await throttle.retryAfterSeconds('a')).toBe(1);
+    });
+
+    it('should let the key call again although the store still holds its entry', async () => {
+      // Given a key at the limit, whose entry the store keeps until its maps rotate
+      const throttle = createFailureThrottle({ windowMs: WINDOW_MS, limit: 1 });
+      await throttle.recordFailure('a');
+
+      // When the window ends, as the store has rotated its maps once
+      await vi.advanceTimersByTimeAsync(WINDOW_MS + 500);
+
+      // Then
+      expect(await throttle.retryAfterSeconds('a')).toBe(0);
+    });
+
+    it('should start a new window with the next failure', async () => {
+      // Given a key at the limit whose window has ended
+      const throttle = createFailureThrottle({ windowMs: WINDOW_MS, limit: 1 });
+      await throttle.recordFailure('a');
+      await vi.advanceTimersByTimeAsync(WINDOW_MS + 500);
+
+      // When
+      const crossed = await throttle.recordFailure('a');
+
+      // Then
+      expect(crossed).toBe(true);
+      expect(await throttle.retryAfterSeconds('a')).toBeGreaterThan(0);
+    });
+  });
 });
 
 describe('the validation error throttle of GraphQL', () => {
@@ -926,17 +977,26 @@ describe('the validation error throttle of GraphQL', () => {
     throttle = createFailureThrottle({ windowMs: 60 * 1000, limit: 2 });
   });
 
-  const send = async (url: string, forwardedFor: string) =>
-    fetch(url, { headers: { 'x-forwarded-for': forwardedFor } });
+  // Answers the seconds the middleware marked the request with, as the plugin of Apollo reads them
+  const markedSecondsProbe: RequestHandler = (req, res) => {
+    res.json({ seconds: throttledSecondsOf(req) });
+  };
+  const markedSeconds = async (url: string, forwardedFor: string) =>
+    (
+      (await (
+        await fetch(url, { headers: { 'x-forwarded-for': forwardedFor } })
+      ).json()) as { seconds: number }
+    ).seconds;
 
   // The recorded client is the one of the request, like Apollo does once it has answered
   const recordFor = async (ip: string, errors: GraphqlTestError[]) =>
     recordGraphqlValidationErrors(buildMockRequest({ ip }), errors, throttle);
   type GraphqlTestError = typeof VALIDATION_ERROR;
 
-  it('should refuse a client with a 429 and a Retry-After once it sent too many malformed operations', async () => {
+  it('should mark the requests of a client that sent too many malformed operations, and let them through', async () => {
     // Given
     const { server, url } = await startServer(
+      markedSecondsProbe,
       createGraphqlValidationErrorThrottleMiddleware(throttle)
     );
     try {
@@ -944,21 +1004,12 @@ describe('the validation error throttle of GraphQL', () => {
       await recordFor(PUBLIC_IP, [VALIDATION_ERROR]);
 
       // When
-      const refused = await send(url, PUBLIC_IP);
-      const other = await send(url, CLIENT_B);
+      const marked = await markedSeconds(url, PUBLIC_IP);
+      const other = await markedSeconds(url, CLIENT_B);
 
       // Then
-      expect(refused.status).toBe(429);
-      expect(Number(refused.headers.get('retry-after'))).toBeGreaterThan(0);
-      expect(await refused.json()).toEqual({
-        errors: [
-          {
-            message: 'TOO_MANY_REQUESTS',
-            extensions: { code: 'TOO_MANY_REQUESTS' },
-          },
-        ],
-      });
-      expect(other.status).toBe(204);
+      expect(marked).toBeGreaterThan(0);
+      expect(other).toBe(0);
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }
@@ -967,6 +1018,7 @@ describe('the validation error throttle of GraphQL', () => {
   it('should count a request once, whatever its number of errors', async () => {
     // Given
     const { server, url } = await startServer(
+      markedSecondsProbe,
       createGraphqlValidationErrorThrottleMiddleware(throttle)
     );
     try {
@@ -978,7 +1030,7 @@ describe('the validation error throttle of GraphQL', () => {
       ]);
 
       // Then
-      expect((await send(url, PUBLIC_IP)).status).toBe(204);
+      expect(await markedSeconds(url, PUBLIC_IP)).toBe(0);
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }
@@ -987,6 +1039,7 @@ describe('the validation error throttle of GraphQL', () => {
   it('should not count the errors of a rule of the business', async () => {
     // Given
     const { server, url } = await startServer(
+      markedSecondsProbe,
       createGraphqlValidationErrorThrottleMiddleware(throttle)
     );
     try {
@@ -996,7 +1049,7 @@ describe('the validation error throttle of GraphQL', () => {
       await recordFor(PUBLIC_IP, [BUSINESS_ERROR]);
 
       // Then
-      expect((await send(url, PUBLIC_IP)).status).toBe(204);
+      expect(await markedSeconds(url, PUBLIC_IP)).toBe(0);
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }
@@ -1005,6 +1058,7 @@ describe('the validation error throttle of GraphQL', () => {
   it('should never throttle an anonymous caller on a private address', async () => {
     // Given
     const { server, url } = await startServer(
+      markedSecondsProbe,
       createGraphqlValidationErrorThrottleMiddleware(throttle)
     );
     try {
@@ -1014,7 +1068,7 @@ describe('the validation error throttle of GraphQL', () => {
       await recordFor('10.0.3.12', [VALIDATION_ERROR]);
 
       // Then
-      expect((await send(url, '10.0.3.12')).status).toBe(204);
+      expect(await markedSeconds(url, '10.0.3.12')).toBe(0);
     } finally {
       await new Promise((resolve) => server.close(resolve));
     }

@@ -96,8 +96,8 @@ const SCHEMA_PROBES = [
 
 const INTROSPECTION_QUERY = '{ __schema { queryType { name } } }';
 const TYPE_PROBE_QUERY = '{ __type(name: "User") { name fields { name } } }';
-// A page of 100 documents, each asked for with 300 fields
-const COST_BOMB_QUERY = `{ documents(first: 100, orderBy: created_at, orderMode: desc, serviceInstanceId: "${VALID_UUID}") {
+// A page of 500 documents, each asked for with 300 fields
+const COST_BOMB_QUERY = `{ documents(first: 500, orderBy: created_at, orderMode: desc, serviceInstanceId: "${VALID_UUID}") {
   edges { node { ${'id '.repeat(300)} } }
 } }`;
 
@@ -343,15 +343,16 @@ describe('createApolloServer', () => {
       });
     });
 
-    it('should return a stack trace when a request fails', async () => {
-      it('should answer a __type probe', async () => {
-        // Given / When
-        const result = await execute(server, TYPE_PROBE_QUERY);
+    it('should answer a __type probe', async () => {
+      // Given / When
+      const result = await execute(server, TYPE_PROBE_QUERY);
 
-        // Then
-        expect(result.errors).toBeUndefined();
-        expect(result.data).toMatchObject({ __type: { name: 'User' } });
-      });
+      // Then
+      expect(result.errors).toBeUndefined();
+      expect(result.data).toMatchObject({ __type: { name: 'User' } });
+    });
+
+    it('should return a stack trace when a request fails', async () => {
       // Given / When
       const result = await execute(server, 'mutation { autoRegisterPlatfrm }');
 

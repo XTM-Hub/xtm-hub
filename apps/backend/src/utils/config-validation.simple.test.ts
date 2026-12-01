@@ -68,7 +68,12 @@ describe('parseTrustProxy', () => {
     const result = parseTrustProxy(value);
 
     // Then
-    expect(result).toEqual(['loopback', 'linklocal', 'uniquelocal']);
+    expect(result).toEqual([
+      'loopback',
+      'linklocal',
+      'uniquelocal',
+      '100.64.0.0/10',
+    ]);
   });
 
   it.each([

@@ -76,10 +76,21 @@ export const clientIpKey = (req: Request) =>
 const signedInUserId = (req: Request): string | undefined =>
   requestContext.get()?.apiToken?.userId ?? req.session?.user?.id;
 
+// The kinds of client a limiter or the throttle counts, the prefix of its key
+enum ClientKeyKind {
+  ApiToken = 'api-token',
+  User = 'user',
+  Ip = 'ip',
+}
+
+const clientKey = (kind: ClientKeyKind, id: string) => `${kind}:${id}`;
+
 /** The signed-in user, or the client IP for an anonymous request. */
 export const sessionUserKey = (req: Request) => {
   const userId = signedInUserId(req);
-  return userId ? `user:${userId}` : `ip:${clientIpKey(req)}`;
+  return userId
+    ? clientKey(ClientKeyKind.User, userId)
+    : clientKey(ClientKeyKind.Ip, clientIpKey(req));
 };
 
 // endregion
@@ -300,7 +311,7 @@ export const buildApiTokenRateLimiterOptions = (): Partial<Options> => ({
   standardHeaders: 'draft-8',
   legacyHeaders: false,
   skip: () => !apiTokenIdOf(),
-  keyGenerator: () => `api-token:${apiTokenIdOf() ?? ''}`,
+  keyGenerator: () => clientKey(ClientKeyKind.ApiToken, apiTokenIdOf() ?? ''),
   handler: (_req: Request, res: Response) => {
     logApp.warn('[RATE-LIMIT] API token rate limited', {
       api_token_id: apiTokenIdOf(),
@@ -351,17 +362,33 @@ export const isGraphqlValidationError = ({
  * the signed-in user, then the IP of an anonymous caller. Undefined for an anonymous caller on a private address,
  * which does not tell visitors apart: the frontend server rendering a public page would throttle every visitor.
  */
-export const graphqlClientKey = (req: Request): string | undefined => {
+export const graphqlClientOf = (
+  req: Request
+): { kind: ClientKeyKind; key: string } | undefined => {
   const apiTokenId = apiTokenIdOf();
   if (apiTokenId) {
-    return `api-token:${apiTokenId}`;
+    return {
+      kind: ClientKeyKind.ApiToken,
+      key: clientKey(ClientKeyKind.ApiToken, apiTokenId),
+    };
   }
   const userId = signedInUserId(req);
   if (userId) {
-    return `user:${userId}`;
+    return {
+      kind: ClientKeyKind.User,
+      key: clientKey(ClientKeyKind.User, userId),
+    };
   }
-  return isPrivateIp(req.ip) ? undefined : `ip:${clientIpKey(req)}`;
+  return isPrivateIp(req.ip)
+    ? undefined
+    : {
+        kind: ClientKeyKind.Ip,
+        key: clientKey(ClientKeyKind.Ip, clientIpKey(req)),
+      };
 };
+
+export const graphqlClientKey = (req: Request): string | undefined =>
+  graphqlClientOf(req)?.key;
 
 export interface FailureThrottle {
   /** Counts one failure for the key. Returns true when this one brings the key to the limit. */
@@ -374,7 +401,8 @@ export interface FailureThrottle {
 /**
  * Counts failures per key in a fixed window and refuses the key once it holds `limit` of them, until the window
  * ends. Unlike an express-rate-limit budget, which counts every request, only the failures a caller records count: a
- * client that sends valid operations is never refused. In memory, so each API replica counts for itself.
+ * key that never fails is never at the limit. The throttle only reports that a key is at the limit; what is refused
+ * is the caller's to decide. In memory, so each API replica counts for itself.
  */
 export const createFailureThrottle = ({
   windowMs,
@@ -393,10 +421,10 @@ export const createFailureThrottle = ({
       if (!hits || hits.totalHits < limit || !hits.resetTime) {
         return 0;
       }
-      return Math.max(
-        1,
-        Math.ceil((hits.resetTime.getTime() - Date.now()) / 1000)
-      );
+      // The store keeps an entry until its maps rotate, up to a window after its reset time, and only an increment
+      // starts a new window: a refused request never increments, so an expired entry must not refuse anymore
+      const remainingMs = hits.resetTime.getTime() - Date.now();
+      return remainingMs > 0 ? Math.ceil(remainingMs / 1000) : 0;
     },
     reset: () => store.resetAll(),
   };
@@ -407,22 +435,29 @@ export const graphqlValidationErrorThrottle = createFailureThrottle({
   limit: GRAPHQL_VALIDATION_ERROR_LIMIT,
 });
 
+// The seconds a request has to wait, for the requests of a client at the limit of the throttle
+const throttledRequests = new WeakMap<Request, number>();
+
+/** The seconds the client of the request must wait, 0 when it is not at the limit of the throttle. */
+export const throttledSecondsOf = (req: Request): number =>
+  throttledRequests.get(req) ?? 0;
+
 /**
- * Refuses the requests of a client that already sent too many malformed operations this minute, before the body is
- * read. The errors are counted by `recordGraphqlValidationErrors`, once Apollo has answered.
+ * Marks the requests of a client that already sent too many malformed operations this minute, and lets them through:
+ * a valid operation is served, a malformed one is refused with a 429 by `validationErrorThrottlePlugin` (see
+ * `refuseThrottledGraphqlResponse`). The errors are counted by `recordGraphqlValidationErrors`, once Apollo has
+ * answered.
  */
 export const createGraphqlValidationErrorThrottleMiddleware =
   (
     throttle: FailureThrottle = graphqlValidationErrorThrottle
   ): RequestHandler =>
-  async (req, res, next) => {
+  async (req, _res, next) => {
     try {
       const key = graphqlClientKey(req);
       const retryAfter = key ? await throttle.retryAfterSeconds(key) : 0;
       if (retryAfter > 0) {
-        res.set('Retry-After', String(retryAfter));
-        sendGraphqlTooManyRequests(res);
-        return;
+        throttledRequests.set(req, retryAfter);
       }
       next();
     } catch (error) {
@@ -442,17 +477,17 @@ export const recordGraphqlValidationErrors = async (
   errors: readonly GraphqlResponseError[],
   throttle: FailureThrottle = graphqlValidationErrorThrottle
 ) => {
-  const key = graphqlClientKey(req);
-  if (!key || !errors.some(isGraphqlValidationError)) {
+  const client = graphqlClientOf(req);
+  if (!client || !errors.some(isGraphqlValidationError)) {
     return;
   }
-  if (await throttle.recordFailure(key)) {
+  if (await throttle.recordFailure(client.key)) {
     logApp.warn(
       '[RATE-LIMIT] GraphQL client throttled after validation errors',
       {
         limit: GRAPHQL_VALIDATION_ERROR_LIMIT,
         windowMs: GRAPHQL_ERROR_WINDOW_MS,
-        throttled_client: key.split(':')[0],
+        throttled_client: client.kind,
         api_token_id: apiTokenIdOf(),
       }
     );

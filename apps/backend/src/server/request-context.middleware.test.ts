@@ -155,6 +155,10 @@ describe('requestContextMiddleware', () => {
         'a forged leftmost entry before the client and the ingress',
         `${FORGED_IP}, ${CLIENT_IP}, ${INGRESS_IP}`,
       ],
+      [
+        'the client followed by an ingress in the carrier-grade NAT range',
+        `${CLIENT_IP}, 100.64.3.4`,
+      ],
     ])(
       'should resolve the client when X-Forwarded-For holds %s',
       async (_description, forwardedFor) => {
@@ -178,6 +182,17 @@ describe('requestContextMiddleware', () => {
 
       // Then
       expect(ips).toEqual({ contextIp: LOOPBACK_IP, reqIp: LOOPBACK_IP });
+    });
+
+    it('should read the entry a caller on a private address wrote, as that caller is itself taken for a proxy', async () => {
+      // Given a client whose own address is internal, which has put another address to its left
+      const forwardedFor = `${FORGED_IP}, 10.1.2.3, ${INGRESS_IP}`;
+
+      // When
+      const ips = await getIps(url, forwardedFor);
+
+      // Then the address is client-asserted: the documented limit of the internal mode
+      expect(ips).toEqual({ contextIp: FORGED_IP, reqIp: FORGED_IP });
     });
   });
 
