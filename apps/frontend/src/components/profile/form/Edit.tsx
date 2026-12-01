@@ -75,12 +75,14 @@ export const ProfileFormEdit = ({ onSubmit }: ProfileFormEditProps) => {
               label: t('UserForm.FirstName'),
               inputProps: {
                 placeholder: t('UserForm.FirstName'),
+                autoComplete: 'given-name',
               },
             },
             last_name: {
               label: t('UserForm.LastName'),
               inputProps: {
                 placeholder: t('UserForm.LastName'),
+                autoComplete: 'family-name',
               },
             },
             country: {
