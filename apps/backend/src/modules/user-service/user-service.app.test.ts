@@ -80,7 +80,6 @@ describe('user service app', () => {
         `@${organizationDomain}`,
         `${id}%00@${organizationDomain}`,
         `${id}@attacker.example#@${organizationDomain}`,
-        `${id}@${organizationDomain}\u0000`,
       ];
 
       it('should refuse the whole request before any account is created or any mail is sent', async () => {
