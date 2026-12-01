@@ -2156,10 +2156,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@electric-sql/pglite@npm:0.6.0":
-  version: 0.6.0
-  resolution: "@electric-sql/pglite@npm:0.6.0"
-  checksum: 10/4899faf1ec1198dd34a764c0ebe933a0df1750f208014a790a52d4d5a61d2e97c9514b7aa03176e2e6d1285c56b12ce7927119662bcbf69a1ad55de23203a4a4
+"@electric-sql/pglite@npm:0.6.1":
+  version: 0.6.1
+  resolution: "@electric-sql/pglite@npm:0.6.1"
+  checksum: 10/fe8289242234f8d990e9c87aa275ff715e6838fe2c7b478e5e0db2b3b9ec130056c96e944bce0f6b6428286dde7cf54a203c67f3d86484cd409aa4da302481c2
   languageName: node
   linkType: hard
 
@@ -9358,7 +9358,7 @@ __metadata:
     "@aws-sdk/lib-storage": "npm:3.1179.0"
     "@elastic/elasticsearch": "npm:8.19.2"
     "@elastic/elasticsearch-v9": "npm:@elastic/elasticsearch@9.5.1"
-    "@electric-sql/pglite": "npm:0.6.0"
+    "@electric-sql/pglite": "npm:0.6.1"
     "@eslint/js": "catalog:"
     "@graphql-codegen/cli": "catalog:"
     "@graphql-codegen/typescript": "catalog:"
