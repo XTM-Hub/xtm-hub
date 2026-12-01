@@ -11,7 +11,7 @@ import {
 } from 'vitest';
 import { database, paginate } from '../../knexfile';
 import { contextSimpleUserFiligran2 } from '../../tests/tests.const';
-import { ApiTokenScope } from '../__generated__/resolvers-types';
+import { ApiTokenScope, FilterKey } from '../__generated__/resolvers-types';
 import {
   type ApiTokenAuthentication,
   getApiTokenAuthentication,
@@ -129,7 +129,7 @@ const FAILING_SCHEMA = makeExecutableSchema({
       refusedFilterKey: () =>
         paginate('Subscription', {
           first: 10,
-          filters: [{ key: 'organization_name' as never, value: ['x'] }],
+          filters: [{ key: 'organization_name' as FilterKey, value: ['x'] }],
         }),
       refusedOrderBy: () =>
         paginate('Document', { first: 10, orderBy: 'download_number' }),

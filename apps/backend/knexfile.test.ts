@@ -38,6 +38,8 @@ const ORGANIZATION_GLOBAL_ID = toGlobalId('Organization', ORGANIZATION_ID);
 // internal callers and future enum additions must not turn a key into a column
 const asFilterKey = (key: string) => key as FilterKey;
 
+type FilterList = Parameters<typeof applyFilters>[2];
+
 const errorOf = (fn: () => unknown): unknown => {
   try {
     fn();
@@ -288,7 +290,7 @@ describe('knexfile', () => {
         // When / Then
         await expect(
           applyFilters('Subscription', queryContext, [
-            { key, value: ['x'] } as never,
+            { key: asFilterKey(key), value: ['x'] },
           ])
         ).rejects.toMatchObject(invalidFilterKeyError);
         expect(queryContext.toSQL().sql).not.toContain('where');
@@ -313,7 +315,7 @@ describe('knexfile', () => {
         // When / Then
         await expect(
           applyFilters(scope as DatabaseType, queryContext, [
-            { key, value: ['x'] } as never,
+            { key: asFilterKey(key), value: ['x'] },
           ])
         ).rejects.toMatchObject(invalidFilterKeyError);
       }
@@ -371,7 +373,7 @@ describe('knexfile', () => {
               key: ServiceInstanceFilterKey.ServiceDefinitionIdentifier,
               value: ['x'],
             },
-            { key: 'organization_name' as never, value: ['x'] },
+            { key: asFilterKey('organization_name'), value: ['x'] },
           ])
         )
       ).toMatchObject(invalidFilterKeyError);
@@ -423,7 +425,7 @@ describe('knexfile', () => {
         'Subscription',
         {
           first: 10,
-          filters: [{ key: 'organization_name' as never, value: ['x'] }],
+          filters: [{ key: asFilterKey('organization_name'), value: ['x'] }],
         },
         {},
         queryContext
@@ -439,7 +441,7 @@ describe('knexfile', () => {
       label: string;
       type: DatabaseType;
       filterScope?: FilterScope;
-      filters: Array<{ key: string; value: string[] }>;
+      filters: FilterList;
       expectedSql: string[];
     }>([
       {
@@ -584,7 +586,7 @@ describe('knexfile', () => {
       {
         label: 'organizations outside the personal spaces',
         type: 'Organization',
-        filters: [{ key: FilterKey.PersonalSpace, value: [false as never] }],
+        filters: [{ key: FilterKey.PersonalSpace, value: ['false'] }],
         expectedSql: ['"Organization"."personal_space" in (?)'],
       },
     ])('$label', ({ type, filterScope, filters, expectedSql }) => {
@@ -593,9 +595,9 @@ describe('knexfile', () => {
         const queryContext = database(type);
 
         // When
-        applyFilterJoins(type, queryContext, filters as never, filterScope);
+        applyFilterJoins(type, queryContext, filters, filterScope);
         filters.forEach((filter) =>
-          applyFilter(queryContext, type, filter as never, filterScope)
+          applyFilter(queryContext, type, filter, filterScope)
         );
 
         // Then
