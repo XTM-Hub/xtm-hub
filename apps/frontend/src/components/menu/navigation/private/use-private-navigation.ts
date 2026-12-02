@@ -15,6 +15,7 @@ import {
   SectionLink,
   SectionSubLink,
 } from '@/components/menu/navigation/shared/navigation.type';
+import { useIsFeatureEnabled } from '@/hooks/use-is-feature-enabled';
 import { useTranslate } from '@/hooks/use-translate';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import {
@@ -37,6 +38,7 @@ import {
   SlackIcon,
 } from '@filigran/icon';
 import {
+  FeatureFlag,
   OrderingMode,
   OrganizationCapability,
   PlatformIdentifier,
@@ -100,10 +102,11 @@ type SettingsLinkConfig = SectionSubLink & {
 };
 
 export const usePrivateNavigation = (): NavigationConfig => {
-  const { me, hasCapability, hasOrganizationCapability } =
+  const { me, isPersonalSpace, hasCapability, hasOrganizationCapability } =
     useContext(PortalContext);
   const tMenu = useTranslate('Menu');
   const tMenuLinks = useTranslate('MenuLinks');
+  const isMyTeamEnabled = useIsFeatureEnabled(FeatureFlag.MyTeam);
   const locale = useLocale();
   const selectedOrganizationId = me?.selected_organization_id;
   const currentOrganization = me?.organizations.find(
@@ -116,6 +119,7 @@ export const usePrivateNavigation = (): NavigationConfig => {
       OrganizationCapability.AdministrateOrganization
     ) ||
       hasOrganizationCapability(OrganizationCapability.ManageAccess));
+  const canShowUsersEntry = isMyTeamEnabled ? !isPersonalSpace : canManageUser;
   const isBypass = hasCapability?.(PortalCapability.Bypass) ?? false;
   const accessGroupLabel = tMenuLinks('SettingsAccess');
   const communityGroupLabel = tMenuLinks('SettingsCommunity');
@@ -469,12 +473,12 @@ export const usePrivateNavigation = (): NavigationConfig => {
     },
   ];
   const footerSections: SectionConfig[] = [
-    ...(canManageUser
+    ...(canShowUsersEntry
       ? ([
           {
             key: 'users',
             analyticsId: 'nav_users_open',
-            label: tMenuLinks('Users'),
+            label: isMyTeamEnabled ? tMenuLinks('MyTeam') : tMenuLinks('Users'),
             icon: IndividualIcon,
             pathPrefix: `/${APP_PATH}/manage/user`,
             href: `/${APP_PATH}/manage/user`,
