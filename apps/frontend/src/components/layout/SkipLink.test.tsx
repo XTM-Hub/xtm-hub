@@ -44,4 +44,17 @@ describe('SkipLink', () => {
     // Then
     expect(screen.getByRole('main')).toHaveFocus();
   });
+
+  it('should follow the link normally when the page has no main content', async () => {
+    // Given
+    const { user } = testRender(<SkipLink />);
+    const link = screen.getByRole('link', { name: 'SkipLink.Label' });
+
+    // When
+    await user.click(link);
+
+    // Then
+    expect(link).toHaveAttribute('href', `#${MAIN_CONTENT_ID}`);
+    expect(link).toHaveFocus();
+  });
 });
