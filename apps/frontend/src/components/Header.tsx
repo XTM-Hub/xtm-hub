@@ -69,7 +69,7 @@ const HeaderComponent = ({ displayLogo }: HeaderComponentProps) => {
       <HeaderGroup className="mobile:hidden">
         <DisplayLogo
           className={cn(
-            'text-icon-highlight mr-2 h-full py-4',
+            'text-icon-highlight mr-2 h-8',
             displayLogo ? '' : 'hidden'
           )}
         />
@@ -77,7 +77,7 @@ const HeaderComponent = ({ displayLogo }: HeaderComponentProps) => {
       </HeaderGroup>
 
       <HeaderGroup className="sm:hidden">
-        <DisplayLogo className="text-icon-highlight mr-2 h-full py-4" />
+        <DisplayLogo className="text-icon-highlight h-8" />
       </HeaderGroup>
 
       <HeaderGroup>

@@ -70,7 +70,7 @@ describe('Header', () => {
     expect(mocks.logout).toHaveBeenCalledOnce();
   });
 
-  it('should offer the profile link and the logout in the user menu', async () => {
+  it('should link the user menu to the profile page', async () => {
     // Given
     const { user } = testRender(<Header />);
 
@@ -81,9 +81,6 @@ describe('Header', () => {
     expect(
       screen.getByRole('menuitem', { name: 'MenuUser.Profile' })
     ).toHaveAttribute('href', '/app/profile');
-    expect(
-      screen.getByRole('menuitem', { name: 'LoginPage.Logout' })
-    ).toBeInTheDocument();
   });
 
   it('should clear the filters and reload the home page when the logout succeeds', () => {

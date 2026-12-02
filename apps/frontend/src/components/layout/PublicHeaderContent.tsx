@@ -19,13 +19,14 @@ export const PublicHeaderContent = async ({
 
   return (
     <>
-      <Link
-        {...analyticsId('nav_home_open')}
-        href={`/${locale}`}
-        className="md:hidden">
-        <LogoXTMDark className="text-icon-highlight mr-2 h-8 w-auto" />
-        <span className="sr-only">{t('Metadata.SiteName')}</span>
-      </Link>
+      <HeaderGroup className="md:hidden">
+        <Link
+          {...analyticsId('nav_home_open')}
+          href={`/${locale}`}>
+          <LogoXTMDark className="text-icon-highlight mr-2 h-8 w-auto" />
+          <span className="sr-only">{t('Metadata.SiteName')}</span>
+        </Link>
+      </HeaderGroup>
       <HeaderGroup className="ml-auto">
         <PublicHeaderAuthButtons />
         <div className="md:hidden flex items-center">
