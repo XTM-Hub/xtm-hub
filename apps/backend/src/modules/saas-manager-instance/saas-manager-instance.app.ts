@@ -9,7 +9,6 @@ import {
 import type { SaasManagerInstanceId } from '../../model/kanel/public/SaasManagerInstance';
 import { logApp } from '../../utils/app-logger.util';
 import { BadRequestErrorCode } from '../../utils/error/error.code';
-import { toUtcDay } from '../../utils/format';
 import { isRecord } from '../../utils/typescript';
 import { isUuid } from '../../utils/uuid.util';
 import {
@@ -17,6 +16,7 @@ import {
   type SaasManagerInstanceRow,
 } from './saas-manager-instance.domain';
 import {
+  readSaasManagerInstanceListedValues,
   toSaasPlatformContractEndBuckets,
   toSaasPlatformEndDateRanges,
   toSaasProduct,
@@ -31,7 +31,7 @@ import {
 const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 
 // The instances one push may carry. They are written in one statement, which PostgreSQL caps at 65,535 bind parameters,
-// 12 per instance: a larger snapshot is pushed in several calls.
+// 13 per instance: a larger snapshot is pushed in several calls.
 export const MAX_INSTANCES_PER_PUSH = 1000;
 
 const parseDate = (value: unknown): Date => {
@@ -73,9 +73,9 @@ const toRow = (
   // Read as the list serves them, so that it filters and orders on what it shows.
   product: toSaasProduct(data.product ?? null),
   hostname: data.hostname || null,
-  // The UTC day of the end date.
-  end_date: toUtcDay(data.end_date),
   generated_at: generatedAt,
+  // Read from the data as stored, as the board reads it: the list filters and orders on what it shows.
+  ...readSaasManagerInstanceListedValues(sent.data),
 });
 
 type Issue = z.core.$ZodIssue;

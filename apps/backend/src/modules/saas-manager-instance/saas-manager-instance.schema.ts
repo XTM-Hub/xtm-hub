@@ -37,7 +37,7 @@ const InstanceData = z.looseObject({
   product: z.string().nullish(),
   commercial_model: z.string().nullish(),
   start_date: z.iso.date().nullish(),
-  // The list shows and filters on its instant, and orders on its UTC day.
+  // The list shows, filters and orders on its instant.
   end_date: IsoDayOrDateTime.nullish(),
   sla_cmtd: z.number().nullish(),
   storage: z

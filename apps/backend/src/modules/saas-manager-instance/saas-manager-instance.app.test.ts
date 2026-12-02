@@ -13,6 +13,7 @@ import { TestHelper } from '../../../tests/helper/test.helper';
 import {
   SaasPlatformContractEnd,
   SaasPlatformHealth,
+  SaasPlatformHealthIssue,
   SaasPlatformHubConnection,
   SaasPlatformPlan,
   SaasProduct,
@@ -248,11 +249,29 @@ describe('saas manager instance app', () => {
       ['an empty hostname', { hostname: '' }, { hostname: null }],
       ['a lower-case product', { product: 'oaev' }, { product: 'OAEV' }],
       [
-        // The driver reads a date column as midnight on the Hub clock.
-        'an end date with an offset, on its UTC day',
+        'the instant of an end date with an offset',
         { end_date: '2027-01-01T23:00:00-05:00' },
-        { end_date: new Date(2027, 0, 2) },
+        { end_at: new Date('2027-01-02T04:00:00.000Z') },
       ],
+      ['no end instant without an end date', {}, { end_at: null }],
+      [
+        'the health issues of the board',
+        {
+          sla_cmtd: 99.5,
+          storage: {
+            postgres_used_size: { percent: 30, used: 30, limit: 100 },
+            es_used_size: { percent: 95, used: 95, limit: 100 },
+            s3_used_size: { percent: 90, used: 90, limit: 100 },
+          },
+        },
+        {
+          health_issues: [
+            SaasPlatformHealthIssue.Availability,
+            SaasPlatformHealthIssue.FileStorage,
+          ],
+        },
+      ],
+      ['no health issue without any measure', {}, { health_issues: null }],
     ])('should store %s as the list serves it', async (_, data, expected) => {
       // Given
       const id = newId();
@@ -267,6 +286,44 @@ describe('saas manager instance app', () => {
       expect(await TestHelper.saasManagerInstance.load(id)).toMatchObject(
         expected
       );
+    });
+
+    it('should replace the end instant and the health issues with the ones of the copy generated last', async () => {
+      // Given
+      const id = newId();
+      await SaasManagerInstanceApp.upsertInstances({
+        generatedAt: OLDER,
+        instances: [
+          makeInstance({
+            id,
+            data: {
+              end_date: '2027-01-01',
+              sla_cmtd: 95,
+              storage: {
+                es_used_size: { percent: 95, used: 95, limit: 100 },
+                s3_used_size: { percent: 95, used: 95, limit: 100 },
+              },
+            },
+          }),
+        ],
+      });
+
+      // When
+      await SaasManagerInstanceApp.upsertInstances({
+        generatedAt: NEWER,
+        instances: [
+          makeInstance({
+            id,
+            data: { end_date: '2028-01-01', sla_cmtd: 99.99 },
+          }),
+        ],
+      });
+
+      // Then
+      expect(await TestHelper.saasManagerInstance.load(id)).toMatchObject({
+        end_at: new Date('2028-01-01T00:00:00.000Z'),
+        health_issues: [],
+      });
     });
 
     it('should store the plan of the data as the plan name', async () => {

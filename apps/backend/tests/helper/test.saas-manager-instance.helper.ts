@@ -13,8 +13,8 @@ import SaasManagerInstance, {
 import type { ServiceDefinitionId } from '../../src/model/kanel/public/ServiceDefinition';
 import type { ServiceInstanceId } from '../../src/model/kanel/public/ServiceInstance';
 import type { SaasManagerInstanceRow } from '../../src/modules/saas-manager-instance/saas-manager-instance.domain';
+import { readSaasManagerInstanceListedValues } from '../../src/modules/saas-manager-instance/saas-manager-instance.helper';
 import { IN_SERVICE_STATUS_FAMILY } from '../../src/modules/saas-manager-instance/saas-manager-instance.schema';
-import { toUtcDay } from '../../src/utils/format';
 import { SERVICES } from '../tests.const';
 import { TestPlatformConfigurationHelper } from './test-platform-configuration.helper';
 import { TestServiceHelper } from './test.service.helper';
@@ -46,7 +46,8 @@ const toCounts = (buckets: FacetBucket[]): Record<string, number> =>
 
 export const TestSaasManagerInstanceHelper = {
   saasManagerInstance: {
-    // An instance in service, its data carrying its id; its plan and the UTC day of its end date read from its data.
+    // An instance in service, its data carrying its id; its plan and the values the list filters and orders on read
+    // from its data, as the push stores them.
     create: async ({
       id = uuidv4(),
       data = {},
@@ -58,9 +59,10 @@ export const TestSaasManagerInstanceHelper = {
       status_family = IN_SERVICE_STATUS_FAMILY,
       generated_at = new Date(),
     }: SaasManagerInstanceFixture = {}): Promise<SaasManagerInstanceId> => {
+      const stored = { id, ...data };
       await db<SaasManagerInstanceRow>('SaasManagerInstance').insert({
         id: id as SaasManagerInstanceId,
-        data: JSON.stringify({ id, ...data }),
+        data: JSON.stringify(stored),
         metrics: metrics === null ? null : JSON.stringify(metrics),
         customer_name,
         customer_techname,
@@ -68,8 +70,8 @@ export const TestSaasManagerInstanceHelper = {
         product,
         plan_name: typeof data.plan === 'string' ? data.plan : 'test-plan',
         status_family,
-        end_date: toUtcDay(data.end_date),
         generated_at,
+        ...readSaasManagerInstanceListedValues(stored),
       });
       return id as SaasManagerInstanceId;
     },

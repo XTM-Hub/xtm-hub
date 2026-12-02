@@ -88,6 +88,9 @@ const COLUMN_ENUM_MAP = {
   ProductVersion: {
     product: 'PlatformIdentifier',
   },
+  SaasManagerInstance: {
+    health_issues: 'SaasPlatformHealthIssue',
+  },
   SEO_ServiceInstance: {
     language: 'Locale',
   },

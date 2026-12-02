@@ -5,7 +5,6 @@ import {
   SaasPlatformContractStatus,
   SaasPlatformDailySla,
   SaasPlatformData,
-  SaasPlatformHealthIssue,
   SaasPlatformMetadata,
   SaasPlatformMetricPoint,
   SaasPlatformMetrics,
@@ -14,15 +13,15 @@ import {
   SaasPlatformMonthlySla,
   SaasPlatformResolution,
   SaasPlatformSla,
-  SaasPlatformStorage,
-  SaasPlatformStorageUsage,
   SaasProduct,
 } from '../../__generated__/resolvers-types';
-import type { SaasManagerInstanceId } from '../../model/kanel/public/SaasManagerInstance';
+import type {
+  default as SaasManagerInstance,
+  SaasManagerInstanceId,
+} from '../../model/kanel/public/SaasManagerInstance';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { logApp } from '../../utils/app-logger.util';
 import {
-  percentToRatio,
   toFiniteNumber,
   toIsoDate,
   toUtcDayStart,
@@ -35,10 +34,11 @@ import {
 } from '../saas-manager-instance/saas-manager-instance.domain';
 import {
   isSaasManagerInstanceStale,
+  parseSaasPlatformAvailability,
+  parseSaasPlatformListedStorage,
+  parseSaasPlatformStorage,
   SAAS_PLATFORM_CONTRACT_ENDING_SOON_DAYS,
-  SAAS_PLATFORM_SLA_RATIO_SCALE,
   SAAS_PLATFORM_SLA_TARGET,
-  SAAS_PLATFORM_STORAGE_USAGE_HIGH_PERCENT,
   toSaasPlatformEndDateRanges,
   toSaasProduct,
   type SaasPlatformContractEndFilter,
@@ -245,30 +245,6 @@ const parseSaasPlatformSla = (
   return { target: SAAS_PLATFORM_SLA_TARGET, months };
 };
 
-const parseStorageUsage = (usage: unknown): SaasPlatformStorageUsage | null => {
-  if (!isRecord(usage)) {
-    return null;
-  }
-  return {
-    percent: toFiniteNumber(usage.percent),
-    used: toFiniteNumber(usage.used),
-    limit: toFiniteNumber(usage.limit),
-  };
-};
-
-const parseSaasPlatformStorage = (
-  storage: unknown
-): SaasPlatformStorage | null => {
-  if (!isRecord(storage)) {
-    return null;
-  }
-  return {
-    es_used_size: parseStorageUsage(storage.es_used_size),
-    s3_used_size: parseStorageUsage(storage.s3_used_size),
-    postgres_used_size: parseStorageUsage(storage.postgres_used_size),
-  };
-};
-
 const parseSaasPlatformMetadata = (
   fields: Record<string, unknown>
 ): SaasPlatformMetadata => ({
@@ -296,65 +272,11 @@ const parseSaasPlatformData = (
   };
 };
 
-const isSlaMissed = (availability: number): boolean =>
-  Math.round(availability * SAAS_PLATFORM_SLA_RATIO_SCALE) <
-  Math.round(SAAS_PLATFORM_SLA_TARGET * SAAS_PLATFORM_SLA_RATIO_SCALE);
-
-// A platform with PostgreSQL stores its data there and only indexes it in Elasticsearch; one without stores it in Elasticsearch.
-const getDatabaseUsage = (
-  storage: SaasPlatformStorage | null
-): SaasPlatformStorageUsage | null =>
-  storage?.postgres_used_size ?? storage?.es_used_size ?? null;
-
-const isStorageUsageHigh = (percent: number): boolean =>
-  percent > SAAS_PLATFORM_STORAGE_USAGE_HIGH_PERCENT;
-
-/**
- * The issues the most severe first: a missed SLA already breaks the contract, a full storage only will. The health
- * filter and facet rate the platforms in SQL with the fragments of saas-manager-instance.domain.ts (hasHealthIssue,
- * isHealthy), on the data as parseSaasPlatform reads it: a change of these rules, or of how the measures are read,
- * must be made there too. The parity test of product-information.helper.test.ts checks both agree.
- */
-const parseSaasPlatformHealthIssues = (
-  availability: number | null,
-  storage: SaasPlatformStorage | null
-): SaasPlatformHealthIssue[] | null => {
-  const measures: {
-    issue: SaasPlatformHealthIssue;
-    value: number | null | undefined;
-    hasIssue: (value: number) => boolean;
-  }[] = [
-    {
-      issue: SaasPlatformHealthIssue.Availability,
-      value: availability,
-      hasIssue: isSlaMissed,
-    },
-    {
-      issue: SaasPlatformHealthIssue.Database,
-      value: getDatabaseUsage(storage)?.percent,
-      hasIssue: isStorageUsageHigh,
-    },
-    {
-      issue: SaasPlatformHealthIssue.FileStorage,
-      value: storage?.s3_used_size?.percent,
-      hasIssue: isStorageUsageHigh,
-    },
-  ];
-  // Without any measure, the platform cannot be told healthy.
-  if (measures.every(({ value }) => typeof value !== 'number')) {
-    return null;
-  }
-  return measures.flatMap(({ issue, value, hasIssue }) =>
-    typeof value === 'number' && hasIssue(value) ? [issue] : []
-  );
-};
-
 /**
  * Counted in started days, as the board shows them: a contract that ends in 89.5 days has 90 days left. The contract-end
  * filter and facet keep the end dates of each contract end by the same count (toSaasPlatformEndDateRange of
- * saas-manager-instance.helper.ts), compared in SQL to the end date read as Date.parse does (endDateOf of
- * saas-manager-instance.domain.ts): a change of this count, or of how the end date is read, must be made there too. The
- * parity test of product-information.helper.test.ts checks both agree.
+ * saas-manager-instance.helper.ts), compared to the end_at column, the end date read as Date.parse reads it here: a
+ * change of this count must be made there too.
  */
 const parseSaasPlatformContractStatus = (
   endDate: string | null,
@@ -386,11 +308,17 @@ const readSaasProduct = (
   return code;
 };
 
-// Null for a platform that cannot be read, left out of its page. The customer is its name, which the list orders on:
-// the row only carries its techname.
+/**
+ * Null for a platform that cannot be read, left out of its page. The customer is its name, which the list orders on:
+ * the row only carries its techname. The health issues are the ones the push stored, which the health filter and facet
+ * read too.
+ */
 const parseSaasPlatform = (
   platform: unknown,
-  customerName: string,
+  {
+    customer_name,
+    health_issues,
+  }: Pick<SaasManagerInstance, 'customer_name' | 'health_issues'>,
   now: Date
 ): SaasPlatform | null => {
   if (!isRecord(platform)) {
@@ -401,30 +329,17 @@ const parseSaasPlatform = (
   if (id === null) {
     return null;
   }
-  // The SaaS Manager lists the availability as a percentage, the Hub serves it as a ratio, as for the SLA of a platform.
-  const slaPercent = toFiniteNumber(platform.sla_cmtd);
-  const availability = slaPercent === null ? null : percentToRatio(slaPercent);
-  const storage = parseSaasPlatformStorage(platform.storage);
-  for (const usage of [
-    storage?.es_used_size,
-    storage?.s3_used_size,
-    storage?.postgres_used_size,
-  ]) {
-    if (usage && (usage.limit ?? 0) <= 0) {
-      usage.percent = null;
-    }
-  }
   const metadata = parseSaasPlatformMetadata(platform);
   return {
     id,
     status: readNonEmptyString(platform, 'status'),
     product: readSaasProduct(platform),
-    customer: customerName,
+    customer: customer_name,
     commercial_model: readNonEmptyString(platform, 'commercial_model'),
-    sla_cmtd: availability,
+    sla_cmtd: parseSaasPlatformAvailability(platform.sla_cmtd),
     metadata,
-    storage,
-    health_issues: parseSaasPlatformHealthIssues(availability, storage),
+    storage: parseSaasPlatformListedStorage(platform.storage),
+    health_issues,
     contract_status: parseSaasPlatformContractStatus(metadata.end_date, now),
   };
 };
@@ -501,7 +416,7 @@ export const ProductInformationHelper = {
     return {
       ...connection,
       edges: connection.edges.flatMap(({ cursor, node }) => {
-        const platform = parseSaasPlatform(node.data, node.customer_name, now);
+        const platform = parseSaasPlatform(node.data, node, now);
         return platform ? [{ cursor, node: platform }] : [];
       }),
     };

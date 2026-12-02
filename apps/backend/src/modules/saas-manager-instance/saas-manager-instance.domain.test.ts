@@ -18,7 +18,10 @@ import {
 } from '../../__generated__/resolvers-types';
 import { OrganizationId } from '../../model/kanel/public/Organization';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
-import { SaasManagerInstanceDomain } from './saas-manager-instance.domain';
+import {
+  SAAS_MANAGER_INSTANCE_SEARCH_TERM_MAX_LENGTH,
+  SaasManagerInstanceDomain,
+} from './saas-manager-instance.domain';
 import {
   toSaasPlatformContractEndBuckets,
   toSaasPlatformEndDateRanges,
@@ -29,7 +32,8 @@ const CUSTOMER = 'Domain test customer';
 const PLANS = ['XL', 'XS', 'S', 'l', 'M'];
 
 // Midday UTC, so that each end date, a day read at its midnight UTC, is a number of started days away: the boundaries
-// are in the unit tests of toSaasPlatformEndDateRange and the parity test of product-information.helper.test.ts.
+// are in the unit tests of toSaasPlatformEndDateRange, how an end date is read in those of
+// readSaasManagerInstanceListedValues.
 const NOW = new Date('2026-10-28T12:00:00.000Z');
 
 // The end dates the filter on the contract end keeps at NOW
@@ -277,6 +281,52 @@ describe('saas manager instance domain', () => {
 
         // Then
         expect(idsOf(connection)).toEqual([idsByCustomer.get(customerName)]);
+      });
+    });
+
+    describe('with a search term longer than the cap', () => {
+      // A customer the first characters of the term match, and the characters past the cap do not.
+      const CAPPED_CUSTOMER = 'capped-search customer'.padEnd(
+        SAAS_MANAGER_INSTANCE_SEARCH_TERM_MAX_LENGTH,
+        'x'
+      );
+      const searchTerm = `${CAPPED_CUSTOMER}${'b'.repeat(500)}`;
+      let cappedId: string;
+
+      beforeAll(async () => {
+        cappedId = await TestHelper.saasManagerInstance.create({
+          customer_name: CAPPED_CUSTOMER,
+          product: SaasProduct.Octi,
+        });
+      });
+
+      afterAll(async () => {
+        await TestHelper.saasManagerInstance.delete([cappedId]);
+      });
+
+      it('should search the instances on the term cut to the cap', async () => {
+        // When
+        const connection =
+          await SaasManagerInstanceDomain.loadInServiceInstances({
+            ...pagination,
+            searchTerm,
+          });
+
+        // Then
+        expect(idsOf(connection)).toEqual([cappedId]);
+      });
+
+      it('should count in the facets the instances the term cut to the cap finds', async () => {
+        // When
+        const facets = await SaasManagerInstanceDomain.loadInServiceFacets(
+          { searchTerm },
+          contractEndBucketsOf()
+        );
+
+        // Then
+        expect(facets.products).toEqual([
+          { value: SaasProduct.Octi, count: 1 },
+        ]);
       });
     });
   });
@@ -528,90 +578,6 @@ describe('saas manager instance domain', () => {
         idsByEndDate.get('endingToday'),
         idsByEndDate.get('left1'),
       ]);
-    });
-  });
-
-  describe('loadInServiceInstances filtered on the contract ends of end dates the push does not accept', () => {
-    const UNREAD_CUSTOMER = 'Unread end date test customer';
-    // Each read by the filter as no end date: never kept by a contract end nor counted, and never failing the query. The
-    // push refuses them all; the board may still show some, read by the leniency of Date.parse.
-    const UNREAD_END_DATES = {
-      notADate: 'soon',
-      dayThatDoesNotExist: '2026-02-30',
-      withoutOffset: '2026-10-28T10:00:00',
-      withoutSeconds: '2026-10-28T10:00Z',
-      withASpace: '2026-10-28 10:00:00Z',
-      number: 20261028,
-      object: { day: '2026-10-28' },
-      empty: '',
-    };
-    // Every contract end, and a custom range that would hold every date above.
-    const EVERY_END_DATE = {
-      contractEnds: Object.values(SaasPlatformContractEnd),
-      contractEndRange: { from: '2026-01-01' },
-    };
-    const ids: string[] = [];
-    let readId: string;
-
-    beforeAll(async () => {
-      for (const endDate of Object.values(UNREAD_END_DATES)) {
-        ids.push(
-          await TestHelper.saasManagerInstance.create({
-            customer_name: UNREAD_CUSTOMER,
-            data: { end_date: endDate },
-          })
-        );
-      }
-      // 20 hours after NOW, on the UTC day after it.
-      readId = await TestHelper.saasManagerInstance.create({
-        customer_name: UNREAD_CUSTOMER,
-        data: { end_date: '2026-10-29T10:00:00+02:00' },
-      });
-      ids.push(readId);
-    });
-
-    afterAll(async () => {
-      await TestHelper.saasManagerInstance.delete(ids);
-    });
-
-    it('should keep only the instance with an end date the push accepts', async () => {
-      // When
-      const connection = await SaasManagerInstanceDomain.loadInServiceInstances(
-        {
-          first: 50,
-          orderBy: SaasPlatformOrdering.EndDate,
-          orderMode: OrderingMode.Asc,
-          searchTerm: UNREAD_CUSTOMER,
-          endDateRanges: endDateRangesOf(
-            EVERY_END_DATE.contractEnds,
-            EVERY_END_DATE.contractEndRange
-          ),
-        }
-      );
-
-      // Then
-      expect({
-        totalCount: connection.totalCount,
-        ids: connection.edges.map(({ node }) => node.id),
-      }).toEqual({ totalCount: 1, ids: [readId] });
-    });
-
-    it('should count in the contract ends only the instance with an end date the push accepts', async () => {
-      // When
-      const facets = await SaasManagerInstanceDomain.loadInServiceFacets(
-        { searchTerm: UNREAD_CUSTOMER },
-        contractEndBucketsOf(EVERY_END_DATE.contractEndRange)
-      );
-
-      // Then
-      expect(
-        TestHelper.saasManagerInstance.facetCounts(facets).contract_ends
-      ).toEqual({
-        [SaasPlatformContractEnd.Under_30Days]: 1,
-        [SaasPlatformContractEnd.Under_60Days]: 1,
-        [SaasPlatformContractEnd.Under_90Days]: 1,
-        custom: 1,
-      });
     });
   });
 
@@ -928,8 +894,8 @@ describe('saas manager instance domain', () => {
 
   describe('loadInServiceInstances filtered on the hub connection', () => {
     const HUB_CUSTOMER = 'Hub connection test customer';
-    // Connected when the board links to its metrics: an active SaaS registration on a service instance not disabled.
-    // Each instance OCTI and L, but connectedOaev.
+    // Connected when the board links to its metrics: an active SaaS registration, not an XTM One one, on a service
+    // instance not disabled. Each instance OCTI and L, but connectedOaev.
     const REGISTRATIONS = {
       connected: {},
       connectedOaev: {},
@@ -937,6 +903,9 @@ describe('saas manager instance domain', () => {
       inactive: { status: PlatformConfigurationStatus.Inactive },
       nonSaas: { commercialModel: CommercialModel.Other },
       disabled: { creationStatus: ServiceInstanceCreationStatus.Disabled },
+      xtmOne: {
+        serviceDefinitionId: SERVICES.DEFINITIONS.XTMONE_REGISTRATION.ID,
+      },
     };
     type RegistrationKey = keyof typeof REGISTRATIONS;
     const CONNECTED: RegistrationKey[] = ['connected', 'connectedOaev'];
@@ -945,6 +914,7 @@ describe('saas manager instance domain', () => {
       'inactive',
       'nonSaas',
       'disabled',
+      'xtmOne',
     ];
     type HubFilters = Omit<
       Parameters<typeof SaasManagerInstanceDomain.loadInServiceFacets>[0],
@@ -1073,7 +1043,7 @@ describe('saas manager instance domain', () => {
           products: [SaasProduct.Octi],
         },
         {
-          [SaasPlatformHubConnection.NotConnected]: 4,
+          [SaasPlatformHubConnection.NotConnected]: 5,
           [SaasPlatformHubConnection.Connected]: 1,
         },
       ],
@@ -1110,7 +1080,7 @@ describe('saas manager instance domain', () => {
           hubConnections: [SaasPlatformHubConnection.NotConnected],
           products: [SaasProduct.Octi],
         },
-        4,
+        5,
       ],
     ])(
       'should count in the hub connections as many instances as the list keeps when %s alone is checked',
@@ -1134,8 +1104,8 @@ describe('saas manager instance domain', () => {
   describe('loadInServiceInstances filtered on the health', () => {
     const HEALTH_CUSTOMER = 'Health test customer';
     const usage = (percent: number) => ({ percent, used: 1, limit: 100 });
-    // Each instance OCTI but slaAndDatabase. The rules at their boundaries are in the parity test of
-    // product-information.helper.test.ts.
+    // Each instance OCTI but slaAndDatabase, its health issues stored as the push rates them. The rules at their
+    // boundaries are in the unit tests of readSaasManagerInstanceListedValues.
     const HEALTH_INSTANCES = {
       healthy: { sla_cmtd: 99.99, storage: { es_used_size: usage(10) } },
       sla: { sla_cmtd: 99.5 },
@@ -1326,9 +1296,16 @@ describe('saas manager instance domain', () => {
 
   describe('loadInServiceInstances ordered as the board shows', () => {
     const SORT_CUSTOMER = 'Sort test customer';
-    const usage = (percent: number) => ({ percent, used: 1, limit: 100 });
+    const usage = (percent: number, limit = 100) => ({
+      percent,
+      used: 1,
+      limit,
+    });
     // Each platform: its data, and its registrations from the least recently seen, each with the organization that
-    // owns its service instance, null for none. The board shows the owner of the most recently seen one.
+    // owns its service instance, null for none. The board shows the owner of the most recently seen one, the database
+    // on PostgreSQL over Elasticsearch, and no percent of a storage without a positive limit nor an availability that
+    // is not a number: the list orders it on the same values (parseSaasPlatformListedStorage and
+    // parseSaasPlatformAvailability of saas-manager-instance.helper.ts).
     const registration = (owner: string | null, xtmOne = false) => ({
       owner,
       xtmOne,
@@ -1366,8 +1343,17 @@ describe('saas manager instance domain', () => {
         },
         registrations: [registration(null)],
       },
+      // No measure the board shows: a PostgreSQL usage without limit, over an Elasticsearch one with a limit, a file
+      // storage with a negative limit, and an availability sent as a string.
       newestWithoutOwner: {
-        data: {},
+        data: {
+          sla_cmtd: '99.9',
+          storage: {
+            postgres_used_size: usage(40, 0),
+            es_used_size: usage(60),
+            s3_used_size: usage(60, -1),
+          },
+        },
         registrations: [
           registration('Bravo sort organization'),
           registration(null),
@@ -1543,6 +1529,7 @@ describe('saas manager instance domain', () => {
       }
     );
 
+    // The XTM One platform has no metrics page: it is not connected, whatever organization it shows.
     it('should order the connected platforms by the organization shown', async () => {
       // When
       const { ids } = await idsOfPage(
@@ -1555,7 +1542,7 @@ describe('saas manager instance domain', () => {
       // Then
       expect(ids).toEqual(
         expectedIdsOf(
-          ['twoRegistrations', 'xtmOne', 'elasticsearch'],
+          ['twoRegistrations', 'elasticsearch'],
           ['noOwner', 'newestWithoutOwner']
         )
       );

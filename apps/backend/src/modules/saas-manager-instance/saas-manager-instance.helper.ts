@@ -1,25 +1,184 @@
 import {
   SaasPlatformContractEnd,
+  SaasPlatformHealthIssue,
   SaasProduct,
   type SaasPlatformContractEndRangeInput,
+  type SaasPlatformStorage,
+  type SaasPlatformStorageUsage,
 } from '../../__generated__/resolvers-types';
 import { BadRequestErrorCode } from '../../utils/error/error.code';
-import { toUtcDay } from '../../utils/format';
+import {
+  percentToRatio,
+  toFiniteNumber,
+  toIsoDate,
+  toUtcDay,
+} from '../../utils/format';
+import { isRecord } from '../../utils/typescript';
 import { IsoDayOrDateTime } from './saas-manager-instance.schema';
 
-const SAAS_PRODUCTS: ReadonlySet<string> = new Set(Object.values(SaasProduct));
+// Every product the Hub knows: the values the product filter and facet count.
+export const SAAS_PRODUCTS: readonly SaasProduct[] = Object.values(SaasProduct);
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 
-// The health of a platform, rated by the board (product-information.helper.ts) and by the filter (the domain) alike.
 // The availability the contract commits to, as a ratio (1 is 100 %).
 export const SAAS_PLATFORM_SLA_TARGET = 0.9998;
 
 // Rated on the availability as displayed, a percent with two decimals: 99.975 % shows as 99.98 % and meets the target.
-export const SAAS_PLATFORM_SLA_RATIO_SCALE = 10_000;
+const SAAS_PLATFORM_SLA_RATIO_SCALE = 10_000;
 
 // Above this share of its capacity, in percent, a storage needs room soon.
-export const SAAS_PLATFORM_STORAGE_USAGE_HIGH_PERCENT = 80;
+const SAAS_PLATFORM_STORAGE_USAGE_HIGH_PERCENT = 80;
+
+const parseStorageUsage = (usage: unknown): SaasPlatformStorageUsage | null => {
+  if (!isRecord(usage)) {
+    return null;
+  }
+  return {
+    percent: toFiniteNumber(usage.percent),
+    used: toFiniteNumber(usage.used),
+    limit: toFiniteNumber(usage.limit),
+  };
+};
+
+// The storage of a platform as SaaS Manager sends it, each usage null when it is not an object.
+export const parseSaasPlatformStorage = (
+  storage: unknown
+): SaasPlatformStorage | null => {
+  if (!isRecord(storage)) {
+    return null;
+  }
+  return {
+    es_used_size: parseStorageUsage(storage.es_used_size),
+    s3_used_size: parseStorageUsage(storage.s3_used_size),
+    postgres_used_size: parseStorageUsage(storage.postgres_used_size),
+  };
+};
+
+/*
+ * The measures as the list shows them: the availability as a ratio, only from a number; the percent of a storage, only
+ * with a positive limit; the database on PostgreSQL, on Elasticsearch without it. The orderings of the list read them
+ * in SQL the same way, from the data (dataNumberAt and storagePercentOf of saas-manager-instance.domain.ts): a change
+ * of how a measure is read must be made in both. The ordering tests of saas-manager-instance.domain.test.ts check that
+ * they order on what the board shows.
+ */
+
+// A percent of a capacity that is not positive means nothing: the usage keeps no percent.
+const withPositiveLimit = (
+  usage: SaasPlatformStorageUsage | null | undefined
+): SaasPlatformStorageUsage | null =>
+  usage
+    ? { ...usage, percent: (usage.limit ?? 0) > 0 ? usage.percent : null }
+    : null;
+
+// The storage of a platform as the list shows and rates it: a percent only with a positive limit.
+export const parseSaasPlatformListedStorage = (
+  storage: unknown
+): SaasPlatformStorage | null => {
+  const parsed = parseSaasPlatformStorage(storage);
+  return parsed
+    ? {
+        es_used_size: withPositiveLimit(parsed.es_used_size),
+        s3_used_size: withPositiveLimit(parsed.s3_used_size),
+        postgres_used_size: withPositiveLimit(parsed.postgres_used_size),
+      }
+    : null;
+};
+
+// SaaS Manager sends the availability as a percent, the Hub serves it as a ratio, as for the SLA of a platform.
+export const parseSaasPlatformAvailability = (
+  slaPercent: unknown
+): number | null => {
+  const percent = toFiniteNumber(slaPercent);
+  return percent === null ? null : percentToRatio(percent);
+};
+
+// A platform with PostgreSQL stores its data there and only indexes it in Elasticsearch; one without stores it in
+// Elasticsearch.
+const getDatabaseUsage = (
+  storage: SaasPlatformStorage | null
+): SaasPlatformStorageUsage | null =>
+  storage?.postgres_used_size ?? storage?.es_used_size ?? null;
+
+const isSlaMissed = (availability: number): boolean =>
+  Math.round(availability * SAAS_PLATFORM_SLA_RATIO_SCALE) <
+  Math.round(SAAS_PLATFORM_SLA_TARGET * SAAS_PLATFORM_SLA_RATIO_SCALE);
+
+const isStorageUsageHigh = (percent: number): boolean =>
+  percent > SAAS_PLATFORM_STORAGE_USAGE_HIGH_PERCENT;
+
+// The measures the health of a platform rates, as the list shows them; null without the measure.
+interface SaasPlatformHealthMeasures {
+  availability: number | null;
+  databaseUsagePercent: number | null;
+  fileStorageUsagePercent: number | null;
+}
+
+/**
+ * The issues the most severe first: a missed SLA already breaks the contract, a full storage only will. Null without any
+ * measure, as the platform cannot then be told healthy; empty when it is healthy.
+ */
+const rateSaasPlatformHealth = ({
+  availability,
+  databaseUsagePercent,
+  fileStorageUsagePercent,
+}: SaasPlatformHealthMeasures): SaasPlatformHealthIssue[] | null => {
+  const measures: {
+    issue: SaasPlatformHealthIssue;
+    value: number | null;
+    hasIssue: (value: number) => boolean;
+  }[] = [
+    {
+      issue: SaasPlatformHealthIssue.Availability,
+      value: availability,
+      hasIssue: isSlaMissed,
+    },
+    {
+      issue: SaasPlatformHealthIssue.Database,
+      value: databaseUsagePercent,
+      hasIssue: isStorageUsageHigh,
+    },
+    {
+      issue: SaasPlatformHealthIssue.FileStorage,
+      value: fileStorageUsagePercent,
+      hasIssue: isStorageUsageHigh,
+    },
+  ];
+  if (measures.every(({ value }) => value === null)) {
+    return null;
+  }
+  return measures.flatMap(({ issue, value, hasIssue }) =>
+    value !== null && hasIssue(value) ? [issue] : []
+  );
+};
+
+// What the list filters an instance on and orders it by end date on, read from its data once, when SaaS Manager pushes
+// it.
+export interface SaasManagerInstanceListedValues {
+  // The instant of the end date, as contract_status reads it with Date.parse; null without a date.
+  end_at: Date | null;
+  health_issues: SaasPlatformHealthIssue[] | null;
+}
+
+/**
+ * The values the list filters an instance on and orders it by end date on, read from its data as the board reads it to
+ * show it (parseSaasPlatform of product-information.helper.ts), which reads the health issues stored here.
+ */
+export const readSaasManagerInstanceListedValues = (
+  data: unknown
+): SaasManagerInstanceListedValues => {
+  const fields = isRecord(data) ? data : {};
+  const storage = parseSaasPlatformListedStorage(fields.storage);
+  const endAt = toIsoDate(fields.end_date);
+  return {
+    end_at: endAt === null ? null : new Date(endAt),
+    health_issues: rateSaasPlatformHealth({
+      availability: parseSaasPlatformAvailability(fields.sla_cmtd),
+      databaseUsagePercent: getDatabaseUsage(storage)?.percent ?? null,
+      fileStorageUsagePercent: storage?.s3_used_size?.percent ?? null,
+    }),
+  };
+};
 
 // Past this age, SaaS Manager has stopped pushing the instance: the Hub serves metrics it no longer updates.
 const SAAS_MANAGER_INSTANCE_STALE_AFTER_MS = 12 * 60 * 60 * 1000;
@@ -31,7 +190,7 @@ export const isSaasManagerInstanceStale = (
   now.getTime() - generatedAt.getTime() > SAAS_MANAGER_INSTANCE_STALE_AFTER_MS;
 
 const isSaasProduct = (value: string): value is SaasProduct =>
-  SAAS_PRODUCTS.has(value);
+  SAAS_PRODUCTS.some((product) => product === value);
 
 /**
  * The product of the Hub SaaS Manager names, whatever its case; null for a product the Hub does not know, which GraphQL

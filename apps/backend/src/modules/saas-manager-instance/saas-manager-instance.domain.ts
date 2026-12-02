@@ -5,6 +5,7 @@ import {
   OrderingMode,
   SaasManagerInstanceFacets,
   SaasPlatformHealth,
+  SaasPlatformHealthIssue,
   SaasPlatformHubConnection,
   SaasPlatformOrdering,
   SaasPlatformPlan,
@@ -22,9 +23,7 @@ import {
   selectShownSaasOwnerOrganizationName,
 } from '../registration/registration.domain';
 import {
-  SAAS_PLATFORM_SLA_RATIO_SCALE,
-  SAAS_PLATFORM_SLA_TARGET,
-  SAAS_PLATFORM_STORAGE_USAGE_HIGH_PERCENT,
+  SAAS_PRODUCTS,
   type SaasManagerInstanceContractEndRange,
   type SaasManagerInstanceEndDateRange,
 } from './saas-manager-instance.helper';
@@ -35,16 +34,20 @@ const TABLE = 'SaasManagerInstance';
 // The columns of the row a search matches, besides the organization of the Hub that owns the platform.
 const SEARCH_COLUMNS = ['customer_name', 'customer_techname'];
 
-// A row to write: its JSON serialized, its end date as a day (YYYY-MM-DD).
+// The term is matched as %term% over every search column and the owner organization: a longer one cannot match more,
+// it only costs more.
+export const SAAS_MANAGER_INSTANCE_SEARCH_TERM_MAX_LENGTH = 100;
+
+// A row to write: its JSON serialized.
 export type SaasManagerInstanceRow = Omit<
   SaasManagerInstanceInitializer,
-  'data' | 'metrics' | 'end_date'
-> & { data: string; metrics: string | null; end_date: string | null };
+  'data' | 'metrics'
+> & { data: string; metrics: string | null };
 
 export interface SaasManagerInstanceFilters {
   searchTerm?: string | null;
   // Each filter keeps the instances that match any of its values; null or empty, it keeps every instance.
-  products?: SaasProduct[] | null;
+  products?: readonly SaasProduct[] | null;
   plans?: SaasPlatformPlan[] | null;
   endDateRanges?: SaasManagerInstanceEndDateRange[] | null;
   hubConnections?: SaasPlatformHubConnection[] | null;
@@ -66,43 +69,11 @@ const PLAN_SIZES: SaasPlatformPlan[] = [
   SaasPlatformPlan.Xl,
 ];
 
-const SAAS_PRODUCTS: SaasProduct[] = Object.values(SaasProduct);
-
 // The plan as a size, whatever its case: what the list filters, orders and counts on.
 const planSizeOf = () => dbRaw('UPPER(??)', [`${TABLE}.plan_name`]);
 
-/*
- * The end date of an instance, as the board reads it to show its contract_status (parseSaasPlatformContractStatus of
- * product-information.helper.ts): the instant of data.end_date, not the UTC day of the end_date column, which only
- * orders the list. A change of how either reads it must be made in both. The parity test of
- * product-information.helper.test.ts checks they agree.
- */
-
-// The shapes of IsoDayOrDateTime (saas-manager-instance.schema.ts), which the push accepts: a day, or a date with its
-// seconds and its offset.
-const END_DATE_DAY_PATTERN = '^\\d{4}-\\d{2}-\\d{2}$';
-const END_DATE_TIME_PATTERN =
-  '^\\d{4}-\\d{2}-\\d{2}T([01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(\\.\\d+)?(Z|[+-]([01]\\d|2[0-3]):[0-5]\\d)$';
-
-/**
- * The end date of the instance as a timestamptz, read as Date.parse does: a day at its midnight UTC, a date at its own
- * offset, whatever the TimeZone of the session, to the millisecond. NULL without an end date: none, not a string, an
- * empty one, or a value of another shape or that is not a date, which never fails the query. An offset beyond ±15:59,
- * which no time zone has and PostgreSQL does not take, is read as no end date too.
- */
-const endDateOf = (): Knex.Raw => {
-  const sent = dbRaw("(?? ->> 'end_date')", [`${TABLE}.data`]);
-  const dateTime = dbRaw(
-    "(CASE WHEN ? ~ ? THEN ? || 'T00:00:00Z' WHEN ? ~ ? THEN ? END)",
-    [sent, END_DATE_DAY_PATTERN, sent, sent, END_DATE_TIME_PATTERN, sent]
-  );
-  return dbRaw(
-    "(CASE WHEN pg_input_is_valid(?, 'timestamptz') THEN date_trunc('milliseconds', ?::timestamptz, 'UTC') END)",
-    [dateTime, dateTime]
-  );
-};
-
-// Compared as instants: each bound is bound as an ISO string and cast to timestamptz. NULL is in no range.
+// Compared as instants to the end date as the board reads it (end_at): each bound is bound as an ISO string and cast to
+// timestamptz. An instance without an end date is in no range.
 const isEndDateIn = ({ from, to }: SaasManagerInstanceEndDateRange) => {
   const bounds: { operator: '>=' | '>' | '<=' | '<'; at: string }[] = [
     ...(from
@@ -111,8 +82,8 @@ const isEndDateIn = ({ from, to }: SaasManagerInstanceEndDateRange) => {
     ...(to ? [{ operator: to.included ? '<=' : '<', at: to.at } as const] : []),
   ];
   return dbRaw(
-    `(${bounds.map(({ operator }) => `? ${operator} ?::timestamptz`).join(' AND ')})`,
-    bounds.flatMap(({ at }) => [endDateOf(), at])
+    `(${bounds.map(({ operator }) => `?? ${operator} ?::timestamptz`).join(' AND ')})`,
+    bounds.flatMap(({ at }) => [`${TABLE}.end_at`, at])
   );
 };
 
@@ -129,10 +100,33 @@ const isHubConnection = (hubConnection: SaasPlatformHubConnection) =>
     [`${TABLE}.id`, selectConnectedSaasPlatformIds()]
   );
 
+const HEALTHS: SaasPlatformHealth[] = Object.values(SaasPlatformHealth);
+
+// The issue each health of the filter keeps, besides healthy: named alike, but mapped so that a renamed value fails to
+// compile rather than to match.
+const HEALTH_ISSUES: Record<
+  Exclude<SaasPlatformHealth, SaasPlatformHealth.Healthy>,
+  SaasPlatformHealthIssue
+> = {
+  [SaasPlatformHealth.Availability]: SaasPlatformHealthIssue.Availability,
+  [SaasPlatformHealth.Database]: SaasPlatformHealthIssue.Database,
+  [SaasPlatformHealth.FileStorage]: SaasPlatformHealthIssue.FileStorage,
+};
+
+/**
+ * The instance has the health, as its health_issues shows it: the issue among them, or none for healthy. Without any
+ * measure, its health_issues is NULL, which is neither.
+ */
+const isHealth = (health: SaasPlatformHealth): Knex.Raw =>
+  health === SaasPlatformHealth.Healthy
+    ? dbRaw('cardinality(??) = 0', [`${TABLE}.health_issues`])
+    : dbRaw('? = ANY(??)', [HEALTH_ISSUES[health], `${TABLE}.health_issues`]);
+
 /*
- * The health of an instance as its health_issues shows it, rated in SQL on its data. parseSaasPlatformHealthIssues and
- * parseSaasPlatform (product-information.helper.ts) rate the board: a change there must be made here too, and the
- * reverse. The parity test of product-information.helper.test.ts checks both agree.
+ * The measures the Database, FileStorage and Availability orderings sort on, read from the data as the board reads them
+ * to show them (parseSaasPlatformListedStorage and parseSaasPlatformAvailability of saas-manager-instance.helper.ts): a
+ * change of how a measure is read must be made in both. The ordering tests of saas-manager-instance.domain.test.ts
+ * check that the list orders on what the board shows.
  */
 
 // The number at the path of the data, as toFiniteNumber reads it: null for anything else.
@@ -144,86 +138,23 @@ const dataNumberAt = (...path: string[]): Knex.Raw =>
 
 type StorageUsageKey = 'es_used_size' | 's3_used_size' | 'postgres_used_size';
 
-// The percent of a storage, only with a positive limit, as parseSaasPlatform reads it.
+// The percent of a storage, only with a positive limit.
 const storagePercentOf = (usage: StorageUsageKey): Knex.Raw =>
   dbRaw('CASE WHEN ? > 0 THEN ? END', [
     dataNumberAt('storage', usage, 'limit'),
     dataNumberAt('storage', usage, 'percent'),
   ]);
 
-type SaasPlatformHealthIssueValue = Exclude<
-  SaasPlatformHealth,
-  SaasPlatformHealth.Healthy
->;
-
-// Each measure of the health, and when it is an issue: true, false, or null without the measure.
-const HEALTH_MEASURES: Record<
-  SaasPlatformHealthIssueValue,
-  { measure: () => Knex.Raw; isIssue: (measure: Knex.Raw) => Knex.Raw }
-> = {
-  // isSlaMissed, on the percent read as a ratio by percentToRatio.
-  [SaasPlatformHealth.Availability]: {
-    measure: () => dataNumberAt('sla_cmtd'),
-    isIssue: (availability) =>
-      dbRaw('ROUND(? / 100 * ?::numeric) < ROUND(?::numeric * ?::numeric)', [
-        availability,
-        SAAS_PLATFORM_SLA_RATIO_SCALE,
-        SAAS_PLATFORM_SLA_TARGET,
-        SAAS_PLATFORM_SLA_RATIO_SCALE,
-      ]),
-  },
-  // getDatabaseUsage: PostgreSQL when the platform has it, Elasticsearch otherwise.
-  [SaasPlatformHealth.Database]: {
-    measure: () =>
-      dbRaw(
-        "CASE WHEN jsonb_typeof(?? #> '{storage,postgres_used_size}') = 'object' THEN ? ELSE ? END",
-        [
-          `${TABLE}.data`,
-          storagePercentOf('postgres_used_size'),
-          storagePercentOf('es_used_size'),
-        ]
-      ),
-    isIssue: (percent) =>
-      dbRaw('? > ?::numeric', [
-        percent,
-        SAAS_PLATFORM_STORAGE_USAGE_HIGH_PERCENT,
-      ]),
-  },
-  [SaasPlatformHealth.FileStorage]: {
-    measure: () => storagePercentOf('s3_used_size'),
-    isIssue: (percent) =>
-      dbRaw('? > ?::numeric', [
-        percent,
-        SAAS_PLATFORM_STORAGE_USAGE_HIGH_PERCENT,
-      ]),
-  },
-};
-
-const HEALTHS: SaasPlatformHealth[] = Object.values(SaasPlatformHealth);
-
-const HEALTH_ISSUES = HEALTHS.filter(
-  (health): health is SaasPlatformHealthIssueValue =>
-    health !== SaasPlatformHealth.Healthy
-);
-
-// The instance has the issue; never without its measure.
-const hasHealthIssue = (issue: SaasPlatformHealthIssueValue): Knex.Raw => {
-  const { measure, isIssue } = HEALTH_MEASURES[issue];
-  return dbRaw('COALESCE(?, false)', [isIssue(measure())]);
-};
-
-// The instance has a measure at least, and no issue: without any, it cannot be told healthy.
-const isHealthy = (): Knex.Raw =>
+// The database on PostgreSQL when the platform has it, on Elasticsearch otherwise.
+const databasePercentOf = (): Knex.Raw =>
   dbRaw(
-    `(${HEALTH_ISSUES.map(() => '? IS NOT NULL').join(' OR ')}) AND NOT (${HEALTH_ISSUES.map(() => '?').join(' OR ')})`,
+    "CASE WHEN jsonb_typeof(?? #> '{storage,postgres_used_size}') = 'object' THEN ? ELSE ? END",
     [
-      ...HEALTH_ISSUES.map((issue) => HEALTH_MEASURES[issue].measure()),
-      ...HEALTH_ISSUES.map(hasHealthIssue),
+      `${TABLE}.data`,
+      storagePercentOf('postgres_used_size'),
+      storagePercentOf('es_used_size'),
     ]
   );
-
-const isHealth = (health: SaasPlatformHealth): Knex.Raw =>
-  health === SaasPlatformHealth.Healthy ? isHealthy() : hasHealthIssue(health);
 
 // What each ordering sorts on, in that order: the value its column of the board shows, NULL without it.
 const SORT_VALUES: Record<
@@ -245,17 +176,12 @@ const SORT_VALUES: Record<
     ),
     dbRaw('??', [`${TABLE}.plan_name`]),
   ],
-  [SaasPlatformOrdering.EndDate]: () => [dbRaw('??', [`${TABLE}.end_date`])],
-  // The measures the health rates, as the board shows them.
-  [SaasPlatformOrdering.Database]: () => [
-    HEALTH_MEASURES[SaasPlatformHealth.Database].measure(),
-  ],
-  [SaasPlatformOrdering.FileStorage]: () => [
-    HEALTH_MEASURES[SaasPlatformHealth.FileStorage].measure(),
-  ],
-  [SaasPlatformOrdering.Availability]: () => [
-    HEALTH_MEASURES[SaasPlatformHealth.Availability].measure(),
-  ],
+  [SaasPlatformOrdering.EndDate]: () => [dbRaw('??', [`${TABLE}.end_at`])],
+  // The measures the health rates, as the board shows them. The availability is ordered on its percent, as on the
+  // ratio the board shows.
+  [SaasPlatformOrdering.Database]: () => [databasePercentOf()],
+  [SaasPlatformOrdering.FileStorage]: () => [storagePercentOf('s3_used_size')],
+  [SaasPlatformOrdering.Availability]: () => [dataNumberAt('sla_cmtd')],
 };
 
 // The instances in service the search and every filter keep. The list and its facets read them from here only.
@@ -300,9 +226,13 @@ const selectInServiceInstances = ({
       new Set(health).forEach((value) => inAnyHealth.orWhere(isHealth(value)));
     });
   }
-  if (searchTerm) {
+  const cappedSearchTerm = searchTerm?.slice(
+    0,
+    SAAS_MANAGER_INSTANCE_SEARCH_TERM_MAX_LENGTH
+  );
+  if (cappedSearchTerm) {
     // The term is literal: its % and _ match themselves.
-    const pattern = `%${escapeLikePattern(searchTerm)}%`;
+    const pattern = `%${escapeLikePattern(cappedSearchTerm)}%`;
     query.where((search) => {
       SEARCH_COLUMNS.forEach((column) =>
         search.orWhereILike(`${TABLE}.${column}`, pattern)
@@ -324,6 +254,33 @@ const toFacetBuckets = (counts: FacetBucket[]): FacetBucket[] =>
   counts
     .filter(({ count }) => count > 0)
     .map(({ value, count }) => ({ value, count }));
+
+// A value of a facet, with what an instance must match to be counted in it.
+interface FacetPredicate {
+  value: string;
+  matches: Knex.Raw;
+}
+
+/**
+ * How many of the instances the query keeps match each predicate, in one row: an instance is counted in every value it
+ * matches, so the values may overlap.
+ */
+const countInstancesMatchingEach = async (
+  query: ReturnType<typeof selectInServiceInstances>,
+  predicates: FacetPredicate[]
+): Promise<FacetBucket[]> => {
+  if (predicates.length === 0) {
+    return [];
+  }
+  const counts = await query.first<Partial<Record<string, number>> | undefined>(
+    predicates.map(({ value, matches }) =>
+      dbRaw('(COUNT(*) FILTER (WHERE ?))::int as ??', [matches, value])
+    )
+  );
+  return toFacetBuckets(
+    predicates.map(({ value }) => ({ value, count: counts?.[value] ?? 0 }))
+  );
+};
 
 export const SaasManagerInstanceDomain = {
   /**
@@ -352,8 +309,9 @@ export const SaasManagerInstanceDomain = {
           upgrade_group: dbRaw('excluded.upgrade_group'),
           product: dbRaw('excluded.product'),
           hostname: dbRaw('excluded.hostname'),
-          end_date: dbRaw('excluded.end_date'),
           generated_at: dbRaw('excluded.generated_at'),
+          end_at: dbRaw('excluded.end_at'),
+          health_issues: dbRaw('excluded.health_issues'),
         })
         .where(`${TABLE}.generated_at`, '<=', dbRaw('excluded.generated_at'))
         .returning('id');
@@ -382,8 +340,8 @@ export const SaasManagerInstanceDomain = {
       >('data', 'metrics', 'generated_at'),
 
   /**
-   * The instances in service, paged as the other lists of the Hub. Only their list row is read: their metrics are too
-   * heavy to load a page with.
+   * The instances in service, paged as the other lists of the Hub. Only their list row is read, with the health issues
+   * the filter and the facet read: their metrics are too heavy to load a page with.
    */
   loadInServiceInstances: async ({
     first,
@@ -411,9 +369,9 @@ export const SaasManagerInstanceDomain = {
       .select<
         Pick<
           SaasManagerInstance,
-          'id' | 'data' | 'customer_name' | 'generated_at'
+          'id' | 'data' | 'customer_name' | 'health_issues' | 'generated_at'
         >[]
-      >('id', 'data', 'customer_name', 'generated_at');
+      >('id', 'data', 'customer_name', 'health_issues', 'generated_at');
 
     const [rows, counted] = await Promise.all([rowsQuery, totalCountQuery]);
     return dbConnections(
@@ -450,45 +408,28 @@ export const SaasManagerInstanceDomain = {
         dbRaw('? as value', [planSizeOf()]),
         dbRaw('COUNT(*)::int as count')
       );
-    // The contract ends overlap: one row, each counted on its own end dates.
-    const contractEndsQuery = selectInServiceInstances({
-      ...filters,
-      endDateRanges: null,
-    }).first<Partial<Record<string, number>> | undefined>(
-      contractEndRanges.map(({ value, range }) =>
-        dbRaw('(COUNT(*) FILTER (WHERE ?))::int as ??', [
-          isEndDateIn(range),
-          value,
-        ])
-      )
+    // The contract ends overlap: each counted on its own end dates.
+    const contractEndsQuery = countInstancesMatchingEach(
+      selectInServiceInstances({ ...filters, endDateRanges: null }),
+      contractEndRanges.map(({ value, range }) => ({
+        value,
+        matches: isEndDateIn(range),
+      }))
+    );
+    const hubConnectionsQuery = countInstancesMatchingEach(
+      selectInServiceInstances({ ...filters, hubConnections: null }),
+      HUB_CONNECTIONS.map((hubConnection) => ({
+        value: hubConnection,
+        matches: isHubConnection(hubConnection),
+      }))
+    );
+    // The issues overlap: each counted on its own.
+    const healthQuery = countInstancesMatchingEach(
+      selectInServiceInstances({ ...filters, health: null }),
+      HEALTHS.map((value) => ({ value, matches: isHealth(value) }))
     );
 
-    const hubConnectionsQuery = selectInServiceInstances({
-      ...filters,
-      hubConnections: null,
-    }).first<Partial<Record<string, number>> | undefined>(
-      HUB_CONNECTIONS.map((hubConnection) =>
-        dbRaw('(COUNT(*) FILTER (WHERE ?))::int as ??', [
-          isHubConnection(hubConnection),
-          hubConnection,
-        ])
-      )
-    );
-
-    // The issues overlap: one row, each counted on its own.
-    const healthQuery = selectInServiceInstances({
-      ...filters,
-      health: null,
-    }).first<Partial<Record<string, number>> | undefined>(
-      HEALTHS.map((value) =>
-        dbRaw('(COUNT(*) FILTER (WHERE ?))::int as ??', [
-          isHealth(value),
-          value,
-        ])
-      )
-    );
-
-    const [products, plans, contractEnds, hubConnections, health] =
+    const [products, plans, contract_ends, hub_connections, health] =
       await Promise.all([
         productsQuery,
         plansQuery,
@@ -499,21 +440,9 @@ export const SaasManagerInstanceDomain = {
     return {
       products: toFacetBuckets(products),
       plans: toFacetBuckets(plans),
-      contract_ends: toFacetBuckets(
-        contractEndRanges.map(({ value }) => ({
-          value,
-          count: contractEnds?.[value] ?? 0,
-        }))
-      ),
-      hub_connections: toFacetBuckets(
-        HUB_CONNECTIONS.map((hubConnection) => ({
-          value: hubConnection,
-          count: hubConnections?.[hubConnection] ?? 0,
-        }))
-      ),
-      health: toFacetBuckets(
-        HEALTHS.map((value) => ({ value, count: health?.[value] ?? 0 }))
-      ),
+      contract_ends,
+      hub_connections,
+      health,
     };
   },
 };
