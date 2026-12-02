@@ -2056,6 +2056,176 @@ describe('registration app', () => {
       });
     });
 
+    describe('auto registration of a platform deployed by the Hub, after an explicit unregistration', () => {
+      const HUB_OWNER_ORGANIZATION_ID = TEST_ORGANIZATIONS.FILIGRAN.ID;
+      let hubPlatformId: string;
+      let hubDeployment: DeploymentRequest;
+
+      const hubAutoRegisterPlatform: Omit<PlatformInput, 'id'> = {
+        title: 'Deployed by the Hub',
+        url: 'http://deployed-by-the-hub.example.com',
+        contract: PlatformContract.Ee,
+        version: '6.9.0',
+      };
+
+      const autoRegister = () =>
+        RegistrationApp.autoRegisterPlatform(
+          hubDeployment.platform_token as string,
+          { platform: { ...hubAutoRegisterPlatform, id: hubPlatformId } }
+        );
+
+      const loadHubRegistration = () =>
+        loadRegistration(hubDeployment.service_instance_id);
+
+      // A non trial platform the Hub deployed, registered, then unregistered by a platform admin
+      beforeEach(async () => {
+        hubPlatformId = uuidv4();
+        hubDeployment =
+          await TestHelper.deploymentRequest.createWithServiceInstanceAndSubscription(
+            {
+              type: DeploymentRequestDeploymentType.Bundle,
+              hub_status: DeploymentRequestHubStatus.Active,
+              target_state: DeploymentRequestPlatformState.Active,
+              actual_state: DeploymentRequestPlatformState.Active,
+            }
+          );
+        createdServiceInstanceIds.push(hubDeployment.service_instance_id);
+        await TestHelper.platformConfiguration.create({
+          service_instance_id: hubDeployment.service_instance_id,
+          platform_id: hubPlatformId,
+          status: PlatformConfigurationStatus.Active,
+        });
+        requestContext.set(requestContextAdminUser);
+        await RegistrationApp.unregisterPlatform({
+          platformId: hubPlatformId,
+          identifier: PlatformIdentifier.Opencti,
+        });
+      });
+
+      it('should ignore the deployment token of its former owner once another organization took it over', async () => {
+        // Given
+        const caller = await createCallerOfAnotherOrganization({
+          capabilities: [OrganizationCapability.ManagePlatformRegistration],
+        });
+        const { token: takeoverToken } = await takeOver(caller, {
+          platform: {
+            ...buildPlatform(),
+            id: hubPlatformId,
+            title: 'Taken over platform',
+            url: 'http://taken-over.example.com',
+          },
+        });
+        const logSpy = vi
+          .spyOn(logApp, 'info')
+          .mockImplementation(() => logApp);
+
+        // When
+        await autoRegister();
+
+        // Then
+        expect(
+          await loadOwnerOrganizationId(hubDeployment.service_instance_id)
+        ).toBe(caller.organizationId);
+        expect(await loadHubRegistration()).toMatchObject({
+          status: PlatformConfigurationStatus.Active,
+          token: takeoverToken,
+          platform_id: hubPlatformId,
+          platform_title: 'Taken over platform',
+          platform_url: 'http://taken-over.example.com',
+          platform_version: '6.8.0',
+          unregistered_at: null,
+        });
+        expect(logSpy).toHaveBeenCalledWith(
+          'Ignored the auto registration of a platform taken over by another organization',
+          {
+            serviceInstanceId: hubDeployment.service_instance_id,
+            platformId: hubPlatformId,
+            ownerOrganizationId: caller.organizationId,
+            requesterOrganizationId: HUB_OWNER_ORGANIZATION_ID,
+          }
+        );
+      });
+
+      it('should still auto register for the original owner once it connected the platform again', async () => {
+        // Given
+        requestContext.set(requestContextAdminUser);
+        const { token: reconnectionToken } =
+          await RegistrationApp.registerPlatform({
+            organizationId: HUB_OWNER_ORGANIZATION_ID,
+            platform: { ...buildPlatform(), id: hubPlatformId },
+            identifier: PlatformIdentifier.Opencti,
+          });
+        expect(await loadHubRegistration()).toMatchObject({
+          status: PlatformConfigurationStatus.Active,
+          token: reconnectionToken,
+          unregistered_at: null,
+        });
+        expect(
+          await loadOwnerOrganizationId(hubDeployment.service_instance_id)
+        ).toBe(HUB_OWNER_ORGANIZATION_ID);
+
+        // When
+        await autoRegister();
+
+        // Then
+        expect(
+          await loadOwnerOrganizationId(hubDeployment.service_instance_id)
+        ).toBe(HUB_OWNER_ORGANIZATION_ID);
+        expect(await loadHubRegistration()).toMatchObject({
+          status: PlatformConfigurationStatus.Active,
+          token: hubDeployment.platform_token,
+          platform_id: hubPlatformId,
+          platform_title: hubAutoRegisterPlatform.title,
+          platform_url: hubAutoRegisterPlatform.url,
+          platform_version: hubAutoRegisterPlatform.version,
+          unregistered_at: null,
+        });
+      });
+
+      it('should auto register again when the original owner reclaimed the platform after a takeover', async () => {
+        // Given the platform taken over by another organization, which unregisters it
+        const caller = await createCallerOfAnotherOrganization({
+          capabilities: [OrganizationCapability.ManagePlatformRegistration],
+        });
+        await takeOver(caller, {
+          platform: { ...buildPlatform(), id: hubPlatformId },
+        });
+        requestContext.set(caller.callerContext);
+        await RegistrationApp.unregisterPlatform({
+          platformId: hubPlatformId,
+          identifier: PlatformIdentifier.Opencti,
+        });
+        expect(
+          await loadOwnerOrganizationId(hubDeployment.service_instance_id)
+        ).toBe(caller.organizationId);
+
+        // and the original organization connecting it again
+        requestContext.set(requestContextAdminUser);
+        await RegistrationApp.registerPlatform({
+          organizationId: HUB_OWNER_ORGANIZATION_ID,
+          platform: { ...buildPlatform(), id: hubPlatformId },
+          identifier: PlatformIdentifier.Opencti,
+        });
+        expect(
+          await loadOwnerOrganizationId(hubDeployment.service_instance_id)
+        ).toBe(HUB_OWNER_ORGANIZATION_ID);
+
+        // When
+        await autoRegister();
+
+        // Then
+        expect(await loadHubRegistration()).toMatchObject({
+          status: PlatformConfigurationStatus.Active,
+          token: hubDeployment.platform_token,
+          platform_id: hubPlatformId,
+          platform_title: hubAutoRegisterPlatform.title,
+          platform_url: hubAutoRegisterPlatform.url,
+          platform_version: hubAutoRegisterPlatform.version,
+          unregistered_at: null,
+        });
+      });
+    });
+
     describe('when the registration was deactivated without an explicit unregistration', () => {
       const deactivations = [
         {

@@ -733,6 +733,28 @@ export const RegistrationApp = {
       return;
     }
 
+    // Another organization took the platform over: the deployment token of its former owner must not overwrite the
+    // registration of the new one. The owner is the same one the admin list shows.
+    if (existingRegistration) {
+      const [owner] =
+        await RegistrationDomain.loadPlatformOwnerOrganizationsByServiceInstanceIds(
+          [deploymentRequest.service_instance_id]
+        );
+      if (owner && owner.id !== deploymentRequest.organization_requester_id) {
+        logApp.info(
+          'Ignored the auto registration of a platform taken over by another organization',
+          {
+            serviceInstanceId: deploymentRequest.service_instance_id,
+            platformId: input.platform.id,
+            ownerOrganizationId: owner.id,
+            requesterOrganizationId:
+              deploymentRequest.organization_requester_id,
+          }
+        );
+        return;
+      }
+    }
+
     if (
       RegistrationHelper.isTenantIdRequired(
         platformIdentifier,
