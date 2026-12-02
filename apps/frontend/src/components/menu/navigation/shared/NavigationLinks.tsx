@@ -193,11 +193,15 @@ export const NavigationLinkMenu = ({
           {open ? (
             text
           ) : (
-            <HighlightIcon
-              aria-hidden={true}
-              focusable={false}
-              className="h-4 w-4 text-filigran-brand-primary"
-            />
+            <>
+              <HighlightIcon
+                aria-hidden={true}
+                focusable={false}
+                className="h-4 w-4 text-filigran-brand-primary"
+              />
+              {/* The icon is hidden from screen readers: the text names the link. */}
+              <span className="sr-only">{text}</span>
+            </>
           )}
         </Button>
         {external && <NewTabHint />}

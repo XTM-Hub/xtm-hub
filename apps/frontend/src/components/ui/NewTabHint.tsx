@@ -7,11 +7,17 @@ import { useTranslate } from '@/hooks/use-translate';
 // readers announce it with the link name.
 export const NewTabHint = () => {
   const t = useTranslate();
-  // The space keeps the warning a separate word in the accessible name.
+  // The space stays inside the hidden span: outside, it shows as an underlined
+  // space before the punctuation that follows the link. sr-only is absolutely
+  // positioned, which browsers render as a block, so they already separate the
+  // warning from the link text; display: block says it to name computations
+  // that do not load the CSS (jsdom in the tests).
   return (
-    <>
+    <span
+      className="sr-only"
+      style={{ display: 'block' }}>
       {' '}
-      <span className="sr-only">{t('Accessibility.OpensInNewTab')}</span>
-    </>
+      {t('Accessibility.OpensInNewTab')}
+    </span>
   );
 };

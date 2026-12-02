@@ -23,4 +23,25 @@ describe('NewTabHint', () => {
       })
     ).toBeInTheDocument();
   });
+
+  it('should add nothing visible to the link, not even a space', () => {
+    // When
+    testRender(
+      <a
+        href="https://filigran.io"
+        target="_blank"
+        rel="noopener noreferrer">
+        Filigran
+        <NewTabHint />
+      </a>
+    );
+
+    // Then
+    const hint = screen.getByText('Accessibility.OpensInNewTab');
+    expect(hint).toHaveClass('sr-only');
+    // All the link text but its visible label is in the hidden warning.
+    expect(screen.getByRole('link').textContent).toBe(
+      `Filigran${hint.textContent}`
+    );
+  });
 });

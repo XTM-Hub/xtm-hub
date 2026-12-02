@@ -15,7 +15,7 @@ const getFileInput = (container: HTMLElement) =>
 
 // The picture stands alone (no name next to it): it is named after the user.
 const getDisplayedPicture = () =>
-  screen.getByRole('img', { name: 'ProfilePage.PictureAlt' });
+  screen.getByRole('img', { name: 'ProfilePage.AvatarAlt' });
 
 describe('ProfileFormPicture', () => {
   beforeEach(() => {
@@ -47,6 +47,20 @@ describe('ProfileFormPicture', () => {
     await waitFor(() =>
       expect(getDisplayedPicture()).toHaveAttribute('src', CURRENT_PICTURE_URL)
     );
+  });
+
+  it('should name the picture without a name when the user has neither a first nor a last name', async () => {
+    // Given / When
+    testRender(<ProfileFormPicture onSubmit={vi.fn()} />, {
+      me: { picture: CURRENT_PICTURE_URL, first_name: null, last_name: null },
+    });
+
+    // Then
+    expect(
+      await screen.findByRole('img', {
+        name: 'ProfilePage.AvatarAltWithoutName',
+      })
+    ).toBeInTheDocument();
   });
 
   it('should load the profile picture eagerly as it is always visible', async () => {
