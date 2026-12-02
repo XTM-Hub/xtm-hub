@@ -23,6 +23,7 @@ import { ErrorCode } from '../../../../utils/error/error.code';
 import { ForbiddenAccess } from '../../../../utils/error/error.util';
 import { hashPassword } from '../../../../utils/hash-password.util';
 import { stripNulls } from '../../../../utils/typescript';
+import { isValidEmail } from '../../../../utils/verify-email.util';
 import { DocumentDomain } from '../../../document/domain/document.domain';
 import { EpicDomain } from '../../../xtm-platform-roadmap/epic.domain';
 import { OrganizationDomain } from '../../organization/organization.domain';
@@ -120,6 +121,15 @@ export const UserAdminApp = {
       );
       if (unauthorizedOrg) {
         throw ForbiddenAccess(ErrorCode.MissingCapabilityOnOrganization);
+      }
+    }
+    // Setting an e-mail or attaching the user to an organization needs a valid address, for the stored one too
+    if (userInput.email || organization_capabilities?.length) {
+      const effectiveEmail =
+        userInput.email ??
+        (await UserDomain.loadSimpleUserBy({ id: userId }))?.email;
+      if (effectiveEmail !== undefined && !isValidEmail(effectiveEmail)) {
+        throw new Error(ErrorCode.InvalidEmail);
       }
     }
     const mappedCapabilities = (organization_capabilities ?? []).map(
