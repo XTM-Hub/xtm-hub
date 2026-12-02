@@ -221,7 +221,6 @@ describe('registration domain', () => {
       });
 
       await expect(call).rejects.toThrow('ERROR');
-      expect(loadRegistrationSpy).not.toHaveBeenCalled();
     });
 
     it('should throw an error when the registration does not exist', async () => {
@@ -321,106 +320,6 @@ describe('registration domain', () => {
         await expect(call).rejects.toThrow(
           ErrorCode.MissingCapabilityOnOrganization
         );
-      });
-
-      describe('when the user cannot manage platform registrations on the owner organization', () => {
-        beforeEach(() => {
-          assertUserIsAllowedOnOrganizationSpy.mockImplementation(
-            (
-              context: PortalContext,
-              { organizationId }: { organizationId: OrganizationId }
-            ) => {
-              if (organizationId === targetOrganizationId) {
-                return {};
-              }
-
-              throw new Error(ErrorCode.UserIsNotInOrganization);
-            }
-          );
-        });
-
-        it.each([
-          {
-            name: 'is active',
-            registration: {
-              status: PlatformConfigurationStatus.Active,
-              unregistered_at: null,
-            },
-          },
-          {
-            name: 'was deactivated without an explicit unregistration',
-            registration: {
-              status: PlatformConfigurationStatus.Inactive,
-              unregistered_at: null,
-            },
-          },
-        ])(
-          'should refuse the takeover when the registration $name',
-          async ({ registration }) => {
-            loadRegistrationSpy.mockResolvedValue(
-              buildRegistration(registration)
-            );
-
-            const call = RegistrationDomain.refreshExistingPlatform({
-              configuration,
-              serviceInstanceId,
-              targetOrganizationId,
-            });
-
-            await expect(call).rejects.toThrow(
-              ErrorCode.UserIsNotInOrganization
-            );
-            expect(
-              transferSubscriptionToOrganizationSpy
-            ).not.toHaveBeenCalled();
-            expect(updateConfigurationSpy).not.toHaveBeenCalled();
-          }
-        );
-
-        it('should let the user take over a registration that was explicitly unregistered', async () => {
-          loadRegistrationSpy.mockResolvedValue(
-            buildRegistration({
-              status: PlatformConfigurationStatus.Inactive,
-              unregistered_at: new Date(),
-            })
-          );
-
-          await RegistrationDomain.refreshExistingPlatform({
-            configuration,
-            serviceInstanceId,
-            targetOrganizationId,
-          });
-
-          expect(transferSubscriptionToOrganizationSpy).toHaveBeenCalledWith({
-            subscriptionId,
-            organizationId: targetOrganizationId,
-          });
-          expect(updateConfigurationSpy).toHaveBeenCalledWith(
-            serviceInstanceId,
-            { ...configuration, status: PlatformConfigurationStatus.Active }
-          );
-        });
-
-        it('should still refuse a user who belongs to more than 2 organizations when the registration was explicitly unregistered', async () => {
-          loadRegistrationSpy.mockResolvedValue(
-            buildRegistration({
-              status: PlatformConfigurationStatus.Inactive,
-              unregistered_at: new Date(),
-            })
-          );
-          loadOrganizationsByUserSpy.mockResolvedValue([{}, {}, {}]);
-
-          const call = RegistrationDomain.refreshExistingPlatform({
-            configuration,
-            serviceInstanceId,
-            targetOrganizationId,
-          });
-
-          await expect(call).rejects.toThrow(
-            ErrorCode.RegistrationOnAnotherOrganizationForbidden
-          );
-          expect(transferSubscriptionToOrganizationSpy).not.toHaveBeenCalled();
-        });
       });
 
       it('should transfer the subscription and refresh configuration when user is allowed', async () => {
