@@ -97,11 +97,16 @@ export const ANALYTICS_ELEMENT_IDS = {
   admin_saas_connection_documentation_open: {
     action: 'Open platform connection documentation',
   },
+  admin_saas_filter_info_open: { action: 'Show SaaS filter information' },
+  admin_saas_filter_section_toggle: {
+    action: 'Expand or collapse SaaS filter section',
+  },
+  admin_saas_filters_open: { action: 'Open SaaS filters' },
+  admin_saas_filters_remove: { action: 'Remove all SaaS filters' },
   admin_saas_metrics_documentation_open: {
     action: 'Open SaaS metrics documentation',
   },
   admin_saas_platform_metrics_open: { action: 'Open SaaS platform metrics' },
-  admin_saas_products_open: { action: 'Show SaaS product choices' },
   admin_saas_tour_close: { action: 'Close SaaS list tour' },
   admin_saas_tour_next_step_open: { action: 'Go to next SaaS tour step' },
   admin_saas_tour_open: { action: 'Start SaaS list tour' },

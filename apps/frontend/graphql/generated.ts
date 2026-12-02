@@ -859,7 +859,6 @@ export enum DocumentMetadataKeyCode {
 export enum DocumentOrdering {
   CreatedAt = 'created_at',
   Description = 'description',
-  DownloadNumber = 'download_number',
   FileName = 'file_name',
   Name = 'name',
   UpdatedAt = 'updated_at'
@@ -2252,6 +2251,7 @@ export type Query = {
   registeredProductVersions: Array<RegisteredProductVersion>;
   registeredSaasPlatformData: Maybe<SaasPlatformData>;
   rolePortals: Array<RolePortal>;
+  saasManagerPlatformFacets: SaasManagerInstanceFacets;
   saasManagerPlatforms: SaasPlatformConnection;
   seoServiceInstance: SeoServiceInstance;
   seoServiceInstanceMetadata: Array<SeoServiceInstanceMetadata>;
@@ -2510,12 +2510,28 @@ export type QueryRegisteredSaasPlatformDataArgs = {
 };
 
 
+export type QuerySaasManagerPlatformFacetsArgs = {
+  contractEndRange: InputMaybe<SaasPlatformContractEndRangeInput>;
+  contractEnds: InputMaybe<Array<SaasPlatformContractEnd>>;
+  health: InputMaybe<Array<SaasPlatformHealth>>;
+  hubConnections: InputMaybe<Array<SaasPlatformHubConnection>>;
+  plans: InputMaybe<Array<SaasPlatformPlan>>;
+  products: InputMaybe<Array<SaasProduct>>;
+  searchTerm: InputMaybe<Scalars['String']['input']>;
+};
+
+
 export type QuerySaasManagerPlatformsArgs = {
   after: InputMaybe<Scalars['ID']['input']>;
+  contractEndRange: InputMaybe<SaasPlatformContractEndRangeInput>;
+  contractEnds: InputMaybe<Array<SaasPlatformContractEnd>>;
   first: Scalars['Int']['input'];
+  health: InputMaybe<Array<SaasPlatformHealth>>;
+  hubConnections: InputMaybe<Array<SaasPlatformHubConnection>>;
   orderBy: SaasPlatformOrdering;
   orderMode: OrderingMode;
-  product: InputMaybe<SaasProduct>;
+  plans: InputMaybe<Array<SaasPlatformPlan>>;
+  products: InputMaybe<Array<SaasProduct>>;
   searchTerm: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -2821,6 +2837,15 @@ export type SsoGroupRolePortal = {
   ssoGroup: Scalars['String']['output'];
 };
 
+export type SaasManagerInstanceFacets = {
+  __typename?: 'SaasManagerInstanceFacets';
+  contract_ends: Array<FacetBucket>;
+  health: Array<FacetBucket>;
+  hub_connections: Array<FacetBucket>;
+  plans: Array<FacetBucket>;
+  products: Array<FacetBucket>;
+};
+
 export type SaasManagerInstanceIndexInput = {
   customer_name: Scalars['String']['input'];
   customer_techname: InputMaybe<Scalars['String']['input']>;
@@ -2865,6 +2890,18 @@ export type SaasPlatformConnection = {
   totalCount: Scalars['Int']['output'];
 };
 
+export enum SaasPlatformContractEnd {
+  Ended = 'ended',
+  Under_30Days = 'under_30_days',
+  Under_60Days = 'under_60_days',
+  Under_90Days = 'under_90_days'
+}
+
+export type SaasPlatformContractEndRangeInput = {
+  from: InputMaybe<Scalars['Date']['input']>;
+  to: InputMaybe<Scalars['Date']['input']>;
+};
+
 export enum SaasPlatformContractStatus {
   Active = 'active',
   Ended = 'ended',
@@ -2891,10 +2928,22 @@ export type SaasPlatformEdge = {
   node: SaasPlatform;
 };
 
+export enum SaasPlatformHealth {
+  Availability = 'availability',
+  Database = 'database',
+  FileStorage = 'file_storage',
+  Healthy = 'healthy'
+}
+
 export enum SaasPlatformHealthIssue {
   Availability = 'availability',
   Database = 'database',
   FileStorage = 'file_storage'
+}
+
+export enum SaasPlatformHubConnection {
+  Connected = 'connected',
+  NotConnected = 'not_connected'
 }
 
 export type SaasPlatformMetadata = {
@@ -2940,10 +2989,21 @@ export type SaasPlatformMonthlySla = {
 };
 
 export enum SaasPlatformOrdering {
+  Availability = 'availability',
   CustomerName = 'customer_name',
+  Database = 'database',
   EndDate = 'end_date',
+  FileStorage = 'file_storage',
+  Organization = 'organization',
   Plan = 'plan',
   Product = 'product'
+}
+
+export enum SaasPlatformPlan {
+  L = 'L',
+  M = 'M',
+  S = 'S',
+  Xl = 'XL'
 }
 
 export enum SaasPlatformResolution {
@@ -3292,7 +3352,6 @@ export type SubscriptionFilter = {
 
 export enum SubscriptionFilterKey {
   OrganizationId = 'organization_id',
-  OrganizationName = 'organization_name',
   ServiceInstanceId = 'service_instance_id'
 }
 
@@ -3695,13 +3754,7 @@ export type UserServiceEditInput = {
 export enum UserServiceOrdering {
   Email = 'email',
   FirstName = 'first_name',
-  LastName = 'last_name',
-  Ordering = 'ordering',
-  ServiceDescription = 'service_description',
-  ServiceName = 'service_name',
-  ServiceProvider = 'service_provider',
-  ServiceType = 'service_type',
-  SubscriptionStatus = 'subscription_status'
+  LastName = 'last_name'
 }
 
 export type UserServicesAddCapabilitiesInput = {
@@ -4609,11 +4662,29 @@ export type SaasManagerPlatformsListQueryVariables = Exact<{
   orderBy: SaasPlatformOrdering;
   orderMode: OrderingMode;
   searchTerm: InputMaybe<Scalars['String']['input']>;
-  product: InputMaybe<SaasProduct>;
+  products: InputMaybe<Array<SaasProduct> | SaasProduct>;
+  plans: InputMaybe<Array<SaasPlatformPlan> | SaasPlatformPlan>;
+  contractEnds: InputMaybe<Array<SaasPlatformContractEnd> | SaasPlatformContractEnd>;
+  contractEndRange: InputMaybe<SaasPlatformContractEndRangeInput>;
+  hubConnections: InputMaybe<Array<SaasPlatformHubConnection> | SaasPlatformHubConnection>;
+  health: InputMaybe<Array<SaasPlatformHealth> | SaasPlatformHealth>;
 }>;
 
 
 export type SaasManagerPlatformsListQuery = { __typename?: 'Query', saasManagerPlatforms: { __typename?: 'SaasPlatformConnection', totalCount: number, edges: Array<{ __typename?: 'SaasPlatformEdge', node: { __typename?: 'SaasPlatform', id: string, product: SaasProduct | null, customer: string | null, sla_cmtd: number | null, health_issues: Array<SaasPlatformHealthIssue> | null, contract_status: SaasPlatformContractStatus | null, metadata: { __typename?: 'SaasPlatformMetadata', plan: string | null, end_date: any | null }, storage: { __typename?: 'SaasPlatformStorage', es_used_size: { __typename?: 'SaasPlatformStorageUsage', percent: number | null } | null, s3_used_size: { __typename?: 'SaasPlatformStorageUsage', percent: number | null } | null, postgres_used_size: { __typename?: 'SaasPlatformStorageUsage', percent: number | null } | null } | null, registered_platform: { __typename?: 'RegisteredPlatform', id: string, service_instance_id: any, identifier: ServiceDefinitionIdentifier, version: string | null, organization: { __typename?: 'Organization', id: string, name: string, administrator_emails: Array<string> | null } | null } | null } }> } };
+
+export type SaasManagerPlatformFacetsQueryVariables = Exact<{
+  searchTerm: InputMaybe<Scalars['String']['input']>;
+  products: InputMaybe<Array<SaasProduct> | SaasProduct>;
+  plans: InputMaybe<Array<SaasPlatformPlan> | SaasPlatformPlan>;
+  contractEnds: InputMaybe<Array<SaasPlatformContractEnd> | SaasPlatformContractEnd>;
+  contractEndRange: InputMaybe<SaasPlatformContractEndRangeInput>;
+  hubConnections: InputMaybe<Array<SaasPlatformHubConnection> | SaasPlatformHubConnection>;
+  health: InputMaybe<Array<SaasPlatformHealth> | SaasPlatformHealth>;
+}>;
+
+
+export type SaasManagerPlatformFacetsQuery = { __typename?: 'Query', saasManagerPlatformFacets: { __typename?: 'SaasManagerInstanceFacets', products: Array<{ __typename?: 'FacetBucket', value: string, count: number }>, plans: Array<{ __typename?: 'FacetBucket', value: string, count: number }>, contract_ends: Array<{ __typename?: 'FacetBucket', value: string, count: number }>, hub_connections: Array<{ __typename?: 'FacetBucket', value: string, count: number }>, health: Array<{ __typename?: 'FacetBucket', value: string, count: number }> } };
 
 export type AddUsersToBundleGroupsMutationVariables = Exact<{
   serviceInstanceId: Scalars['ServiceInstanceId']['input'];
@@ -10086,14 +10157,19 @@ useInfiniteSsoGroupRolePortalsQuery.getRootKey = () => ['SSOGroupRolePortals.inf
 useSsoGroupRolePortalsQuery.fetcher = (client: GraphQLClient, variables?: SsoGroupRolePortalsQueryVariables, headers?: RequestInit['headers']) => fetcher<SsoGroupRolePortalsQuery, SsoGroupRolePortalsQueryVariables>(client, SsoGroupRolePortalsDocument, variables, headers);
 
 export const SaasManagerPlatformsListDocument = `
-    query SaasManagerPlatformsList($first: Int!, $after: ID, $orderBy: SaasPlatformOrdering!, $orderMode: OrderingMode!, $searchTerm: String, $product: SaasProduct) {
+    query SaasManagerPlatformsList($first: Int!, $after: ID, $orderBy: SaasPlatformOrdering!, $orderMode: OrderingMode!, $searchTerm: String, $products: [SaasProduct!], $plans: [SaasPlatformPlan!], $contractEnds: [SaasPlatformContractEnd!], $contractEndRange: SaasPlatformContractEndRangeInput, $hubConnections: [SaasPlatformHubConnection!], $health: [SaasPlatformHealth!]) {
   saasManagerPlatforms(
     first: $first
     after: $after
     orderBy: $orderBy
     orderMode: $orderMode
     searchTerm: $searchTerm
-    product: $product
+    products: $products
+    plans: $plans
+    contractEnds: $contractEnds
+    contractEndRange: $contractEndRange
+    hubConnections: $hubConnections
+    health: $health
   ) {
     totalCount
     edges {
@@ -10149,6 +10225,86 @@ export const useInfiniteSaasManagerPlatformsListQuery = <
 useInfiniteSaasManagerPlatformsListQuery.getKey = (variables: SaasManagerPlatformsListQueryVariables) => ['SaasManagerPlatformsList.infinite', variables];
 useInfiniteSaasManagerPlatformsListQuery.getRootKey = () => ['SaasManagerPlatformsList.infinite'] as const;
 useSaasManagerPlatformsListQuery.fetcher = (client: GraphQLClient, variables: SaasManagerPlatformsListQueryVariables, headers?: RequestInit['headers']) => fetcher<SaasManagerPlatformsListQuery, SaasManagerPlatformsListQueryVariables>(client, SaasManagerPlatformsListDocument, variables, headers);
+
+export const SaasManagerPlatformFacetsDocument = `
+    query SaasManagerPlatformFacets($searchTerm: String, $products: [SaasProduct!], $plans: [SaasPlatformPlan!], $contractEnds: [SaasPlatformContractEnd!], $contractEndRange: SaasPlatformContractEndRangeInput, $hubConnections: [SaasPlatformHubConnection!], $health: [SaasPlatformHealth!]) {
+  saasManagerPlatformFacets(
+    searchTerm: $searchTerm
+    products: $products
+    plans: $plans
+    contractEnds: $contractEnds
+    contractEndRange: $contractEndRange
+    hubConnections: $hubConnections
+    health: $health
+  ) {
+    products {
+      value
+      count
+    }
+    plans {
+      value
+      count
+    }
+    contract_ends {
+      value
+      count
+    }
+    hub_connections {
+      value
+      count
+    }
+    health {
+      value
+      count
+    }
+  }
+}
+    `;
+
+export const useSaasManagerPlatformFacetsQuery = <
+      TData = SaasManagerPlatformFacetsQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: SaasManagerPlatformFacetsQueryVariables,
+      options?: Omit<UseQueryOptions<SaasManagerPlatformFacetsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<SaasManagerPlatformFacetsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<SaasManagerPlatformFacetsQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['SaasManagerPlatformFacets'] : ['SaasManagerPlatformFacets', variables],
+    queryFn: fetcher<SaasManagerPlatformFacetsQuery, SaasManagerPlatformFacetsQueryVariables>(client, SaasManagerPlatformFacetsDocument, variables, headers),
+    ...options
+  }
+    )};
+
+useSaasManagerPlatformFacetsQuery.getKey = (variables?: SaasManagerPlatformFacetsQueryVariables) => variables === undefined ? ['SaasManagerPlatformFacets'] : ['SaasManagerPlatformFacets', variables];
+useSaasManagerPlatformFacetsQuery.getRootKey = () => ['SaasManagerPlatformFacets'] as const;
+export const useInfiniteSaasManagerPlatformFacetsQuery = <
+      TData = InfiniteData<SaasManagerPlatformFacetsQuery>,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: SaasManagerPlatformFacetsQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<SaasManagerPlatformFacetsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<SaasManagerPlatformFacetsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useInfiniteQuery<SaasManagerPlatformFacetsQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? variables === undefined ? ['SaasManagerPlatformFacets.infinite'] : ['SaasManagerPlatformFacets.infinite', variables],
+      queryFn: (metaData) => fetcher<SaasManagerPlatformFacetsQuery, SaasManagerPlatformFacetsQueryVariables>(client, SaasManagerPlatformFacetsDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteSaasManagerPlatformFacetsQuery.getKey = (variables?: SaasManagerPlatformFacetsQueryVariables) => variables === undefined ? ['SaasManagerPlatformFacets.infinite'] : ['SaasManagerPlatformFacets.infinite', variables];
+useInfiniteSaasManagerPlatformFacetsQuery.getRootKey = () => ['SaasManagerPlatformFacets.infinite'] as const;
+useSaasManagerPlatformFacetsQuery.fetcher = (client: GraphQLClient, variables?: SaasManagerPlatformFacetsQueryVariables, headers?: RequestInit['headers']) => fetcher<SaasManagerPlatformFacetsQuery, SaasManagerPlatformFacetsQueryVariables>(client, SaasManagerPlatformFacetsDocument, variables, headers);
 
 export const AddUsersToBundleGroupsDocument = `
     mutation AddUsersToBundleGroups($serviceInstanceId: ServiceInstanceId!, $input: AddUsersToBundleGroupsInput!) {

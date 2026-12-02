@@ -95,6 +95,28 @@ before adding a lock, read [`.claude/skills/postgres-concurrency/SKILL.md`](../s
 
 `knexconfig.ts` holds the base connection; `knexfile.ts` layers on migrations, seeds, security and pagination.
 
+### Filters
+
+A filter key from a request is never used as a column name. `FILTER_ALLOW_LISTS` in `knexfile.ts` lists, per entity
+(the queried table, or the `filterScope` a `paginate` call names when one table backs two queries), the keys that
+entity accepts, each mapped to the handler that writes its column or join. `applyFilters`, `applyFilterJoins` and
+`applyLogicalFilter` refuse any other key with `INVALID_FILTER_KEY` (a client error) before a condition is added, and
+an entity with no list refuses every key. **A new filter is not usable until it is added to the list of its entity.**
+A new key in a GraphQL filter enum changes nothing on its own, except for the entities that have an enum of their own
+(`ServiceInstanceFilterKey`, `SubscriptionFilterKey`, `DeploymentRequestFilterKey`): their lists are typed
+`Record<TheEnum, FilterHandler>`, so a new value without a handler fails `check-ts`. The lists keyed by the shared
+`FilterKey` cannot be typed that way.
+
+### Ordering
+
+`paginate` never uses the `orderBy` of a request as a column name either. `ORDER_ALLOW_LISTS` in `knexfile.ts` lists, per
+table, the value of its GraphQL ordering enum mapped to the column it sorts, qualified with the table (or the alias the
+query gives a join). `paginate` takes the **enum value** as `orderBy`, not a column — a caller does not map or prefix it —
+and refuses any other value with `INVALID_ORDER_BY` (a client error) before the query is built; a table with no list
+refuses every `orderBy`. **A new ordering value is not usable until it is added to the list of its table**, and its column
+must exist in the query (add the join in the domain). The two queries backed by `User` sort on the same columns, so they share one list.
+A query that orders without `paginate` (the SaaS manager instances query) is outside this list: never feed it a request value as a column.
+
 ### Free-text search
 
 `searchTerm` on a paginated query is served by `applySearch` in `knexfile.ts`, which builds its `ILIKE` clauses from

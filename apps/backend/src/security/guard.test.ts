@@ -208,6 +208,36 @@ describe('security Guard', () => {
       );
     });
 
+    it.each([
+      '@acme.example@attacker.example',
+      'x..@acme.example',
+      '@acme.example',
+      'a@attacker.example#@acme.example',
+      'a@acme.example%00',
+      'a@acme.example/attacker',
+      'a@acme%2eexample',
+      'a@acme.example\u0000',
+      'a@\u0430cme.example',
+    ])(
+      'should throw EmailOutsideOrganizationError for %j without looking an organization up, even if the lookup would match',
+      async (email) => {
+        loadOrganizationsFromEmailSpy.mockResolvedValue([
+          { id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID },
+        ]);
+
+        const call = securityGuard.assertEmailMatchesOrganization(
+          requestContextAdminSecondOrga.user,
+          email,
+          TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID
+        );
+
+        await expect(call).rejects.toThrow(
+          ErrorCode.EmailOutsideOrganizationError
+        );
+        expect(loadOrganizationsFromEmailSpy).not.toHaveBeenCalled();
+      }
+    );
+
     it('should throw EmailOutsideOrganizationError when no organization matches the email domain', async () => {
       loadOrganizationsFromEmailSpy.mockResolvedValue([]);
 

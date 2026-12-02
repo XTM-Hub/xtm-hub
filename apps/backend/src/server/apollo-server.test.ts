@@ -9,17 +9,20 @@ import {
   it,
   vi,
 } from 'vitest';
+import { database, paginate } from '../../knexfile';
 import { contextSimpleUserFiligran2 } from '../../tests/tests.const';
-import { ApiTokenScope } from '../__generated__/resolvers-types';
+import { ApiTokenScope, FilterKey } from '../__generated__/resolvers-types';
 import {
   type ApiTokenAuthentication,
   getApiTokenAuthentication,
 } from '../modules/api-token/api-token.auth';
 import {
+  BadRequestErrorCode,
   ErrorCode,
   ForbiddenErrorCode,
   UnknownErrorCode,
 } from '../utils/error/error.code';
+import { ErrorType } from '../utils/error/error.type';
 import { ForbiddenAccess } from '../utils/error/error.util';
 import { Context } from './apollo-plugins/log';
 import { createApolloServer } from './apollo-server';
@@ -101,6 +104,9 @@ const FAILING_SCHEMA = makeExecutableSchema({
     errorCode: Boolean
     unknownErrorCode: Boolean
     customApolloError: Boolean
+    unknownColumn: Boolean
+    refusedFilterKey: Boolean
+    refusedOrderBy: Boolean
   }`,
   resolvers: {
     Query: {
@@ -116,6 +122,17 @@ const FAILING_SCHEMA = makeExecutableSchema({
       customApolloError: () => {
         throw ForbiddenAccess(CUSTOM_APOLLO_ERROR_MESSAGE);
       },
+      // A real PostgreSQL error: the column does not exist
+      unknownColumn: async () => {
+        await database('Subscription').whereIn('organization_name', ['x']);
+      },
+      refusedFilterKey: () =>
+        paginate('Subscription', {
+          first: 10,
+          filters: [{ key: 'organization_name' as FilterKey, value: ['x'] }],
+        }),
+      refusedOrderBy: () =>
+        paginate('Document', { first: 10, orderBy: 'download_number' }),
     },
   },
 });
@@ -284,6 +301,71 @@ describe('createApolloServer', () => {
             extensions: { code: UnknownErrorCode.UnknownError },
           },
         ]);
+      }
+    );
+
+    it.each([
+      { exposure: 'hidden', server: hiddenServer },
+      { exposure: 'exposed', server: exposedServer },
+    ])(
+      'should send no PostgreSQL message to the client when a query uses an unknown column and the schema details are $exposure',
+      async ({ server }) => {
+        // Given / When
+        const result = await execute(server, '{ unknownColumn }');
+
+        // Then
+        expect(result.errors).toEqual([
+          {
+            message: UnknownErrorCode.UnknownError,
+            locations: [{ line: 1, column: 3 }],
+            path: ['unknownColumn'],
+            extensions: { code: UnknownErrorCode.UnknownError },
+          },
+        ]);
+      }
+    );
+
+    it.each([
+      { exposure: 'hidden', server: hiddenServer },
+      { exposure: 'exposed', server: exposedServer },
+    ])(
+      'should answer a filter key outside the allow-list with a bad request and nothing of the database when the schema details are $exposure',
+      async ({ server }) => {
+        // Given / When
+        const result = await execute(server, '{ refusedFilterKey }');
+
+        // Then
+        expect(result.errors).toHaveLength(1);
+        expect(result.errors?.[0]).toMatchObject({
+          message: BadRequestErrorCode.InvalidFilterKey,
+          path: ['refusedFilterKey'],
+          extensions: { code: ErrorType.BadRequest },
+        });
+        expect(result.errors?.[0]?.message).not.toMatch(
+          /organization_name|does not exist|column/i
+        );
+      }
+    );
+
+    it.each([
+      { exposure: 'hidden', server: hiddenServer },
+      { exposure: 'exposed', server: exposedServer },
+    ])(
+      'should answer an orderBy outside the allow-list with a bad request and nothing of the database when the schema details are $exposure',
+      async ({ server }) => {
+        // Given / When
+        const result = await execute(server, '{ refusedOrderBy }');
+
+        // Then
+        expect(result.errors).toHaveLength(1);
+        expect(result.errors?.[0]).toMatchObject({
+          message: BadRequestErrorCode.InvalidOrderBy,
+          path: ['refusedOrderBy'],
+          extensions: { code: ErrorType.BadRequest },
+        });
+        expect(result.errors?.[0]?.message).not.toMatch(
+          /download_number|does not exist|column/i
+        );
       }
     );
 

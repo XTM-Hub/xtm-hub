@@ -1,7 +1,10 @@
 import { v4 as uuidv4 } from 'uuid';
 import { describe, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
-import { UnauthenticatedErrorCode } from '../../utils/error/error.code';
+import {
+  ForbiddenErrorCode,
+  UnauthenticatedErrorCode,
+} from '../../utils/error/error.code';
 import { SaasManagerInstanceDomain } from './saas-manager-instance.domain';
 
 // The operations exactly as SaaS Manager sends them
@@ -73,6 +76,44 @@ describe('purgeSaasManagerInstances mutation', () => {
         variables: { before: '2000-01-01T00:00:01.000Z' },
         expectedData: {
           purgeSaasManagerInstances: { applied: 0, skipped: 0, removed: 1 },
+        },
+        cleanup: () => TestHelper.saasManagerInstance.delete([id]),
+      };
+    },
+  });
+});
+
+describe('saasManagerPlatformFacets query', () => {
+  TestHelper.expectAccessMatrix({
+    operation: `query ($searchTerm: String) {
+      saasManagerPlatformFacets(searchTerm: $searchTerm) {
+        products { value count }
+        plans { value count }
+        contract_ends { value count }
+      }
+    }`,
+    guarded: () => vi.spyOn(SaasManagerInstanceDomain, 'loadInServiceFacets'),
+    // The rule of saasManagerPlatforms: BYPASS or READ_SAAS_METRICS
+    expected: {
+      anonymous: UnauthenticatedErrorCode.Unauthenticated,
+      user: ForbiddenErrorCode.ForbiddenAccess,
+      admin: 'allowed',
+    },
+    prepare: async () => {
+      const customerName = `access-facet-${uuidv4()}`;
+      const id = await TestHelper.saasManagerInstance.create({
+        customer_name: customerName,
+        product: 'OCTI',
+        data: { plan: 'XL' },
+      });
+      return {
+        variables: { searchTerm: customerName },
+        expectedData: {
+          saasManagerPlatformFacets: {
+            products: [{ value: 'OCTI', count: 1 }],
+            plans: [{ value: 'XL', count: 1 }],
+            contract_ends: [],
+          },
         },
         cleanup: () => TestHelper.saasManagerInstance.delete([id]),
       };

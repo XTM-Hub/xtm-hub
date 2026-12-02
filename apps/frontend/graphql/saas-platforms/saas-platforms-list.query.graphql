@@ -39,7 +39,12 @@ query SaasManagerPlatformsList(
   $orderBy: SaasPlatformOrdering!
   $orderMode: OrderingMode!
   $searchTerm: String
-  $product: SaasProduct
+  $products: [SaasProduct!]
+  $plans: [SaasPlatformPlan!]
+  $contractEnds: [SaasPlatformContractEnd!]
+  $contractEndRange: SaasPlatformContractEndRangeInput
+  $hubConnections: [SaasPlatformHubConnection!]
+  $health: [SaasPlatformHealth!]
 ) {
   saasManagerPlatforms(
     first: $first
@@ -47,13 +52,59 @@ query SaasManagerPlatformsList(
     orderBy: $orderBy
     orderMode: $orderMode
     searchTerm: $searchTerm
-    product: $product
+    products: $products
+    plans: $plans
+    contractEnds: $contractEnds
+    contractEndRange: $contractEndRange
+    hubConnections: $hubConnections
+    health: $health
   ) {
     totalCount
     edges {
       node {
         ...SaasPlatformRow
       }
+    }
+  }
+}
+
+query SaasManagerPlatformFacets(
+  $searchTerm: String
+  $products: [SaasProduct!]
+  $plans: [SaasPlatformPlan!]
+  $contractEnds: [SaasPlatformContractEnd!]
+  $contractEndRange: SaasPlatformContractEndRangeInput
+  $hubConnections: [SaasPlatformHubConnection!]
+  $health: [SaasPlatformHealth!]
+) {
+  saasManagerPlatformFacets(
+    searchTerm: $searchTerm
+    products: $products
+    plans: $plans
+    contractEnds: $contractEnds
+    contractEndRange: $contractEndRange
+    hubConnections: $hubConnections
+    health: $health
+  ) {
+    products {
+      value
+      count
+    }
+    plans {
+      value
+      count
+    }
+    contract_ends {
+      value
+      count
+    }
+    hub_connections {
+      value
+      count
+    }
+    health {
+      value
+      count
     }
   }
 }
