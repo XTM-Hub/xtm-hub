@@ -11,9 +11,11 @@ export const extractPlatformToken = (req: express.Request): string | null => {
 export const validateAndGetRequestedPlatformToken = async ({
   platform_id,
   token,
+  allowUnbound = false,
 }: {
   platform_id: string;
   token: string;
+  allowUnbound?: boolean;
 }): Promise<DeploymentRequest | undefined> => {
   const deploymentRequest =
     await DeploymentRequestDomain.loadDeploymentRequestBy({
@@ -22,8 +24,9 @@ export const validateAndGetRequestedPlatformToken = async ({
 
   const isValid =
     deploymentRequest &&
-    deploymentRequest.platform_id !== null &&
-    deploymentRequest.platform_id === platform_id;
+    (deploymentRequest.platform_id === null
+      ? allowUnbound
+      : deploymentRequest.platform_id === platform_id);
   if (!isValid) {
     logApp.warn(
       '[validatePlatformToken] No registration matching token, or invalid platformId provided'

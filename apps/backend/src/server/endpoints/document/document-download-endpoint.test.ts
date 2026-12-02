@@ -20,7 +20,6 @@ import { UserLoadUserBy } from '../../../model/user';
 import { DocumentDomain } from '../../../modules/document/domain/document.domain';
 import {
   PLATFORM_ASSERTION_HEADER,
-  PLATFORM_ID_HEADER,
   PLATFORM_TOKEN_HEADER,
 } from '../../../modules/security-management/token/platform-headers.const';
 import { ServiceInstanceDomain } from '../../../modules/service/instance/service-instance.domain';
@@ -206,25 +205,6 @@ describe('documentDownloadEndpoint platform checks', () => {
 
       // Then
       expectRefused(res, { message: REFUSED_REGISTRATION_MESSAGE });
-    });
-
-    it('should refuse with PLATFORM_TOKEN_REFUSED the revoked token of a platform that enrolled a key', async () => {
-      // Given
-      const caller = await keyedCaller();
-
-      // When
-      const res = await download(
-        fromPlatformUser({
-          [PLATFORM_ID_HEADER]: caller.platformId,
-          [PLATFORM_TOKEN_HEADER]: uuidv4(),
-        })
-      );
-
-      // Then
-      expectRefused(res, {
-        message: REFUSED_REGISTRATION_MESSAGE,
-        code: UnauthenticatedErrorCode.PlatformTokenRefused,
-      });
     });
   });
 

@@ -1,7 +1,6 @@
 import cors from 'cors';
 import { Express, Request } from 'express';
 import { Readable } from 'stream';
-import { PlatformConfigurationStatus } from '../../../__generated__/resolvers-types';
 import { requestContext } from '../../../context/request.context';
 import { DocumentId } from '../../../model/kanel/public/Document';
 import { UserLoadUserBy } from '../../../model/user';
@@ -11,21 +10,18 @@ import { UserDomain } from '../../../modules/organization-management/user/user-d
 import {
   authenticatePlatform,
   handlePlatformAuthentication,
+  hasPlatformAssertion,
   PlatformAuthenticationErrorCode,
   PlatformAuthenticationHandlers,
   PlatformAuthenticationOutcome,
 } from '../../../modules/security-management/token/platform-authentication.util';
-import { PLATFORM_ASSERTION_HEADER } from '../../../modules/security-management/token/platform-headers.const';
 import { extractPlatformToken } from '../../../modules/security-management/token/platform-token.util';
 import { ServiceInstanceDomain } from '../../../modules/service/instance/service-instance.domain';
 import { TelemetryApp } from '../../../modules/telemetry/telemetry.app';
 import { TelemetryHelper } from '../../../modules/telemetry/telemetry.helper';
 import { MinIOClient } from '../../../thirdparty/minio/client';
 import { logApp } from '../../../utils/app-logger.util';
-import {
-  ErrorCode,
-  UnauthenticatedErrorCode,
-} from '../../../utils/error/error.code';
+import { ErrorCode } from '../../../utils/error/error.code';
 import { NotFoundError } from '../../../utils/error/error.util';
 import {
   documentDownloadIpRateLimiter,
@@ -61,37 +57,15 @@ const loadUser = async (
 
 type PlatformRefusal = { code?: PlatformAuthenticationErrorCode };
 
-const refusalOfCode = ({
-  code,
-}: {
-  code: PlatformAuthenticationErrorCode;
-}): PlatformRefusal => ({ code });
-
-// An assertion is the only credential of the request: anything but an accepted assertion refuses the download.
-const REFUSAL_OF_ASSERTION_OUTCOME: PlatformAuthenticationHandlers<
-  PlatformRefusal | undefined
-> = {
-  [PlatformAuthenticationOutcome.MISSING]: () =>
-    refusalOfCode({ code: UnauthenticatedErrorCode.PlatformAssertionInvalid }),
-  [PlatformAuthenticationOutcome.REFUSED]: refusalOfCode,
-  [PlatformAuthenticationOutcome.AUTHENTICATED]: () => undefined,
-  [PlatformAuthenticationOutcome.TOKEN]: () =>
-    refusalOfCode({ code: UnauthenticatedErrorCode.PlatformAssertionInvalid }),
-};
-
-// A token must belong to an active registration. One that does not is refused without a code, as before assertions.
-const REFUSAL_OF_TOKEN_OUTCOME: PlatformAuthenticationHandlers<
-  PlatformRefusal | undefined
+// Anything but an authenticated registration refuses the download. Only an explicit refusal carries a code.
+const REFUSAL_OF_OUTCOME: PlatformAuthenticationHandlers<
+  PlatformRefusal | undefined,
+  'registration'
 > = {
   [PlatformAuthenticationOutcome.MISSING]: () => ({}),
-  [PlatformAuthenticationOutcome.REFUSED]: refusalOfCode,
-  [PlatformAuthenticationOutcome.AUTHENTICATED]: () => ({}),
-  [PlatformAuthenticationOutcome.TOKEN]: ({ match }) =>
-    match?.credential === 'registration' &&
-    match.registration.platformConfiguration.status ===
-      PlatformConfigurationStatus.Active
-      ? undefined
-      : {},
+  [PlatformAuthenticationOutcome.REFUSED]: ({ code }) => ({ code }),
+  [PlatformAuthenticationOutcome.REJECTED]: () => ({}),
+  [PlatformAuthenticationOutcome.AUTHENTICATED]: () => undefined,
 };
 
 /**
@@ -103,19 +77,19 @@ const checkPlatformOfRequest = async (
   req: Request,
   isLoadedFromUserPlatformToken: boolean | undefined
 ): Promise<PlatformRefusal | undefined> => {
-  if (req.headers[PLATFORM_ASSERTION_HEADER] !== undefined) {
-    return handlePlatformAuthentication(
-      await authenticatePlatform(req, { htu: req.path }),
-      REFUSAL_OF_ASSERTION_OUTCOME
-    );
-  }
-
-  if (!isLoadedFromUserPlatformToken || !extractPlatformToken(req)) {
+  if (
+    !hasPlatformAssertion(req) &&
+    (!isLoadedFromUserPlatformToken || !extractPlatformToken(req))
+  ) {
     return undefined;
   }
   return handlePlatformAuthentication(
-    await authenticatePlatform(req),
-    REFUSAL_OF_TOKEN_OUTCOME
+    await authenticatePlatform(req, {
+      credential: 'registration',
+      acceptedStatusesOnly: true,
+      htu: req.path,
+    }),
+    REFUSAL_OF_OUTCOME
   );
 };
 

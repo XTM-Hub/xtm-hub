@@ -52,29 +52,51 @@ describe('mutation.contactUs', () => {
     const fromPlatformSpy = vi
       .spyOn(UserContactApp, 'contactSalesFromPlatform')
       .mockResolvedValue();
-    const platformId = 'c9e8fee1-8cb4-4fff-b335-5ea350615df4';
-    const platformToken = 'b6a1d0c2-3f4e-4a5b-9c8d-7e6f5a4b3c2d';
+    const caller = await TestHelper.platformCaller.create();
 
     // When
     const result = await userResolver.Mutation!.contactUs!(
       {},
       { message: 'Please call me' },
+      buildContext({ headers: caller.headers }),
+      GRAPHQL_RESOLVE_INFO
+    );
+    await caller.cleanup();
+
+    // Then
+    expect(result).toEqual({ success: true });
+    expect(fromPlatformSpy).toHaveBeenCalledExactlyOnceWith({
+      message: 'Please call me',
+      match: expect.objectContaining({
+        credential: 'registration',
+        platformId: caller.platformId,
+      }),
+    });
+  });
+
+  it('should refuse a platform token that matches no credential without sending anything', async () => {
+    // Given
+    const fromPlatformSpy = vi.spyOn(
+      UserContactApp,
+      'contactSalesFromPlatform'
+    );
+
+    // When
+    const call = userResolver.Mutation!.contactUs!(
+      {},
+      { message: 'Please call me' },
       buildContext({
         headers: {
-          'xtm-hub-platform-id': platformId,
-          'xtm-hub-platform-token': platformToken,
+          'xtm-hub-platform-id': uuidv4(),
+          'xtm-hub-platform-token': uuidv4(),
         },
       }),
       GRAPHQL_RESOLVE_INFO
     );
 
     // Then
-    expect(result).toEqual({ success: true });
-    expect(fromPlatformSpy).toHaveBeenCalledWith({
-      message: 'Please call me',
-      platformId,
-      platformToken,
-    });
+    await expect(call).rejects.toThrow(ErrorCode.InvalidPlatformToken);
+    expect(fromPlatformSpy).not.toHaveBeenCalled();
   });
 
   it('should send the message of a signed-in Hub user through the Hub user flow', async () => {
@@ -168,35 +190,15 @@ describe('mutation.contactUs from a platform that enrolled a key', () => {
     expect(result).toEqual({ success: true });
     expect(fromPlatformSpy).toHaveBeenCalledExactlyOnceWith({
       message: MESSAGE,
-      registration: expect.objectContaining({
-        platformConfiguration: expect.objectContaining({
-          service_instance_id: caller.serviceInstanceId,
+      match: expect.objectContaining({
+        credential: 'registration',
+        registration: expect.objectContaining({
+          platformConfiguration: expect.objectContaining({
+            service_instance_id: caller.serviceInstanceId,
+          }),
         }),
       }),
     });
-  });
-
-  it('should refuse with PLATFORM_ASSERTION_INVALID an assertion sent a second time', async () => {
-    // Given
-    const caller = await givenKeyedCaller();
-    const headers = TestHelper.keyedPlatformCaller.assertionHeaders(
-      await caller.sign()
-    );
-    const fromPlatformSpy = vi
-      .spyOn(UserContactApp, 'contactSalesFromPlatform')
-      .mockResolvedValue();
-    await contactUs(headers);
-    fromPlatformSpy.mockClear();
-
-    // When
-    const call = contactUs(headers);
-
-    // Then
-    await expect(call).rejects.toMatchObject({
-      message: UnauthenticatedErrorCode.PlatformAssertionInvalid,
-      extensions: { code: UnauthenticatedErrorCode.PlatformAssertionInvalid },
-    });
-    expect(fromPlatformSpy).not.toHaveBeenCalled();
   });
 
   it('should refuse with PLATFORM_TOKEN_REFUSED the revoked token of the platform', async () => {

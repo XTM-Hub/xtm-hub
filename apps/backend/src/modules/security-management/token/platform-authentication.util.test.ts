@@ -9,6 +9,7 @@ import {
 } from '../../../__generated__/resolvers-types';
 import { logApp } from '../../../utils/app-logger.util';
 import { UnauthenticatedErrorCode } from '../../../utils/error/error.code';
+import { PlatformConfigurationDomain } from '../../registration/platform-configuration/platform-configuration.domain';
 import {
   authenticatePlatform,
   PlatformAuthenticationMethod,
@@ -69,31 +70,13 @@ describe('authenticatePlatform with a token', () => {
 
     // Then
     expect(authentication).toMatchObject({
-      outcome: PlatformAuthenticationOutcome.TOKEN,
+      outcome: PlatformAuthenticationOutcome.AUTHENTICATED,
       method: PlatformAuthenticationMethod.TOKEN,
-      platformId: caller.platformId,
-      token: caller.token,
       match: {
         credential: 'registration',
         platformId: caller.platformId,
         organization: { id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID },
       },
-    });
-  });
-
-  it('should read the platform id and token of the operation when the headers do not carry them', async () => {
-    // Given
-    const caller = await tokenCaller();
-
-    // When
-    const authentication = await authenticatePlatform(requestWith({}), {
-      input: { platformId: caller.platformId, token: caller.token },
-    });
-
-    // Then
-    expect(authentication).toMatchObject({
-      outcome: PlatformAuthenticationOutcome.TOKEN,
-      match: { credential: 'registration', platformId: caller.platformId },
     });
   });
 
@@ -103,30 +86,47 @@ describe('authenticatePlatform with a token', () => {
       [PLATFORM_TOKEN_HEADER]: token,
     });
 
-    it('should refuse the deployment request token of a trial whose registration enrolled a key', async () => {
-      // Given: enrolling a key revokes the token of the registration, not the one of the deployment request
-      const platformId = uuidv4();
+    const givenTrial = async (platform_id: string | null) => {
       const trial =
         await TestHelper.deploymentRequest.createWithServiceInstanceAndSubscription(
-          { platform_id: platformId }
+          { platform_id }
         );
-      const registration = await TestHelper.keyedPlatformCaller.create({
+      cleanups.push(async () => {
+        await TestHelper.platformConfiguration.delete({
+          service_instance_id: trial.service_instance_id,
+        });
+        await TestHelper.deploymentRequest.deleteAllWithServiceInstanceAndSubscription();
+      });
+      return trial;
+    };
+
+    it('should refuse the deployment request token of a trial once its registration enrolled a key', async () => {
+      // Given
+      const platformId = uuidv4();
+      const trial = await givenTrial(platformId);
+      const registration = await tokenCaller({
         platformConfiguration: {
           platform_id: platformId,
           service_instance_id: trial.service_instance_id,
         },
       });
-      cleanups.push(async () => {
-        await TestHelper.platformConfiguration.delete({
-          service_instance_id: trial.service_instance_id,
-        });
-        await registration.cleanup();
-        await TestHelper.deploymentRequest.deleteAllWithServiceInstanceAndSubscription();
+      await PlatformConfigurationDomain.enrollKey({
+        platform_id: platformId,
+        tenant_id: null,
+        token: registration.token,
+        publicKey: {
+          kty: 'OKP',
+          crv: 'Ed25519',
+          x: '11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo',
+          kid: 'trial-key',
+          alg: 'EdDSA',
+          use: 'sig',
+        },
       });
 
       // When
       const authentication = await authenticatePlatform(
-        requestWith(trialHeaders(platformId, trial.platform_token as string))
+        requestWith(trialHeaders(platformId, trial.platform_token))
       );
 
       // Then
@@ -137,44 +137,96 @@ describe('authenticatePlatform with a token', () => {
       });
     });
 
-    it('should accept the deployment request token of a trial that has no key', async () => {
+    it('should authenticate the deployment request of a trial that has no key', async () => {
       // Given
       const platformId = uuidv4();
-      const trial =
-        await TestHelper.deploymentRequest.createWithServiceInstanceAndSubscription(
-          { platform_id: platformId }
-        );
-      cleanups.push(() =>
-        TestHelper.deploymentRequest.deleteAllWithServiceInstanceAndSubscription()
-      );
+      const trial = await givenTrial(platformId);
 
       // When
       const authentication = await authenticatePlatform(
-        requestWith(trialHeaders(platformId, trial.platform_token as string))
+        requestWith(trialHeaders(platformId, trial.platform_token))
       );
 
       // Then
       expect(authentication).toMatchObject({
-        outcome: PlatformAuthenticationOutcome.TOKEN,
-        platformId,
-        match: { credential: 'deploymentRequest' },
+        outcome: PlatformAuthenticationOutcome.AUTHENTICATED,
+        method: PlatformAuthenticationMethod.TOKEN,
+        match: { credential: 'deploymentRequest', platformId },
       });
     });
+
+    it('should reject the token of a trial used with another platform id', async () => {
+      // Given
+      const trial = await givenTrial(uuidv4());
+
+      // When
+      const authentication = await authenticatePlatform(
+        requestWith(trialHeaders(uuidv4(), trial.platform_token))
+      );
+
+      // Then
+      expect(authentication).toEqual({
+        outcome: PlatformAuthenticationOutcome.REJECTED,
+      });
+    });
+
+    it.each([
+      { label: 'refuses', allowUnboundTrial: false },
+      { label: 'accepts', allowUnboundTrial: true },
+    ])(
+      'should $label the token of a trial bound to no platform when allowUnboundTrial is $allowUnboundTrial',
+      async ({ allowUnboundTrial }) => {
+        // Given
+        const trial = await givenTrial(null);
+        const platformId = uuidv4();
+
+        // When
+        const authentication = await authenticatePlatform(
+          requestWith(trialHeaders(platformId, trial.platform_token)),
+          { allowUnboundTrial }
+        );
+
+        // Then
+        expect(authentication.outcome).toBe(
+          allowUnboundTrial
+            ? PlatformAuthenticationOutcome.AUTHENTICATED
+            : PlatformAuthenticationOutcome.REJECTED
+        );
+      }
+    );
   });
 
-  it('should not complete a token header with the platform id of the operation', async () => {
+  it('should reject a credential other than the one the call accepts', async () => {
     // Given
     const caller = await tokenCaller();
 
     // When
     const authentication = await authenticatePlatform(
-      requestWith({ [PLATFORM_TOKEN_HEADER]: caller.token }),
-      { input: { platformId: caller.platformId } }
+      requestWith(caller.headers),
+      { credential: 'deploymentRequest' }
     );
 
     // Then
     expect(authentication).toEqual({
-      outcome: PlatformAuthenticationOutcome.MISSING,
+      outcome: PlatformAuthenticationOutcome.REJECTED,
+    });
+  });
+
+  it('should reject an unregistered registration when the call accepts only the accepted statuses', async () => {
+    // Given
+    const caller = await tokenCaller({
+      platformConfiguration: { status: PlatformConfigurationStatus.Inactive },
+    });
+
+    // When
+    const authentication = await authenticatePlatform(
+      requestWith(caller.headers),
+      { acceptedStatusesOnly: true }
+    );
+
+    // Then
+    expect(authentication).toEqual({
+      outcome: PlatformAuthenticationOutcome.REJECTED,
     });
   });
 
@@ -201,47 +253,18 @@ describe('authenticatePlatform with a token', () => {
     }
   );
 
-  it('should let the caller judge a token that matches nothing', async () => {
-    // Given
-    const platformId = uuidv4();
-    const token = uuidv4();
-
+  it('should reject a token that matches nothing', async () => {
     // When
     const authentication = await authenticatePlatform(
       requestWith({
-        [PLATFORM_ID_HEADER]: platformId,
-        [PLATFORM_TOKEN_HEADER]: token,
+        [PLATFORM_ID_HEADER]: uuidv4(),
+        [PLATFORM_TOKEN_HEADER]: uuidv4(),
       })
     );
 
     // Then
     expect(authentication).toEqual({
-      outcome: PlatformAuthenticationOutcome.TOKEN,
-      method: PlatformAuthenticationMethod.TOKEN,
-      platformId,
-      token,
-      match: undefined,
-    });
-  });
-
-  it('should refuse the token of a registration that enrolled a key', async () => {
-    // Given
-    const token = uuidv4();
-    const caller = await keyedCaller({ platformConfiguration: { token } });
-
-    // When
-    const authentication = await authenticatePlatform(
-      requestWith({
-        [PLATFORM_ID_HEADER]: caller.platformId,
-        [PLATFORM_TOKEN_HEADER]: token,
-      })
-    );
-
-    // Then
-    expect(authentication).toEqual({
-      outcome: PlatformAuthenticationOutcome.REFUSED,
-      method: PlatformAuthenticationMethod.TOKEN,
-      code: UnauthenticatedErrorCode.PlatformTokenRefused,
+      outcome: PlatformAuthenticationOutcome.REJECTED,
     });
   });
 
@@ -284,7 +307,8 @@ describe('authenticatePlatform with a token', () => {
 
     // Then
     expect(authentication).toMatchObject({
-      outcome: PlatformAuthenticationOutcome.TOKEN,
+      outcome: PlatformAuthenticationOutcome.AUTHENTICATED,
+      method: PlatformAuthenticationMethod.TOKEN,
       match: {
         credential: 'registration',
         registration: {

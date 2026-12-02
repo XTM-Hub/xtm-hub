@@ -166,7 +166,10 @@ same `NOT_FOUND` as for a row that does not exist.
 The platform is authenticated by `authenticatePlatform`
 (`src/modules/security-management/token/platform-authentication.util.ts`), which the `@platform_token` directive,
 `contactUs` and the document download endpoint use too: a signed assertion when the request carries one, else the
-platform id and token. A caller handles each outcome with `handlePlatformAuthentication`, one handler per outcome.
+platform id and token. It judges the credential itself: the `credential`, `acceptedStatusesOnly`, `activeOnly` and
+`allowUnboundTrial` options say what the call accepts, so a caller never re-checks a match. A caller handles each
+outcome (`MISSING`, `REFUSED` with a code, `REJECTED`, `AUTHENTICATED`) with `handlePlatformAuthentication`, one
+handler per outcome. Do not write another lookup of the platform headers.
 
 - `registration`: a registered platform. The registration must be `Active` and have a subscribed organization.
 - `deploymentRequest`: a platform being deployed. The deployment request must be in a hub status
@@ -180,7 +183,8 @@ platform id and token. A caller handles each outcome with `handlePlatformAuthent
 - A refused assertion or token is thrown with its own code, not `UNAUTHENTICATED`, so the platform knows to reconnect:
   `PLATFORM_ASSERTION_INVALID` (unreadable, expired, replayed, wrong product or tenant, signed for another path),
   `PLATFORM_KEY_MISMATCH` (unknown key, bad signature, inactive registration) and `PLATFORM_TOKEN_REFUSED` (a token
-  for a registration that enrolled a key, or for a trial whose service instance did). Neither is ever echoed back.
+  of a platform that enrolled a key: enrolling replaces the token of its registration and of its trial deployment
+  request). Neither is ever echoed back.
 - An assertion carrying an `htu` claim opens that path only: the document download endpoint passes its own path, and
   every other caller refuses such an assertion.
 - The resolver gets a platform `context.user` bound to the matched organization. It reads the caller with

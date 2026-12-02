@@ -18,7 +18,6 @@ import {
 import { PLATFORM_USER_UUID, SYSTEM_USER_UUID } from '../../portal.const';
 import { logApp } from '../../utils/app-logger.util';
 import {
-  isAcceptedPlatformMatch,
   PlatformCredential,
   PlatformCredentialMatch,
 } from '../platform-credential';
@@ -116,28 +115,15 @@ export const requirePlatformCaller = <Credential extends PlatformCredential>(
 };
 
 // A platform operation is judged on the platform headers alone, never on the session: a signed assertion, else the
-// platform id and token. The token lookup is shared with @platform_token and also matches an inactive registration or
-// a deployment request in any status: only the credential this operation requires, in a status it accepts, makes a
-// platform caller
+// platform id and token. Only the credential this operation requires, in a status it accepts, makes a platform caller
 export const buildPlatformPrincipal =
   (credential: PlatformCredential): PrincipalBuilder =>
-  async (context) => {
-    const principalOfMatch = (
-      match: PlatformCredentialMatch | undefined
-    ): Principal => {
-      if (
-        !match ||
-        match.credential !== credential ||
-        !isAcceptedPlatformMatch(match)
-      ) {
-        logApp.warn('Rejected platform credentials');
-        return ANONYMOUS_PRINCIPAL;
-      }
-      return { kind: 'platform', actorId: PLATFORM_USER_UUID, ...match };
-    };
-
-    return handlePlatformAuthentication(
-      await authenticatePlatform(context.req),
+  async (context) =>
+    handlePlatformAuthentication<Principal>(
+      await authenticatePlatform(context.req, {
+        credential,
+        acceptedStatusesOnly: true,
+      }),
       {
         [PlatformAuthenticationOutcome.MISSING]: () => ANONYMOUS_PRINCIPAL,
         // Thrown rather than answered UNAUTHENTICATED: the platform must learn that its assertion or its token is
@@ -146,13 +132,17 @@ export const buildPlatformPrincipal =
         [PlatformAuthenticationOutcome.REFUSED]: ({ code }) => {
           throw buildPlatformAuthenticationError(code);
         },
-        [PlatformAuthenticationOutcome.AUTHENTICATED]: ({ match }) =>
-          principalOfMatch(match),
-        [PlatformAuthenticationOutcome.TOKEN]: ({ match }) =>
-          principalOfMatch(match),
+        [PlatformAuthenticationOutcome.REJECTED]: () => {
+          logApp.warn('Rejected platform credentials');
+          return ANONYMOUS_PRINCIPAL;
+        },
+        [PlatformAuthenticationOutcome.AUTHENTICATED]: ({ match }) => ({
+          kind: 'platform',
+          actorId: PLATFORM_USER_UUID,
+          ...match,
+        }),
       }
     );
-  };
 
 export const buildPrincipal = async (
   context: GuardedContext

@@ -5,7 +5,9 @@ import {
   PlatformIdentifier,
 } from '../../../__generated__/resolvers-types';
 import {
+  isAcceptedPlatformMatch,
   loadPlatformCredentialMatch,
+  PlatformCredential,
   PlatformCredentialMatch,
 } from '../../../security/platform-credential';
 import { logApp } from '../../../utils/app-logger.util';
@@ -52,50 +54,65 @@ export enum PlatformAuthenticationMethod {
 export enum PlatformAuthenticationOutcome {
   MISSING = 'missing',
   REFUSED = 'refused',
+  REJECTED = 'rejected',
   AUTHENTICATED = 'authenticated',
-  TOKEN = 'token',
 }
 
-export type PlatformAuthentication =
+type MatchOf<Credential extends PlatformCredential> = Extract<
+  PlatformCredentialMatch,
+  { credential: Credential }
+>;
+
+export type PlatformAuthentication<
+  Credential extends PlatformCredential = PlatformCredential,
+> =
   // Neither an assertion nor a platform id and token: the caller keeps its own answer.
   | { outcome: PlatformAuthenticationOutcome.MISSING }
+  // The platform is told why, with a code of its own.
   | {
       outcome: PlatformAuthenticationOutcome.REFUSED;
       method: PlatformAuthenticationMethod;
       code: PlatformAuthenticationErrorCode;
     }
+  // A token that identifies nobody this call accepts: unknown, of another credential or in a status the call does
+  // not accept. The caller keeps its own answer.
+  | { outcome: PlatformAuthenticationOutcome.REJECTED }
   | {
       outcome: PlatformAuthenticationOutcome.AUTHENTICATED;
       method: PlatformAuthenticationMethod.ASSERTION;
-      match: RegistrationCredentialMatch;
+      match: Extract<MatchOf<Credential>, RegistrationCredentialMatch>;
       claims: PlatformAssertionClaims;
     }
-  // The token is judged by the caller, as before assertions: match is undefined when it matches nothing.
   | {
-      outcome: PlatformAuthenticationOutcome.TOKEN;
+      outcome: PlatformAuthenticationOutcome.AUTHENTICATED;
       method: PlatformAuthenticationMethod.TOKEN;
-      platformId: string;
-      token: string;
-      match: PlatformCredentialMatch | undefined;
+      match: MatchOf<Credential>;
     };
 
 export type PlatformAuthenticationOf<
   Outcome extends PlatformAuthenticationOutcome,
-> = Extract<PlatformAuthentication, { outcome: Outcome }>;
+  Credential extends PlatformCredential = PlatformCredential,
+> = Extract<PlatformAuthentication<Credential>, { outcome: Outcome }>;
 
 // One handler per outcome: a caller cannot forget one, and adding an outcome fails every caller's `check-ts`.
-export type PlatformAuthenticationHandlers<Result> = {
+export type PlatformAuthenticationHandlers<
+  Result,
+  Credential extends PlatformCredential = PlatformCredential,
+> = {
   [Outcome in PlatformAuthenticationOutcome]: (
-    authentication: PlatformAuthenticationOf<Outcome>
+    authentication: PlatformAuthenticationOf<Outcome, Credential>
   ) => Result;
 };
 
-export const handlePlatformAuthentication = <Result>(
-  authentication: PlatformAuthentication,
-  handlers: PlatformAuthenticationHandlers<Result>
+export const handlePlatformAuthentication = <
+  Result,
+  Credential extends PlatformCredential = PlatformCredential,
+>(
+  authentication: PlatformAuthentication<Credential>,
+  handlers: PlatformAuthenticationHandlers<Result, Credential>
 ): Result => {
   const handler = handlers[authentication.outcome] as (
-    authentication: PlatformAuthentication
+    authentication: PlatformAuthentication<Credential>
   ) => Result;
   return handler(authentication);
 };
@@ -104,14 +121,27 @@ const MISSING_AUTHENTICATION: PlatformAuthentication = {
   outcome: PlatformAuthenticationOutcome.MISSING,
 };
 
+const REJECTED_AUTHENTICATION: PlatformAuthentication = {
+  outcome: PlatformAuthenticationOutcome.REJECTED,
+};
+
 export type PlatformAuthenticationRequest = {
   headers?: Readonly<Record<string, unknown>>;
 };
 
-export type PlatformAuthenticationOptions = {
-  // What the operation itself names, read only when the headers do not.
-  input?: { platformId?: string | null; token?: string | null };
+export type PlatformAuthenticationOptions<
+  Credential extends PlatformCredential = PlatformCredential,
+> = {
+  // The platform id the operation itself names: an assertion must have been issued by that platform.
+  input?: { platformId?: string | null };
+  // Only this credential authenticates the call: a platform of the other kind is rejected.
+  credential?: Credential;
+  // Only an `Active` registration, or a deployment request in a hub status `PLATFORM_ACCEPTED_HUB_STATUSES` lists.
+  acceptedStatusesOnly?: boolean;
+  // An unregistered (inactive) registration matches nothing, so its token can only fall back to a deployment request.
   activeOnly?: boolean;
+  // A trial that is not bound to a platform yet may authenticate with its token, whatever platform id comes with it.
+  allowUnboundTrial?: boolean;
   // The path the assertion must be signed for (its htu claim), for a request that reads one resource. Without it, an
   // assertion that carries an htu is refused.
   htu?: string;
@@ -434,6 +464,11 @@ const verifyAssertionOnce = (
   return verdict;
 };
 
+// The platform sent an assertion, even an unreadable one: the request is then judged on it alone.
+export const hasPlatformAssertion = (
+  req: PlatformAuthenticationRequest | undefined
+): boolean => req?.headers?.[PLATFORM_ASSERTION_HEADER] !== undefined;
+
 const refusedAuthentication = (
   method: PlatformAuthenticationMethod,
   code: PlatformAuthenticationErrorCode
@@ -505,36 +540,15 @@ const authenticateWithAssertion = async (
   };
 };
 
-// A platform that enrolled a key authenticates with assertions only. A registration of another OpenAEV tenant still on
-// its token keeps working: without a match, only an active keyed registration refuses the token. A trial registers
-// with the token of its deployment request, which enrollment does not revoke: it is retired with the trial's key.
-const isTokenRetired = async (
-  match: PlatformCredentialMatch | undefined,
-  platformId: string
-): Promise<boolean> => {
-  if (!match) {
-    return PlatformConfigurationDomain.hasActiveEnrolledKey(platformId);
-  }
-  return match.credential === 'registration'
-    ? Boolean(match.registration.platformConfiguration.public_key_id)
-    : PlatformConfigurationDomain.hasActiveEnrolledKeyOnServiceInstance(
-        match.deploymentRequest.service_instance_id
-      );
-};
-
+// A platform that enrolled a key authenticates with assertions only: enrolling revokes its token. A token that matches
+// nothing while an active registration of that platform holds a key is a revoked token, so the platform is told to
+// reconnect. A registration of another OpenAEV tenant still on its token keeps working, since its token matches.
 const authenticateWithToken = async (
   req: PlatformAuthenticationRequest,
-  { input, activeOnly }: PlatformAuthenticationOptions
+  { activeOnly, allowUnboundTrial }: PlatformAuthenticationOptions
 ): Promise<PlatformAuthentication> => {
-  // The id and token come as a pair, from the headers or else from the input as before: a header token is never
-  // completed by an input platform id.
-  const headerToken = headerValue(req, PLATFORM_TOKEN_HEADER);
-  const { token, platformId } = headerToken
-    ? { token: headerToken, platformId: headerValue(req, PLATFORM_ID_HEADER) }
-    : {
-        token: inputValue(input?.token),
-        platformId: inputValue(input?.platformId),
-      };
+  const token = headerValue(req, PLATFORM_TOKEN_HEADER);
+  const platformId = headerValue(req, PLATFORM_ID_HEADER);
   if (!token || !platformId) {
     return MISSING_AUTHENTICATION;
   }
@@ -543,8 +557,12 @@ const authenticateWithToken = async (
     platform_id: platformId,
     token,
     activeOnly,
+    allowUnboundTrial,
   });
-  if (await isTokenRetired(match, platformId)) {
+  if (!match) {
+    if (!(await PlatformConfigurationDomain.hasActiveEnrolledKey(platformId))) {
+      return REJECTED_AUTHENTICATION;
+    }
     const code = UnauthenticatedErrorCode.PlatformTokenRefused;
     logRefusal({
       method: PlatformAuthenticationMethod.TOKEN,
@@ -554,37 +572,55 @@ const authenticateWithToken = async (
     return refusedAuthentication(PlatformAuthenticationMethod.TOKEN, code);
   }
 
-  if (match) {
-    logApp.info('Platform authenticated', {
-      method: PlatformAuthenticationMethod.TOKEN,
-      platformId: match.platformId,
-      credential: match.credential,
-    });
-  }
-  return {
-    outcome: PlatformAuthenticationOutcome.TOKEN,
+  logApp.info('Platform authenticated', {
     method: PlatformAuthenticationMethod.TOKEN,
-    platformId,
-    token,
+    platformId: match.platformId,
+    credential: match.credential,
+  });
+  return {
+    outcome: PlatformAuthenticationOutcome.AUTHENTICATED,
+    method: PlatformAuthenticationMethod.TOKEN,
     match,
   };
 };
 
+const isAcceptable = (
+  match: PlatformCredentialMatch,
+  { credential, acceptedStatusesOnly }: PlatformAuthenticationOptions
+): boolean =>
+  (credential === undefined || match.credential === credential) &&
+  (!acceptedStatusesOnly || isAcceptedPlatformMatch(match));
+
 /**
- * Authenticates a platform (OpenCTI, OpenAEV, XTM One) from its request: a signed assertion when the request carries
- * one, else its platform id and token. A request with an assertion is judged on it alone: a refused assertion is
- * never retried as a token. The organization of an accepted assertion is the one of its registration.
+ * Authenticates a platform (OpenCTI, OpenAEV, XTM One) from its request, for every call that accepts one: a signed
+ * assertion when the request carries one, else its platform id and token. A request with an assertion is judged on it
+ * alone: a refused assertion is never retried as a token. The organization of an accepted assertion is the one of its
+ * registration. The options say which credentials the call accepts, so the answer is the verdict: the caller only
+ * reacts to it, and judges nothing itself.
  */
-export const authenticatePlatform = async (
+export const authenticatePlatform = async <
+  Credential extends PlatformCredential = PlatformCredential,
+>(
   req: PlatformAuthenticationRequest | undefined,
-  options: PlatformAuthenticationOptions = {}
-): Promise<PlatformAuthentication> => {
+  options: PlatformAuthenticationOptions<Credential> = {}
+): Promise<PlatformAuthentication<Credential>> => {
   if (!req) {
     return MISSING_AUTHENTICATION;
   }
-  const assertion = req.headers?.[PLATFORM_ASSERTION_HEADER];
-  if (assertion !== undefined) {
-    return authenticateWithAssertion(req, assertion, options);
+  const authentication = hasPlatformAssertion(req)
+    ? await authenticateWithAssertion(
+        req,
+        req.headers?.[PLATFORM_ASSERTION_HEADER],
+        options
+      )
+    : await authenticateWithToken(req, options);
+
+  if (
+    authentication.outcome === PlatformAuthenticationOutcome.AUTHENTICATED &&
+    !isAcceptable(authentication.match, options)
+  ) {
+    return REJECTED_AUTHENTICATION;
   }
-  return authenticateWithToken(req, options);
+  // The only cast: `isAcceptable` just checked the credential the options name.
+  return authentication as PlatformAuthentication<Credential>;
 };

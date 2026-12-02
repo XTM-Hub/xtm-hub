@@ -1,4 +1,5 @@
 import { Knex } from 'knex';
+import { v4 as uuidv4 } from 'uuid';
 import z from 'zod';
 import { db, dbRaw } from '../../../../knexfile';
 import {
@@ -7,6 +8,8 @@ import {
   PlatformContract,
   PlatformIdentifier,
 } from '../../../__generated__/resolvers-types';
+import { withTransaction } from '../../../context/database.context';
+import DeploymentRequest from '../../../model/kanel/public/DeploymentRequest';
 import { OrganizationId } from '../../../model/kanel/public/Organization';
 import PlatformConfiguration, {
   PlatformConfigurationMutator,
@@ -263,7 +266,7 @@ export const PlatformConfigurationDomain = {
     return row ? resolvePlatformFromJoinedRow(row) : undefined;
   },
 
-  // Whether an active registration of the platform has enrolled a key: its token no longer authenticates it.
+  // Whether an active registration of the platform has enrolled a key: its token was replaced, and no longer authenticates it.
   hasActiveEnrolledKey: async (platform_id: string): Promise<boolean> => {
     if (!isUuid(platform_id)) {
       return false;
@@ -276,24 +279,10 @@ export const PlatformConfigurationDomain = {
     return row !== undefined;
   },
 
-  // Whether the registration of a service instance has enrolled a key. A trial registers with the token of its
-  // deployment request, which enrollment does not revoke: that token must stop authenticating the trial too.
-  hasActiveEnrolledKeyOnServiceInstance: async (
-    service_instance_id: ServiceInstanceId
-  ): Promise<boolean> => {
-    if (!isUuid(service_instance_id)) {
-      return false;
-    }
-    const row = await db<PlatformConfiguration>('PlatformConfiguration')
-      .where('service_instance_id', '=', service_instance_id)
-      .where('status', '=', PlatformConfigurationStatus.Active)
-      .whereNotNull('public_key_id')
-      .first('service_instance_id');
-    return row !== undefined;
-  },
-
   // Stores the key and revokes the token in one statement: of two concurrent enrollments with the same token, only
-  // the first matches, so a second key can never replace the first one here.
+  // the first matches, so a second key can never replace the first one here. A trial registers with the token of its
+  // deployment request, which no longer vouches for it once it holds a key: that token is replaced in the same
+  // transaction by one nobody knows, since the column cannot be null.
   enrollKey: async ({
     platform_id,
     tenant_id,
@@ -309,20 +298,27 @@ export const PlatformConfigurationDomain = {
       return undefined;
     }
 
-    const qb = db<PlatformConfiguration>('PlatformConfiguration')
-      .where('platform_id', '=', platform_id)
-      .where('token', '=', token);
+    return withTransaction(async () => {
+      const qb = db<PlatformConfiguration>('PlatformConfiguration')
+        .where('platform_id', '=', platform_id)
+        .where('token', '=', token);
 
-    const [enrolled] = await whereTenant(qb, tenant_id)
-      .update({
-        public_key: JSON.stringify(publicKey),
-        public_key_id: publicKey.kid,
-        key_enrolled_at: new Date(),
-        token: null,
-      })
-      .returning('*');
+      const [enrolled] = await whereTenant(qb, tenant_id)
+        .update({
+          public_key: JSON.stringify(publicKey),
+          public_key_id: publicKey.kid,
+          key_enrolled_at: new Date(),
+          token: null,
+        })
+        .returning('*');
 
-    return enrolled;
+      if (enrolled) {
+        await db<DeploymentRequest>('DeploymentRequest')
+          .where('service_instance_id', '=', enrolled.service_instance_id)
+          .update({ platform_token: uuidv4() });
+      }
+      return enrolled;
+    });
   },
 
   loadConfigurationByPlatform: async (

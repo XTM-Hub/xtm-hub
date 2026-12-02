@@ -879,6 +879,40 @@ describe('platformConfigurationDomain', () => {
       expect(configuration).toBeUndefined();
     });
 
+    it('should replace the token of the trial deployment request of the service instance', async () => {
+      // Given
+      const trialPlatformId = uuidv4();
+      const trialRegistrationToken = uuidv4();
+      const trial =
+        await TestHelper.deploymentRequest.createWithServiceInstanceAndSubscription(
+          { platform_id: trialPlatformId }
+        );
+      await TestHelper.platformConfiguration.create({
+        service_instance_id: trial.service_instance_id,
+        platform_id: trialPlatformId,
+        tenant_id: null,
+        token: trialRegistrationToken,
+      });
+
+      // When
+      await PlatformConfigurationDomain.enrollKey({
+        platform_id: trialPlatformId,
+        tenant_id: null,
+        token: trialRegistrationToken,
+        publicKey: makePublicKey(KEY_ID),
+      });
+
+      // Then
+      const [deploymentRequest] = await TestHelper.deploymentRequest.loadMany({
+        id: trial.id,
+      });
+      await TestHelper.platformConfiguration.delete({
+        service_instance_id: trial.service_instance_id,
+      });
+      await TestHelper.deploymentRequest.deleteAllWithServiceInstanceAndSubscription();
+      expect(deploymentRequest.platform_token).not.toBe(trial.platform_token);
+    });
+
     it.each([
       {
         name: 'another token',

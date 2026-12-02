@@ -64,14 +64,11 @@ const ORGANIZATION_OF_OUTCOME: PlatformAuthenticationHandlers<Organization> = {
   [PlatformAuthenticationOutcome.REFUSED]: ({ code }) => {
     throw buildPlatformAuthenticationError(code);
   },
+  [PlatformAuthenticationOutcome.REJECTED]: () => {
+    throw buildInvalidPlatformTokenError();
+  },
   [PlatformAuthenticationOutcome.AUTHENTICATED]: ({ match }) =>
     match.organization,
-  [PlatformAuthenticationOutcome.TOKEN]: ({ match }) => {
-    if (!match) {
-      throw buildInvalidPlatformTokenError();
-    }
-    return match.organization;
-  },
 };
 
 const loadAuthenticatedPlatformOrganization = async (
@@ -79,7 +76,7 @@ const loadAuthenticatedPlatformOrganization = async (
   args: Record<string, ResolverArgumentValue>
 ) => {
   // An unregistered (inactive) registration no longer authenticates its platform. A Hub-deployed trial still does
-  // through its deployment request.
+  // through its deployment request, whatever its hub status.
   const authentication = await authenticatePlatform(req, {
     input: { platformId: readInputPlatformId(args) },
     activeOnly: true,

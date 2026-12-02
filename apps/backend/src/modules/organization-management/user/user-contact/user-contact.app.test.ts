@@ -22,14 +22,13 @@ import {
   PlatformIdentifier,
 } from '../../../../__generated__/resolvers-types';
 import { requestContext } from '../../../../context/request.context';
+import { loadPlatformCredentialMatch } from '../../../../security/platform-credential';
 import { ErrorCode } from '../../../../utils/error/error.code';
 import { contactSalesRateLimiter } from '../../../../utils/rate-limit.util';
 import * as utils from '../../../../utils/utils';
-import {
-  FullPlatformConfiguration,
-  PlatformConfigurationDomain,
-} from '../../../registration/platform-configuration/platform-configuration.domain';
+import { PlatformConfigurationDomain } from '../../../registration/platform-configuration/platform-configuration.domain';
 import { RegistrationApp } from '../../../registration/registration.app';
+import { OrganizationDomain } from '../../organization/organization.domain';
 import { UserContactApp } from './user-contact.app';
 
 vi.mock('config', async (importOriginal) => {
@@ -344,6 +343,8 @@ describe('user contact app', () => {
   });
 
   describe('contactSalesFromPlatform', () => {
+    const MESSAGE = 'Please call me';
+
     const expectSentContact = (contact: Record<string, string>) =>
       expect(fetchSpy).toHaveBeenCalledWith(
         expect.any(String),
@@ -351,6 +352,14 @@ describe('user contact app', () => {
           body: JSON.stringify({ type: 'reachOutSales', ...contact }),
         })
       );
+
+    const matchOf = async (platform_id: string, token: string) => {
+      const match = await loadPlatformCredentialMatch({ platform_id, token });
+      if (!match) {
+        throw new Error('The platform id and token must match a credential');
+      }
+      return match;
+    };
 
     beforeEach(() => {
       fetchSpy = vi.spyOn(global, 'fetch').mockResolvedValue({} as Response);
@@ -361,7 +370,7 @@ describe('user contact app', () => {
       });
     });
 
-    it('should send the trial requester as contact for a trial deployment token', async () => {
+    it('should send the trial requester as contact for a trial deployment request', async () => {
       // Given
       const platformId = uuidv4();
       const deploymentRequest =
@@ -371,9 +380,8 @@ describe('user contact app', () => {
 
       // When
       await UserContactApp.contactSalesFromPlatform({
-        message: 'Please call me',
-        platformId,
-        platformToken: deploymentRequest.platform_token!,
+        message: MESSAGE,
+        match: await matchOf(platformId, deploymentRequest.platform_token),
       });
 
       // Then
@@ -382,12 +390,11 @@ describe('user contact app', () => {
         firstname: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.FIRST_NAME,
         lastname: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.LAST_NAME,
         company: TEST_ORGANIZATIONS.FILIGRAN.NAME,
-        message:
-          'opencti: Message sent for free trial: pending trial.\n\nPlease call me',
+        message: `opencti: Message sent for free trial: pending trial.\n\n${MESSAGE}`,
       });
     });
 
-    it('should send the registerer as contact for a registration token', async () => {
+    it('should send the registerer as contact for a registration', async () => {
       // Given
       const platformId = uuidv4();
       requestContext.set(requestContextRegistererUserSecondOrga);
@@ -406,9 +413,8 @@ describe('user contact app', () => {
 
       // When
       await UserContactApp.contactSalesFromPlatform({
-        message: 'Please call me',
-        platformId,
-        platformToken: token,
+        message: MESSAGE,
+        match: await matchOf(platformId, token),
       });
 
       // Then
@@ -419,7 +425,42 @@ describe('user contact app', () => {
         lastname:
           TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.LAST_NAME,
         company: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME,
-        message: 'opencti: Please call me',
+        message: `opencti: ${MESSAGE}`,
+      });
+    });
+
+    it('should send the registerer as contact for the registration an assertion authenticates', async () => {
+      // Given
+      const caller = await TestHelper.keyedPlatformCaller.create();
+      const registration =
+        (await PlatformConfigurationDomain.loadResolvedConfigurationByServiceInstance(
+          caller.serviceInstanceId
+        ))!;
+      const organization = (await OrganizationDomain.loadOrganizationBy({
+        id: caller.organizationId,
+      }))!;
+
+      // When
+      await UserContactApp.contactSalesFromPlatform({
+        message: MESSAGE,
+        match: {
+          platformId: caller.platformId,
+          credential: 'registration',
+          registration,
+          organization,
+        },
+      });
+      await caller.cleanup();
+
+      // Then
+      expectSentContact({
+        email: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.EMAIL,
+        firstname:
+          TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.FIRST_NAME,
+        lastname:
+          TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.LAST_NAME,
+        company: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME,
+        message: `opencti: ${MESSAGE}`,
       });
     });
 
@@ -431,9 +472,8 @@ describe('user contact app', () => {
           { platform_id: platformId }
         );
       const input = {
-        message: 'Please call me',
-        platformId,
-        platformToken: deploymentRequest.platform_token!,
+        message: MESSAGE,
+        match: await matchOf(platformId, deploymentRequest.platform_token),
       };
       for (let sent = 0; sent < 5; sent++) {
         await UserContactApp.contactSalesFromPlatform(input);
@@ -447,113 +487,21 @@ describe('user contact app', () => {
       expect(fetchSpy).toHaveBeenCalledTimes(5);
     });
 
-    describe('authenticated by an assertion', () => {
-      const MESSAGE = 'Please call me';
-      let caller: Awaited<
-        ReturnType<typeof TestHelper.keyedPlatformCaller.create>
-      >;
-      let registration: FullPlatformConfiguration;
-
-      beforeEach(async () => {
-        caller = await TestHelper.keyedPlatformCaller.create();
-        registration =
-          (await PlatformConfigurationDomain.loadResolvedConfigurationByServiceInstance(
-            caller.serviceInstanceId
-          ))!;
-      });
-
-      afterEach(async () => {
-        await caller.cleanup();
-      });
-
-      it('should send the registerer as contact for the registration', async () => {
-        // When
-        await UserContactApp.contactSalesFromPlatform({
-          message: MESSAGE,
-          registration,
-        });
-
-        // Then
-        expectSentContact({
-          email: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.EMAIL,
-          firstname:
-            TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.FIRST_NAME,
-          lastname:
-            TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.LAST_NAME,
-          company: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME,
-          message: `opencti: ${MESSAGE}`,
-        });
-      });
-
-      it('should refuse a sixth message from the same platform within the hour without sending it', async () => {
-        // Given
-        for (let sent = 0; sent < 5; sent++) {
-          await UserContactApp.contactSalesFromPlatform({
-            message: MESSAGE,
-            registration,
-          });
-        }
-
-        // When
-        const call = UserContactApp.contactSalesFromPlatform({
-          message: MESSAGE,
-          registration,
-        });
-
-        // Then
-        await expect(call).rejects.toThrow(ErrorCode.TooManyRequests);
-        expect(fetchSpy).toHaveBeenCalledTimes(5);
-      });
-    });
-
-    it('should refuse an unknown platform token without sending anything', async () => {
-      // When
-      const call = UserContactApp.contactSalesFromPlatform({
-        platformId: uuidv4(),
-        platformToken: uuidv4(),
-      });
-
-      // Then
-      await expect(call).rejects.toThrow(ErrorCode.InvalidPlatformToken);
-      expect(fetchSpy).not.toHaveBeenCalled();
-    });
-
-    it.each`
-      description                      | platformId    | platformToken
-      ${'a platform id not a UUID'}    | ${'not-a-id'} | ${uuidv4()}
-      ${'a platform token not a UUID'} | ${uuidv4()}   | ${'not-a-token'}
-    `(
-      'should refuse $description without sending anything',
-      async ({
-        platformId,
-        platformToken,
-      }: {
-        platformId: string;
-        platformToken: string;
-      }) => {
-        // When
-        const call = UserContactApp.contactSalesFromPlatform({
-          platformId,
-          platformToken,
-        });
-
-        // Then
-        await expect(call).rejects.toThrow(ErrorCode.InvalidPlatformToken);
-        expect(fetchSpy).not.toHaveBeenCalled();
-      }
-    );
-
-    it('should refuse a trial deployment token used with another platform id', async () => {
+    it('should refuse a deployment request that is not a trial without sending anything', async () => {
       // Given
+      const platformId = uuidv4();
       const deploymentRequest =
         await TestHelper.deploymentRequest.createWithServiceInstanceAndSubscription(
-          { platform_id: uuidv4() }
+          {
+            platform_id: platformId,
+            type: DeploymentRequestDeploymentType.Bundle,
+          }
         );
 
       // When
       const call = UserContactApp.contactSalesFromPlatform({
-        platformId: uuidv4(),
-        platformToken: deploymentRequest.platform_token!,
+        message: MESSAGE,
+        match: await matchOf(platformId, deploymentRequest.platform_token),
       });
 
       // Then

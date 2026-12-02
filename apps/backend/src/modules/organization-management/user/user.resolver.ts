@@ -364,27 +364,30 @@ const resolvers: Resolvers = {
         }
 
         // Without a Hub session, only a platform calling with its own assertion, or its own id and token, can send a
-        // message. The platform id argument is the Hub user's choice of trial: a platform is known by its headers.
-        const authentication = await authenticatePlatform(portalContext.req);
-        await handlePlatformAuthentication(authentication, {
-          [PlatformAuthenticationOutcome.MISSING]: () => {
-            throw new Error(ErrorCode.InvalidPlatformToken);
-          },
-          [PlatformAuthenticationOutcome.REFUSED]: ({ code }) => {
-            throw buildPlatformAuthenticationError(code);
-          },
-          [PlatformAuthenticationOutcome.AUTHENTICATED]: ({ match }) =>
-            UserContactApp.contactSalesFromPlatform({
-              message: message ?? undefined,
-              registration: match.registration,
-            }),
-          [PlatformAuthenticationOutcome.TOKEN]: ({ platformId, token }) =>
-            UserContactApp.contactSalesFromPlatform({
-              message: message ?? undefined,
-              platformId,
-              platformToken: token,
-            }),
-        });
+        // message. The platform id argument is the Hub user's choice of trial: a platform is known by its headers. A
+        // trial that has not registered yet is known by its token alone.
+        await handlePlatformAuthentication(
+          await authenticatePlatform(portalContext.req, {
+            activeOnly: true,
+            allowUnboundTrial: true,
+          }),
+          {
+            [PlatformAuthenticationOutcome.MISSING]: () => {
+              throw new Error(ErrorCode.InvalidPlatformToken);
+            },
+            [PlatformAuthenticationOutcome.REFUSED]: ({ code }) => {
+              throw buildPlatformAuthenticationError(code);
+            },
+            [PlatformAuthenticationOutcome.REJECTED]: () => {
+              throw new Error(ErrorCode.InvalidPlatformToken);
+            },
+            [PlatformAuthenticationOutcome.AUTHENTICATED]: ({ match }) =>
+              UserContactApp.contactSalesFromPlatform({
+                message: message ?? undefined,
+                match,
+              }),
+          }
+        );
         return { success: true };
       } catch (error) {
         // Its own code tells the platform to reconnect: mapping it would leave only UNAUTHENTICATED.

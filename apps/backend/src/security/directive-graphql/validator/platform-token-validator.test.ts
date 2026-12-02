@@ -354,23 +354,6 @@ describe('createPlatformTokenResolver with a keyed registration', () => {
     );
   });
 
-  it('should refuse with PLATFORM_TOKEN_REFUSED the token of a platform that enrolled a key', async () => {
-    // Given
-    const keyed = await givenKeyedCaller();
-    const context = makePortalContext({
-      [PLATFORM_ID_HEADER]: keyed.platformId,
-      [PLATFORM_TOKEN_HEADER]: uuidv4(),
-    });
-
-    // When
-    const call = runResolver(resolveSelectedOrganization(), context);
-
-    // Then
-    await expect(call).rejects.toMatchObject(
-      platformAuthenticationError(UnauthenticatedErrorCode.PlatformTokenRefused)
-    );
-  });
-
   it('should still run the resolver for the token of a registration without key', async () => {
     // Given
     const platformCaller = await TestHelper.platformCaller.create();

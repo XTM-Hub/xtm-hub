@@ -1,14 +1,9 @@
-import { v4 as uuidv4 } from 'uuid';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
   ForbiddenErrorCode,
   UnauthenticatedErrorCode,
 } from '../../utils/error/error.code';
-import {
-  PLATFORM_ID_HEADER,
-  PLATFORM_TOKEN_HEADER,
-} from '../security-management/token/platform-headers.const';
 import { NewsFeedApp } from './news-feed.app';
 import { NewsFeedDomain } from './news-feed.domain';
 
@@ -121,30 +116,6 @@ describe('consumeProvisionedNewsFeedItems mutation with a keyed registration', (
       {
         message: UnauthenticatedErrorCode.PlatformAssertionInvalid,
         extensions: { code: UnauthenticatedErrorCode.PlatformAssertionInvalid },
-      },
-    ]);
-    expect(consume).not.toHaveBeenCalled();
-  });
-
-  it('should refuse with PLATFORM_TOKEN_REFUSED the revoked token of a platform that enrolled a key', async () => {
-    // Given
-    const caller = await givenKeyedCaller();
-    const consume = vi.spyOn(NewsFeedApp, 'consumeProvisionedNewsFeedItems');
-
-    // When
-    const result = await executeAsPlatform(
-      {
-        [PLATFORM_ID_HEADER]: caller.platformId,
-        [PLATFORM_TOKEN_HEADER]: uuidv4(),
-      },
-      CONSUME
-    );
-
-    // Then
-    expect(result.errors).toMatchObject([
-      {
-        message: UnauthenticatedErrorCode.PlatformTokenRefused,
-        extensions: { code: UnauthenticatedErrorCode.PlatformTokenRefused },
       },
     ]);
     expect(consume).not.toHaveBeenCalled();

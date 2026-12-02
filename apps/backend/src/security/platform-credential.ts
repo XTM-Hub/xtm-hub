@@ -40,10 +40,13 @@ export const loadPlatformCredentialMatch = async ({
   platform_id,
   token,
   activeOnly,
+  allowUnboundTrial,
 }: {
   platform_id: string;
   token: string;
   activeOnly?: boolean;
+  // A deployment request that names no platform yet matches, instead of only the one of this platform id.
+  allowUnboundTrial?: boolean;
 }): Promise<PlatformCredentialMatch | undefined> => {
   const registration =
     await PlatformConfigurationDomain.loadResolvedConfigurationByPlatformAndToken(
@@ -68,8 +71,9 @@ export const loadPlatformCredentialMatch = async ({
   const deploymentRequest = await validateAndGetRequestedPlatformToken({
     platform_id,
     token,
+    allowUnbound: allowUnboundTrial,
   });
-  if (!deploymentRequest || deploymentRequest.platform_id === null) {
+  if (!deploymentRequest) {
     return undefined;
   }
 
@@ -80,7 +84,7 @@ export const loadPlatformCredentialMatch = async ({
     return undefined;
   }
   return {
-    platformId: deploymentRequest.platform_id,
+    platformId: deploymentRequest.platform_id ?? platform_id,
     credential: 'deploymentRequest',
     deploymentRequest,
     organization,
