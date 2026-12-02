@@ -104,6 +104,16 @@ entity accepts, each mapped to the handler that writes its column or join. `appl
 an entity with no list refuses every key. **A new filter is not usable until it is added to the list of its entity.**
 A new key in a GraphQL filter enum changes nothing on its own.
 
+### Ordering
+
+`paginate` never uses the `orderBy` of a request as a column name either. `ORDER_ALLOW_LISTS` in `knexfile.ts` lists, per
+table, the value of its GraphQL ordering enum mapped to the column it sorts, qualified with the table (or the alias the
+query gives a join). `paginate` takes the **enum value** as `orderBy`, not a column — a caller does not map or prefix it —
+and refuses any other value with `INVALID_ORDER_BY` (a client error) before the query is built; a table with no list
+refuses every `orderBy`. **A new ordering value is not usable until it is added to the list of its table**, and its column
+must exist in the query (add the join in the domain). The two queries backed by `User` sort on the same columns, so they share one list.
+A query that orders without `paginate` (the SaaS manager instances query) is outside this list: never feed it a request value as a column.
+
 ### Free-text search
 
 `searchTerm` on a paginated query is served by `applySearch` in `knexfile.ts`, which builds its `ILIKE` clauses from

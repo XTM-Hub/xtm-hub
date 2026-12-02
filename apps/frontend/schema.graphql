@@ -848,7 +848,6 @@ enum DocumentOrdering {
   description
   created_at
   updated_at
-  download_number
   name
 }
 
@@ -2665,12 +2664,6 @@ enum UserServiceOrdering {
   first_name
   last_name
   email
-  service_name
-  service_provider
-  service_type
-  service_description
-  subscription_status
-  ordering
 }
 
 input UserServiceAddInput {

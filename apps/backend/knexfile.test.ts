@@ -12,11 +12,22 @@ import {
   paginate,
 } from './knexfile';
 import {
+  CompetitorOrdering,
   DeploymentRequestFilterKey,
+  DeploymentRequestOrdering,
+  DocumentOrdering,
+  EpicOrdering,
   FilterKey,
   LogicalOperator,
+  OrganizationOrdering,
   ServiceInstanceFilterKey,
+  ServiceInstanceOrdering,
+  SolutionCategoryOrdering,
   SubscriptionFilterKey,
+  SubscriptionOrdering,
+  UseCaseOrdering,
+  UserOrdering,
+  UserServiceOrdering,
 } from './src/__generated__/resolvers-types';
 import { BadRequestErrorCode } from './src/utils/error/error.code';
 
@@ -39,6 +50,140 @@ const errorOf = (fn: () => unknown): unknown => {
 const invalidFilterKeyError = {
   message: BadRequestErrorCode.InvalidFilterKey,
   extensions: { code: 'BAD_REQUEST' },
+};
+
+const invalidOrderByError = {
+  message: BadRequestErrorCode.InvalidOrderBy,
+  extensions: { code: 'BAD_REQUEST' },
+};
+
+// What each entity may order on: the value of the request and the column it must sort, explicit on purpose
+const ORDERINGS: Array<{
+  type: DatabaseType;
+  orderings: Record<string, string>;
+  enumValues?: string[];
+}> = [
+  {
+    type: 'Competitor',
+    enumValues: Object.values(CompetitorOrdering),
+    orderings: {
+      name: '"Competitor"."name"',
+      tier: '"Competitor"."tier"',
+      domain: '"Competitor"."domain"',
+    },
+  },
+  {
+    type: 'DeploymentRequest',
+    enumValues: Object.values(DeploymentRequestOrdering),
+    orderings: {
+      requester_email: '"User"."email"',
+      organization_name: '"Organization"."name"',
+      start_date: '"DeploymentRequest"."start_date"',
+      end_date: '"DeploymentRequest"."end_date"',
+      hub_status: '"DeploymentRequest"."hub_status"',
+      region: '"DeploymentRequest"."region"',
+      ordering: '"DeploymentRequest"."ordering"',
+      request_date: '"DeploymentRequest"."request_date"',
+      cancellation_date: '"DeploymentRequest"."cancellation_date"',
+      cancellation_user_email: '"CancellationUser"."email"',
+      cancellation_reason: '"DeploymentRequest"."cancellation_reason"',
+    },
+  },
+  {
+    type: 'Document',
+    enumValues: Object.values(DocumentOrdering),
+    orderings: {
+      file_name: '"Document"."file_name"',
+      description: '"Document"."description"',
+      created_at: '"Document"."created_at"',
+      updated_at: '"Document"."updated_at"',
+      name: '"Document"."name"',
+    },
+  },
+  {
+    type: 'Epic',
+    enumValues: Object.values(EpicOrdering),
+    orderings: { title: '"Epic"."title"' },
+  },
+  {
+    type: 'NewsFeedItem',
+    orderings: { creation_date: '"NewsFeedItem"."creation_date"' },
+  },
+  {
+    type: 'Organization',
+    enumValues: Object.values(OrganizationOrdering),
+    orderings: { name: '"Organization"."name"' },
+  },
+  {
+    type: 'ServiceInstance',
+    enumValues: Object.values(ServiceInstanceOrdering),
+    orderings: {
+      name: '"ServiceInstance"."name"',
+      description: '"ServiceInstance"."description"',
+      ordering: '"ServiceInstance"."ordering"',
+    },
+  },
+  {
+    type: 'SolutionCategory',
+    enumValues: Object.values(SolutionCategoryOrdering),
+    orderings: { name: '"SolutionCategory"."name"' },
+  },
+  {
+    type: 'Subscription',
+    enumValues: Object.values(SubscriptionOrdering),
+    orderings: {
+      organization_name: '"Organization"."name"',
+      start_date: '"Subscription"."start_date"',
+      end_date: '"Subscription"."end_date"',
+      service_name: '"ServiceInstance"."name"',
+      service_description: '"ServiceDefinition"."description"',
+      service_type: '"ServiceDefinition"."identifier"',
+      service_provider: '"ServiceDefinition"."name"',
+    },
+  },
+  {
+    type: 'UseCase',
+    enumValues: Object.values(UseCaseOrdering),
+    orderings: { name: '"UseCase"."name"', color: '"UseCase"."color"' },
+  },
+  {
+    type: 'User',
+    enumValues: Object.values(UserOrdering),
+    orderings: {
+      email: '"User"."email"',
+      first_name: '"User"."first_name"',
+      last_name: '"User"."last_name"',
+      disabled: '"User"."disabled"',
+      country: '"User"."country"',
+      last_login: '"User"."last_login"',
+      invitation_date: '"User"."invitation_date"',
+    },
+  },
+  {
+    type: 'User_Service',
+    enumValues: Object.values(UserServiceOrdering),
+    orderings: {
+      first_name: '"user"."first_name"',
+      last_name: '"user"."last_name"',
+      email: '"user"."email"',
+    },
+  },
+];
+
+// A query that cannot be sent: reaching PostgreSQL with it would be seen by this spy
+const watchExecution = (type: DatabaseType) => {
+  const queryContext = database(type);
+  const execute = vi.spyOn(queryContext, 'then');
+  return { queryContext, execute };
+};
+
+// A query that is captured instead of sent: its page is empty, so only the SQL it built can be read
+const captureQuery = (type: DatabaseType) => {
+  const queryContext = database(type);
+  vi.spyOn(queryContext, 'then').mockImplementation((onFulfilled, onRejected) =>
+    Promise.resolve<never[]>([]).then(onFulfilled, onRejected)
+  );
+  return queryContext;
 };
 
 const fakeType = (): DatabaseType =>
@@ -517,6 +662,199 @@ describe('knexfile', () => {
         'integration_type',
         'CONNECTOR',
       ]);
+    });
+  });
+
+  describe('order allow-list', () => {
+    const LEGITIMATE = ORDERINGS.flatMap(({ type, orderings }) =>
+      Object.entries(orderings).flatMap(([orderBy, column]) =>
+        ['asc', 'desc'].map((orderMode) => ({
+          type,
+          orderBy,
+          orderMode,
+          expectedSql: `order by ${column} ${orderMode} nulls last`,
+        }))
+      )
+    );
+
+    it.each(LEGITIMATE)(
+      'should order $type by $orderBy $orderMode on the column it names',
+      async ({ type, orderBy, orderMode, expectedSql }) => {
+        // Given
+        const queryContext = captureQuery(type);
+
+        // When
+        await paginate(
+          type,
+          { first: 10, orderBy, orderMode },
+          {},
+          queryContext
+        );
+
+        // Then
+        expect(queryContext.toSQL().sql).toContain(expectedSql);
+      }
+    );
+
+    it.each(ORDERINGS.filter(({ enumValues }) => enumValues))(
+      'should list every value of the ordering enum of $type, and only those',
+      ({ type, orderings, enumValues = [] }) => {
+        // Given / When
+        const unaccounted = enumValues.filter((value) => !(value in orderings));
+        const listedButUnknown = Object.keys(orderings).filter(
+          (value) => !enumValues.includes(value)
+        );
+
+        // Then
+        expect({ type, unaccounted, listedButUnknown }).toEqual({
+          type,
+          unaccounted: [],
+          listedButUnknown: [],
+        });
+      }
+    );
+
+    const NOT_LISTED = [
+      'id',
+      'password',
+      'salt',
+      'platform_token',
+      'User.email',
+      'Document.name',
+      '"; DROP TABLE "User"; --',
+      'name; select 1',
+      '',
+      ' ',
+      'constructor',
+      '__proto__',
+      'toString',
+    ];
+
+    const TYPES_WITH_AN_ALLOW_LIST: DatabaseType[] = [
+      'Document',
+      'User',
+      'Subscription',
+      'ServiceInstance',
+    ];
+
+    it.each(
+      TYPES_WITH_AN_ALLOW_LIST.flatMap((type) =>
+        NOT_LISTED.map((orderBy) => ({ type, orderBy }))
+      )
+    )(
+      'should refuse the value $orderBy on $type before any query is built and never reach PostgreSQL',
+      async ({ type, orderBy }) => {
+        // Given
+        const { queryContext, execute } = watchExecution(type);
+
+        // When
+        const result = paginate(type, { first: 10, orderBy }, {}, queryContext);
+
+        // Then
+        await expect(result).rejects.toMatchObject(invalidOrderByError);
+        expect(execute).not.toHaveBeenCalled();
+        expect(queryContext.toSQL().sql).not.toContain('order by');
+      }
+    );
+
+    const CROSS_ENTITY: Array<{ type: DatabaseType; orderBy: string }> = [
+      { type: 'Document', orderBy: SubscriptionOrdering.ServiceName },
+      { type: 'Document', orderBy: UserOrdering.Email },
+      { type: 'Subscription', orderBy: DocumentOrdering.FileName },
+      { type: 'User', orderBy: DocumentOrdering.Name },
+      { type: 'Organization', orderBy: 'personal_space' },
+      { type: 'DeploymentRequest', orderBy: 'platform_token' },
+    ];
+
+    it.each(CROSS_ENTITY)(
+      'should refuse $orderBy on $type even if the ordering enum of another entity lists it',
+      async ({ type, orderBy }) => {
+        // Given
+        const { queryContext, execute } = watchExecution(type);
+
+        // When
+        const result = paginate(type, { first: 10, orderBy }, {}, queryContext);
+
+        // Then
+        await expect(result).rejects.toMatchObject(invalidOrderByError);
+        expect(execute).not.toHaveBeenCalled();
+      }
+    );
+
+    it('should refuse every orderBy on an entity that has no allow-list', async () => {
+      // Given
+      const { queryContext, execute } = watchExecution('ApiToken');
+
+      // When
+      const result = paginate(
+        'ApiToken',
+        { first: 10, orderBy: 'created_at' },
+        {},
+        queryContext
+      );
+
+      // Then
+      await expect(result).rejects.toMatchObject(invalidOrderByError);
+      expect(execute).not.toHaveBeenCalled();
+    });
+
+    it('should refuse an orderBy before it applies the filters', async () => {
+      // Given
+      const { queryContext } = watchExecution('Document');
+
+      // When
+      const result = paginate(
+        'Document',
+        {
+          first: 10,
+          orderBy: 'password',
+          filters: [{ key: FilterKey.Slug, value: ['x'] }],
+        },
+        {},
+        queryContext
+      );
+
+      // Then
+      await expect(result).rejects.toMatchObject(invalidOrderByError);
+      expect(queryContext.toSQL().sql).not.toContain('where');
+    });
+
+    it('should not order, nor refuse, a request without orderBy', async () => {
+      // Given
+      const queryContext = captureQuery('Document');
+
+      // When
+      await paginate(
+        'Document',
+        { first: 10, orderBy: null },
+        {},
+        queryContext
+      );
+
+      // Then
+      expect(queryContext.toSQL().sql).not.toContain('order by');
+    });
+
+    it('should not put the refused value or any database detail in the client error', async () => {
+      // Given
+      const queryContext = database('Document');
+
+      // When
+      const error = await paginate(
+        'Document',
+        { first: 10, orderBy: 'download_number' },
+        {},
+        queryContext
+      ).catch((e: unknown) => e);
+
+      // Then
+      if (!(error instanceof Error) || !('extensions' in error)) {
+        throw new Error('paginate should refuse with a client error');
+      }
+      const { message, extensions } = error;
+      expect(JSON.stringify({ message, extensions })).not.toMatch(
+        /download_number|column|does not exist|relation|pg/i
+      );
     });
   });
 });
