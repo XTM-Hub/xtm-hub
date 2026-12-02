@@ -14,7 +14,7 @@ const buildResourceCard = (
   titleKey: 'Service.TrialGuide.Opencti.ResourceCards.Documentation.Title',
   descriptionKey:
     'Service.TrialGuide.Opencti.ResourceCards.Documentation.Description',
-  url: 'https://docs.opencti.io/',
+  url: 'https://filigran.io/docs/opencti/',
   analyticsId: 'trial_guide_documentation_open',
   linkType: 'Documentation',
   ...overrides,
@@ -38,7 +38,7 @@ describe('TrialGuideResourceCard', () => {
     const link = screen.getByRole('link', {
       name: /Service.TrialGuide.SeeMore/,
     });
-    expect(link).toHaveAttribute('href', 'https://docs.opencti.io/');
+    expect(link).toHaveAttribute('href', 'https://filigran.io/docs/opencti/');
     expect(link).toHaveAttribute('target', '_blank');
   });
 

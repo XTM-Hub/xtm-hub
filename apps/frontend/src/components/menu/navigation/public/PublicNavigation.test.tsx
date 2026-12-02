@@ -15,7 +15,7 @@ const ALL_SERVICE_SLUGS = [
 ];
 
 const XTM_ONE_LIVE_DEMO_URL = 'https://demo.xtmone.io/login';
-const XTM_ONE_DOCUMENTATION_URL = 'https://docs.xtmone.io/';
+const XTM_ONE_DOCUMENTATION_URL = 'https://filigran.io/docs/xtm-one/';
 
 const renderPublicNavigation = (
   open = true,

@@ -416,6 +416,7 @@
       "INVALID_PLATFORM_ID": "不明なエラーが発生した",
       "INVALID_PLATFORM_IDENTIFIER": "プラットフォーム識別子が無効",
       "INVALID_PLATFORM_VERSION": "プラットフォームのバージョンが無効です",
+      "INVALID_RELEASE_DATE": "リリース日が無効です",
       "INVALID_SSO_GROUP_ROLE_PORTAL": "SSOグループまたはロールが無効です",
       "INVALID_ROLE_PORTAL": "ロールが無効です",
       "IS_PLATFORM_REGISTERED_UNKNOWN_ERROR": "製品の接続中に不明なエラーが発生しました",
@@ -830,6 +831,10 @@
     "SearchOrganizationWithEmail": "組織をEメールで検索..."
   },
   "OrganizationForm": {
+    "Administrators": "管理者",
+    "AdministratorsPopoverTitle": "管理者 ({count})",
+    "CopyAdministratorEmail": "{email} をコピー",
+    "CopyAll": "すべてコピー",
     "CreateOrganization": "組織を作成",
     "DeleteOrganization": "組織を削除する",
     "Domains": "ドメイン",
@@ -841,8 +846,13 @@
       "DuplicateName": "この名前の組織は既に存在する",
       "Name": "組織名は必須です"
     },
+    "Members": "メンバー",
     "Name": "組織名",
-    "SureDeleteOrganization": "本当にこの組織 {organizationName} を削除しますか？この操作は取り消せません。"
+    "NoAdministrator": "管理者なし",
+    "OtherAdministrators": "+{count} {count, plural, other {人の他の管理者}}",
+    "SeeMembers": "メンバーを見る",
+    "SureDeleteOrganization": "本当にこの組織 {organizationName} を削除しますか？この操作は取り消せません。",
+    "Total": "合計"
   },
   "OrganizationInServiceAction": {
     "AddOrganization": "組織を",
@@ -2424,6 +2434,8 @@
     "InvitationStatus": "招待ステータス",
     "LastLogin": "姓",
     "LastName": "姓",
+    "Member": "メンバー",
+    "Members": "メンバー",
     "NoUsers": "ユーザーが見つかりません",
     "Organizations": "団体名",
     "ResendInvite": "招待を再送信",

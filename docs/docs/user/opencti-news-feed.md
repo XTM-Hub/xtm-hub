@@ -46,4 +46,4 @@ If you disable all feed types, you no longer receive News Feed notifications and
 
 ## Going further
 
-For the complete, up-to-date walkthrough of this feature from the OpenCTI side, see the official [XTM Hub News Feed documentation](https://docs.opencti.io/latest/usage/xtm-hub-news-feed/) on docs.opencti.io.
+For the complete, up-to-date walkthrough of this feature from the OpenCTI side, see the official [XTM Hub News Feed documentation](https://filigran.io/docs/opencti/configure/xtm-hub/news-feed/) in the XTM documentation.
