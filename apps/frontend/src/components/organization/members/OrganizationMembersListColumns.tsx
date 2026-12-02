@@ -50,6 +50,8 @@ export const buildOrganizationMembersListColumns = <
       id: 'roles',
       accessorFn: getCapabilities,
       header: t('UserListPage.Roles'),
+      // Neither the users query nor the members query can order by role
+      enableSorting: false,
       cell: ({ row }) => (
         <BadgeOverflowCounter
           badges={toRoleBadges(
