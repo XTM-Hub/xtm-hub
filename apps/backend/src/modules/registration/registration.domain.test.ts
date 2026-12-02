@@ -24,6 +24,7 @@ import {
 import { requestContext } from '../../context/request.context';
 import DeploymentRequest from '../../model/kanel/public/DeploymentRequest';
 import { OrganizationId } from '../../model/kanel/public/Organization';
+import PlatformConfiguration from '../../model/kanel/public/PlatformConfiguration';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { SubscriptionId } from '../../model/kanel/public/Subscription';
 import { PortalContext } from '../../model/portal-context';
@@ -155,8 +156,19 @@ describe('registration domain', () => {
     };
     const serviceInstanceId = uuidv4() as ServiceInstanceId;
     const targetOrganizationId = uuidv4() as OrganizationId;
+    const buildRegistration = (
+      fields: Partial<PlatformConfiguration> = {}
+    ): PlatformConfiguration =>
+      ({
+        service_instance_id: serviceInstanceId,
+        platform_id: configuration.platform_id,
+        status: PlatformConfigurationStatus.Active,
+        unregistered_at: null,
+        ...fields,
+      }) as PlatformConfiguration;
 
     let assertUserIsAllowedOnOrganizationSpy: MockInstance;
+    let loadRegistrationSpy: MockInstance;
     let loadSubscriptionBySpy: MockInstance;
     let loadOrganizationsByUserSpy: MockInstance;
     let transferSubscriptionToOrganizationSpy: MockInstance;
@@ -167,6 +179,14 @@ describe('registration domain', () => {
         securityGuard,
         'assertUserIsAllowedOnOrganization'
       );
+
+      // Its status and its unregistration marker come from the registration row
+      loadRegistrationSpy = vi
+        .spyOn(
+          PlatformConfigurationDomain,
+          'loadConfigurationByServiceInstance'
+        )
+        .mockResolvedValue(buildRegistration());
 
       loadSubscriptionBySpy = vi.spyOn(
         SubscriptionDomain,
@@ -201,6 +221,19 @@ describe('registration domain', () => {
       });
 
       await expect(call).rejects.toThrow('ERROR');
+    });
+
+    it('should throw an error when the registration does not exist', async () => {
+      assertUserIsAllowedOnOrganizationSpy.mockResolvedValue({});
+      loadRegistrationSpy.mockResolvedValue(undefined);
+
+      const call = RegistrationDomain.refreshExistingPlatform({
+        configuration,
+        serviceInstanceId,
+        targetOrganizationId,
+      });
+
+      await expect(call).rejects.toThrow(ErrorCode.PlatformNotRegistered);
     });
 
     it('should throw an error when subscription is not found', async () => {
