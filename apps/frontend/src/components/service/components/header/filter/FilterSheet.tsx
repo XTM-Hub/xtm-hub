@@ -1,7 +1,12 @@
 import { ClearAllFiltersButton } from '@/components/service/components/header/filter/ClearAllFiltersButton';
+import {
+  FilterPanelState,
+  type FilterPanelStateProps,
+  type ResolvedFilterPanelState,
+} from '@/components/service/components/header/filter/FilterPanelState';
 import { ServiceListFilterSection } from '@/components/service/components/header/filter/ServiceListFilterSection';
 import { useClearAllFilters } from '@/components/service/components/header/filter/use-clear-all-filters';
-import { ServiceListFilterMap } from '@/components/service/components/header/ServiceListHeader';
+import { FilterMap } from '@/components/service/components/header/ServiceListHeader';
 import {
   Sheet,
   SheetContent,
@@ -14,20 +19,27 @@ import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { IconButton } from '@filigran/design-system';
 import { Funnel } from 'lucide-react';
 
-interface FilterSheetProps {
-  filters: ServiceListFilterMap;
+interface FilterSheetProps extends Omit<FilterPanelStateProps, 'children'> {
+  filters: FilterMap;
 }
 
-export const FilterSheet = ({ filters }: FilterSheetProps) => {
+type FilterSheetContentProps = Pick<FilterSheetProps, 'filters'> &
+  ResolvedFilterPanelState;
+
+const FilterSheetContent = ({
+  filters,
+  clearState,
+  analyticsIds,
+}: FilterSheetContentProps) => {
   const t = useTranslate();
   const { headingRef, hasActiveFilters, focusHeading, clearAll } =
-    useClearAllFilters();
+    useClearAllFilters(clearState);
 
   return (
     <Sheet>
       <SheetTrigger asChild>
         <IconButton
-          {...analyticsId('resource_filters_open')}
+          {...analyticsId(analyticsIds.filtersOpen)}
           priority="secondary"
           className="sm:hidden [-webkit-tap-highlight-color:transparent]"
           aria-label={t('Service.List.Filters')}
@@ -52,14 +64,37 @@ export const FilterSheet = ({ filters }: FilterSheetProps) => {
               tabIndex={-1}>
               {t('Service.List.Filters')}
             </SheetTitle>
-            {hasActiveFilters && <ClearAllFiltersButton onClick={clearAll} />}
+            {hasActiveFilters && (
+              <ClearAllFiltersButton
+                onClick={clearAll}
+                analyticsElementId={analyticsIds.filtersRemove}
+              />
+            )}
           </div>
         </SheetHeader>
         <ServiceListFilterSection
           filters={filters}
           descriptionDisplay="text"
+          analyticsIds={analyticsIds}
         />
       </SheetContent>
     </Sheet>
   );
 };
+
+export const FilterSheet = ({
+  filters,
+  clearState,
+  analyticsIds,
+}: FilterSheetProps) => (
+  <FilterPanelState
+    clearState={clearState}
+    analyticsIds={analyticsIds}>
+    {(state) => (
+      <FilterSheetContent
+        filters={filters}
+        {...state}
+      />
+    )}
+  </FilterPanelState>
+);

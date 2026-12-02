@@ -12,7 +12,10 @@ export interface ServiceListFacetCounts {
 
 type FacetData = DocumentFacetsQuery['documentFacets'] | undefined;
 
-const toMap = (values: ReadonlyArray<{ value: string; count: number }>) =>
+// The count of each value of a facet. A value with no result is absent from the facet: the filter shows 0 for it.
+export const toFacetCountMap = (
+  values: ReadonlyArray<{ value: string; count: number }>
+): Record<string, number> =>
   Object.fromEntries(values.map((item) => [item.value, item.count] as const));
 
 /** Single source of truth for turning the GraphQL Facet payload into the
@@ -20,11 +23,11 @@ const toMap = (values: ReadonlyArray<{ value: string; count: number }>) =>
 export const toServiceListFacetCounts = (
   facets: FacetData
 ): ServiceListFacetCounts => ({
-  integrationType: toMap(facets?.integration_type ?? []),
-  licenseType: toMap(facets?.license_type ?? []),
-  managerSupported: toMap(facets?.manager_supported ?? []),
-  verified: toMap(facets?.verified ?? []),
-  solutionCategory: toMap(facets?.solution_category ?? []),
-  useCase: toMap(facets?.use_case ?? []),
-  entityType: toMap(facets?.entity_type ?? []),
+  integrationType: toFacetCountMap(facets?.integration_type ?? []),
+  licenseType: toFacetCountMap(facets?.license_type ?? []),
+  managerSupported: toFacetCountMap(facets?.manager_supported ?? []),
+  verified: toFacetCountMap(facets?.verified ?? []),
+  solutionCategory: toFacetCountMap(facets?.solution_category ?? []),
+  useCase: toFacetCountMap(facets?.use_case ?? []),
+  entityType: toFacetCountMap(facets?.entity_type ?? []),
 });

@@ -111,6 +111,7 @@ export enum BadRequestErrorCode {
   InvalidSaasManagerInstance = 'INVALID_SAAS_MANAGER_INSTANCE',
   InvalidFilterKey = 'INVALID_FILTER_KEY',
   InvalidOrderBy = 'INVALID_ORDER_BY',
+  InvalidSaasPlatformContractEndRange = 'INVALID_SAAS_PLATFORM_CONTRACT_END_RANGE',
 }
 
 export enum UnknownErrorCode {

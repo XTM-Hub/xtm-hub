@@ -163,4 +163,29 @@ describe('LogicalMultiSelectFormField', () => {
       screen.getByRole('checkbox', { name: OPTION_LABEL })
     ).not.toBeChecked();
   });
+
+  it('should show 0 for a value the facets do not count, and the count of the others', () => {
+    // Given
+    testRender(
+      <LogicalMultiSelectFormField
+        options={[
+          { label: 'Counted', value: 'counted' },
+          { label: 'Uncounted', value: 'uncounted' },
+        ]}
+        value={{}}
+        noResultString="no-result"
+        optionLabel="label"
+        onValueChange={vi.fn()}
+        facetCounts={{ counted: 4 }}
+      />
+    );
+
+    // Then
+    expect(
+      screen.getByRole('checkbox', { name: 'Counted' }).closest('label')
+    ).toHaveTextContent('Counted4');
+    expect(
+      screen.getByRole('checkbox', { name: 'Uncounted' }).closest('label')
+    ).toHaveTextContent('Uncounted0');
+  });
 });

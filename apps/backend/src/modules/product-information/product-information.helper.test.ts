@@ -2,6 +2,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   OrderingMode,
+  SaasPlatformContractEnd,
   SaasPlatformContractStatus,
   SaasPlatformHealthIssue,
   SaasPlatformMetricsPeriod,
@@ -10,7 +11,9 @@ import {
 } from '../../__generated__/resolvers-types';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { logApp } from '../../utils/app-logger.util';
+import { BadRequestErrorCode } from '../../utils/error/error.code';
 import { SaasManagerInstanceDomain } from '../saas-manager-instance/saas-manager-instance.domain';
+import { readSaasManagerInstanceListedValues } from '../saas-manager-instance/saas-manager-instance.helper';
 import { ProductInformationHelper } from './product-information.helper';
 
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
@@ -1051,7 +1054,8 @@ describe('product information helper', () => {
       hasPreviousPage: false,
     };
 
-    // The page of the stored rows, the data of each as the SaaS Manager pushed it
+    // The page of the stored rows, the data of each as the SaaS Manager pushed it, its health issues as the push stores
+    // them
     const page = (
       rows: unknown[],
       totalCount = 26,
@@ -1065,6 +1069,8 @@ describe('product information helper', () => {
           id: platform.id,
           data,
           customer_name: customerName,
+          health_issues:
+            readSaasManagerInstanceListedValues(data).health_issues,
           generated_at: generatedAts[index] ?? new Date(),
         },
       })),
@@ -1091,6 +1097,55 @@ describe('product information helper', () => {
 
       // Then
       expect(callSpy).toHaveBeenCalledExactlyOnceWith(pagination);
+    });
+
+    it('should read the end dates of each contract end at the time the page is read, and of the custom range', async () => {
+      // Given
+      const callSpy = mockSaasManagerBody(page([platform]));
+
+      // When
+      await ProductInformationHelper.loadSaasPlatforms({
+        ...pagination,
+        contractEnds: [
+          SaasPlatformContractEnd.Under_90Days,
+          SaasPlatformContractEnd.Ended,
+          SaasPlatformContractEnd.Under_90Days,
+        ],
+        contractEndRange: { from: '2027-06-01', to: '2027-06-30' },
+      });
+
+      // Then
+      expect(callSpy).toHaveBeenCalledExactlyOnceWith({
+        ...pagination,
+        endDateRanges: [
+          {
+            from: { at: '2026-10-28T12:00:00.000Z', included: false },
+            to: { at: '2027-01-25T12:00:00.000Z', included: true },
+          },
+          { to: { at: '2026-10-28T12:00:00.000Z', included: true } },
+          {
+            from: { at: '2027-06-01T00:00:00.000Z', included: true },
+            to: { at: '2027-07-01T00:00:00.000Z', included: false },
+          },
+        ],
+      });
+    });
+
+    it('should refuse a custom range ending before it starts, without reading the platforms', async () => {
+      // Given
+      const callSpy = mockSaasManagerBody(page([platform]));
+
+      // When
+      const result = ProductInformationHelper.loadSaasPlatforms({
+        ...pagination,
+        contractEndRange: { from: '2027-06-02', to: '2027-06-01' },
+      });
+
+      // Then
+      await expect(result).rejects.toThrow(
+        BadRequestErrorCode.InvalidSaasPlatformContractEndRange
+      );
+      expect(callSpy).not.toHaveBeenCalled();
     });
 
     it('should return the platforms sent by the SaaS Manager without the unknown fields, with the total count', async () => {
@@ -1229,88 +1284,28 @@ describe('product information helper', () => {
       }
     );
 
-    const storageUsage = (percent: number) => ({
-      percent,
-      used: percent,
-      limit: 100,
-    });
-
-    it.each`
-      case                                                  | sla_cmtd  | esPercent | s3Percent | health_issues
-      ${'no issue when every measure is within its limit'}  | ${99.99}  | ${80}     | ${12}     | ${[]}
-      ${'no issue for an availability shown at the target'} | ${99.975} | ${10}     | ${10}     | ${[]}
-      ${'the availability under the SLA target'}            | ${99.97}  | ${10}     | ${10}     | ${[SaasPlatformHealthIssue.Availability]}
-      ${'the database above 80 % of its capacity'}          | ${99.99}  | ${80.5}   | ${10}     | ${[SaasPlatformHealthIssue.Database]}
-      ${'the file storage above 80 % of its capacity'}      | ${99.99}  | ${10}     | ${93}     | ${[SaasPlatformHealthIssue.FileStorage]}
-      ${'every issue, the missed SLA first'}                | ${95}     | ${90}     | ${93}     | ${[SaasPlatformHealthIssue.Availability, SaasPlatformHealthIssue.Database, SaasPlatformHealthIssue.FileStorage]}
-    `(
-      'should return $case',
-      async ({ sla_cmtd, esPercent, s3Percent, health_issues }) => {
-        // Given
-        mockSaasManagerBody(
-          page([
-            {
-              id: platform.id,
-              sla_cmtd,
-              storage: {
-                es_used_size: storageUsage(esPercent),
-                s3_used_size: storageUsage(s3Percent),
-              },
-            },
-          ])
-        );
-
-        // When
-        const result =
-          await ProductInformationHelper.loadSaasPlatforms(pagination);
-
-        // Then
-        expect(platformsOf(result)[0]?.health_issues).toEqual(health_issues);
-      }
-    );
-
-    it.each`
-      case                                                     | storage                                                                     | health_issues
-      ${'the PostgreSQL usage when Elasticsearch is not sent'} | ${{ postgres_used_size: storageUsage(95) }}                                 | ${[SaasPlatformHealthIssue.Database]}
-      ${'the Elasticsearch usage when PostgreSQL is not sent'} | ${{ es_used_size: storageUsage(95) }}                                       | ${[SaasPlatformHealthIssue.Database]}
-      ${'the PostgreSQL usage over the Elasticsearch one'}     | ${{ es_used_size: storageUsage(95), postgres_used_size: storageUsage(10) }} | ${[]}
-    `(
-      'should rate the database with $case',
-      async ({ storage, health_issues }) => {
-        // Given
-        mockSaasManagerBody(
-          page([{ id: platform.id, sla_cmtd: 99.99, storage }])
-        );
-
-        // When
-        const result =
-          await ProductInformationHelper.loadSaasPlatforms(pagination);
-
-        // Then
-        expect(platformsOf(result)[0]?.health_issues).toEqual(health_issues);
-      }
-    );
-
-    it('should rate the storage of a platform without availability', async () => {
+    it('should serve the health issues stored with the platform, which the health filter reads, not rated again from its data', async () => {
       // Given
-      mockSaasManagerBody(
-        page([
-          {
-            id: platform.id,
-            storage: { es_used_size: storageUsage(95) },
+      const connection = page([platform]);
+      mockSaasManagerBody({
+        ...connection,
+        edges: connection.edges.map((edge) => ({
+          ...edge,
+          node: {
+            ...edge.node,
+            health_issues: [SaasPlatformHealthIssue.FileStorage],
           },
-        ])
-      );
+        })),
+      });
 
       // When
       const result =
         await ProductInformationHelper.loadSaasPlatforms(pagination);
 
       // Then
-      expect(platformsOf(result)[0]).toMatchObject({
-        sla_cmtd: null,
-        health_issues: [SaasPlatformHealthIssue.Database],
-      });
+      expect(platformsOf(result)[0]?.health_issues).toEqual([
+        SaasPlatformHealthIssue.FileStorage,
+      ]);
     });
 
     it('should return the availability as a ratio', async () => {

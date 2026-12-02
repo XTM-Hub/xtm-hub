@@ -2,10 +2,11 @@ import { FilterSheet } from '@/components/service/components/header/filter/Filte
 import { ServiceListFilterKey } from '@/components/service/components/header/ServiceListHeader';
 import { AppServiceListStorageKeyContext } from '@/components/service/components/ServiceListStorageKeyContext';
 import { useServiceListStorage } from '@/hooks/use-service-list-storage';
+import { ANALYTICS_ID_ATTRIBUTE } from '@/lib/analytics/analytics.consts';
 import { ServiceListStorageKey } from '@/utils/filters-storage.utils';
 import testRender, { testRenderHook } from '@/utils/test/test-render';
 import { act, screen, within } from '@testing-library/react';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const FILTERS_BUTTON_LABEL = 'Service.List.Filters';
 const CLEAR_ALL_LABEL = 'Service.List.ClearAllFilters';
@@ -155,5 +156,39 @@ describe('FilterSheet', () => {
     expect(
       screen.getByRole('heading', { name: FILTERS_BUTTON_LABEL })
     ).toHaveFocus();
+  });
+
+  it('should clear the filters of a list that keeps them itself, with its own analytics ids', async () => {
+    // Given a list with an active filter it keeps itself
+    const clearFilters = vi.fn();
+    const { user } = testRender(
+      <FilterSheet
+        filters={{ products: { title: FILTER_TITLE, node: <div /> } }}
+        clearState={{ hasActiveFilters: true, clearFilters }}
+        analyticsIds={{
+          filtersOpen: 'admin_saas_filters_open',
+          filtersRemove: 'admin_saas_filters_remove',
+          sectionToggle: 'admin_saas_filter_section_toggle',
+          infoOpen: 'admin_saas_filter_info_open',
+        }}
+      />
+    );
+    const filtersButton = screen.getByRole('button', {
+      name: FILTERS_BUTTON_LABEL,
+    });
+    await user.click(filtersButton);
+
+    // When the user clears all the filters
+    await user.click(screen.getByRole('button', { name: CLEAR_ALL_LABEL }));
+
+    // Then the list clears them, and each control carries its analytics id
+    expect(clearFilters).toHaveBeenCalledTimes(1);
+    expect(filtersButton).toHaveAttribute(
+      ANALYTICS_ID_ATTRIBUTE,
+      'admin_saas_filters_open'
+    );
+    expect(
+      screen.getByRole('button', { name: CLEAR_ALL_LABEL })
+    ).toHaveAttribute(ANALYTICS_ID_ATTRIBUTE, 'admin_saas_filters_remove');
   });
 });
