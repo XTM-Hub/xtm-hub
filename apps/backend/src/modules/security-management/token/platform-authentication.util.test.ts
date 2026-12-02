@@ -12,7 +12,9 @@ import { UnauthenticatedErrorCode } from '../../../utils/error/error.code';
 import {
   authenticatePlatform,
   PLATFORM_ASSERTION_HEADER,
+  PlatformAuthenticationMethod,
   PlatformAuthenticationOptions,
+  PlatformAuthenticationOutcome,
 } from './platform-authentication.util';
 import {
   PLATFORM_ID_HEADER,
@@ -67,8 +69,8 @@ describe('authenticatePlatform with a token', () => {
 
     // Then
     expect(authentication).toMatchObject({
-      outcome: 'token',
-      method: 'token',
+      outcome: PlatformAuthenticationOutcome.TOKEN,
+      method: PlatformAuthenticationMethod.TOKEN,
       platformId: caller.platformId,
       token: caller.token,
       match: {
@@ -90,7 +92,7 @@ describe('authenticatePlatform with a token', () => {
 
     // Then
     expect(authentication).toMatchObject({
-      outcome: 'token',
+      outcome: PlatformAuthenticationOutcome.TOKEN,
       match: { credential: 'registration', platformId: caller.platformId },
     });
   });
@@ -129,8 +131,8 @@ describe('authenticatePlatform with a token', () => {
 
       // Then
       expect(authentication).toEqual({
-        outcome: 'refused',
-        method: 'token',
+        outcome: PlatformAuthenticationOutcome.REFUSED,
+        method: PlatformAuthenticationMethod.TOKEN,
         code: UnauthenticatedErrorCode.PlatformTokenRefused,
       });
     });
@@ -153,7 +155,7 @@ describe('authenticatePlatform with a token', () => {
 
       // Then
       expect(authentication).toMatchObject({
-        outcome: 'token',
+        outcome: PlatformAuthenticationOutcome.TOKEN,
         platformId,
         match: { credential: 'deploymentRequest' },
       });
@@ -171,7 +173,9 @@ describe('authenticatePlatform with a token', () => {
     );
 
     // Then
-    expect(authentication).toEqual({ outcome: 'missing' });
+    expect(authentication).toEqual({
+      outcome: PlatformAuthenticationOutcome.MISSING,
+    });
   });
 
   it.each([
@@ -191,7 +195,9 @@ describe('authenticatePlatform with a token', () => {
       const authentication = await authenticatePlatform(requestWith(headers));
 
       // Then
-      expect(authentication).toEqual({ outcome: 'missing' });
+      expect(authentication).toEqual({
+        outcome: PlatformAuthenticationOutcome.MISSING,
+      });
     }
   );
 
@@ -210,8 +216,8 @@ describe('authenticatePlatform with a token', () => {
 
     // Then
     expect(authentication).toEqual({
-      outcome: 'token',
-      method: 'token',
+      outcome: PlatformAuthenticationOutcome.TOKEN,
+      method: PlatformAuthenticationMethod.TOKEN,
       platformId,
       token,
       match: undefined,
@@ -233,8 +239,8 @@ describe('authenticatePlatform with a token', () => {
 
     // Then
     expect(authentication).toEqual({
-      outcome: 'refused',
-      method: 'token',
+      outcome: PlatformAuthenticationOutcome.REFUSED,
+      method: PlatformAuthenticationMethod.TOKEN,
       code: UnauthenticatedErrorCode.PlatformTokenRefused,
     });
   });
@@ -253,8 +259,8 @@ describe('authenticatePlatform with a token', () => {
 
     // Then
     expect(authentication).toEqual({
-      outcome: 'refused',
-      method: 'token',
+      outcome: PlatformAuthenticationOutcome.REFUSED,
+      method: PlatformAuthenticationMethod.TOKEN,
       code: UnauthenticatedErrorCode.PlatformTokenRefused,
     });
   });
@@ -278,7 +284,7 @@ describe('authenticatePlatform with a token', () => {
 
     // Then
     expect(authentication).toMatchObject({
-      outcome: 'token',
+      outcome: PlatformAuthenticationOutcome.TOKEN,
       match: {
         credential: 'registration',
         registration: {
@@ -305,8 +311,8 @@ describe('authenticatePlatform with an assertion', () => {
 
     // Then
     expect(authentication).toMatchObject({
-      outcome: 'authenticated',
-      method: 'assertion',
+      outcome: PlatformAuthenticationOutcome.AUTHENTICATED,
+      method: PlatformAuthenticationMethod.ASSERTION,
       match: {
         credential: 'registration',
         platformId: caller.platformId,
@@ -356,7 +362,7 @@ describe('authenticatePlatform with an assertion', () => {
 
       // Then
       expect(authentication).toMatchObject({
-        outcome: 'authenticated',
+        outcome: PlatformAuthenticationOutcome.AUTHENTICATED,
         match: { registration: { platformIdentifier: identifier } },
       });
     }
@@ -373,8 +379,8 @@ describe('authenticatePlatform with an assertion', () => {
 
     // Then
     expect(replay).toEqual({
-      outcome: 'refused',
-      method: 'assertion',
+      outcome: PlatformAuthenticationOutcome.REFUSED,
+      method: PlatformAuthenticationMethod.ASSERTION,
       code: UnauthenticatedErrorCode.PlatformAssertionInvalid,
     });
   });
@@ -392,7 +398,7 @@ describe('authenticatePlatform with an assertion', () => {
 
     // Then
     expect(secondCheck).toMatchObject({
-      outcome: 'authenticated',
+      outcome: PlatformAuthenticationOutcome.AUTHENTICATED,
       match: { platformId: caller.platformId },
     });
   });
@@ -410,8 +416,8 @@ describe('authenticatePlatform with an assertion', () => {
 
     // Then
     expect(otherField).toEqual({
-      outcome: 'refused',
-      method: 'assertion',
+      outcome: PlatformAuthenticationOutcome.REFUSED,
+      method: PlatformAuthenticationMethod.ASSERTION,
       code: UnauthenticatedErrorCode.PlatformAssertionInvalid,
     });
   });
@@ -430,8 +436,8 @@ describe('authenticatePlatform with an assertion', () => {
 
     // Then
     expect(authentication).toEqual({
-      outcome: 'refused',
-      method: 'assertion',
+      outcome: PlatformAuthenticationOutcome.REFUSED,
+      method: PlatformAuthenticationMethod.ASSERTION,
       code: UnauthenticatedErrorCode.PlatformAssertionInvalid,
     });
   });
@@ -533,8 +539,8 @@ describe('authenticatePlatform with an assertion', () => {
 
       // Then
       expect(authentication).toEqual({
-        outcome: 'refused',
-        method: 'assertion',
+        outcome: PlatformAuthenticationOutcome.REFUSED,
+        method: PlatformAuthenticationMethod.ASSERTION,
         code,
       });
     }
@@ -553,7 +559,7 @@ describe('authenticatePlatform with an assertion', () => {
 
     // Then
     expect(authentication).toMatchObject({
-      outcome: 'authenticated',
+      outcome: PlatformAuthenticationOutcome.AUTHENTICATED,
       claims: { htu: DOCUMENT_PATH },
     });
   });
@@ -571,8 +577,8 @@ describe('authenticatePlatform with an assertion', () => {
 
     // Then
     expect(authentication).toEqual({
-      outcome: 'refused',
-      method: 'assertion',
+      outcome: PlatformAuthenticationOutcome.REFUSED,
+      method: PlatformAuthenticationMethod.ASSERTION,
       code: UnauthenticatedErrorCode.PlatformKeyMismatch,
     });
   });
@@ -614,7 +620,7 @@ describe('authenticatePlatform with an assertion', () => {
 
       // Then
       expect(authentication).toMatchObject({
-        outcome: 'authenticated',
+        outcome: PlatformAuthenticationOutcome.AUTHENTICATED,
         match: {
           registration: {
             platformConfiguration: { tenant_id: tenant.tenantId },
@@ -638,8 +644,8 @@ describe('authenticatePlatform with an assertion', () => {
 
       // Then
       expect(authentication).toEqual({
-        outcome: 'refused',
-        method: 'assertion',
+        outcome: PlatformAuthenticationOutcome.REFUSED,
+        method: PlatformAuthenticationMethod.ASSERTION,
         code: UnauthenticatedErrorCode.PlatformKeyMismatch,
       });
     });
@@ -662,8 +668,8 @@ describe('authenticatePlatform with an assertion', () => {
 
       // Then
       expect(authentication).toEqual({
-        outcome: 'refused',
-        method: 'assertion',
+        outcome: PlatformAuthenticationOutcome.REFUSED,
+        method: PlatformAuthenticationMethod.ASSERTION,
         code: UnauthenticatedErrorCode.PlatformKeyMismatch,
       });
     });
@@ -679,8 +685,8 @@ describe('authenticatePlatform with an assertion', () => {
 
       // Then
       expect(authentication).toEqual({
-        outcome: 'refused',
-        method: 'assertion',
+        outcome: PlatformAuthenticationOutcome.REFUSED,
+        method: PlatformAuthenticationMethod.ASSERTION,
         code: UnauthenticatedErrorCode.PlatformAssertionInvalid,
       });
     });
@@ -698,8 +704,8 @@ describe('authenticatePlatform with an assertion', () => {
 
       // Then
       expect(authentication).toEqual({
-        outcome: 'refused',
-        method: 'assertion',
+        outcome: PlatformAuthenticationOutcome.REFUSED,
+        method: PlatformAuthenticationMethod.ASSERTION,
         code: UnauthenticatedErrorCode.PlatformKeyMismatch,
       });
     });
@@ -724,7 +730,7 @@ describe('authenticatePlatform with an assertion', () => {
 
     // Then
     expect(logWarn).toHaveBeenCalledWith('Platform authentication refused', {
-      method: 'assertion',
+      method: PlatformAuthenticationMethod.ASSERTION,
       platformId: caller.platformId,
       code: UnauthenticatedErrorCode.PlatformKeyMismatch,
       reason: 'INVALID_SIGNATURE',

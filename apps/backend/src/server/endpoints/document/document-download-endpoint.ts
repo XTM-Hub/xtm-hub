@@ -10,8 +10,11 @@ import { OrganizationDomain } from '../../../modules/organization-management/org
 import { UserDomain } from '../../../modules/organization-management/user/user-domain/user.domain';
 import {
   authenticatePlatform,
+  handlePlatformAuthentication,
   PLATFORM_ASSERTION_HEADER,
   PlatformAuthenticationErrorCode,
+  PlatformAuthenticationHandlers,
+  PlatformAuthenticationOutcome,
 } from '../../../modules/security-management/token/platform-authentication.util';
 import { extractPlatformToken } from '../../../modules/security-management/token/platform-token.util';
 import { ServiceInstanceDomain } from '../../../modules/service/instance/service-instance.domain';
@@ -56,6 +59,41 @@ const loadUser = async (
   };
 };
 
+type PlatformRefusal = { code?: PlatformAuthenticationErrorCode };
+
+const refusalOfCode = ({
+  code,
+}: {
+  code: PlatformAuthenticationErrorCode;
+}): PlatformRefusal => ({ code });
+
+// An assertion is the only credential of the request: anything but an accepted assertion refuses the download.
+const REFUSAL_OF_ASSERTION_OUTCOME: PlatformAuthenticationHandlers<
+  PlatformRefusal | undefined
+> = {
+  [PlatformAuthenticationOutcome.MISSING]: () =>
+    refusalOfCode({ code: UnauthenticatedErrorCode.PlatformAssertionInvalid }),
+  [PlatformAuthenticationOutcome.REFUSED]: refusalOfCode,
+  [PlatformAuthenticationOutcome.AUTHENTICATED]: () => undefined,
+  [PlatformAuthenticationOutcome.TOKEN]: () =>
+    refusalOfCode({ code: UnauthenticatedErrorCode.PlatformAssertionInvalid }),
+};
+
+// A token must belong to an active registration. One that does not is refused without a code, as before assertions.
+const REFUSAL_OF_TOKEN_OUTCOME: PlatformAuthenticationHandlers<
+  PlatformRefusal | undefined
+> = {
+  [PlatformAuthenticationOutcome.MISSING]: () => ({}),
+  [PlatformAuthenticationOutcome.REFUSED]: refusalOfCode,
+  [PlatformAuthenticationOutcome.AUTHENTICATED]: () => ({}),
+  [PlatformAuthenticationOutcome.TOKEN]: ({ match }) =>
+    match?.credential === 'registration' &&
+    match.registration.platformConfiguration.status ===
+      PlatformConfigurationStatus.Active
+      ? undefined
+      : {},
+};
+
 /**
  * Checks the platform that downloads for its user, if any. An assertion must be signed for this very path (htu), so
  * an assertion for one document opens no other. Without one, the platform token is checked only when present, to keep
@@ -64,33 +102,21 @@ const loadUser = async (
 const checkPlatformOfRequest = async (
   req: Request,
   isLoadedFromUserPlatformToken: boolean | undefined
-): Promise<{ code?: PlatformAuthenticationErrorCode } | undefined> => {
+): Promise<PlatformRefusal | undefined> => {
   if (req.headers[PLATFORM_ASSERTION_HEADER] !== undefined) {
-    const authentication = await authenticatePlatform(req, { htu: req.path });
-    if (authentication.outcome === 'authenticated') {
-      return undefined;
-    }
-    return {
-      code:
-        authentication.outcome === 'refused'
-          ? authentication.code
-          : UnauthenticatedErrorCode.PlatformAssertionInvalid,
-    };
+    return handlePlatformAuthentication(
+      await authenticatePlatform(req, { htu: req.path }),
+      REFUSAL_OF_ASSERTION_OUTCOME
+    );
   }
 
   if (!isLoadedFromUserPlatformToken || !extractPlatformToken(req)) {
     return undefined;
   }
-  const authentication = await authenticatePlatform(req);
-  if (authentication.outcome === 'refused') {
-    return { code: authentication.code };
-  }
-  const isActiveRegistration =
-    authentication.outcome === 'token' &&
-    authentication.match?.credential === 'registration' &&
-    authentication.match.registration.platformConfiguration.status ===
-      PlatformConfigurationStatus.Active;
-  return isActiveRegistration ? undefined : {};
+  return handlePlatformAuthentication(
+    await authenticatePlatform(req),
+    REFUSAL_OF_TOKEN_OUTCOME
+  );
 };
 
 export const documentDownloadEndpoint = (app: Express) => {

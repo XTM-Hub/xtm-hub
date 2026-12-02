@@ -27,7 +27,9 @@ import { AuthHelper } from '../../security-management/capability/auth.helper';
 import {
   authenticatePlatform,
   buildPlatformAuthenticationError,
+  handlePlatformAuthentication,
   isPlatformAuthenticationError,
+  PlatformAuthenticationOutcome,
 } from '../../security-management/token/platform-authentication.util';
 import { extractPlatformToken } from '../../security-management/token/platform-token.util';
 import { UserAdminApp } from './user-admin/user.admin.app';
@@ -364,25 +366,26 @@ const resolvers: Resolvers = {
         // Without a Hub session, only a platform calling with its own assertion, or its own id and token, can send a
         // message. The platform id argument is the Hub user's choice of trial: a platform is known by its headers.
         const authentication = await authenticatePlatform(portalContext.req);
-        switch (authentication.outcome) {
-          case 'missing':
+        await handlePlatformAuthentication(authentication, {
+          [PlatformAuthenticationOutcome.MISSING]: () => {
             throw new Error(ErrorCode.InvalidPlatformToken);
-          case 'refused':
-            throw buildPlatformAuthenticationError(authentication.code);
-          case 'authenticated':
-            await UserContactApp.contactSalesFromPlatform({
+          },
+          [PlatformAuthenticationOutcome.REFUSED]: ({ code }) => {
+            throw buildPlatformAuthenticationError(code);
+          },
+          [PlatformAuthenticationOutcome.AUTHENTICATED]: ({ match }) =>
+            UserContactApp.contactSalesFromPlatform({
               message: message ?? undefined,
-              registration: authentication.match.registration,
-            });
-            return { success: true };
-          case 'token':
-            await UserContactApp.contactSalesFromPlatform({
+              registration: match.registration,
+            }),
+          [PlatformAuthenticationOutcome.TOKEN]: ({ platformId, token }) =>
+            UserContactApp.contactSalesFromPlatform({
               message: message ?? undefined,
-              platformId: authentication.platformId,
-              platformToken: authentication.token,
-            });
-            return { success: true };
-        }
+              platformId,
+              platformToken: token,
+            }),
+        });
+        return { success: true };
       } catch (error) {
         // Its own code tells the platform to reconnect: mapping it would leave only UNAUTHENTICATED.
         if (isPlatformAuthenticationError(error)) {

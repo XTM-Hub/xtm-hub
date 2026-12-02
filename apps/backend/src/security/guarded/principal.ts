@@ -12,6 +12,8 @@ import { AuthHelper } from '../../modules/security-management/capability/auth.he
 import {
   authenticatePlatform,
   buildPlatformAuthenticationError,
+  handlePlatformAuthentication,
+  PlatformAuthenticationOutcome,
 } from '../../modules/security-management/token/platform-authentication.util';
 import { PLATFORM_USER_UUID, SYSTEM_USER_UUID } from '../../portal.const';
 import { logApp } from '../../utils/app-logger.util';
@@ -120,32 +122,36 @@ export const requirePlatformCaller = <Credential extends PlatformCredential>(
 export const buildPlatformPrincipal =
   (credential: PlatformCredential): PrincipalBuilder =>
   async (context) => {
-    const authentication = await authenticatePlatform(context.req);
-    if (authentication.outcome === 'missing') {
-      return ANONYMOUS_PRINCIPAL;
-    }
-    // Thrown rather than answered UNAUTHENTICATED: the platform must learn that its assertion or its token is refused
-    // (PLATFORM_ASSERTION_INVALID, PLATFORM_KEY_MISMATCH, PLATFORM_TOKEN_REFUSED) to reconnect. `enforce` does not
-    // catch an error of the principal builder, so it reaches the client as it is.
-    if (authentication.outcome === 'refused') {
-      throw buildPlatformAuthenticationError(authentication.code);
-    }
-
-    const { match } = authentication;
-    if (
-      !match ||
-      match.credential !== credential ||
-      !isAcceptedPlatformMatch(match)
-    ) {
-      logApp.warn('Rejected platform credentials');
-      return ANONYMOUS_PRINCIPAL;
-    }
-
-    return {
-      kind: 'platform',
-      actorId: PLATFORM_USER_UUID,
-      ...match,
+    const principalOfMatch = (
+      match: PlatformCredentialMatch | undefined
+    ): Principal => {
+      if (
+        !match ||
+        match.credential !== credential ||
+        !isAcceptedPlatformMatch(match)
+      ) {
+        logApp.warn('Rejected platform credentials');
+        return ANONYMOUS_PRINCIPAL;
+      }
+      return { kind: 'platform', actorId: PLATFORM_USER_UUID, ...match };
     };
+
+    return handlePlatformAuthentication(
+      await authenticatePlatform(context.req),
+      {
+        [PlatformAuthenticationOutcome.MISSING]: () => ANONYMOUS_PRINCIPAL,
+        // Thrown rather than answered UNAUTHENTICATED: the platform must learn that its assertion or its token is
+        // refused (PLATFORM_ASSERTION_INVALID, PLATFORM_KEY_MISMATCH, PLATFORM_TOKEN_REFUSED) to reconnect. `enforce`
+        // does not catch an error of the principal builder, so it reaches the client as it is.
+        [PlatformAuthenticationOutcome.REFUSED]: ({ code }) => {
+          throw buildPlatformAuthenticationError(code);
+        },
+        [PlatformAuthenticationOutcome.AUTHENTICATED]: ({ match }) =>
+          principalOfMatch(match),
+        [PlatformAuthenticationOutcome.TOKEN]: ({ match }) =>
+          principalOfMatch(match),
+      }
+    );
   };
 
 export const buildPrincipal = async (

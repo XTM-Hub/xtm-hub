@@ -45,30 +45,65 @@ export type RegistrationCredentialMatch = Extract<
   { credential: 'registration' }
 >;
 
-export type PlatformAuthenticationMethod = 'assertion' | 'token';
+export enum PlatformAuthenticationMethod {
+  ASSERTION = 'assertion',
+  TOKEN = 'token',
+}
+
+export enum PlatformAuthenticationOutcome {
+  MISSING = 'missing',
+  REFUSED = 'refused',
+  AUTHENTICATED = 'authenticated',
+  TOKEN = 'token',
+}
 
 export type PlatformAuthentication =
   // Neither an assertion nor a platform id and token: the caller keeps its own answer.
-  | { outcome: 'missing' }
+  | { outcome: PlatformAuthenticationOutcome.MISSING }
   | {
-      outcome: 'refused';
+      outcome: PlatformAuthenticationOutcome.REFUSED;
       method: PlatformAuthenticationMethod;
       code: PlatformAuthenticationErrorCode;
     }
   | {
-      outcome: 'authenticated';
-      method: 'assertion';
+      outcome: PlatformAuthenticationOutcome.AUTHENTICATED;
+      method: PlatformAuthenticationMethod.ASSERTION;
       match: RegistrationCredentialMatch;
       claims: PlatformAssertionClaims;
     }
   // The token is judged by the caller, as before assertions: match is undefined when it matches nothing.
   | {
-      outcome: 'token';
-      method: 'token';
+      outcome: PlatformAuthenticationOutcome.TOKEN;
+      method: PlatformAuthenticationMethod.TOKEN;
       platformId: string;
       token: string;
       match: PlatformCredentialMatch | undefined;
     };
+
+export type PlatformAuthenticationOf<
+  Outcome extends PlatformAuthenticationOutcome,
+> = Extract<PlatformAuthentication, { outcome: Outcome }>;
+
+// One handler per outcome: a caller cannot forget one, and adding an outcome fails every caller's `check-ts`.
+export type PlatformAuthenticationHandlers<Result> = {
+  [Outcome in PlatformAuthenticationOutcome]: (
+    authentication: PlatformAuthenticationOf<Outcome>
+  ) => Result;
+};
+
+export const handlePlatformAuthentication = <Result>(
+  authentication: PlatformAuthentication,
+  handlers: PlatformAuthenticationHandlers<Result>
+): Result => {
+  const handler = handlers[authentication.outcome] as (
+    authentication: PlatformAuthentication
+  ) => Result;
+  return handler(authentication);
+};
+
+const MISSING_AUTHENTICATION: PlatformAuthentication = {
+  outcome: PlatformAuthenticationOutcome.MISSING,
+};
 
 export type PlatformAuthenticationRequest = {
   headers?: Readonly<Record<string, unknown>>;
@@ -338,16 +373,24 @@ const verifyKeyedAssertion = async (
   };
 };
 
+// The caller only learns the code: the reason and the platform id stay in the logs.
+const logRefusal = (details: {
+  method: PlatformAuthenticationMethod;
+  platformId?: string;
+  code: PlatformAuthenticationErrorCode;
+  reason?: AssertionRefusalReason;
+}) => logApp.warn('Platform authentication refused', details);
+
 const logAssertionVerdict = (platformId: string, verdict: AssertionVerdict) => {
   if (verdict.accepted) {
     logApp.info('Platform authenticated', {
-      method: 'assertion',
+      method: PlatformAuthenticationMethod.ASSERTION,
       platformId: verdict.match.platformId,
     });
     return;
   }
-  logApp.warn('Platform authentication refused', {
-    method: 'assertion',
+  logRefusal({
+    method: PlatformAuthenticationMethod.ASSERTION,
     platformId,
     code: verdict.code,
     reason: verdict.reason,
@@ -384,30 +427,40 @@ const verifyAssertionOnce = (
   return verdict;
 };
 
+const refusedAuthentication = (
+  method: PlatformAuthenticationMethod,
+  code: PlatformAuthenticationErrorCode
+): PlatformAuthentication => ({
+  outcome: PlatformAuthenticationOutcome.REFUSED,
+  method,
+  code,
+});
+
+// A refusal decided before the verifier ran, so the verdict cache never logged it.
+const refuseAssertion = (
+  code: PlatformAuthenticationErrorCode,
+  reason: AssertionRefusalReason,
+  platformId?: string
+): PlatformAuthentication => {
+  logRefusal({
+    method: PlatformAuthenticationMethod.ASSERTION,
+    platformId,
+    code,
+    reason,
+  });
+  return refusedAuthentication(PlatformAuthenticationMethod.ASSERTION, code);
+};
+
 const authenticateWithAssertion = async (
   req: PlatformAuthenticationRequest,
   assertion: unknown,
   { input, htu }: PlatformAuthenticationOptions
 ): Promise<PlatformAuthentication> => {
-  const refused = (
-    code: PlatformAuthenticationErrorCode,
-    reason: AssertionRefusalReason,
-    platformId?: string
-  ): PlatformAuthentication => {
-    logApp.warn('Platform authentication refused', {
-      method: 'assertion',
-      platformId,
-      code,
-      reason,
-    });
-    return { outcome: 'refused', method: 'assertion', code };
-  };
-
   const unverified = isNonEmptyString(assertion)
     ? readUnverifiedAssertion(assertion)
     : undefined;
   if (!unverified) {
-    return refused(
+    return refuseAssertion(
       UnauthenticatedErrorCode.PlatformAssertionInvalid,
       PlatformAssertionRefusal.UNREADABLE
     );
@@ -423,7 +476,7 @@ const authenticateWithAssertion = async (
       (platformId) => !isSamePlatformId(platformId, unverified.iss)
     )
   ) {
-    return refused(
+    return refuseAssertion(
       UnauthenticatedErrorCode.PlatformAssertionInvalid,
       PlatformAssertionRefusal.PLATFORM_ID_MISMATCH,
       unverified.iss
@@ -432,11 +485,14 @@ const authenticateWithAssertion = async (
 
   const verdict = await verifyAssertionOnce(req, unverified, htu);
   if (!verdict.accepted) {
-    return { outcome: 'refused', method: 'assertion', code: verdict.code };
+    return refusedAuthentication(
+      PlatformAuthenticationMethod.ASSERTION,
+      verdict.code
+    );
   }
   return {
-    outcome: 'authenticated',
-    method: 'assertion',
+    outcome: PlatformAuthenticationOutcome.AUTHENTICATED,
+    method: PlatformAuthenticationMethod.ASSERTION,
     match: verdict.match,
     claims: verdict.claims,
   };
@@ -473,7 +529,7 @@ const authenticateWithToken = async (
         platformId: inputValue(input?.platformId),
       };
   if (!token || !platformId) {
-    return { outcome: 'missing' };
+    return MISSING_AUTHENTICATION;
   }
 
   const match = await loadPlatformCredentialMatch({
@@ -483,22 +539,28 @@ const authenticateWithToken = async (
   });
   if (await isTokenRetired(match, platformId)) {
     const code = UnauthenticatedErrorCode.PlatformTokenRefused;
-    logApp.warn('Platform authentication refused', {
-      method: 'token',
+    logRefusal({
+      method: PlatformAuthenticationMethod.TOKEN,
       platformId,
       code,
     });
-    return { outcome: 'refused', method: 'token', code };
+    return refusedAuthentication(PlatformAuthenticationMethod.TOKEN, code);
   }
 
   if (match) {
     logApp.info('Platform authenticated', {
-      method: 'token',
+      method: PlatformAuthenticationMethod.TOKEN,
       platformId: match.platformId,
       credential: match.credential,
     });
   }
-  return { outcome: 'token', method: 'token', platformId, token, match };
+  return {
+    outcome: PlatformAuthenticationOutcome.TOKEN,
+    method: PlatformAuthenticationMethod.TOKEN,
+    platformId,
+    token,
+    match,
+  };
 };
 
 /**
@@ -511,7 +573,7 @@ export const authenticatePlatform = async (
   options: PlatformAuthenticationOptions = {}
 ): Promise<PlatformAuthentication> => {
   if (!req) {
-    return { outcome: 'missing' };
+    return MISSING_AUTHENTICATION;
   }
   const assertion = req.headers?.[PLATFORM_ASSERTION_HEADER];
   if (assertion !== undefined) {

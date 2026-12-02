@@ -1,9 +1,13 @@
 import { GraphQLFieldResolver } from 'graphql';
 import { requestContext } from '../../../context/request.context';
+import type Organization from '../../../model/kanel/public/Organization';
 import { PortalContext } from '../../../model/portal-context';
 import {
   authenticatePlatform,
   buildPlatformAuthenticationError,
+  handlePlatformAuthentication,
+  PlatformAuthenticationHandlers,
+  PlatformAuthenticationOutcome,
 } from '../../../modules/security-management/token/platform-authentication.util';
 import { logApp } from '../../../utils/app-logger.util';
 import { ErrorCode } from '../../../utils/error/error.code';
@@ -57,6 +61,24 @@ const readInputPlatformId = (
   return typeof platformId === 'string' ? platformId : undefined;
 };
 
+const ORGANIZATION_OF_OUTCOME: PlatformAuthenticationHandlers<Organization> = {
+  [PlatformAuthenticationOutcome.MISSING]: () => {
+    logApp.warn('[validatePlatformToken] Missing platform credentials');
+    throw buildInvalidPlatformTokenError();
+  },
+  [PlatformAuthenticationOutcome.REFUSED]: ({ code }) => {
+    throw buildPlatformAuthenticationError(code);
+  },
+  [PlatformAuthenticationOutcome.AUTHENTICATED]: ({ match }) =>
+    match.organization,
+  [PlatformAuthenticationOutcome.TOKEN]: ({ match }) => {
+    if (!match) {
+      throw buildInvalidPlatformTokenError();
+    }
+    return match.organization;
+  },
+};
+
 const loadAuthenticatedPlatformOrganization = async (
   req: PortalContext['req'],
   args: Record<string, ResolverArgumentValue>
@@ -67,20 +89,7 @@ const loadAuthenticatedPlatformOrganization = async (
     input: { platformId: readInputPlatformId(args) },
     activeOnly: true,
   });
-  switch (authentication.outcome) {
-    case 'missing':
-      logApp.warn('[validatePlatformToken] Missing platform credentials');
-      throw buildInvalidPlatformTokenError();
-    case 'refused':
-      throw buildPlatformAuthenticationError(authentication.code);
-    case 'authenticated':
-      return authentication.match.organization;
-    case 'token':
-      if (!authentication.match) {
-        throw buildInvalidPlatformTokenError();
-      }
-      return authentication.match.organization;
-  }
+  return handlePlatformAuthentication(authentication, ORGANIZATION_OF_OUTCOME);
 };
 
 export const createPlatformTokenResolver = (
