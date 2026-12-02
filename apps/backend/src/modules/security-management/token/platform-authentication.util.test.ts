@@ -739,4 +739,30 @@ describe('authenticatePlatform with an assertion', () => {
     expect(logged).not.toContain(assertion.split('.')[2]);
     expect(logged).not.toContain(token);
   });
+
+  it('should not log an issuer that is not a platform id', async () => {
+    // Given
+    const logWarn = vi
+      .spyOn(logApp, 'warn')
+      .mockImplementation(() => undefined);
+    const caller = await keyedCaller();
+    const issuer = 'line one\nforged log line';
+    const assertion = await caller.sign({ claims: { iss: issuer } });
+
+    // When
+    const authentication = await authenticatePlatform(
+      assertionRequest(assertion)
+    );
+
+    // Then
+    expect(authentication).toMatchObject({
+      outcome: PlatformAuthenticationOutcome.REFUSED,
+    });
+    expect(logWarn).toHaveBeenCalledWith('Platform authentication refused', {
+      method: PlatformAuthenticationMethod.ASSERTION,
+      code: UnauthenticatedErrorCode.PlatformKeyMismatch,
+      reason: 'UNKNOWN_KEY',
+    });
+    expect(JSON.stringify(logWarn.mock.calls)).not.toContain('forged');
+  });
 });

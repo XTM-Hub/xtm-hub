@@ -237,27 +237,7 @@ export const PlatformConfigurationDomain = {
     return qb.first('PlatformConfiguration.*', selectResolvedCommercialModel());
   },
 
-  loadConfigurationByPlatformAndKeyId: async ({
-    platform_id,
-    tenant_id,
-    public_key_id,
-  }: {
-    platform_id: string;
-    tenant_id: string | null;
-    public_key_id: string;
-  }): Promise<PlatformConfiguration | undefined> => {
-    if (!arePlatformAndTenantUuids({ platform_id, tenant_id })) {
-      return undefined;
-    }
-
-    const qb = db<PlatformConfiguration>('PlatformConfiguration')
-      .where('platform_id', '=', platform_id)
-      .where('public_key_id', '=', public_key_id);
-
-    return whereTenant(qb, tenant_id).first();
-  },
-
-  // The registration a platform assertion names, with its product. Same lookup as loadConfigurationByPlatformAndKeyId.
+  // The registration a platform assertion names, with its product.
   loadResolvedConfigurationByPlatformAndKeyId: async ({
     platform_id,
     tenant_id,

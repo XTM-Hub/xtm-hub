@@ -683,14 +683,24 @@ describe('platformConfigurationDomain', () => {
     );
   });
 
-  describe('loadConfigurationByPlatformAndKeyId', () => {
+  describe('loadResolvedConfigurationByPlatformAndKeyId', () => {
     const platformId = uuidv4();
     const tenantId = uuidv4();
+    const instanceServiceInstanceId = uuidv4() as ServiceInstanceId;
+    const tenantServiceInstanceId = uuidv4() as ServiceInstanceId;
 
     beforeEach(async () => {
       await TestHelper.platformConfiguration.delete({});
+      await TestHelper.serviceInstance.create({
+        id: instanceServiceInstanceId,
+        service_definition_id: SERVICES.DEFINITIONS.OPENCTI_REGISTRATION.ID,
+      });
+      await TestHelper.serviceInstance.create({
+        id: tenantServiceInstanceId,
+        service_definition_id: SERVICES.DEFINITIONS.OPENAEV_REGISTRATION.ID,
+      });
       await TestHelper.platformConfiguration.create({
-        service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        service_instance_id: instanceServiceInstanceId,
         platform_id: platformId,
         tenant_id: null,
         token: null,
@@ -699,7 +709,7 @@ describe('platformConfigurationDomain', () => {
         key_enrolled_at: new Date(),
       });
       await TestHelper.platformConfiguration.create({
-        service_instance_id: SERVICES.INSTANCES.OPENAEV_SCENARIOS.ID,
+        service_instance_id: tenantServiceInstanceId,
         platform_id: platformId,
         tenant_id: tenantId,
         token: null,
@@ -711,46 +721,54 @@ describe('platformConfigurationDomain', () => {
 
     afterEach(async () => {
       await TestHelper.platformConfiguration.delete({});
+      await TestHelper.serviceInstance.delete({
+        id: instanceServiceInstanceId,
+      });
+      await TestHelper.serviceInstance.delete({ id: tenantServiceInstanceId });
     });
 
     it.each([
       {
         name: 'the instance',
         tenant_id: null,
-        serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        serviceInstanceId: instanceServiceInstanceId,
       },
       {
         name: 'the tenant',
         tenant_id: tenantId,
-        serviceInstanceId: SERVICES.INSTANCES.OPENAEV_SCENARIOS.ID,
+        serviceInstanceId: tenantServiceInstanceId,
       },
     ])(
       'should load the registration of $name enrolled with the key id',
       async ({ tenant_id, serviceInstanceId }) => {
         // When
         const configuration =
-          await PlatformConfigurationDomain.loadConfigurationByPlatformAndKeyId(
+          await PlatformConfigurationDomain.loadResolvedConfigurationByPlatformAndKeyId(
             { platform_id: platformId, tenant_id, public_key_id: KEY_ID }
           );
 
         // Then
-        expect(configuration?.service_instance_id).toBe(serviceInstanceId);
+        expect(configuration?.platformConfiguration.service_instance_id).toBe(
+          serviceInstanceId
+        );
       }
     );
 
     it('should not load a tenant registration when the lookup has no tenant', async () => {
       // Given
       await TestHelper.platformConfiguration.delete({
-        service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        service_instance_id: instanceServiceInstanceId,
       });
 
       // When
       const configuration =
-        await PlatformConfigurationDomain.loadConfigurationByPlatformAndKeyId({
-          platform_id: platformId,
-          tenant_id: null,
-          public_key_id: KEY_ID,
-        });
+        await PlatformConfigurationDomain.loadResolvedConfigurationByPlatformAndKeyId(
+          {
+            platform_id: platformId,
+            tenant_id: null,
+            public_key_id: KEY_ID,
+          }
+        );
 
       // Then
       expect(configuration).toBeUndefined();
@@ -788,10 +806,12 @@ describe('platformConfigurationDomain', () => {
     ])('should return undefined when given $name', async ({ lookup }) => {
       // When
       const configuration =
-        await PlatformConfigurationDomain.loadConfigurationByPlatformAndKeyId({
-          tenant_id: null,
-          ...lookup,
-        });
+        await PlatformConfigurationDomain.loadResolvedConfigurationByPlatformAndKeyId(
+          {
+            tenant_id: null,
+            ...lookup,
+          }
+        );
 
       // Then
       expect(configuration).toBeUndefined();

@@ -12,6 +12,7 @@ import { logApp } from '../../../utils/app-logger.util';
 import { UnauthenticatedErrorCode } from '../../../utils/error/error.code';
 import { CustomApolloError } from '../../../utils/error/error.type';
 import { UnauthenticatedAccess } from '../../../utils/error/error.util';
+import { isUuid } from '../../../utils/uuid.util';
 import { OrganizationDomain } from '../../organization-management/organization/organization.domain';
 import { PlatformAssertionDomain } from '../../registration/platform-assertion/platform-assertion.domain';
 import { PlatformConfigurationDomain } from '../../registration/platform-configuration/platform-configuration.domain';
@@ -373,13 +374,21 @@ const verifyKeyedAssertion = async (
   };
 };
 
-// The caller only learns the code: the reason and the platform id stay in the logs.
-const logRefusal = (details: {
+// The caller only learns the code: the reason and the platform id stay in the logs. The id of a refused credential is
+// what the caller claims, so it is logged only when it is a UUID: anything else is text the caller chose.
+const logRefusal = ({
+  platformId,
+  ...details
+}: {
   method: PlatformAuthenticationMethod;
   platformId?: string;
   code: PlatformAuthenticationErrorCode;
   reason?: AssertionRefusalReason;
-}) => logApp.warn('Platform authentication refused', details);
+}) =>
+  logApp.warn('Platform authentication refused', {
+    ...details,
+    ...(platformId && isUuid(platformId) && { platformId }),
+  });
 
 const logAssertionVerdict = (platformId: string, verdict: AssertionVerdict) => {
   if (verdict.accepted) {
