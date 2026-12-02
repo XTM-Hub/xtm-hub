@@ -1,6 +1,6 @@
 import { MAIN_CONTENT_ID, SkipLink } from '@/components/layout/SkipLink';
 import testRender from '@/utils/test/test-render';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 
 describe('SkipLink', () => {
@@ -45,16 +45,16 @@ describe('SkipLink', () => {
     expect(screen.getByRole('main')).toHaveFocus();
   });
 
-  it('should follow the link normally when the page has no main content', async () => {
+  it('should let the browser follow the link when the page has no main content', () => {
     // Given
-    const { user } = testRender(<SkipLink />);
+    testRender(<SkipLink />);
     const link = screen.getByRole('link', { name: 'SkipLink.Label' });
 
     // When
-    await user.click(link);
+    const isFollowed = fireEvent.click(link);
 
     // Then
+    expect(isFollowed).toBe(true);
     expect(link).toHaveAttribute('href', `#${MAIN_CONTENT_ID}`);
-    expect(link).toHaveFocus();
   });
 });

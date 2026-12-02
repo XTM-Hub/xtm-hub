@@ -82,6 +82,7 @@ export const ConnectedProductItem = ({
             <Link
               {...analyticsId('platform_instance_open')}
               href={platform.url}
+              // eslint-disable-next-line xtm-hub-a11y-rules/new-tab-link-needs-hint -- the IconButton aria-label carries the new-tab warning
               target="_blank"
               rel="noopener noreferrer"
             />
