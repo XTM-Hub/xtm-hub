@@ -102,7 +102,7 @@ type SettingsLinkConfig = SectionSubLink & {
 };
 
 export const usePrivateNavigation = (): NavigationConfig => {
-  const { me, hasCapability, hasOrganizationCapability } =
+  const { me, isPersonalSpace, hasCapability, hasOrganizationCapability } =
     useContext(PortalContext);
   const tMenu = useTranslate('Menu');
   const tMenuLinks = useTranslate('MenuLinks');
@@ -119,11 +119,7 @@ export const usePrivateNavigation = (): NavigationConfig => {
       OrganizationCapability.AdministrateOrganization
     ) ||
       hasOrganizationCapability(OrganizationCapability.ManageAccess));
-  const isOrganizationMember =
-    !!currentOrganization && !currentOrganization.personal_space;
-  const canShowUsersEntry = isMyTeamEnabled
-    ? isOrganizationMember
-    : canManageUser;
+  const canShowUsersEntry = isMyTeamEnabled ? !isPersonalSpace : canManageUser;
   const isBypass = hasCapability?.(PortalCapability.Bypass) ?? false;
   const accessGroupLabel = tMenuLinks('SettingsAccess');
   const communityGroupLabel = tMenuLinks('SettingsCommunity');

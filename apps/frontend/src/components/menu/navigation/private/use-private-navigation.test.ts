@@ -112,6 +112,7 @@ const renderUsePrivateNavigation = ({
       {
         value: {
           me,
+          isPersonalSpace: selectedOrganizationPersonalSpace,
           hasCapability: buildHasCapability(capabilities),
           hasOrganizationCapability: buildHasOrganizationCapability(
             organizationCapabilities
