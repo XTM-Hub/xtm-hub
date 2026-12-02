@@ -102,7 +102,10 @@ A filter key from a request is never used as a column name. `FILTER_ALLOW_LISTS`
 entity accepts, each mapped to the handler that writes its column or join. `applyFilters`, `applyFilterJoins` and
 `applyLogicalFilter` refuse any other key with `INVALID_FILTER_KEY` (a client error) before a condition is added, and
 an entity with no list refuses every key. **A new filter is not usable until it is added to the list of its entity.**
-A new key in a GraphQL filter enum changes nothing on its own.
+A new key in a GraphQL filter enum changes nothing on its own, except for the entities that have an enum of their own
+(`ServiceInstanceFilterKey`, `SubscriptionFilterKey`, `DeploymentRequestFilterKey`): their lists are typed
+`Record<TheEnum, FilterHandler>`, so a new value without a handler fails `check-ts`. The lists keyed by the shared
+`FilterKey` cannot be typed that way.
 
 ### Ordering
 

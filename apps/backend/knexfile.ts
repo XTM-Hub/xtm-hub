@@ -479,6 +479,57 @@ export const applyFilterJoins = (
 // What a request may filter on, per entity: the filter key of the request mapped to the handler that names the
 // column. A key that is not listed is refused (getFilterHandler); nothing falls back to using the key as a column.
 // An entity with no list refuses every filter.
+// The lists of the entities that have their own filter enum are typed with it: a value added to the enum without a
+// handler here fails check-ts instead of answering INVALID_FILTER_KEY at request time. The lists keyed by the shared
+// FilterKey cannot be typed that way, the enum holds the keys of several entities.
+const SERVICE_INSTANCE_FILTERS: Record<
+  ServiceInstanceFilterKey,
+  FilterHandler
+> = {
+  [ServiceInstanceFilterKey.Id]:
+    createIdColumnFilterHandler('ServiceInstance.id'),
+  [ServiceInstanceFilterKey.Tags]: createTagsFilter(),
+  [ServiceInstanceFilterKey.ServiceDefinitionIdentifier]:
+    createServiceDefinitionIdentifierFilter(),
+  [ServiceInstanceFilterKey.Public]: createColumnFilterHandler(
+    'ServiceInstance.public'
+  ),
+};
+
+const SUBSCRIPTION_FILTERS: Record<SubscriptionFilterKey, FilterHandler> = {
+  [SubscriptionFilterKey.OrganizationId]: createIdColumnFilterHandler(
+    'Subscription.organization_id'
+  ),
+  [SubscriptionFilterKey.ServiceInstanceId]: createIdColumnFilterHandler(
+    'Subscription.service_instance_id'
+  ),
+};
+
+const DEPLOYMENT_REQUEST_FILTERS: Record<
+  DeploymentRequestFilterKey,
+  FilterHandler
+> = {
+  [DeploymentRequestFilterKey.Region]: createColumnFilterHandler(
+    'DeploymentRequest.region'
+  ),
+  [DeploymentRequestFilterKey.Type]: createColumnFilterHandler(
+    'DeploymentRequest.type'
+  ),
+  [DeploymentRequestFilterKey.HubStatus]: createColumnFilterHandler(
+    'DeploymentRequest.hub_status'
+  ),
+  [DeploymentRequestFilterKey.TargetState]: createColumnFilterHandler(
+    'DeploymentRequest.target_state'
+  ),
+  [DeploymentRequestFilterKey.ActualState]: createColumnFilterHandler(
+    'DeploymentRequest.actual_state'
+  ),
+  [DeploymentRequestFilterKey.PlatformIdentifier]: createColumnFilterHandler(
+    'DeploymentRequest.platform_identifier'
+  ),
+  [DeploymentRequestFilterKey.ParentId]: createParentIdFilterHandler(),
+};
+
 const FILTER_ALLOW_LISTS = {
   Document: {
     [FilterKey.Label]: createLabelFilter(),
@@ -502,45 +553,9 @@ const FILTER_ALLOW_LISTS = {
       DocumentMetadataKeyCode.FeedUrl
     ),
   },
-  ServiceInstance: {
-    [ServiceInstanceFilterKey.Id]:
-      createIdColumnFilterHandler('ServiceInstance.id'),
-    [ServiceInstanceFilterKey.Tags]: createTagsFilter(),
-    [ServiceInstanceFilterKey.ServiceDefinitionIdentifier]:
-      createServiceDefinitionIdentifierFilter(),
-    [ServiceInstanceFilterKey.Public]: createColumnFilterHandler(
-      'ServiceInstance.public'
-    ),
-  },
-  Subscription: {
-    [SubscriptionFilterKey.OrganizationId]: createIdColumnFilterHandler(
-      'Subscription.organization_id'
-    ),
-    [SubscriptionFilterKey.ServiceInstanceId]: createIdColumnFilterHandler(
-      'Subscription.service_instance_id'
-    ),
-  },
-  DeploymentRequest: {
-    [DeploymentRequestFilterKey.Region]: createColumnFilterHandler(
-      'DeploymentRequest.region'
-    ),
-    [DeploymentRequestFilterKey.Type]: createColumnFilterHandler(
-      'DeploymentRequest.type'
-    ),
-    [DeploymentRequestFilterKey.HubStatus]: createColumnFilterHandler(
-      'DeploymentRequest.hub_status'
-    ),
-    [DeploymentRequestFilterKey.TargetState]: createColumnFilterHandler(
-      'DeploymentRequest.target_state'
-    ),
-    [DeploymentRequestFilterKey.ActualState]: createColumnFilterHandler(
-      'DeploymentRequest.actual_state'
-    ),
-    [DeploymentRequestFilterKey.PlatformIdentifier]: createColumnFilterHandler(
-      'DeploymentRequest.platform_identifier'
-    ),
-    [DeploymentRequestFilterKey.ParentId]: createParentIdFilterHandler(),
-  },
+  ServiceInstance: SERVICE_INSTANCE_FILTERS,
+  Subscription: SUBSCRIPTION_FILTERS,
+  DeploymentRequest: DEPLOYMENT_REQUEST_FILTERS,
   // The organisations of the members listed by the `users` query (alias of loadUserConnection)
   User: {
     [FilterKey.OrganizationId]: createIdColumnFilterHandler(
@@ -588,7 +603,6 @@ const refusedRequestError = (code: BadRequestErrorCode) => {
 const getFilterHandler = (scope: string, key: string): FilterHandler => {
   const handler = FILTER_HANDLERS_BY_SCOPE.get(scope)?.get(key);
   if (!handler) {
-    logApp.warn('Filter key refused', { scope, key });
     throw refusedRequestError(BadRequestErrorCode.InvalidFilterKey);
   }
   return handler;
@@ -690,7 +704,6 @@ const ORDER_COLUMNS_BY_SCOPE = new Map<string, Map<string, string>>(
 const getOrderColumn = (scope: string, orderBy: string): string => {
   const column = ORDER_COLUMNS_BY_SCOPE.get(scope)?.get(orderBy);
   if (!column) {
-    logApp.warn('Order by refused', { scope, orderBy });
     throw refusedRequestError(BadRequestErrorCode.InvalidOrderBy);
   }
   return column;

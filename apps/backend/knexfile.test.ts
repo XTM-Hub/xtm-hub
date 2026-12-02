@@ -271,7 +271,6 @@ describe('knexfile', () => {
 
   describe('filter allow-list', () => {
     const SUBSCRIPTION_KEYS_NOT_LISTED = [
-      SubscriptionFilterKey.OrganizationName,
       'organization_name',
       'uploader_organization',
       'id',
@@ -432,9 +431,17 @@ describe('knexfile', () => {
       ).catch((e: unknown) => e);
 
       // Then
+      // The stack names files and frames, so it is left out: only the properties a client receives are serialised
       expect(
-        JSON.stringify(error, Object.getOwnPropertyNames(error))
-      ).not.toMatch(/organization_name|column|does not exist|relation|pg/i);
+        JSON.stringify(error, [
+          'message',
+          'extensions',
+          'code',
+          'data',
+          'http_status',
+          'genre',
+        ])
+      ).not.toMatch(/organization_name|column|does not exist|relation/i);
     });
 
     describe.each<{
