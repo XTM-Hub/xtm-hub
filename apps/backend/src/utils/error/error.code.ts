@@ -109,6 +109,8 @@ export enum BadRequestErrorCode {
   MetaDescriptionMatchesTitle = 'META_DESCRIPTION_MATCHES_TITLE',
   InvalidDocumentCreationStatus = 'INVALID_DOCUMENT_CREATION_STATUS',
   InvalidSaasManagerInstance = 'INVALID_SAAS_MANAGER_INSTANCE',
+  InvalidFilterKey = 'INVALID_FILTER_KEY',
+  InvalidOrderBy = 'INVALID_ORDER_BY',
 }
 
 export enum UnknownErrorCode {

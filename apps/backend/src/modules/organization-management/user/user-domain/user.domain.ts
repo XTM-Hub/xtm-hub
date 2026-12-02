@@ -1,8 +1,6 @@
 import { type Knex } from 'knex';
 import { db, dbRaw, paginate } from '../../../../../knexfile';
 import {
-  Filter,
-  FilterKey,
   Organization,
   OrganizationCapability,
   OrganizationMember,
@@ -415,7 +413,6 @@ export const UserDomain = {
   },
 
   loadUserConnection: (opts: QueryUsersArgs) => {
-    const { filters } = opts;
     const loadUserQuery = db<UserGenerated>('User');
 
     const userOrganizationCapabilityQuery = db<UserService>('User_Organization')
@@ -465,18 +462,7 @@ export const UserDomain = {
     }
     return paginate<UserGenerated, UserConnection>(
       'User',
-      {
-        ...opts,
-        filters: filters?.map(({ key, value }) => {
-          if (key === FilterKey.OrganizationId) {
-            return {
-              key: 'UserOrg.organization_id',
-              value,
-            } as unknown as Filter;
-          }
-          return { key, value };
-        }),
-      },
+      opts,
       undefined,
       loadUserQuery
     );

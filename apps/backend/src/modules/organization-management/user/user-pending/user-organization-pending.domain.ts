@@ -71,7 +71,7 @@ export const UserOrganizationPendingDomain = {
 
     return paginate<UserGenerated, UserConnection>(
       'User',
-      opts,
+      { ...opts, filterScope: 'PendingUser' },
       { unsecured: true },
       loadPendingUserQuery
     );

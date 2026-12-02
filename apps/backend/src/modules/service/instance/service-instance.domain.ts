@@ -236,7 +236,7 @@ export const ServiceInstanceDomain = {
       'ServiceInstance',
       {
         ...opts,
-        orderBy: `ServiceInstance.${orderBy}`,
+        orderBy,
         filters,
         searchTerm,
       },
