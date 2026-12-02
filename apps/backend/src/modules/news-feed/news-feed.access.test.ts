@@ -8,7 +8,7 @@ import {
 import {
   PLATFORM_ID_HEADER,
   PLATFORM_TOKEN_HEADER,
-} from '../security-management/token/platform-token.util';
+} from '../security-management/token/platform-headers.const';
 import { NewsFeedApp } from './news-feed.app';
 import { NewsFeedDomain } from './news-feed.domain';
 

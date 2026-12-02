@@ -16,8 +16,6 @@ import { buildPlatformUser } from '../../machine-user';
 
 export {
   extractPlatformToken,
-  PLATFORM_ID_HEADER,
-  PLATFORM_TOKEN_HEADER,
   validateAndGetRequestedPlatformToken,
 } from '../../../modules/security-management/token/platform-token.util';
 export const PLATFORM_TOKEN_DIRECTIVE_NAME = 'platform_token';

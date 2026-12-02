@@ -2,9 +2,7 @@ import express from 'express';
 import type DeploymentRequest from '../../../model/kanel/public/DeploymentRequest';
 import { logApp } from '../../../utils/app-logger.util';
 import { DeploymentRequestDomain } from '../../deployment/deployment.domain';
-
-export const PLATFORM_TOKEN_HEADER = 'xtm-hub-platform-token';
-export const PLATFORM_ID_HEADER = 'xtm-hub-platform-id';
+import { PLATFORM_TOKEN_HEADER } from './platform-headers.const';
 
 export const extractPlatformToken = (req: express.Request): string | null => {
   return (req?.headers?.[PLATFORM_TOKEN_HEADER] as string) || null;

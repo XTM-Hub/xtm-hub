@@ -18,11 +18,11 @@ import {
 import { requestContext } from '../../../context/request.context';
 import { UserLoadUserBy } from '../../../model/user';
 import { DocumentDomain } from '../../../modules/document/domain/document.domain';
-import { PLATFORM_ASSERTION_HEADER } from '../../../modules/security-management/token/platform-authentication.util';
 import {
+  PLATFORM_ASSERTION_HEADER,
   PLATFORM_ID_HEADER,
   PLATFORM_TOKEN_HEADER,
-} from '../../../modules/security-management/token/platform-token.util';
+} from '../../../modules/security-management/token/platform-headers.const';
 import { ServiceInstanceDomain } from '../../../modules/service/instance/service-instance.domain';
 import { UnauthenticatedErrorCode } from '../../../utils/error/error.code';
 import { USER_PLATFORM_TOKEN_HEADER } from '../../../utils/rate-limit.util';

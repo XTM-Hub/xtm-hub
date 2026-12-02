@@ -11,11 +11,11 @@ import { UserDomain } from '../../../modules/organization-management/user/user-d
 import {
   authenticatePlatform,
   handlePlatformAuthentication,
-  PLATFORM_ASSERTION_HEADER,
   PlatformAuthenticationErrorCode,
   PlatformAuthenticationHandlers,
   PlatformAuthenticationOutcome,
 } from '../../../modules/security-management/token/platform-authentication.util';
+import { PLATFORM_ASSERTION_HEADER } from '../../../modules/security-management/token/platform-headers.const';
 import { extractPlatformToken } from '../../../modules/security-management/token/platform-token.util';
 import { ServiceInstanceDomain } from '../../../modules/service/instance/service-instance.domain';
 import { TelemetryApp } from '../../../modules/telemetry/telemetry.app';

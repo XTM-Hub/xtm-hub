@@ -8,8 +8,10 @@ import {
 import { PortalContext } from '../../../../model/portal-context';
 import { BadRequestErrorCode } from '../../../../utils/error/error.code';
 import { ErrorType } from '../../../../utils/error/error.type';
-import { PLATFORM_ASSERTION_HEADER } from '../../../security-management/token/platform-authentication.util';
-import { PLATFORM_TOKEN_HEADER } from '../../../security-management/token/platform-token.util';
+import {
+  PLATFORM_ASSERTION_HEADER,
+  PLATFORM_TOKEN_HEADER,
+} from '../../../security-management/token/platform-headers.const';
 import { RegistrationApp } from '../../registration.app';
 import registrationResolver from '../../registration.resolver';
 

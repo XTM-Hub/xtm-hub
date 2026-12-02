@@ -10,7 +10,7 @@ import { getApiTokenAuthentication } from '../../src/modules/api-token/api-token
 import {
   PLATFORM_ID_HEADER,
   PLATFORM_TOKEN_HEADER,
-} from '../../src/modules/security-management/token/platform-token.util';
+} from '../../src/modules/security-management/token/platform-headers.const';
 import type { DenialCode } from '../../src/security/guarded/guard.types';
 import type { Context } from '../../src/server/apollo-plugins/log';
 import { buildRequestContext } from '../../src/server/request-context.middleware';

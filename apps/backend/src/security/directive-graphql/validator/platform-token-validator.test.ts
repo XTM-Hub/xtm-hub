@@ -17,7 +17,7 @@ import {
 import {
   PLATFORM_ID_HEADER,
   PLATFORM_TOKEN_HEADER,
-} from '../../../modules/security-management/token/platform-token.util';
+} from '../../../modules/security-management/token/platform-headers.const';
 import {
   ErrorCode,
   UnauthenticatedErrorCode,

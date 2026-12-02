@@ -19,11 +19,11 @@ import {
   PLATFORM_ASSERTION_AUDIENCE,
   PLATFORM_ASSERTION_TYPE,
 } from '../../src/modules/security-management/token/platform-assertion.util';
-import { PLATFORM_ASSERTION_HEADER } from '../../src/modules/security-management/token/platform-authentication.util';
 import {
+  PLATFORM_ASSERTION_HEADER,
   PLATFORM_ID_HEADER,
   PLATFORM_TOKEN_HEADER,
-} from '../../src/modules/security-management/token/platform-token.util';
+} from '../../src/modules/security-management/token/platform-headers.const';
 import { SERVICES, TEST_ORGANIZATIONS } from '../tests.const';
 import { TestPlatformConfigurationHelper } from './test-platform-configuration.helper';
 import { TestPlatformAssertionHelper } from './test.platform-assertion.helper';

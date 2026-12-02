@@ -11,15 +11,15 @@ import { logApp } from '../../../utils/app-logger.util';
 import { UnauthenticatedErrorCode } from '../../../utils/error/error.code';
 import {
   authenticatePlatform,
-  PLATFORM_ASSERTION_HEADER,
   PlatformAuthenticationMethod,
   PlatformAuthenticationOptions,
   PlatformAuthenticationOutcome,
 } from './platform-authentication.util';
 import {
+  PLATFORM_ASSERTION_HEADER,
   PLATFORM_ID_HEADER,
   PLATFORM_TOKEN_HEADER,
-} from './platform-token.util';
+} from './platform-headers.const';
 
 type Caller = Awaited<ReturnType<typeof TestHelper.keyedPlatformCaller.create>>;
 

@@ -25,12 +25,10 @@ import {
   verifyPlatformAssertion,
 } from './platform-assertion.util';
 import {
+  PLATFORM_ASSERTION_HEADER,
   PLATFORM_ID_HEADER,
   PLATFORM_TOKEN_HEADER,
-} from './platform-token.util';
-
-// Express lowercases header names: the products send `XTM-Hub-Platform-Assertion`.
-export const PLATFORM_ASSERTION_HEADER = 'xtm-hub-platform-assertion';
+} from './platform-headers.const';
 
 export const PLATFORM_AUTHENTICATION_ERROR_CODES = [
   UnauthenticatedErrorCode.PlatformAssertionInvalid,
