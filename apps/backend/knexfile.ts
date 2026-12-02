@@ -622,7 +622,6 @@ const ORDER_ALLOW_LISTS = {
     [DeploymentRequestOrdering.CancellationReason]:
       'DeploymentRequest.cancellation_reason',
   },
-  // `download_number` of DocumentOrdering is not a column of Document any more: it is refused
   Document: {
     [DocumentOrdering.FileName]: 'Document.file_name',
     [DocumentOrdering.Description]: 'Document.description',
@@ -671,8 +670,7 @@ const ORDER_ALLOW_LISTS = {
     [UserOrdering.LastLogin]: 'User.last_login',
     [UserOrdering.InvitationDate]: 'User.invitation_date',
   },
-  // The query of loadUserServiceBySubscription joins `User` as `user` and nothing else: the service and subscription
-  // values of UserServiceOrdering are not columns of that query, they are refused
+  // The query of loadUserServiceBySubscription joins `User` as `user`
   User_Service: {
     [UserServiceOrdering.FirstName]: 'user.first_name',
     [UserServiceOrdering.LastName]: 'user.last_name',

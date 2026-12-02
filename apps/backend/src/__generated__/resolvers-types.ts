@@ -852,7 +852,6 @@ export enum DocumentMetadataKeyCode {
 export enum DocumentOrdering {
   CreatedAt = 'created_at',
   Description = 'description',
-  DownloadNumber = 'download_number',
   FileName = 'file_name',
   Name = 'name',
   UpdatedAt = 'updated_at'
@@ -3687,13 +3686,7 @@ export type UserServiceEditInput = {
 export enum UserServiceOrdering {
   Email = 'email',
   FirstName = 'first_name',
-  LastName = 'last_name',
-  Ordering = 'ordering',
-  ServiceDescription = 'service_description',
-  ServiceName = 'service_name',
-  ServiceProvider = 'service_provider',
-  ServiceType = 'service_type',
-  SubscriptionStatus = 'subscription_status'
+  LastName = 'last_name'
 }
 
 export type UserServicesAddCapabilitiesInput = {

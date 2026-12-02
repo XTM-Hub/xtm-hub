@@ -61,8 +61,6 @@ const invalidOrderByError = {
 const ORDERINGS: Array<{
   type: DatabaseType;
   orderings: Record<string, string>;
-  // Values of its ordering enum that no column of the query can serve, refused rather than sent to PostgreSQL
-  refused?: string[];
   enumValues?: string[];
 }> = [
   {
@@ -94,7 +92,6 @@ const ORDERINGS: Array<{
   {
     type: 'Document',
     enumValues: Object.values(DocumentOrdering),
-    refused: [DocumentOrdering.DownloadNumber],
     orderings: {
       file_name: '"Document"."file_name"',
       description: '"Document"."description"',
@@ -165,14 +162,6 @@ const ORDERINGS: Array<{
   {
     type: 'User_Service',
     enumValues: Object.values(UserServiceOrdering),
-    refused: [
-      UserServiceOrdering.Ordering,
-      UserServiceOrdering.ServiceDescription,
-      UserServiceOrdering.ServiceName,
-      UserServiceOrdering.ServiceProvider,
-      UserServiceOrdering.ServiceType,
-      UserServiceOrdering.SubscriptionStatus,
-    ],
     orderings: {
       first_name: '"user"."first_name"',
       last_name: '"user"."last_name"',
@@ -708,12 +697,10 @@ describe('knexfile', () => {
     );
 
     it.each(ORDERINGS.filter(({ enumValues }) => enumValues))(
-      'should either list or deliberately refuse every value of the ordering enum of $type',
-      ({ type, orderings, refused = [], enumValues = [] }) => {
+      'should list every value of the ordering enum of $type, and only those',
+      ({ type, orderings, enumValues = [] }) => {
         // Given / When
-        const unaccounted = enumValues.filter(
-          (value) => !(value in orderings) && !refused.includes(value)
-        );
+        const unaccounted = enumValues.filter((value) => !(value in orderings));
         const listedButUnknown = Object.keys(orderings).filter(
           (value) => !enumValues.includes(value)
         );
@@ -724,25 +711,6 @@ describe('knexfile', () => {
           unaccounted: [],
           listedButUnknown: [],
         });
-      }
-    );
-
-    it.each(
-      ORDERINGS.flatMap(({ type, refused = [] }) =>
-        refused.map((orderBy) => ({ type, orderBy }))
-      )
-    )(
-      'should refuse the value $orderBy of the ordering enum of $type, which no column of its query serves',
-      async ({ type, orderBy }) => {
-        // Given
-        const { queryContext, execute } = watchExecution(type);
-
-        // When
-        const result = paginate(type, { first: 10, orderBy }, {}, queryContext);
-
-        // Then
-        await expect(result).rejects.toMatchObject(invalidOrderByError);
-        expect(execute).not.toHaveBeenCalled();
       }
     );
 

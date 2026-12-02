@@ -82,11 +82,7 @@ const LOADS: OrderedLoad[] = [
   ),
   ...orderedLoads(
     'UserServiceDomain.loadUserServiceBySubscription',
-    [
-      UserServiceOrdering.FirstName,
-      UserServiceOrdering.LastName,
-      UserServiceOrdering.Email,
-    ],
+    Object.values(UserServiceOrdering),
     (orderBy) =>
       UserServiceDomain.loadUserServiceBySubscription(
         { ...PAGE, orderBy },
@@ -95,17 +91,12 @@ const LOADS: OrderedLoad[] = [
   ),
   ...orderedLoads(
     'DocumentDomain.loadDocuments',
-    // The download number is refused: no column of the query serves it
-    Object.values(DocumentOrdering).filter(
-      (orderBy) => orderBy !== DocumentOrdering.DownloadNumber
-    ),
+    Object.values(DocumentOrdering),
     (orderBy) => DocumentDomain.loadDocuments({ ...PAGE, orderBy }, {})
   ),
   ...orderedLoads(
     'DocumentDomain.loadPaginatedSeoDocumentsByServiceSlug',
-    Object.values(DocumentOrdering).filter(
-      (orderBy) => orderBy !== DocumentOrdering.DownloadNumber
-    ),
+    Object.values(DocumentOrdering),
     (orderBy) =>
       DocumentDomain.loadPaginatedSeoDocumentsByServiceSlug('x', 'x', {
         ...PAGE,
