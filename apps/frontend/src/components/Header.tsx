@@ -24,6 +24,7 @@ import { getAvatarPictureSource } from '@/utils/format/user-picture';
 import { APP_PATH } from '@/utils/path/constant';
 
 import { useTranslate } from '@/hooks/use-translate';
+import { HeaderGroup } from '@filigran/design-system';
 import { MenuIcon } from '@filigran/icon';
 import Link from 'next/link';
 
@@ -65,7 +66,7 @@ const HeaderComponent = ({ displayLogo }: HeaderComponentProps) => {
 
   const headerContent = (
     <>
-      <div className="mobile:hidden flex items-center gap-2">
+      <HeaderGroup className="mobile:hidden">
         <DisplayLogo
           className={cn(
             'text-icon-highlight mr-2 h-full py-4',
@@ -73,12 +74,14 @@ const HeaderComponent = ({ displayLogo }: HeaderComponentProps) => {
           )}
         />
         <HeaderOrganizationSwitcher />
-      </div>
+      </HeaderGroup>
 
-      <DisplayLogo className="text-icon-highlight mr-2 h-full py-4 sm:hidden" />
+      <HeaderGroup className="sm:hidden">
+        <DisplayLogo className="text-icon-highlight mr-2 h-full py-4" />
+      </HeaderGroup>
 
-      <div className="flex items-center gap-2">
-        <div className="mobile:hidden flex items-center gap-2">
+      <HeaderGroup>
+        <div className="mobile:hidden flex items-center">
           <ConnectedProductsDropdown />
         </div>
         {canManageUser && <NotificationButton />}
@@ -109,7 +112,7 @@ const HeaderComponent = ({ displayLogo }: HeaderComponentProps) => {
             </IconActionsItem>
           </IconActions>
         </div>
-        <div className="flex gap-1 items-center sm:hidden">
+        <div className="flex items-center sm:hidden">
           <Sheet
             open={open}
             onOpenChange={setOpen}>
@@ -162,7 +165,7 @@ const HeaderComponent = ({ displayLogo }: HeaderComponentProps) => {
             </SheetContent>
           </Sheet>
         </div>
-      </div>
+      </HeaderGroup>
     </>
   );
   return headerContent;

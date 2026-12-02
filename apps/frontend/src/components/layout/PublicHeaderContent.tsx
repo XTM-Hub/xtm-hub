@@ -1,6 +1,7 @@
 import { PublicHeaderAuthButtons } from '@/components/layout/PublicHeaderAuthButtons';
 import { PublicMobileMenuButton } from '@/components/menu/navigation/public/PublicMobileMenuButton';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
+import { HeaderGroup } from '@filigran/design-system';
 import LogoXTMDark from '@public/logo_xtm_hub_dark.svg';
 import { getTranslations } from 'next-intl/server';
 import Link from 'next/link';
@@ -25,12 +26,12 @@ export const PublicHeaderContent = async ({
         <LogoXTMDark className="text-icon-highlight mr-2 h-8 w-auto" />
         <span className="sr-only">{t('Metadata.SiteName')}</span>
       </Link>
-      <div className="flex items-center gap-2 ml-auto">
+      <HeaderGroup className="ml-auto">
         <PublicHeaderAuthButtons />
         <div className="md:hidden flex items-center">
           <PublicMobileMenuButton visibleServiceSlugs={visibleServiceSlugs} />
         </div>
-      </div>
+      </HeaderGroup>
     </>
   );
 };
