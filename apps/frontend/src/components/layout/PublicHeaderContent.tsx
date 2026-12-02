@@ -23,7 +23,7 @@ export const PublicHeaderContent = async ({
         <Link
           {...analyticsId('nav_home_open')}
           href={`/${locale}`}>
-          <LogoXTMDark className="text-icon-highlight mr-2 h-8 w-auto" />
+          <LogoXTMDark className="text-icon-highlight h-8" />
           <span className="sr-only">{t('Metadata.SiteName')}</span>
         </Link>
       </HeaderGroup>
