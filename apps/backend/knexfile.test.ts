@@ -762,12 +762,16 @@ describe('knexfile', () => {
       'toString',
     ];
 
+    const TYPES_WITH_AN_ALLOW_LIST: DatabaseType[] = [
+      'Document',
+      'User',
+      'Subscription',
+      'ServiceInstance',
+    ];
+
     it.each(
-      ['Document', 'User', 'Subscription', 'ServiceInstance'].flatMap((type) =>
-        NOT_LISTED.map((orderBy) => ({
-          type: type as DatabaseType,
-          orderBy,
-        }))
+      TYPES_WITH_AN_ALLOW_LIST.flatMap((type) =>
+        NOT_LISTED.map((orderBy) => ({ type, orderBy }))
       )
     )(
       'should refuse the value $orderBy on $type before any query is built and never reach PostgreSQL',
@@ -785,26 +789,23 @@ describe('knexfile', () => {
       }
     );
 
-    it.each([
+    const CROSS_ENTITY: Array<{ type: DatabaseType; orderBy: string }> = [
       { type: 'Document', orderBy: SubscriptionOrdering.ServiceName },
       { type: 'Document', orderBy: UserOrdering.Email },
       { type: 'Subscription', orderBy: DocumentOrdering.FileName },
       { type: 'User', orderBy: DocumentOrdering.Name },
       { type: 'Organization', orderBy: 'personal_space' },
       { type: 'DeploymentRequest', orderBy: 'platform_token' },
-    ])(
+    ];
+
+    it.each(CROSS_ENTITY)(
       'should refuse $orderBy on $type even if the ordering enum of another entity lists it',
       async ({ type, orderBy }) => {
         // Given
-        const { queryContext, execute } = watchExecution(type as DatabaseType);
+        const { queryContext, execute } = watchExecution(type);
 
         // When
-        const result = paginate(
-          type as DatabaseType,
-          { first: 10, orderBy },
-          {},
-          queryContext
-        );
+        const result = paginate(type, { first: 10, orderBy }, {}, queryContext);
 
         // Then
         await expect(result).rejects.toMatchObject(invalidOrderByError);
@@ -879,7 +880,10 @@ describe('knexfile', () => {
       ).catch((e: unknown) => e);
 
       // Then
-      const { message, extensions } = error as Error & { extensions: unknown };
+      if (!(error instanceof Error) || !('extensions' in error)) {
+        throw new Error('paginate should refuse with a client error');
+      }
+      const { message, extensions } = error;
       expect(JSON.stringify({ message, extensions })).not.toMatch(
         /download_number|column|does not exist|relation|pg/i
       );
