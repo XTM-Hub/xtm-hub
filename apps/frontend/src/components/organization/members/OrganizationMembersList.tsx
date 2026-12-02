@@ -6,8 +6,7 @@ import {
   normalizeOrganizationMembersPageSize,
   useOrganizationMembersListLocalstorage,
 } from '@/components/organization/members/organization-members-list-localstorage';
-import { toRoleBadges } from '@/components/organization/members/organization-members-list.utils';
-import BadgeOverflowCounter from '@/components/ui/BadgeOverflowCounter';
+import { buildOrganizationMembersListColumns } from '@/components/organization/members/OrganizationMembersListColumns';
 import {
   DataTable,
   DataTableHeadBarOptions,
@@ -29,11 +28,7 @@ import {
   type OrganizationMembersQueryVariables,
 } from '@graphql/generated';
 import { keepPreviousData } from '@tanstack/react-query';
-import {
-  type ColumnDef,
-  type TableOptions,
-  type TableState,
-} from '@tanstack/react-table';
+import { type TableOptions, type TableState } from '@tanstack/react-table';
 import { useMemo, useState } from 'react';
 
 type OrganizationMemberRow =
@@ -63,48 +58,12 @@ export const OrganizationMembersList = ({
   organizationId,
 }: OrganizationMembersListProps) => {
   const t = useTranslate();
-  const columns = useMemo<ColumnDef<OrganizationMemberRow>[]>(
-    () => [
-      {
-        id: 'email',
-        accessorFn: (row) => row.email,
-        // -1: the email takes what the other columns leave, so it stays readable
-        size: -1,
-        header: t('UserListPage.Email'),
-        cell: ({ row }) => (
-          <span className="truncate">{row.original.email}</span>
-        ),
-      },
-      {
-        id: 'first_name',
-        accessorFn: (row) => row.first_name,
-        header: t('UserListPage.FirstName'),
-        cell: ({ row }) => (
-          <span className="truncate">{row.original.first_name}</span>
-        ),
-      },
-      {
-        id: 'last_name',
-        accessorFn: (row) => row.last_name,
-        header: t('UserListPage.LastName'),
-        cell: ({ row }) => (
-          <span className="truncate">{row.original.last_name}</span>
-        ),
-      },
-      {
-        id: 'roles',
-        accessorFn: (row) => row.capabilities,
-        header: t('UserListPage.Roles'),
-        cell: ({ row }) => (
-          <BadgeOverflowCounter
-            badges={toRoleBadges(
-              row.original.capabilities,
-              t('UserListPage.Member')
-            )}
-          />
-        ),
-      },
-    ],
+  const columns = useMemo(
+    () =>
+      buildOrganizationMembersListColumns<OrganizationMemberRow>({
+        t,
+        getCapabilities: (row) => row.capabilities,
+      }),
     [t]
   );
 
