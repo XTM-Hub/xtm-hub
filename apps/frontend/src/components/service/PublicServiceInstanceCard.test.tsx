@@ -43,7 +43,9 @@ describe('PublicServiceInstanceCard', () => {
 
     testRender(<PublicServiceInstanceCard serviceInstance={serviceInstance} />);
 
-    const titleLink = screen.getByRole('link', { name: 'OpenCTI' });
+    const titleLink = screen.getByRole('link', {
+      name: 'OpenCTI Accessibility.OpensInNewTab',
+    });
     expect(titleLink).toHaveAttribute('href', 'https://filigran.io');
     expect(titleLink).toHaveAttribute('target', '_blank');
   });
