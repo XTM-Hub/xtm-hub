@@ -13,54 +13,53 @@ import { APP_PATH } from '@/utils/path/constant';
 import { FeatureFlag, OrganizationCapability } from '@graphql/generated';
 import { useContext } from 'react';
 
+const homeBreadcrumb = {
+  label: 'MenuLinks.Home',
+  href: `/${APP_PATH}`,
+};
+
 const breadcrumbValue = [
-  {
-    label: 'MenuLinks.Home',
-    href: `/${APP_PATH}`,
-  },
+  homeBreadcrumb,
   {
     label: 'MenuLinks.Users',
   },
 ];
 
 const myTeamBreadcrumbValue = [
-  {
-    label: 'MenuLinks.Home',
-    href: `/${APP_PATH}`,
-  },
+  homeBreadcrumb,
   {
     label: 'MenuLinks.MyTeam',
   },
 ];
 
-// Component
-const PageLoader = () => {
+const LegacyUsersView = () => {
+  const { me } = useContext(PortalContext);
+
+  return (
+    <GuardCapacityComponent
+      displayError
+      shouldNotBePersonalSpace
+      capacityRestriction={[
+        OrganizationCapability.AdministrateOrganization,
+        OrganizationCapability.ManageAccess,
+      ]}>
+      <BreadcrumbNav value={breadcrumbValue} />
+      <UserListPage organization={me?.selected_organization_id} />
+    </GuardCapacityComponent>
+  );
+};
+
+const MyTeamView = () => {
   const t = useTranslate();
   const { me, isPersonalSpace } = useContext(PortalContext);
-  const isMyTeamEnabled = useIsFeatureEnabled(FeatureFlag.MyTeam);
-  // My team's admin predicate is the page guard's rule (its capabilities, or BYPASS), so its admins keep the user list
+  // My team's admin predicate is GuardCapacityComponent's rule (its capabilities, or BYPASS), so its admins keep the user list
   const canAdministrateOrganization = useGranted(
     OrganizationCapability.AdministrateOrganization
   );
   const canManageAccess = useGranted(OrganizationCapability.ManageAccess);
   const isPlatformAdmin = useAdminByPass();
 
-  if (!isMyTeamEnabled) {
-    return (
-      <GuardCapacityComponent
-        displayError
-        shouldNotBePersonalSpace
-        capacityRestriction={[
-          OrganizationCapability.AdministrateOrganization,
-          OrganizationCapability.ManageAccess,
-        ]}>
-        <BreadcrumbNav value={breadcrumbValue} />
-        <UserListPage organization={me?.selected_organization_id} />
-      </GuardCapacityComponent>
-    );
-  }
-
-  // The error of the page guard, which refuses the personal space to everyone
+  // The error of GuardCapacityComponent, which refuses the personal space to everyone
   if (isPersonalSpace) {
     return (
       <>
@@ -92,6 +91,13 @@ const PageLoader = () => {
       )}
     </>
   );
+};
+
+// Component
+const PageLoader = () => {
+  const isMyTeamEnabled = useIsFeatureEnabled(FeatureFlag.MyTeam);
+
+  return isMyTeamEnabled ? <MyTeamView /> : <LegacyUsersView />;
 };
 
 // Component export
