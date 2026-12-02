@@ -79,15 +79,11 @@ const MyTeamView = () => {
   return (
     <>
       <BreadcrumbNav value={myTeamBreadcrumbValue} />
+      <h1 className="sr-only">{t('MenuLinks.MyTeam')}</h1>
       {isOrganizationAdmin ? (
         <UserListPage organization={me.selected_organization_id} />
       ) : (
-        <>
-          <h1 className="sr-only">{t('MenuLinks.MyTeam')}</h1>
-          <OrganizationMembersList
-            organizationId={me.selected_organization_id}
-          />
-        </>
+        <OrganizationMembersList organizationId={me.selected_organization_id} />
       )}
     </>
   );

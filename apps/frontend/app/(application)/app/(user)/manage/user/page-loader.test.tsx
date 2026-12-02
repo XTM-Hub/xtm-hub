@@ -40,6 +40,7 @@ const USERS_LABEL = 'MenuLinks.Users';
 const MY_TEAM_LABEL = 'MenuLinks.MyTeam';
 const BREADCRUMB_LABEL = 'DesignSystem.Breadcrumbs.Label';
 const ADMIN_VIEW_TITLE = 'UserListPage.Title';
+const ADMIN_VIEW_USERS_TAB = 'UserListPage.TabTitle';
 const NOT_AUTHORIZED_MESSAGE = 'Error.YouAreNotAuthorized';
 // A member of the selected organization, without any administration capability
 const MEMBER = { capabilities: [], selected_org_capabilities: [] };
@@ -165,8 +166,26 @@ describe('Manage users page loader', () => {
 
         // Then
         expect(
-          screen.getByRole('heading', { level: 1, name: ADMIN_VIEW_TITLE })
+          screen.getByRole('tab', { name: ADMIN_VIEW_USERS_TAB })
         ).toBeInTheDocument();
+      }
+    );
+
+    it.each([
+      { description: 'a member', me: MEMBER },
+      { description: 'an organization admin', me: ORGANIZATION_ADMIN },
+    ])(
+      'should title the page with a single My team h1 for $description',
+      ({ me }) => {
+        // Given / When
+        testRender(<PageLoader />, { me });
+
+        // Then
+        expect(
+          screen
+            .getAllByRole('heading', { level: 1 })
+            .map((heading) => heading.textContent)
+        ).toEqual([MY_TEAM_LABEL]);
       }
     );
 
