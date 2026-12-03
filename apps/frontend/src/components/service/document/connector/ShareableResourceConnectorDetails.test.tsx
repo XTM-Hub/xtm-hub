@@ -8,6 +8,13 @@ const CONTACT_LABEL = 'Service.ShareableResources.Details.ContributorContact';
 const CONTACT_VALUE = 'contributor@example.com';
 const CONNECTOR_NAME = 'MISP Intel';
 const FILIGRAN_DATASHEET_URL = 'https://filigran.io/media/datasheet.pdf';
+// The design system Link appends the translated new-tab announcement to the accessible name
+const NEW_TAB_LABEL = 'Service.ShareableResources.Details.OpensInNewTab';
+const withNewTabLabel = (name: string) =>
+  new RegExp(
+    `^${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s*${NEW_TAB_LABEL}$`
+  );
+const SOURCE_CODE_URL = 'https://github.com/example/connector';
 const VENDOR_URL = 'https://vendor.example.com/contact';
 const RESOURCE_PAGE_UTM = {
   campaign: FiligranWebsiteUtmCampaign.RESOURCE_PAGE,
@@ -42,27 +49,49 @@ describe('ShareableResourceConnectorDetails', () => {
     expect(screen.queryByText(CONTACT_LABEL)).not.toBeInTheDocument();
   });
 
-  it('should hide the decorative icons of the source code and vendor links from assistive technology', () => {
-    // Given a connector with a source code link and a vendor link
-    testRender(
-      <ShareableResourceConnectorDetails
-        connectorDetails={{
-          name: CONNECTOR_NAME,
-          source_code: 'https://github.com/example/connector',
-          subscription_link: VENDOR_URL,
-        }}
-      />
-    );
+  it.each([
+    {
+      case: 'source code',
+      name: CONNECTOR_NAME,
+      href: SOURCE_CODE_URL,
+      analyticsId: 'resource_source_code_open',
+    },
+    {
+      case: 'vendor',
+      name: 'Service.Connectors.VendorContact',
+      href: VENDOR_URL,
+      analyticsId: 'resource_vendor_open',
+    },
+  ])(
+    'should render the $case link as an external anchor and not as a button',
+    ({ name, href, analyticsId }) => {
+      // Given a connector with a source code link and a vendor link
+      testRender(
+        <ShareableResourceConnectorDetails
+          connectorDetails={{
+            name: CONNECTOR_NAME,
+            source_code: SOURCE_CODE_URL,
+            subscription_link: VENDOR_URL,
+          }}
+        />
+      );
 
-    // When the details panel is rendered
-    // Then the icon next to each link text is hidden, the link keeps its text as name
-    [CONNECTOR_NAME, 'Service.Connectors.VendorContact'].forEach((name) => {
-      const icon = screen
-        .getByRole('link', { name: `${name} Accessibility.OpensInNewTab` })
-        .querySelector('svg');
-      expect(icon).toHaveAttribute('aria-hidden', 'true');
-    });
-  });
+      // When the details panel is rendered
+      const link = screen.getByRole('link', {
+        name: withNewTabLabel(name),
+      });
+
+      // Then it is an anchor opening the external page safely in a new tab, tagged for analytics
+      expect(link.tagName).toBe('A');
+      expect(link).toHaveAttribute('href', href);
+      expect(link).toHaveAttribute('target', '_blank');
+      expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+      expect(link).toHaveAttribute('data-analytics-id', analyticsId);
+      expect(
+        screen.queryByRole('button', { name: new RegExp(name) })
+      ).not.toBeInTheDocument();
+    }
+  );
 
   it('should tag the filigran.io links of the panel when a filigran website utm is given', () => {
     // Given a connector whose datasheet is hosted on filigran.io and whose vendor link is not
@@ -79,7 +108,7 @@ describe('ShareableResourceConnectorDetails', () => {
 
     // When the details panel is rendered
     const datasheetLink = screen.getByRole('link', {
-      name: `${FILIGRAN_DATASHEET_URL} Accessibility.OpensInNewTab`,
+      name: withNewTabLabel(FILIGRAN_DATASHEET_URL),
     });
 
     // Then only the filigran.io link is tagged, and its displayed url stays untouched
@@ -89,7 +118,7 @@ describe('ShareableResourceConnectorDetails', () => {
     );
     expect(
       screen.getByRole('link', {
-        name: 'Service.Connectors.VendorContact Accessibility.OpensInNewTab',
+        name: withNewTabLabel('Service.Connectors.VendorContact'),
       })
     ).toHaveAttribute('href', VENDOR_URL);
   });

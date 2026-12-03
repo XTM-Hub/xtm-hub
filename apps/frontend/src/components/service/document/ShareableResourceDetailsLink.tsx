@@ -1,18 +1,16 @@
-import { NewTabHint } from '@/components/ui/NewTabHint';
+import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import {
   FiligranWebsiteUtm,
   withFiligranWebsiteUtm,
 } from '@/utils/filigran-website-utm';
 import {
-  Button,
+  Link,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from '@filigran/design-system';
-import { OpenInNewIcon } from '@filigran/icon';
-import Link from 'next/link';
 
 interface ShareableResourceDetailsLinkProps {
   url: string;
@@ -24,33 +22,27 @@ export const ShareableResourceDetailsLink = ({
   url,
   filigranWebsiteUtm,
 }: ShareableResourceDetailsLinkProps) => {
+  const t = useTranslate();
+
   return (
     <TooltipProvider>
       <Tooltip>
         <TooltipTrigger asChild>
-          <Button
-            className="p-0 underline"
-            priority="tertiary"
-            asChild>
-            <Link
-              {...analyticsId('resource_external_link_open')}
-              href={
-                filigranWebsiteUtm
-                  ? withFiligranWebsiteUtm(url, filigranWebsiteUtm)
-                  : url
-              }
-              rel="noopener noreferrer"
-              target="_blank">
-              <OpenInNewIcon
-                aria-hidden={true}
-                className="h-4 w-4 mr-2"
-              />
-              <span className="max-w-64 overflow-hidden text-ellipsis whitespace-nowrap">
-                {url}
-              </span>
-              <NewTabHint />
-            </Link>
-          </Button>
+          <Link
+            {...analyticsId('resource_external_link_open')}
+            size="compact"
+            external
+            externalLabel={t(
+              'Service.ShareableResources.Details.OpensInNewTab'
+            )}
+            className="break-all"
+            href={
+              filigranWebsiteUtm
+                ? withFiligranWebsiteUtm(url, filigranWebsiteUtm)
+                : url
+            }>
+            {url}
+          </Link>
         </TooltipTrigger>
         <TooltipContent>{url}</TooltipContent>
       </Tooltip>
