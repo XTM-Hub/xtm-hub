@@ -68,7 +68,7 @@ export const PrivateHeaderContent = ({
 
   const headerContent = (
     <>
-      <HeaderGroup className="max-sm:hidden min-w-0">
+      <HeaderGroup className="max-sm:hidden min-w-0 shrink">
         <DisplayLogo
           className={cn(
             'text-icon-highlight mr-2 h-8',
@@ -87,7 +87,7 @@ export const PrivateHeaderContent = ({
         </Link>
       </HeaderGroup>
 
-      <HeaderGroup className="shrink-0">
+      <HeaderGroup>
         <div className="max-sm:hidden flex items-center">
           <ConnectedProductsDropdown />
         </div>

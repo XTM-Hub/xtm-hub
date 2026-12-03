@@ -5,6 +5,7 @@ import { useMeOrganizations } from '@/hooks/use-me-organizations';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
+import { cn } from '@/lib/utils';
 import { APP_PATH } from '@/utils/path/constant';
 import {
   Select,
@@ -71,7 +72,11 @@ const HeaderOrganizationSwitcher = ({
 
   return (
     <div className="flex min-w-0 flex-row items-center gap-3 text-default-primary">
-      <span className="content-base whitespace-nowrap">
+      <span
+        className={cn(
+          'content-base whitespace-nowrap',
+          !fitContainer && 'max-md:hidden'
+        )}>
         {t('OrganizationSwitcher.Workspace')}
       </span>
       <div
