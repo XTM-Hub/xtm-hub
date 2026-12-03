@@ -1,10 +1,12 @@
 import {
   MutationResolvers,
   PortalCapability,
+  QueryResolvers,
   Resolvers,
 } from '../../__generated__/resolvers-types';
 import { Guarded } from '../../security/guarded/guarded.decorator';
 import { systemCallerGuard } from '../../security/guarded/guards/caller.guard';
+import { portalCapabilityGuard } from '../../security/guarded/guards/portal.guard';
 import { SaasManagerInstanceApp } from './saas-manager-instance.app';
 
 // SaaS Manager pushes its instances with the system token. A capability of their own, not MANAGE_DEPLOYMENT: once the
@@ -22,7 +24,16 @@ class SaasManagerInstanceMutations {
   > = (_, { before }) => SaasManagerInstanceApp.purgeInstances({ before });
 }
 
+// The rule of saasManagerPlatforms, the list the facets count: BYPASS or READ_SAAS_METRICS, which sees every platform.
+class SaasManagerInstanceQueries {
+  @Guarded(portalCapabilityGuard([PortalCapability.ReadSaasMetrics]))
+  static readonly saasManagerPlatformFacets: NonNullable<
+    QueryResolvers['saasManagerPlatformFacets']
+  > = (_, args) => SaasManagerInstanceApp.loadInServiceFacets(args);
+}
+
 const resolvers: Resolvers = {
+  Query: { ...SaasManagerInstanceQueries },
   Mutation: { ...SaasManagerInstanceMutations },
 };
 

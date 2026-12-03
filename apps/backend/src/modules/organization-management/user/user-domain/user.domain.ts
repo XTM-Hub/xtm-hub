@@ -1,8 +1,6 @@
 import { type Knex } from 'knex';
 import { db, dbRaw, paginate } from '../../../../../knexfile';
 import {
-  Filter,
-  FilterKey,
   Organization,
   OrganizationCapability,
   OrganizationMember,
@@ -65,6 +63,28 @@ export type LoadUserByFilter = (
 ) & {
   'Organization.id'?: OrganizationId;
 };
+
+// The users holding one of the capabilities in an organization, once per organization and capability held.
+const getUsersWithCapabilitiesInOrganizationsQuery = (
+  capabilities: OrganizationCapability[]
+) =>
+  db<User>('User')
+    .join('User_Organization', 'User_Organization.user_id', 'User.id')
+    .join(
+      'UserOrganization_Capability',
+      'UserOrganization_Capability.user_organization_id',
+      'User_Organization.id'
+    )
+    .whereIn('UserOrganization_Capability.name', capabilities);
+
+// The organizations where a user whose email the ILIKE pattern matches holds the capability, as a subquery.
+export const selectOrganizationIdsWithCapabilityUserEmailLike = (
+  capability: OrganizationCapability,
+  pattern: string
+): Knex.QueryBuilder =>
+  getUsersWithCapabilitiesInOrganizationsQuery([capability])
+    .whereILike('User.email', pattern)
+    .select('User_Organization.organization_id');
 
 export const UserDomain = {
   loadUsers: async (userIds: UserId[]): Promise<User[]> => {
@@ -312,17 +332,8 @@ export const UserDomain = {
       return [];
     }
 
-    return db<User>('User')
-      .leftJoin('User_Organization', 'User_Organization.user_id', 'User.id')
-      .leftJoin(
-        'UserOrganization_Capability',
-        'UserOrganization_Capability.user_organization_id',
-        'User_Organization.id'
-      )
+    return getUsersWithCapabilitiesInOrganizationsQuery(capabilities)
       .where('User_Organization.organization_id', '=', organizationId)
-      .andWhere((qb) => {
-        qb.whereIn('UserOrganization_Capability.name', capabilities);
-      })
       .select('User.id', 'User.email', 'User.first_name', 'User.last_name')
       .distinct();
   },
@@ -335,15 +346,8 @@ export const UserDomain = {
       return [];
     }
 
-    return db<User>('User')
-      .join('User_Organization', 'User_Organization.user_id', 'User.id')
-      .join(
-        'UserOrganization_Capability',
-        'UserOrganization_Capability.user_organization_id',
-        'User_Organization.id'
-      )
+    return getUsersWithCapabilitiesInOrganizationsQuery([capability])
       .whereIn('User_Organization.organization_id', organizationIds)
-      .andWhere('UserOrganization_Capability.name', '=', capability)
       .select('User_Organization.organization_id', 'User.email')
       .distinct()
       .orderBy('User.email', 'asc');
@@ -415,7 +419,6 @@ export const UserDomain = {
   },
 
   loadUserConnection: (opts: QueryUsersArgs) => {
-    const { filters } = opts;
     const loadUserQuery = db<UserGenerated>('User');
 
     const userOrganizationCapabilityQuery = db<UserService>('User_Organization')
@@ -465,18 +468,7 @@ export const UserDomain = {
     }
     return paginate<UserGenerated, UserConnection>(
       'User',
-      {
-        ...opts,
-        filters: filters?.map(({ key, value }) => {
-          if (key === FilterKey.OrganizationId) {
-            return {
-              key: 'UserOrg.organization_id',
-              value,
-            } as unknown as Filter;
-          }
-          return { key, value };
-        }),
-      },
+      opts,
       undefined,
       loadUserQuery
     );

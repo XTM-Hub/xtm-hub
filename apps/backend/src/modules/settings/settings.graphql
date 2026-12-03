@@ -1,6 +1,7 @@
 enum FeatureFlag {
   DUMMY
   DECOUPLING_CONNECTORS
+  MY_TEAM
 }
 
 type PlatformProvider {

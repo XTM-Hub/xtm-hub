@@ -109,6 +109,60 @@ describe('organizationsDomain', () => {
     });
   });
 
+  describe('loadOrganizationsFromEmail', () => {
+    it.each([
+      { stored: 'Case-{id}.EXAMPLE', email: 'a@case-{id}.example' },
+      { stored: 'case-{id}.example', email: 'a@CASE-{id}.Example' },
+    ])(
+      'should match the organization stored as $stored for $email, whatever the case',
+      async ({ stored, email }) => {
+        // Given
+        const id = uuidv4();
+        const organization = await TestHelper.organization.create({
+          domains: [stored.replace('{id}', id)],
+        });
+
+        try {
+          // When
+          const organizations =
+            await OrganizationDomain.loadOrganizationsFromEmail(
+              email.replace('{id}', id)
+            );
+
+          // Then
+          expect(organizations.map(({ id }) => id)).toEqual([organization.id]);
+        } finally {
+          await TestHelper.organization.delete({ id: organization.id });
+        }
+      }
+    );
+
+    it('should not match a sub-domain or an unrelated domain', async () => {
+      // Given
+      const id = uuidv4();
+      const organization = await TestHelper.organization.create({
+        domains: [`case-${id}.example`],
+      });
+
+      try {
+        // When
+        const organizations = [
+          ...(await OrganizationDomain.loadOrganizationsFromEmail(
+            `a@sub.case-${id}.example`
+          )),
+          ...(await OrganizationDomain.loadOrganizationsFromEmail(
+            `a@attacker.example`
+          )),
+        ];
+
+        // Then
+        expect(organizations).toEqual([]);
+      } finally {
+        await TestHelper.organization.delete({ id: organization.id });
+      }
+    });
+  });
+
   describe('loadFirstProfessionalOrganizationBy', () => {
     it('should return a personal space to a BYPASS user', async () => {
       // Given

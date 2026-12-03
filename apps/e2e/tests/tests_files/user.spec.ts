@@ -85,7 +85,7 @@ test.describe('User Management', () => {
     await loginPage.navigateToAndLogin(TEST_USER.adminThales);
     await page
       .getByRole('navigation')
-      .getByRole('link', { name: 'Users', exact: true })
+      .getByRole('link', { name: 'My team', exact: true })
       .click();
     await page.getByRole('button', { name: 'Add user' }).click();
     await expect(
@@ -117,7 +117,7 @@ test.describe('User Management', () => {
     await loginPage.navigateToAndLogin(TEST_USER.adminThales);
     await page
       .getByRole('navigation')
-      .getByRole('link', { name: 'Users', exact: true })
+      .getByRole('link', { name: 'My team', exact: true })
       .click();
     await page.goto(
       `/app/manage/user?action=approve&user_id=${pendingUserNodeId}`

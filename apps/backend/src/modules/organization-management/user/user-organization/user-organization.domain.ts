@@ -17,6 +17,7 @@ import UserOrganization, {
 import UserOrganizationPending from '../../../../model/kanel/public/UserOrganizationPending';
 import { securityGuard } from '../../../../security/guard';
 import {
+  ErrorCode,
   ForbiddenErrorCode,
   NotFoundErrorCode,
   UnknownErrorCode,
@@ -26,6 +27,7 @@ import {
   UnknownError,
 } from '../../../../utils/error/error.util';
 import { isEmpty } from '../../../../utils/utils';
+import { isValidEmail } from '../../../../utils/verify-email.util';
 import { UserOrganizationCapabilityDomain } from '../../../security-management/user-organization-capability/user-organization-capability.domain';
 import { SubscriptionDomain } from '../../../subscription/subscription.domain';
 import { OrganizationDomain } from '../../organization/organization.domain';
@@ -327,6 +329,10 @@ export const UserOrganizationDomain = {
       );
     if (!subscription) {
       throw NotFoundError(NotFoundErrorCode.SubscriptionNotFound);
+    }
+    // The lookup reads the domain after the last "@" only: a malformed address is refused first
+    if (!isValidEmail(user.email)) {
+      throw new Error(ErrorCode.InvalidEmail);
     }
     const [organization] = await OrganizationDomain.loadOrganizationsFromEmail(
       user.email

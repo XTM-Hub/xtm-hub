@@ -31,7 +31,9 @@ import Subscription, {
 import { UserId } from '../../model/kanel/public/User';
 import { securityGuard } from '../../security/guard';
 import { ErrorCode } from '../../utils/error/error.code';
+import { escapeLikePattern } from '../../utils/format';
 import { OrganizationDomain } from '../organization-management/organization/organization.domain';
+import { selectOrganizationIdsWithCapabilityUserEmailLike } from '../organization-management/user/user-domain/user.domain';
 import { AuthHelper } from '../security-management/capability/auth.helper';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
 import { SubscriptionDomain } from '../subscription/subscription.domain';
@@ -121,8 +123,6 @@ const ADMIN_REGISTERED_PLATFORM_SEARCH_COLUMNS = [
 
 // The term is matched as %term% over every search column: a longer one cannot match more, it only costs more.
 export const ADMIN_REGISTERED_PLATFORMS_SEARCH_TERM_MAX_LENGTH = 100;
-
-const escapeLikePattern = (value: string) => value.replace(/[\\%_]/g, '\\$&');
 
 // Both the user's and the admin's lists of registered platforms hide a disabled service instance.
 const excludeDisabledServiceInstances = (query: Knex.QueryBuilder) =>
@@ -246,6 +246,14 @@ const registeredPlatformsSelectColumns = () => [
   selectResolvedCommercialModel(),
 ];
 
+// An organization taking a registration over from another one: what the log of the takeover records.
+export interface PlatformTakeover {
+  serviceInstanceId: ServiceInstanceId;
+  previousOrganizationId: OrganizationId;
+  organizationId: OrganizationId;
+  previousUnregisteredAt: Date | null;
+}
+
 export const RegistrationDomain = {
   registerNewPlatform: async ({
     serviceDefinitionId,
@@ -290,6 +298,11 @@ export const RegistrationDomain = {
     return serviceInstanceId;
   },
 
+  // Saves the registration of an existing platform, and moves it to the target organization when another one owns it.
+  // Another organization takes a registration over only when it was explicitly unregistered (unregistered_at): one a
+  // connectivity check or the platform itself marked inactive, or an active one, stays with its owner organization
+  // unless the user may manage platform registrations on it as well. A trial never moves to another organization.
+  // Returns the takeover when the organization changed, so the caller logs it once the transaction is committed.
   refreshExistingPlatform: async ({
     configuration,
     serviceInstanceId,
@@ -298,12 +311,20 @@ export const RegistrationDomain = {
     configuration: PlatformConfigurationInput;
     serviceInstanceId: ServiceInstanceId;
     targetOrganizationId: OrganizationId;
-  }) => {
+  }): Promise<PlatformTakeover | null> => {
     const user = requestContext.requireUser();
     await securityGuard.assertUserIsAllowedOnOrganization(user, {
       organizationId: targetOrganizationId,
       requiredCapability: OrganizationCapability.ManagePlatformRegistration,
     });
+
+    const registration =
+      await PlatformConfigurationDomain.loadConfigurationByServiceInstance(
+        serviceInstanceId
+      );
+    if (!registration) {
+      throw new Error(ErrorCode.PlatformNotRegistered);
+    }
     const subscription = await SubscriptionDomain.loadSubscriptionBy({
       service_instance_id: serviceInstanceId,
     });
@@ -311,6 +332,7 @@ export const RegistrationDomain = {
       throw new Error(ErrorCode.SubscriptionNotFound);
     }
 
+    let takeover: PlatformTakeover | null = null;
     if (subscription.organization_id !== targetOrganizationId) {
       const userOrganizations =
         await OrganizationDomain.loadOrganizationsByUser(user.id);
@@ -318,21 +340,41 @@ export const RegistrationDomain = {
         throw new Error(ErrorCode.RegistrationOnAnotherOrganizationForbidden);
       }
 
-      await securityGuard.assertUserIsAllowedOnOrganization(user, {
-        organizationId: subscription.organization_id,
-        requiredCapability: OrganizationCapability.ManagePlatformRegistration,
-      });
+      const isExplicitlyUnregistered =
+        registration.status === PlatformConfigurationStatus.Inactive &&
+        registration.unregistered_at !== null;
+      if (!isExplicitlyUnregistered) {
+        await securityGuard.assertUserIsAllowedOnOrganization(user, {
+          organizationId: subscription.organization_id,
+          requiredCapability: OrganizationCapability.ManagePlatformRegistration,
+        });
+      }
+
+      // Checked before the subscription or the token change: a trial stays with its organization, whoever
+      // unregistered it. The owner organization connecting its own trial again never gets here.
+      if (await RegistrationDomain.isTrialRegistration(serviceInstanceId)) {
+        throw new Error(ErrorCode.RegistrationOnAnotherOrganizationForbidden);
+      }
 
       await SubscriptionDomain.transferSubscriptionToOrganization({
         subscriptionId: subscription.id,
         organizationId: targetOrganizationId,
       });
+      // Read before updateConfiguration clears it.
+      takeover = {
+        serviceInstanceId,
+        previousOrganizationId: subscription.organization_id,
+        organizationId: targetOrganizationId,
+        previousUnregisteredAt: registration.unregistered_at,
+      };
     }
 
+    // Active again: updateConfiguration clears unregistered_at.
     await PlatformConfigurationDomain.updateConfiguration(serviceInstanceId, {
       ...configuration,
       status: PlatformConfigurationStatus.Active,
     });
+    return takeover;
   },
 
   loadRegisteredPlatform: async (
@@ -472,6 +514,23 @@ export const RegistrationDomain = {
 
     const [rows, [countRow]] = await Promise.all([rowsQuery, countQuery]);
     return { rows, totalCount: Number(countRow?.count ?? 0) };
+  },
+
+  // Same definition of a trial as the admin list and the admin unregistration.
+  isTrialRegistration: async (
+    serviceInstanceId: ServiceInstanceId
+  ): Promise<boolean> => {
+    const registration = await db<PlatformConfigurationModel>(
+      'PlatformConfiguration'
+    )
+      .select<{ is_trial: boolean }[]>(selectIsTrialRegistration())
+      .where(
+        'PlatformConfiguration.service_instance_id',
+        '=',
+        serviceInstanceId
+      )
+      .first();
+    return registration?.is_trial ?? false;
   },
 
   loadAdminRegisteredPlatform: async (
@@ -625,6 +684,99 @@ const getRegisteredPlatformsBaseQuery = () =>
       'ServiceInstance.service_definition_id'
     )
     .modify(excludeDisabledServiceInstances);
+
+/**
+ * The registrations SaasPlatform.registered_platform reads, on a service instance not disabled: active and SaaS. Every
+ * organization: only a READ_SAAS_METRICS holder lists the SaaS platforms, and its loader skips the organization filter.
+ * The SaaS platform lists match any such registration of a platform id, while the display keeps its most recently seen
+ * one.
+ */
+const selectActiveSaasRegistrations = (): Knex.QueryBuilder =>
+  getRegisteredPlatformsBaseQuery()
+    .where(
+      'PlatformConfiguration.status',
+      '=',
+      PlatformConfigurationStatus.Active
+    )
+    .modify(whereSaasCommercialModel);
+
+// The SaaS registrations with their owner organization, as loadPlatformOwnerOrganizationsByServiceInstanceIds reads
+// it: the one of the newest subscription of the service instance. NULL without any subscription.
+const selectActiveSaasRegistrationsWithOwner = (): Knex.QueryBuilder =>
+  selectActiveSaasRegistrations()
+    .leftJoin(
+      getPlatformOwnerSubscriptionsQuery()
+        .select('service_instance_id', 'organization_id')
+        .as('OwnerSubscription'),
+      'OwnerSubscription.service_instance_id',
+      '=',
+      'ServiceInstance.id'
+    )
+    .leftJoin(
+      'Organization',
+      'Organization.id',
+      '=',
+      'OwnerSubscription.organization_id'
+    );
+
+/**
+ * The platform ids of the SaaS registrations whose owner organization has a name, or an administrator with an email,
+ * that the ILIKE pattern matches.
+ */
+export const selectSaasPlatformIdsByOwnerOrganizationLike = (
+  pattern: string
+): Knex.QueryBuilder =>
+  selectActiveSaasRegistrationsWithOwner()
+    .where((owner) =>
+      owner
+        .whereILike('Organization.name', pattern)
+        .orWhereIn(
+          'Organization.id',
+          selectOrganizationIdsWithCapabilityUserEmailLike(
+            OrganizationCapability.AdministrateOrganization,
+            pattern
+          )
+        )
+    )
+    .select('PlatformConfiguration.platform_id');
+
+/**
+ * The platform ids of the SaaS registrations the board links to their metrics: not the XTM One ones, which have no
+ * metrics page. Never null, so that NOT IN on them is safe.
+ */
+export const selectConnectedSaasPlatformIds = (): Knex.QueryBuilder =>
+  selectActiveSaasRegistrations()
+    .whereNotIn('ServiceDefinition.identifier', [
+      ServiceDefinitionIdentifier.XtmoneRegistration,
+    ])
+    .select('PlatformConfiguration.platform_id');
+
+/**
+ * The name of the organization SaasPlatform.registered_platform shows for the platform whose id is at the column, as a
+ * correlated subquery: the owner of its most recently seen SaaS registration, the one
+ * loadSaasRegisteredPlatformsByPlatformIds orders first, an XTM One one included. Null without a registration, or
+ * when that registration has no owner, even if an older one has. On a tie of last_connectivity_check, which the
+ * display leaves to the database, the service instance id decides.
+ */
+export const selectShownSaasOwnerOrganizationName = (
+  platformIdColumn: string
+): Knex.QueryBuilder =>
+  selectActiveSaasRegistrationsWithOwner()
+    .where(
+      'PlatformConfiguration.platform_id',
+      '=',
+      dbRaw('??', [platformIdColumn])
+    )
+    .orderBy([
+      {
+        column: 'PlatformConfiguration.last_connectivity_check',
+        order: 'desc',
+        nulls: 'last',
+      },
+      { column: 'PlatformConfiguration.service_instance_id', order: 'asc' },
+    ])
+    .limit(1)
+    .select('Organization.name');
 
 const getRegisteredPlatformsDataQuery = ({
   skipOrganizationFilter = false,

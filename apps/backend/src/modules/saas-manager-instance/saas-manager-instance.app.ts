@@ -1,20 +1,26 @@
 import type z from 'zod';
 import {
   SaasProduct,
+  type QuerySaasManagerPlatformFacetsArgs,
+  type SaasManagerInstanceFacets,
   type SaasManagerInstanceInput,
   type SaasManagerSyncResult,
 } from '../../__generated__/resolvers-types';
 import type { SaasManagerInstanceId } from '../../model/kanel/public/SaasManagerInstance';
 import { logApp } from '../../utils/app-logger.util';
 import { BadRequestErrorCode } from '../../utils/error/error.code';
-import { toIsoDate } from '../../utils/format';
 import { isRecord } from '../../utils/typescript';
 import { isUuid } from '../../utils/uuid.util';
 import {
   SaasManagerInstanceDomain,
   type SaasManagerInstanceRow,
 } from './saas-manager-instance.domain';
-import { toSaasProduct } from './saas-manager-instance.helper';
+import {
+  readSaasManagerInstanceListedValues,
+  toSaasPlatformContractEndBuckets,
+  toSaasPlatformEndDateRanges,
+  toSaasProduct,
+} from './saas-manager-instance.helper';
 import {
   SaasManagerInstanceSchema,
   type ValidSaasManagerInstance,
@@ -25,7 +31,7 @@ import {
 const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
 
 // The instances one push may carry. They are written in one statement, which PostgreSQL caps at 65,535 bind parameters,
-// 12 per instance: a larger snapshot is pushed in several calls.
+// 13 per instance: a larger snapshot is pushed in several calls.
 export const MAX_INSTANCES_PER_PUSH = 1000;
 
 const parseDate = (value: unknown): Date => {
@@ -67,9 +73,9 @@ const toRow = (
   // Read as the list serves them, so that it filters and orders on what it shows.
   product: toSaasProduct(data.product ?? null),
   hostname: data.hostname || null,
-  // The UTC day of the end date.
-  end_date: toIsoDate(data.end_date)?.slice(0, 10) ?? null,
   generated_at: generatedAt,
+  // Read from the data as stored, as the board reads it: the list filters and orders on what it shows.
+  ...readSaasManagerInstanceListedValues(sent.data),
 });
 
 type Issue = z.core.$ZodIssue;
@@ -200,5 +206,32 @@ export const SaasManagerInstanceApp = {
       });
     }
     return { applied: 0, skipped: 0, removed };
+  },
+
+  // The contract ends are read at one now, for the filter and the facet alike.
+  loadInServiceFacets: async ({
+    searchTerm,
+    products,
+    plans,
+    contractEnds,
+    contractEndRange,
+    hubConnections,
+    health,
+  }: QuerySaasManagerPlatformFacetsArgs): Promise<SaasManagerInstanceFacets> => {
+    const now = new Date();
+    return SaasManagerInstanceDomain.loadInServiceFacets(
+      {
+        searchTerm,
+        products,
+        plans,
+        hubConnections,
+        health,
+        endDateRanges: toSaasPlatformEndDateRanges(
+          { contractEnds, contractEndRange },
+          now
+        ),
+      },
+      toSaasPlatformContractEndBuckets(contractEndRange, now)
+    );
   },
 };

@@ -8,6 +8,7 @@ import { createElement } from 'react';
 export const SAAS_LIST_TOUR_TARGET = {
   List: 'saas-list',
   Search: 'saas-list-search',
+  Filters: 'saas-list-filters',
   ProductFilter: 'saas-list-product-filter',
   TableOptions: 'saas-list-table-options',
   Documentation: 'saas-list-documentation',
@@ -69,10 +70,9 @@ const selectColumnStep = (
   content,
 });
 
-const HUB_COLUMN_IDS = ['organization', 'administrators', 'link'];
+const HUB_COLUMN_IDS = [SaasPlatformOrdering.Organization, 'link'];
 const HOVER_DETAILS_COLUMN_IDS = [
-  'organization',
-  'administrators',
+  SaasPlatformOrdering.Organization,
   SaasPlatformOrdering.Product,
   SaasPlatformOrdering.EndDate,
 ];
@@ -88,6 +88,11 @@ export const getSaasListTourSteps = (
   {
     selector: selectTarget(SAAS_LIST_TOUR_TARGET.Search),
     content: t('CSMBoard.Tour.Search'),
+  },
+  {
+    // The target stretches over the row of the table so the sidebar sticks: the tour points at the sidebar inside it.
+    selector: `${selectTarget(SAAS_LIST_TOUR_TARGET.Filters)} > *`,
+    content: t('CSMBoard.Tour.Filters'),
   },
   {
     selector: selectTarget(SAAS_LIST_TOUR_TARGET.ProductFilter),
@@ -108,9 +113,10 @@ export const getSaasListTourSteps = (
     selector: COLUMN_HEADERS,
     highlightedSelectors: selectColumns(HOVER_DETAILS_COLUMN_IDS),
     columnIds: HOVER_DETAILS_COLUMN_IDS,
-    // The highlighted area spans the plan and SaaS metrics columns, which show nothing more on hover.
-    listClassName:
-      '[&_[data-column-id=plan]]:opacity-30 [&_[data-column-id=link]]:opacity-30',
+    // The highlighted area spans the customer, plan and SaaS metrics columns, which show nothing more on hover.
+    // Tailwind reads an `_` of an arbitrary variant as a space: the one of customer_name is escaped, String.raw keeps
+    // its backslash in the class.
+    listClassName: String.raw`[&_[data-column-id=customer\_name]]:opacity-30 [&_[data-column-id=plan]]:opacity-30 [&_[data-column-id=link]]:opacity-30`,
     content: t('CSMBoard.Tour.HoverDetails'),
   },
   selectColumnStep('link', t('CSMBoard.Tour.MetricsLink')),

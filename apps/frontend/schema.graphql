@@ -135,7 +135,7 @@ type Query {
   users(first: Int!, after: ID, orderBy: UserOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [Filter!]): UserConnection!
   pendingUsers(first: Int!, after: ID, orderBy: UserOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [Filter!]): UserConnection!
   registeredSaasPlatformData(input: RegisteredSaasPlatformDataInput!): SaasPlatformData
-  saasManagerPlatforms(first: Int!, after: ID, orderBy: SaasPlatformOrdering!, orderMode: OrderingMode!, searchTerm: String, product: SaasProduct): SaasPlatformConnection!
+  saasManagerPlatforms(first: Int!, after: ID, orderBy: SaasPlatformOrdering!, orderMode: OrderingMode!, searchTerm: String, products: [SaasProduct!], plans: [SaasPlatformPlan!], contractEnds: [SaasPlatformContractEnd!], contractEndRange: SaasPlatformContractEndRangeInput, hubConnections: [SaasPlatformHubConnection!], health: [SaasPlatformHealth!]): SaasPlatformConnection!
   openCTIPlatformRegistrationStatus(input: OpenCTIPlatformRegistrationStatusInput!): OpenCTIPlatformRegistrationStatusResponse! @deprecated(reason: "Use `refreshPlatformRegistrationConnectivityStatus` instead. This field is no longer used in the OpenCTI platform due to refactoring and the addition of a version value in the endpoint.")
   isPlatformRegistered(input: IsPlatformRegisteredInput!): IsPlatformRegisteredResponse!
   canUnregisterPlatform(input: CanUnregisterPlatformInput!): CanUnregisterResponse!
@@ -158,6 +158,7 @@ type Query {
   ): AdminRegisteredPlatformConnection!
   rolePortals: [RolePortal!]!
   ssoGroupRolePortals: [SSOGroupRolePortal!]!
+  saasManagerPlatformFacets(searchTerm: String, products: [SaasProduct!], plans: [SaasPlatformPlan!], contractEnds: [SaasPlatformContractEnd!], contractEndRange: SaasPlatformContractEndRangeInput, hubConnections: [SaasPlatformHubConnection!], health: [SaasPlatformHealth!]): SaasManagerInstanceFacets!
   userServiceCapabilities(service_instance_id: ServiceInstanceId!): UserServiceCapabilitiesResponse!
   seoServiceInstanceMetadata(service_instance_id: ServiceInstanceId!, language: Locale): [SeoServiceInstanceMetadata!]!
   serviceInstances(first: Int!, after: ID, orderBy: ServiceInstanceOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [ServiceInstanceFilter!], includeInaccessible: Boolean): ServiceConnection!
@@ -345,6 +346,11 @@ input LogicalFilterInput {
 
 type Success {
   success: Boolean!
+}
+
+type FacetBucket {
+  value: String!
+  count: Int!
 }
 
 type ContentTranslationEntry {
@@ -848,7 +854,6 @@ enum DocumentOrdering {
   description
   created_at
   updated_at
-  download_number
   name
 }
 
@@ -962,11 +967,6 @@ type DeployedResource {
 
 type LastDeployedOverview {
   resources: [DeployedResource!]!
-}
-
-type FacetBucket {
-  value: String!
-  count: Int!
 }
 
 type Facet {
@@ -1522,15 +1522,50 @@ type SaasPlatformConnection {
 
 enum SaasPlatformOrdering {
   customer_name
+  organization
   product
   plan
   end_date
+  database
+  file_storage
+  availability
 }
 
 enum SaasProduct {
   OCTI
   OAEV
   ONE
+}
+
+enum SaasPlatformPlan {
+  S
+  M
+  L
+  XL
+}
+
+enum SaasPlatformContractEnd {
+  under_30_days
+  under_60_days
+  under_90_days
+  ended
+}
+
+enum SaasPlatformHealth {
+  availability
+  database
+  file_storage
+  healthy
+}
+
+enum SaasPlatformHubConnection {
+  connected
+  not_connected
+}
+
+input SaasPlatformContractEndRangeInput {
+  from: Date
+  to: Date
 }
 
 input RegisteredSaasPlatformDataInput {
@@ -1867,6 +1902,14 @@ type SaasManagerSyncResult {
   removed: Int!
 }
 
+type SaasManagerInstanceFacets {
+  products: [FacetBucket!]!
+  plans: [FacetBucket!]!
+  contract_ends: [FacetBucket!]!
+  hub_connections: [FacetBucket!]!
+  health: [FacetBucket!]!
+}
+
 """
 A Relay global ID for Service_Capability, extracted to a branded Service_CapabilityId string
 """
@@ -2066,6 +2109,7 @@ type ServiceInstanceSubscription {
 enum FeatureFlag {
   DUMMY
   DECOUPLING_CONNECTORS
+  MY_TEAM
 }
 
 type PlatformProvider {
@@ -2582,7 +2626,6 @@ type SubscriptionConnection {
 }
 
 enum SubscriptionFilterKey {
-  organization_name
   organization_id
   service_instance_id
 }
@@ -2665,12 +2708,6 @@ enum UserServiceOrdering {
   first_name
   last_name
   email
-  service_name
-  service_provider
-  service_type
-  service_description
-  subscription_status
-  ordering
 }
 
 input UserServiceAddInput {

@@ -33,7 +33,11 @@ export const OrganizationDomain = {
     return db<Organization[]>('Organization')
       .where(function () {
         domains.forEach((domain) => {
-          this.orWhereRaw('? = ANY("domains")', [domain]);
+          // Case-insensitive on both sides: a domain is stored as it was typed
+          this.orWhereRaw(
+            'EXISTS (SELECT 1 FROM unnest("domains") AS "stored_domain" WHERE lower("stored_domain") = ?)',
+            [domain.toLowerCase()]
+          );
         });
       })
       .select('*');
