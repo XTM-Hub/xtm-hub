@@ -14,10 +14,6 @@ import { ErrorCode } from '../../../utils/error/error.code';
 import { ForbiddenAccess } from '../../../utils/error/error.util';
 import { buildPlatformUser } from '../../machine-user';
 
-export {
-  extractPlatformToken,
-  validateAndGetRequestedPlatformToken,
-} from '../../../modules/security-management/token/platform-token.util';
 export const PLATFORM_TOKEN_DIRECTIVE_NAME = 'platform_token';
 
 const buildInvalidPlatformTokenError = () => {

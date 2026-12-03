@@ -1,12 +1,23 @@
-import express from 'express';
 import type DeploymentRequest from '../../../model/kanel/public/DeploymentRequest';
 import { logApp } from '../../../utils/app-logger.util';
 import { DeploymentRequestDomain } from '../../deployment/deployment.domain';
 import { PLATFORM_TOKEN_HEADER } from './platform-headers.const';
 
-export const extractPlatformToken = (req: express.Request): string | null => {
-  return (req?.headers?.[PLATFORM_TOKEN_HEADER] as string) || null;
+export type HeadersOf = {
+  headers?: Readonly<Record<string, unknown>>;
 };
+
+// The one reader of the platform headers: a header that is not a non-empty string is absent.
+export const readHeaderValue = (
+  req: HeadersOf | undefined,
+  name: string
+): string | undefined => {
+  const value = req?.headers?.[name];
+  return typeof value === 'string' && value.length > 0 ? value : undefined;
+};
+
+export const extractPlatformToken = (req: HeadersOf): string | null =>
+  readHeaderValue(req, PLATFORM_TOKEN_HEADER) ?? null;
 
 export const validateAndGetRequestedPlatformToken = async ({
   platform_id,

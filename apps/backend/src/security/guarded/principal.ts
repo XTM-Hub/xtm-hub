@@ -15,6 +15,7 @@ import {
   handlePlatformAuthentication,
   PlatformAuthenticationOutcome,
 } from '../../modules/security-management/token/platform-authentication.util';
+import { readHeaderValue } from '../../modules/security-management/token/platform-token.util';
 import { PLATFORM_USER_UUID, SYSTEM_USER_UUID } from '../../portal.const';
 import { logApp } from '../../utils/app-logger.util';
 import {
@@ -66,20 +67,12 @@ const grantedSystemScopes = (
   requestedScopes: readonly PortalCapability[]
 ): ReadonlySet<PortalCapability> => new Set(requestedScopes);
 
-const headerValue = (
-  context: GuardedContext,
-  name: string
-): string | undefined => {
-  const value = context.req?.headers?.[name];
-  return typeof value === 'string' ? value : undefined;
-};
-
 // A system operation is judged on its token alone, never on the session
 export const buildSystemPrincipal = (
   context: GuardedContext,
   systemScopes: readonly PortalCapability[]
 ): Principal => {
-  const token = headerValue(context, SYSTEM_TOKEN_HEADER);
+  const token = readHeaderValue(context.req, SYSTEM_TOKEN_HEADER);
   if (!token || !isValidSystemToken(token)) {
     logApp.warn('Invalid system token attempt');
     return ANONYMOUS_PRINCIPAL;

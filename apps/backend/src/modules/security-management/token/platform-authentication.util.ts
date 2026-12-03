@@ -31,8 +31,9 @@ import {
   PLATFORM_ID_HEADER,
   PLATFORM_TOKEN_HEADER,
 } from './platform-headers.const';
+import { HeadersOf, readHeaderValue } from './platform-token.util';
 
-export const PLATFORM_AUTHENTICATION_ERROR_CODES = [
+const PLATFORM_AUTHENTICATION_ERROR_CODES = [
   UnauthenticatedErrorCode.PlatformAssertionInvalid,
   UnauthenticatedErrorCode.PlatformKeyMismatch,
   UnauthenticatedErrorCode.PlatformTokenRefused,
@@ -41,7 +42,7 @@ export const PLATFORM_AUTHENTICATION_ERROR_CODES = [
 export type PlatformAuthenticationErrorCode =
   (typeof PLATFORM_AUTHENTICATION_ERROR_CODES)[number];
 
-export type RegistrationCredentialMatch = Extract<
+type RegistrationCredentialMatch = Extract<
   PlatformCredentialMatch,
   { credential: 'registration' }
 >;
@@ -89,7 +90,7 @@ export type PlatformAuthentication<
       match: MatchOf<Credential>;
     };
 
-export type PlatformAuthenticationOf<
+type PlatformAuthenticationOf<
   Outcome extends PlatformAuthenticationOutcome,
   Credential extends PlatformCredential = PlatformCredential,
 > = Extract<PlatformAuthentication<Credential>, { outcome: Outcome }>;
@@ -111,6 +112,8 @@ export const handlePlatformAuthentication = <
   authentication: PlatformAuthentication<Credential>,
   handlers: PlatformAuthenticationHandlers<Result, Credential>
 ): Result => {
+  // TypeScript cannot correlate the outcome of `authentication` with the handler it indexes: each handler takes the
+  // authentication of its own outcome, and `handlers` is typed so that every outcome has exactly that handler.
   const handler = handlers[authentication.outcome] as (
     authentication: PlatformAuthentication<Credential>
   ) => Result;
@@ -123,10 +126,6 @@ const MISSING_AUTHENTICATION: PlatformAuthentication = {
 
 const REJECTED_AUTHENTICATION: PlatformAuthentication = {
   outcome: PlatformAuthenticationOutcome.REJECTED,
-};
-
-export type PlatformAuthenticationRequest = {
-  headers?: Readonly<Record<string, unknown>>;
 };
 
 export type PlatformAuthenticationOptions<
@@ -251,14 +250,6 @@ const refuse = (
 
 const isNonEmptyString = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0;
-
-const headerValue = (
-  req: PlatformAuthenticationRequest,
-  name: string
-): string | undefined => {
-  const value = req.headers?.[name];
-  return isNonEmptyString(value) ? value : undefined;
-};
 
 const inputValue = (value: string | null | undefined): string | undefined =>
   isNonEmptyString(value) ? value : undefined;
@@ -443,7 +434,7 @@ const assertionVerdictsByRequest = new WeakMap<
 >();
 
 const verifyAssertionOnce = (
-  req: PlatformAuthenticationRequest,
+  req: HeadersOf,
   unverified: UnverifiedAssertion,
   htu: string | undefined
 ): Promise<AssertionVerdict> => {
@@ -465,9 +456,8 @@ const verifyAssertionOnce = (
 };
 
 // The platform sent an assertion, even an unreadable one: the request is then judged on it alone.
-export const hasPlatformAssertion = (
-  req: PlatformAuthenticationRequest | undefined
-): boolean => req?.headers?.[PLATFORM_ASSERTION_HEADER] !== undefined;
+export const hasPlatformAssertion = (req: HeadersOf | undefined): boolean =>
+  req?.headers?.[PLATFORM_ASSERTION_HEADER] !== undefined;
 
 const refusedAuthentication = (
   method: PlatformAuthenticationMethod,
@@ -494,7 +484,7 @@ const refuseAssertion = (
 };
 
 const authenticateWithAssertion = async (
-  req: PlatformAuthenticationRequest,
+  req: HeadersOf,
   assertion: unknown,
   { input, htu }: PlatformAuthenticationOptions
 ): Promise<PlatformAuthentication> => {
@@ -511,7 +501,7 @@ const authenticateWithAssertion = async (
   // Checked on every call, outside the per-request verdict: each field may name its own platform id.
   const claimedPlatformIds = [
     inputValue(input?.platformId),
-    headerValue(req, PLATFORM_ID_HEADER),
+    readHeaderValue(req, PLATFORM_ID_HEADER),
   ].filter(isNonEmptyString);
   if (
     claimedPlatformIds.some(
@@ -544,11 +534,11 @@ const authenticateWithAssertion = async (
 // nothing while an active registration of that platform holds a key is a revoked token, so the platform is told to
 // reconnect. A registration of another OpenAEV tenant still on its token keeps working, since its token matches.
 const authenticateWithToken = async (
-  req: PlatformAuthenticationRequest,
+  req: HeadersOf,
   { activeOnly, allowUnboundTrial }: PlatformAuthenticationOptions
 ): Promise<PlatformAuthentication> => {
-  const token = headerValue(req, PLATFORM_TOKEN_HEADER);
-  const platformId = headerValue(req, PLATFORM_ID_HEADER);
+  const token = readHeaderValue(req, PLATFORM_TOKEN_HEADER);
+  const platformId = readHeaderValue(req, PLATFORM_ID_HEADER);
   if (!token || !platformId) {
     return MISSING_AUTHENTICATION;
   }
@@ -601,11 +591,20 @@ const isAcceptable = (
 export const authenticatePlatform = async <
   Credential extends PlatformCredential = PlatformCredential,
 >(
-  req: PlatformAuthenticationRequest | undefined,
+  req: HeadersOf | undefined,
   options: PlatformAuthenticationOptions<Credential> = {}
 ): Promise<PlatformAuthentication<Credential>> => {
   if (!req) {
     return MISSING_AUTHENTICATION;
+  }
+  // An assertion always names a registration: a call that accepts another credential refuses it before the key lookup,
+  // so the jti of an assertion that call cannot use is never consumed.
+  if (
+    hasPlatformAssertion(req) &&
+    options.credential !== undefined &&
+    options.credential !== 'registration'
+  ) {
+    return REJECTED_AUTHENTICATION;
   }
   const authentication = hasPlatformAssertion(req)
     ? await authenticateWithAssertion(
@@ -621,6 +620,6 @@ export const authenticatePlatform = async <
   ) {
     return REJECTED_AUTHENTICATION;
   }
-  // The only cast: `isAcceptable` just checked the credential the options name.
+  // The cast of this function: `isAcceptable` just checked the credential the options name.
   return authentication as PlatformAuthentication<Credential>;
 };

@@ -818,6 +818,45 @@ describe('platformConfigurationDomain', () => {
     });
   });
 
+  describe('clearEnrolledKey', () => {
+    const platformId = uuidv4();
+
+    afterEach(async () => {
+      await TestHelper.platformConfiguration.delete({});
+    });
+
+    it('should remove the key of the registration and keep its token', async () => {
+      // Given
+      const token = uuidv4();
+      await TestHelper.platformConfiguration.delete({});
+      await TestHelper.platformConfiguration.create({
+        service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        platform_id: platformId,
+        tenant_id: null,
+        token,
+        public_key: makePublicKey(KEY_ID),
+        public_key_id: KEY_ID,
+        key_enrolled_at: new Date(),
+      });
+
+      // When
+      await PlatformConfigurationDomain.clearEnrolledKey(
+        SERVICES.INSTANCES.INTEGRATIONS.ID
+      );
+
+      // Then
+      const configuration = await TestHelper.platformConfiguration.load({
+        service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID,
+      });
+      expect(configuration).toMatchObject({
+        token,
+        public_key: null,
+        public_key_id: null,
+        key_enrolled_at: null,
+      });
+    });
+  });
+
   describe('enrollKey', () => {
     const platformId = uuidv4();
     const tenantId = uuidv4();

@@ -151,6 +151,17 @@ const loadRegistrationContact = async (
   };
 };
 
+const loadTrialContact = async (
+  deploymentRequestId: DeploymentRequestId,
+  message: string
+): Promise<ReachOutSalesPayload | undefined> => {
+  const trialRequest = await DeploymentRequestDomain.loadFullDeploymentRequest({
+    id: deploymentRequestId,
+    type: DeploymentRequestDeploymentType.Trial,
+  });
+  return trialRequest ? buildTrialContact(trialRequest, message) : undefined;
+};
+
 /**
  * Resolves the contact of an authenticated platform calling without a Hub session: the requester of its trial
  * deployment, or the user who registered it. Throws when the platform is not a trial nor a registration with a
@@ -168,17 +179,6 @@ const loadPlatformContact = async (
     throw new Error(ErrorCode.InvalidPlatformToken);
   }
   return contact;
-};
-
-const loadTrialContact = async (
-  deploymentRequestId: DeploymentRequestId,
-  message: string
-): Promise<ReachOutSalesPayload | undefined> => {
-  const trialRequest = await DeploymentRequestDomain.loadFullDeploymentRequest({
-    id: deploymentRequestId,
-    type: DeploymentRequestDeploymentType.Trial,
-  });
-  return trialRequest ? buildTrialContact(trialRequest, message) : undefined;
 };
 
 export const UserContactApp = {

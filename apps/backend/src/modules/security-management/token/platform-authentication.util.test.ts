@@ -446,6 +446,25 @@ describe('authenticatePlatform with an assertion', () => {
     });
   });
 
+  it('should reject an assertion before its jti is consumed when the call accepts another credential', async () => {
+    // Given
+    const caller = await keyedCaller();
+    const jti = uuidv4();
+    const assertion = await caller.sign({ claims: { jti } });
+
+    // When
+    const authentication = await authenticatePlatform(
+      assertionRequest(assertion),
+      { credential: 'deploymentRequest' }
+    );
+
+    // Then
+    expect(authentication).toEqual({
+      outcome: PlatformAuthenticationOutcome.REJECTED,
+    });
+    expect(await TestHelper.platformAssertionJti.loadAll([jti])).toEqual([]);
+  });
+
   it('should refuse a failed assertion even when a valid token comes with it', async () => {
     // Given
     const tokenPlatform = await tokenCaller();

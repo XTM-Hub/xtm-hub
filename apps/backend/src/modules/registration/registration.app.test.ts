@@ -982,6 +982,37 @@ describe('registration app', () => {
         );
       });
 
+      it('should give up the key of a registration that is registered again with a token', async () => {
+        // Given
+        const keyed = await TestHelper.keyedPlatformCaller.create();
+
+        // When
+        const { token } = await RegistrationApp.registerPlatform({
+          organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+          platform: {
+            id: keyed.platformId,
+            title: 'My OpenCTI platform',
+            url: 'http://example.com',
+            contract: PlatformContract.Ee,
+            version: '6.8.0',
+          },
+          identifier: PlatformIdentifier.Opencti,
+        });
+
+        // Then
+        const configuration =
+          await PlatformConfigurationDomain.loadConfigurationByPlatform(
+            keyed.platformId
+          );
+        await keyed.cleanup();
+        expect(configuration).toMatchObject({
+          token,
+          public_key: null,
+          public_key_id: null,
+          key_enrolled_at: null,
+        });
+      });
+
       it('should re-register the same service instance when (platform_id, tenantId) already exists', async () => {
         // Given
         const platformId = uuidv4();

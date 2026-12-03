@@ -266,7 +266,8 @@ export const PlatformConfigurationDomain = {
     return row ? resolvePlatformFromJoinedRow(row) : undefined;
   },
 
-  // Whether an active registration of the platform has enrolled a key: its token was replaced, and no longer authenticates it.
+  // Whether an active registration of the platform has enrolled a key: its token was replaced, and no longer
+  // authenticates it.
   hasActiveEnrolledKey: async (platform_id: string): Promise<boolean> => {
     if (!isUuid(platform_id)) {
       return false;
@@ -277,6 +278,16 @@ export const PlatformConfigurationDomain = {
       .whereNotNull('public_key_id')
       .first('service_instance_id');
     return row !== undefined;
+  },
+
+  // A registration holds a key or a token, not both: a platform registered again with a token (a downgraded product)
+  // gives its key up.
+  clearEnrolledKey: async (
+    service_instance_id: ServiceInstanceId
+  ): Promise<void> => {
+    await db<PlatformConfiguration>('PlatformConfiguration')
+      .where('service_instance_id', '=', service_instance_id)
+      .update({ public_key: null, public_key_id: null, key_enrolled_at: null });
   },
 
   // Stores the key and revokes the token in one statement: of two concurrent enrollments with the same token, only
