@@ -394,6 +394,45 @@ describe('user contact app', () => {
       });
     });
 
+    it('should keep the trial requester as contact once the trial platform registered itself', async () => {
+      // Given
+      const platformId = uuidv4();
+      const deploymentRequest =
+        await TestHelper.deploymentRequest.createWithServiceInstanceAndSubscription(
+          { platform_id: platformId }
+        );
+      await RegistrationApp.autoRegisterPlatform(
+        deploymentRequest.platform_token,
+        {
+          platform: {
+            id: platformId,
+            title: 'My OpenCTI platform',
+            url: 'http://example.com',
+            contract: PlatformContract.Trial,
+            version: '6.8.0',
+          },
+        }
+      );
+      fetchSpy.mockClear();
+      const match = await matchOf(platformId, deploymentRequest.platform_token);
+      expect(match.credential).toBe('registration');
+
+      // When
+      await UserContactApp.contactSalesFromPlatform({
+        message: MESSAGE,
+        match,
+      });
+
+      // Then
+      expectSentContact({
+        email: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.EMAIL,
+        firstname: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.FIRST_NAME,
+        lastname: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.LAST_NAME,
+        company: TEST_ORGANIZATIONS.FILIGRAN.NAME,
+        message: `opencti: Message sent for free trial: pending trial.\n\n${MESSAGE}`,
+      });
+    });
+
     it('should limit the contacts of an unbound trial by its deployment request, not by the platform id it sends', async () => {
       // Given
       const deploymentRequest =

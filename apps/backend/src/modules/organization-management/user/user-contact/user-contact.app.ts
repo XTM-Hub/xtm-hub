@@ -4,6 +4,7 @@ import {
 } from '../../../../__generated__/resolvers-types';
 import { requestContext } from '../../../../context/request.context';
 import { DeploymentRequestId } from '../../../../model/kanel/public/DeploymentRequest';
+import { ServiceInstanceId } from '../../../../model/kanel/public/ServiceInstance';
 import { UserLoadUserBy } from '../../../../model/user';
 import { PlatformCredentialMatch } from '../../../../security/platform-credential';
 import {
@@ -152,11 +153,12 @@ const loadRegistrationContact = async (
 };
 
 const loadTrialContact = async (
-  deploymentRequestId: DeploymentRequestId,
+  conditions:
+    { id: DeploymentRequestId } | { service_instance_id: ServiceInstanceId },
   message: string
 ): Promise<ReachOutSalesPayload | undefined> => {
   const trialRequest = await DeploymentRequestDomain.loadFullDeploymentRequest({
-    id: deploymentRequestId,
+    ...conditions,
     type: DeploymentRequestDeploymentType.Trial,
   });
   return trialRequest ? buildTrialContact(trialRequest, message) : undefined;
@@ -164,7 +166,8 @@ const loadTrialContact = async (
 
 /**
  * Resolves the contact of an authenticated platform calling without a Hub session: the requester of its trial
- * deployment, or the user who registered it. Throws when the platform is not a trial nor a registration with a
+ * deployment, or the user who registered it. A platform that registered itself from a trial is still a trial for sales,
+ * so its trial contact wins over its registration's. Throws when the platform is not a trial nor a registration with a
  * contact, so the caller gets a real error.
  */
 const loadPlatformContact = async (
@@ -173,8 +176,14 @@ const loadPlatformContact = async (
 ): Promise<ReachOutSalesPayload> => {
   const contact =
     match.credential === 'registration'
-      ? await loadRegistrationContact(match.registration, message)
-      : await loadTrialContact(match.deploymentRequest.id, message);
+      ? ((await loadTrialContact(
+          {
+            service_instance_id:
+              match.registration.platformConfiguration.service_instance_id,
+          },
+          message
+        )) ?? (await loadRegistrationContact(match.registration, message)))
+      : await loadTrialContact({ id: match.deploymentRequest.id }, message);
   if (!contact) {
     throw new Error(ErrorCode.InvalidPlatformToken);
   }
