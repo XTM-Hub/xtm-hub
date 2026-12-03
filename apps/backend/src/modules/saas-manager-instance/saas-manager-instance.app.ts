@@ -1,6 +1,8 @@
 import type z from 'zod';
 import {
+  SaasPlatformQuickFilter,
   SaasProduct,
+  type FacetBucket,
   type QuerySaasManagerPlatformFacetsArgs,
   type SaasManagerInstanceFacets,
   type SaasManagerInstanceInput,
@@ -16,9 +18,11 @@ import {
   type SaasManagerInstanceRow,
 } from './saas-manager-instance.domain';
 import {
+  SAAS_PLATFORM_QUICK_FILTERS,
   readSaasManagerInstanceListedValues,
   toSaasPlatformContractEndBuckets,
   toSaasPlatformEndDateRanges,
+  toSaasPlatformQuickFilterCriteria,
   toSaasProduct,
 } from './saas-manager-instance.helper';
 import {
@@ -217,6 +221,7 @@ export const SaasManagerInstanceApp = {
     contractEndRange,
     hubConnections,
     health,
+    quickFilter,
   }: QuerySaasManagerPlatformFacetsArgs): Promise<SaasManagerInstanceFacets> => {
     const now = new Date();
     return SaasManagerInstanceDomain.loadInServiceFacets(
@@ -230,8 +235,27 @@ export const SaasManagerInstanceApp = {
           { contractEnds, contractEndRange },
           now
         ),
+        quickFilter: quickFilter
+          ? toSaasPlatformQuickFilterCriteria(quickFilter, now)
+          : undefined,
       },
       toSaasPlatformContractEndBuckets(contractEndRange, now)
+    );
+  },
+
+  // Whatever the search and the filters, at one now.
+  loadInServiceQuickFilterCounts: async (): Promise<FacetBucket[]> => {
+    const now = new Date();
+    return SaasManagerInstanceDomain.loadInServiceQuickFilterCounts(
+      Object.fromEntries(
+        SAAS_PLATFORM_QUICK_FILTERS.map((quickFilter) => [
+          quickFilter,
+          toSaasPlatformQuickFilterCriteria(quickFilter, now),
+        ])
+      ) as Record<
+        SaasPlatformQuickFilter,
+        ReturnType<typeof toSaasPlatformQuickFilterCriteria>
+      >
     );
   },
 };

@@ -231,5 +231,7 @@ type Query {
     # The platforms of any of the healths, a platform with several issues matching each; null or empty, every platform,
     # the ones without any measure included.
     health: [SaasPlatformHealth!]
+    # The platforms the quick filter keeps, with the search and the filters; null, every platform.
+    quickFilter: SaasPlatformQuickFilter
   ): SaasPlatformConnection! @auth(portalCapa: [BYPASS, READ_SAAS_METRICS])
 }

@@ -64,8 +64,22 @@ type SaasManagerInstanceFacets {
   health: [FacetBucket!]!
 }
 
+# The tiles above the board: one predicate each over the platforms in service.
+enum SaasPlatformQuickFilter {
+  # A health issue, or a contract ending in under 90 days or ended.
+  needs_attention
+  # A contract ending in under 90 days, or ended.
+  renewals_under_90_days
+  # The database or the file storage above 80 %.
+  storage_over_80_percent
+  # The availability below the SLA target.
+  sla_below_target
+  # No active registration of a Hub organization, as hubConnections not_connected.
+  not_connected_to_hub
+}
+
 type Query {
-  # The facets of saasManagerPlatforms, filtered as it is.
+  # The facets of saasManagerPlatforms, filtered as it is, quickFilter included.
   saasManagerPlatformFacets(
     searchTerm: String
     products: [SaasProduct!]
@@ -74,5 +88,9 @@ type Query {
     contractEndRange: SaasPlatformContractEndRangeInput
     hubConnections: [SaasPlatformHubConnection!]
     health: [SaasPlatformHealth!]
+    quickFilter: SaasPlatformQuickFilter
   ): SaasManagerInstanceFacets!
+  # How many platforms in service each quick filter keeps, as its enum value, whatever the search and the filters: it
+  # takes none. A quick filter no platform matches is left out; the values come in no particular order.
+  saasManagerPlatformQuickFilterCounts: [FacetBucket!]!
 }
