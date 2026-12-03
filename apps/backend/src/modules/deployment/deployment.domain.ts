@@ -1,4 +1,5 @@
 import { Knex } from 'knex';
+import { v4 as uuidv4 } from 'uuid';
 import { db, paginate } from '../../../knexfile';
 import {
   DeploymentRequestDeploymentType,
@@ -16,6 +17,7 @@ import DeploymentRequest, {
   DeploymentRequestMutator,
 } from '../../model/kanel/public/DeploymentRequest';
 import { OrganizationId } from '../../model/kanel/public/Organization';
+import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { auth0Client } from '../../thirdparty/auth0/client';
 import { ErrorCode, UnknownErrorCode } from '../../utils/error/error.code';
 import { prefixObjectKeys } from '../../utils/utils';
@@ -235,6 +237,18 @@ export const DeploymentRequestDomain = {
       .update(data)
       .returning('*');
     return deploymentRequest;
+  },
+
+  /**
+   * Retires the platform token of the deployment requests of a service instance (a trial that enrolled a key), by
+   * replacing it with a random uuid: the column is NOT NULL and nothing can present that value.
+   */
+  retirePlatformTokenOfServiceInstance: async (
+    serviceInstanceId: ServiceInstanceId
+  ): Promise<void> => {
+    await db<DeploymentRequest>('DeploymentRequest')
+      .where('service_instance_id', '=', serviceInstanceId)
+      .update({ platform_token: uuidv4() });
   },
 
   updateDeploymentRequestByIdIfTargetState: async (

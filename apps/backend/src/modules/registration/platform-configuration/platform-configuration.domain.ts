@@ -1,5 +1,4 @@
 import { Knex } from 'knex';
-import { v4 as uuidv4 } from 'uuid';
 import z from 'zod';
 import { db, dbRaw } from '../../../../knexfile';
 import {
@@ -9,7 +8,6 @@ import {
   PlatformIdentifier,
 } from '../../../__generated__/resolvers-types';
 import { withTransaction } from '../../../context/database.context';
-import DeploymentRequest from '../../../model/kanel/public/DeploymentRequest';
 import { OrganizationId } from '../../../model/kanel/public/Organization';
 import PlatformConfiguration, {
   PlatformConfigurationMutator,
@@ -21,6 +19,7 @@ import { logApp } from '../../../utils/app-logger.util';
 import { ErrorCode } from '../../../utils/error/error.code';
 import { formatRawObject } from '../../../utils/query-raw.util';
 import { isUuid } from '../../../utils/uuid.util';
+import { DeploymentRequestDomain } from '../../deployment/deployment.domain';
 import type { PlatformConfigurationInput } from '../registration.domain';
 import { platformIdentifierMappedByServiceDefinitionIdentifier } from '../registration.mapping';
 
@@ -324,9 +323,9 @@ export const PlatformConfigurationDomain = {
         .returning('*');
 
       if (enrolled) {
-        await db<DeploymentRequest>('DeploymentRequest')
-          .where('service_instance_id', '=', enrolled.service_instance_id)
-          .update({ platform_token: uuidv4() });
+        await DeploymentRequestDomain.retirePlatformTokenOfServiceInstance(
+          enrolled.service_instance_id
+        );
       }
       return enrolled;
     });

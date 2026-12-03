@@ -394,6 +394,32 @@ describe('user contact app', () => {
       });
     });
 
+    it('should limit the contacts of an unbound trial by its deployment request, not by the platform id it sends', async () => {
+      // Given
+      const deploymentRequest =
+        await TestHelper.deploymentRequest.createWithServiceInstanceAndSubscription(
+          { platform_id: null }
+        );
+      const consumeSpy = vi.spyOn(contactSalesRateLimiter, 'consumeOrThrow');
+      const match = await loadPlatformCredentialMatch({
+        platform_id: uuidv4(),
+        token: deploymentRequest.platform_token,
+        allowUnboundTrial: true,
+      });
+      if (!match) {
+        throw new Error('The unbound trial must match its token');
+      }
+
+      // When
+      await UserContactApp.contactSalesFromPlatform({
+        message: MESSAGE,
+        match,
+      });
+
+      // Then
+      expect(consumeSpy).toHaveBeenCalledWith(`trial:${deploymentRequest.id}`);
+    });
+
     it('should send the registerer as contact for a registration', async () => {
       // Given
       const platformId = uuidv4();

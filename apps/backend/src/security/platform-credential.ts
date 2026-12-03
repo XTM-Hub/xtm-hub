@@ -19,7 +19,9 @@ export type PlatformCredentialMatch =
       organization: Organization;
     }
   | {
-      platformId: string;
+      // Undefined for a trial bound to no platform yet: the token alone matched, and the platform id the caller sent
+      // is not authenticated, so it is never copied here.
+      platformId: string | undefined;
       credential: 'deploymentRequest';
       deploymentRequest: DeploymentRequest;
       organization: Organization;
@@ -35,7 +37,8 @@ export const PLATFORM_ACCEPTED_HUB_STATUSES: readonly DeploymentRequestHubStatus
   ];
 
 // activeOnly: an unregistered (inactive) registration matches nothing, so its token can only fall back
-// to a deployment request. Without it, the registration matches whatever its status and the caller judges the status.
+// to a deployment request. Without it, the registration matches whatever its status, which the single caller
+// (authenticatePlatform) then judges.
 export const loadPlatformCredentialMatch = async ({
   platform_id,
   token,
@@ -84,7 +87,7 @@ export const loadPlatformCredentialMatch = async ({
     return undefined;
   }
   return {
-    platformId: deploymentRequest.platform_id ?? platform_id,
+    platformId: deploymentRequest.platform_id ?? undefined,
     credential: 'deploymentRequest',
     deploymentRequest,
     organization,

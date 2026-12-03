@@ -69,7 +69,7 @@ const runResolver = <T>(
   });
 
 describe('createPlatformTokenResolver', () => {
-  describe('loadOrganizationFromPlatformIdAndTokenHeaders', () => {
+  describe('with a platform token', () => {
     it('should throw when platform token header is missing', async () => {
       const resolver = createPlatformTokenResolver(vi.fn());
       const context = makePortalContext({ [PLATFORM_ID_HEADER]: platformId });

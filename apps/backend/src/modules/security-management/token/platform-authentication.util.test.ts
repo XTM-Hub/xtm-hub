@@ -194,6 +194,23 @@ describe('authenticatePlatform with a token', () => {
         );
       }
     );
+
+    it('should not take the platform id of the caller for the one of an unbound trial it authenticates', async () => {
+      // Given
+      const trial = await givenTrial(null);
+
+      // When
+      const authentication = await authenticatePlatform(
+        requestWith(trialHeaders(uuidv4(), trial.platform_token)),
+        { allowUnboundTrial: true }
+      );
+
+      // Then
+      expect(authentication).toMatchObject({
+        outcome: PlatformAuthenticationOutcome.AUTHENTICATED,
+        match: { credential: 'deploymentRequest', platformId: undefined },
+      });
+    });
   });
 
   it('should reject a credential other than the one the call accepts', async () => {

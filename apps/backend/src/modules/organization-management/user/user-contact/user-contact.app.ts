@@ -181,6 +181,13 @@ const loadPlatformContact = async (
   return contact;
 };
 
+// Keyed on what the authentication established: the registered platform, or the trial's deployment request. Never on
+// a platform id the caller sent, which a trial not bound to a platform could change on each call.
+const rateLimitKeyOf = (match: PlatformCredentialMatch): string =>
+  match.credential === 'registration'
+    ? `platform:${match.platformId}`
+    : `trial:${match.deploymentRequest.id}`;
+
 export const UserContactApp = {
   /**
    * Sends the message of a signed-in Hub user to sales. Throws when the trial it names can't be resolved; the
@@ -221,9 +228,7 @@ export const UserContactApp = {
     match: PlatformCredentialMatch;
   }) => {
     const contact = await loadPlatformContact(match, message);
-    await contactSalesRateLimiter.consumeOrThrow(
-      `platform:${match.platformId}`
-    );
+    await contactSalesRateLimiter.consumeOrThrow(rateLimitKeyOf(match));
     await hubspotReachOutSalesHook(contact);
   },
 };
