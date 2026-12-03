@@ -4,12 +4,16 @@ import { OrderingMode, UserOrdering } from '@graphql/generated';
 import { useLocalStorage, useSessionStorage } from 'usehooks-ts';
 
 export const USER_LIST_MY_TEAM_STORAGE_SCOPE = 'my_team';
+const DEFAULT_PAGE_SIZE = 50;
 
-export const useUserListLocalstorage = (scope?: string) => {
+export const useUserListLocalstorage = (
+  scope?: typeof USER_LIST_MY_TEAM_STORAGE_SCOPE
+) => {
   const suffix = scope ? `_${scope}` : '';
+  const pageSizeKey = `countUserList${suffix}`;
   const [count, setCount, removeCount] = useLocalStorage(
-    `countUserList${suffix}`,
-    50
+    pageSizeKey,
+    DEFAULT_PAGE_SIZE
   );
   const [orderMode, setOrderMode, removeOrderMode] =
     useLocalStorage<OrderingMode>(
@@ -25,8 +29,8 @@ export const useUserListLocalstorage = (scope?: string) => {
     setOrderBy(UserOrdering.Email);
   }
   const [pageSize, setPageSize, removePageSize] = useLocalStorage(
-    `countUserList${suffix}`,
-    50
+    pageSizeKey,
+    DEFAULT_PAGE_SIZE
   );
   const [columnOrder, setColumnOrder, removeColumnOrder] = useLocalStorage<
     string[]
