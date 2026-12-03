@@ -741,7 +741,8 @@
     "AICatalog": "Catalogue IA",
     "ComingSoon": "À venir",
     "MyProduct": "Mon produit",
-    "MyProducts": "Mes produits"
+    "MyProducts": "Mes produits",
+    "MainNavigation": "Navigation principale"
   },
   "MenuLinks": {
     "Home": "Accueil",
@@ -1104,7 +1105,9 @@
       "TransferPersoSpace": "Transférer l'espace personnel",
       "Transfer": "Transférer",
       "TransferConfirmSentence": "Êtes-vous sûr de vouloir transférer les abonnements de votre espace personnel ? Tant que le nouvel utilisateur n'aura pas confirmé par email, le transfert ne sera pas effectif."
-    }
+    },
+    "AvatarAlt": "Avatar de {name}",
+    "AvatarAltWithoutName": "Avatar"
   },
   "Register": {
     "AnotherOrganization": {
@@ -2749,5 +2752,15 @@
     "PreviousStep": "Aller à l'étape précédente",
     "NextStep": "Aller à l'étape suivante",
     "GoToStep": "Aller à l'étape {step}"
+  },
+  "SkipLink": {
+    "Label": "Aller au contenu principal"
+  },
+  "Accessibility": {
+    "LogoAlt": "Logo de {name}",
+    "IllustrationAlt": "Illustration de {name}",
+    "PictureAlt": "Image de {name}",
+    "HomeLinkLabel": "XTM Hub par Filigran",
+    "OpensInNewTab": "(s’ouvre dans un nouvel onglet)"
   }
 }

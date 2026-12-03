@@ -144,6 +144,44 @@ describe('EpicList', () => {
     vi.useRealTimers();
   });
 
+  it('should render each epic as a direct list item of its timeline list', () => {
+    // Given
+    const epics = [
+      makeEpic({
+        id: 'now-epic',
+        title: NOW_EPIC_TITLE,
+        timeline: Timeline.Now,
+      }),
+    ];
+
+    // When
+    renderEpicList({ epics });
+
+    // Then
+    const items = screen.getAllByRole('listitem');
+    expect(items.length).toBeGreaterThan(0);
+    items.forEach((item) => expect(item.parentElement?.tagName).toBe('UL'));
+  });
+
+  it('should title each timeline as a second-level heading', () => {
+    // Given
+    const epics = [
+      makeEpic({
+        id: 'now-epic',
+        title: NOW_EPIC_TITLE,
+        timeline: Timeline.Now,
+      }),
+    ];
+
+    // When
+    renderEpicList({ epics });
+
+    // Then
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Epic.Timeline.now' })
+    ).toBeInTheDocument();
+  });
+
   it('should hide draft timeline when user cannot update or delete epics', () => {
     // Given
     const epics = [

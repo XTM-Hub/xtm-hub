@@ -627,7 +627,9 @@ describe('SaasList', () => {
 
       // Then its row links to the connection documentation of its product
       expect(
-        screen.getByRole('link', { name: 'CSMBoard.AskCustomer' })
+        screen.getByRole('link', {
+          name: 'CSMBoard.AskCustomer Accessibility.OpensInNewTab',
+        })
       ).toHaveAttribute('href', documentationUrl);
     }
   );

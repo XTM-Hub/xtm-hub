@@ -30,13 +30,13 @@ export const RegisteredPlatformsSection = async ({
       padding={16}
       className="relative w-full xl:w-3/8 xl:max-h-96 xl:overflow-y-auto">
       <div className="flex flex-col">
-        <span className="title-xs text-filigran-brand-primary">
+        <h1 className="title-xs text-filigran-brand-primary">
           {welcomeName
             ? t('PublicHomePage.XtmPlatform.LabelWithName', {
                 name: welcomeName,
               })
             : t('PublicHomePage.XtmPlatform.Label', {})}
-        </span>
+        </h1>
         <span className="mt-4 mb-2 text-content-base text-default-primary">
           {t('PublicHomePage.XtmPlatform.ConnectedProducts', {
             count: registeredProductsCount,

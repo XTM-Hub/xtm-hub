@@ -14,6 +14,7 @@ import {
   toSaasListFilterVariables,
 } from '@/components/subcription/saas/saas-list.utils';
 import { SaasListFilter } from '@/components/subcription/saas/SaasListFilter';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import Link from 'next/link';
 
 import {
@@ -173,6 +174,7 @@ export const SaasList = () => {
               rel="noopener noreferrer"
               className="text-filigran-brand-primary underline">
               <TruncatedText text={t('CSMBoard.AskCustomer')} />
+              <NewTabHint />
             </Link>
           );
         }

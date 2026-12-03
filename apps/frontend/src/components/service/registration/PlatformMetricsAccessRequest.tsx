@@ -1,6 +1,7 @@
 'use client';
 
 import { PortalContext } from '@/components/me/AppPortalContext';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
@@ -105,6 +106,7 @@ export const PlatformMetricsAccessRequest = ({
               name="external-link"
               size={16}
             />
+            <NewTabHint />
           </a>
         </Button>
       }

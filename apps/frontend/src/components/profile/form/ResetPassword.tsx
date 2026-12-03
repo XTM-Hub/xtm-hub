@@ -22,7 +22,7 @@ export const ProfileFormResetPassword = ({
   return (
     <Card>
       <CardHeader>
-        <CardTitle as="h3">{t('UserForm.Password')}</CardTitle>
+        <CardTitle as="h2">{t('UserForm.Password')}</CardTitle>
       </CardHeader>
       <CardContent clamp={0}>
         {t('UserForm.ResetPassword.Sentence')}

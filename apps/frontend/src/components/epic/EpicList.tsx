@@ -120,13 +120,12 @@ export const EpicList = ({
   const renderEpicItems = useCallback(
     (epicsList: typeof epics) =>
       epicsList.map((epic) => (
-        <div key={epic.id}>
-          <EpicItem
-            epic={epic}
-            userCanUpdate={userCanUpdate}
-            userCanDelete={userCanDelete}
-          />
-        </div>
+        <EpicItem
+          key={epic.id}
+          epic={epic}
+          userCanUpdate={userCanUpdate}
+          userCanDelete={userCanDelete}
+        />
       )),
     [userCanUpdate, userCanDelete]
   );
@@ -201,13 +200,13 @@ export const EpicList = ({
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <p
+                    <h2
                       className={cn(
-                        `m-2 inline-block font-semibold`,
+                        `m-2 inline-block content-base font-semibold`,
                         timelineMetadata.textClass
                       )}>
                       {t(`Epic.Timeline.${timeline.title.toLowerCase()}`)}
-                    </p>
+                    </h2>
                   </TooltipTrigger>
                   <TooltipContent
                     side="bottom"

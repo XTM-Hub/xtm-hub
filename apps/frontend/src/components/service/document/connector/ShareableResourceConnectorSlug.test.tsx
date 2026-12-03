@@ -166,7 +166,7 @@ describe('ShareableResourceConnectorSlug - Improve integration callout', () => {
     expect(screen.getByRole('status')).toHaveTextContent(CALLOUT_TEXT);
     expect(
       screen.getByRole('link', {
-        name: 'Service.Connectors.GithubRepositoryLink',
+        name: 'Service.Connectors.GithubRepositoryLink Accessibility.OpensInNewTab',
       })
     ).toHaveAttribute(
       'href',

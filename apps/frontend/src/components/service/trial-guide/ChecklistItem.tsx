@@ -1,4 +1,5 @@
 import { TrialGuideChecklistItem } from '@/components/service/trial-guide/TrialGuide.content';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsLinkType } from '@/lib/analytics/analytics.context';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
@@ -36,6 +37,7 @@ export const ChecklistItem = ({ index, item }: ChecklistItemProps) => {
               target="_blank"
               rel="noopener noreferrer">
               {t('Service.TrialGuide.ReadMore')}
+              <NewTabHint />
             </Link>
           )}
         </p>

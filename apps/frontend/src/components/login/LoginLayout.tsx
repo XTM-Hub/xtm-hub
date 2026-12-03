@@ -1,4 +1,5 @@
 import { TestEnvBanner } from '@/components/admin/TestEnvBanner';
+import { MAIN_CONTENT_ID, SkipLink } from '@/components/layout/SkipLink';
 import LoginForm from '@/components/login/LoginForm';
 import LoginMessage from '@/components/login/LoginMessage';
 import LoginTitleForm from '@/components/login/LoginTitle';
@@ -45,15 +46,21 @@ export const LoginLayout = ({}) => {
   }
 
   return (
-    <main className="absolute inset-x-0 top-0 bottom-[var(--cookie-banner-height,0px)] z-0 m-auto flex max-w-[450px] flex-col justify-center">
-      <TestEnvBanner />
-      <div className="flex flex-col items-center p-6 sm:p-0">
-        <LoginTitleForm />
-        <div className="space-y-4 mt-4 w-full flex flex-col items-center">
-          <LoginMessage />
-          <LoginForm />
+    <>
+      <SkipLink />
+      <main
+        id={MAIN_CONTENT_ID}
+        tabIndex={-1}
+        className="focus:outline-none absolute inset-x-0 top-0 bottom-[var(--cookie-banner-height,0px)] z-0 m-auto flex max-w-[450px] flex-col justify-center">
+        <TestEnvBanner />
+        <div className="flex flex-col items-center p-6 sm:p-0">
+          <LoginTitleForm />
+          <div className="space-y-4 mt-4 w-full flex flex-col items-center">
+            <LoginMessage />
+            <LoginForm />
+          </div>
         </div>
-      </div>
-    </main>
+      </main>
+    </>
   );
 };

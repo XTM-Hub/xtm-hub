@@ -178,7 +178,7 @@ describe('PlatformMetricsAccessRequest', () => {
 
     // Then
     const documentationLink = screen.getByRole('link', {
-      name: 'Register.Metrics.AccessRequest.SeeDocumentation',
+      name: 'Register.Metrics.AccessRequest.SeeDocumentation Accessibility.OpensInNewTab',
     });
     expect(documentationLink).toHaveAttribute(
       'href',

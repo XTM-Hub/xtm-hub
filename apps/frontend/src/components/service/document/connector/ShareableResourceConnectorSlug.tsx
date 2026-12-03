@@ -4,6 +4,7 @@ import {
   BreadcrumbNav,
   BreadcrumbNavLink,
 } from '@/components/ui/BreadcrumbNav';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import { useBuildCompatibilityTranslationKey } from '@/hooks/use-build-compatibility-translation-key';
 import { useDocumentCounter } from '@/hooks/use-document-counter';
 import { useRegisteredPlatforms } from '@/hooks/use-registered-platforms';
@@ -111,7 +112,9 @@ const ShareableResourceConnectorSlug = ({
               width={96}
               height={96}
               loading="lazy"
-              alt={`${documentData.name} logo`}
+              alt={t('Accessibility.LogoAlt', {
+                name: documentData.name ?? '',
+              })}
               className="w-full h-full object-contain rounded"
             />
           </div>
@@ -203,8 +206,10 @@ const ShareableResourceConnectorSlug = ({
                 {...analyticsId('resource_repository_open')}
                 href={manifest_url}
                 target="_blank"
+                rel="noopener noreferrer"
                 className="underline">
                 {t('Service.Connectors.GithubRepositoryLink')}
+                <NewTabHint />
               </Link>
             </>
           }
