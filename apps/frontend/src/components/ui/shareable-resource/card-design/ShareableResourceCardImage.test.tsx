@@ -29,7 +29,7 @@ describe('ShareableResourceCardImage', () => {
       />
     );
 
-    expect(screen.getByAltText('My resource logo')).toHaveAttribute(
+    expect(screen.getByAltText('Accessibility.LogoAlt')).toHaveAttribute(
       'src',
       '/document/images/service-1/logo-1'
     );

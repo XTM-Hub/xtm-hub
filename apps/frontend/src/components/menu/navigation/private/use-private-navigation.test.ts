@@ -5,9 +5,11 @@ import {
   getPrivateNavigationServiceHrefs,
 } from '@/components/menu/navigation/private/private-navigation.utils';
 import { usePrivateNavigation } from '@/components/menu/navigation/private/use-private-navigation';
+import { useIsFeatureEnabled } from '@/hooks/use-is-feature-enabled';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import { APP_PATH } from '@/utils/path/constant';
 import {
+  FeatureFlag,
   OrderingMode,
   OrganizationCapability,
   PlatformIdentifier,
@@ -110,6 +112,7 @@ const renderUsePrivateNavigation = ({
       {
         value: {
           me,
+          isPersonalSpace: selectedOrganizationPersonalSpace,
           hasCapability: buildHasCapability(capabilities),
           hasOrganizationCapability: buildHasOrganizationCapability(
             organizationCapabilities
@@ -133,6 +136,11 @@ const getFooterSection = (
   >['footerSections'] = [],
   key: string
 ) => footerSections.find((section) => section.key === key);
+
+const givenMyTeamEnabled = () =>
+  vi
+    .mocked(useIsFeatureEnabled)
+    .mockImplementation((flag) => flag === FeatureFlag.MyTeam);
 
 describe('usePrivateNavigation', () => {
   beforeEach(() => {
@@ -748,6 +756,42 @@ describe('usePrivateNavigation', () => {
       capabilities: [PortalCapability.Bypass],
     });
 
+    expect(
+      getFooterSection(result.current.footerSections, 'users')
+    ).toBeUndefined();
+  });
+
+  it('should show the My team footer section to a member without capability when MY_TEAM is on', () => {
+    // Given
+    givenMyTeamEnabled();
+
+    // When
+    const { result } = renderUsePrivateNavigation({
+      selectedOrganizationId: 'org-1',
+      selectedOrganizationPersonalSpace: false,
+    });
+
+    // Then
+    expect(
+      getFooterSection(result.current.footerSections, 'users')
+    ).toMatchObject({
+      key: 'users',
+      label: 'MyTeam',
+      href: `/${APP_PATH}/manage/user`,
+    });
+  });
+
+  it('should hide the users footer section when MY_TEAM is on and the selected organization is a personal space', () => {
+    // Given
+    givenMyTeamEnabled();
+
+    // When
+    const { result } = renderUsePrivateNavigation({
+      selectedOrganizationId: 'org-1',
+      selectedOrganizationPersonalSpace: true,
+    });
+
+    // Then
     expect(
       getFooterSection(result.current.footerSections, 'users')
     ).toBeUndefined();

@@ -11,6 +11,11 @@ import {
 } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
+  SaasPlatformContractEnd,
+  SaasPlatformHealth,
+  SaasPlatformHealthIssue,
+  SaasPlatformHubConnection,
+  SaasPlatformPlan,
   SaasProduct,
   type SaasManagerInstanceInput,
 } from '../../__generated__/resolvers-types';
@@ -244,11 +249,29 @@ describe('saas manager instance app', () => {
       ['an empty hostname', { hostname: '' }, { hostname: null }],
       ['a lower-case product', { product: 'oaev' }, { product: 'OAEV' }],
       [
-        // The driver reads a date column as midnight on the Hub clock.
-        'an end date with an offset, on its UTC day',
+        'the instant of an end date with an offset',
         { end_date: '2027-01-01T23:00:00-05:00' },
-        { end_date: new Date(2027, 0, 2) },
+        { end_at: new Date('2027-01-02T04:00:00.000Z') },
       ],
+      ['no end instant without an end date', {}, { end_at: null }],
+      [
+        'the health issues of the board',
+        {
+          sla_cmtd: 99.5,
+          storage: {
+            postgres_used_size: { percent: 30, used: 30, limit: 100 },
+            es_used_size: { percent: 95, used: 95, limit: 100 },
+            s3_used_size: { percent: 90, used: 90, limit: 100 },
+          },
+        },
+        {
+          health_issues: [
+            SaasPlatformHealthIssue.Availability,
+            SaasPlatformHealthIssue.FileStorage,
+          ],
+        },
+      ],
+      ['no health issue without any measure', {}, { health_issues: null }],
     ])('should store %s as the list serves it', async (_, data, expected) => {
       // Given
       const id = newId();
@@ -263,6 +286,44 @@ describe('saas manager instance app', () => {
       expect(await TestHelper.saasManagerInstance.load(id)).toMatchObject(
         expected
       );
+    });
+
+    it('should replace the end instant and the health issues with the ones of the copy generated last', async () => {
+      // Given
+      const id = newId();
+      await SaasManagerInstanceApp.upsertInstances({
+        generatedAt: OLDER,
+        instances: [
+          makeInstance({
+            id,
+            data: {
+              end_date: '2027-01-01',
+              sla_cmtd: 95,
+              storage: {
+                es_used_size: { percent: 95, used: 95, limit: 100 },
+                s3_used_size: { percent: 95, used: 95, limit: 100 },
+              },
+            },
+          }),
+        ],
+      });
+
+      // When
+      await SaasManagerInstanceApp.upsertInstances({
+        generatedAt: NEWER,
+        instances: [
+          makeInstance({
+            id,
+            data: { end_date: '2028-01-01', sla_cmtd: 99.99 },
+          }),
+        ],
+      });
+
+      // Then
+      expect(await TestHelper.saasManagerInstance.load(id)).toMatchObject({
+        end_at: new Date('2028-01-01T00:00:00.000Z'),
+        health_issues: [],
+      });
     });
 
     it('should store the plan of the data as the plan name', async () => {
@@ -739,6 +800,111 @@ describe('saas manager instance app', () => {
         BadRequestErrorCode.InvalidSaasManagerInstance
       );
       expect((await TestHelper.saasManagerInstance.load(id))?.id).toBe(id);
+    });
+  });
+
+  describe('loadInServiceFacets', () => {
+    const FACET_CUSTOMER = 'App facet customer';
+    const ids: string[] = [];
+
+    beforeAll(async () => {
+      ids.push(
+        await TestHelper.saasManagerInstance.create({
+          customer_name: FACET_CUSTOMER,
+          product: SaasProduct.Octi,
+          data: { plan: 'S', end_date: '2026-10-28' },
+        }),
+        await TestHelper.saasManagerInstance.create({
+          customer_name: FACET_CUSTOMER,
+          product: SaasProduct.Oaev,
+          data: { plan: 'S', end_date: '2026-10-29' },
+        })
+      );
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    afterAll(async () => {
+      await TestHelper.saasManagerInstance.delete(ids);
+    });
+
+    it('should read the contract ends of the filter and of the facet at the time of the call', async () => {
+      // Given
+      vi.useFakeTimers({
+        toFake: ['Date'],
+        now: new Date('2026-10-28T12:00:00.000Z'),
+      });
+
+      // When
+      const facets = await SaasManagerInstanceApp.loadInServiceFacets({
+        searchTerm: FACET_CUSTOMER,
+        contractEnds: [SaasPlatformContractEnd.Ended],
+      });
+
+      // Then
+      expect(TestHelper.saasManagerInstance.facetCounts(facets)).toEqual({
+        products: { [SaasProduct.Octi]: 1 },
+        plans: { [SaasPlatformPlan.S]: 1 },
+        contract_ends: {
+          [SaasPlatformContractEnd.Ended]: 1,
+          [SaasPlatformContractEnd.Under_30Days]: 1,
+          [SaasPlatformContractEnd.Under_60Days]: 1,
+          [SaasPlatformContractEnd.Under_90Days]: 1,
+        },
+        hub_connections: { [SaasPlatformHubConnection.NotConnected]: 1 },
+        health: {},
+      });
+    });
+
+    it('should count only the platforms of the hub connections asked for', async () => {
+      // When
+      const facets = await SaasManagerInstanceApp.loadInServiceFacets({
+        searchTerm: FACET_CUSTOMER,
+        hubConnections: [SaasPlatformHubConnection.Connected],
+      });
+
+      // Then
+      expect(facets).toEqual({
+        products: [],
+        plans: [],
+        contract_ends: [],
+        hub_connections: [
+          { value: SaasPlatformHubConnection.NotConnected, count: 2 },
+        ],
+        health: [],
+      });
+    });
+
+    it('should count only the platforms of the health asked for', async () => {
+      // When
+      const facets = await SaasManagerInstanceApp.loadInServiceFacets({
+        searchTerm: FACET_CUSTOMER,
+        health: [SaasPlatformHealth.Healthy],
+      });
+
+      // Then
+      expect(facets).toEqual({
+        products: [],
+        plans: [],
+        contract_ends: [],
+        hub_connections: [],
+        health: [],
+      });
+    });
+
+    it('should refuse a custom range ending before it starts', async () => {
+      // When
+      const result = SaasManagerInstanceApp.loadInServiceFacets({
+        searchTerm: FACET_CUSTOMER,
+        contractEndRange: { from: '2026-11-02', to: '2026-11-01' },
+      });
+
+      // Then
+      await expect(result).rejects.toThrow(
+        BadRequestErrorCode.InvalidSaasPlatformContractEndRange
+      );
     });
   });
 });

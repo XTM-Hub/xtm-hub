@@ -1,15 +1,20 @@
 'use client';
 
 import { SLA_PERCENT_FORMAT } from '@/components/service/registration/sla-availability-chart.utils';
-import { SaasAdministrators } from '@/components/subcription/saas/datatable/SaasAdministrators';
 import { SaasContractEnd } from '@/components/subcription/saas/datatable/SaasContractEnd';
 import { SaasPlatformHealth } from '@/components/subcription/saas/datatable/SaasPlatformHealth';
-import { SaasPlatformLink } from '@/components/subcription/saas/datatable/SaasPlatformLink';
-import { SaasProductChip } from '@/components/subcription/saas/datatable/SaasProductChip';
+import { SaasProductLogo } from '@/components/subcription/saas/datatable/SaasProductLogo';
 import { SaasStorageUsage } from '@/components/subcription/saas/datatable/SaasStorageUsage';
 import { useSaasListLocalstorage } from '@/components/subcription/saas/saas-list-localstorage';
-import { getDatabaseUsagePercent } from '@/components/subcription/saas/saas-list.utils';
-import { SaasProductFilter } from '@/components/subcription/saas/SaasProductFilter';
+import {
+  getDatabaseUsagePercent,
+  getSaasPlatformServicePath,
+  type SaasListFilters,
+  toSaasListFacetCounts,
+  toSaasListFilterVariables,
+} from '@/components/subcription/saas/saas-list.utils';
+import { SaasListFilter } from '@/components/subcription/saas/SaasListFilter';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import Link from 'next/link';
 
 import {
@@ -44,18 +49,24 @@ import { Chip, SearchField, TooltipProvider } from '@filigran/design-system';
 import {
   OrderingMode,
   PortalCapability,
+  type SaasManagerPlatformFacetsQueryVariables,
   type SaasManagerPlatformsListQueryVariables,
   SaasPlatformHealthIssue,
   SaasPlatformOrdering,
   type SaasPlatformRowFragment,
   SaasProduct,
   ServiceDefinitionIdentifier,
+  useSaasManagerPlatformFacetsQuery,
   useSaasManagerPlatformsListQuery,
 } from '@graphql/generated';
-import { saasPlatformsKeys } from '@graphql/saas-platforms/saas-platforms.keys';
+import {
+  saasPlatformFacetsKeys,
+  saasPlatformsKeys,
+} from '@graphql/saas-platforms/saas-platforms.keys';
+import { keepPreviousData } from '@tanstack/react-query';
 import { ColumnDef } from '@tanstack/react-table';
 import { useFormatter } from 'next-intl';
-import { ChangeEvent, useMemo, useState } from 'react';
+import { ChangeEvent, useCallback, useMemo, useState } from 'react';
 import { useDebounceCallback } from 'usehooks-ts';
 
 export const SaasList = () => {
@@ -68,6 +79,21 @@ export const SaasList = () => {
 
   const columns: ColumnDef<SaasPlatformRowFragment>[] = [
     {
+      id: SaasPlatformOrdering.Product,
+      accessorFn: (platform) => platform.product,
+      sortDescFirst: false,
+      header: t('CSMBoard.Products'),
+      size: 100,
+      cell: ({ row }) =>
+        row.original.product && (
+          <SaasProductLogo
+            product={row.original.product}
+            // Only a platform registered in the Hub reports its version.
+            version={row.original.registered_platform?.version}
+          />
+        ),
+    },
+    {
       id: SaasPlatformOrdering.CustomerName,
       accessorFn: (platform) => platform.customer,
       // Without it, react-table infers the first sort direction from the first row's value
@@ -79,11 +105,12 @@ export const SaasList = () => {
         row.original.customer && <TruncatedText text={row.original.customer} />,
     },
     {
-      id: 'organization',
+      id: SaasPlatformOrdering.Organization,
+      accessorFn: (platform) =>
+        platform.registered_platform?.organization?.name,
+      sortDescFirst: false,
       header: t('CSMBoard.Organization'),
       size: 120,
-      // The platforms cannot be ordered by an organization of the Hub
-      enableSorting: false,
       cell: ({ row }) => {
         const organization = row.original.registered_platform?.organization;
         if (!organization) {
@@ -107,35 +134,7 @@ export const SaasList = () => {
         );
       },
     },
-    {
-      id: 'administrators',
-      header: t('CSMBoard.Administrators'),
-      size: 130,
-      enableSorting: false,
-      cell: ({ row }) => (
-        <SaasAdministrators
-          emails={
-            row.original.registered_platform?.organization
-              ?.administrator_emails ?? []
-          }
-        />
-      ),
-    },
-    {
-      id: SaasPlatformOrdering.Product,
-      accessorFn: (platform) => platform.product,
-      sortDescFirst: false,
-      header: t('CSMBoard.Products'),
-      size: 100,
-      cell: ({ row }) =>
-        row.original.product && (
-          <SaasProductChip
-            product={row.original.product}
-            // Only a platform registered in the Hub reports its version.
-            version={row.original.registered_platform?.version}
-          />
-        ),
-    },
+
     {
       id: SaasPlatformOrdering.Plan,
       accessorFn: (platform) => platform.metadata.plan,
@@ -175,10 +174,18 @@ export const SaasList = () => {
               rel="noopener noreferrer"
               className="text-filigran-brand-primary underline">
               <TruncatedText text={t('CSMBoard.AskCustomer')} />
+              <NewTabHint />
             </Link>
           );
         }
-        return <SaasPlatformLink registeredPlatform={registeredPlatform} />;
+        return (
+          <Link
+            {...analyticsId('admin_saas_platform_metrics_open')}
+            href={getSaasPlatformServicePath(registeredPlatform)}
+            className="truncate text-filigran-brand-primary underline">
+            {t('CSMBoard.ViewMetrics')}
+          </Link>
+        );
       },
     },
     {
@@ -196,11 +203,12 @@ export const SaasList = () => {
         ),
     },
     {
-      id: 'database',
+      id: SaasPlatformOrdering.Database,
+      accessorFn: (platform) => getDatabaseUsagePercent(platform.storage),
+      // Like the contract end, the first sort shows the most urgent platforms first: here the fullest storages
+      sortDescFirst: true,
       header: t('CSMBoard.Database'),
       size: 100,
-      // The platforms cannot be ordered by the usage of a storage
-      enableSorting: false,
       cell: ({ row }) => (
         <SaasStorageUsage
           percent={getDatabaseUsagePercent(row.original.storage)}
@@ -214,10 +222,11 @@ export const SaasList = () => {
       ),
     },
     {
-      id: 'file_storage',
+      id: SaasPlatformOrdering.FileStorage,
+      accessorFn: (platform) => platform.storage?.s3_used_size?.percent,
+      sortDescFirst: true,
       header: t('CSMBoard.FileStorage'),
       size: 100,
-      enableSorting: false,
       cell: ({ row }) => (
         <SaasStorageUsage
           percent={row.original.storage?.s3_used_size?.percent}
@@ -231,10 +240,12 @@ export const SaasList = () => {
       ),
     },
     {
-      id: 'availability',
+      id: SaasPlatformOrdering.Availability,
+      accessorFn: (platform) => platform.sla_cmtd,
+      // The lowest availabilities, the ones that miss their SLA, first
+      sortDescFirst: false,
       header: t('CSMBoard.Availability'),
       size: 100,
-      enableSorting: false,
       cell: ({ row }) => {
         const { sla_cmtd: availability, health_issues } = row.original;
         if (availability === null) {
@@ -251,18 +262,6 @@ export const SaasList = () => {
           </span>
         );
       },
-    },
-    {
-      id: 'version',
-      header: t('CSMBoard.Version'),
-      size: 90,
-      // The version is the one the platform reports to the Hub: the platforms cannot be ordered by it
-      enableSorting: false,
-      cell: ({ row }) => (
-        <span className="truncate">
-          {row.original.registered_platform?.version}
-        </span>
-      ),
     },
     {
       id: 'health',
@@ -287,16 +286,23 @@ export const SaasList = () => {
     setColumnVisibility,
     columnSizing,
     setColumnSizing,
+    filters,
+    setFilters,
     resetAll,
     removeOrder,
   } = useSaasListLocalstorage(columns);
   const [searchTerm, setSearchTerm] = useState<string | null>(null);
-  const [product, setProduct] = useState<SaasProduct | null>(null);
   const { pagination, cursor, setPagination, onPaginationChange } =
     useTablePagination({
       pageSize,
       setPageSize,
     });
+
+  // The facets count the platforms the list would show, whatever its page and order.
+  const facetsVariables = useMemo<SaasManagerPlatformFacetsQueryVariables>(
+    () => ({ searchTerm, ...toSaasListFilterVariables(filters) }),
+    [searchTerm, filters]
+  );
 
   const variables = useMemo<SaasManagerPlatformsListQueryVariables>(
     () => ({
@@ -304,10 +310,9 @@ export const SaasList = () => {
       after: cursor,
       orderBy,
       orderMode,
-      searchTerm,
-      product,
+      ...facetsVariables,
     }),
-    [pagination.pageSize, cursor, orderBy, orderMode, searchTerm, product]
+    [pagination.pageSize, cursor, orderBy, orderMode, facetsVariables]
   );
 
   const { data, isLoading, isError } = useSaasManagerPlatformsListQuery(
@@ -319,16 +324,37 @@ export const SaasList = () => {
     }
   );
 
+  const { data: facetsData } = useSaasManagerPlatformFacetsQuery(
+    portalGraphqlClient,
+    facetsVariables,
+    {
+      queryKey: saasPlatformFacetsKeys.list(facetsVariables),
+      enabled: !!canReadSaasMetrics,
+      // Keeps the counts shown while those of the new filters load, as the other lists do.
+      placeholderData: keepPreviousData,
+    }
+  );
+
+  // No counts until the facets load, rather than a 0 for every value.
+  const facetCounts = useMemo(
+    () =>
+      facetsData && toSaasListFacetCounts(facetsData.saasManagerPlatformFacets),
+    [facetsData]
+  );
+
   const saasPlatforms = useMemo<SaasPlatformRowFragment[]>(
     () => data?.saasManagerPlatforms.edges.map(({ node }) => node) ?? [],
     [data]
   );
 
-  const resetToFirstPage = () =>
-    setPagination((previousPagination) => ({
-      ...previousPagination,
-      pageIndex: 0,
-    }));
+  const resetToFirstPage = useCallback(
+    () =>
+      setPagination((previousPagination) => ({
+        ...previousPagination,
+        pageIndex: 0,
+      })),
+    [setPagination]
+  );
 
   const updateSearchTerm = (nextSearchTerm: string) => {
     setSearchTerm(nextSearchTerm.trim() || null);
@@ -346,10 +372,19 @@ export const SaasList = () => {
     updateSearchTerm('');
   };
 
-  const onProductChange = (nextProduct: SaasProduct | null) => {
-    setProduct(nextProduct);
-    resetToFirstPage();
-  };
+  // Stable, so the filters rebuild their sections only when the filters or their counts change.
+  const updateFilters = useCallback(
+    (nextFilters: Partial<SaasListFilters>) => {
+      setFilters((previousFilters) => ({ ...previousFilters, ...nextFilters }));
+      resetToFirstPage();
+    },
+    [setFilters, resetToFirstPage]
+  );
+
+  const filterProps = useMemo(
+    () => ({ filters, facetCounts, onFiltersChange: updateFilters }),
+    [filters, facetCounts, updateFilters]
+  );
 
   const onSortingChange = (updater: unknown) => {
     handleSortingChange<SaasPlatformOrdering>({
@@ -374,73 +409,92 @@ export const SaasList = () => {
               {t('Utils.Error')}
             </div>
           )}
-          <DataTable
-            columns={columns}
-            data={saasPlatforms}
-            isLoading={isLoading}
-            {...getDataTableLabels(t)}
-            onResetTable={resetAll}
-            tableOptions={{
-              onSortingChange,
-              onPaginationChange,
-              manualSorting: true,
-              manualPagination: true,
-              rowCount: data?.saasManagerPlatforms.totalCount ?? 0,
-              onColumnOrderChange: setColumnOrder,
-              onColumnVisibilityChange: setColumnVisibility,
-              onColumnSizingChange: setColumnSizing,
-            }}
-            tableState={{
-              sorting: mapToSortingTableValue(orderBy, orderMode),
-              pagination,
-              columnOrder,
-              columnVisibility,
-              columnSizing,
-            }}
-            toolbar={
-              <DataTableToolbar
-                search={
-                  <div {...saasListTourTarget(SAAS_LIST_TOUR_TARGET.Search)}>
-                    <label
-                      htmlFor="saas-platforms-search"
-                      className="sr-only">
-                      {t('CSMBoard.SearchPlatform')}
-                    </label>
-                    <SearchField
-                      id="saas-platforms-search"
-                      fullWidth
-                      placeholder={t('CSMBoard.SearchPlatform')}
-                      clearLabel={t('CSMBoard.ClearSearch')}
-                      onChange={onSearchChange}
-                      onClear={onSearchClear}
-                    />
-                  </div>
-                }
-                filters={
-                  <div
-                    {...saasListTourTarget(
-                      SAAS_LIST_TOUR_TARGET.ProductFilter
-                    )}>
-                    <SaasProductFilter
-                      selectedProduct={product}
-                      onProductChange={onProductChange}
-                    />
-                  </div>
-                }
-                actions={
-                  <>
-                    <SaasListTourButton />
-                    <div
-                      {...saasListTourTarget(
-                        SAAS_LIST_TOUR_TARGET.TableOptions
-                      )}>
-                      <DataTableHeadBarOptions />
-                    </div>
-                  </>
+          {/* The table toolbar, with the search, has a row of its own over both columns, so the filter sidebar starts at
+              the top of the table whatever the height of the toolbar. Nothing above the board sticks: the sidebar
+              sticks to the top of the page. */}
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-y-3 sm:grid-cols-[250px_minmax(0,1fr)] sm:gap-x-3 sm:gap-y-4 [--list-header-height:0px]">
+            {/* Stretched over the row of the table, so the sidebar sticks while the table scrolls. */}
+            <div
+              {...saasListTourTarget(SAAS_LIST_TOUR_TARGET.Filters)}
+              className="max-sm:hidden sm:col-start-1 sm:row-start-2">
+              <SaasListFilter
+                variant="sidebar"
+                {...filterProps}
+              />
+            </div>
+            {/* The toolbar and the table of the DataTable become items of the grid. The row gap replaces the
+                  top margin of the table, the same 12px, then 16px from `sm`. Below `sm`, the toolbar keeps the
+                  search and the filters button above its actions. */}
+            <div className="contents sm:[&>*:nth-child(1)]:col-span-full sm:[&>*:nth-child(1)]:row-start-1 sm:[&>*:nth-child(2)]:col-start-2 sm:[&>*:nth-child(2)]:row-start-2 [&>*:nth-child(2)]:mt-0 max-sm:[&>*:nth-child(1)]:flex-col">
+              <DataTable
+                columns={columns}
+                data={saasPlatforms}
+                isLoading={isLoading}
+                {...getDataTableLabels(t)}
+                onResetTable={resetAll}
+                tableOptions={{
+                  onSortingChange,
+                  onPaginationChange,
+                  manualSorting: true,
+                  manualPagination: true,
+                  rowCount: data?.saasManagerPlatforms.totalCount ?? 0,
+                  onColumnOrderChange: setColumnOrder,
+                  onColumnVisibilityChange: setColumnVisibility,
+                  onColumnSizingChange: setColumnSizing,
+                }}
+                tableState={{
+                  sorting: mapToSortingTableValue(orderBy, orderMode),
+                  pagination,
+                  columnOrder,
+                  columnVisibility,
+                  columnSizing,
+                }}
+                toolbar={
+                  <DataTableToolbar
+                    searchClassName="sm:w-[20rem]"
+                    search={
+                      <div
+                        {...saasListTourTarget(SAAS_LIST_TOUR_TARGET.Search)}>
+                        <label
+                          htmlFor="saas-platforms-search"
+                          className="sr-only">
+                          {t('CSMBoard.SearchPlatform')}
+                        </label>
+                        <SearchField
+                          id="saas-platforms-search"
+                          fullWidth
+                          placeholder={t('CSMBoard.SearchPlatformPlaceholder')}
+                          clearLabel={t('CSMBoard.ClearSearch')}
+                          onChange={onSearchChange}
+                          onClear={onSearchClear}
+                        />
+                      </div>
+                    }
+                    extraControls={
+                      // Hidden from `sm` with its button, so the toolbar keeps no empty item there.
+                      <div className="sm:hidden">
+                        <SaasListFilter
+                          variant="sheet"
+                          {...filterProps}
+                        />
+                      </div>
+                    }
+                    actions={
+                      <>
+                        <SaasListTourButton />
+                        <div
+                          {...saasListTourTarget(
+                            SAAS_LIST_TOUR_TARGET.TableOptions
+                          )}>
+                          <DataTableHeadBarOptions />
+                        </div>
+                      </>
+                    }
+                  />
                 }
               />
-            }
-          />
+            </div>
+          </div>
         </SaasListTourArea>
       </TooltipProvider>
     </SaasListTourProvider>

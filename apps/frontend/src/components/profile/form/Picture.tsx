@@ -29,6 +29,8 @@ export const ProfileFormPicture = ({ onSubmit }: ProfileFormPictureProps) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  // Both names are nullable: with neither, the alt names no one rather than reading "Avatar of ".
+  const userName = [me?.first_name, me?.last_name].filter(Boolean).join(' ');
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -57,7 +59,7 @@ export const ProfileFormPicture = ({ onSubmit }: ProfileFormPictureProps) => {
   return (
     <Card>
       <CardHeader>
-        <CardTitle as="h3">{t('ProfilePage.Picture')}</CardTitle>
+        <CardTitle as="h2">{t('ProfilePage.Picture')}</CardTitle>
       </CardHeader>
       <CardContent clamp={0}>
         <input
@@ -78,6 +80,11 @@ export const ProfileFormPicture = ({ onSubmit }: ProfileFormPictureProps) => {
               preview || me?.picture || undefined,
               PROFILE_PICTURE_SIZE
             )}
+            alt={
+              userName
+                ? t('ProfilePage.AvatarAlt', { name: userName })
+                : t('ProfilePage.AvatarAltWithoutName')
+            }
             size={PROFILE_PICTURE_SIZE}
             loading="eager"
           />

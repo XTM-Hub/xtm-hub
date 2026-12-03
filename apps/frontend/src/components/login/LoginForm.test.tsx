@@ -55,6 +55,21 @@ afterEach(() => {
 });
 
 describe('LoginForm', () => {
+  it('should identify the purpose of the credential fields for autofill', () => {
+    // When
+    testRender(<LoginForm />);
+
+    // Then
+    expect(screen.getByLabelText('LoginPage.Email')).toHaveAttribute(
+      'autocomplete',
+      'email'
+    );
+    expect(screen.getByLabelText('LoginPage.Password')).toHaveAttribute(
+      'autocomplete',
+      'current-password'
+    );
+  });
+
   it.each([
     ['not refresh', USER_PROPERTIES_WAIT_MS - 1, 0],
     ['refresh', USER_PROPERTIES_WAIT_MS, 1],

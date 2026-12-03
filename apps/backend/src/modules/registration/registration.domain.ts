@@ -31,7 +31,9 @@ import Subscription, {
 import { UserId } from '../../model/kanel/public/User';
 import { securityGuard } from '../../security/guard';
 import { ErrorCode } from '../../utils/error/error.code';
+import { escapeLikePattern } from '../../utils/format';
 import { OrganizationDomain } from '../organization-management/organization/organization.domain';
+import { selectOrganizationIdsWithCapabilityUserEmailLike } from '../organization-management/user/user-domain/user.domain';
 import { AuthHelper } from '../security-management/capability/auth.helper';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
 import { SubscriptionDomain } from '../subscription/subscription.domain';
@@ -121,8 +123,6 @@ const ADMIN_REGISTERED_PLATFORM_SEARCH_COLUMNS = [
 
 // The term is matched as %term% over every search column: a longer one cannot match more, it only costs more.
 export const ADMIN_REGISTERED_PLATFORMS_SEARCH_TERM_MAX_LENGTH = 100;
-
-const escapeLikePattern = (value: string) => value.replace(/[\\%_]/g, '\\$&');
 
 // Both the user's and the admin's lists of registered platforms hide a disabled service instance.
 const excludeDisabledServiceInstances = (query: Knex.QueryBuilder) =>
@@ -684,6 +684,99 @@ const getRegisteredPlatformsBaseQuery = () =>
       'ServiceInstance.service_definition_id'
     )
     .modify(excludeDisabledServiceInstances);
+
+/**
+ * The registrations SaasPlatform.registered_platform reads, on a service instance not disabled: active and SaaS. Every
+ * organization: only a READ_SAAS_METRICS holder lists the SaaS platforms, and its loader skips the organization filter.
+ * The SaaS platform lists match any such registration of a platform id, while the display keeps its most recently seen
+ * one.
+ */
+const selectActiveSaasRegistrations = (): Knex.QueryBuilder =>
+  getRegisteredPlatformsBaseQuery()
+    .where(
+      'PlatformConfiguration.status',
+      '=',
+      PlatformConfigurationStatus.Active
+    )
+    .modify(whereSaasCommercialModel);
+
+// The SaaS registrations with their owner organization, as loadPlatformOwnerOrganizationsByServiceInstanceIds reads
+// it: the one of the newest subscription of the service instance. NULL without any subscription.
+const selectActiveSaasRegistrationsWithOwner = (): Knex.QueryBuilder =>
+  selectActiveSaasRegistrations()
+    .leftJoin(
+      getPlatformOwnerSubscriptionsQuery()
+        .select('service_instance_id', 'organization_id')
+        .as('OwnerSubscription'),
+      'OwnerSubscription.service_instance_id',
+      '=',
+      'ServiceInstance.id'
+    )
+    .leftJoin(
+      'Organization',
+      'Organization.id',
+      '=',
+      'OwnerSubscription.organization_id'
+    );
+
+/**
+ * The platform ids of the SaaS registrations whose owner organization has a name, or an administrator with an email,
+ * that the ILIKE pattern matches.
+ */
+export const selectSaasPlatformIdsByOwnerOrganizationLike = (
+  pattern: string
+): Knex.QueryBuilder =>
+  selectActiveSaasRegistrationsWithOwner()
+    .where((owner) =>
+      owner
+        .whereILike('Organization.name', pattern)
+        .orWhereIn(
+          'Organization.id',
+          selectOrganizationIdsWithCapabilityUserEmailLike(
+            OrganizationCapability.AdministrateOrganization,
+            pattern
+          )
+        )
+    )
+    .select('PlatformConfiguration.platform_id');
+
+/**
+ * The platform ids of the SaaS registrations the board links to their metrics: not the XTM One ones, which have no
+ * metrics page. Never null, so that NOT IN on them is safe.
+ */
+export const selectConnectedSaasPlatformIds = (): Knex.QueryBuilder =>
+  selectActiveSaasRegistrations()
+    .whereNotIn('ServiceDefinition.identifier', [
+      ServiceDefinitionIdentifier.XtmoneRegistration,
+    ])
+    .select('PlatformConfiguration.platform_id');
+
+/**
+ * The name of the organization SaasPlatform.registered_platform shows for the platform whose id is at the column, as a
+ * correlated subquery: the owner of its most recently seen SaaS registration, the one
+ * loadSaasRegisteredPlatformsByPlatformIds orders first, an XTM One one included. Null without a registration, or
+ * when that registration has no owner, even if an older one has. On a tie of last_connectivity_check, which the
+ * display leaves to the database, the service instance id decides.
+ */
+export const selectShownSaasOwnerOrganizationName = (
+  platformIdColumn: string
+): Knex.QueryBuilder =>
+  selectActiveSaasRegistrationsWithOwner()
+    .where(
+      'PlatformConfiguration.platform_id',
+      '=',
+      dbRaw('??', [platformIdColumn])
+    )
+    .orderBy([
+      {
+        column: 'PlatformConfiguration.last_connectivity_check',
+        order: 'desc',
+        nulls: 'last',
+      },
+      { column: 'PlatformConfiguration.service_instance_id', order: 'asc' },
+    ])
+    .limit(1)
+    .select('Organization.name');
 
 const getRegisteredPlatformsDataQuery = ({
   skipOrganizationFilter = false,

@@ -106,4 +106,24 @@ describe('PrivateHeaderContent', () => {
     expect(clearFiltersStorage).toHaveBeenCalledOnce();
     expect(location.href).toBe('/');
   });
+
+  it.each([['{Enter}'], [' ']])(
+    'should log out from the mobile menu with the keyboard (%s)',
+    async (key) => {
+      // Given
+      const { user } = testRender(<PrivateHeaderContent />);
+      await user.click(screen.getByRole('button', { name: 'Header.OpenMenu' }));
+      const logoutButton = screen.getByRole('button', {
+        name: 'LoginPage.Logout',
+      });
+
+      // When
+      logoutButton.focus();
+      await user.keyboard(key);
+
+      // Then
+      expect(logoutButton).toHaveAttribute('type', 'button');
+      expect(mocks.logout).toHaveBeenCalledOnce();
+    }
+  );
 });

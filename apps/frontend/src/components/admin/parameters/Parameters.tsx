@@ -16,7 +16,7 @@ export const Parameters = () => {
     <div className="grid grid-cols-1 sm:grid-cols-3">
       <Card>
         <CardHeader>
-          <CardTitle as="h3">{t('App.Title')}</CardTitle>
+          <CardTitle as="h2">{t('App.Title')}</CardTitle>
         </CardHeader>
         <CardContent clamp={0}>
           <div className="flex flex-col gap-2">

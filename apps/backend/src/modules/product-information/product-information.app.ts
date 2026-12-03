@@ -35,7 +35,12 @@ export const ProductInformationApp = {
     orderBy,
     orderMode,
     searchTerm,
-    product,
+    products,
+    plans,
+    contractEnds,
+    contractEndRange,
+    hubConnections,
+    health,
   }: QuerySaasManagerPlatformsArgs): Promise<SaasPlatformConnection> =>
     ProductInformationHelper.loadSaasPlatforms({
       first,
@@ -43,6 +48,11 @@ export const ProductInformationApp = {
       orderBy,
       orderMode,
       searchTerm,
-      product,
+      products,
+      plans,
+      contractEnds,
+      contractEndRange,
+      hubConnections,
+      health,
     }),
 };

@@ -41,9 +41,12 @@ export interface ServiceListFilter {
   noAccordion?: boolean;
 }
 
-export type ServiceListFilterMap = Partial<
-  Record<ServiceListFilterKey, ServiceListFilter>
+// The filters of a list, by a key of its own: the filter components serve other lists than the service ones.
+export type FilterMap<Key extends string = string> = Partial<
+  Record<Key, ServiceListFilter>
 >;
+
+export type ServiceListFilterMap = FilterMap<ServiceListFilterKey>;
 
 export enum ServiceListDisplayMode {
   Tab = 'tab',

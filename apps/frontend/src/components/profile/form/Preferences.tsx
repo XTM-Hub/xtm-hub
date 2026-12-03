@@ -44,7 +44,7 @@ export const ProfileFormPreferences = () => {
   return (
     <Card>
       <CardHeader>
-        <CardTitle as="h3">{t('ProfilePage.Preferences.Title')}</CardTitle>
+        <CardTitle as="h2">{t('ProfilePage.Preferences.Title')}</CardTitle>
       </CardHeader>
       <CardContent
         clamp={0}

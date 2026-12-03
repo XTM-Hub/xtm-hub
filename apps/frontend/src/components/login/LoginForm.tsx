@@ -64,6 +64,7 @@ const LoginForm = () => {
             render={({ field }) => (
               <Input
                 label={t('LoginPage.Email')}
+                autoComplete="email"
                 placeholder={t('LoginPage.Email')}
                 {...field}
               />
@@ -76,6 +77,7 @@ const LoginForm = () => {
               <Input
                 label={t('LoginPage.Password')}
                 type="password"
+                autoComplete="current-password"
                 placeholder={t('LoginPage.Password')}
                 {...field}
               />

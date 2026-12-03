@@ -267,9 +267,6 @@ const searchAttributes = [
   'last_name',
   'country',
   'title',
-  'customer_name',
-  'customer_techname',
-  'hostname',
 ];
 
 const columnInfoCache = new Map<DatabaseType, Promise<string[]>>();

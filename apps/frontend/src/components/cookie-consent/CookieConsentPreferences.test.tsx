@@ -99,7 +99,7 @@ describe('CookieConsentPreferences', () => {
     // Then
     expect(
       screen
-        .getAllByRole('link', { name: 'ReadMore' })
+        .getAllByRole('link', { name: 'ReadMore Accessibility.OpensInNewTab' })
         .map((link) => link.getAttribute('href'))
     ).toEqual(REGISTRY_SERVICES.map(({ readMoreUrl }) => readMoreUrl));
   });

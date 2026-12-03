@@ -8,6 +8,24 @@ vi.mock('@/components/AppFooter', () => ({
 }));
 
 describe('AppShell', () => {
+  it('should let keyboard users skip the menu and header to the main content', async () => {
+    // Given
+    const { user } = testRender(
+      <AppShell
+        menu={<button type="button">Menu entry</button>}
+        headerContent={<button type="button">Header action</button>}>
+        <p>Page content</p>
+      </AppShell>
+    );
+
+    // When
+    await user.tab();
+    await user.keyboard('{Enter}');
+
+    // Then
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
+
   it('should expose the header content in a single banner landmark', () => {
     // Given / When
     testRender(

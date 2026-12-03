@@ -5,6 +5,7 @@ import BadgeOverflowCounter, {
   BadgeOverflow,
 } from '@/components/ui/BadgeOverflowCounter';
 import { ResourceStatusIcons } from '@/components/ui/ResourceStatusIcons';
+import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import {
   Chip,
@@ -40,6 +41,7 @@ const HomepageResourceCard = ({
   useCases = [],
   footerTags = [],
 }: HomepageResourceCardProps) => {
+  const t = useTranslate();
   const iconCount = [published, verified, deployable].filter(Boolean).length;
   const titlePaddingRight = computeTitlePaddingRight(iconCount);
 
@@ -77,7 +79,7 @@ const HomepageResourceCard = ({
             {logoUrl ? (
               <Image
                 src={logoUrl}
-                alt={`${name} logo`}
+                alt={t('Accessibility.LogoAlt', { name })}
                 width={48}
                 height={48}
                 className="rounded object-contain"

@@ -24,7 +24,7 @@ import { getAvatarPictureSource } from '@/utils/format/user-picture';
 import { APP_PATH } from '@/utils/path/constant';
 
 import { useTranslate } from '@/hooks/use-translate';
-import { HeaderGroup } from '@filigran/design-system';
+import { Button, HeaderGroup } from '@filigran/design-system';
 import { MenuIcon } from '@filigran/icon';
 import Link from 'next/link';
 
@@ -161,12 +161,14 @@ export const PrivateHeaderContent = ({
                       {t('MenuUser.Profile')}
                     </div>
                   </Link>
-                  <div
+                  <Button
                     {...analyticsId('account_session_close')}
-                    className="p-2 hover:bg-elevation-hover rounded cursor-pointer"
+                    type="button"
+                    priority="tertiary"
+                    fullWidth
                     onClick={handleLogout}>
                     {t('LoginPage.Logout')}
-                  </div>
+                  </Button>
                 </div>
               </div>
             </SheetContent>

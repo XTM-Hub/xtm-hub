@@ -1,4 +1,5 @@
 'use client';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import {
   analyticsId,
   type AnalyticsElementId,
@@ -42,6 +43,7 @@ export const ExternalLink = ({
       className={cn('underline', className, linkClassName)}
       onClick={(event) => event.stopPropagation()}>
       {trimmedUrl}
+      <NewTabHint />
     </a>
   );
 };

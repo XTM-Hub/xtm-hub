@@ -12,6 +12,7 @@ import {
   FormItem,
   FormMessage,
 } from '@/components/ui/form';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import { SelectField } from '@/components/ui/SelectField';
 import { TranslatableEnumSelectField } from '@/components/ui/TranslatableEnumSelectField';
 import { useTranslate } from '@/hooks/use-translate';
@@ -84,6 +85,7 @@ export const XtmPlatformTrialForm = ({
         content: 'trial_form_mssa',
       })}>
       {chunks}
+      <NewTabHint />
     </Link>
   );
   const renderAiTermsLink = (chunks: ReactNode) => (
@@ -97,6 +99,7 @@ export const XtmPlatformTrialForm = ({
         content: 'trial_form_ai_terms',
       })}>
       {chunks}
+      <NewTabHint />
     </Link>
   );
 
