@@ -6,6 +6,7 @@ import {
   NAVIGATION_SUBMENU_HOVER_CLASSES,
 } from '@/components/menu/navigation/shared/navigation-styles';
 import { SectionSubLink } from '@/components/menu/navigation/shared/navigation.type';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import {
   type AnalyticsElementId,
   analyticsId,
@@ -133,6 +134,7 @@ export const PublicSubLink = ({
           rel={external ? 'noopener noreferrer' : undefined}
           className={sharedClassName}>
           {content}
+          {external && <NewTabHint />}
         </Link>
       ) : (
         <span className={sharedClassName}>{content}</span>
@@ -191,13 +193,18 @@ export const NavigationLinkMenu = ({
           {open ? (
             text
           ) : (
-            <HighlightIcon
-              aria-hidden={true}
-              focusable={false}
-              className="h-4 w-4 text-filigran-brand-primary"
-            />
+            <>
+              <HighlightIcon
+                aria-hidden={true}
+                focusable={false}
+                className="h-4 w-4 text-filigran-brand-primary"
+              />
+              {/* The icon is hidden from screen readers: the text names the link. */}
+              <span className="sr-only">{text}</span>
+            </>
           )}
         </Button>
+        {external && <NewTabHint />}
       </Link>
     );
   }
@@ -224,6 +231,7 @@ export const NavigationLinkMenu = ({
         className={cn('min-w-0 truncate', open ? 'ml-2 flex-1' : 'sr-only')}>
         {text}
       </span>
+      {external && <NewTabHint />}
     </Link>
   );
 

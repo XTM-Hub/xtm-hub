@@ -18,6 +18,22 @@ describe('Admin parameters page', () => {
     ).toBeInTheDocument();
   });
 
+  it('should give the page a single h1 and no skipped heading level', () => {
+    // Given / When
+    testRender(<Page />, { me: ADMIN_USER });
+
+    // Then
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    const levels = screen
+      .getAllByRole('heading')
+      .map((heading) => Number(heading.tagName.slice(1)));
+    levels.forEach((level, index) => {
+      if (index > 0) {
+        expect(level - levels[index - 1]).toBeLessThanOrEqual(1);
+      }
+    });
+  });
+
   it('should tell a standard user that they are not authorized instead of showing the parameters', () => {
     // Given / When
     testRender(<Page />, { me: STANDARD_USER });

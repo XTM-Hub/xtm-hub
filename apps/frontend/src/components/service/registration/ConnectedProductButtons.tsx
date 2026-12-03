@@ -4,6 +4,7 @@ import { translateServiceDefinitionIdentifier } from '@/components/registration/
 import { PlatformUpdateSheet } from '@/components/service/components/PlatformUpdateSheet';
 import { UnregisterButton } from '@/components/service/registration/UnregisterButton';
 import { TrialsManageUsersDialog } from '@/components/service/trial-instances/manage-users/TrialsManageUsersDialog';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { Button } from '@filigran/design-system';
@@ -72,6 +73,7 @@ export const ConnectedProductButtons = ({
               rel="noopener noreferrer"
               href={platform.url}>
               {t('Register.Details.Access')} {displayedIdentifier}
+              <NewTabHint />
             </Link>
           </Button>
         )}

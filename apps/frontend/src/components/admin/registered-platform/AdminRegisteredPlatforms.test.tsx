@@ -168,7 +168,9 @@ describe('AdminRegisteredPlatforms', () => {
     testRender(<AdminRegisteredPlatforms />);
 
     // Then
-    const link = within(getPlatformRow()).getByRole('link', { name: URL });
+    const link = within(getPlatformRow()).getByRole('link', {
+      name: `${URL} Accessibility.OpensInNewTab`,
+    });
     expect(link).toHaveAttribute('href', `${URL}/`);
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');

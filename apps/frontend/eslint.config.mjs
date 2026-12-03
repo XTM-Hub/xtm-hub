@@ -370,6 +370,82 @@ const localThemeRulesPlugin = {
   },
 };
 
+// A `target` value that opens a new tab in at least one branch: `"_blank"`,
+// `{external ? '_blank' : undefined}`, `{external && '_blank'}`. A value held in
+// a variable (`target={target}`) is out of reach and stays on review.
+const mayOpenNewTab = (node) => {
+  switch (node?.type) {
+    case 'Literal':
+      return node.value === '_blank';
+    case 'JSXExpressionContainer':
+      return mayOpenNewTab(node.expression);
+    case 'ConditionalExpression':
+      return mayOpenNewTab(node.consequent) || mayOpenNewTab(node.alternate);
+    case 'LogicalExpression':
+      return mayOpenNewTab(node.left) || mayOpenNewTab(node.right);
+    default:
+      return false;
+  }
+};
+
+const containsNewTabHint = (node, visitorKeys) => {
+  if (!node || typeof node.type !== 'string') {
+    return false;
+  }
+  if (
+    node.type === 'JSXOpeningElement' &&
+    node.name.type === 'JSXIdentifier' &&
+    node.name.name === 'NewTabHint'
+  ) {
+    return true;
+  }
+  return (visitorKeys[node.type] ?? []).some((key) => {
+    const child = node[key];
+    return Array.isArray(child)
+      ? child.some((item) => containsNewTabHint(item, visitorKeys))
+      : containsNewTabHint(child, visitorKeys);
+  });
+};
+
+const localA11yRulesPlugin = {
+  rules: {
+    'new-tab-link-needs-hint': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description:
+            'Require a <NewTabHint /> inside every element opened in a new tab with target="_blank" (WCAG 3.2.5, G201).',
+        },
+        schema: [],
+      },
+      create(context) {
+        return {
+          JSXAttribute(node) {
+            if (
+              node.name.type !== 'JSXIdentifier' ||
+              node.name.name !== 'target' ||
+              !mayOpenNewTab(node.value)
+            ) {
+              return;
+            }
+            const element = node.parent.parent;
+            const hasHint = element.children.some((child) =>
+              containsNewTabHint(child, context.sourceCode.visitorKeys)
+            );
+            if (!hasHint) {
+              context.report({
+                node,
+                message:
+                  'A link opened in a new tab must warn screen reader users: add `<NewTabHint />` as its last child.',
+              });
+            }
+          },
+        };
+      },
+    },
+  },
+};
+
 const eslintConfig = [
   {
     plugins: {
@@ -532,6 +608,16 @@ const eslintConfig = [
     },
     rules: {
       'xtm-hub-theme-rules/no-legacy-theme-class': 'error',
+    },
+  },
+  {
+    files: ['**/*.tsx'],
+    ignores: ['**/*.test.tsx', '**/*.spec.tsx'],
+    plugins: {
+      'xtm-hub-a11y-rules': localA11yRulesPlugin,
+    },
+    rules: {
+      'xtm-hub-a11y-rules/new-tab-link-needs-hint': 'error',
     },
   },
   {

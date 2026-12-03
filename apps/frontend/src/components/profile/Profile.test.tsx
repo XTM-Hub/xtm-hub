@@ -175,4 +175,23 @@ describe('Profile', () => {
       );
     }
   );
+
+  it('should give the page a single h1 and no skipped heading level', () => {
+    // When
+    testRender(<Profile />);
+
+    // Then
+    expect(screen.getAllByRole('heading', { level: 1 })).toHaveLength(1);
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'MenuLinks.Profile' })
+    ).toBeInTheDocument();
+    const levels = screen
+      .getAllByRole('heading')
+      .map((heading) => Number(heading.tagName.slice(1)));
+    levels.forEach((level, index) => {
+      if (index > 0) {
+        expect(level - levels[index - 1]).toBeLessThanOrEqual(1);
+      }
+    });
+  });
 });

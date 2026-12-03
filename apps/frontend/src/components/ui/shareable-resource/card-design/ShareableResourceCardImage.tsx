@@ -1,4 +1,5 @@
 import { getEntityTypes } from '@/components/service/document/ui/ShareableResourceEntityTypes';
+import { useTranslate } from '@/hooks/use-translate';
 import { findDocumentLogo } from '@/utils/documents';
 import { EntityTypeOrFiligranLogo } from '@/utils/shareable-resources/entity-type';
 import { PublicDocumentData } from '@/utils/shareable-resources/shareable-resources.types';
@@ -14,6 +15,7 @@ export const ShareableResourceCardImage = ({
   document,
   serviceInstanceId,
 }: ShareableResourceCardImageProps) => {
+  const t = useTranslate();
   const logo = findDocumentLogo(document);
 
   return (
@@ -21,7 +23,7 @@ export const ShareableResourceCardImage = ({
       {logo && serviceInstanceId ? (
         <Image
           src={`/document/images/${serviceInstanceId}/${logo.id}`}
-          alt={`${document.name} logo`}
+          alt={t('Accessibility.LogoAlt', { name: document.name ?? '' })}
           width={48}
           height={48}
           loading="lazy"

@@ -1,5 +1,6 @@
 import EeBadge from '@/components/service/document/one-click-deploy/EeBadge';
 import { Form, FormField } from '@/components/ui/form';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import { Separator } from '@/components/ui/separator';
 import {
   Sheet,
@@ -170,6 +171,7 @@ const EeLearnMoreSheet = ({
                 href={EE_OPENCTI_LEARN_MORE_URL}
                 className="text-sm underline text-filigran-brand-primary w-fit">
                 {t('Service.ShareableResources.Deploy.EELearnMore.Link')}
+                <NewTabHint />
               </Link>
             </div>
             <div className="flex flex-col gap-2">

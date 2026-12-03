@@ -741,7 +741,8 @@
     "AICatalog": "AIカタログ",
     "ComingSoon": "近日公開予定",
     "MyProduct": "私の製品",
-    "MyProducts": "私の製品"
+    "MyProducts": "私の製品",
+    "MainNavigation": "メインナビゲーション"
   },
   "MenuLinks": {
     "Home": "ホーム",
@@ -1104,7 +1105,9 @@
       "TransferPersoSpace": "パーソナルスペースの譲渡",
       "Transfer": "移動",
       "TransferConfirmSentence": "パーソナルスペースを移管しますか？新しいユーザーがメールで確認していない間は、有効になりません。"
-    }
+    },
+    "AvatarAlt": "{name}のアバター",
+    "AvatarAltWithoutName": "アバター"
   },
   "Register": {
     "AnotherOrganization": {
@@ -1814,6 +1817,7 @@
         "Author": "著者",
         "BasicInformation": "基本情報",
         "OpenCTIDocumentation": "OpenCTI ドキュメント",
+        "OpensInNewTab": "(新しいタブで開きます)",
         "Downloads": "ダウンロード",
         "LastUpdatedAt": "最終更新日",
         "Overview": "概要",
@@ -2748,5 +2752,15 @@
     "PreviousStep": "前のステップへ移動",
     "NextStep": "次のステップへ移動",
     "GoToStep": "ステップ {step} へ移動"
+  },
+  "SkipLink": {
+    "Label": "メインコンテンツへスキップ"
+  },
+  "Accessibility": {
+    "LogoAlt": "{name} のロゴ",
+    "IllustrationAlt": "{name} のイラスト",
+    "PictureAlt": "{name} の画像",
+    "HomeLinkLabel": "Filigran の XTM Hub",
+    "OpensInNewTab": "（新しいタブで開きます）"
   }
 }
