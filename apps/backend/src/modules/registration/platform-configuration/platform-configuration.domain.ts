@@ -7,6 +7,7 @@ import {
   PlatformContract,
   PlatformIdentifier,
 } from '../../../__generated__/resolvers-types';
+import { withTransaction } from '../../../context/database.context';
 import { OrganizationId } from '../../../model/kanel/public/Organization';
 import PlatformConfiguration, {
   PlatformConfigurationMutator,
@@ -18,6 +19,7 @@ import { logApp } from '../../../utils/app-logger.util';
 import { ErrorCode } from '../../../utils/error/error.code';
 import { formatRawObject } from '../../../utils/query-raw.util';
 import { isUuid } from '../../../utils/uuid.util';
+import { DeploymentRequestDomain } from '../../deployment/deployment.domain';
 import type { PlatformConfigurationInput } from '../registration.domain';
 import { platformIdentifierMappedByServiceDefinitionIdentifier } from '../registration.mapping';
 
@@ -106,11 +108,10 @@ const areCredentialsUuids = ({
 // across all its tenant registrations.
 const whereTenant = (
   qb: Knex.QueryBuilder,
-  tenantId: string | null
+  tenantId: string | null,
+  column = 'tenant_id'
 ): Knex.QueryBuilder =>
-  tenantId === null
-    ? qb.whereNull('tenant_id')
-    : qb.where('tenant_id', '=', tenantId);
+  tenantId === null ? qb.whereNull(column) : qb.where(column, '=', tenantId);
 
 // The SaaS Manager pushed the platform as a production instance.
 const SAAS_MANAGER_PROD_PLATFORM = `EXISTS (SELECT 1 FROM "SaasManagerInstance" WHERE "SaasManagerInstance"."id" = "PlatformConfiguration"."platform_id" AND "SaasManagerInstance"."data"->>'commercial_model' = 'PROD')`;
@@ -238,7 +239,8 @@ export const PlatformConfigurationDomain = {
     return qb.first('PlatformConfiguration.*', selectResolvedCommercialModel());
   },
 
-  loadConfigurationByPlatformAndKeyId: async ({
+  // The registration a platform assertion names, with its product.
+  loadResolvedConfigurationByPlatformAndKeyId: async ({
     platform_id,
     tenant_id,
     public_key_id,
@@ -246,20 +248,51 @@ export const PlatformConfigurationDomain = {
     platform_id: string;
     tenant_id: string | null;
     public_key_id: string;
-  }): Promise<PlatformConfiguration | undefined> => {
+  }): Promise<FullPlatformConfiguration | undefined> => {
     if (!arePlatformAndTenantUuids({ platform_id, tenant_id })) {
       return undefined;
     }
 
-    const qb = db<PlatformConfiguration>('PlatformConfiguration')
-      .where('platform_id', '=', platform_id)
-      .where('public_key_id', '=', public_key_id);
+    const qb = buildJoinedConfigurationQuery()
+      .where('PlatformConfiguration.platform_id', '=', platform_id)
+      .where('PlatformConfiguration.public_key_id', '=', public_key_id);
 
-    return whereTenant(qb, tenant_id).first();
+    const row = (await whereTenant(
+      qb,
+      tenant_id,
+      'PlatformConfiguration.tenant_id'
+    ).first()) as PlatformConfigurationWithDefinition | undefined;
+    return row ? resolvePlatformFromJoinedRow(row) : undefined;
+  },
+
+  // Whether an active registration of the platform has enrolled a key: its token was replaced, and no longer
+  // authenticates it.
+  hasActiveEnrolledKey: async (platform_id: string): Promise<boolean> => {
+    if (!isUuid(platform_id)) {
+      return false;
+    }
+    const row = await db<PlatformConfiguration>('PlatformConfiguration')
+      .where('platform_id', '=', platform_id)
+      .where('status', '=', PlatformConfigurationStatus.Active)
+      .whereNotNull('public_key_id')
+      .first('service_instance_id');
+    return row !== undefined;
+  },
+
+  // A registration holds a key or a token, not both: a platform registered again with a token (a downgraded product)
+  // gives its key up.
+  clearEnrolledKey: async (
+    service_instance_id: ServiceInstanceId
+  ): Promise<void> => {
+    await db<PlatformConfiguration>('PlatformConfiguration')
+      .where('service_instance_id', '=', service_instance_id)
+      .update({ public_key: null, public_key_id: null, key_enrolled_at: null });
   },
 
   // Stores the key and revokes the token in one statement: of two concurrent enrollments with the same token, only
-  // the first matches, so a second key can never replace the first one here.
+  // the first matches, so a second key can never replace the first one here. A trial registers with the token of its
+  // deployment request, which no longer vouches for it once it holds a key: that token is replaced in the same
+  // transaction by one nobody knows, since the column cannot be null.
   enrollKey: async ({
     platform_id,
     tenant_id,
@@ -275,20 +308,27 @@ export const PlatformConfigurationDomain = {
       return undefined;
     }
 
-    const qb = db<PlatformConfiguration>('PlatformConfiguration')
-      .where('platform_id', '=', platform_id)
-      .where('token', '=', token);
+    return withTransaction(async () => {
+      const qb = db<PlatformConfiguration>('PlatformConfiguration')
+        .where('platform_id', '=', platform_id)
+        .where('token', '=', token);
 
-    const [enrolled] = await whereTenant(qb, tenant_id)
-      .update({
-        public_key: JSON.stringify(publicKey),
-        public_key_id: publicKey.kid,
-        key_enrolled_at: new Date(),
-        token: null,
-      })
-      .returning('*');
+      const [enrolled] = await whereTenant(qb, tenant_id)
+        .update({
+          public_key: JSON.stringify(publicKey),
+          public_key_id: publicKey.kid,
+          key_enrolled_at: new Date(),
+          token: null,
+        })
+        .returning('*');
 
-    return enrolled;
+      if (enrolled) {
+        await DeploymentRequestDomain.retirePlatformTokenOfServiceInstance(
+          enrolled.service_instance_id
+        );
+      }
+      return enrolled;
+    });
   },
 
   loadConfigurationByPlatform: async (

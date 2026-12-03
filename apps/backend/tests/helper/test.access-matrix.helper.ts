@@ -10,7 +10,7 @@ import { getApiTokenAuthentication } from '../../src/modules/api-token/api-token
 import {
   PLATFORM_ID_HEADER,
   PLATFORM_TOKEN_HEADER,
-} from '../../src/modules/security-management/token/platform-token.util';
+} from '../../src/modules/security-management/token/platform-headers.const';
 import type { DenialCode } from '../../src/security/guarded/guard.types';
 import type { Context } from '../../src/server/apollo-plugins/log';
 import { buildRequestContext } from '../../src/server/request-context.middleware';
@@ -342,6 +342,19 @@ export const TestAccessMatrixHelper = {
       operation: string,
       variables: Record<string, unknown>
     ) => execute(operation, variables, contextOfToken(tokenRequest));
+  },
+
+  // Call inside a describe: runs an operation as a platform that sends these headers, without session
+  useGraphqlAsPlatform: () => {
+    const execute = useGraphqlServer();
+    return (
+      headers: Record<string, string>,
+      operation: string,
+      variables: Record<string, unknown> = {}
+    ) =>
+      execute(operation, variables, {
+        req: { headers },
+      } as unknown as Context);
   },
 
   // Call inside a describe named after the operation. Runs it as an anonymous visitor,

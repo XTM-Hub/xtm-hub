@@ -8,9 +8,14 @@ import { DocumentDomain } from '../../../modules/document/domain/document.domain
 import { OrganizationDomain } from '../../../modules/organization-management/organization/organization.domain';
 import { UserDomain } from '../../../modules/organization-management/user/user-domain/user.domain';
 import {
-  extractPlatformToken,
-  validateActivePlatformToken,
-} from '../../../modules/security-management/token/platform-token.util';
+  authenticatePlatform,
+  handlePlatformAuthentication,
+  hasPlatformAssertion,
+  PlatformAuthenticationErrorCode,
+  PlatformAuthenticationHandlers,
+  PlatformAuthenticationOutcome,
+} from '../../../modules/security-management/token/platform-authentication.util';
+import { extractPlatformToken } from '../../../modules/security-management/token/platform-token.util';
 import { ServiceInstanceDomain } from '../../../modules/service/instance/service-instance.domain';
 import { TelemetryApp } from '../../../modules/telemetry/telemetry.app';
 import { TelemetryHelper } from '../../../modules/telemetry/telemetry.helper';
@@ -50,6 +55,44 @@ const loadUser = async (
   };
 };
 
+type PlatformRefusal = { code?: PlatformAuthenticationErrorCode };
+
+// Anything but an authenticated registration refuses the download. Only an explicit refusal carries a code.
+const REFUSAL_OF_OUTCOME: PlatformAuthenticationHandlers<
+  PlatformRefusal | undefined,
+  'registration'
+> = {
+  [PlatformAuthenticationOutcome.MISSING]: () => ({}),
+  [PlatformAuthenticationOutcome.REFUSED]: ({ code }) => ({ code }),
+  [PlatformAuthenticationOutcome.REJECTED]: () => ({}),
+  [PlatformAuthenticationOutcome.AUTHENTICATED]: () => undefined,
+};
+
+/**
+ * Checks the platform that downloads for its user, if any. An assertion must be signed for this very path (htu), so
+ * an assertion for one document opens no other. Without one, the platform token is checked only when present, to keep
+ * old OpenCTI versions compatible. Returns the refusal, or undefined when the download may go on.
+ */
+const checkPlatformOfRequest = async (
+  req: Request,
+  isLoadedFromUserPlatformToken: boolean | undefined
+): Promise<PlatformRefusal | undefined> => {
+  if (
+    !hasPlatformAssertion(req) &&
+    (!isLoadedFromUserPlatformToken || !extractPlatformToken(req))
+  ) {
+    return undefined;
+  }
+  return handlePlatformAuthentication(
+    await authenticatePlatform(req, {
+      credential: 'registration',
+      acceptedStatusesOnly: true,
+      htu: req.path,
+    }),
+    REFUSAL_OF_OUTCOME
+  );
+};
+
 export const documentDownloadEndpoint = (app: Express) => {
   app
     .options(`/document/get/:serviceInstanceId/:filename`, cors())
@@ -67,16 +110,15 @@ export const documentDownloadEndpoint = (app: Express) => {
         }
 
         requestContext.update({ user });
-        const token = extractPlatformToken(req);
-        // check only if token is present to keep old OpenCTI versions compatibility
-        if (isLoadedFromUserPlatformToken && token) {
-          const isPlatformTokenValid = await validateActivePlatformToken(req);
-
-          if (!isPlatformTokenValid) {
-            return res
-              .status(403)
-              .json({ message: 'platform registration is not valid' });
-          }
+        const refusal = await checkPlatformOfRequest(
+          req,
+          isLoadedFromUserPlatformToken
+        );
+        if (refusal) {
+          return res.status(403).json({
+            message: 'platform registration is not valid',
+            ...(refusal.code && { code: refusal.code }),
+          });
         }
 
         const filename = Array.isArray(req.params.filename)

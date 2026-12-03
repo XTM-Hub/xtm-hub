@@ -1,22 +1,19 @@
-import express from 'express';
 import { GraphQLFieldResolver } from 'graphql';
 import { requestContext } from '../../../context/request.context';
+import type Organization from '../../../model/kanel/public/Organization';
 import { PortalContext } from '../../../model/portal-context';
-import { validateExistsPlatformAndToken } from '../../../modules/security-management/token/platform-token.util';
+import {
+  authenticatePlatform,
+  buildPlatformAuthenticationError,
+  handlePlatformAuthentication,
+  PlatformAuthenticationHandlers,
+  PlatformAuthenticationOutcome,
+} from '../../../modules/security-management/token/platform-authentication.util';
+import { logApp } from '../../../utils/app-logger.util';
 import { ErrorCode } from '../../../utils/error/error.code';
 import { ForbiddenAccess } from '../../../utils/error/error.util';
 import { buildPlatformUser } from '../../machine-user';
-import { loadPlatformCredentialMatch } from '../../platform-credential';
 
-export {
-  extractPlatformId,
-  extractPlatformToken,
-  PLATFORM_ID_HEADER,
-  PLATFORM_TOKEN_HEADER,
-  validateActivePlatformToken,
-  validateAndGetRequestedPlatformToken,
-  validateExistsPlatformAndToken,
-} from '../../../modules/security-management/token/platform-token.util';
 export const PLATFORM_TOKEN_DIRECTIVE_NAME = 'platform_token';
 
 const buildInvalidPlatformTokenError = () => {
@@ -27,26 +24,6 @@ const buildInvalidPlatformTokenError = () => {
   );
   error.extensions = { code: ErrorCode.InvalidPlatformToken };
   return error;
-};
-
-const loadOrganizationFromPlatformIdAndTokenHeaders = async (
-  req: express.Request
-) => {
-  const extractedAuth = validateExistsPlatformAndToken(req);
-  if (!extractedAuth) {
-    throw buildInvalidPlatformTokenError();
-  }
-
-  // An unregistered (inactive) registration no longer authenticates its platform. A Hub-deployed trial still does
-  // through its deployment request.
-  const match = await loadPlatformCredentialMatch({
-    ...extractedAuth,
-    activeOnly: true,
-  });
-  if (!match) {
-    throw buildInvalidPlatformTokenError();
-  }
-  return match.organization;
 };
 
 type ResolverArgumentValue =
@@ -64,12 +41,52 @@ type ResolverFn = GraphQLFieldResolver<
   Record<string, ResolverArgumentValue>
 >;
 
+const readInputPlatformId = (
+  args: Record<string, ResolverArgumentValue>
+): string | undefined => {
+  const { input } = args;
+  if (input === null || typeof input !== 'object' || Array.isArray(input)) {
+    return undefined;
+  }
+  const { platformId } = input;
+  return typeof platformId === 'string' ? platformId : undefined;
+};
+
+const ORGANIZATION_OF_OUTCOME: PlatformAuthenticationHandlers<Organization> = {
+  [PlatformAuthenticationOutcome.MISSING]: () => {
+    logApp.warn('[validatePlatformToken] Missing platform credentials');
+    throw buildInvalidPlatformTokenError();
+  },
+  [PlatformAuthenticationOutcome.REFUSED]: ({ code }) => {
+    throw buildPlatformAuthenticationError(code);
+  },
+  [PlatformAuthenticationOutcome.REJECTED]: () => {
+    throw buildInvalidPlatformTokenError();
+  },
+  [PlatformAuthenticationOutcome.AUTHENTICATED]: ({ match }) =>
+    match.organization,
+};
+
+const loadAuthenticatedPlatformOrganization = async (
+  req: PortalContext['req'],
+  args: Record<string, ResolverArgumentValue>
+) => {
+  // An unregistered (inactive) registration no longer authenticates its platform. A Hub-deployed trial still does
+  // through its deployment request, whatever its hub status.
+  const authentication = await authenticatePlatform(req, {
+    input: { platformId: readInputPlatformId(args) },
+    activeOnly: true,
+  });
+  return handlePlatformAuthentication(authentication, ORGANIZATION_OF_OUTCOME);
+};
+
 export const createPlatformTokenResolver = (
   originalResolve: ResolverFn
 ): ResolverFn => {
   return async function secureResolver(source, args, portalContext, info) {
-    const organization = await loadOrganizationFromPlatformIdAndTokenHeaders(
-      portalContext.req
+    const organization = await loadAuthenticatedPlatformOrganization(
+      portalContext.req,
+      args
     );
     const platformUser = buildPlatformUser(organization);
 

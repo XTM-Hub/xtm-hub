@@ -383,11 +383,18 @@ export const RegistrationApp = {
 
     const takeover = await withTransaction(async () => {
       if (platformConfiguration) {
-        return RegistrationDomain.refreshExistingPlatform({
+        const refreshed = await RegistrationDomain.refreshExistingPlatform({
           serviceInstanceId: platformConfiguration.service_instance_id,
           targetOrganizationId: organizationId as OrganizationId,
           configuration,
         });
+        // The registration just got a fresh token: it must not keep the key it enrolled before.
+        if (platformConfiguration.public_key_id) {
+          await PlatformConfigurationDomain.clearEnrolledKey(
+            platformConfiguration.service_instance_id
+          );
+        }
+        return refreshed;
       }
       await RegistrationDomain.registerNewPlatform({
         serviceDefinitionId: serviceDefinition.id,

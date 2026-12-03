@@ -25,9 +25,13 @@ import { createRelayIdScalar } from '../../../utils/scalar.util';
 import { extractId } from '../../../utils/utils';
 import { AuthHelper } from '../../security-management/capability/auth.helper';
 import {
-  extractPlatformId,
-  extractPlatformToken,
-} from '../../security-management/token/platform-token.util';
+  authenticatePlatform,
+  buildPlatformAuthenticationError,
+  handlePlatformAuthentication,
+  isPlatformAuthenticationError,
+  PlatformAuthenticationOutcome,
+} from '../../security-management/token/platform-authentication.util';
+import { extractPlatformToken } from '../../security-management/token/platform-token.util';
 import { UserAdminApp } from './user-admin/user.admin.app';
 import { UserContactApp } from './user-contact/user-contact.app';
 import { UserDomain } from './user-domain/user.domain';
@@ -359,18 +363,37 @@ const resolvers: Resolvers = {
           return { success: true };
         }
 
-        // Without a Hub session, only a platform calling with its own id and token can send a message.
-        const headerPlatformId = extractPlatformId(portalContext.req);
-        if (!platformToken || !headerPlatformId) {
-          throw new Error(ErrorCode.InvalidPlatformToken);
-        }
-        await UserContactApp.contactSalesFromPlatform({
-          message: message ?? undefined,
-          platformId: headerPlatformId,
-          platformToken,
-        });
+        // Without a Hub session, only a platform calling with its own assertion, or its own id and token, can send a
+        // message. The platform id argument is the Hub user's choice of trial: a platform is known by its headers. A
+        // trial that has not registered yet is known by its token alone.
+        await handlePlatformAuthentication(
+          await authenticatePlatform(portalContext.req, {
+            activeOnly: true,
+            allowUnboundTrial: true,
+          }),
+          {
+            [PlatformAuthenticationOutcome.MISSING]: () => {
+              throw new Error(ErrorCode.InvalidPlatformToken);
+            },
+            [PlatformAuthenticationOutcome.REFUSED]: ({ code }) => {
+              throw buildPlatformAuthenticationError(code);
+            },
+            [PlatformAuthenticationOutcome.REJECTED]: () => {
+              throw new Error(ErrorCode.InvalidPlatformToken);
+            },
+            [PlatformAuthenticationOutcome.AUTHENTICATED]: ({ match }) =>
+              UserContactApp.contactSalesFromPlatform({
+                message: message ?? undefined,
+                match,
+              }),
+          }
+        );
         return { success: true };
       } catch (error) {
+        // Its own code tells the platform to reconnect: mapping it would leave only UNAUTHENTICATED.
+        if (isPlatformAuthenticationError(error)) {
+          throw error;
+        }
         throw mapToGraphQLError(error, UnknownErrorCode.HubspotError);
       }
     },

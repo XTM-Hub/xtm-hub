@@ -10,14 +10,15 @@ import { UserLoadUserBy } from '../../model/user';
 import { UserDomain } from '../../modules/organization-management/user/user-domain/user.domain';
 import { AuthHelper } from '../../modules/security-management/capability/auth.helper';
 import {
-  PLATFORM_ID_HEADER,
-  PLATFORM_TOKEN_HEADER,
-} from '../../modules/security-management/token/platform-token.util';
+  authenticatePlatform,
+  buildPlatformAuthenticationError,
+  handlePlatformAuthentication,
+  PlatformAuthenticationOutcome,
+} from '../../modules/security-management/token/platform-authentication.util';
+import { readHeaderValue } from '../../modules/security-management/token/platform-token.util';
 import { PLATFORM_USER_UUID, SYSTEM_USER_UUID } from '../../portal.const';
 import { logApp } from '../../utils/app-logger.util';
 import {
-  isAcceptedPlatformMatch,
-  loadPlatformCredentialMatch,
   PlatformCredential,
   PlatformCredentialMatch,
 } from '../platform-credential';
@@ -66,20 +67,12 @@ const grantedSystemScopes = (
   requestedScopes: readonly PortalCapability[]
 ): ReadonlySet<PortalCapability> => new Set(requestedScopes);
 
-const headerValue = (
-  context: GuardedContext,
-  name: string
-): string | undefined => {
-  const value = context.req?.headers?.[name];
-  return typeof value === 'string' ? value : undefined;
-};
-
 // A system operation is judged on its token alone, never on the session
 export const buildSystemPrincipal = (
   context: GuardedContext,
   systemScopes: readonly PortalCapability[]
 ): Principal => {
-  const token = headerValue(context, SYSTEM_TOKEN_HEADER);
+  const token = readHeaderValue(context.req, SYSTEM_TOKEN_HEADER);
   if (!token || !isValidSystemToken(token)) {
     logApp.warn('Invalid system token attempt');
     return ANONYMOUS_PRINCIPAL;
@@ -114,37 +107,35 @@ export const requirePlatformCaller = <Credential extends PlatformCredential>(
   return platformCaller;
 };
 
-// A platform operation is judged on the platform headers alone, never on the session.
-// The lookup is shared with @platform_token and also matches an inactive registration or a deployment request in any
-// status: only the credential this operation requires, in a status it accepts, makes a platform caller
+// A platform operation is judged on the platform headers alone, never on the session: a signed assertion, else the
+// platform id and token. Only the credential this operation requires, in a status it accepts, makes a platform caller
 export const buildPlatformPrincipal =
   (credential: PlatformCredential): PrincipalBuilder =>
-  async (context) => {
-    const platformId = headerValue(context, PLATFORM_ID_HEADER);
-    const token = headerValue(context, PLATFORM_TOKEN_HEADER);
-    if (!platformId || !token) {
-      return ANONYMOUS_PRINCIPAL;
-    }
-
-    const match = await loadPlatformCredentialMatch({
-      platform_id: platformId,
-      token,
-    });
-    if (
-      !match ||
-      match.credential !== credential ||
-      !isAcceptedPlatformMatch(match)
-    ) {
-      logApp.warn('Rejected platform credentials');
-      return ANONYMOUS_PRINCIPAL;
-    }
-
-    return {
-      kind: 'platform',
-      actorId: PLATFORM_USER_UUID,
-      ...match,
-    };
-  };
+  async (context) =>
+    handlePlatformAuthentication<Principal>(
+      await authenticatePlatform(context.req, {
+        credential,
+        acceptedStatusesOnly: true,
+      }),
+      {
+        [PlatformAuthenticationOutcome.MISSING]: () => ANONYMOUS_PRINCIPAL,
+        // Thrown rather than answered UNAUTHENTICATED: the platform must learn that its assertion or its token is
+        // refused (PLATFORM_ASSERTION_INVALID, PLATFORM_KEY_MISMATCH, PLATFORM_TOKEN_REFUSED) to reconnect. `enforce`
+        // does not catch an error of the principal builder, so it reaches the client as it is.
+        [PlatformAuthenticationOutcome.REFUSED]: ({ code }) => {
+          throw buildPlatformAuthenticationError(code);
+        },
+        [PlatformAuthenticationOutcome.REJECTED]: () => {
+          logApp.warn('Rejected platform credentials');
+          return ANONYMOUS_PRINCIPAL;
+        },
+        [PlatformAuthenticationOutcome.AUTHENTICATED]: ({ match }) => ({
+          kind: 'platform',
+          actorId: PLATFORM_USER_UUID,
+          ...match,
+        }),
+      }
+    );
 
 export const buildPrincipal = async (
   context: GuardedContext

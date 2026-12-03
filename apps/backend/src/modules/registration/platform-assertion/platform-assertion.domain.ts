@@ -6,7 +6,8 @@ import PlatformAssertionJti, {
 export const PlatformAssertionDomain = {
   // Records the id of an accepted assertion. Returns false when it was already recorded: of two concurrent replays,
   // only one insert wins. expiresAt is the instant after which the assertion is refused anyway (its exp plus the
-  // allowed clock skew), so the id is kept until then.
+  // allowed clock skew), so the id is kept until then. The id is unique across platforms, not per platform: a platform
+  // must generate a random jti, as the products do, since one platform's id refuses the same id of another.
   consumeJti: async ({
     jti,
     expiresAt,
