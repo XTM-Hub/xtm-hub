@@ -244,137 +244,133 @@ const UserList = ({ organization }: UserListProps) => {
     }
   );
 
-  const columns: ColumnDef<UsersListUser>[] = useMemo(
-    () => [
-      ...(isMyTeamView
-        ? buildOrganizationMembersListColumns<UsersListUser>({
-            t,
-            getCapabilities: (row) =>
-              getOrganizationCapabilities(
-                row.organization_capabilities,
-                me?.selected_organization_id
-              ),
-          })
-        : [
-            {
-              accessorKey: 'email',
-              id: 'email',
-              header: t('UserListPage.Email'),
-              cell: ({ row }: { row: { original: UsersListUser } }) => {
-                return <span className="truncate">{row.original.email}</span>;
-              },
-            },
-            {
-              accessorKey: 'first_name',
-              id: 'first_name',
-              header: t('UserListPage.FirstName'),
-              cell: ({ row }: { row: { original: UsersListUser } }) => {
-                return (
-                  <span className="truncate">{row.original.first_name}</span>
-                );
-              },
-            },
-            {
-              accessorKey: 'last_name',
-              id: 'last_name',
-              header: t('UserListPage.LastName'),
-              cell: ({ row }: { row: { original: UsersListUser } }) => {
-                return (
-                  <span className="truncate">{row.original.last_name}</span>
-                );
-              },
-            },
-            ...(isAdminPath
-              ? [
-                  {
-                    accessorKey: 'organizations',
-                    id: 'organizations',
-                    header: t('UserListPage.Organizations'),
-                    enableSorting: false,
-                    cell: ({ row }: { row: Row<UsersListUser> }) => {
-                      return (
-                        <div className="flex gap-1">
-                          {row.original.organization_capabilities?.map(
-                            ({ id, organization: { name, personal_space } }) =>
-                              !personal_space ? (
-                                <Chip
-                                  key={id}
-                                  label={name}
-                                />
-                              ) : null
-                          )}
-                        </div>
-                      );
-                    },
-                  },
-                  {
-                    accessorKey: 'country',
-                    id: 'country',
-                    header: t('UserListPage.Country'),
-                  },
-                  {
-                    accessorKey: 'disabled',
-                    id: 'disabled',
-                    header: t('UserListPage.Status'),
-                    cell: ({
-                      row: {
-                        original: { disabled },
-                      },
-                    }: {
-                      row: { original: UsersListUser };
-                    }) => {
-                      return (
-                        <div className="flex gap-1">
-                          <Chip
-                            label={t(
-                              disabled ? 'Badge.Disabled' : 'Badge.Enabled'
-                            )}
-                            severity={disabled ? 'critical' : 'low'}
-                          />
-                        </div>
-                      );
-                    },
-                  },
-                  {
-                    accessorKey: 'last_login',
-                    id: 'last_login',
-                    header: t('UserListPage.LastLogin'),
-                    cell: ({ row }: { row: { original: UsersListUser } }) => {
-                      return (
-                        <span className="truncate">
-                          {row.original.last_login
-                            ? formatDate(row.original.last_login, 'DATE_FULL')
-                            : '-'}
-                        </span>
-                      );
-                    },
-                  },
-                ]
-              : [
-                  {
-                    accessorKey: 'capability',
-                    id: 'capability',
-                    header: t('UserListPage.Capability'),
-                    cell: ({ row }: { row: { original: UsersListUser } }) => {
-                      // As non-admin path, we should return only one organization
-                      if (row.original.organization_capabilities) {
-                        const capabilities = getOrganizationCapabilities(
-                          row.original.organization_capabilities,
-                          me?.selected_organization_id
-                        ).map(
-                          (capability) =>
-                            ({
-                              id: capability,
-                              name: capability,
-                            }) as BadgeOverflow
-                        );
-                        return <BadgeOverflowCounter badges={capabilities} />;
-                      }
-                      return null;
-                    },
-                  },
-                ]),
-          ]),
+  const columns: ColumnDef<UsersListUser>[] = useMemo(() => {
+    const identityColumns: ColumnDef<UsersListUser>[] = [
+      {
+        accessorKey: 'email',
+        id: 'email',
+        header: t('UserListPage.Email'),
+        cell: ({ row }) => {
+          return <span className="truncate">{row.original.email}</span>;
+        },
+      },
+      {
+        accessorKey: 'first_name',
+        id: 'first_name',
+        header: t('UserListPage.FirstName'),
+        cell: ({ row }) => {
+          return <span className="truncate">{row.original.first_name}</span>;
+        },
+      },
+      {
+        accessorKey: 'last_name',
+        id: 'last_name',
+        header: t('UserListPage.LastName'),
+        cell: ({ row }) => {
+          return <span className="truncate">{row.original.last_name}</span>;
+        },
+      },
+    ];
+    const adminPathColumns: ColumnDef<UsersListUser>[] = [
+      {
+        accessorKey: 'organizations',
+        id: 'organizations',
+        header: t('UserListPage.Organizations'),
+        enableSorting: false,
+        cell: ({ row }: { row: Row<UsersListUser> }) => {
+          return (
+            <div className="flex gap-1">
+              {row.original.organization_capabilities?.map(
+                ({ id, organization: { name, personal_space } }) =>
+                  !personal_space ? (
+                    <Chip
+                      key={id}
+                      label={name}
+                    />
+                  ) : null
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: 'country',
+        id: 'country',
+        header: t('UserListPage.Country'),
+      },
+      {
+        accessorKey: 'disabled',
+        id: 'disabled',
+        header: t('UserListPage.Status'),
+        cell: ({
+          row: {
+            original: { disabled },
+          },
+        }: {
+          row: { original: UsersListUser };
+        }) => {
+          return (
+            <div className="flex gap-1">
+              <Chip
+                label={t(disabled ? 'Badge.Disabled' : 'Badge.Enabled')}
+                severity={disabled ? 'critical' : 'low'}
+              />
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: 'last_login',
+        id: 'last_login',
+        header: t('UserListPage.LastLogin'),
+        cell: ({ row }: { row: { original: UsersListUser } }) => {
+          return (
+            <span className="truncate">
+              {row.original.last_login
+                ? formatDate(row.original.last_login, 'DATE_FULL')
+                : '-'}
+            </span>
+          );
+        },
+      },
+    ];
+    const capabilityColumns: ColumnDef<UsersListUser>[] = [
+      {
+        accessorKey: 'capability',
+        id: 'capability',
+        header: t('UserListPage.Capability'),
+        cell: ({ row }: { row: { original: UsersListUser } }) => {
+          // As non-admin path, we should return only one organization
+          if (row.original.organization_capabilities) {
+            const capabilities = getOrganizationCapabilities(
+              row.original.organization_capabilities,
+              me?.selected_organization_id
+            ).map(
+              (capability) =>
+                ({
+                  id: capability,
+                  name: capability,
+                }) as BadgeOverflow
+            );
+            return <BadgeOverflowCounter badges={capabilities} />;
+          }
+          return null;
+        },
+      },
+    ];
+    const pathColumns = isAdminPath ? adminPathColumns : capabilityColumns;
+    const leadingColumns = isMyTeamView
+      ? buildOrganizationMembersListColumns<UsersListUser>({
+          t,
+          getCapabilities: (row) =>
+            getOrganizationCapabilities(
+              row.organization_capabilities,
+              me?.selected_organization_id
+            ),
+        })
+      : [...identityColumns, ...pathColumns];
+    return [
+      ...leadingColumns,
       {
         accessorKey: 'status',
         id: 'invitation_status',
@@ -492,20 +488,19 @@ const UserList = ({ organization }: UserListProps) => {
             },
           ]
         : []),
-    ],
-    [
-      hasActionsColumn,
-      hasResendButtonColumn,
-      handleResendInvite,
-      isAdminPath,
-      isMyTeamView,
-      isResendingInvite,
-      me?.id,
-      me?.selected_organization_id,
-      t,
-      formatDate,
-    ]
-  );
+    ];
+  }, [
+    hasActionsColumn,
+    hasResendButtonColumn,
+    handleResendInvite,
+    isAdminPath,
+    isMyTeamView,
+    isResendingInvite,
+    me?.id,
+    me?.selected_organization_id,
+    t,
+    formatDate,
+  ]);
 
   useEffect(() => {
     if (columnOrder.length === 0) {
