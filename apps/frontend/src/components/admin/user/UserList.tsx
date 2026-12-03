@@ -3,7 +3,10 @@ import { DeleteUser } from '@/components/admin/user/DeleteUser';
 import { AddUser } from '@/components/admin/user/forms/AddUser';
 import { AdminAddUser } from '@/components/admin/user/forms/admin/AdminAddUser';
 import { EditUser } from '@/components/admin/user/forms/UserUpdate';
-import { useUserListLocalstorage } from '@/components/admin/user/user-list-localstorage';
+import {
+  USER_LIST_MY_TEAM_STORAGE_SCOPE,
+  useUserListLocalstorage,
+} from '@/components/admin/user/user-list-localstorage';
 import { UsersListUser } from '@/components/admin/user/user-list.types';
 import {
   canResendInvite,
@@ -12,6 +15,7 @@ import {
   toResendInviteInput,
 } from '@/components/admin/user/user-list.utils';
 import { PortalContext } from '@/components/me/AppPortalContext';
+import { buildOrganizationMembersListColumns } from '@/components/organization/members/OrganizationMembersListColumns';
 import { OrganizationFilter } from '@/components/organization/OrganizationFilter';
 import BadgeOverflowCounter, {
   BadgeOverflow,
@@ -31,6 +35,7 @@ import useAdminPath from '@/hooks/use-admin-path';
 import { useBatchedInvalidation } from '@/hooks/use-batched-invalidation';
 import { useDebouncedSearch } from '@/hooks/use-debounced-search';
 import { useGraphqlSubscription } from '@/hooks/use-graphql-subscription';
+import { useIsFeatureEnabled } from '@/hooks/use-is-feature-enabled';
 import { useAdminByPass } from '@/hooks/use-portal-capability';
 import { useTablePagination } from '@/hooks/use-table-pagination';
 import { useTranslate } from '@/hooks/use-translate';
@@ -43,6 +48,7 @@ import { MoreVertIcon } from '@filigran/icon';
 import {
   AdminUserEventsDocument,
   AdminUserEventsSubscription,
+  FeatureFlag,
   FilterKey,
   OrganizationUserEventsDocument,
   OrganizationUserEventsSubscription,
@@ -73,6 +79,8 @@ interface UserListProps {
 const UserList = ({ organization }: UserListProps) => {
   const t = useTranslate();
   const formatDate = useDateFormatter();
+  const isAdminPath = useAdminPath();
+  const isMyTeamView = useIsFeatureEnabled(FeatureFlag.MyTeam) && !isAdminPath;
   const {
     pageSize,
     setPageSize,
@@ -88,9 +96,10 @@ const UserList = ({ organization }: UserListProps) => {
     setOrganizationFilter,
     resetAll,
     removeOrder,
-  } = useUserListLocalstorage();
+  } = useUserListLocalstorage(
+    isMyTeamView ? USER_LIST_MY_TEAM_STORAGE_SCOPE : undefined
+  );
 
-  const isAdminPath = useAdminPath();
   const canDeleteUser = useAdminByPass();
   const hasActionsColumn = isAdminPath && canDeleteUser;
   const hasResendButtonColumn = !isAdminPath;
@@ -235,8 +244,8 @@ const UserList = ({ organization }: UserListProps) => {
     }
   );
 
-  const columns: ColumnDef<UsersListUser>[] = useMemo(
-    () => [
+  const columns: ColumnDef<UsersListUser>[] = useMemo(() => {
+    const identityColumns: ColumnDef<UsersListUser>[] = [
       {
         accessorKey: 'email',
         id: 'email',
@@ -261,94 +270,107 @@ const UserList = ({ organization }: UserListProps) => {
           return <span className="truncate">{row.original.last_name}</span>;
         },
       },
-      ...(isAdminPath
-        ? [
-            {
-              accessorKey: 'organizations',
-              id: 'organizations',
-              header: t('UserListPage.Organizations'),
-              enableSorting: false,
-              cell: ({ row }: { row: Row<UsersListUser> }) => {
-                return (
-                  <div className="flex gap-1">
-                    {row.original.organization_capabilities?.map(
-                      ({ id, organization: { name, personal_space } }) =>
-                        !personal_space ? (
-                          <Chip
-                            key={id}
-                            label={name}
-                          />
-                        ) : null
-                    )}
-                  </div>
-                );
-              },
-            },
-            {
-              accessorKey: 'country',
-              id: 'country',
-              header: t('UserListPage.Country'),
-            },
-            {
-              accessorKey: 'disabled',
-              id: 'disabled',
-              header: t('UserListPage.Status'),
-              cell: ({
-                row: {
-                  original: { disabled },
-                },
-              }: {
-                row: { original: UsersListUser };
-              }) => {
-                return (
-                  <div className="flex gap-1">
+    ];
+    const adminPathColumns: ColumnDef<UsersListUser>[] = [
+      {
+        accessorKey: 'organizations',
+        id: 'organizations',
+        header: t('UserListPage.Organizations'),
+        enableSorting: false,
+        cell: ({ row }: { row: Row<UsersListUser> }) => {
+          return (
+            <div className="flex gap-1">
+              {row.original.organization_capabilities?.map(
+                ({ id, organization: { name, personal_space } }) =>
+                  !personal_space ? (
                     <Chip
-                      label={t(disabled ? 'Badge.Disabled' : 'Badge.Enabled')}
-                      severity={disabled ? 'critical' : 'low'}
+                      key={id}
+                      label={name}
                     />
-                  </div>
-                );
-              },
-            },
-            {
-              accessorKey: 'last_login',
-              id: 'last_login',
-              header: t('UserListPage.LastLogin'),
-              cell: ({ row }: { row: { original: UsersListUser } }) => {
-                return (
-                  <span className="truncate">
-                    {row.original.last_login
-                      ? formatDate(row.original.last_login, 'DATE_FULL')
-                      : '-'}
-                  </span>
-                );
-              },
-            },
-          ]
-        : [
-            {
-              accessorKey: 'capability',
-              id: 'capability',
-              header: t('UserListPage.Capability'),
-              cell: ({ row }: { row: { original: UsersListUser } }) => {
-                // As non-admin path, we should return only one organization
-                if (row.original.organization_capabilities) {
-                  const capabilities = getOrganizationCapabilities(
-                    row.original.organization_capabilities,
-                    me?.selected_organization_id
-                  ).map(
-                    (capability) =>
-                      ({
-                        id: capability,
-                        name: capability,
-                      }) as BadgeOverflow
-                  );
-                  return <BadgeOverflowCounter badges={capabilities} />;
-                }
-                return null;
-              },
-            },
-          ]),
+                  ) : null
+              )}
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: 'country',
+        id: 'country',
+        header: t('UserListPage.Country'),
+      },
+      {
+        accessorKey: 'disabled',
+        id: 'disabled',
+        header: t('UserListPage.Status'),
+        cell: ({
+          row: {
+            original: { disabled },
+          },
+        }: {
+          row: { original: UsersListUser };
+        }) => {
+          return (
+            <div className="flex gap-1">
+              <Chip
+                label={t(disabled ? 'Badge.Disabled' : 'Badge.Enabled')}
+                severity={disabled ? 'critical' : 'low'}
+              />
+            </div>
+          );
+        },
+      },
+      {
+        accessorKey: 'last_login',
+        id: 'last_login',
+        header: t('UserListPage.LastLogin'),
+        cell: ({ row }: { row: { original: UsersListUser } }) => {
+          return (
+            <span className="truncate">
+              {row.original.last_login
+                ? formatDate(row.original.last_login, 'DATE_FULL')
+                : '-'}
+            </span>
+          );
+        },
+      },
+    ];
+    const capabilityColumns: ColumnDef<UsersListUser>[] = [
+      {
+        accessorKey: 'capability',
+        id: 'capability',
+        header: t('UserListPage.Capability'),
+        cell: ({ row }: { row: { original: UsersListUser } }) => {
+          // As non-admin path, we should return only one organization
+          if (row.original.organization_capabilities) {
+            const capabilities = getOrganizationCapabilities(
+              row.original.organization_capabilities,
+              me?.selected_organization_id
+            ).map(
+              (capability) =>
+                ({
+                  id: capability,
+                  name: capability,
+                }) as BadgeOverflow
+            );
+            return <BadgeOverflowCounter badges={capabilities} />;
+          }
+          return null;
+        },
+      },
+    ];
+    const pathColumns = isAdminPath ? adminPathColumns : capabilityColumns;
+    const leadingColumns = isMyTeamView
+      ? buildOrganizationMembersListColumns<UsersListUser>({
+          t,
+          getCapabilities: (row) =>
+            getOrganizationCapabilities(
+              row.organization_capabilities,
+              me?.selected_organization_id
+            ),
+        })
+      : [...identityColumns, ...pathColumns];
+    return [
+      ...leadingColumns,
       {
         accessorKey: 'status',
         id: 'invitation_status',
@@ -466,19 +488,19 @@ const UserList = ({ organization }: UserListProps) => {
             },
           ]
         : []),
-    ],
-    [
-      hasActionsColumn,
-      hasResendButtonColumn,
-      handleResendInvite,
-      isAdminPath,
-      isResendingInvite,
-      me?.id,
-      me?.selected_organization_id,
-      t,
-      formatDate,
-    ]
-  );
+    ];
+  }, [
+    hasActionsColumn,
+    hasResendButtonColumn,
+    handleResendInvite,
+    isAdminPath,
+    isMyTeamView,
+    isResendingInvite,
+    me?.id,
+    me?.selected_organization_id,
+    t,
+    formatDate,
+  ]);
 
   useEffect(() => {
     if (columnOrder.length === 0) {

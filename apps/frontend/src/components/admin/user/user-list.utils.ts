@@ -1,6 +1,7 @@
 import {
   type AddUserInput,
   type AdminAddUserInput,
+  type OrganizationCapability,
   UserAccountStatus,
 } from '@graphql/generated';
 
@@ -8,7 +9,7 @@ import {
 type UserOrganizationCapabilities =
   | ReadonlyArray<{
       organization: { id: string; personal_space: boolean };
-      capabilities?: ReadonlyArray<string> | null;
+      capabilities?: ReadonlyArray<OrganizationCapability> | null;
     }>
   | null
   | undefined;
