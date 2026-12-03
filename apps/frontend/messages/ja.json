@@ -64,6 +64,29 @@
     "SearchPlatform": "プラットフォーム検索",
     "SearchPlatformPlaceholder": "顧客、組織、または管理者のメールアドレス",
     "ClearSearch": "検索をクリア",
+    "QuickFilters": {
+      "Title": "クイックフィルター",
+      "NeedsAttention": {
+        "Label": "要対応",
+        "Hint": "ヘルスの問題または更新が近い"
+      },
+      "Renewals": {
+        "Label": "更新 90日未満",
+        "Hint": "契約終了まで90日未満"
+      },
+      "Storage": {
+        "Label": "ストレージ使用率 80%超",
+        "Hint": "データベースまたはファイルストレージ"
+      },
+      "Sla": {
+        "Label": "SLA 99.98%未満",
+        "Hint": "今月の可用性"
+      },
+      "NotConnected": {
+        "Label": "Hub未接続",
+        "Hint": "顧客メトリクスページなし"
+      }
+    },
     "Tour": {
       "Table": "この表には、SaaS Manager のすべての SaaS プラットフォームと、そこから取得したデータが表示されます。",
       "Search": "顧客名、組織、または組織管理者のメールアドレスでプラットフォームを検索できます。",
