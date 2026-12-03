@@ -36,11 +36,13 @@ import { useCallback, useContext, useEffect, useState } from 'react';
 const HEADER_AVATAR_SIZE = 24;
 
 // Component interface
-interface HeaderComponentProps {
+interface PrivateHeaderContentProps {
   displayLogo?: boolean;
 }
 
-const HeaderComponent = ({ displayLogo }: HeaderComponentProps) => {
+export const PrivateHeaderContent = ({
+  displayLogo,
+}: PrivateHeaderContentProps) => {
   const { me, hasOrganizationCapability } = useContext(PortalContext);
   const [open, setOpen] = useState(false);
   const currentPath = usePathname();
@@ -66,7 +68,7 @@ const HeaderComponent = ({ displayLogo }: HeaderComponentProps) => {
 
   const headerContent = (
     <>
-      <HeaderGroup className="mobile:hidden">
+      <HeaderGroup className="max-sm:hidden min-w-0">
         <DisplayLogo
           className={cn(
             'text-icon-highlight mr-2 h-8',
@@ -77,15 +79,20 @@ const HeaderComponent = ({ displayLogo }: HeaderComponentProps) => {
       </HeaderGroup>
 
       <HeaderGroup className="sm:hidden">
-        <DisplayLogo className="text-icon-highlight h-8" />
+        <Link
+          {...analyticsId('nav_home_open')}
+          href={`/${APP_PATH}`}>
+          <DisplayLogo className="text-icon-highlight h-8" />
+          <span className="sr-only">{t('Metadata.SiteName')}</span>
+        </Link>
       </HeaderGroup>
 
-      <HeaderGroup>
-        <div className="mobile:hidden flex items-center">
+      <HeaderGroup className="shrink-0">
+        <div className="max-sm:hidden flex items-center">
           <ConnectedProductsDropdown />
         </div>
         {canManageUser && <NotificationButton />}
-        <div className="mobile:hidden flex items-center">
+        <div className="max-sm:hidden flex items-center">
           <IconActions
             analyticsId="nav_user_menu_open"
             aria-label={t('MenuUser.ToggleUser')}
@@ -170,6 +177,3 @@ const HeaderComponent = ({ displayLogo }: HeaderComponentProps) => {
   );
   return headerContent;
 };
-
-// Component export
-export default HeaderComponent;

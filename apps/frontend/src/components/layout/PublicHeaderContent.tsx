@@ -19,7 +19,7 @@ export const PublicHeaderContent = async ({
 
   return (
     <>
-      <HeaderGroup className="md:hidden">
+      <HeaderGroup className="sm:hidden">
         <Link
           {...analyticsId('nav_home_open')}
           href={`/${locale}`}>
@@ -29,7 +29,7 @@ export const PublicHeaderContent = async ({
       </HeaderGroup>
       <HeaderGroup className="ml-auto">
         <PublicHeaderAuthButtons />
-        <div className="md:hidden flex items-center">
+        <div className="sm:hidden flex items-center">
           <PublicMobileMenuButton visibleServiceSlugs={visibleServiceSlugs} />
         </div>
       </HeaderGroup>

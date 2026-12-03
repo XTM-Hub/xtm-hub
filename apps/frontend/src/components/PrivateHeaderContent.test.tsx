@@ -1,4 +1,4 @@
-import Header from '@/components/Header';
+import { PrivateHeaderContent } from '@/components/PrivateHeaderContent';
 import { clearFiltersStorage } from '@/utils/filters-storage.utils';
 import testRender from '@/utils/test/test-render';
 import { screen } from '@testing-library/react';
@@ -50,7 +50,7 @@ const openUserMenu = async (user: ReturnType<typeof testRender>['user']) => {
   await user.click(screen.getByRole('button', { name: 'MenuUser.ToggleUser' }));
 };
 
-describe('Header', () => {
+describe('PrivateHeaderContent', () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();
@@ -58,7 +58,7 @@ describe('Header', () => {
 
   it('should log out when the user chooses to log out', async () => {
     // Given
-    const { user } = testRender(<Header />);
+    const { user } = testRender(<PrivateHeaderContent />);
     await openUserMenu(user);
 
     // When
@@ -72,7 +72,7 @@ describe('Header', () => {
 
   it('should link the user menu to the profile page', async () => {
     // Given
-    const { user } = testRender(<Header />);
+    const { user } = testRender(<PrivateHeaderContent />);
 
     // When
     await openUserMenu(user);
@@ -83,11 +83,21 @@ describe('Header', () => {
     ).toHaveAttribute('href', '/app/profile');
   });
 
+  it('should link the mobile logo to the home page of the app', () => {
+    // Given / When
+    testRender(<PrivateHeaderContent />);
+
+    // Then
+    expect(
+      screen.getByRole('link', { name: 'Metadata.SiteName' })
+    ).toHaveAttribute('href', '/app');
+  });
+
   it('should clear the filters and reload the home page when the logout succeeds', () => {
     // Given
     const location = { href: '/app' };
     vi.stubGlobal('location', location);
-    testRender(<Header />);
+    testRender(<PrivateHeaderContent />);
 
     // When
     mocks.logoutOptions?.onSuccess();

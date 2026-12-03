@@ -70,11 +70,12 @@ const HeaderOrganizationSwitcher = ({
   };
 
   return (
-    <div className="flex flex-row items-center gap-3 text-default-primary">
+    <div className="flex min-w-0 flex-row items-center gap-3 text-default-primary">
       <span className="content-base whitespace-nowrap">
         {t('OrganizationSwitcher.Workspace')}
       </span>
-      <div className={fitContainer ? 'min-w-0 flex-1' : 'w-full sm:w-55'}>
+      <div
+        className={fitContainer ? 'min-w-0 flex-1' : 'w-full min-w-0 sm:w-55'}>
         <Select
           value={me.selected_organization_id}
           onValueChange={handleOnValueChange}>
