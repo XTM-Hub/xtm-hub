@@ -17,6 +17,7 @@ import {
   APP_PATH,
   PUBLIC_CYBERSECURITY_SOLUTIONS_PATH,
 } from '@/utils/path/constant';
+import { publicResourcePath } from '@/utils/path/public-resource-path';
 import {
   DocumentItemFragment,
   IntegrationType,
@@ -95,7 +96,7 @@ export const DocumentActionsCell = ({ document }: DocumentActionsCellProps) => {
       <ShareLinkButton
         analyticsId="resource_share"
         documentId={document.id}
-        url={`${settings!.base_url_front}/${PUBLIC_CYBERSECURITY_SOLUTIONS_PATH}/${serviceInstance.slug}/${document.slug}`}
+        url={`${settings!.base_url_front}/${publicResourcePath(serviceInstance.slug!, document.slug!)}`}
         size="sm"
       />
       {(userCanDelete || userCanUpdate) && (

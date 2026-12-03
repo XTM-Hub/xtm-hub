@@ -4,10 +4,8 @@ import ShareableResourceConnectorSlug from '@/components/service/document/connec
 import DeleteShareableResourceSlug from '@/components/service/document/DeleteShareableResourceSlug';
 import ShareableResourceSlug from '@/components/service/document/ShareableResourceSlug';
 import { SettingsContext } from '@/components/settings/EnvPortalContext';
-import {
-  APP_PATH,
-  PUBLIC_CYBERSECURITY_SOLUTIONS_PATH,
-} from '@/utils/path/constant';
+import { APP_PATH } from '@/utils/path/constant';
+import { publicResourcePath } from '@/utils/path/public-resource-path';
 import {
   isConnectorResource,
   ShareableResourceType,
@@ -64,7 +62,7 @@ const IntegrationSlug = ({
     setIntegrationType(integrationType ?? IntegrationType.CsvFeed);
   }, [setIntegrationType, integrationType]);
 
-  const shareUrl = `${settings!.base_url_front}/${PUBLIC_CYBERSECURITY_SOLUTIONS_PATH}/${documentData?.service_instance?.slug}/${documentData?.slug}`;
+  const shareUrl = `${settings!.base_url_front}/${publicResourcePath(serviceInstance.slug!, documentData.slug!)}`;
 
   return (
     <AppServiceContext

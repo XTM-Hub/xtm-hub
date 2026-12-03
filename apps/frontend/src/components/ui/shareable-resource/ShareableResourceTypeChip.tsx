@@ -3,6 +3,7 @@ import { cn } from '@/lib/utils';
 import {
   isIntegrationItem,
   PublicDocumentData,
+  SHAREABLE_RESOURCE_LIBRARY_LABEL_KEYS,
   ShareableResourceType,
 } from '@/utils/shareable-resources/shareable-resources.types';
 import { Chip } from '@filigran/design-system';
@@ -13,21 +14,15 @@ interface ShareableResourceTypeChipProps {
   className?: string;
 }
 
-const RESOURCE_TYPE_LABEL_KEYS: Partial<Record<ShareableResourceType, string>> =
-  {
-    [ShareableResourceType.OPENAEV_SCENARIO]: 'Menu.Scenarios',
-    [ShareableResourceType.OPENCTI_CUSTOM_DASHBOARD]: 'Menu.CustomDashboards',
-    [ShareableResourceType.OPENCTI_CUSTOM_VIEW]: 'Menu.CustomViews',
-    [ShareableResourceType.OPENCTI_PLAYBOOK]: 'Menu.Playbooks',
-  };
-
 const getTypeLabelKey = (
   document: DocumentItemFragment | PublicDocumentData
 ) => {
   if (isIntegrationItem(document)) {
     return `Service.OpenctiIntegrations.Type.${document.integration_type}`;
   }
-  return RESOURCE_TYPE_LABEL_KEYS[document.type as ShareableResourceType];
+  return SHAREABLE_RESOURCE_LIBRARY_LABEL_KEYS[
+    document.type as ShareableResourceType
+  ] as string | undefined;
 };
 
 export const ShareableResourceTypeChip = ({
