@@ -1220,5 +1220,116 @@ describe('platformConfigurationDomain', () => {
         configuration?.public_key_id,
       ]);
     });
+
+    it('should not enroll a key on an unregistered registration', async () => {
+      // Given
+      await TestHelper.platformConfiguration.update(
+        { service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID },
+        { status: PlatformConfigurationStatus.Inactive }
+      );
+
+      // When
+      const enrolled = await PlatformConfigurationDomain.enrollKey({
+        platform_id: platformId,
+        tenant_id: tenantId,
+        token,
+        publicKey: makePublicKey(KEY_ID),
+      });
+
+      // Then
+      const configuration = await TestHelper.platformConfiguration.load({
+        service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID,
+      });
+      expect(enrolled).toBeUndefined();
+      expect(configuration).toMatchObject({ token, public_key_id: null });
+    });
+
+    it('should not replace another key of a registration that still holds its token', async () => {
+      // Given
+      await TestHelper.platformConfiguration.update(
+        { service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID },
+        {
+          public_key: JSON.stringify(makePublicKey(KEY_ID)),
+          public_key_id: KEY_ID,
+          key_enrolled_at: new Date(),
+        }
+      );
+
+      // When
+      const enrolled = await PlatformConfigurationDomain.enrollKey({
+        platform_id: platformId,
+        tenant_id: tenantId,
+        token,
+        publicKey: makePublicKey(OTHER_KEY_ID),
+      });
+
+      // Then
+      const configuration = await TestHelper.platformConfiguration.load({
+        service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID,
+      });
+      expect(enrolled).toBeUndefined();
+      expect(configuration).toMatchObject({ token, public_key_id: KEY_ID });
+    });
+  });
+
+  describe('loadActiveEnrolledKeys', () => {
+    const platformId = uuidv4();
+    const tenantId = uuidv4();
+    const cleanups: (() => Promise<void>)[] = [];
+
+    afterEach(async () => {
+      for (const cleanup of cleanups.splice(0)) {
+        await cleanup();
+      }
+    });
+
+    const createKeyed = async (
+      platformConfiguration: Parameters<
+        typeof TestHelper.keyedPlatformCaller.create
+      >[0]['platformConfiguration'],
+      kid: string
+    ) => {
+      const keyed = await TestHelper.keyedPlatformCaller.create({
+        serviceDefinitionId: SERVICES.DEFINITIONS.OPENAEV_REGISTRATION.ID,
+        platformConfiguration,
+        kid,
+      });
+      cleanups.push(keyed.cleanup);
+      return keyed;
+    };
+
+    it('should list the keys of the active registrations of the platform and tenant only', async () => {
+      // Given
+      const active = await createKeyed(
+        { platform_id: platformId, tenant_id: tenantId },
+        KEY_ID
+      );
+      await createKeyed(
+        {
+          platform_id: platformId,
+          tenant_id: tenantId,
+          status: PlatformConfigurationStatus.Inactive,
+        },
+        OTHER_KEY_ID
+      );
+      await createKeyed(
+        { platform_id: platformId, tenant_id: uuidv4() },
+        KEY_ID
+      );
+
+      // When
+      const keys = await PlatformConfigurationDomain.loadActiveEnrolledKeys({
+        platform_id: platformId,
+        tenant_id: tenantId,
+      });
+
+      // Then
+      expect(keys).toEqual([
+        expect.objectContaining({
+          public_key: active.platformConfiguration.public_key,
+          public_key_id: KEY_ID,
+        }),
+      ]);
+    });
   });
 });

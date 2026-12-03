@@ -83,6 +83,11 @@ export type PlatformPublicKey = {
   use: 'sig';
 };
 
+// The partial unique index on (platform_id, tenant, public_key_id): a key is enrolled on one registration of a
+// platform and tenant at most.
+export const PLATFORM_KEY_UNIQUE_CONSTRAINT =
+  'platformconfiguration_platform_tenant_key_unique';
+
 const arePlatformAndTenantUuids = ({
   platform_id,
   tenant_id,
@@ -289,10 +294,12 @@ export const PlatformConfigurationDomain = {
       .update({ public_key: null, public_key_id: null, key_enrolled_at: null });
   },
 
-  // Stores the key and revokes the token in one statement: of two concurrent enrollments with the same token, only
-  // the first matches, so a second key can never replace the first one here. A trial registers with the token of its
-  // deployment request, which no longer vouches for it once it holds a key: that token is replaced in the same
-  // transaction by one nobody knows, since the column cannot be null.
+  // Stores the key and revokes the token in one conditional statement, on an active registration only (an
+  // unregistered one no longer vouches for its token), and only when it holds no key or this one: of two concurrent
+  // enrollments with the same token, the second waits for the first, then matches nothing, so a second key can never
+  // replace the first one here. A trial registers with the token of its deployment request, which no longer vouches for
+  // it once it holds a key: that token is replaced in the same transaction by one nobody knows, since the column cannot
+  // be null.
   enrollKey: async ({
     platform_id,
     tenant_id,
@@ -311,7 +318,13 @@ export const PlatformConfigurationDomain = {
     return withTransaction(async () => {
       const qb = db<PlatformConfiguration>('PlatformConfiguration')
         .where('platform_id', '=', platform_id)
-        .where('token', '=', token);
+        .where('token', '=', token)
+        .where('status', '=', PlatformConfigurationStatus.Active)
+        .where((keyQb) =>
+          keyQb
+            .whereNull('public_key_id')
+            .orWhere('public_key_id', '=', publicKey.kid)
+        );
 
       const [enrolled] = await whereTenant(qb, tenant_id)
         .update({
@@ -329,6 +342,27 @@ export const PlatformConfigurationDomain = {
       }
       return enrolled;
     });
+  },
+
+  // The keys the active registrations of a platform (and tenant) enrolled, to answer an enrollment its token no longer
+  // matches. The column is jsonb: the caller validates what it reads.
+  loadActiveEnrolledKeys: async ({
+    platform_id,
+    tenant_id,
+  }: {
+    platform_id: string;
+    tenant_id: string | null;
+  }): Promise<
+    Pick<PlatformConfiguration, 'public_key' | 'public_key_id'>[]
+  > => {
+    if (!arePlatformAndTenantUuids({ platform_id, tenant_id })) {
+      return [];
+    }
+    const qb = db<PlatformConfiguration>('PlatformConfiguration')
+      .where('platform_id', '=', platform_id)
+      .where('status', '=', PlatformConfigurationStatus.Active)
+      .whereNotNull('public_key_id');
+    return whereTenant(qb, tenant_id).select('public_key', 'public_key_id');
   },
 
   loadConfigurationByPlatform: async (
