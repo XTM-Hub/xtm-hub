@@ -231,12 +231,43 @@ export const createQueryLimitsRule =
     };
   };
 
+/**
+ * Refuses a page size written in the operation that is not between 0 and MAX_PAGE_SIZE: the client learns its page
+ * would be cut instead of taking a shorter list for a complete one. A page size sent in a variable is only known at
+ * execution, where limitPageSizes clamps it.
+ */
+export const PAGE_SIZE_LITERAL_RULE: ValidationRule = (
+  context: ValidationContext
+): ASTVisitor => ({
+  Argument(argument) {
+    const definition = context.getArgument();
+    if (
+      !definition ||
+      !PAGE_SIZE_ARGUMENTS.has(definition.name) ||
+      !isIntType(definition.type) ||
+      argument.value.kind !== Kind.INT
+    ) {
+      return;
+    }
+    const size = Number(argument.value.value);
+    if (size !== clampPageSize(size)) {
+      context.reportError(
+        new GraphQLError(
+          `Page size ${size} of "${definition.name}" is not between 0 and ${MAX_PAGE_SIZE}`,
+          { nodes: [argument] }
+        )
+      );
+    }
+  },
+});
+
 export const QUERY_LIMIT_RULES: ValidationRule[] = [
   createQueryLimitsRule({
     maxDepth: MAX_QUERY_DEPTH,
     maxAliases: MAX_QUERY_ALIASES,
     maxCost: MAX_QUERY_COST,
   }),
+  PAGE_SIZE_LITERAL_RULE,
 ];
 
 /**

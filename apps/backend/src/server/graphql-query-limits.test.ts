@@ -12,6 +12,7 @@ import { describe, expect, it } from 'vitest';
 import {
   createQueryLimitsRule,
   MAX_QUERY_COST,
+  PAGE_SIZE_LITERAL_RULE,
   QUERY_LIMIT_RULES,
   SUBSCRIPTION_ONLY_RULE,
   withQueryLimitRules,
@@ -189,6 +190,58 @@ describe('the cost limit of createQueryLimitsRule', () => {
     expect(errors).toEqual([
       expect.stringContaining(`exceeds the limit of ${MAX_QUERY_COST}`),
     ]);
+  });
+});
+
+describe('the page size literal rule', () => {
+  const pageSchema = buildSchema(`
+    type Item {
+      id: ID!
+    }
+    type Query {
+      items(first: Int, limit: Int, other: Int): [Item!]!
+    }
+  `);
+  const validatePageSize = (query: string) =>
+    validate(pageSchema, parse(query), [
+      ...specifiedRules,
+      PAGE_SIZE_LITERAL_RULE,
+    ]).map(({ message }) => message);
+
+  it.each`
+    description                      | query
+    ${'a page size of 0'}            | ${'{ items(first: 0) { id } }'}
+    ${'the largest page'}            | ${`{ items(limit: ${MAX_PAGE_SIZE}) { id } }`}
+    ${'a page size in a variable'}   | ${'query ($n: Int) { items(first: $n) { id } }'}
+    ${'a null page size'}            | ${'{ items(first: null) { id } }'}
+    ${'an argument of another name'} | ${'{ items(other: 100000) { id } }'}
+  `('should accept $description', ({ query }: { query: string }) => {
+    // When
+    const errors = validatePageSize(query);
+
+    // Then
+    expect(errors).toEqual([]);
+  });
+
+  it.each`
+    description                   | query                                                             | message
+    ${'above the largest page'}   | ${`{ items(first: ${MAX_PAGE_SIZE + 1}) { id } }`}                | ${`Page size ${MAX_PAGE_SIZE + 1} of "first" is not between 0 and ${MAX_PAGE_SIZE}`}
+    ${'negative'}                 | ${'{ items(limit: -1) { id } }'}                                  | ${`Page size -1 of "limit" is not between 0 and ${MAX_PAGE_SIZE}`}
+    ${'far above, in a fragment'} | ${'{ ...F } fragment F on Query { items(first: 100000) { id } }'} | ${`Page size 100000 of "first" is not between 0 and ${MAX_PAGE_SIZE}`}
+  `(
+    'should refuse a page size $description',
+    ({ query, message }: { query: string; message: string }) => {
+      // When
+      const errors = validatePageSize(query);
+
+      // Then
+      expect(errors).toEqual([message]);
+    }
+  );
+
+  it('should be one of the query limit rules', () => {
+    // Then
+    expect(QUERY_LIMIT_RULES).toContain(PAGE_SIZE_LITERAL_RULE);
   });
 });
 
