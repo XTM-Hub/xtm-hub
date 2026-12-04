@@ -14,6 +14,9 @@ const LICENSE_LABEL = 'License';
 const NOTIFY_LABEL = 'Notify';
 const ADDRESS_TRIGGER = 'Address';
 const CITY_LABEL = 'City';
+const GEO_LEGEND = 'Geo';
+const AREA_LEGEND = 'Area';
+const ZIP_LABEL = 'Zip';
 const SUBMIT_LABEL = 'Submit';
 const SAVE_LABEL = 'Save';
 const NAME_VALUE = 'Filigran';
@@ -287,6 +290,35 @@ describe('AutoForm', () => {
 
     // Then
     expect(screen.getByRole('textbox', { name: CITY_LABEL })).toBeVisible();
+  });
+
+  it('should draw an object nested in an object as a named group, never as a second accordion', async () => {
+    // Given
+    const formSchema = z.object({
+      address: z.object({
+        geo: z.object({
+          city: z.string().optional(),
+          area: z.object({ zip: z.string().optional() }),
+        }),
+      }),
+    });
+    const { user } = testRender(<AutoForm formSchema={formSchema} />);
+
+    // When
+    await user.click(screen.getByRole('button', { name: ADDRESS_TRIGGER }));
+
+    // Then
+    expect(screen.getAllByRole('button')).toEqual([
+      screen.getByRole('button', { name: ADDRESS_TRIGGER }),
+    ]);
+    const geo = screen.getByRole('group', { name: GEO_LEGEND });
+    expect(
+      within(geo).getByRole('textbox', { name: CITY_LABEL })
+    ).toBeVisible();
+    const area = within(geo).getByRole('group', { name: AREA_LEGEND });
+    expect(
+      within(area).getByRole('textbox', { name: ZIP_LABEL })
+    ).toBeVisible();
   });
 
   it('should add the className to the form', () => {
