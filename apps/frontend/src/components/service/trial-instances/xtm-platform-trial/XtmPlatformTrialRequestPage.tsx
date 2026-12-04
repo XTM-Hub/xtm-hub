@@ -28,8 +28,8 @@ export const XtmPlatformTrialRequestPage = ({
         </h1>
       </header>
 
-      <div className="flex flex-col gap-4 lg:flex-row lg:items-start">
-        <div className="flex flex-1 flex-col gap-6 ml-8">
+      <div className="flex flex-col overflow-hidden rounded-sm border border-elevation-subtle lg:flex-row">
+        <div className="flex flex-1 flex-col gap-6 p-6">
           <XtmPlatformTrialPitch />
           {showLimitations && <XtmPlatformTrialLimitations />}
         </div>
