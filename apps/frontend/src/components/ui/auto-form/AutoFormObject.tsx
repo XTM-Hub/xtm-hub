@@ -6,6 +6,8 @@ import {
 } from '@/components/ui/accordion';
 import { FormField } from '@/components/ui/form';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
+import { Text } from '@filigran/design-system';
+import type { ReactNode } from 'react';
 import { useFormContext } from 'react-hook-form';
 import * as z from 'zod';
 import { DEFAULT_ZOD_HANDLERS, INPUT_COMPONENTS } from './config';
@@ -18,6 +20,25 @@ import {
   type ZodObjectOrWrapped,
   zodToHtmlInputProps,
 } from './utils';
+
+// Only the top level is an accordion: the fields of a nested object stack without one, as the design system
+// forbids an accordion inside an accordion (Accordion RFC, Q16).
+const FieldStack = ({
+  isTopLevel,
+  children,
+}: {
+  isTopLevel: boolean;
+  children: ReactNode;
+}) =>
+  isTopLevel ? (
+    <Accordion
+      type="multiple"
+      className="space-y-5">
+      {children}
+    </Accordion>
+  ) : (
+    <div className="space-y-5">{children}</div>
+  );
 
 const AutoFormObject = ({
   schema,
@@ -45,9 +66,7 @@ const AutoFormObject = ({
     getZodDef(item).description ?? beautifyObjectName(name);
 
   return (
-    <Accordion
-      type="multiple"
-      className="space-y-5">
+    <FieldStack isTopLevel={path.length === 0}>
       {Object.keys(shape).map((name) => {
         const item = shape[name] as z.ZodAny;
         const zodBaseType = getBaseType(item);
@@ -96,6 +115,31 @@ const AutoFormObject = ({
         }
 
         const itemName = formatItemName(item, name);
+
+        if (zodBaseType === 'object' && path.length > 0) {
+          // Already inside an accordion section: a named group, never a second accordion
+          return (
+            <fieldset
+              key={key}
+              className="min-w-0">
+              <Text
+                as="legend"
+                variant="content-compact-medium"
+                className="mb-3 text-input-label">
+                {itemName}
+              </Text>
+              <AutoFormObject
+                schema={item as unknown as z.ZodObject}
+                fieldConfig={
+                  (fieldConfig?.[name] ?? {}) as FieldConfig<
+                    Record<string, unknown>
+                  >
+                }
+                path={[...path, name]}
+              />
+            </fieldset>
+          );
+        }
 
         if (zodBaseType === 'object') {
           return (
@@ -175,7 +219,7 @@ const AutoFormObject = ({
           />
         );
       })}
-    </Accordion>
+    </FieldStack>
   );
 };
 

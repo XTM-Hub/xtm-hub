@@ -229,3 +229,18 @@ product: `Enum.test.tsx` covers it.
 - Instruction drift (`hub-review`): `.claude/rules/design-system.md`, `.claude/rules/frontend.md` and `AGENTS.md` still
   name `@filigran/ui` as the fallback import, which now resolves to deleted files until cleanup 3708 removes the
   aliases (#3708).
+
+## Amendment — no accordion inside an accordion (2026-12-04)
+
+Added after the item was done, on the branch `fix/autoform-nested-accordion`. The design system's Accordion forbids
+nesting (Accordion RFC, Q16, decided on 2026-12-02): an accordion never sits inside another one's content. This spec
+rendered every object as an `AccordionItem` at any depth, so an object inside an object opened a second accordion.
+
+- A top-level object stays an `AccordionItem` with its trigger named after the field, as above.
+- An object inside it renders as a `fieldset` whose `legend` (`Text`, `content-compact-medium`, `text-input-label`, the
+  field labels' look) carries the same name, with its fields under it; deeper objects nest as fieldsets in turn.
+- Only the top level wraps its fields in `Accordion type="multiple"`; a nested level stacks them in a `div.space-y-5`.
+- This supersedes, for objects below the top level, "a nested object renders as an `AccordionItem`" (The component),
+  "nested objects as accordion buttons" (the meta notes), "a nested object opens from its accordion trigger" (the
+  test) and "the nested-object accordion buttons" (Accessibility and i18n).
+- No caller reaches it today: no `AutoForm` schema has an object field, so no screen changes.
