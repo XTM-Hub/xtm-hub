@@ -28,16 +28,7 @@ test.describe('Public redirections', () => {
 
     await test.step('should navigate user to auth provider from a public page', async () => {
       await cyberSecurityPage.navigateTo();
-      // A Log in click the page does not register is never replayed: click again until the
-      // browser leaves the public pages, so the URL check below sees the navigation.
-      await expect(async () => {
-        await page
-          .getByRole('link', { name: /log in/i })
-          .click({ timeout: 3000 });
-        await page.waitForURL((url) => !url.pathname.startsWith('/en'), {
-          timeout: 5000,
-        });
-      }).toPass({ timeout: 30000 });
+      await cyberSecurityPage.clickOnSignIn();
     });
 
     await test.step('should navigate user to sign up page from a public page', async () => {
