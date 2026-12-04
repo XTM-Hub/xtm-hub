@@ -38,8 +38,13 @@ export default class AdminRegisteredPlatformsPage {
   }
 
   async unregister(platformTitle: string) {
-    await this.getUnregisterButton(platformTitle).click();
     const dialog = this.page.getByRole('alertdialog');
+    // An Unregister click the page does not register is never replayed: click again
+    // until the confirmation dialog is open, so the text check below reads it.
+    await expect(async () => {
+      await this.getUnregisterButton(platformTitle).click({ timeout: 3000 });
+      await expect(dialog).toBeVisible({ timeout: 3000 });
+    }).toPass({ timeout: 30000 });
     await expect(dialog).toContainText(
       `Unregister the platform "${platformTitle}"?`
     );
