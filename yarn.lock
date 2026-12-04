@@ -14998,10 +14998,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"jose@npm:6.2.18":
-  version: 6.2.18
-  resolution: "jose@npm:6.2.18"
-  checksum: 10/6a3962e4d09599dc359129bf2b29eefcd0436e1a8b1002f53b9e672e7f21df546736d4a5ac53e3cfbfcea9f4126354247d5efcb860e267fda82924e8bd19a8b6
+"jose@npm:6.2.19":
+  version: 6.2.19
+  resolution: "jose@npm:6.2.19"
+  checksum: 10/b6a669da4a09c50d3253a6489be48a83bd2438c360b14592d018dcbf4434f7a70c1c316aebd4508b9e7b8889cc12c62e07564af82e0c241b96ef2c40b27ef221
   languageName: node
   linkType: hard
 
