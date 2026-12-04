@@ -18,13 +18,29 @@ export const PAGE_SIZE_ARGUMENTS: ReadonlySet<string> = new Set([
 
 // By name, not with `getNamedType` and `GraphQLInt`: those test the class of the type, which fails for a schema built
 // by the other copy of graphql the API loads (see graphql-query-limits.ts)
-const isIntType = (type: { toString: () => string }) =>
-  type.toString().replaceAll(/[[\]!]/g, '') === 'Int';
+export const isIntType = (type: unknown) =>
+  String(type).replaceAll(/[[\]!]/g, '') === 'Int';
+
+/**
+ * The page size an argument left out or sent as null stands for: its schema default when it has one, else the largest
+ * page. A null page size must not reach the query builder, which reads it as "no LIMIT" and serves every row.
+ */
+export const pageSizeWhenMissing = (defaultValue: unknown): number =>
+  clampPageSize(
+    typeof defaultValue === 'number' ? defaultValue : MAX_PAGE_SIZE
+  );
+
+// The order in which a missing page size is filled: the first of these a field takes
+export const PAGE_SIZE_ARGUMENT_ORDER: readonly string[] = [
+  ...PAGE_SIZE_ARGUMENTS,
+];
 
 /**
  * Clamps the page size arguments (`first`, `last`, `limit`) of every field between 0 and MAX_PAGE_SIZE before its resolver runs.
- * Done once on the schema, not in each module: a resolver or a query builder that forgot to clamp would otherwise
- * serve a page of any size to an anonymous caller.
+ * When none of them is set (left out with no default, or sent as null), the first of them, in that order, gets its
+ * schema default, else MAX_PAGE_SIZE: only one, since inventing a `last` next to a `first` would change what the field
+ * returns. Done once on the schema, not in each module: a resolver or a query builder that forgot to clamp would
+ * otherwise serve a page of any size to an anonymous caller.
  */
 export const limitPageSizes = (schema: GraphQLSchema): GraphQLSchema =>
   mapSchema(schema, {
@@ -34,8 +50,17 @@ export const limitPageSizes = (schema: GraphQLSchema): GraphQLSchema =>
           ([name, argument]) =>
             PAGE_SIZE_ARGUMENTS.has(name) && isIntType(argument.type)
         )
-        .map(([name]) => name);
-      if (pageSizeArguments.length === 0) {
+        .map(([name, argument]) => ({
+          name,
+          whenMissing: pageSizeWhenMissing(argument.defaultValue),
+        }))
+        .sort(
+          (a, b) =>
+            PAGE_SIZE_ARGUMENT_ORDER.indexOf(a.name) -
+            PAGE_SIZE_ARGUMENT_ORDER.indexOf(b.name)
+        );
+      const [mainPageSize] = pageSizeArguments;
+      if (!mainPageSize) {
         return fieldConfig;
       }
       const resolve = fieldConfig.resolve ?? defaultFieldResolver;
@@ -43,10 +68,15 @@ export const limitPageSizes = (schema: GraphQLSchema): GraphQLSchema =>
         ...fieldConfig,
         resolve: (source, args, context, info) => {
           const clamped = { ...args };
-          for (const name of pageSizeArguments) {
+          let bounded = false;
+          for (const { name } of pageSizeArguments) {
             if (typeof clamped[name] === 'number') {
               clamped[name] = clampPageSize(clamped[name]);
+              bounded = true;
             }
+          }
+          if (!bounded) {
+            clamped[mainPageSize.name] = mainPageSize.whenMissing;
           }
           return resolve(source, clamped, context, info);
         },

@@ -14,9 +14,19 @@ describe('limitPageSizes', () => {
           items(first: Int!, last: Int, limit: Int, offset: Int, name: String): Json
           untouched(count: Int): Json
           maybe(first: Int): Json
+          defaulted(first: Int = 50): Json
+          oversizedDefault(limit: Int = 9999): Json
+          both(first: Int, last: Int): Json
         }`,
       resolvers: {
-        Query: { items: list, untouched: list, maybe: list },
+        Query: {
+          items: list,
+          untouched: list,
+          maybe: list,
+          defaulted: list,
+          oversizedDefault: list,
+          both: list,
+        },
       },
     })
   );
@@ -61,14 +71,12 @@ describe('limitPageSizes', () => {
     }
   );
 
-  it('should leave a page that fits, the other arguments and a null page size as they are', async () => {
+  it('should leave a page that fits and the other arguments as they are', async () => {
     // Given
     list.mockClear();
 
     // When
-    await run(
-      '{ items(first: 20, offset: 900, name: "a") maybe(first: null) }'
-    );
+    await run('{ items(first: 20, offset: 900, name: "a") }');
 
     // Then
     expect(list.mock.calls[0][1]).toEqual({
@@ -76,7 +84,75 @@ describe('limitPageSizes', () => {
       offset: 900,
       name: 'a',
     });
-    expect(list.mock.calls[1][1]).toEqual({ first: null });
+  });
+
+  it.each([
+    [
+      'a null literal with no default',
+      '{ maybe(first: null) }',
+      { first: MAX_PAGE_SIZE },
+    ],
+    [
+      'a page size left out with no default',
+      '{ maybe }',
+      { first: MAX_PAGE_SIZE },
+    ],
+    [
+      'a null variable with no default',
+      'query ($n: Int) { maybe(first: $n) }',
+      { first: MAX_PAGE_SIZE },
+      { n: null },
+    ],
+    [
+      'a null literal with a default',
+      '{ defaulted(first: null) }',
+      { first: 50 },
+    ],
+    ['a page size left out with a default', '{ defaulted }', { first: 50 }],
+    [
+      'a null variable with a default',
+      'query ($n: Int) { defaulted(first: $n) }',
+      { first: 50 },
+      { n: null },
+    ],
+    [
+      'a null literal with a default above the cap',
+      '{ oversizedDefault(limit: null) }',
+      { limit: MAX_PAGE_SIZE },
+    ],
+    [
+      'no page size on a field with first and last, on first only',
+      '{ both(last: null) }',
+      { first: MAX_PAGE_SIZE, last: null },
+    ],
+  ])(
+    'should bound %s, so that no query runs without a LIMIT',
+    async (
+      _description,
+      query,
+      expected,
+      variables?: Record<string, unknown>
+    ) => {
+      // Given
+      list.mockClear();
+
+      // When
+      await run(query, variables);
+
+      // Then
+      expect(list.mock.calls[0][1]).toEqual(expected);
+    }
+  );
+
+  it('should not add a page size next to the one the caller set', async () => {
+    // Given
+    list.mockClear();
+
+    // When
+    await run('{ both(last: 10) }');
+
+    // Then
+    expect(list.mock.calls[0][1]).toEqual({ last: 10 });
   });
 
   it('should not touch a field with no page size argument', async () => {

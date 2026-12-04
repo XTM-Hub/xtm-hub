@@ -94,6 +94,7 @@ describe('the cost limit of createQueryLimitsRule', () => {
     }
     type Query {
       items(first: Int, last: Int): [Item!]!
+      defaulted(first: Int = 50): [Item!]!
       item: Item
     }
   `);
@@ -110,6 +111,14 @@ describe('the cost limit of createQueryLimitsRule', () => {
     ${'a list of the size of its last literal'}  | ${'{ items(last: 4) { id } }'}                                             | ${5}
     ${'a list nested in a list'}                 | ${'{ items(first: 10) { children(limit: 10) { id } } }'}                   | ${1 + 10 * (1 + 10 * 1)}
     ${'a fragment, once for each spread'}        | ${'{ item { ...F } other: item { ...F } } fragment F on Item { id name }'} | ${6}
+    ${'the largest of the page sizes it sets'}   | ${'{ items(first: 2, last: 4) { id } }'}                                   | ${5}
+    ${'a page size set next to a null one'}      | ${'{ items(first: 3, last: null) { id } }'}                                | ${4}
+    ${'a page size left out, at its default'}    | ${'{ defaulted { id } }'}                                                  | ${51}
+    ${'a null page size, at its default'}        | ${'{ defaulted(first: null) { id } }'}                                     | ${51}
+    ${'a page size read in a fragment'}          | ${'{ item { ...F } } fragment F on Item { children(limit: 3) { id } }'}    | ${1 + (1 + 3 * 1)}
+    ${'a page size left out, no default'}        | ${'{ items { id } }'}                                                      | ${1 + MAX_PAGE_SIZE}
+    ${'a null page size, no default'}            | ${'{ items(first: null) { id } }'}                                         | ${1 + MAX_PAGE_SIZE}
+    ${'a page size left out in a fragment'}      | ${'{ item { ... on Item { children { id } } } }'}                          | ${1 + (1 + MAX_PAGE_SIZE)}
   `(
     'should cost $description: $cost',
     ({ query, cost }: { query: string; cost: number }) => {
