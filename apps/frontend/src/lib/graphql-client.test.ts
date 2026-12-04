@@ -8,7 +8,7 @@ import { mockGraphqlQuery } from '@/utils/test/msw/graphql-api';
 import { mswServer } from '@/utils/test/msw/server';
 import { ClientError } from 'graphql-request';
 import { graphql, http, HttpResponse } from 'msw';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 type CookieStore = Awaited<ReturnType<typeof cookies>>;
@@ -25,11 +25,16 @@ const ERROR_MESSAGE = 'Organization not found';
 const EMAIL = 'analyst@filigran.io';
 
 const captureRequest = () => {
-  const captured: { url?: string; cookie?: string | null } = {};
+  const captured: {
+    url?: string;
+    cookie?: string | null;
+    forwardedFor?: string | null;
+  } = {};
   mswServer.use(
     graphql.query(OPERATION_NAME, ({ request }) => {
       captured.url = request.url;
       captured.cookie = request.headers.get('cookie');
+      captured.forwardedFor = request.headers.get('x-forwarded-for');
       return HttpResponse.json({ data: SETTINGS });
     })
   );
@@ -292,5 +297,62 @@ describe('getAuthenticatedGraphqlClient', () => {
 
     // Then
     expect(captured.cookie).toBeNull();
+  });
+
+  describe('the visitor address', () => {
+    const CLIENT_ADDRESS = '198.51.100.20';
+
+    const givenForwardedFor = (forwardedFor: string | null) => {
+      vi.mocked(cookies).mockResolvedValue({
+        getAll: () => [],
+      } as CookieStore);
+      vi.mocked(headers).mockResolvedValue(
+        new Headers(forwardedFor ? { 'x-forwarded-for': forwardedFor } : {})
+      );
+    };
+
+    it.each([
+      ['the one entry the ingress wrote', CLIENT_ADDRESS, CLIENT_ADDRESS],
+      [
+        'only the last entry, whatever the visitor wrote before it',
+        `203.0.113.7, ${CLIENT_ADDRESS}`,
+        CLIENT_ADDRESS,
+      ],
+      ['an IPv6 address', '2001:db8::1', '2001:db8::1'],
+    ])(
+      'should forward %s to the API',
+      async (_description, incoming, expected) => {
+        // Given
+        givenForwardedFor(incoming);
+        const captured = captureRequest();
+
+        // When
+        const client = await getAuthenticatedGraphqlClient();
+        await client.request(QUERY);
+
+        // Then
+        expect(captured.forwardedFor).toBe(expected);
+      }
+    );
+
+    it.each([
+      ['no X-Forwarded-For', null],
+      ['a value that is not an address', 'not-an-address'],
+      ['an unknown placeholder', 'unknown'],
+    ])(
+      'should send no X-Forwarded-For when given %s',
+      async (_description, incoming) => {
+        // Given
+        givenForwardedFor(incoming);
+        const captured = captureRequest();
+
+        // When
+        const client = await getAuthenticatedGraphqlClient();
+        await client.request(QUERY);
+
+        // Then
+        expect(captured.forwardedFor).toBeNull();
+      }
+    );
   });
 });

@@ -20,7 +20,6 @@ import {
   getApiTokenAuthentication,
   refuseApiTokenMiddleware,
 } from './modules/api-token/api-token.auth';
-import { apiTokenRateLimiter } from './modules/api-token/api-token.plugin';
 import { DeploymentRequestDataLoader } from './modules/deployment/deployment.dataloader';
 import { DocumentDataLoader } from './modules/document/document.dataloader';
 import { FeatureVotingDataLoader } from './modules/feature-voting/feature-voting.dataloader';
@@ -37,7 +36,10 @@ import {
   registerEndpoints,
   registerReadOnlySessionEndpoints,
 } from './server/endpoints';
-import { withQueryLimitRules } from './server/graphql-query-limits';
+import {
+  withQueryLimitRules,
+  withSubscriptionOnlyRule,
+} from './server/graphql-query-limits';
 import createSchema from './server/graphql-schema';
 import { createHttpMetricsMiddleware } from './server/http-metrics.middleware';
 import platformInit, { minioInit } from './server/initialize';
@@ -56,7 +58,11 @@ import { runESMigrations } from './thirdparty/elasticsearch/migrate';
 import { PgBossApp } from './thirdparty/pgboss/pgboss';
 import { logApp } from './utils/app-logger.util';
 import { getErrorStringProperty } from './utils/error/error-guard.util';
-import { createGraphqlRateLimiters } from './utils/rate-limit.util';
+import {
+  apiTokenRateLimiter,
+  createGraphqlRateLimiters,
+  graphqlValidationErrorThrottleMiddleware,
+} from './utils/rate-limit.util';
 import {
   startSessionCleanup,
   stopSessionCleanup,
@@ -329,7 +335,9 @@ const sseSchemaDetailsOptions = createSseSchemaDetailsOptions(
 const handler = createHandler({
   schema,
   ...sseSchemaDetailsOptions,
-  validate: withQueryLimitRules(sseSchemaDetailsOptions.validate),
+  validate: withSubscriptionOnlyRule(
+    withQueryLimitRules(sseSchemaDetailsOptions.validate)
+  ),
   context: async (_req) => {
     const session = await new Promise((resolve) => {
       sessionMiddleware(_req.raw, {} as express.Response, () =>
@@ -361,6 +369,7 @@ app.use(
   PORTAL_GRAPHQL_PATH,
   sessionMiddleware,
   ...graphqlRateLimiters,
+  graphqlValidationErrorThrottleMiddleware,
   json(),
   apiTokenRateLimiter,
   middlewareExpress
