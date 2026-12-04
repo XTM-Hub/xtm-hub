@@ -7,6 +7,7 @@ import {
   SaasPlatformHealthIssue,
   SaasPlatformMetricsPeriod,
   SaasPlatformOrdering,
+  SaasPlatformQuickFilter,
   SaasProduct,
 } from '../../__generated__/resolvers-types';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
@@ -1099,7 +1100,7 @@ describe('product information helper', () => {
       expect(callSpy).toHaveBeenCalledExactlyOnceWith(pagination);
     });
 
-    it('should read the end dates of each contract end at the time the page is read, and of the custom range', async () => {
+    it('should read the end dates of each contract end, of the custom range and of the quick filter at the time the page is read', async () => {
       // Given
       const callSpy = mockSaasManagerBody(page([platform]));
 
@@ -1112,9 +1113,10 @@ describe('product information helper', () => {
           SaasPlatformContractEnd.Under_90Days,
         ],
         contractEndRange: { from: '2027-06-01', to: '2027-06-30' },
+        quickFilter: SaasPlatformQuickFilter.RenewalsUnder_90Days,
       });
 
-      // Then
+      // Then the end dates of the quick filter stay apart from those of the contract ends
       expect(callSpy).toHaveBeenCalledExactlyOnceWith({
         ...pagination,
         endDateRanges: [
@@ -1128,6 +1130,17 @@ describe('product information helper', () => {
             to: { at: '2027-07-01T00:00:00.000Z', included: false },
           },
         ],
+        quickFilter: {
+          health: [],
+          endDateRanges: [
+            {
+              from: { at: '2026-10-28T12:00:00.000Z', included: false },
+              to: { at: '2027-01-25T12:00:00.000Z', included: true },
+            },
+            { to: { at: '2026-10-28T12:00:00.000Z', included: true } },
+          ],
+          hubConnections: [],
+        },
       });
     });
 

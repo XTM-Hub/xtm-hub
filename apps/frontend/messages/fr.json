@@ -64,6 +64,29 @@
     "SearchPlatform": "Rechercher une plateforme",
     "SearchPlatformPlaceholder": "Client, organisation ou email d'admin",
     "ClearSearch": "Effacer la recherche",
+    "QuickFilters": {
+      "Title": "Filtres rapides",
+      "NeedsAttention": {
+        "Label": "À surveiller",
+        "Hint": "Problème de santé ou renouvellement proche"
+      },
+      "Renewals": {
+        "Label": "Renouvellements < 90 jours",
+        "Hint": "Fin de contrat sous 90 jours"
+      },
+      "Storage": {
+        "Label": "Stockage au-delà de 80 %",
+        "Hint": "Base de données ou stockage de fichiers"
+      },
+      "Sla": {
+        "Label": "SLA sous 99,98 %",
+        "Hint": "Disponibilité ce mois-ci"
+      },
+      "NotConnected": {
+        "Label": "Non connecté au Hub",
+        "Hint": "Pas de page de métriques client"
+      }
+    },
     "Tour": {
       "Table": "Ce tableau liste toutes les plateformes SaaS du SaaS Manager, avec les données qu'il remonte.",
       "Search": "Recherchez une plateforme par nom de client, organisation ou email d'un admin de l'organisation.",

@@ -13,12 +13,14 @@ import {
   isContractEndRangeInvalid,
   NO_SAAS_LIST_FILTERS,
   SAAS_PLATFORM_PLANS,
+  SAAS_PLATFORM_QUICK_FILTERS,
   toApiDate,
   toContractEndOptions,
   toContractEndRangeVariable,
   toFilterSelection,
   toSaasListFacetCounts,
   toSaasListFilterVariables,
+  toSaasListQuickFilterCounts,
 } from '@/components/subcription/saas/saas-list.utils';
 import {
   PlatformIdentifier,
@@ -27,9 +29,64 @@ import {
   SaasPlatformHealthIssue,
   SaasPlatformHubConnection,
   SaasPlatformPlan,
+  SaasPlatformQuickFilter,
   SaasProduct,
   ServiceDefinitionIdentifier,
 } from '@graphql/generated';
+
+describe('SAAS_PLATFORM_QUICK_FILTERS', () => {
+  it('should list every quick filter once, in the order of the board', () => {
+    // Given / When
+    const values = SAAS_PLATFORM_QUICK_FILTERS.map(({ value }) => value);
+
+    // Then
+    expect(values).toEqual([
+      SaasPlatformQuickFilter.NeedsAttention,
+      SaasPlatformQuickFilter.RenewalsUnder_90Days,
+      SaasPlatformQuickFilter.StorageOver_80Percent,
+      SaasPlatformQuickFilter.SlaBelowTarget,
+      SaasPlatformQuickFilter.NotConnectedToHub,
+    ]);
+    expect(new Set(values).size).toBe(
+      Object.values(SaasPlatformQuickFilter).length
+    );
+  });
+
+  it('should show the count in the error colour for needs attention and the SLA only', () => {
+    // Given / When
+    const urgent = SAAS_PLATFORM_QUICK_FILTERS.filter(
+      ({ isUrgent }) => isUrgent
+    ).map(({ value }) => value);
+
+    // Then
+    expect(urgent).toEqual([
+      SaasPlatformQuickFilter.NeedsAttention,
+      SaasPlatformQuickFilter.SlaBelowTarget,
+    ]);
+  });
+});
+
+describe('toSaasListQuickFilterCounts', () => {
+  it('should count 0 for a tile with no bucket', () => {
+    // Given buckets for two tiles
+    const buckets = [
+      { value: SaasPlatformQuickFilter.NeedsAttention, count: 7 },
+      { value: SaasPlatformQuickFilter.SlaBelowTarget, count: 2 },
+    ];
+
+    // When
+    const counts = toSaasListQuickFilterCounts(buckets);
+
+    // Then
+    expect(counts).toEqual({
+      [SaasPlatformQuickFilter.NeedsAttention]: 7,
+      [SaasPlatformQuickFilter.RenewalsUnder_90Days]: 0,
+      [SaasPlatformQuickFilter.StorageOver_80Percent]: 0,
+      [SaasPlatformQuickFilter.SlaBelowTarget]: 2,
+      [SaasPlatformQuickFilter.NotConnectedToHub]: 0,
+    });
+  });
+});
 
 describe('getSaasPlatformServicePath', () => {
   it('should return the service page path of the platform service instance, opened from the CSM board', () => {

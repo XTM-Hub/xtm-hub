@@ -1,10 +1,20 @@
+import { ApolloServer } from '@apollo/server';
 import { v4 as uuidv4 } from 'uuid';
-import { describe, vi } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
+import {
+  CAPABILITY_READ_SAAS_METRICS,
+  contextSimpleUserSecondOrga,
+} from '../../../tests/tests.const';
+import { PortalContext } from '../../model/portal-context';
+import { Context } from '../../server/apollo-plugins/log';
+import { createApolloServer } from '../../server/apollo-server';
+import createSchema from '../../server/graphql-schema';
 import {
   ForbiddenErrorCode,
   UnauthenticatedErrorCode,
 } from '../../utils/error/error.code';
+import { SaasManagerInstanceApp } from './saas-manager-instance.app';
 import { SaasManagerInstanceDomain } from './saas-manager-instance.domain';
 
 // The operations exactly as SaaS Manager sends them
@@ -118,5 +128,104 @@ describe('saasManagerPlatformFacets query', () => {
         cleanup: () => TestHelper.saasManagerInstance.delete([id]),
       };
     },
+  });
+});
+
+describe('saasManagerPlatformQuickFilterCounts query', () => {
+  TestHelper.expectAccessMatrix({
+    operation: `query { saasManagerPlatformQuickFilterCounts { value count } }`,
+    guarded: () =>
+      vi.spyOn(SaasManagerInstanceDomain, 'loadInServiceQuickFilterCounts'),
+    // The rule of saasManagerPlatforms: BYPASS or READ_SAAS_METRICS
+    expected: {
+      anonymous: UnauthenticatedErrorCode.Unauthenticated,
+      user: ForbiddenErrorCode.ForbiddenAccess,
+      admin: 'allowed',
+    },
+    prepare: async () => {
+      const id = await TestHelper.saasManagerInstance.create({
+        product: 'OCTI',
+      });
+      return {
+        variables: {},
+        // The test database holds the rows of other tests: the seeded platform is not registered, so it is counted.
+        expectedData: {
+          saasManagerPlatformQuickFilterCounts: expect.arrayContaining([
+            { value: 'not_connected_to_hub', count: expect.any(Number) },
+          ]),
+        },
+        cleanup: () => TestHelper.saasManagerInstance.delete([id]),
+      };
+    },
+  });
+});
+
+describe('saasManagerPlatformQuickFilterCounts query for a user holding a capability', () => {
+  const server: ApolloServer<Context> = createApolloServer({
+    schema: createSchema(),
+    exposeSchemaDetails: false,
+  });
+
+  beforeAll(async () => {
+    await server.start();
+  });
+
+  afterAll(async () => {
+    await server.stop();
+  });
+
+  const queryCounts = async (contextValue: PortalContext) => {
+    const response = await server.executeOperation(
+      {
+        query: `query { saasManagerPlatformQuickFilterCounts { value count } }`,
+      },
+      { contextValue }
+    );
+    if (response.body.kind !== 'single') {
+      throw new Error('Expected a single GraphQL response');
+    }
+    return response.body.singleResult;
+  };
+
+  it('should let a user with READ_SAAS_METRICS and no BYPASS read the counts', async () => {
+    // Given
+    const callSpy = vi
+      .spyOn(SaasManagerInstanceApp, 'loadInServiceQuickFilterCounts')
+      .mockResolvedValue([{ value: 'needs_attention', count: 3 }]);
+
+    // When
+    const { data, errors } = await queryCounts({
+      ...contextSimpleUserSecondOrga,
+      user: {
+        ...contextSimpleUserSecondOrga.user,
+        capabilities: [CAPABILITY_READ_SAAS_METRICS],
+      },
+    } as PortalContext);
+
+    // Then
+    expect(errors).toBeUndefined();
+    expect(data).toEqual({
+      saasManagerPlatformQuickFilterCounts: [
+        { value: 'needs_attention', count: 3 },
+      ],
+    });
+    expect(callSpy).toHaveBeenCalledOnce();
+    callSpy.mockRestore();
+  });
+
+  it('should refuse a user holding neither READ_SAAS_METRICS nor BYPASS', async () => {
+    // Given
+    const callSpy = vi
+      .spyOn(SaasManagerInstanceApp, 'loadInServiceQuickFilterCounts')
+      .mockResolvedValue([]);
+
+    // When
+    const { data, errors } = await queryCounts(contextSimpleUserSecondOrga);
+
+    // Then
+    expect(errors?.[0]?.message).toBe(ForbiddenErrorCode.ForbiddenAccess);
+    expect(data).toBeNull();
+    expect(callSpy).not.toHaveBeenCalled();
+    callSpy.mockRestore();
   });
 });

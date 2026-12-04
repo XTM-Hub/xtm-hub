@@ -19,6 +19,7 @@ import {
   SaasPlatformMetricsPeriod,
   SaasPlatformOrdering,
   SaasPlatformPlan,
+  SaasPlatformQuickFilter,
   SaasProduct,
 } from '../../__generated__/resolvers-types';
 import { requestContext } from '../../context/request.context';
@@ -422,7 +423,7 @@ describe('product information app', () => {
       expect(callSpy).toHaveBeenCalledExactlyOnceWith(args);
     });
 
-    it('should read the page of the plans, the contract ends, the hub connections and the health asked for', async () => {
+    it('should read the page of the plans, the contract ends, the hub connections, the health and the quick filter asked for', async () => {
       // Given
       vi.useFakeTimers({
         toFake: ['Date'],
@@ -440,9 +441,10 @@ describe('product information app', () => {
         contractEnds: [SaasPlatformContractEnd.Ended],
         hubConnections,
         health,
+        quickFilter: SaasPlatformQuickFilter.RenewalsUnder_90Days,
       });
 
-      // Then
+      // Then the end dates of the quick filter stay apart from those of the contract ends
       expect(callSpy).toHaveBeenCalledExactlyOnceWith({
         ...args,
         plans,
@@ -451,6 +453,17 @@ describe('product information app', () => {
         endDateRanges: [
           { to: { at: '2026-10-28T12:00:00.000Z', included: true } },
         ],
+        quickFilter: {
+          health: [],
+          endDateRanges: [
+            {
+              from: { at: '2026-10-28T12:00:00.000Z', included: false },
+              to: { at: '2027-01-25T12:00:00.000Z', included: true },
+            },
+            { to: { at: '2026-10-28T12:00:00.000Z', included: true } },
+          ],
+          hubConnections: [],
+        },
       });
     });
 

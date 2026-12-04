@@ -14,6 +14,7 @@ import {
   toSaasListFilterVariables,
 } from '@/components/subcription/saas/saas-list.utils';
 import { SaasListFilter } from '@/components/subcription/saas/SaasListFilter';
+import { SaasListQuickFilters } from '@/components/subcription/saas/SaasListQuickFilters';
 import { NewTabHint } from '@/components/ui/NewTabHint';
 import Link from 'next/link';
 
@@ -53,14 +54,17 @@ import {
   type SaasManagerPlatformsListQueryVariables,
   SaasPlatformHealthIssue,
   SaasPlatformOrdering,
+  SaasPlatformQuickFilter,
   type SaasPlatformRowFragment,
   SaasProduct,
   ServiceDefinitionIdentifier,
   useSaasManagerPlatformFacetsQuery,
+  useSaasManagerPlatformQuickFilterCountsQuery,
   useSaasManagerPlatformsListQuery,
 } from '@graphql/generated';
 import {
   saasPlatformFacetsKeys,
+  saasPlatformQuickFilterCountsKeys,
   saasPlatformsKeys,
 } from '@graphql/saas-platforms/saas-platforms.keys';
 import { keepPreviousData } from '@tanstack/react-query';
@@ -292,6 +296,9 @@ export const SaasList = () => {
     removeOrder,
   } = useSaasListLocalstorage(columns);
   const [searchTerm, setSearchTerm] = useState<string | null>(null);
+  // Like the search term, not persisted and not cleared by the filters' "Clear all".
+  const [quickFilter, setQuickFilter] =
+    useState<SaasPlatformQuickFilter | null>(null);
   const { pagination, cursor, setPagination, onPaginationChange } =
     useTablePagination({
       pageSize,
@@ -300,8 +307,8 @@ export const SaasList = () => {
 
   // The facets count the platforms the list would show, whatever its page and order.
   const facetsVariables = useMemo<SaasManagerPlatformFacetsQueryVariables>(
-    () => ({ searchTerm, ...toSaasListFilterVariables(filters) }),
-    [searchTerm, filters]
+    () => ({ searchTerm, quickFilter, ...toSaasListFilterVariables(filters) }),
+    [searchTerm, quickFilter, filters]
   );
 
   const variables = useMemo<SaasManagerPlatformsListQueryVariables>(
@@ -315,14 +322,13 @@ export const SaasList = () => {
     [pagination.pageSize, cursor, orderBy, orderMode, facetsVariables]
   );
 
-  const { data, isLoading, isError } = useSaasManagerPlatformsListQuery(
-    portalGraphqlClient,
-    variables,
-    {
+  const { data, isLoading, isError, isPlaceholderData } =
+    useSaasManagerPlatformsListQuery(portalGraphqlClient, variables, {
       queryKey: saasPlatformsKeys.list(variables),
       enabled: !!canReadSaasMetrics,
-    }
-  );
+      // Keeps the rows shown while those of the new tile, search or filters load, instead of a loading state.
+      placeholderData: keepPreviousData,
+    });
 
   const { data: facetsData } = useSaasManagerPlatformFacetsQuery(
     portalGraphqlClient,
@@ -334,6 +340,17 @@ export const SaasList = () => {
       placeholderData: keepPreviousData,
     }
   );
+
+  // The tile counts cover every platform: no variable, so the search and the filters never refetch them.
+  const { data: quickFilterCountsData } =
+    useSaasManagerPlatformQuickFilterCountsQuery(
+      portalGraphqlClient,
+      undefined,
+      {
+        queryKey: saasPlatformQuickFilterCountsKeys.list(),
+        enabled: !!canReadSaasMetrics,
+      }
+    );
 
   // No counts until the facets load, rather than a 0 for every value.
   const facetCounts = useMemo(
@@ -347,6 +364,16 @@ export const SaasList = () => {
     [data]
   );
 
+  // The kept rows carry the previous total: a page change would ask for a page the new list may not have.
+  const onPageChange = useCallback<typeof onPaginationChange>(
+    (updater) => {
+      if (!isPlaceholderData) {
+        onPaginationChange(updater);
+      }
+    },
+    [isPlaceholderData, onPaginationChange]
+  );
+
   const resetToFirstPage = useCallback(
     () =>
       setPagination((previousPagination) => ({
@@ -358,6 +385,13 @@ export const SaasList = () => {
 
   const updateSearchTerm = (nextSearchTerm: string) => {
     setSearchTerm(nextSearchTerm.trim() || null);
+    resetToFirstPage();
+  };
+
+  const updateQuickFilter = (
+    nextQuickFilter: SaasPlatformQuickFilter | null
+  ) => {
+    setQuickFilter(nextQuickFilter);
     resetToFirstPage();
   };
 
@@ -409,6 +443,13 @@ export const SaasList = () => {
               {t('Utils.Error')}
             </div>
           )}
+          <SaasListQuickFilters
+            countBuckets={
+              quickFilterCountsData?.saasManagerPlatformQuickFilterCounts
+            }
+            selected={quickFilter}
+            onChange={updateQuickFilter}
+          />
           {/* The table toolbar, with the search, has a row of its own over both columns, so the filter sidebar starts at
               the top of the table whatever the height of the toolbar. Nothing above the board sticks: the sidebar
               sticks to the top of the page. */}
@@ -434,7 +475,7 @@ export const SaasList = () => {
                 onResetTable={resetAll}
                 tableOptions={{
                   onSortingChange,
-                  onPaginationChange,
+                  onPaginationChange: onPageChange,
                   manualSorting: true,
                   manualPagination: true,
                   rowCount: data?.saasManagerPlatforms.totalCount ?? 0,
