@@ -40,9 +40,12 @@ export default class AdminRegisteredPlatformsPage {
   async unregister(platformTitle: string) {
     const dialog = this.page.getByRole('alertdialog');
     // An Unregister click the page does not register is never replayed: click again
-    // until the confirmation dialog is open, so the text check below reads it.
+    // until the confirmation dialog is open, so the text check below reads it. A dialog that
+    // opens late is not clicked past: the open modal would make the row button unreachable.
     await expect(async () => {
-      await this.getUnregisterButton(platformTitle).click({ timeout: 3000 });
+      if (!(await dialog.isVisible())) {
+        await this.getUnregisterButton(platformTitle).click({ timeout: 3000 });
+      }
       await expect(dialog).toBeVisible({ timeout: 3000 });
     }).toPass({ timeout: 30000 });
     await expect(dialog).toContainText(
