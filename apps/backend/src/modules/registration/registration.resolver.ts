@@ -7,7 +7,7 @@ import {
 } from '../../__generated__/resolvers-types';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { PortalContext } from '../../model/portal-context';
-import { Guarded } from '../../security/guarded/guarded.decorator';
+import { Guarded, Public } from '../../security/guarded/guarded.decorator';
 import { bypassOnlyGuard } from '../../security/guarded/guards/portal.guard';
 import { getErrorMessage } from '../../utils/error/error-guard.util';
 import {
@@ -20,7 +20,15 @@ import { BadRequestError } from '../../utils/error/error.util';
 import { DeploymentRequestDomain } from '../deployment/deployment.domain';
 import { ServiceGroupApp } from '../deployment/group/service-group.app';
 import { hasPlatformAssertion } from '../security-management/token/platform-authentication.util';
-import { extractPlatformToken } from '../security-management/token/platform-token.util';
+import {
+  PLATFORM_ASSERTION_HEADER,
+  PLATFORM_ID_HEADER,
+  PLATFORM_TOKEN_HEADER,
+} from '../security-management/token/platform-headers.const';
+import {
+  extractPlatformToken,
+  readHeaderValue,
+} from '../security-management/token/platform-token.util';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
 import { RegistrationApp } from './registration.app';
 import { RegistrationConnectivityApp } from './registration.connectivity.app';
@@ -53,6 +61,24 @@ class RegistrationAdminMutations {
       );
     }
   };
+}
+
+class RegistrationPlatformMutations {
+  // Public: the platform authenticates with the token of each registration and proves it holds the key it enrolls,
+  // which the app checks. The token and the assertion are read together on purpose, so authenticatePlatform (one or
+  // the other) does not apply.
+  @Public()
+  static readonly enrollPlatformKey: NonNullable<
+    MutationResolvers['enrollPlatformKey']
+  > = (_, { input }, context: PortalContext) =>
+    RegistrationApp.enrollPlatformKey({
+      input,
+      credentials: {
+        platformId: readHeaderValue(context.req, PLATFORM_ID_HEADER),
+        token: readHeaderValue(context.req, PLATFORM_TOKEN_HEADER),
+        assertion: readHeaderValue(context.req, PLATFORM_ASSERTION_HEADER),
+      },
+    });
 }
 
 const resolvers: Resolvers = {
@@ -135,6 +161,7 @@ const resolvers: Resolvers = {
   },
   Mutation: {
     ...RegistrationAdminMutations,
+    ...RegistrationPlatformMutations,
     registerPlatform: async (_, { input }) => {
       try {
         const { id: decodedId, type: decodedType } = fromGlobalId(
