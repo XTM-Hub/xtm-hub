@@ -444,9 +444,9 @@ export const throttledSecondsOf = (req: Request): number =>
 
 /**
  * Marks the requests of a client that already sent too many malformed operations this minute, and lets them through:
- * a valid operation is served, a malformed one is refused with a 429 by `validationErrorThrottlePlugin` (see
- * `refuseThrottledGraphqlResponse`). The errors are counted by `recordGraphqlValidationErrors`, once Apollo has
- * answered.
+ * a valid operation is served, a malformed one is refused with a 429 by the `willSendResponse` hook of
+ * `validationErrorThrottlePlugin` (`src/server/apollo-plugins/validation-error-throttle.ts`). The errors are counted
+ * by `recordGraphqlValidationErrors`, once Apollo has answered.
  */
 export const createGraphqlValidationErrorThrottleMiddleware =
   (
