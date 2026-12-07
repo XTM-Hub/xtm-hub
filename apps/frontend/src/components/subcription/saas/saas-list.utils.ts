@@ -261,46 +261,54 @@ export const toSaasListFacetCounts = ({
 });
 
 export interface SaasListQuickFilterDefinition {
-  value: SaasPlatformQuickFilter;
   labelKey: string;
   hintKey: string;
   // The count is shown in the error colour.
   isUrgent: boolean;
 }
 
-// The quick filter tiles, in the order of the board.
-export const SAAS_PLATFORM_QUICK_FILTERS: SaasListQuickFilterDefinition[] = [
-  {
-    value: SaasPlatformQuickFilter.NeedsAttention,
+// Typed on the enum: a quick filter without a tile fails check-ts.
+const SAAS_PLATFORM_QUICK_FILTER_DEFINITIONS: Record<
+  SaasPlatformQuickFilter,
+  SaasListQuickFilterDefinition
+> = {
+  [SaasPlatformQuickFilter.NeedsAttention]: {
     labelKey: 'CSMBoard.QuickFilters.NeedsAttention.Label',
     hintKey: 'CSMBoard.QuickFilters.NeedsAttention.Hint',
     isUrgent: true,
   },
-  {
-    value: SaasPlatformQuickFilter.RenewalsUnder_90Days,
+  [SaasPlatformQuickFilter.RenewalsUnder_90Days]: {
     labelKey: 'CSMBoard.QuickFilters.Renewals.Label',
     hintKey: 'CSMBoard.QuickFilters.Renewals.Hint',
     isUrgent: false,
   },
-  {
-    value: SaasPlatformQuickFilter.StorageOver_80Percent,
+  [SaasPlatformQuickFilter.StorageOver_80Percent]: {
     labelKey: 'CSMBoard.QuickFilters.Storage.Label',
     hintKey: 'CSMBoard.QuickFilters.Storage.Hint',
     isUrgent: false,
   },
-  {
-    value: SaasPlatformQuickFilter.SlaBelowTarget,
+  [SaasPlatformQuickFilter.SlaBelowTarget]: {
     labelKey: 'CSMBoard.QuickFilters.Sla.Label',
     hintKey: 'CSMBoard.QuickFilters.Sla.Hint',
     isUrgent: true,
   },
-  {
-    value: SaasPlatformQuickFilter.NotConnectedToHub,
+  [SaasPlatformQuickFilter.NotConnectedToHub]: {
     labelKey: 'CSMBoard.QuickFilters.NotConnected.Label',
     hintKey: 'CSMBoard.QuickFilters.NotConnected.Hint',
     isUrgent: false,
   },
-];
+};
+
+// The quick filter tiles, in the order of the board.
+export const SAAS_PLATFORM_QUICK_FILTERS: (SaasListQuickFilterDefinition & {
+  value: SaasPlatformQuickFilter;
+})[] = [
+  SaasPlatformQuickFilter.NeedsAttention,
+  SaasPlatformQuickFilter.RenewalsUnder_90Days,
+  SaasPlatformQuickFilter.StorageOver_80Percent,
+  SaasPlatformQuickFilter.SlaBelowTarget,
+  SaasPlatformQuickFilter.NotConnectedToHub,
+].map((value) => ({ value, ...SAAS_PLATFORM_QUICK_FILTER_DEFINITIONS[value] }));
 
 // A tile no platform matches is absent from the counts: it counts 0.
 export const toSaasListQuickFilterCounts = (
