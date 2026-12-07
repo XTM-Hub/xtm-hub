@@ -17,6 +17,7 @@ import {
   SaasPlatformHubConnection,
   SaasPlatformOrdering,
   SaasPlatformPlan,
+  SaasPlatformQuickFilter,
   type SaasPlatformRowFragment,
   SaasProduct,
   ServiceDefinitionIdentifier,
@@ -46,6 +47,7 @@ const CLEAR_ALL_FILTERS_LABEL = 'Service.List.ClearAllFilters';
 const mocks = vi.hoisted(() => ({
   useSaasManagerPlatformsListQuery: vi.fn(),
   useSaasManagerPlatformFacetsQuery: vi.fn(),
+  useSaasManagerPlatformQuickFilterCountsQuery: vi.fn(),
 }));
 
 vi.mock('@graphql/generated', async (importOriginal) => {
@@ -64,6 +66,14 @@ vi.mock('@graphql/generated', async (importOriginal) => {
       {
         getKey: actual.useSaasManagerPlatformFacetsQuery.getKey,
         getRootKey: actual.useSaasManagerPlatformFacetsQuery.getRootKey,
+      }
+    ),
+    useSaasManagerPlatformQuickFilterCountsQuery: Object.assign(
+      mocks.useSaasManagerPlatformQuickFilterCountsQuery,
+      {
+        getKey: actual.useSaasManagerPlatformQuickFilterCountsQuery.getKey,
+        getRootKey:
+          actual.useSaasManagerPlatformQuickFilterCountsQuery.getRootKey,
       }
     ),
   };
@@ -244,6 +254,152 @@ describe('SaasList', () => {
     mocks.useSaasManagerPlatformFacetsQuery.mockReturnValue({
       data: undefined,
     });
+    mocks.useSaasManagerPlatformQuickFilterCountsQuery.mockReset();
+    mocks.useSaasManagerPlatformQuickFilterCountsQuery.mockReturnValue({
+      data: undefined,
+    });
+  });
+
+  describe('quick filters', () => {
+    const NEEDS_ATTENTION_LABEL = 'CSMBoard.QuickFilters.NeedsAttention.Label';
+    const RENEWALS_LABEL = 'CSMBoard.QuickFilters.Renewals.Label';
+    const facetsVariablesOf = () =>
+      mocks.useSaasManagerPlatformFacetsQuery.mock.lastCall?.[1];
+    const tile = (labelKey: string) =>
+      screen.getByRole('button', { name: new RegExp(labelKey) });
+
+    it('should fetch the counts with no variable and one query key, whatever the search and the filters', async () => {
+      // Given
+      const { user } = renderWithCapabilities([
+        PortalCapability.ReadSaasMetrics,
+      ]);
+
+      // When the user searches and checks a filter
+      fireEvent.change(screen.getByLabelText('CSMBoard.SearchPlatform'), {
+        target: { value: SEARCH_TERM },
+      });
+      await waitFor(() =>
+        expect(lastQueryVariables()).toMatchObject({ searchTerm: SEARCH_TERM })
+      );
+      await checkFilter(user, 'CSMBoard.Products', 'OpenAEV');
+
+      // Then every call of the counts query has no variable and the same key
+      const calls =
+        mocks.useSaasManagerPlatformQuickFilterCountsQuery.mock.calls;
+      expect(calls.every(([, variables]) => variables === undefined)).toBe(
+        true
+      );
+      expect(
+        new Set(calls.map(([, , options]) => options.queryKey.join())).size
+      ).toBe(1);
+      expect(calls.every(([, , options]) => options.enabled === true)).toBe(
+        true
+      );
+    });
+
+    it('should not fetch the counts when the user cannot read saas metrics', () => {
+      // Given / When
+      renderWithCapabilities([PortalCapability.ReadTrials]);
+
+      // Then
+      expect(
+        mocks.useSaasManagerPlatformQuickFilterCountsQuery.mock.lastCall?.[2]
+          ?.enabled
+      ).toBe(false);
+    });
+
+    it('should fetch the first page of the list and the facets of the tile, keep one tile active, then fetch without it when the user clicks the active tile again', async () => {
+      // Given a list on its second page
+      mockSeveralPages();
+      const { user } = renderWithCapabilities([
+        PortalCapability.ReadSaasMetrics,
+      ]);
+      await goToSecondPage(user);
+
+      // When the user clicks a tile
+      await user.click(tile(NEEDS_ATTENTION_LABEL));
+
+      // Then
+      expect(lastQueryVariables()).toMatchObject({
+        quickFilter: SaasPlatformQuickFilter.NeedsAttention,
+        after: FIRST_PAGE_CURSOR,
+      });
+      expect(facetsVariablesOf()).toMatchObject({
+        quickFilter: SaasPlatformQuickFilter.NeedsAttention,
+      });
+      expect(tile(NEEDS_ATTENTION_LABEL)).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+
+      // When the user clicks another tile
+      await user.click(tile(RENEWALS_LABEL));
+
+      // Then only that tile is active
+      expect(lastQueryVariables()).toMatchObject({
+        quickFilter: SaasPlatformQuickFilter.RenewalsUnder_90Days,
+      });
+      expect(tile(NEEDS_ATTENTION_LABEL)).toHaveAttribute(
+        'aria-pressed',
+        'false'
+      );
+      expect(tile(RENEWALS_LABEL)).toHaveAttribute('aria-pressed', 'true');
+
+      // When the user clicks it again
+      await user.click(tile(RENEWALS_LABEL));
+
+      // Then
+      expect(lastQueryVariables()).toMatchObject({ quickFilter: null });
+      expect(tile(RENEWALS_LABEL)).toHaveAttribute('aria-pressed', 'false');
+    });
+
+    it('should ignore a page change while the rows shown are those of the previous filters', async () => {
+      // Given rows kept from the previous filters, with their total of 120
+      mocks.useSaasManagerPlatformsListQuery.mockReturnValue({
+        data: {
+          saasManagerPlatforms: {
+            totalCount: 120,
+            edges: [{ node: buildSaasPlatform() }],
+          },
+        },
+        isLoading: false,
+        isPlaceholderData: true,
+      });
+      const { user } = renderWithCapabilities([
+        PortalCapability.ReadSaasMetrics,
+      ]);
+
+      // When the user clicks the next page
+      await user.click(
+        screen.getByRole('button', { name: 'DesignSystem.DataTable.NextPage' })
+      );
+
+      // Then the first page is still the one asked for
+      expect(lastQueryVariables()).toMatchObject({ after: FIRST_PAGE_CURSOR });
+    });
+
+    it('should keep the tile active and store nothing when the user clears all the filters', async () => {
+      // Given an active tile and a checked filter
+      const { user } = renderWithCapabilities([
+        PortalCapability.ReadSaasMetrics,
+      ]);
+      await user.click(tile(NEEDS_ATTENTION_LABEL));
+      await checkFilter(user, 'CSMBoard.Products', 'OpenAEV');
+
+      // When
+      await user.click(
+        screen.getByRole('button', { name: CLEAR_ALL_FILTERS_LABEL })
+      );
+
+      // Then
+      expect(tile(NEEDS_ATTENTION_LABEL)).toHaveAttribute(
+        'aria-pressed',
+        'true'
+      );
+      expect(localStorage.getItem('filtersSaasList') ?? '').not.toContain(
+        'quickFilter'
+      );
+    });
   });
 
   it.each([[PortalCapability.Bypass], [PortalCapability.ReadSaasMetrics]])(
@@ -307,6 +463,7 @@ describe('SaasList', () => {
       orderBy: SaasPlatformOrdering.Plan,
       orderMode: OrderingMode.Desc,
       searchTerm: null,
+      quickFilter: null,
       products: null,
       plans: null,
       contractEnds: null,
@@ -931,6 +1088,7 @@ describe('SaasList', () => {
     await waitFor(() =>
       expect(lastFacetsCall()?.[1]).toEqual({
         searchTerm: SEARCH_TERM,
+        quickFilter: null,
         products: [SaasProduct.Oaev],
         plans: [SaasPlatformPlan.Xl],
         contractEnds: [SaasPlatformContractEnd.Ended],

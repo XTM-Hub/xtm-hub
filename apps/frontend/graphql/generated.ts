@@ -2252,6 +2252,7 @@ export type Query = {
   registeredSaasPlatformData: Maybe<SaasPlatformData>;
   rolePortals: Array<RolePortal>;
   saasManagerPlatformFacets: SaasManagerInstanceFacets;
+  saasManagerPlatformQuickFilterCounts: Array<FacetBucket>;
   saasManagerPlatforms: SaasPlatformConnection;
   seoServiceInstance: SeoServiceInstance;
   seoServiceInstanceMetadata: Array<SeoServiceInstanceMetadata>;
@@ -2517,6 +2518,7 @@ export type QuerySaasManagerPlatformFacetsArgs = {
   hubConnections: InputMaybe<Array<SaasPlatformHubConnection>>;
   plans: InputMaybe<Array<SaasPlatformPlan>>;
   products: InputMaybe<Array<SaasProduct>>;
+  quickFilter: InputMaybe<SaasPlatformQuickFilter>;
   searchTerm: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -2532,6 +2534,7 @@ export type QuerySaasManagerPlatformsArgs = {
   orderMode: OrderingMode;
   plans: InputMaybe<Array<SaasPlatformPlan>>;
   products: InputMaybe<Array<SaasProduct>>;
+  quickFilter: InputMaybe<SaasPlatformQuickFilter>;
   searchTerm: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -3004,6 +3007,14 @@ export enum SaasPlatformPlan {
   M = 'M',
   S = 'S',
   Xl = 'XL'
+}
+
+export enum SaasPlatformQuickFilter {
+  NeedsAttention = 'needs_attention',
+  NotConnectedToHub = 'not_connected_to_hub',
+  RenewalsUnder_90Days = 'renewals_under_90_days',
+  SlaBelowTarget = 'sla_below_target',
+  StorageOver_80Percent = 'storage_over_80_percent'
 }
 
 export enum SaasPlatformResolution {
@@ -4694,6 +4705,7 @@ export type SaasManagerPlatformsListQueryVariables = Exact<{
   contractEndRange: InputMaybe<SaasPlatformContractEndRangeInput>;
   hubConnections: InputMaybe<Array<SaasPlatformHubConnection> | SaasPlatformHubConnection>;
   health: InputMaybe<Array<SaasPlatformHealth> | SaasPlatformHealth>;
+  quickFilter: InputMaybe<SaasPlatformQuickFilter>;
 }>;
 
 
@@ -4707,10 +4719,18 @@ export type SaasManagerPlatformFacetsQueryVariables = Exact<{
   contractEndRange: InputMaybe<SaasPlatformContractEndRangeInput>;
   hubConnections: InputMaybe<Array<SaasPlatformHubConnection> | SaasPlatformHubConnection>;
   health: InputMaybe<Array<SaasPlatformHealth> | SaasPlatformHealth>;
+  quickFilter: InputMaybe<SaasPlatformQuickFilter>;
 }>;
 
 
 export type SaasManagerPlatformFacetsQuery = { __typename?: 'Query', saasManagerPlatformFacets: { __typename?: 'SaasManagerInstanceFacets', products: Array<{ __typename?: 'FacetBucket', value: string, count: number }>, plans: Array<{ __typename?: 'FacetBucket', value: string, count: number }>, contract_ends: Array<{ __typename?: 'FacetBucket', value: string, count: number }>, hub_connections: Array<{ __typename?: 'FacetBucket', value: string, count: number }>, health: Array<{ __typename?: 'FacetBucket', value: string, count: number }> } };
+
+export type SaasPlatformQuickFilterCountFragment = { __typename?: 'FacetBucket', value: string, count: number };
+
+export type SaasManagerPlatformQuickFilterCountsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type SaasManagerPlatformQuickFilterCountsQuery = { __typename?: 'Query', saasManagerPlatformQuickFilterCounts: Array<{ __typename?: 'FacetBucket', value: string, count: number }> };
 
 export type AddUsersToBundleGroupsMutationVariables = Exact<{
   serviceInstanceId: Scalars['ServiceInstanceId']['input'];
@@ -5899,6 +5919,12 @@ export const SaasPlatformRowFragmentDoc = `
       administrator_emails
     }
   }
+}
+    `;
+export const SaasPlatformQuickFilterCountFragmentDoc = `
+    fragment SaasPlatformQuickFilterCount on FacetBucket {
+  value
+  count
 }
     `;
 export const SeoServiceInstanceItemFragmentDoc = `
@@ -10189,7 +10215,7 @@ useInfiniteSsoGroupRolePortalsQuery.getRootKey = () => ['SSOGroupRolePortals.inf
 useSsoGroupRolePortalsQuery.fetcher = (client: GraphQLClient, variables?: SsoGroupRolePortalsQueryVariables, headers?: RequestInit['headers']) => fetcher<SsoGroupRolePortalsQuery, SsoGroupRolePortalsQueryVariables>(client, SsoGroupRolePortalsDocument, variables, headers);
 
 export const SaasManagerPlatformsListDocument = `
-    query SaasManagerPlatformsList($first: Int!, $after: ID, $orderBy: SaasPlatformOrdering!, $orderMode: OrderingMode!, $searchTerm: String, $products: [SaasProduct!], $plans: [SaasPlatformPlan!], $contractEnds: [SaasPlatformContractEnd!], $contractEndRange: SaasPlatformContractEndRangeInput, $hubConnections: [SaasPlatformHubConnection!], $health: [SaasPlatformHealth!]) {
+    query SaasManagerPlatformsList($first: Int!, $after: ID, $orderBy: SaasPlatformOrdering!, $orderMode: OrderingMode!, $searchTerm: String, $products: [SaasProduct!], $plans: [SaasPlatformPlan!], $contractEnds: [SaasPlatformContractEnd!], $contractEndRange: SaasPlatformContractEndRangeInput, $hubConnections: [SaasPlatformHubConnection!], $health: [SaasPlatformHealth!], $quickFilter: SaasPlatformQuickFilter) {
   saasManagerPlatforms(
     first: $first
     after: $after
@@ -10202,6 +10228,7 @@ export const SaasManagerPlatformsListDocument = `
     contractEndRange: $contractEndRange
     hubConnections: $hubConnections
     health: $health
+    quickFilter: $quickFilter
   ) {
     totalCount
     edges {
@@ -10259,7 +10286,7 @@ useInfiniteSaasManagerPlatformsListQuery.getRootKey = () => ['SaasManagerPlatfor
 useSaasManagerPlatformsListQuery.fetcher = (client: GraphQLClient, variables: SaasManagerPlatformsListQueryVariables, headers?: RequestInit['headers']) => fetcher<SaasManagerPlatformsListQuery, SaasManagerPlatformsListQueryVariables>(client, SaasManagerPlatformsListDocument, variables, headers);
 
 export const SaasManagerPlatformFacetsDocument = `
-    query SaasManagerPlatformFacets($searchTerm: String, $products: [SaasProduct!], $plans: [SaasPlatformPlan!], $contractEnds: [SaasPlatformContractEnd!], $contractEndRange: SaasPlatformContractEndRangeInput, $hubConnections: [SaasPlatformHubConnection!], $health: [SaasPlatformHealth!]) {
+    query SaasManagerPlatformFacets($searchTerm: String, $products: [SaasProduct!], $plans: [SaasPlatformPlan!], $contractEnds: [SaasPlatformContractEnd!], $contractEndRange: SaasPlatformContractEndRangeInput, $hubConnections: [SaasPlatformHubConnection!], $health: [SaasPlatformHealth!], $quickFilter: SaasPlatformQuickFilter) {
   saasManagerPlatformFacets(
     searchTerm: $searchTerm
     products: $products
@@ -10268,6 +10295,7 @@ export const SaasManagerPlatformFacetsDocument = `
     contractEndRange: $contractEndRange
     hubConnections: $hubConnections
     health: $health
+    quickFilter: $quickFilter
   ) {
     products {
       value
@@ -10337,6 +10365,59 @@ export const useInfiniteSaasManagerPlatformFacetsQuery = <
 useInfiniteSaasManagerPlatformFacetsQuery.getKey = (variables?: SaasManagerPlatformFacetsQueryVariables) => variables === undefined ? ['SaasManagerPlatformFacets.infinite'] : ['SaasManagerPlatformFacets.infinite', variables];
 useInfiniteSaasManagerPlatformFacetsQuery.getRootKey = () => ['SaasManagerPlatformFacets.infinite'] as const;
 useSaasManagerPlatformFacetsQuery.fetcher = (client: GraphQLClient, variables?: SaasManagerPlatformFacetsQueryVariables, headers?: RequestInit['headers']) => fetcher<SaasManagerPlatformFacetsQuery, SaasManagerPlatformFacetsQueryVariables>(client, SaasManagerPlatformFacetsDocument, variables, headers);
+
+export const SaasManagerPlatformQuickFilterCountsDocument = `
+    query SaasManagerPlatformQuickFilterCounts {
+  saasManagerPlatformQuickFilterCounts {
+    ...SaasPlatformQuickFilterCount
+  }
+}
+    ${SaasPlatformQuickFilterCountFragmentDoc}`;
+
+export const useSaasManagerPlatformQuickFilterCountsQuery = <
+      TData = SaasManagerPlatformQuickFilterCountsQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: SaasManagerPlatformQuickFilterCountsQueryVariables,
+      options?: Omit<UseQueryOptions<SaasManagerPlatformQuickFilterCountsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<SaasManagerPlatformQuickFilterCountsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<SaasManagerPlatformQuickFilterCountsQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['SaasManagerPlatformQuickFilterCounts'] : ['SaasManagerPlatformQuickFilterCounts', variables],
+    queryFn: fetcher<SaasManagerPlatformQuickFilterCountsQuery, SaasManagerPlatformQuickFilterCountsQueryVariables>(client, SaasManagerPlatformQuickFilterCountsDocument, variables, headers),
+    ...options
+  }
+    )};
+
+useSaasManagerPlatformQuickFilterCountsQuery.getKey = (variables?: SaasManagerPlatformQuickFilterCountsQueryVariables) => variables === undefined ? ['SaasManagerPlatformQuickFilterCounts'] : ['SaasManagerPlatformQuickFilterCounts', variables];
+useSaasManagerPlatformQuickFilterCountsQuery.getRootKey = () => ['SaasManagerPlatformQuickFilterCounts'] as const;
+export const useInfiniteSaasManagerPlatformQuickFilterCountsQuery = <
+      TData = InfiniteData<SaasManagerPlatformQuickFilterCountsQuery>,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: SaasManagerPlatformQuickFilterCountsQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<SaasManagerPlatformQuickFilterCountsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<SaasManagerPlatformQuickFilterCountsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useInfiniteQuery<SaasManagerPlatformQuickFilterCountsQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? variables === undefined ? ['SaasManagerPlatformQuickFilterCounts.infinite'] : ['SaasManagerPlatformQuickFilterCounts.infinite', variables],
+      queryFn: (metaData) => fetcher<SaasManagerPlatformQuickFilterCountsQuery, SaasManagerPlatformQuickFilterCountsQueryVariables>(client, SaasManagerPlatformQuickFilterCountsDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteSaasManagerPlatformQuickFilterCountsQuery.getKey = (variables?: SaasManagerPlatformQuickFilterCountsQueryVariables) => variables === undefined ? ['SaasManagerPlatformQuickFilterCounts.infinite'] : ['SaasManagerPlatformQuickFilterCounts.infinite', variables];
+useInfiniteSaasManagerPlatformQuickFilterCountsQuery.getRootKey = () => ['SaasManagerPlatformQuickFilterCounts.infinite'] as const;
+useSaasManagerPlatformQuickFilterCountsQuery.fetcher = (client: GraphQLClient, variables?: SaasManagerPlatformQuickFilterCountsQueryVariables, headers?: RequestInit['headers']) => fetcher<SaasManagerPlatformQuickFilterCountsQuery, SaasManagerPlatformQuickFilterCountsQueryVariables>(client, SaasManagerPlatformQuickFilterCountsDocument, variables, headers);
 
 export const AddUsersToBundleGroupsDocument = `
     mutation AddUsersToBundleGroups($serviceInstanceId: ServiceInstanceId!, $input: AddUsersToBundleGroupsInput!) {

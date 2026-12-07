@@ -16,6 +16,7 @@ import {
   SaasPlatformHealthIssue,
   SaasPlatformHubConnection,
   SaasPlatformPlan,
+  SaasPlatformQuickFilter,
   SaasProduct,
   type SaasManagerInstanceInput,
 } from '../../__generated__/resolvers-types';
@@ -894,6 +895,25 @@ describe('saas manager instance app', () => {
       });
     });
 
+    it('should count only the platforms of the quick filter asked for, read at the time of the call', async () => {
+      // Given
+      vi.useFakeTimers({
+        toFake: ['Date'],
+        now: new Date('2026-10-28T12:00:00.000Z'),
+      });
+
+      // When
+      const facets = await SaasManagerInstanceApp.loadInServiceFacets({
+        searchTerm: FACET_CUSTOMER,
+        quickFilter: SaasPlatformQuickFilter.RenewalsUnder_90Days,
+      });
+
+      // Then
+      expect(TestHelper.saasManagerInstance.facetCounts(facets)).toMatchObject({
+        products: { [SaasProduct.Octi]: 1, [SaasProduct.Oaev]: 1 },
+      });
+    });
+
     it('should refuse a custom range ending before it starts', async () => {
       // When
       const result = SaasManagerInstanceApp.loadInServiceFacets({
@@ -905,6 +925,57 @@ describe('saas manager instance app', () => {
       await expect(result).rejects.toThrow(
         BadRequestErrorCode.InvalidSaasPlatformContractEndRange
       );
+    });
+  });
+
+  describe('loadInServiceQuickFilterCounts', () => {
+    const COUNTS_CUSTOMER = 'App quick filter counts customer';
+    const ids: string[] = [];
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    afterAll(async () => {
+      await TestHelper.saasManagerInstance.delete(ids);
+    });
+
+    it('should count the quick filters at the time of the call', async () => {
+      // Given
+      vi.useFakeTimers({
+        toFake: ['Date'],
+        now: new Date('2026-10-28T12:00:00.000Z'),
+      });
+      const toCounts = (buckets: { value: string; count: number }[]) =>
+        Object.fromEntries(buckets.map(({ value, count }) => [value, count]));
+      const before = toCounts(
+        await SaasManagerInstanceApp.loadInServiceQuickFilterCounts()
+      );
+      ids.push(
+        await TestHelper.saasManagerInstance.create({
+          customer_name: COUNTS_CUSTOMER,
+          data: { sla_cmtd: 99.5, end_date: '2026-10-28' },
+        })
+      );
+
+      // When
+      const after = toCounts(
+        await SaasManagerInstanceApp.loadInServiceQuickFilterCounts()
+      );
+
+      // Then
+      expect(
+        Object.values(SaasPlatformQuickFilter).map((quickFilter) => [
+          quickFilter,
+          (after[quickFilter] ?? 0) - (before[quickFilter] ?? 0),
+        ])
+      ).toEqual([
+        [SaasPlatformQuickFilter.NeedsAttention, 1],
+        [SaasPlatformQuickFilter.NotConnectedToHub, 1],
+        [SaasPlatformQuickFilter.RenewalsUnder_90Days, 1],
+        [SaasPlatformQuickFilter.SlaBelowTarget, 1],
+        [SaasPlatformQuickFilter.StorageOver_80Percent, 0],
+      ]);
     });
   });
 });

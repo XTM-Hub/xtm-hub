@@ -41,6 +41,7 @@ export const ProductInformationApp = {
     contractEndRange,
     hubConnections,
     health,
+    quickFilter,
   }: QuerySaasManagerPlatformsArgs): Promise<SaasPlatformConnection> =>
     ProductInformationHelper.loadSaasPlatforms({
       first,
@@ -54,5 +55,6 @@ export const ProductInformationApp = {
       contractEndRange,
       hubConnections,
       health,
+      quickFilter,
     }),
 };

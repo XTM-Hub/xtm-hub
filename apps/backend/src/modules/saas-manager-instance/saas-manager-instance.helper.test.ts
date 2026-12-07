@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   SaasPlatformContractEnd,
+  SaasPlatformHealth,
   SaasPlatformHealthIssue,
+  SaasPlatformHubConnection,
+  SaasPlatformQuickFilter,
   SaasProduct,
 } from '../../__generated__/resolvers-types';
 import { BadRequestErrorCode } from '../../utils/error/error.code';
@@ -9,6 +12,7 @@ import {
   readSaasManagerInstanceListedValues,
   toSaasPlatformCustomEndDateRange,
   toSaasPlatformEndDateRange,
+  toSaasPlatformQuickFilterCriteria,
   toSaasProduct,
 } from './saas-manager-instance.helper';
 
@@ -211,5 +215,62 @@ describe('readSaasManagerInstanceListedValues', () => {
       end_at: null,
       health_issues: null,
     });
+  });
+});
+
+describe('toSaasPlatformQuickFilterCriteria', () => {
+  const NOW = new Date('2026-10-28T12:00:00.000Z');
+  const RENEWAL_RANGES = [
+    toSaasPlatformEndDateRange(SaasPlatformContractEnd.Under_90Days, NOW),
+    toSaasPlatformEndDateRange(SaasPlatformContractEnd.Ended, NOW),
+  ];
+
+  it.each([
+    [
+      SaasPlatformQuickFilter.NeedsAttention,
+      {
+        health: [
+          SaasPlatformHealth.Availability,
+          SaasPlatformHealth.Database,
+          SaasPlatformHealth.FileStorage,
+        ],
+        endDateRanges: RENEWAL_RANGES,
+        hubConnections: [],
+      },
+    ],
+    [
+      SaasPlatformQuickFilter.RenewalsUnder_90Days,
+      { health: [], endDateRanges: RENEWAL_RANGES, hubConnections: [] },
+    ],
+    [
+      SaasPlatformQuickFilter.StorageOver_80Percent,
+      {
+        health: [SaasPlatformHealth.Database, SaasPlatformHealth.FileStorage],
+        endDateRanges: [],
+        hubConnections: [],
+      },
+    ],
+    [
+      SaasPlatformQuickFilter.SlaBelowTarget,
+      {
+        health: [SaasPlatformHealth.Availability],
+        endDateRanges: [],
+        hubConnections: [],
+      },
+    ],
+    [
+      SaasPlatformQuickFilter.NotConnectedToHub,
+      {
+        health: [],
+        endDateRanges: [],
+        hubConnections: [SaasPlatformHubConnection.NotConnected],
+      },
+    ],
+  ])('should keep for %s what the tile says', (quickFilter, expected) => {
+    // When
+    const criteria = toSaasPlatformQuickFilterCriteria(quickFilter, NOW);
+
+    // Then
+    expect(criteria).toEqual(expected);
   });
 });

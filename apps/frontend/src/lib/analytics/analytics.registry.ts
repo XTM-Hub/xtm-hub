@@ -107,6 +107,7 @@ export const ANALYTICS_ELEMENT_IDS = {
     action: 'Open SaaS metrics documentation',
   },
   admin_saas_platform_metrics_open: { action: 'Open SaaS platform metrics' },
+  admin_saas_quick_filter_toggle: { action: 'Toggle SaaS quick filter' },
   admin_saas_tour_close: { action: 'Close SaaS list tour' },
   admin_saas_tour_next_step_open: { action: 'Go to next SaaS tour step' },
   admin_saas_tour_open: { action: 'Start SaaS list tour' },

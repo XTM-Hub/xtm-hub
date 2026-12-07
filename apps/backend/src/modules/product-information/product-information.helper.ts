@@ -11,6 +11,7 @@ import {
   SaasPlatformMetricSeries,
   SaasPlatformMetricsPeriod,
   SaasPlatformMonthlySla,
+  SaasPlatformQuickFilter,
   SaasPlatformResolution,
   SaasPlatformSla,
   SaasProduct,
@@ -40,6 +41,7 @@ import {
   SAAS_PLATFORM_CONTRACT_ENDING_SOON_DAYS,
   SAAS_PLATFORM_SLA_TARGET,
   toSaasPlatformEndDateRanges,
+  toSaasPlatformQuickFilterCriteria,
   toSaasProduct,
   type SaasPlatformContractEndFilter,
 } from '../saas-manager-instance/saas-manager-instance.helper';
@@ -347,9 +349,11 @@ const parseSaasPlatform = (
 // The platforms list as GraphQL asks for it: the contract ends are read at the time of the page.
 export type SaasPlatformsPagination = Omit<
   SaasManagerInstancePagination,
-  'endDateRanges'
+  'endDateRanges' | 'quickFilter'
 > &
-  SaasPlatformContractEndFilter;
+  SaasPlatformContractEndFilter & {
+    quickFilter?: SaasPlatformQuickFilter | null;
+  };
 
 export const ProductInformationHelper = {
   loadSaasPlatformData: async (
@@ -390,6 +394,7 @@ export const ProductInformationHelper = {
   loadSaasPlatforms: async ({
     contractEnds,
     contractEndRange,
+    quickFilter,
     ...pagination
   }: SaasPlatformsPagination): Promise<SaasPlatformConnection> => {
     // One now for the filter and the contract status, so that a platform kept as ended is shown ended.
@@ -400,6 +405,9 @@ export const ProductInformationHelper = {
         { contractEnds, contractEndRange },
         now
       ),
+      quickFilter: quickFilter
+        ? toSaasPlatformQuickFilterCriteria(quickFilter, now)
+        : undefined,
     });
     const staleGeneratedAts = connection.edges
       .map(({ node }) => node.generated_at)

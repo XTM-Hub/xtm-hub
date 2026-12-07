@@ -9,6 +9,7 @@ import {
   SaasPlatformHubConnection,
   SaasPlatformOrdering,
   SaasPlatformPlan,
+  SaasPlatformQuickFilter,
   SaasProduct,
 } from '../../__generated__/resolvers-types';
 import type SaasManagerInstance from '../../model/kanel/public/SaasManagerInstance';
@@ -23,9 +24,11 @@ import {
   selectShownSaasOwnerOrganizationName,
 } from '../registration/registration.domain';
 import {
+  SAAS_PLATFORM_QUICK_FILTERS,
   SAAS_PRODUCTS,
   type SaasManagerInstanceContractEndRange,
   type SaasManagerInstanceEndDateRange,
+  type SaasManagerInstanceQuickFilterCriteria,
 } from './saas-manager-instance.helper';
 import { IN_SERVICE_STATUS_FAMILY } from './saas-manager-instance.schema';
 
@@ -52,6 +55,9 @@ export interface SaasManagerInstanceFilters {
   endDateRanges?: SaasManagerInstanceEndDateRange[] | null;
   hubConnections?: SaasPlatformHubConnection[] | null;
   health?: SaasPlatformHealth[] | null;
+  // The tile: keeps the instances matching any of its health issues, end date ranges or hub connections, besides the
+  // search and the filters.
+  quickFilter?: SaasManagerInstanceQuickFilterCriteria | null;
 }
 
 export interface SaasManagerInstancePagination extends SaasManagerInstanceFilters {
@@ -121,6 +127,20 @@ const isHealth = (health: SaasPlatformHealth): Knex.Raw =>
   health === SaasPlatformHealth.Healthy
     ? dbRaw('cardinality(??) = 0', [`${TABLE}.health_issues`])
     : dbRaw('? = ANY(??)', [HEALTH_ISSUES[health], `${TABLE}.health_issues`]);
+
+// The instance matches any of the health issues, end date ranges or hub connections of a quick filter.
+const isQuickFilter = ({
+  health,
+  endDateRanges,
+  hubConnections,
+}: SaasManagerInstanceQuickFilterCriteria): Knex.Raw => {
+  const matches = [
+    ...health.map(isHealth),
+    ...endDateRanges.map(isEndDateIn),
+    ...hubConnections.map(isHubConnection),
+  ];
+  return dbRaw(`(${matches.map(() => '?').join(' OR ')})`, matches);
+};
 
 /*
  * The measures the Database, FileStorage and Availability orderings sort on, read from the data as the board reads them
@@ -192,6 +212,7 @@ const selectInServiceInstances = ({
   endDateRanges,
   hubConnections,
   health,
+  quickFilter,
 }: SaasManagerInstanceFilters) => {
   const query = db<SaasManagerInstance>(TABLE).where({
     status_family: IN_SERVICE_STATUS_FAMILY,
@@ -225,6 +246,9 @@ const selectInServiceInstances = ({
     query.where((inAnyHealth) => {
       new Set(health).forEach((value) => inAnyHealth.orWhere(isHealth(value)));
     });
+  }
+  if (quickFilter) {
+    query.where(isQuickFilter(quickFilter));
   }
   const cappedSearchTerm = searchTerm?.slice(
     0,
@@ -445,4 +469,22 @@ export const SaasManagerInstanceDomain = {
       health,
     };
   },
+
+  /**
+   * How many instances in service each quick filter keeps, in one query: neither the search nor a filter applies. The
+   * quick filters overlap.
+   */
+  loadInServiceQuickFilterCounts: (
+    criteriaByQuickFilter: Record<
+      SaasPlatformQuickFilter,
+      SaasManagerInstanceQuickFilterCriteria
+    >
+  ): Promise<FacetBucket[]> =>
+    countInstancesMatchingEach(
+      selectInServiceInstances({}),
+      SAAS_PLATFORM_QUICK_FILTERS.map((value) => ({
+        value,
+        matches: isQuickFilter(criteriaByQuickFilter[value]),
+      }))
+    ),
 };

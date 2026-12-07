@@ -30,6 +30,11 @@ class SaasManagerInstanceQueries {
   static readonly saasManagerPlatformFacets: NonNullable<
     QueryResolvers['saasManagerPlatformFacets']
   > = (_, args) => SaasManagerInstanceApp.loadInServiceFacets(args);
+
+  @Guarded(portalCapabilityGuard([PortalCapability.ReadSaasMetrics]))
+  static readonly saasManagerPlatformQuickFilterCounts: NonNullable<
+    QueryResolvers['saasManagerPlatformQuickFilterCounts']
+  > = () => SaasManagerInstanceApp.loadInServiceQuickFilterCounts();
 }
 
 const resolvers: Resolvers = {

@@ -19,6 +19,8 @@ import {
   SaasPlatformHealthIssue,
   SaasPlatformHubConnection,
   SaasPlatformPlan,
+  SaasPlatformQuickFilter,
+  type SaasPlatformQuickFilterCountFragment,
   type SaasPlatformRowFragment,
   SaasProduct,
   ServiceDefinitionIdentifier,
@@ -257,6 +259,69 @@ export const toSaasListFacetCounts = ({
   hubConnections: toFacetCountMap(hub_connections),
   health: toFacetCountMap(health),
 });
+
+export interface SaasListQuickFilterDefinition {
+  labelKey: string;
+  hintKey: string;
+  // The count is shown in the error colour.
+  isUrgent: boolean;
+}
+
+// Typed on the enum: a quick filter without a tile fails check-ts.
+const SAAS_PLATFORM_QUICK_FILTER_DEFINITIONS: Record<
+  SaasPlatformQuickFilter,
+  SaasListQuickFilterDefinition
+> = {
+  [SaasPlatformQuickFilter.NeedsAttention]: {
+    labelKey: 'CSMBoard.QuickFilters.NeedsAttention.Label',
+    hintKey: 'CSMBoard.QuickFilters.NeedsAttention.Hint',
+    isUrgent: true,
+  },
+  [SaasPlatformQuickFilter.RenewalsUnder_90Days]: {
+    labelKey: 'CSMBoard.QuickFilters.Renewals.Label',
+    hintKey: 'CSMBoard.QuickFilters.Renewals.Hint',
+    isUrgent: false,
+  },
+  [SaasPlatformQuickFilter.StorageOver_80Percent]: {
+    labelKey: 'CSMBoard.QuickFilters.Storage.Label',
+    hintKey: 'CSMBoard.QuickFilters.Storage.Hint',
+    isUrgent: false,
+  },
+  [SaasPlatformQuickFilter.SlaBelowTarget]: {
+    labelKey: 'CSMBoard.QuickFilters.Sla.Label',
+    hintKey: 'CSMBoard.QuickFilters.Sla.Hint',
+    isUrgent: true,
+  },
+  [SaasPlatformQuickFilter.NotConnectedToHub]: {
+    labelKey: 'CSMBoard.QuickFilters.NotConnected.Label',
+    hintKey: 'CSMBoard.QuickFilters.NotConnected.Hint',
+    isUrgent: false,
+  },
+};
+
+// The quick filter tiles, in the order of the board.
+export const SAAS_PLATFORM_QUICK_FILTERS: (SaasListQuickFilterDefinition & {
+  value: SaasPlatformQuickFilter;
+})[] = [
+  SaasPlatformQuickFilter.NeedsAttention,
+  SaasPlatformQuickFilter.RenewalsUnder_90Days,
+  SaasPlatformQuickFilter.StorageOver_80Percent,
+  SaasPlatformQuickFilter.SlaBelowTarget,
+  SaasPlatformQuickFilter.NotConnectedToHub,
+].map((value) => ({ value, ...SAAS_PLATFORM_QUICK_FILTER_DEFINITIONS[value] }));
+
+// A tile no platform matches is absent from the counts: it counts 0.
+export const toSaasListQuickFilterCounts = (
+  buckets: SaasPlatformQuickFilterCountFragment[]
+): Record<SaasPlatformQuickFilter, number> => {
+  const countByTile = toFacetCountMap(buckets);
+  return Object.fromEntries(
+    SAAS_PLATFORM_QUICK_FILTERS.map(({ value }) => [
+      value,
+      countByTile[value] ?? 0,
+    ])
+  ) as Record<SaasPlatformQuickFilter, number>;
+};
 
 // The checkbox list keys each checked value, with no child value.
 export const toFilterSelection = (

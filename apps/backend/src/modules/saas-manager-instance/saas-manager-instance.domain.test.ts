@@ -13,6 +13,7 @@ import {
   SaasPlatformHubConnection,
   SaasPlatformOrdering,
   SaasPlatformPlan,
+  SaasPlatformQuickFilter,
   SaasProduct,
   ServiceInstanceCreationStatus,
 } from '../../__generated__/resolvers-types';
@@ -23,8 +24,10 @@ import {
   SaasManagerInstanceDomain,
 } from './saas-manager-instance.domain';
 import {
+  SAAS_PLATFORM_QUICK_FILTERS,
   toSaasPlatformContractEndBuckets,
   toSaasPlatformEndDateRanges,
+  toSaasPlatformQuickFilterCriteriaOfEach,
 } from './saas-manager-instance.helper';
 
 const CUSTOMER = 'Domain test customer';
@@ -1292,6 +1295,226 @@ describe('saas manager instance domain', () => {
         }).toEqual({ count: expected, totalCount: expected });
       }
     );
+  });
+
+  describe('loadInServiceInstances filtered on a quick filter', () => {
+    const QUICK_FILTER_CUSTOMER = 'Quick filter test customer';
+    const usage = (percent: number) => ({ percent, used: 1, limit: 100 });
+    const HEALTHY = { sla_cmtd: 99.99, storage: { es_used_size: usage(10) } };
+    // Each instance is healthy except where its name says otherwise. The health issues are stored as the push rates them,
+    // the thresholds are in the unit tests of readSaasManagerInstanceListedValues. The end dates are read at NOW:
+    // 2027-01-25 has 89 started days left, 2027-01-26 has 90.
+    const INSTANCES = {
+      sla: { sla_cmtd: 99.5 },
+      slaBelowTarget: { sla_cmtd: 99.97 },
+      slaOnTarget: { sla_cmtd: 99.98 },
+      database: { sla_cmtd: 99.99, storage: { es_used_size: usage(80.01) } },
+      databaseAtLimit: {
+        sla_cmtd: 99.99,
+        storage: { es_used_size: usage(80) },
+      },
+      fileStorage: { sla_cmtd: 99.99, storage: { s3_used_size: usage(95) } },
+      ended: { ...HEALTHY, end_date: '2026-10-28' },
+      renewal89Days: { ...HEALTHY, end_date: '2027-01-25' },
+      renewal90Days: { ...HEALTHY, end_date: '2027-01-26' },
+      noMeasure: {},
+      connected: HEALTHY,
+      // Only registered as an XTM One platform: not connected.
+      xtmOneOnly: HEALTHY,
+      planXlNeedingAttention: { plan: 'XL', sla_cmtd: 99.5 },
+      planXlHealthy: { plan: 'XL', ...HEALTHY },
+    };
+    type InstanceKey = keyof typeof INSTANCES;
+    const ids = new Map<string, string>();
+    const outOfServiceIds: string[] = [];
+    const registrations: ServiceInstanceId[] = [];
+    let countsBefore: Record<string, number>;
+
+    const criteriaByQuickFilter = toSaasPlatformQuickFilterCriteriaOfEach(NOW);
+
+    const countsOf = async (): Promise<Record<string, number>> =>
+      Object.fromEntries(
+        (
+          await SaasManagerInstanceDomain.loadInServiceQuickFilterCounts(
+            criteriaByQuickFilter
+          )
+        ).map(({ value, count }) => [value, count])
+      );
+
+    beforeAll(async () => {
+      countsBefore = await countsOf();
+      for (const [key, data] of Object.entries(INSTANCES)) {
+        ids.set(
+          key,
+          await TestHelper.saasManagerInstance.create({
+            customer_name: QUICK_FILTER_CUSTOMER,
+            product: SaasProduct.Octi,
+            data,
+          })
+        );
+      }
+      // Not in service, and on every tile but the connection
+      outOfServiceIds.push(
+        await TestHelper.saasManagerInstance.create({
+          customer_name: QUICK_FILTER_CUSTOMER,
+          status_family: '__disabled_family__',
+          data: { sla_cmtd: 50, end_date: '2026-10-28' },
+        })
+      );
+      registrations.push(
+        await TestHelper.saasManagerInstance.register({
+          platformId: ids.get('connected') as string,
+        }),
+        await TestHelper.saasManagerInstance.register({
+          platformId: ids.get('xtmOneOnly') as string,
+          serviceDefinitionId: SERVICES.DEFINITIONS.XTMONE_REGISTRATION.ID,
+        })
+      );
+    });
+
+    afterAll(async () => {
+      await TestHelper.saasManagerInstance.unregister(registrations);
+      await TestHelper.saasManagerInstance.delete([
+        ...ids.values(),
+        ...outOfServiceIds,
+      ]);
+    });
+
+    const idsKept = async (
+      quickFilter: SaasPlatformQuickFilter,
+      filters: { searchTerm?: string; plans?: SaasPlatformPlan[] } = {}
+    ) => {
+      const connection = await SaasManagerInstanceDomain.loadInServiceInstances(
+        {
+          first: 50,
+          orderBy: SaasPlatformOrdering.CustomerName,
+          orderMode: OrderingMode.Asc,
+          searchTerm: QUICK_FILTER_CUSTOMER,
+          ...filters,
+          quickFilter: criteriaByQuickFilter[quickFilter],
+        }
+      );
+      return {
+        totalCount: connection.totalCount,
+        ids: connection.edges.map(({ node }) => node.id).sort(),
+      };
+    };
+
+    const sortedIdsOfKeys = (keys: InstanceKey[]) =>
+      keys.map((key) => ids.get(key)).sort();
+
+    // The platform whose only registration is an XTM One one is not connected.
+    const ALL_BUT_CONNECTED = (Object.keys(INSTANCES) as InstanceKey[]).filter(
+      (key) => key !== 'connected'
+    );
+    const EXPECTED: Record<SaasPlatformQuickFilter, InstanceKey[]> = {
+      [SaasPlatformQuickFilter.NeedsAttention]: [
+        'sla',
+        'slaBelowTarget',
+        'database',
+        'fileStorage',
+        'ended',
+        'renewal89Days',
+        'planXlNeedingAttention',
+      ],
+      [SaasPlatformQuickFilter.RenewalsUnder_90Days]: [
+        'ended',
+        'renewal89Days',
+      ],
+      [SaasPlatformQuickFilter.StorageOver_80Percent]: [
+        'database',
+        'fileStorage',
+      ],
+      [SaasPlatformQuickFilter.SlaBelowTarget]: [
+        'sla',
+        'slaBelowTarget',
+        'planXlNeedingAttention',
+      ],
+      [SaasPlatformQuickFilter.NotConnectedToHub]: ALL_BUT_CONNECTED,
+    };
+
+    it.each(SAAS_PLATFORM_QUICK_FILTERS)(
+      'should keep the instances in service the %s tile says',
+      async (quickFilter) => {
+        // When
+        const result = await idsKept(quickFilter);
+
+        // Then
+        expect(result).toEqual({
+          totalCount: EXPECTED[quickFilter].length,
+          ids: sortedIdsOfKeys(EXPECTED[quickFilter]),
+        });
+      }
+    );
+
+    it.each([
+      {
+        filterName: 'the search term',
+        filters: { searchTerm: `${QUICK_FILTER_CUSTOMER} nothing` },
+        expectedKeys: [] as InstanceKey[],
+      },
+      {
+        filterName: 'the plans',
+        filters: { plans: [SaasPlatformPlan.Xl] },
+        expectedKeys: ['planXlNeedingAttention'] as InstanceKey[],
+      },
+    ])(
+      'should keep the instances of both the tile and $filterName',
+      async ({ filters, expectedKeys }) => {
+        // When
+        const result = await idsKept(
+          SaasPlatformQuickFilter.NeedsAttention,
+          filters
+        );
+
+        // Then
+        expect(result).toEqual({
+          totalCount: expectedKeys.length,
+          ids: sortedIdsOfKeys(expectedKeys),
+        });
+      }
+    );
+
+    it('should count in each tile as many instances in service as the list keeps', async () => {
+      // When
+      const counts = await countsOf();
+
+      // Then
+      expect(
+        SAAS_PLATFORM_QUICK_FILTERS.map((quickFilter) => [
+          quickFilter,
+          (counts[quickFilter] ?? 0) - (countsBefore[quickFilter] ?? 0),
+        ])
+      ).toEqual(
+        SAAS_PLATFORM_QUICK_FILTERS.map((quickFilter) => [
+          quickFilter,
+          EXPECTED[quickFilter].length,
+        ])
+      );
+    });
+
+    it('should count in the facets the instances of the tile, as the list keeps', async () => {
+      // When
+      const facets = await SaasManagerInstanceDomain.loadInServiceFacets(
+        {
+          searchTerm: QUICK_FILTER_CUSTOMER,
+          quickFilter:
+            criteriaByQuickFilter[
+              SaasPlatformQuickFilter.StorageOver_80Percent
+            ],
+        },
+        contractEndBucketsOf()
+      );
+
+      // Then
+      expect(TestHelper.saasManagerInstance.facetCounts(facets)).toMatchObject({
+        products: { [SaasProduct.Octi]: 2 },
+        health: {
+          [SaasPlatformHealth.Database]: 1,
+          [SaasPlatformHealth.FileStorage]: 1,
+        },
+      });
+    });
   });
 
   describe('loadInServiceInstances ordered as the board shows', () => {

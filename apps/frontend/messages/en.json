@@ -64,6 +64,30 @@
     "SearchPlatform": "Search platform",
     "SearchPlatformPlaceholder": "Customer, organization or admin email",
     "ClearSearch": "Clear search",
+    "QuickFilters": {
+      "Title": "Quick filters",
+      "CountUnavailable": "Count unavailable",
+      "NeedsAttention": {
+        "Label": "Needs attention",
+        "Hint": "Health issue or renewal soon"
+      },
+      "Renewals": {
+        "Label": "Renewals < 90 days",
+        "Hint": "Contract end under 90 days"
+      },
+      "Storage": {
+        "Label": "Storage over 80%",
+        "Hint": "Database or file storage"
+      },
+      "Sla": {
+        "Label": "SLA below 99.98%",
+        "Hint": "Availability this month"
+      },
+      "NotConnected": {
+        "Label": "Not connected to Hub",
+        "Hint": "No customer metrics page"
+      }
+    },
     "Tour": {
       "Table": "This board lists every SaaS platform from the SaaS Manager, with the data it reports.",
       "Search": "Search for a platform by customer name, organization or organization admin email.",
