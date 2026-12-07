@@ -66,6 +66,7 @@
     "ClearSearch": "Clear search",
     "QuickFilters": {
       "Title": "Quick filters",
+      "CountUnavailable": "Count unavailable",
       "NeedsAttention": {
         "Label": "Needs attention",
         "Hint": "Health issue or renewal soon"

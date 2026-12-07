@@ -66,6 +66,7 @@
     "ClearSearch": "検索をクリア",
     "QuickFilters": {
       "Title": "クイックフィルター",
+      "CountUnavailable": "件数を取得できません",
       "NeedsAttention": {
         "Label": "要対応",
         "Hint": "ヘルスの問題または更新が近い"

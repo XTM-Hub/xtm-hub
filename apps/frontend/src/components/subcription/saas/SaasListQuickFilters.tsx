@@ -63,7 +63,12 @@ export const SaasListQuickFilters = ({
                   isUrgent && 'text-feedback-error-primary'
                 )}>
                 {counts?.[value] ?? (
-                  <span aria-hidden="true">{COUNT_PLACEHOLDER}</span>
+                  <>
+                    <span aria-hidden="true">{COUNT_PLACEHOLDER}</span>
+                    <span className="sr-only">
+                      {t('CSMBoard.QuickFilters.CountUnavailable')}
+                    </span>
+                  </>
                 )}
               </span>
               <span className="content-base w-full truncate text-default-secondary">

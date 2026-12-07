@@ -65,6 +65,9 @@ describe('SaasListQuickFilters', () => {
     });
     expect(tile).toHaveTextContent('-');
     expect(screen.getAllByText('-')[0]).toHaveAttribute('aria-hidden', 'true');
+    expect(
+      screen.getAllByText('CSMBoard.QuickFilters.CountUnavailable')
+    ).toHaveLength(5);
     expect(onChange).toHaveBeenCalledWith(
       SaasPlatformQuickFilter.RenewalsUnder_90Days
     );
