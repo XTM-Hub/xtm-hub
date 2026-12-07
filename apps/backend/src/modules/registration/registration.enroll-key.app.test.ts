@@ -408,16 +408,15 @@ describe('registration app, enrollPlatformKey', () => {
         });
       });
 
-      it('should refuse an assertion sent a second time', async () => {
+      it('should refuse an assertion already used while its token still matches', async () => {
         // Given
         const caller = await createCaller();
         const key = await createKey({ platformId: caller.platformId });
         const assertion = await key.sign();
-        await enrollInstanceKey({
-          platformId: caller.platformId,
-          token: caller.token,
-          key,
-          assertion,
+        const [jti] = key.signedJtis;
+        await TestHelper.platformAssertionJti.create({
+          jti: jti!,
+          expires_at: new Date(Date.now() + 120_000),
         });
 
         // When
@@ -432,6 +431,116 @@ describe('registration app, enrollPlatformKey', () => {
         await expect(enrollment).rejects.toThrow(
           UnauthenticatedErrorCode.PlatformAssertionInvalid
         );
+        expect(await loadConfiguration(caller.platformId)).toMatchObject({
+          token: caller.token,
+          public_key_id: null,
+        });
+      });
+
+      it.each([
+        {
+          name: 'an OpenCTI registration signed as another product',
+          serviceDefinitionId: SERVICES.DEFINITIONS.OPENCTI_REGISTRATION.ID,
+          identifier: PlatformIdentifier.Openaev,
+        },
+        {
+          name: 'an OpenAEV registration without tenant',
+          serviceDefinitionId: SERVICES.DEFINITIONS.OPENAEV_REGISTRATION.ID,
+          identifier: PlatformIdentifier.Openaev,
+        },
+      ])(
+        'should refuse a key no signed call of $name could use, and keep the token',
+        async ({ serviceDefinitionId, identifier }) => {
+          // Given
+          const caller = await createCaller({ serviceDefinitionId });
+          const key = await createKey({
+            platformId: caller.platformId,
+            identifier,
+          });
+
+          // When
+          const enrollment = enrollInstanceKey({
+            platformId: caller.platformId,
+            token: caller.token,
+            key,
+          });
+
+          // Then
+          await expect(enrollment).rejects.toThrow(
+            UnauthenticatedErrorCode.PlatformAssertionInvalid
+          );
+          expect(await loadConfiguration(caller.platformId)).toMatchObject({
+            token: caller.token,
+            public_key_id: null,
+          });
+        }
+      );
+    });
+
+    describe('what a proof writes', () => {
+      it('should record the proof when the token matches a registration', async () => {
+        // Given
+        const caller = await createCaller();
+        const key = await createKey({ platformId: caller.platformId });
+
+        // When
+        await enrollInstanceKey({
+          platformId: caller.platformId,
+          token: caller.token,
+          key,
+        });
+
+        // Then
+        expect(
+          await TestHelper.platformAssertionJti.loadAll(key.signedJtis)
+        ).toHaveLength(1);
+      });
+
+      it('should write nothing for a proof whose token matches no registration', async () => {
+        // Given
+        const caller = await createCaller();
+        const key = await createKey({ platformId: caller.platformId });
+
+        // When
+        const result = await enrollInstanceKey({
+          platformId: caller.platformId,
+          token: uuidv4(),
+          key,
+        });
+
+        // Then
+        expect(result).toEqual({
+          status: PlatformKeyEnrollmentStatus.NotFound,
+        });
+        expect(
+          await TestHelper.platformAssertionJti.loadAll(key.signedJtis)
+        ).toEqual([]);
+      });
+
+      it('should answer enrolled again, writing nothing, to a proof replayed after the enrollment', async () => {
+        // Given
+        const caller = await createCaller();
+        const key = await createKey({ platformId: caller.platformId });
+        const assertion = await key.sign();
+        await enrollInstanceKey({
+          platformId: caller.platformId,
+          token: caller.token,
+          key,
+          assertion,
+        });
+
+        // When
+        const result = await enrollInstanceKey({
+          platformId: caller.platformId,
+          token: caller.token,
+          key,
+          assertion,
+        });
+
+        // Then
+        expect(result).toEqual({
+          status: PlatformKeyEnrollmentStatus.Enrolled,
+        });
       });
     });
   });

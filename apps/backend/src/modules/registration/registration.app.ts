@@ -82,6 +82,7 @@ import { TelemetryApp } from '../telemetry/telemetry.app';
 import { TelemetryHelper } from '../telemetry/telemetry.helper';
 import { PlatformAssertionDomain } from './platform-assertion/platform-assertion.domain';
 import {
+  FullPlatformConfiguration,
   PLATFORM_KEY_UNIQUE_CONSTRAINT,
   PlatformConfigurationDomain,
   PlatformPublicKey,
@@ -257,6 +258,8 @@ enum KeyEnrollmentRefusal {
   MISSING_ASSERTION = 'MISSING_ASSERTION',
   TENANT_MISMATCH = 'TENANT_MISMATCH',
   HTU_NOT_ALLOWED = 'HTU_NOT_ALLOWED',
+  IDENTIFIER_MISMATCH = 'IDENTIFIER_MISMATCH',
+  TENANT_REQUIRED = 'TENANT_REQUIRED',
   REPLAYED = 'REPLAYED',
 }
 
@@ -340,15 +343,47 @@ const proveKeyPossession = async <TenantId extends string | null>(
   return { tenantId, token, publicKey: jwk, claims };
 };
 
-// The token names the registration: the conditional update stores the key when the registration holds no key or this
-// one. When it matches nothing (the token is already gone, unknown, or the registration holds another key), the keys
-// enrolled for the platform and tenant decide: this key answers enrolled (a retry, or the loser of two concurrent
-// calls), another one conflict, none not_found.
+// The registration the token names, when it is active: the key is enrolled there.
+const loadRegistrationOfToken = async (
+  platformId: string,
+  { tenantId, token }: ProvenKeyEnrollment<string | null>
+): Promise<FullPlatformConfiguration | undefined> =>
+  token
+    ? PlatformConfigurationDomain.loadResolvedConfigurationByPlatformAndToken({
+        platform_id: platformId,
+        token,
+        tenant_id: tenantId ?? undefined,
+        withoutTenantId: tenantId === null,
+        activeOnly: true,
+      })
+    : undefined;
+
+// The rules every signed call of the registration is held to (authenticatePlatform): checked before the key is stored,
+// so the Hub never revokes a token for a key whose calls it would then refuse.
+const refuseUnusableKey = (
+  platformId: string,
+  { tenantId, claims }: ProvenKeyEnrollment<string | null>,
+  { platformIdentifier }: FullPlatformConfiguration
+): void => {
+  if (claims.identifier !== platformIdentifier) {
+    refuseKeyEnrollment(platformId, KeyEnrollmentRefusal.IDENTIFIER_MISMATCH);
+  }
+  // OpenAEV signs with one key per tenant: a key of the whole instance would sign no call it accepts.
+  if (platformIdentifier === PlatformIdentifier.Openaev && tenantId === null) {
+    refuseKeyEnrollment(platformId, KeyEnrollmentRefusal.TENANT_REQUIRED);
+  }
+};
+
+// Stores the key on the registration its token matched, with a conditional update: the registration must still hold
+// that token, be active, and hold no key or this one. When nothing matches (no registration of the token, the token is
+// already gone, or the registration holds another key), the keys enrolled for the platform and tenant decide: this key
+// answers enrolled (a retry, or the loser of two concurrent calls), another one conflict, none not_found.
 const enrollRegistrationKey = async (
   platformId: string,
-  { tenantId, token, publicKey }: ProvenKeyEnrollment<string | null>
+  { tenantId, token, publicKey }: ProvenKeyEnrollment<string | null>,
+  registration: FullPlatformConfiguration | undefined
 ): Promise<PlatformKeyEnrollmentStatus> => {
-  if (token) {
+  if (registration && token) {
     try {
       const enrolled = await PlatformConfigurationDomain.enrollKey({
         platform_id: platformId,
@@ -379,8 +414,10 @@ const enrollRegistrationKey = async (
     : PlatformKeyEnrollmentStatus.NotFound;
 };
 
-// Every proof of the call is checked before any jti is consumed or any key stored: one bad proof refuses the whole
-// call. Then each registration is enrolled on its own, so one answer never changes another.
+// Nothing is written before every proof verified and every registration the tokens match accepts its key: one refusal
+// refuses the whole call. The jti of a proof is consumed only when its token matched a registration, the only case that
+// writes a key: an anonymous caller signing with a key of its own never writes anything, and replaying an answer that
+// writes nothing is harmless. Then each registration is enrolled on its own, so one answer never changes another.
 const enrollKeys = async <TenantId extends string | null>(
   platformId: string,
   requests: KeyEnrollmentRequest<TenantId>[]
@@ -389,7 +426,18 @@ const enrollKeys = async <TenantId extends string | null>(
   for (const request of requests) {
     proven.push(await proveKeyPossession(platformId, request));
   }
-  for (const { claims } of proven) {
+  const registrations: (FullPlatformConfiguration | undefined)[] = [];
+  for (const enrollment of proven) {
+    const registration = await loadRegistrationOfToken(platformId, enrollment);
+    if (registration) {
+      refuseUnusableKey(platformId, enrollment, registration);
+    }
+    registrations.push(registration);
+  }
+  for (const [index, { claims }] of proven.entries()) {
+    if (!registrations[index]) {
+      continue;
+    }
     const consumed = await PlatformAssertionDomain.consumeJti({
       jti: claims.jti,
       expiresAt: new Date(
@@ -401,11 +449,16 @@ const enrollKeys = async <TenantId extends string | null>(
     }
   }
   const results: KeyEnrollmentResult<TenantId>[] = [];
-  for (const enrollment of proven) {
-    const status = await enrollRegistrationKey(platformId, enrollment);
+  for (const [index, enrollment] of proven.entries()) {
+    const status = await enrollRegistrationKey(
+      platformId,
+      enrollment,
+      registrations[index]
+    );
     logApp.info('Platform key enrollment', {
       platformId,
-      tenantId: enrollment.tenantId,
+      ...(enrollment.tenantId !== null &&
+        isUuid(enrollment.tenantId) && { tenantId: enrollment.tenantId }),
       status,
     });
     results.push({ tenantId: enrollment.tenantId, status });
