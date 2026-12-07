@@ -1,3 +1,4 @@
+import { ApolloServerErrorCode } from '@apollo/server/errors';
 import { toGlobalId } from 'graphql-relay/node/node.js';
 import { v4 as uuidv4 } from 'uuid';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -6,6 +7,7 @@ import { TEST_ORGANIZATIONS } from '../../../tests/tests.const';
 import { ApiTokenScope } from '../../__generated__/resolvers-types';
 import { ApiTokenId } from '../../model/kanel/public/ApiToken';
 import {
+  BadRequestErrorCode,
   ForbiddenErrorCode,
   NotFoundErrorCode,
   UnauthenticatedErrorCode,
@@ -273,7 +275,7 @@ describe('revokeApiToken mutation', () => {
       expect(revoke).not.toHaveBeenCalled();
     });
 
-    it('should answer NOT_FOUND without a database error for an id that is not a uuid', async () => {
+    it('should answer a bad request, without a database error, for an id that is not a uuid', async () => {
       // Given
       const revoke = vi.spyOn(ApiTokenApp, 'revoke');
       const loadById = vi.spyOn(ApiTokenDomain, 'loadById');
@@ -283,8 +285,15 @@ describe('revokeApiToken mutation', () => {
         id: 'not-a-uuid',
       });
 
-      // Then
-      expectNotFound(errors);
+      // Then the id scalar refuses it before any resolver or query runs
+      expect(errors).toMatchObject([
+        {
+          message: expect.stringContaining(
+            BadRequestErrorCode.InvalidIdentifier
+          ),
+          extensions: { code: ApolloServerErrorCode.BAD_USER_INPUT },
+        },
+      ]);
       expect(loadById).not.toHaveBeenCalled();
       expect(revoke).not.toHaveBeenCalled();
     });
