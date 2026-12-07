@@ -12,25 +12,6 @@ import {
   zodToHtmlInputProps,
 } from './utils';
 
-// Only the top level is an accordion: the fields of a nested object stack without one, as the design system
-// forbids an accordion inside an accordion (Accordion RFC, Q16).
-const FieldStack = ({
-  isTopLevel,
-  children,
-}: {
-  isTopLevel: boolean;
-  children: ReactNode;
-}) =>
-  isTopLevel ? (
-    <Accordion
-      type="multiple"
-      className="space-y-5">
-      {children}
-    </Accordion>
-  ) : (
-    <div className="space-y-5">{children}</div>
-  );
-
 const AutoFormObject = ({
   schema,
   fieldConfig,
