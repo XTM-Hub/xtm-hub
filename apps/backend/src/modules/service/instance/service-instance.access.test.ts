@@ -4,6 +4,7 @@ import { TestHelper } from '../../../../tests/helper/test.helper';
 import { SERVICES, TEST_ORGANIZATIONS } from '../../../../tests/tests.const';
 import {
   OrderingMode,
+  OrganizationCapability,
   PlatformContract,
   RegisteredPlatform,
   SeoServiceInstance,
@@ -88,12 +89,6 @@ const prepareWithoutFixtures = (
     }),
 });
 
-const OPEN_TO_ANYONE = {
-  anonymous: 'allowed',
-  user: 'allowed',
-  admin: 'allowed',
-} as const;
-
 describe('serviceInstances query', () => {
   TestHelper.expectAccessMatrix({
     operation: `query {
@@ -107,14 +102,7 @@ describe('serviceInstances query', () => {
       vi
         .spyOn(ServiceInstanceDomain, 'loadServiceInstances')
         .mockResolvedValue(EMPTY_SERVICE_CONNECTION),
-    expected: {
-      anonymous: UnauthenticatedErrorCode.Unauthenticated,
-      user: 'allowed',
-      admin: 'allowed',
-      memberWithoutCapability: 'allowed',
-      otherOrganization: 'allowed',
-      nonMember: 'allowed',
-    },
+    expected: TestHelper.expectedAccess.LOGGED_IN,
     ...prepareWithoutFixtures({}, { serviceInstances: { totalCount: 0 } }),
   });
 });
@@ -144,14 +132,7 @@ describe('serviceInstanceById query on a public service instance', () => {
   TestHelper.expectAccessMatrix({
     operation: SERVICE_INSTANCE_BY_ID_OPERATION,
     guarded: spyOnLoadServiceInstance,
-    expected: {
-      anonymous: UnauthenticatedErrorCode.Unauthenticated,
-      user: 'allowed',
-      admin: 'allowed',
-      memberWithoutCapability: 'allowed',
-      otherOrganization: 'allowed',
-      nonMember: 'allowed',
-    },
+    expected: TestHelper.expectedAccess.LOGGED_IN,
     prepare: prepareServiceInstanceById({ isPublic: true }),
   });
 });
@@ -161,12 +142,9 @@ describe('serviceInstanceById query on a non public service instance of the orga
     operation: SERVICE_INSTANCE_BY_ID_OPERATION,
     guarded: spyOnLoadServiceInstance,
     expected: {
-      anonymous: UnauthenticatedErrorCode.Unauthenticated,
-      user: 'allowed',
-      admin: 'allowed',
-      memberWithoutCapability: 'allowed',
-      otherOrganization: NotFoundErrorCode.NotFound,
-      nonMember: NotFoundErrorCode.NotFound,
+      ...TestHelper.expectedAccess.LOGGED_IN,
+      secondOrgaAdmin: NotFoundErrorCode.NotFound,
+      'secondOrgaAdmin.token': NotFoundErrorCode.NotFound,
     },
     prepare: prepareServiceInstanceById({
       isPublic: false,
@@ -181,12 +159,11 @@ describe('serviceInstanceById query on a non public service instance of the seco
     operation: SERVICE_INSTANCE_BY_ID_OPERATION,
     guarded: spyOnLoadServiceInstance,
     expected: {
-      anonymous: UnauthenticatedErrorCode.Unauthenticated,
-      user: NotFoundErrorCode.NotFound,
-      admin: 'allowed',
-      memberWithoutCapability: NotFoundErrorCode.NotFound,
-      otherOrganization: 'allowed',
-      nonMember: NotFoundErrorCode.NotFound,
+      ...TestHelper.expectedAccess.LOGGED_IN,
+      filigranMember: NotFoundErrorCode.NotFound,
+      'filigranMember.token': NotFoundErrorCode.NotFound,
+      otherPortalCapabilitiesHolder: NotFoundErrorCode.NotFound,
+      otherOrganizationCapabilitiesHolder: NotFoundErrorCode.NotFound,
     },
     prepare: prepareServiceInstanceById({
       isPublic: false,
@@ -200,12 +177,13 @@ describe('serviceInstanceById query on a non public service instance nobody subs
     operation: SERVICE_INSTANCE_BY_ID_OPERATION,
     guarded: spyOnLoadServiceInstance,
     expected: {
-      anonymous: UnauthenticatedErrorCode.Unauthenticated,
-      user: NotFoundErrorCode.NotFound,
-      admin: 'allowed',
-      memberWithoutCapability: NotFoundErrorCode.NotFound,
-      otherOrganization: NotFoundErrorCode.NotFound,
-      nonMember: NotFoundErrorCode.NotFound,
+      ...TestHelper.expectedAccess.LOGGED_IN,
+      filigranMember: NotFoundErrorCode.NotFound,
+      'filigranMember.token': NotFoundErrorCode.NotFound,
+      secondOrgaAdmin: NotFoundErrorCode.NotFound,
+      'secondOrgaAdmin.token': NotFoundErrorCode.NotFound,
+      otherPortalCapabilitiesHolder: NotFoundErrorCode.NotFound,
+      otherOrganizationCapabilitiesHolder: NotFoundErrorCode.NotFound,
     },
     prepare: prepareServiceInstanceById({ isPublic: false }),
   });
@@ -216,12 +194,13 @@ describe('serviceInstanceById query on an unknown service instance', () => {
     operation: SERVICE_INSTANCE_BY_ID_OPERATION,
     guarded: spyOnLoadServiceInstance,
     expected: {
-      anonymous: UnauthenticatedErrorCode.Unauthenticated,
-      user: NotFoundErrorCode.NotFound,
-      admin: 'allowed',
-      memberWithoutCapability: NotFoundErrorCode.NotFound,
-      otherOrganization: NotFoundErrorCode.NotFound,
-      nonMember: NotFoundErrorCode.NotFound,
+      ...TestHelper.expectedAccess.LOGGED_IN,
+      filigranMember: NotFoundErrorCode.NotFound,
+      'filigranMember.token': NotFoundErrorCode.NotFound,
+      secondOrgaAdmin: NotFoundErrorCode.NotFound,
+      'secondOrgaAdmin.token': NotFoundErrorCode.NotFound,
+      otherPortalCapabilitiesHolder: NotFoundErrorCode.NotFound,
+      otherOrganizationCapabilitiesHolder: NotFoundErrorCode.NotFound,
     },
     ...prepareWithoutFixtures(
       { serviceInstanceId: uuidv4() },
@@ -237,7 +216,7 @@ describe('serviceInstanceLinksByTags query', () => {
       vi
         .spyOn(ServiceInstanceApp, 'loadLinkServiceInstancesByTags')
         .mockResolvedValue([]),
-    expected: OPEN_TO_ANYONE,
+    expected: TestHelper.expectedAccess.PUBLIC,
     ...prepareWithoutFixtures({}, { serviceInstanceLinksByTags: [] }),
   });
 });
@@ -250,7 +229,7 @@ describe('seoServiceInstances query', () => {
       vi
         .spyOn(ServiceInstanceApp, 'loadSeoServiceInstances')
         .mockResolvedValue([]),
-    expected: OPEN_TO_ANYONE,
+    expected: TestHelper.expectedAccess.PUBLIC,
     ...prepareWithoutFixtures({}, { seoServiceInstances: [] }),
   });
 });
@@ -262,7 +241,7 @@ describe('seoServiceInstance query', () => {
       vi
         .spyOn(ServiceInstanceApp, 'loadSeoServiceInstance')
         .mockResolvedValue(buildSeoServiceInstance()),
-    expected: OPEN_TO_ANYONE,
+    expected: TestHelper.expectedAccess.PUBLIC,
     ...prepareWithoutFixtures(
       { slug: 'a-service' },
       { seoServiceInstance: { slug: 'a-service' } }
@@ -280,14 +259,7 @@ describe('addServicePicture mutation', () => {
       vi
         .spyOn(ServiceInstanceApp, 'addServicePicture')
         .mockResolvedValue(buildServiceInstance()),
-    expected: {
-      anonymous: UnauthenticatedErrorCode.Unauthenticated,
-      user: ForbiddenErrorCode.ForbiddenAccess,
-      admin: 'allowed',
-      memberWithoutCapability: ForbiddenErrorCode.ForbiddenAccess,
-      otherOrganization: ForbiddenErrorCode.ForbiddenAccess,
-      nonMember: ForbiddenErrorCode.ForbiddenAccess,
-    },
+    expected: TestHelper.expectedAccess.PLATFORM_ADMIN_ONLY,
     ...prepareWithoutFixtures(
       { serviceInstanceId: uuidv4() },
       { addServicePicture: { name: 'service instance' } }
@@ -304,14 +276,25 @@ describe('updatePlatformServiceMetadata mutation', () => {
       vi
         .spyOn(ServiceInstanceApp, 'updatePlatformServiceMetadata')
         .mockResolvedValue(buildRegisteredPlatform()),
+    capabilities: {
+      organization: [OrganizationCapability.ManagePlatformRegistration],
+    },
     expected: {
       anonymous: UnauthenticatedErrorCode.Unauthenticated,
-      user: ForbiddenErrorCode.MissingCapabilityOnOrganization,
-      admin: 'allowed',
-      memberWithoutCapability:
+      filigranMember: ForbiddenErrorCode.MissingCapabilityOnOrganization,
+      secondOrgaAdmin: 'allowed',
+      'secondOrgaAdmin.token': 'allowed',
+      platformAdmin: 'allowed',
+      system: UnauthenticatedErrorCode.Unauthenticated,
+      platform: UnauthenticatedErrorCode.Unauthenticated,
+      'platform.assertion': UnauthenticatedErrorCode.Unauthenticated,
+      'platform.refusedAssertion': UnauthenticatedErrorCode.Unauthenticated,
+      otherPortalCapabilitiesHolder:
         ForbiddenErrorCode.MissingCapabilityOnOrganization,
-      otherOrganization: ForbiddenErrorCode.MissingCapabilityOnOrganization,
-      nonMember: NotFoundErrorCode.NotFound,
+      otherOrganizationCapabilitiesHolder:
+        ForbiddenErrorCode.MissingCapabilityOnOrganization,
+      'holds:organization:MANAGE_PLATFORM_REGISTRATION': 'allowed',
+      'holds:organization:MANAGE_PLATFORM_REGISTRATION.token': 'allowed',
     },
     ...prepareWithoutFixtures(
       { input: { serviceInstanceId: uuidv4() } },
