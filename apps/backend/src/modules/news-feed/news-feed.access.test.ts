@@ -1,4 +1,4 @@
-import { describe, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
   ForbiddenErrorCode,
@@ -36,6 +36,89 @@ describe('consumeProvisionedNewsFeedItems mutation', () => {
         cleanup: platformCaller.cleanup,
       };
     },
+  });
+});
+
+describe('consumeProvisionedNewsFeedItems mutation with a keyed registration', () => {
+  const executeAsPlatform = TestHelper.useGraphqlAsPlatform();
+  const CONSUME = `mutation {
+    consumeProvisionedNewsFeedItems { news_feed_items { id } }
+  }`;
+  const EMPTY_CONSUMPTION = { news_feed_items: [] };
+  const cleanups: (() => Promise<void>)[] = [];
+
+  const givenKeyedCaller = async () => {
+    const caller = await TestHelper.keyedPlatformCaller.create();
+    cleanups.push(caller.cleanup);
+    return caller;
+  };
+  const assertionHeaders = TestHelper.keyedPlatformCaller.assertionHeaders;
+
+  afterEach(async () => {
+    await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()));
+  });
+
+  it('should consume the items of the registration when the assertion is valid', async () => {
+    // Given
+    const caller = await givenKeyedCaller();
+    const consume = vi.spyOn(NewsFeedApp, 'consumeProvisionedNewsFeedItems');
+
+    // When
+    const result = await executeAsPlatform(
+      assertionHeaders(await caller.sign()),
+      CONSUME
+    );
+
+    // Then
+    expect(result).toMatchObject({
+      data: { consumeProvisionedNewsFeedItems: EMPTY_CONSUMPTION },
+    });
+    expect(consume).toHaveBeenCalledExactlyOnceWith({
+      registration: expect.objectContaining({
+        platformConfiguration: expect.objectContaining({
+          service_instance_id: caller.serviceInstanceId,
+        }),
+      }),
+    });
+  });
+
+  it('should authenticate every field of one request with its single assertion', async () => {
+    // Given
+    const caller = await givenKeyedCaller();
+
+    // When
+    const result = await executeAsPlatform(
+      assertionHeaders(await caller.sign()),
+      `mutation {
+        first: consumeProvisionedNewsFeedItems { news_feed_items { id } }
+        second: consumeProvisionedNewsFeedItems { news_feed_items { id } }
+      }`
+    );
+
+    // Then
+    expect(result).toEqual({
+      data: { first: EMPTY_CONSUMPTION, second: EMPTY_CONSUMPTION },
+    });
+  });
+
+  it('should refuse with PLATFORM_ASSERTION_INVALID an assertion sent a second time', async () => {
+    // Given
+    const caller = await givenKeyedCaller();
+    const headers = assertionHeaders(await caller.sign());
+    await executeAsPlatform(headers, CONSUME);
+    const consume = vi.spyOn(NewsFeedApp, 'consumeProvisionedNewsFeedItems');
+
+    // When
+    const result = await executeAsPlatform(headers, CONSUME);
+
+    // Then
+    expect(result.errors).toMatchObject([
+      {
+        message: UnauthenticatedErrorCode.PlatformAssertionInvalid,
+        extensions: { code: UnauthenticatedErrorCode.PlatformAssertionInvalid },
+      },
+    ]);
+    expect(consume).not.toHaveBeenCalled();
   });
 });
 

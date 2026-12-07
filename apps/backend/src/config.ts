@@ -65,7 +65,7 @@ interface PortalConfig {
     name: string;
     secret: string;
   };
-  trust_proxy: number | false;
+  trust_proxy: number | false | string[];
   local_dev: boolean;
   environment: string;
   enabled_features: string[];

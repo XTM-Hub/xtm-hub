@@ -17,8 +17,10 @@ import {
 } from '../../utils/error/error.code';
 import { mapToGraphQLError } from '../../utils/error/error.mapping';
 import { BadRequestError } from '../../utils/error/error.util';
+import { assertUuid } from '../../utils/uuid.util';
 import { DeploymentRequestDomain } from '../deployment/deployment.domain';
 import { ServiceGroupApp } from '../deployment/group/service-group.app';
+import { hasPlatformAssertion } from '../security-management/token/platform-authentication.util';
 import { extractPlatformToken } from '../security-management/token/platform-token.util';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
 import { RegistrationApp } from './registration.app';
@@ -89,6 +91,7 @@ const resolvers: Resolvers = {
     },
     canUnregisterPlatform: async (_, { input }) => {
       try {
+        assertUuid(input.platformId);
         const response = await RegistrationApp.canUnregisterPlatform(input);
 
         return {
@@ -152,7 +155,7 @@ const resolvers: Resolvers = {
         const payload = {
           ...input,
           // type may not be an OrganizationId, but can be a IsPlatformRegisteredOrganization
-          organizationId,
+          organizationId: assertUuid(organizationId),
         };
         return await RegistrationApp.registerPlatform(payload);
       } catch (error) {
@@ -215,7 +218,9 @@ const resolvers: Resolvers = {
         );
       }
       const token = extractPlatformToken(context.req);
-      if (!token) {
+      // The registration reads its own token below: an assertion the directive accepted could pair with the token of
+      // another trial. It registers with the token only, until a platform can register with its public key.
+      if (!token || hasPlatformAssertion(context.req)) {
         throw BadRequestError(UnknownErrorCode.UnknownError);
       }
       try {

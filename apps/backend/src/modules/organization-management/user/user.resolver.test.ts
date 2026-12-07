@@ -51,7 +51,11 @@ import {
   ROLE_ADMIN,
 } from '../../../portal.const';
 import { auth0ClientMock } from '../../../thirdparty/auth0/mock';
-import { ErrorCode } from '../../../utils/error/error.code';
+import {
+  BadRequestErrorCode,
+  ErrorCode,
+} from '../../../utils/error/error.code';
+import { ErrorType } from '../../../utils/error/error.type';
 import { loginFromProvider } from '../../security-management/authentication/auth-user';
 import { UserAdminApp } from './user-admin/user.admin.app';
 import { UserDomain } from './user-domain/user.domain';
@@ -759,6 +763,37 @@ describe('user mutation resolver', () => {
       await UserHelper.removeUser({ email: pendingUser.email });
     });
   });
+  describe('editUserCapabilities with an identifier that is not a uuid', () => {
+    it.each([
+      ['free text', 'not-a-uuid'],
+      ['a Type:uuid identifier', `User:${uuidv4()}`],
+    ])(
+      'should answer a bad request for %s, before any update',
+      async (_description, id) => {
+        // Given
+        const editUserCapabilities = vi.spyOn(
+          UserAdminApp,
+          'editUserCapabilities'
+        );
+
+        // When
+        const call = usersResolver.Mutation!.editUserCapabilities!(
+          {},
+          { id, input: { capabilities: [] } },
+          contextAdminSecondOrga,
+          GRAPHQL_RESOLVE_INFO
+        );
+
+        // Then
+        await expect(call).rejects.toMatchObject({
+          message: BadRequestErrorCode.InvalidIdentifier,
+          extensions: { code: ErrorType.BadRequest },
+        });
+        expect(editUserCapabilities).not.toHaveBeenCalled();
+      }
+    );
+  });
+
   describe('editMeUser', () => {
     let simpleUserSecondOrga: UserLoadUserBy;
     let auth0Spy: MockInstance;

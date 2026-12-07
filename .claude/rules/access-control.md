@@ -83,7 +83,7 @@ export default resolvers;
 | `@Guarded(publicServiceInstance({ serviceInstance: fromArg('service_instance_id') }))` | Anyone, anonymous included, on a public service instance: use it for an operation visitors may call, and put `loggedInGuard()` before it in an `allOf` to keep them out. Hands no `checked` | `NOT_FOUND` (hidden or unknown service instance, or no id) |
 | `@Guarded(allOf(sessionCallerGuard(), …))` | A caller who is not authenticated by an API token. Only inside `allOf`: see [Personal API tokens](#personal-api-tokens) | `UNAUTHENTICATED` (anonymous or disabled user), `NOT_ALLOWED_WITH_API_TOKEN` (API token caller) |
 | `@Guarded(callerIsGuard({ user: source }))` | The user the source names and nobody else: `BYPASS` does not pass | `UNAUTHENTICATED` (anonymous or disabled user), `NOT_FOUND` (another user, or no user from the source) |
-| `@Guarded(platformCallerGuard({ credential: 'registration' \| 'deploymentRequest' }))` | A platform sending valid `xtm-hub-platform-id` and `xtm-hub-platform-token` headers for the required credential: an `Active` registration with a subscribed organization, or a deployment request token in the `Active`, `Pending` or `Provisioning` hub status | `UNAUTHENTICATED` (missing, invalid or unknown credentials, other credential, inactive registration or other hub status, session ignored) |
+| `@Guarded(platformCallerGuard({ credential: 'registration' \| 'deploymentRequest' }))` | A platform sending a valid signed assertion (`xtm-hub-platform-assertion`), or valid `xtm-hub-platform-id` and `xtm-hub-platform-token` headers, for the required credential: an `Active` registration with a subscribed organization, or a deployment request token in the `Active`, `Pending` or `Provisioning` hub status | `UNAUTHENTICATED` (missing, invalid or unknown credentials, other credential, inactive registration or other hub status, session ignored); `PLATFORM_ASSERTION_INVALID`, `PLATFORM_KEY_MISMATCH` or `PLATFORM_TOKEN_REFUSED` when the platform sent an assertion or a token that is refused, see [Machine callers](#machine-callers) |
 
 A guard returns `allow()` or `deny(code)`. An exception from the guard, or anything else it returns, is a denial.
 An exception while building the principal (such as a database error) is not: it propagates and the resolver is not
@@ -167,14 +167,33 @@ same `NOT_FOUND` as for a row that does not exist.
 `platformCallerGuard({ credential })` is for an operation only a platform calls, with its platform headers, such as
 `consumeProvisionedNewsFeedItems`. The credential is required, with no default.
 
+The platform is authenticated by `authenticatePlatform`
+(`src/modules/security-management/token/platform-authentication.util.ts`), which the `@platform_token` directive,
+`contactUs` and the document download endpoint use too: a signed assertion when the request carries one, else the
+platform id and token. It judges the credential itself: the `credential`, `acceptedStatusesOnly`, `activeOnly` and
+`allowUnboundTrial` options say what the call accepts, so a caller never re-checks a match. A caller handles each
+outcome (`MISSING`, `REFUSED` with a code, `REJECTED`, `AUTHENTICATED`) with `handlePlatformAuthentication`, one
+handler per outcome. Do not write another lookup of the platform headers.
+
 - `registration`: a registered platform. The registration must be `Active` and have a subscribed organization.
 - `deploymentRequest`: a platform being deployed. The deployment request must be in a hub status
   `PLATFORM_ACCEPTED_HUB_STATUSES` lists (`src/security/platform-credential.ts`).
 - A caller with the other credential, or whose status is not accepted, is anonymous: `UNAUTHENTICATED`, and the
   resolver is not called. A call without headers is just unauthenticated and logs nothing.
+- A request with an assertion is judged on it alone: a refused assertion is never retried as a token. The assertion
+  names its registration (`iss`, `tenant_id`, the key id); its signature, the product (`identifier`) and, for OpenAEV,
+  the tenant must match that registration; its `jti` is consumed once. The organization is always the one of the
+  authenticated registration, never one the request names.
+- A refused assertion or token is thrown with its own code, not `UNAUTHENTICATED`, so the platform knows to reconnect:
+  `PLATFORM_ASSERTION_INVALID` (unreadable, expired, replayed, wrong product or tenant, signed for another path),
+  `PLATFORM_KEY_MISMATCH` (unknown key, bad signature, inactive registration) and `PLATFORM_TOKEN_REFUSED` (a token
+  of a platform that enrolled a key: enrolling replaces the token of its registration and of its trial deployment
+  request). Neither is ever echoed back.
+- An assertion carrying an `htu` claim opens that path only: the document download endpoint passes its own path, and
+  every other caller refuses such an assertion.
 - The resolver gets a platform `context.user` bound to the matched organization. It reads the caller with
   `requirePlatformCaller(context, credential)`, which returns the principal narrowed to that credential.
-- The credential lookup is not scoped by tenant: never use `platformCaller` to pick tenant data.
+- The token lookup is not scoped by tenant: never use `platformCaller` to pick tenant data.
 
 ```ts
 @Guarded(platformCallerGuard({ credential: 'registration' }))
@@ -246,7 +265,8 @@ Rows are `anonymous`, `user` (a member with no portal capability) and `admin` (a
 `serviceManager`, `serviceMember` and `serviceStranger` (organization members without organization capability, whose
 access to the service the fixture grants through `TestHelper.serviceRowUserIds`); one a system caller calls lists
 `system` and `invalidSystemToken`; one a platform calls lists `platform`, `invalidPlatformToken` and `unknownPlatform`
-(the fixture returns the `platformCredentials` of a registered platform, from `TestHelper.platformCaller.create()`);
+(the fixture returns the `platformCredentials` of a registered platform, from `TestHelper.platformCaller.create()`; a
+platform that enrolled a key and signs its assertions comes from `TestHelper.keyedPlatformCaller.create()`);
 one a token may call lists the token rows: `tokenRead`, `tokenReadWrite` and `tokenAdmin` (tokens of an organization
 administrator of SECOND ORGA, one per scope), `tokenOtherOrganization` (a `read_write` token of a member of Filigran),
 and, behind a `serviceGuard`, `tokenServiceManager` and `tokenServiceMember` (`read_write` tokens of the users of the

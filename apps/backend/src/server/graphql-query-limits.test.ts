@@ -1,11 +1,24 @@
 // The CommonJS build, like the graphql-sse validate that withQueryLimitRules wraps
-import { buildSchema, parse, specifiedRules, validate } from 'graphql/index.js';
+import {
+  buildSchema,
+  Kind,
+  parse,
+  specifiedRules,
+  validate,
+} from 'graphql/index.js';
+import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
+import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import {
   createQueryLimitsRule,
+  MAX_QUERY_COST,
+  PAGE_SIZE_LITERAL_RULE,
   QUERY_LIMIT_RULES,
+  SUBSCRIPTION_ONLY_RULE,
   withQueryLimitRules,
+  withSubscriptionOnlyRule,
 } from './graphql-query-limits';
+import { MAX_PAGE_SIZE } from './page-size-limit';
 
 const schema = buildSchema(`
   type Node {
@@ -73,6 +86,211 @@ describe('createQueryLimitsRule', () => {
   });
 });
 
+describe('the cost limit of createQueryLimitsRule', () => {
+  const costSchema = buildSchema(`
+    type Item {
+      id: ID!
+      name: String
+      children(first: Int, limit: Int): [Item!]!
+    }
+    type Query {
+      items(first: Int, last: Int): [Item!]!
+      defaulted(first: Int = 50): [Item!]!
+      item: Item
+    }
+  `);
+  const validateCost = (query: string, maxCost: number) =>
+    validate(costSchema, parse(query), [
+      ...specifiedRules,
+      createQueryLimitsRule({ maxDepth: 100, maxAliases: 100, maxCost }),
+    ]).map((error) => error.message);
+
+  it.each`
+    description                                  | query                                                                      | cost
+    ${'a field and its scalars'}                 | ${'{ item { id name } }'}                                                  | ${3}
+    ${'a list of the size of its first literal'} | ${'{ items(first: 10) { id name } }'}                                      | ${21}
+    ${'a list of the size of its last literal'}  | ${'{ items(last: 4) { id } }'}                                             | ${5}
+    ${'a list nested in a list'}                 | ${'{ items(first: 10) { children(limit: 10) { id } } }'}                   | ${1 + 10 * (1 + 10 * 1)}
+    ${'a fragment, once for each spread'}        | ${'{ item { ...F } other: item { ...F } } fragment F on Item { id name }'} | ${6}
+    ${'the largest of the page sizes it sets'}   | ${'{ items(first: 2, last: 4) { id } }'}                                   | ${5}
+    ${'a page size set next to a null one'}      | ${'{ items(first: 3, last: null) { id } }'}                                | ${4}
+    ${'a page size left out, at its default'}    | ${'{ defaulted { id } }'}                                                  | ${51}
+    ${'a null page size, at its default'}        | ${'{ defaulted(first: null) { id } }'}                                     | ${51}
+    ${'a page size read in a fragment'}          | ${'{ item { ...F } } fragment F on Item { children(limit: 3) { id } }'}    | ${1 + (1 + 3 * 1)}
+    ${'a page size left out, no default'}        | ${'{ items { id } }'}                                                      | ${1 + MAX_PAGE_SIZE}
+    ${'a null page size, no default'}            | ${'{ items(first: null) { id } }'}                                         | ${1 + MAX_PAGE_SIZE}
+    ${'a page size left out in a fragment'}      | ${'{ item { ... on Item { children { id } } } }'}                          | ${1 + (1 + MAX_PAGE_SIZE)}
+  `(
+    'should cost $description: $cost',
+    ({ query, cost }: { query: string; cost: number }) => {
+      // When
+      const exactLimit = validateCost(query, cost);
+      const belowLimit = validateCost(query, cost - 1);
+
+      // Then
+      expect(exactLimit).toEqual([]);
+      expect(belowLimit).toEqual([
+        `Query cost ${cost} exceeds the limit of ${cost - 1}`,
+      ]);
+    }
+  );
+
+  it('should assume the largest page when the page size is a variable', () => {
+    // Given
+    const query = 'query ($n: Int) { items(first: $n) { id } }';
+
+    // When
+    const errors = validateCost(query, 1);
+
+    // Then
+    expect(errors).toEqual([
+      `Query cost ${1 + MAX_PAGE_SIZE} exceeds the limit of 1`,
+    ]);
+  });
+
+  it('should cap a literal page size at the largest page', () => {
+    // Given
+    const query = '{ items(first: 1000000) { id } }';
+
+    // When
+    const errors = validateCost(query, 1);
+
+    // Then
+    expect(errors).toEqual([
+      `Query cost ${1 + MAX_PAGE_SIZE} exceeds the limit of 1`,
+    ]);
+  });
+
+  it('should not limit the cost when no limit is given', () => {
+    // Given
+    const query =
+      '{ items(first: 100) { children(first: 100) { children(first: 100) { id } } } }';
+
+    // When
+    const errors = validate(costSchema, parse(query), [
+      ...specifiedRules,
+      createQueryLimitsRule({ maxDepth: 100, maxAliases: 100 }),
+    ]);
+
+    // Then
+    expect(errors).toEqual([]);
+  });
+
+  it('should refuse a list of lists of the largest pages with the default limits', () => {
+    // Given
+    const query = `{ items(first: 100) { children(first: 100) { children(first: 100) { id } } } }`;
+
+    // When
+    const errors = validate(costSchema, parse(query), [
+      ...specifiedRules,
+      ...QUERY_LIMIT_RULES,
+    ]).map(({ message }) => message);
+
+    // Then
+    expect(errors).toEqual([
+      expect.stringContaining(`exceeds the limit of ${MAX_QUERY_COST}`),
+    ]);
+  });
+});
+
+describe('the page size literal rule', () => {
+  const pageSchema = buildSchema(`
+    type Item {
+      id: ID!
+    }
+    type Query {
+      items(first: Int, limit: Int, other: Int): [Item!]!
+    }
+  `);
+  const validatePageSize = (query: string) =>
+    validate(pageSchema, parse(query), [
+      ...specifiedRules,
+      PAGE_SIZE_LITERAL_RULE,
+    ]).map(({ message }) => message);
+
+  it.each`
+    description                      | query
+    ${'a page size of 0'}            | ${'{ items(first: 0) { id } }'}
+    ${'the largest page'}            | ${`{ items(limit: ${MAX_PAGE_SIZE}) { id } }`}
+    ${'a page size in a variable'}   | ${'query ($n: Int) { items(first: $n) { id } }'}
+    ${'a null page size'}            | ${'{ items(first: null) { id } }'}
+    ${'an argument of another name'} | ${'{ items(other: 100000) { id } }'}
+  `('should accept $description', ({ query }: { query: string }) => {
+    // When
+    const errors = validatePageSize(query);
+
+    // Then
+    expect(errors).toEqual([]);
+  });
+
+  it.each`
+    description                   | query                                                             | message
+    ${'above the largest page'}   | ${`{ items(first: ${MAX_PAGE_SIZE + 1}) { id } }`}                | ${`Page size ${MAX_PAGE_SIZE + 1} of "first" is not between 0 and ${MAX_PAGE_SIZE}`}
+    ${'negative'}                 | ${'{ items(limit: -1) { id } }'}                                  | ${`Page size -1 of "limit" is not between 0 and ${MAX_PAGE_SIZE}`}
+    ${'far above, in a fragment'} | ${'{ ...F } fragment F on Query { items(first: 100000) { id } }'} | ${`Page size 100000 of "first" is not between 0 and ${MAX_PAGE_SIZE}`}
+  `(
+    'should refuse a page size $description',
+    ({ query, message }: { query: string; message: string }) => {
+      // When
+      const errors = validatePageSize(query);
+
+      // Then
+      expect(errors).toEqual([message]);
+    }
+  );
+
+  it('should be one of the query limit rules', () => {
+    // Then
+    expect(QUERY_LIMIT_RULES).toContain(PAGE_SIZE_LITERAL_RULE);
+  });
+});
+
+// The limit is only worth having if the pages of the Hub stay under it: this reads the operations the frontend ships
+describe('the operations of the frontend', () => {
+  const frontend = resolve(import.meta.dirname, '../../../frontend');
+  const listGraphqlFiles = (directory: string): string[] =>
+    readdirSync(directory).flatMap((name) => {
+      const path = join(directory, name);
+      if (statSync(path).isDirectory()) {
+        return listGraphqlFiles(path);
+      }
+      return path.endsWith('.graphql') ? [path] : [];
+    });
+
+  // The backend test image holds no frontend: the operations are only read where the sources are
+  const hasFrontendSources =
+    existsSync(join(frontend, 'schema.graphql')) &&
+    existsSync(join(frontend, 'graphql'));
+
+  it.skipIf(!hasFrontendSources)(
+    'should all stay under the depth, alias and cost limits',
+    () => {
+      // Given
+      const schema = buildSchema(
+        readFileSync(join(frontend, 'schema.graphql'), 'utf8')
+      );
+      const sources = listGraphqlFiles(join(frontend, 'graphql')).map((path) =>
+        readFileSync(path, 'utf8')
+      );
+      // Every file may use the fragments of the others
+      const document = parse(sources.join('\n'));
+
+      // When
+      const errors = validate(schema, document, [...QUERY_LIMIT_RULES]).map(
+        ({ message }) => message
+      );
+
+      // Then
+      expect(
+        document.definitions.some(
+          ({ kind }) => kind === Kind.OPERATION_DEFINITION
+        )
+      ).toBe(true);
+      expect(errors).toEqual([]);
+    }
+  );
+});
+
 describe('withQueryLimitRules', () => {
   it('should add the query limits to the rules of the wrapped validate', () => {
     // Given
@@ -95,5 +313,67 @@ describe('withQueryLimitRules', () => {
     expect(errors.map((error) => error.message)).toEqual([
       'Query depth 13 exceeds the limit of 10',
     ]);
+  });
+});
+
+describe('the subscription only rule', () => {
+  const SUBSCRIPTION_SCHEMA = buildSchema(`
+    type Query { ping: Boolean }
+    type Mutation { reset: Boolean }
+    type Subscription { tick: Int }
+  `);
+  const REFUSAL = 'Only subscriptions are served on this endpoint';
+
+  it.each([
+    ['a mutation', 'mutation { reset }'],
+    ['a query', '{ ping }'],
+    [
+      'a mutation next to a subscription',
+      'mutation { reset } subscription S { tick }',
+    ],
+  ])('should refuse %s', (_description, query) => {
+    // Given
+    // query comes from the dataset
+
+    // When
+    const errors = validate(SUBSCRIPTION_SCHEMA, parse(query), [
+      ...specifiedRules,
+      SUBSCRIPTION_ONLY_RULE,
+    ]);
+
+    // Then
+    expect(errors.map((error) => error.message)).toContain(REFUSAL);
+  });
+
+  it('should accept a subscription', () => {
+    // Given
+    const document = parse('subscription { tick }');
+
+    // When
+    const errors = validate(SUBSCRIPTION_SCHEMA, document, [
+      ...specifiedRules,
+      SUBSCRIPTION_ONLY_RULE,
+    ]);
+
+    // Then
+    expect(errors).toEqual([]);
+  });
+
+  it('should add the rule to the rules of the wrapped validate', () => {
+    // Given
+    let receivedRules = 0;
+    const wrapped = withSubscriptionOnlyRule(
+      (schemaArg, documentAST, rules) => {
+        receivedRules = rules?.length ?? 0;
+        return validate(schemaArg, documentAST, rules);
+      }
+    );
+
+    // When
+    const errors = wrapped(SUBSCRIPTION_SCHEMA, parse('mutation { reset }'));
+
+    // Then
+    expect(receivedRules).toBe(specifiedRules.length + 1);
+    expect(errors.map((error) => error.message)).toEqual([REFUSAL]);
   });
 });

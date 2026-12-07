@@ -25,8 +25,8 @@ export default class UserPage {
       .click();
 
     await expect(
-      this.page.getByRole('heading', { level: 1 }).locator(':scope.sr-only')
-    ).toContainText('Security');
+      this.page.getByRole('heading', { level: 1, name: 'My team' })
+    ).toBeAttached();
   }
 
   async addUser(userEmail: string, userOrganizationName: string) {
@@ -81,7 +81,7 @@ export default class UserPage {
   async assertCurrentPage() {
     await this.page.waitForURL('/app/manage/user');
     await expect(
-      this.page.getByRole('heading', { name: 'Users list' })
-    ).toBeVisible();
+      this.page.getByRole('heading', { level: 1, name: 'My team' })
+    ).toBeAttached();
   }
 }

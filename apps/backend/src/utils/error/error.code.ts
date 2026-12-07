@@ -1,5 +1,8 @@
 export enum UnauthenticatedErrorCode {
   Unauthenticated = 'UNAUTHENTICATED',
+  PlatformAssertionInvalid = 'PLATFORM_ASSERTION_INVALID',
+  PlatformKeyMismatch = 'PLATFORM_KEY_MISMATCH',
+  PlatformTokenRefused = 'PLATFORM_TOKEN_REFUSED',
 }
 
 export enum ForbiddenErrorCode {
@@ -112,6 +115,8 @@ export enum BadRequestErrorCode {
   InvalidFilterKey = 'INVALID_FILTER_KEY',
   InvalidOrderBy = 'INVALID_ORDER_BY',
   InvalidSaasPlatformContractEndRange = 'INVALID_SAAS_PLATFORM_CONTRACT_END_RANGE',
+  InvalidIdentifier = 'INVALID_IDENTIFIER',
+  InvalidInput = 'INVALID_INPUT',
 }
 
 export enum UnknownErrorCode {

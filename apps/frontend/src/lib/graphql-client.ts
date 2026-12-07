@@ -1,5 +1,6 @@
 import {
   buildCookieHeader,
+  extractClientAddress,
   extractOperationType,
   prepareUri,
   scrubSensitiveVariables,
@@ -80,13 +81,18 @@ const normalizeGraphqlError = (error: unknown): never => {
   throw error;
 };
 
-export const createPortalGraphqlClient = (cookie?: string) => {
+export const createPortalGraphqlClient = (
+  cookie?: string,
+  clientAddress?: string
+) => {
   return new GraphQLClient(defaultGraphqlApiEndpoint, {
     credentials: 'include',
     headers: {
       Accept: 'application/json',
       'Content-Type': 'application/json',
       ...(cookie ? { cookie } : {}),
+      // The API sees this server, not the visitor: it trusts this header from the internal network only
+      ...(clientAddress ? { 'X-Forwarded-For': clientAddress } : {}),
     },
     requestMiddleware: (request) => {
       const apiUri = resolveGraphqlApiEndpoint();
@@ -114,9 +120,15 @@ export const createPortalGraphqlClient = (cookie?: string) => {
 
 export const portalGraphqlClient = createPortalGraphqlClient();
 
-// credentials: 'include' is browser-only, so cookies must be forwarded explicitly here.
+// credentials: 'include' is browser-only, so cookies must be forwarded explicitly here. The visitor's address is
+// forwarded too, so the API logs and limits the visitor, not this server. Public cached fetches (serverGraphqlFetch)
+// do not send it: one cached response serves every visitor, and a header per visitor would split the cache.
 export const getAuthenticatedGraphqlClient = async () => {
-  const { cookies } = await import('next/headers');
+  const { cookies, headers } = await import('next/headers');
   const cookieStore = await cookies();
-  return createPortalGraphqlClient(buildCookieHeader(cookieStore.getAll()));
+  const requestHeaders = await headers();
+  return createPortalGraphqlClient(
+    buildCookieHeader(cookieStore.getAll()),
+    extractClientAddress(requestHeaders.get('x-forwarded-for'))
+  );
 };
