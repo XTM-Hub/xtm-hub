@@ -1,10 +1,11 @@
 import { GraphQLScalarType, Kind } from 'graphql';
 import { fromGlobalId, toGlobalId } from 'graphql-relay/node/node.js';
+import { assertUuid } from './uuid.util';
 
 const parseRelayId = <T extends string>(typeName: string, value: string): T => {
   const { type, id } = fromGlobalId(value);
   if (type === typeName && id) {
-    return id as T;
+    return assertUuid<T>(id);
   }
   if (type && id) {
     throw new Error(
@@ -12,7 +13,7 @@ const parseRelayId = <T extends string>(typeName: string, value: string): T => {
     );
   }
   // Already a raw ID (not a Relay-encoded global ID)
-  return value as T;
+  return assertUuid<T>(value);
 };
 
 export const createRelayIdScalar = <T extends string>(

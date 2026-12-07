@@ -23,6 +23,7 @@ import {
 } from '../../../utils/error/error.util';
 import { createRelayIdScalar } from '../../../utils/scalar.util';
 import { extractId } from '../../../utils/utils';
+import { assertUuid } from '../../../utils/uuid.util';
 import { AuthHelper } from '../../security-management/capability/auth.helper';
 import {
   authenticatePlatform,
@@ -128,7 +129,7 @@ const resolvers: Resolvers = {
     editUserCapabilities: async (_, { id, input }) => {
       try {
         return await UserAdminApp.editUserCapabilities({
-          userId: id as UserId,
+          userId: assertUuid<UserId>(id),
           input,
         });
       } catch (error) {

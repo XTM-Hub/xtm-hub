@@ -27,6 +27,9 @@ import { initAuthPlatform } from './auth-platform';
 import { UNVERIFIABLE_AUTHORIZATION_REQUEST } from './provider/oidc-strategy';
 
 const SESSION_ID = 'session-id';
+const CLIENT_IP = '198.51.100.20';
+const USER_AGENT = 'Mozilla/5.0 (test)';
+const CLIENT = { ip: CLIENT_IP, user_agent: USER_AGENT };
 
 type RouteHandler = (
   req: Request,
@@ -87,6 +90,8 @@ const buildRequest = (
     params: { provider: overrides.provider ?? 'oidc' },
     query: 'redirect' in overrides ? { redirect: overrides.redirect } : {},
     sessionID: SESSION_ID,
+    ip: CLIENT_IP,
+    headers: { 'user-agent': USER_AGENT },
     session: {
       user: overrides.user,
       referer: overrides.referer,
@@ -245,10 +250,24 @@ describe('initAuthPlatform', () => {
       // Then
       expect(info).toHaveBeenCalledWith(
         'Sign-in started',
-        { provider: 'oidc', session: expect.any(String) },
+        { provider: 'oidc', session: expect.any(String), ...CLIENT },
         expect.anything()
       );
       expect(JSON.stringify(info.mock.calls)).not.toContain(SESSION_ID);
+    });
+
+    it('should keep the client in the request context of the sign-in, which runs as the system user', async () => {
+      // Given
+      const { requestContext } =
+        await import('../../../context/request.context');
+
+      // When
+      await app.handler(buildRequest(), buildResponse(), vi.fn());
+
+      // Then
+      expect(requestContext.set).toHaveBeenCalledWith(
+        expect.objectContaining({ ip: CLIENT_IP, userAgent: USER_AGENT })
+      );
     });
 
     it('should redirect to root when the provider is missing', async () => {
@@ -376,6 +395,7 @@ describe('initAuthPlatform', () => {
         expect(error).toHaveBeenCalledWith(exchangeError, {
           provider: 'oidc',
           session: expect.any(String),
+          ...CLIENT,
           error: 'invalid_grant',
           error_description: 'Failed to verify code verifier',
           status: 403,
@@ -412,6 +432,56 @@ describe('initAuthPlatform', () => {
 
       // Then
       expect(res.redirect).toHaveBeenCalledWith('/sign-up?error=login-failed');
+    });
+
+    it('should log the client of a sign-in that the account refuses', async () => {
+      // Given
+      givenPassportOutcome(null, activeUser);
+      mocks.authenticateUser.mockResolvedValue(undefined);
+      const warn = vi.spyOn(logApp, 'warn');
+
+      // When
+      await app.callbackHandler(buildRequest(), buildResponse(), vi.fn());
+
+      // Then
+      expect(warn).toHaveBeenCalledWith(
+        'Signed-in user is missing or disabled',
+        { provider: 'oidc', ...CLIENT },
+        expect.anything()
+      );
+    });
+
+    it('should log the user and the client of a successful sign-in', async () => {
+      // Given
+      givenPassportOutcome(null, activeUser);
+      mocks.authenticateUser.mockResolvedValue(activeUser);
+      const info = vi.spyOn(logApp, 'info');
+
+      // When
+      await app.callbackHandler(buildRequest(), buildResponse(), vi.fn());
+
+      // Then
+      expect(info).toHaveBeenCalledWith(
+        'Signed in',
+        { provider: 'oidc', user: activeUser, ...CLIENT },
+        expect.anything()
+      );
+    });
+
+    it('should log the client of a sign-in the identity provider denies', async () => {
+      // Given
+      givenPassportOutcome(null, false, { message: 'access denied' });
+      const warn = vi.spyOn(logApp, 'warn');
+
+      // When
+      await app.callbackHandler(buildRequest(), buildResponse(), vi.fn());
+
+      // Then
+      expect(warn).toHaveBeenCalledWith(
+        'Authentication failed at the identity provider',
+        { info: { message: 'access denied' }, provider: 'oidc', ...CLIENT },
+        expect.anything()
+      );
     });
 
     it('should send the user to the sign-up page with the referer when the session cannot be started', async () => {

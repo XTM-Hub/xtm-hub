@@ -43,6 +43,7 @@ import userServiceResolver from '../modules/user-service/user-service.resolver';
 import xtmPlatformRoadmapResolver from '../modules/xtm-platform-roadmap/epic.resolver';
 import nodesResolver from '../nodes/nodes.resolver';
 import { authDirectiveTransformer } from '../security/directive-graphql/directive-auth';
+import { limitPageSizes } from './page-size-limit';
 
 const getGlobContent = async (pattern: string) => {
   const globFiles = await glob(pattern);
@@ -101,7 +102,7 @@ const createSchema = () => {
     resolvers,
     inheritResolversFromInterfaces: true,
   });
-  return authDirectiveTransformer(graphQLSchema);
+  return limitPageSizes(authDirectiveTransformer(graphQLSchema));
 };
 
 export default createSchema;

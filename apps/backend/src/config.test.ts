@@ -15,6 +15,18 @@ describe('portalConfig', () => {
     expect(trustProxy).toBe(1);
   });
 
+  // Schema details (introspection, "Did you mean" hints, stack traces, landing page) follow local_dev
+  it('should not be in local dev when LOCAL_DEV is not set', () => {
+    // Given
+    // config files and no LOCAL_DEV in the test environment
+
+    // When
+    const localDev = portalConfig.local_dev;
+
+    // Then
+    expect(localDev).toBe(false);
+  });
+
   describe('enabled_teams_notifications', () => {
     it('should expose the not published reminder flag as a boolean', () => {
       // Given the loaded configuration
