@@ -414,3 +414,14 @@ export const toSaasPlatformQuickFilterCriteria = (
       };
   }
 };
+
+// The criteria of every quick filter at now.
+export const toSaasPlatformQuickFilterCriteriaOfEach = (
+  now: Date
+): Record<SaasPlatformQuickFilter, SaasManagerInstanceQuickFilterCriteria> =>
+  Object.fromEntries(
+    SAAS_PLATFORM_QUICK_FILTERS.map((quickFilter) => [
+      quickFilter,
+      toSaasPlatformQuickFilterCriteria(quickFilter, now),
+    ])
+  ) as Record<SaasPlatformQuickFilter, SaasManagerInstanceQuickFilterCriteria>;

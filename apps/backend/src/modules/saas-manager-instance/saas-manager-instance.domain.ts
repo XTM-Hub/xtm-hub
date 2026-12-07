@@ -139,9 +139,7 @@ const isQuickFilter = ({
     ...endDateRanges.map(isEndDateIn),
     ...hubConnections.map(isHubConnection),
   ];
-  return matches.length > 0
-    ? dbRaw(`(${matches.map(() => '?').join(' OR ')})`, matches)
-    : dbRaw('FALSE');
+  return dbRaw(`(${matches.map(() => '?').join(' OR ')})`, matches);
 };
 
 /*

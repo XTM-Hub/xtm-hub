@@ -27,7 +27,7 @@ import {
   SAAS_PLATFORM_QUICK_FILTERS,
   toSaasPlatformContractEndBuckets,
   toSaasPlatformEndDateRanges,
-  toSaasPlatformQuickFilterCriteria,
+  toSaasPlatformQuickFilterCriteriaOfEach,
 } from './saas-manager-instance.helper';
 
 const CUSTOMER = 'Domain test customer';
@@ -1330,15 +1330,7 @@ describe('saas manager instance domain', () => {
     const registrations: ServiceInstanceId[] = [];
     let countsBefore: Record<string, number>;
 
-    const criteriaByQuickFilter = Object.fromEntries(
-      SAAS_PLATFORM_QUICK_FILTERS.map((quickFilter) => [
-        quickFilter,
-        toSaasPlatformQuickFilterCriteria(quickFilter, NOW),
-      ])
-    ) as Record<
-      SaasPlatformQuickFilter,
-      ReturnType<typeof toSaasPlatformQuickFilterCriteria>
-    >;
+    const criteriaByQuickFilter = toSaasPlatformQuickFilterCriteriaOfEach(NOW);
 
     const countsOf = async (): Promise<Record<string, number>> =>
       Object.fromEntries(
