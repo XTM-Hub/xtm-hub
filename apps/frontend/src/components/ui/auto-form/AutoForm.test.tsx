@@ -12,7 +12,7 @@ const PUBLISHED_LABEL = 'Published';
 const COUNT_LABEL = 'Count';
 const LICENSE_LABEL = 'License';
 const NOTIFY_LABEL = 'Notify';
-const ADDRESS_TRIGGER = 'Address';
+const ADDRESS_KEY = 'address';
 const CITY_LABEL = 'City';
 const GEO_LEGEND = 'Geo';
 const AREA_LEGEND = 'Area';
@@ -275,21 +275,44 @@ describe('AutoForm', () => {
     ).toBeInTheDocument();
   });
 
-  it('should show the fields of a nested object once its accordion trigger is clicked', async () => {
+  it('should render a nested object only through a component fieldType', async () => {
     // Given
     const formSchema = z.object({
       address: z.object({ city: z.string().optional() }),
     });
-    const { user } = testRender(<AutoForm formSchema={formSchema} />);
+    const AddressField = ({ field }: AutoFormInputComponentProps) => (
+      <p>{`${field.name}: custom`}</p>
+    );
+
+    // When
+    testRender(
+      <AutoForm
+        formSchema={formSchema}
+        fieldConfig={{ address: { fieldType: AddressField } }}
+      />
+    );
+
+    // Then
+    expect(await screen.findByText(`${ADDRESS_KEY}: custom`)).toBeVisible();
     expect(
       screen.queryByRole('textbox', { name: CITY_LABEL })
     ).not.toBeInTheDocument();
+  });
 
-    // When
-    await user.click(screen.getByRole('button', { name: ADDRESS_TRIGGER }));
+  it('should throw for a nested object without a component fieldType', () => {
+    // Given
+    const formSchema = z.object({
+      address: z.object({ city: z.string().optional() }),
+    });
+    const consoleError = vi
+      .spyOn(console, 'error')
+      .mockImplementation(() => undefined);
 
-    // Then
-    expect(screen.getByRole('textbox', { name: CITY_LABEL })).toBeVisible();
+    // When / Then
+    expect(() => testRender(<AutoForm formSchema={formSchema} />)).toThrow(
+      /object field "address" has no built-in renderer/
+    );
+    consoleError.mockRestore();
   });
 
   it('should draw an object nested in an object as a named group, never as a second accordion', async () => {

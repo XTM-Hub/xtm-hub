@@ -1,13 +1,4 @@
-import {
-  Accordion,
-  AccordionContent,
-  AccordionItem,
-  AccordionTrigger,
-} from '@/components/ui/accordion';
 import { FormField } from '@/components/ui/form';
-import { analyticsId } from '@/lib/analytics/analytics.ids';
-import { Text } from '@filigran/design-system';
-import type { ReactNode } from 'react';
 import { useFormContext } from 'react-hook-form';
 import * as z from 'zod';
 import { DEFAULT_ZOD_HANDLERS, INPUT_COMPONENTS } from './config';
@@ -43,11 +34,9 @@ const FieldStack = ({
 const AutoFormObject = ({
   schema,
   fieldConfig,
-  path = [],
 }: {
   schema: ZodObjectOrWrapped;
   fieldConfig?: FieldConfig<Record<string, unknown>>;
-  path?: string[];
 }) => {
   const { control } = useFormContext();
 
@@ -66,17 +55,25 @@ const AutoFormObject = ({
     getZodDef(item).description ?? beautifyObjectName(name);
 
   return (
-    <FieldStack isTopLevel={path.length === 0}>
+    <div className="space-y-5">
       {Object.keys(shape).map((name) => {
         const item = shape[name] as z.ZodAny;
         const zodBaseType = getBaseType(item);
-        const key = [...path, name].join('.');
+        const key = name;
 
-        if (zodBaseType === 'array') {
+        // Arrays and objects have no built-in renderer: they only render
+        // through a component `fieldType` in fieldConfig, which receives the
+        // whole value (the array, or the object) and owns its layout.
+        if (zodBaseType === 'array' || zodBaseType === 'object') {
           const fieldConfigItem: FieldConfigItem = fieldConfig?.[name] ?? {};
           const FieldType = fieldConfigItem.fieldType;
 
           if (typeof FieldType !== 'function') {
+            if (zodBaseType === 'object') {
+              throw new Error(
+                `AutoForm: the object field "${key}" has no built-in renderer. Pass a component fieldType in fieldConfig.${name}.`
+              );
+            }
             return null;
           }
 
@@ -115,54 +112,6 @@ const AutoFormObject = ({
         }
 
         const itemName = formatItemName(item, name);
-
-        if (zodBaseType === 'object' && path.length > 0) {
-          // Already inside an accordion section: a named group, never a second accordion
-          return (
-            <fieldset
-              key={key}
-              className="min-w-0">
-              <Text
-                as="legend"
-                variant="content-compact-medium"
-                className="mb-3 text-input-label">
-                {itemName}
-              </Text>
-              <AutoFormObject
-                schema={item as unknown as z.ZodObject}
-                fieldConfig={
-                  (fieldConfig?.[name] ?? {}) as FieldConfig<
-                    Record<string, unknown>
-                  >
-                }
-                path={[...path, name]}
-              />
-            </fieldset>
-          );
-        }
-
-        if (zodBaseType === 'object') {
-          return (
-            <AccordionItem
-              value={name}
-              key={key}>
-              <AccordionTrigger {...analyticsId('common_form_section_toggle')}>
-                {itemName}
-              </AccordionTrigger>
-              <AccordionContent className="p-2">
-                <AutoFormObject
-                  schema={item as unknown as z.ZodObject}
-                  fieldConfig={
-                    (fieldConfig?.[name] ?? {}) as FieldConfig<
-                      Record<string, unknown>
-                    >
-                  }
-                  path={[...path, name]}
-                />
-              </AccordionContent>
-            </AccordionItem>
-          );
-        }
 
         const fieldConfigItem: FieldConfigItem = fieldConfig?.[name] ?? {};
         const zodInputProps = zodToHtmlInputProps(item);
@@ -219,7 +168,7 @@ const AutoFormObject = ({
           />
         );
       })}
-    </FieldStack>
+    </div>
   );
 };
 
