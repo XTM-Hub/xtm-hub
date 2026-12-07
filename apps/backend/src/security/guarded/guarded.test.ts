@@ -899,6 +899,11 @@ describe('buildPlatformPrincipal', () => {
         credential: 'registration',
         platformId: caller.platformId,
         organization: { id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID },
+        registration: expect.objectContaining({
+          platformConfiguration: expect.objectContaining({
+            service_instance_id: caller.serviceInstanceId,
+          }),
+        }),
       });
     });
 

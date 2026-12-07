@@ -3,8 +3,11 @@ import { toGlobalId } from 'graphql-relay/node/node.js';
 import { v4 as uuidv4 } from 'uuid';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
-import { TEST_ORGANIZATIONS } from '../../../tests/tests.const';
-import { ApiTokenScope } from '../../__generated__/resolvers-types';
+import { ACCESS_MATRIX, TEST_ORGANIZATIONS } from '../../../tests/tests.const';
+import {
+  ApiTokenScope,
+  OrganizationCapability,
+} from '../../__generated__/resolvers-types';
 import { ApiTokenId } from '../../model/kanel/public/ApiToken';
 import {
   BadRequestErrorCode,
@@ -19,8 +22,7 @@ import { ApiTokenDomain, ApiTokenWithNames } from './api-token.domain';
 const FILIGRAN = TEST_ORGANIZATIONS.FILIGRAN;
 const SECOND = TEST_ORGANIZATIONS.SECOND_ORGANIZATION;
 
-// The token rows are tokens of ADMIN_ORGA, who administers SECOND ORGA, except tokenOtherOrganization, a read_write
-// token of SIMPLE2 for Filigran. A read token is refused any mutation first, whatever the guard says
+const FILIGRAN_MEMBER = ACCESS_MATRIX.USERS.FILIGRAN_MEMBER.ID;
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -30,15 +32,7 @@ describe('apiTokens query', () => {
   TestHelper.expectAccessMatrix({
     operation: `query { apiTokens { name } }`,
     guarded: () => vi.spyOn(ApiTokenApp, 'listOwn').mockResolvedValue([]),
-    expected: {
-      anonymous: UnauthenticatedErrorCode.Unauthenticated,
-      user: 'allowed',
-      admin: 'allowed',
-      tokenRead: 'allowed',
-      tokenReadWrite: 'allowed',
-      tokenAdmin: 'allowed',
-      tokenOtherOrganization: 'allowed',
-    },
+    expected: TestHelper.expectedAccess.LOGGED_IN,
     prepare: () =>
       Promise.resolve({
         variables: {},
@@ -53,20 +47,28 @@ describe('organizationApiTokens query', () => {
     operation: `query { organizationApiTokens { name } }`,
     guarded: () =>
       vi.spyOn(ApiTokenApp, 'listOrganization').mockResolvedValue([]),
+    capabilities: {
+      organization: [OrganizationCapability.AdministrateOrganization],
+    },
+    // secondOrgaAdmin is allowed because it acts on its own organization: the data is mocked, so the matrix says
+    // nothing about which tokens it gets. A token keeps the organization capabilities of its user for the admin scope
+    // only
     expected: {
       anonymous: UnauthenticatedErrorCode.Unauthenticated,
-      user: ForbiddenErrorCode.MissingCapabilityOnOrganization,
-      admin: 'allowed',
-      memberWithoutCapability:
+      filigranMember: ForbiddenErrorCode.MissingCapabilityOnOrganization,
+      secondOrgaAdmin: 'allowed',
+      'secondOrgaAdmin.token': 'allowed',
+      platformAdmin: 'allowed',
+      system: UnauthenticatedErrorCode.Unauthenticated,
+      platform: UnauthenticatedErrorCode.Unauthenticated,
+      'platform.assertion': UnauthenticatedErrorCode.Unauthenticated,
+      'platform.refusedAssertion': UnauthenticatedErrorCode.Unauthenticated,
+      otherPortalCapabilitiesHolder:
         ForbiddenErrorCode.MissingCapabilityOnOrganization,
-      otherOrganization: ForbiddenErrorCode.MissingCapabilityOnOrganization,
-      nonMember: NotFoundErrorCode.NotFound,
-      // A token keeps the organization capabilities of its user for the admin scope only
-      tokenRead: ForbiddenErrorCode.MissingCapabilityOnOrganization,
-      tokenReadWrite: ForbiddenErrorCode.MissingCapabilityOnOrganization,
-      tokenAdmin: 'allowed',
-      tokenOtherOrganization:
+      otherOrganizationCapabilitiesHolder:
         ForbiddenErrorCode.MissingCapabilityOnOrganization,
+      'holds:organization:ADMINISTRATE_ORGANIZATION': 'allowed',
+      'holds:organization:ADMINISTRATE_ORGANIZATION.token': 'allowed',
     },
     prepare: () =>
       Promise.resolve({
@@ -98,7 +100,7 @@ describe('currentApiToken query', () => {
 
   it('should answer null to a session', async () => {
     // When
-    const { data, errors } = await executeAs('user', operation, {});
+    const { data, errors } = await executeAs('filigranMember', operation, {});
 
     // Then
     expect(errors).toBeUndefined();
@@ -113,7 +115,7 @@ describe('currentApiToken query', () => {
     },
     {
       scope: ApiTokenScope.ReadWrite,
-      userId: FILIGRAN.USERS.SIMPLE2.ID,
+      userId: FILIGRAN_MEMBER,
       organizationId: FILIGRAN.ID,
     },
     {
@@ -156,7 +158,7 @@ describe('createApiToken mutation', () => {
     token: 'xhp_created-secret',
     api_token: {
       id: 'f7a1c0de-0000-4000-8000-000000000002' as ApiTokenId,
-      user_id: FILIGRAN.USERS.SIMPLE2.ID,
+      user_id: FILIGRAN_MEMBER,
       organization_id: FILIGRAN.ID,
       name: 'Copilot',
       token_prefix: 'xhp_created',
@@ -167,72 +169,122 @@ describe('createApiToken mutation', () => {
       created_at: new Date('2026-11-18T00:00:00Z'),
       revoked_at: null,
       organization_name: FILIGRAN.NAME,
-      user_email: FILIGRAN.USERS.SIMPLE2.EMAIL,
+      user_email: ACCESS_MATRIX.USERS.FILIGRAN_MEMBER.EMAIL,
     },
   };
 
-  // The organization of the request is the one named, not the selected one: nonMember belongs to Filigran. The BYPASS
-  // row is no member of it and passes no better than anyone else. A token never creates a token, scope aside
+  const CREATE_OPERATION = `mutation ($input: CreateApiTokenInput!) {
+    createApiToken(input: $input) { token api_token { name organization_id } }
+  }`;
+  const createVariables = () => ({
+    input: {
+      name: 'Copilot',
+      scope: ApiTokenScope.ReadWrite,
+      organization_id: FILIGRAN.ID,
+      expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
+    },
+  });
+  const createdData = {
+    createApiToken: {
+      token: created.token,
+      api_token: { name: 'Copilot', organization_id: FILIGRAN.ID },
+    },
+  };
+
+  // The organization of the request is the one named, not the selected one. A BYPASS caller who is no member of it
+  // passes no better than anyone else. A token never creates a token, scope aside
   TestHelper.expectAccessMatrix({
-    operation: `mutation ($input: CreateApiTokenInput!) {
-      createApiToken(input: $input) { token api_token { name organization_id } }
-    }`,
+    operation: CREATE_OPERATION,
     guarded: () => vi.spyOn(ApiTokenApp, 'create').mockResolvedValue(created),
     expected: {
       anonymous: UnauthenticatedErrorCode.Unauthenticated,
-      user: 'allowed',
-      admin: NotFoundErrorCode.NotFound,
-      memberWithoutCapability: 'allowed',
-      otherOrganization: NotFoundErrorCode.NotFound,
-      nonMember: 'allowed',
-      tokenRead: ForbiddenErrorCode.ReadOnlyApiToken,
-      tokenReadWrite: ForbiddenErrorCode.NotAllowedWithApiToken,
-      tokenAdmin: ForbiddenErrorCode.NotAllowedWithApiToken,
-      tokenOtherOrganization: ForbiddenErrorCode.NotAllowedWithApiToken,
+      filigranMember: 'allowed',
+      'filigranMember.token': ForbiddenErrorCode.NotAllowedWithApiToken,
+      secondOrgaAdmin: NotFoundErrorCode.NotFound,
+      'secondOrgaAdmin.token': ForbiddenErrorCode.NotAllowedWithApiToken,
+      platformAdmin: NotFoundErrorCode.NotFound,
+      system: UnauthenticatedErrorCode.Unauthenticated,
+      platform: UnauthenticatedErrorCode.Unauthenticated,
+      'platform.assertion': UnauthenticatedErrorCode.Unauthenticated,
+      'platform.refusedAssertion': UnauthenticatedErrorCode.Unauthenticated,
+      otherPortalCapabilitiesHolder: 'allowed',
+      otherOrganizationCapabilitiesHolder: 'allowed',
     },
     prepare: () =>
       Promise.resolve({
-        variables: {
-          input: {
-            name: 'Copilot',
-            scope: ApiTokenScope.ReadWrite,
-            organization_id: FILIGRAN.ID,
-            expires_at: new Date(Date.now() + 24 * 60 * 60 * 1000),
-          },
-        },
-        expectedData: {
-          createApiToken: {
-            token: created.token,
-            api_token: { name: 'Copilot', organization_id: FILIGRAN.ID },
-          },
-        },
+        variables: createVariables(),
+        expectedData: createdData,
         cleanup: () => Promise.resolve(),
       }),
   });
+
+  describe('when the organization named is not the selected one', () => {
+    const executeAsUser = TestHelper.useGraphqlAsUser();
+
+    it('should allow a member of both organizations to create a token for Filigran while SECOND ORGA is selected', async () => {
+      // Given a member of Filigran and SECOND ORGA whose selected organization is SECOND ORGA
+      const { user } = await TestHelper.user.insertInOrganization(SECOND.ID, {
+        selected_organization_id: SECOND.ID,
+      });
+      await TestHelper.user_Organization.create({
+        user_id: user.id,
+        organization_id: FILIGRAN.ID,
+      });
+      const create = vi.spyOn(ApiTokenApp, 'create').mockResolvedValue(created);
+
+      try {
+        // When
+        const { data, errors } = await executeAsUser(
+          user.id,
+          CREATE_OPERATION,
+          createVariables()
+        );
+
+        // Then
+        expect(errors).toBeUndefined();
+        expect(data).toMatchObject(createdData);
+        expect(create).toHaveBeenCalledTimes(1);
+      } finally {
+        await TestHelper.user_Organization.delete({ user_id: user.id });
+        await TestHelper.user.delete({ id: user.id });
+      }
+    });
+  });
 });
+
+const REVOKE_OPERATION = `mutation ($id: ApiTokenId!) { revokeApiToken(id: $id) { id } }`;
 
 describe('revokeApiToken mutation', () => {
   TestHelper.expectAccessMatrix({
-    operation: `mutation ($id: ApiTokenId!) { revokeApiToken(id: $id) { id } }`,
+    operation: REVOKE_OPERATION,
     guarded: () => vi.spyOn(ApiTokenApp, 'revoke'),
+    capabilities: {
+      organization: [OrganizationCapability.AdministrateOrganization],
+    },
+    // A token of Filigran owned by filigranMember: its owner is allowed, so is an administrator of Filigran, and
+    // otherFiligranMember, a member with the same rights who is not the owner, is refused
     expected: {
       anonymous: UnauthenticatedErrorCode.Unauthenticated,
-      user: NotFoundErrorCode.NotFound,
-      admin: NotFoundErrorCode.NotFound,
-      memberWithoutCapability: NotFoundErrorCode.NotFound,
-      otherOrganization: 'allowed',
-      nonMember: NotFoundErrorCode.NotFound,
-      tokenRead: ForbiddenErrorCode.ReadOnlyApiToken,
-      tokenReadWrite: ForbiddenErrorCode.MissingCapabilityOnOrganization,
-      tokenAdmin: 'allowed',
-      tokenOtherOrganization: NotFoundErrorCode.NotFound,
+      filigranMember: 'allowed',
+      otherFiligranMember: ForbiddenErrorCode.MissingCapabilityOnOrganization,
+      secondOrgaAdmin: NotFoundErrorCode.NotFound,
+      'secondOrgaAdmin.token': NotFoundErrorCode.NotFound,
+      platformAdmin: NotFoundErrorCode.NotFound,
+      system: UnauthenticatedErrorCode.Unauthenticated,
+      platform: UnauthenticatedErrorCode.Unauthenticated,
+      'platform.assertion': UnauthenticatedErrorCode.Unauthenticated,
+      'platform.refusedAssertion': UnauthenticatedErrorCode.Unauthenticated,
+      otherPortalCapabilitiesHolder:
+        ForbiddenErrorCode.MissingCapabilityOnOrganization,
+      otherOrganizationCapabilitiesHolder:
+        ForbiddenErrorCode.MissingCapabilityOnOrganization,
+      'holds:organization:ADMINISTRATE_ORGANIZATION': 'allowed',
+      'holds:organization:ADMINISTRATE_ORGANIZATION.token': 'allowed',
     },
-    prepare: async () => {
-      // A token of SECOND ORGA owned by SIMPLE of SECOND ORGA: the otherOrganization row is its owner, tokenAdmin
-      // administers its organization, tokenReadWrite belongs to it without administering it, and nobody else is a member
+    prepare: async ({ filigranMember }) => {
       const { apiToken, cleanup } = await TestHelper.apiToken.create({
-        userId: SECOND.USERS.SIMPLE.ID,
-        organizationId: SECOND.ID,
+        userId: filigranMember,
+        organizationId: FILIGRAN.ID,
       });
       return {
         variables: { id: apiToken.id },
@@ -245,9 +297,8 @@ describe('revokeApiToken mutation', () => {
   });
 
   describe('refusals that leave the token active', () => {
-    const operation = `mutation ($id: ApiTokenId!) { revokeApiToken(id: $id) { id } }`;
+    const operation = REVOKE_OPERATION;
     const executeAs = TestHelper.useGraphqlAs();
-    const executeAsToken = TestHelper.useGraphqlAsToken();
 
     const expectNotFound = (errors: unknown) =>
       expect(errors).toMatchObject([
@@ -268,7 +319,9 @@ describe('revokeApiToken mutation', () => {
       const revoke = vi.spyOn(ApiTokenApp, 'revoke');
 
       // When
-      const { errors } = await executeAs('user', operation, { id: uuidv4() });
+      const { errors } = await executeAs('filigranMember', operation, {
+        id: uuidv4(),
+      });
 
       // Then
       expectNotFound(errors);
@@ -281,7 +334,7 @@ describe('revokeApiToken mutation', () => {
       const loadById = vi.spyOn(ApiTokenDomain, 'loadById');
 
       // When
-      const { errors } = await executeAs('otherOrganization', operation, {
+      const { errors } = await executeAs('secondOrgaAdmin', operation, {
         id: 'not-a-uuid',
       });
 
@@ -298,16 +351,16 @@ describe('revokeApiToken mutation', () => {
       expect(revoke).not.toHaveBeenCalled();
     });
 
-    it('should answer NOT_FOUND to the owner who left the organization of the token', async () => {
-      // Given SIMPLE of SECOND ORGA, who owns a token of Filigran, which they do not belong to
+    it('should answer NOT_FOUND to the owner who does not belong to the organization of the token', async () => {
+      // Given secondOrgaAdmin, who owns a token of Filigran, which it does not belong to
       const { apiToken, cleanup } = await TestHelper.apiToken.create({
-        userId: SECOND.USERS.SIMPLE.ID,
+        userId: SECOND.USERS.ADMIN_ORGA.ID,
         organizationId: FILIGRAN.ID,
       });
 
       try {
         // When
-        const { errors } = await executeAs('otherOrganization', operation, {
+        const { errors } = await executeAs('secondOrgaAdmin', operation, {
           id: apiToken.id,
         });
 
@@ -320,20 +373,15 @@ describe('revokeApiToken mutation', () => {
     });
 
     it('should answer NOT_FOUND to a token of an organization revoking the token its user owns in another organization', async () => {
-      // Given the token of ADMIN_ORGA for SECOND ORGA, and the token of the same user for their personal space
+      // Given the token of secondOrgaAdmin for SECOND ORGA, and the token of the same user for their personal space
       const { apiToken, cleanup } = await TestHelper.apiToken.create({
         userId: SECOND.USERS.ADMIN_ORGA.ID,
         organizationId: SECOND.USERS.ADMIN_ORGA.PERSONAL_SPACE_ID,
       });
-      const sent = await TestHelper.apiToken.send({
-        userId: SECOND.USERS.ADMIN_ORGA.ID,
-        organizationId: SECOND.ID,
-        scope: ApiTokenScope.Admin,
-      });
 
       try {
         // When
-        const { errors } = await executeAsToken(sent, operation, {
+        const { errors } = await executeAs('secondOrgaAdmin.token', operation, {
           id: apiToken.id,
         });
 
@@ -341,8 +389,39 @@ describe('revokeApiToken mutation', () => {
         expectNotFound(errors);
         await expectActive(apiToken.id);
       } finally {
-        await sent.cleanup();
         await cleanup();
+      }
+    });
+  });
+
+  describe('when called with a read API token', () => {
+    const executeAsToken = TestHelper.useGraphqlAsToken();
+
+    it('should be refused with READ_ONLY_API_TOKEN, before the guard and the resolver run', async () => {
+      // Given
+      const sent = await TestHelper.apiToken.send({
+        userId: FILIGRAN_MEMBER,
+        organizationId: FILIGRAN.ID,
+        scope: ApiTokenScope.Read,
+      });
+      const revoke = vi.spyOn(ApiTokenApp, 'revoke');
+
+      try {
+        // When
+        const { errors } = await executeAsToken(sent, REVOKE_OPERATION, {
+          id: uuidv4(),
+        });
+
+        // Then
+        expect(errors).toMatchObject([
+          {
+            message: ForbiddenErrorCode.ReadOnlyApiToken,
+            extensions: { code: ErrorType.ForbiddenAccess },
+          },
+        ]);
+        expect(revoke).not.toHaveBeenCalled();
+      } finally {
+        await sent.cleanup();
       }
     });
   });
