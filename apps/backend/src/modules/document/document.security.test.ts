@@ -11,9 +11,14 @@ import { UserId } from '../../model/kanel/public/User';
 import { UserLoadUserBy } from '../../model/user';
 import * as access from '../../security/access';
 import { ErrorCode } from '../../utils/error/error.code';
+import { UserDomain } from '../organization-management/user/user-domain/user.domain';
 import { UserServiceCapabilityHelper } from '../security-management/user-service-capability/user-service-capability.helper';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
-import { isUserRestrictedToPublishedDocument } from './document.security';
+import {
+  assertCanAttributeDocument,
+  assertCanManageDocument,
+  isUserRestrictedToPublishedDocument,
+} from './document.security';
 
 const organizationId = uuidv4() as OrganizationId;
 
@@ -177,6 +182,132 @@ describe('document security', () => {
         mockServiceInstanceId
       );
       await expect(call).rejects.toThrow(ErrorCode.ServiceDefinitionNotFound);
+    });
+  });
+
+  describe('assertCanManageDocument', () => {
+    beforeEach(() => {
+      vi.spyOn(access, 'isUserAdminPlatform').mockReturnValue(false);
+    });
+
+    it('should allow a platform administrator without any capability row', async () => {
+      vi.spyOn(access, 'isUserAdminPlatform').mockReturnValue(true);
+      const load = vi.spyOn(UserServiceCapabilityHelper, 'loadCapabilities');
+
+      await expect(
+        assertCanManageDocument(
+          mockUser,
+          mockServiceInstanceId,
+          ServiceRestriction.Delete
+        )
+      ).resolves.toBeUndefined();
+      expect(load).not.toHaveBeenCalled();
+    });
+
+    it('should refuse a caller without any capability on the service instance', async () => {
+      vi.spyOn(
+        UserServiceCapabilityHelper,
+        'loadCapabilities'
+      ).mockResolvedValue([]);
+
+      await expect(
+        assertCanManageDocument(
+          mockUser,
+          mockServiceInstanceId,
+          ServiceRestriction.Upload
+        )
+      ).rejects.toThrow(ErrorCode.ForbiddenAccess);
+    });
+
+    it('should refuse a caller holding another capability than the required one', async () => {
+      vi.spyOn(
+        UserServiceCapabilityHelper,
+        'loadCapabilities'
+      ).mockResolvedValue([ServiceRestriction.Upload]);
+
+      await expect(
+        assertCanManageDocument(
+          mockUser,
+          mockServiceInstanceId,
+          ServiceRestriction.Delete
+        )
+      ).rejects.toThrow(ErrorCode.ForbiddenAccess);
+    });
+
+    it('should allow a caller holding the required capability', async () => {
+      vi.spyOn(
+        UserServiceCapabilityHelper,
+        'loadCapabilities'
+      ).mockResolvedValue([ServiceRestriction.Delete]);
+
+      await expect(
+        assertCanManageDocument(
+          mockUser,
+          mockServiceInstanceId,
+          ServiceRestriction.Delete
+        )
+      ).resolves.toBeUndefined();
+    });
+  });
+
+  describe('assertCanAttributeDocument', () => {
+    const otherOrganizationId = uuidv4() as OrganizationId;
+    const otherUserId = uuidv4() as UserId;
+    const member = {
+      ...mockUser,
+      organizations: [{ id: organizationId }],
+    } as unknown as UserLoadUserBy;
+
+    beforeEach(() => {
+      vi.spyOn(access, 'isUserAdminPlatform').mockReturnValue(false);
+    });
+
+    it('should allow a platform administrator to choose any publisher', async () => {
+      vi.spyOn(access, 'isUserAdminPlatform').mockReturnValue(true);
+
+      await expect(
+        assertCanAttributeDocument(member, {
+          uploaderId: otherUserId,
+          uploaderOrganizationId: otherOrganizationId,
+        })
+      ).resolves.toBeUndefined();
+    });
+
+    it('should refuse an organization the caller does not belong to', async () => {
+      await expect(
+        assertCanAttributeDocument(member, {
+          uploaderId: member.id,
+          uploaderOrganizationId: otherOrganizationId,
+        })
+      ).rejects.toThrow(ErrorCode.ForbiddenAccess);
+    });
+
+    it('should refuse a user who is not a member of the caller organization', async () => {
+      vi.spyOn(UserDomain, 'isMemberOfOrganization').mockResolvedValue(false);
+
+      await expect(
+        assertCanAttributeDocument(member, {
+          uploaderId: otherUserId,
+          uploaderOrganizationId: organizationId,
+        })
+      ).rejects.toThrow(ErrorCode.ForbiddenAccess);
+    });
+
+    it('should allow the caller and a member of the caller organization', async () => {
+      vi.spyOn(UserDomain, 'isMemberOfOrganization').mockResolvedValue(true);
+
+      await expect(
+        assertCanAttributeDocument(member, {
+          uploaderId: member.id,
+          uploaderOrganizationId: organizationId,
+        })
+      ).resolves.toBeUndefined();
+      await expect(
+        assertCanAttributeDocument(member, {
+          uploaderId: otherUserId,
+          uploaderOrganizationId: null,
+        })
+      ).resolves.toBeUndefined();
     });
   });
 });

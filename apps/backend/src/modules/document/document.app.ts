@@ -10,6 +10,7 @@ import {
   PlatformIdentifier,
   QueryDocumentsArgs,
   QueryPublicDocumentsArgs,
+  ServiceRestriction,
 } from '../../__generated__/resolvers-types';
 import portalConfig from '../../config';
 import { withTransaction } from '../../context/database.context';
@@ -55,6 +56,10 @@ import {
   ServiceDefinitionIdentifiersByPlatformIdentifier,
 } from './document.helper';
 import { DocumentListOptions } from './document.model';
+import {
+  assertCanAttributeDocument,
+  assertCanManageDocument,
+} from './document.security';
 import { DocumentUploadsHelper, Upload } from './document.uploads.helper';
 import {
   DocumentChildrenDomain,
@@ -330,6 +335,12 @@ export const DocumentApp = {
       throw new Error(ErrorCode.ServiceDefinitionNotFound);
     }
 
+    await assertCanManageDocument(
+      requestContext.requireUser(),
+      serviceInstanceId,
+      ServiceRestriction.Upload
+    );
+
     const documentBeforeUpdate = await DocumentDomain.loadDocumentBy({
       id: parentDocumentId,
     });
@@ -431,6 +442,10 @@ export const DocumentApp = {
       const user = requestContext.requireUser();
       const uploader_organization_id = input.uploader_organization_id ?? null;
       const uploader_id = input.uploader_id ?? user.id;
+      await assertCanAttributeDocument(user, {
+        uploaderId: uploader_id,
+        uploaderOrganizationId: uploader_organization_id,
+      });
 
       const file = DocumentHelper.isDocumentFileRequired({
         documentType,
@@ -753,6 +768,11 @@ export const DocumentApp = {
     documentId: DocumentId,
     serviceInstanceId: ServiceInstanceId
   ): Promise<T> => {
+    await assertCanManageDocument(
+      requestContext.requireUser(),
+      serviceInstanceId,
+      ServiceRestriction.Delete
+    );
     const documentFromDb = await DocumentDomain.loadDocumentBy({
       id: documentId,
       service_instance_id: serviceInstanceId,

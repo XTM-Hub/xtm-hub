@@ -30,6 +30,7 @@ import {
   PlatformIdentifier,
   QueryPublicDocumentsArgs,
   ServiceDefinitionIdentifier,
+  ServiceRestriction,
 } from '../../__generated__/resolvers-types';
 import portalConfig from '../../config';
 import { databaseContext } from '../../context/database.context';
@@ -49,6 +50,7 @@ import { ErrorCode } from '../../utils/error/error.code';
 import { NewsFeedApp } from '../news-feed/news-feed.app';
 import { UserDomain } from '../organization-management/user/user-domain/user.domain';
 import { RegistrationApp } from '../registration/registration.app';
+import { UserServiceCapabilityHelper } from '../security-management/user-service-capability/user-service-capability.helper';
 import { ServiceDefinitionDomain } from '../service/definition/service-definition.domain';
 import { OPENAEV_SCENARIO_DOCUMENT_TYPE } from '../shareable-resource/openaev/scenario/scenario.model';
 import {
@@ -447,6 +449,10 @@ describe('documentApp', () => {
   describe('updateDocument', () => {
     let createdDocument: Document | undefined;
     beforeEach(async () => {
+      vi.spyOn(
+        UserServiceCapabilityHelper,
+        'loadCapabilities'
+      ).mockResolvedValue([ServiceRestriction.Upload]);
       await TestHelper.document.delete({});
       createdDocument = await TestHelper.document.createInStatus({
         input: baseDocumentData,
@@ -454,6 +460,46 @@ describe('documentApp', () => {
         serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
       });
     });
+    it('should refuse a caller without the UPLOAD capability on the service instance', async () => {
+      // Given
+      vi.spyOn(
+        UserServiceCapabilityHelper,
+        'loadCapabilities'
+      ).mockResolvedValue([]);
+
+      // When
+      const call = DocumentApp.updateDocument({
+        parentDocumentId: createdDocument!.id,
+        serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        metadata: integrationMetadata,
+        input: { short_description: 'tampered' },
+        existingImageIds: [],
+      });
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.ForbiddenAccess);
+      const persistedDocument = await DocumentDomain.loadDocumentBy({
+        id: createdDocument!.id,
+      });
+      expect(persistedDocument?.short_description).not.toBe('tampered');
+    });
+
+    it('should refuse to attribute the document to an organization the caller does not belong to', async () => {
+      // When
+      const call = DocumentApp.updateDocument({
+        parentDocumentId: createdDocument!.id,
+        serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        metadata: integrationMetadata,
+        input: {
+          uploader_organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        },
+        existingImageIds: [],
+      });
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.ForbiddenAccess);
+    });
+
     it('should throw when metadata is missing', async () => {
       // When
       const call = DocumentApp.updateDocument({
@@ -1697,6 +1743,37 @@ describe('documentApp', () => {
   });
 
   describe('deleteDocument', () => {
+    beforeEach(() => {
+      vi.spyOn(
+        UserServiceCapabilityHelper,
+        'loadCapabilities'
+      ).mockResolvedValue([ServiceRestriction.Delete]);
+    });
+
+    it('should refuse a caller without the DELETE capability on the service instance', async () => {
+      // Given
+      vi.spyOn(
+        UserServiceCapabilityHelper,
+        'loadCapabilities'
+      ).mockResolvedValue([]);
+      const document = await TestHelper.document.create({
+        name: 'document to keep',
+        service_instance_id: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+      });
+
+      // When
+      const call = DocumentApp.deleteDocument(
+        document.id,
+        SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID
+      );
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.ForbiddenAccess);
+      expect(
+        await DocumentDomain.loadDocumentBy({ id: document.id })
+      ).toBeDefined();
+    });
+
     it('should delegate the news feed item deletion to NewsFeedApp.deleteResourceNewsFeed', async () => {
       // Given
       const deleteResourceNewsFeedSpy = vi

@@ -519,6 +519,16 @@ export const UserDomain = {
     return deletedUser;
   },
 
+  isMemberOfOrganization: async (
+    user_id: UserId,
+    organization_id: OrganizationId
+  ): Promise<boolean> => {
+    const membership = await db<UserOrganization>('User_Organization')
+      .where({ user_id, organization_id })
+      .first();
+    return !!membership;
+  },
+
   loadUserCapabilitiesByOrganization: async (
     user_id: UserId,
     organization_id: OrganizationId
