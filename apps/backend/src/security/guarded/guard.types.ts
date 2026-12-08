@@ -13,6 +13,7 @@ export const DENIAL_CODES = [
   ForbiddenErrorCode.MissingCapabilityOnOrganization,
   ForbiddenErrorCode.MissingCapabilityOnService,
   ForbiddenErrorCode.NotAllowedWithApiToken,
+  ForbiddenErrorCode.InvalidPlatformToken,
   NotFoundErrorCode.NotFound,
 ] as const;
 

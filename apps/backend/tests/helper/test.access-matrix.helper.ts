@@ -76,6 +76,7 @@ const ERROR_FAMILY: Record<
     ErrorType.ForbiddenAccess,
   [ForbiddenErrorCode.MissingCapabilityOnService]: ErrorType.ForbiddenAccess,
   [ForbiddenErrorCode.NotAllowedWithApiToken]: ErrorType.ForbiddenAccess,
+  [ForbiddenErrorCode.InvalidPlatformToken]: ErrorType.ForbiddenAccess,
   [NotFoundErrorCode.NotFound]: ErrorType.NotFound,
   [UnauthenticatedErrorCode.PlatformAssertionInvalid]:
     UnauthenticatedErrorCode.PlatformAssertionInvalid,
