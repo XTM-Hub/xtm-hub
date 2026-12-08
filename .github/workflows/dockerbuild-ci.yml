@@ -266,7 +266,7 @@ jobs:
           docker compose -f ./xtm-hub-dev/docker-compose-ci.yml logs --tail=100 portal-postgres || echo "Could not collect portal-postgres logs"
           echo ""
           echo "=== RustFS (S3) Logs ==="
-          docker compose -f ./xtm-hub-dev/docker-compose-ci.yml logs --tail=100 portal-minio || echo "Could not collect portal-minio logs"
+          docker compose -f ./xtm-hub-dev/docker-compose-ci.yml logs --tail=100 portal-rustfs || echo "Could not collect portal-rustfs logs"
           echo ""
           echo "=== E2E Tests Logs ==="
           docker compose -f ./xtm-hub-dev/docker-compose-ci.yml logs --tail=100 e2e || echo "Could not collect e2e logs"
@@ -283,7 +283,7 @@ jobs:
           docker compose -f ./xtm-hub-dev/docker-compose-ci.yml logs frontend > logs/frontend.log 2>&1 || true
           docker compose -f ./xtm-hub-dev/docker-compose-ci.yml logs frontend-test > logs/frontend-test.log 2>&1 || true
           docker compose -f ./xtm-hub-dev/docker-compose-ci.yml logs portal-postgres > logs/portal-postgres.log 2>&1 || true
-          docker compose -f ./xtm-hub-dev/docker-compose-ci.yml logs portal-minio > logs/portal-minio.log 2>&1 || true
+          docker compose -f ./xtm-hub-dev/docker-compose-ci.yml logs portal-rustfs > logs/portal-rustfs.log 2>&1 || true
           docker compose -f ./xtm-hub-dev/docker-compose-ci.yml logs e2e > logs/e2e.log 2>&1 || true
 
       - name: Upload logs
@@ -604,7 +604,7 @@ jobs:
         if: failure()
         run: |
           mkdir -p logs
-          for service in ${{ matrix.platform }} backend frontend e2e portal-minio; do
+          for service in ${{ matrix.platform }} backend frontend e2e portal-rustfs; do
             docker compose $COMPOSE_FILES logs $service > logs/$service.log 2>&1 || true
           done
           docker compose $COMPOSE_FILES ps -a > logs/containers.txt 2>&1 || true
