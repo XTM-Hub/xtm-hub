@@ -365,14 +365,15 @@ export const contextAdminSecondOrga: PortalContext = {
     organization_capabilities: [
       {
         id: 12,
-        organization: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        organization: { id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID },
         capabilities: ['ADMINISTRATE_ORGANIZATION'],
       },
       {
         id: 13,
-        organization:
-          TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA
+        organization: {
+          id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA
             .PERSONAL_SPACE_ID,
+        },
         capabilities: ['ADMINISTRATE_ORGANIZATION'],
       },
     ],

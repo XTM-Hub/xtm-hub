@@ -1,3 +1,4 @@
+import { toGlobalId } from 'graphql-relay';
 import { v4 as uuidv4 } from 'uuid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../../../tests/helper/test.helper';
@@ -12,6 +13,7 @@ import {
 } from '../../../../../tests/tests.const';
 import {
   ApiTokenScope,
+  FilterKey,
   OrderingMode,
   OrganizationCapability,
   OrganizationMemberConnection,
@@ -433,6 +435,22 @@ describe('users domain', () => {
       expect(returnedIds).not.toContain(
         TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.ID
       );
+    });
+
+    it('should not return the users of another organization when a non-platform-admin user filters on it', async () => {
+      requestContext.set(requestContextAdminSecondOrga);
+
+      const result = await UserDomain.loadUserConnection({
+        ...opts,
+        filters: [
+          {
+            key: FilterKey.OrganizationId,
+            value: [toGlobalId('Organization', TEST_ORGANIZATIONS.FILIGRAN.ID)],
+          },
+        ],
+      });
+
+      expect(result.edges).toEqual([]);
     });
 
     it('should return users from all organizations for admin users', async () => {

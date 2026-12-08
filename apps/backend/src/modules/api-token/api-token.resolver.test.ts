@@ -390,7 +390,7 @@ describe('apiTokenPlugin', () => {
     await expect(
       resolveOperation(
         ApiTokenScope.Admin,
-        'mutation { ...F } fragment F on Mutation { logout }'
+        'mutation { ...F } fragment F on Mutation { refreshUserPlatformToken { token } }'
       )
     ).rejects.toThrow(ForbiddenErrorCode.NotAllowedWithApiToken);
   });
