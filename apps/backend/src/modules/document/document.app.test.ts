@@ -150,6 +150,7 @@ describe('documentApp', () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await TestHelper.document.delete({});
   });
 
@@ -158,6 +159,21 @@ describe('documentApp', () => {
   });
 
   describe('createDocument', () => {
+    it('should refuse an uploader who is not a member of the caller organization', async () => {
+      // When
+      const call = DocumentApp.createDocument({
+        input: {
+          ...documentData,
+          uploader_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
+        },
+        metadata: [],
+        serviceInstanceId: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+      });
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.ForbiddenAccess);
+    });
+
     it('should throw when metadata is missing', async () => {
       // When
       const call = DocumentApp.createDocument({
@@ -482,6 +498,55 @@ describe('documentApp', () => {
         id: createdDocument!.id,
       });
       expect(persistedDocument?.short_description).not.toBe('tampered');
+    });
+
+    it('should refuse a caller acting in another organization than the owner of the document', async () => {
+      // Given
+      await TestHelper.document.update(
+        { id: createdDocument!.id },
+        { uploader_organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID }
+      );
+
+      // When
+      const call = DocumentApp.updateDocument({
+        parentDocumentId: createdDocument!.id,
+        serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        metadata: integrationMetadata,
+        input: { short_description: 'tampered' },
+        existingImageIds: [],
+      });
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.ForbiddenAccess);
+    });
+
+    it('should keep the stored publisher when the input does not set one', async () => {
+      // Given
+      await TestHelper.document.update(
+        { id: createdDocument!.id },
+        {
+          uploader_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
+          uploader_organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
+        }
+      );
+
+      // When
+      await DocumentApp.updateDocument({
+        parentDocumentId: createdDocument!.id,
+        serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        metadata: integrationMetadata,
+        input: { short_description: 'edited' },
+        existingImageIds: [],
+      });
+
+      // Then
+      const persistedDocument = await DocumentDomain.loadDocumentBy({
+        id: createdDocument!.id,
+      });
+      expect(persistedDocument).toMatchObject({
+        uploader_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
+        uploader_organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
+      });
     });
 
     it('should refuse to attribute the document to an organization the caller does not belong to', async () => {
@@ -1748,6 +1813,27 @@ describe('documentApp', () => {
         UserServiceCapabilityHelper,
         'loadCapabilities'
       ).mockResolvedValue([ServiceRestriction.Delete]);
+    });
+
+    it('should refuse a caller acting in another organization than the owner of the document', async () => {
+      // Given
+      const document = await TestHelper.document.create({
+        name: 'document to keep',
+        service_instance_id: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+        uploader_organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+      });
+
+      // When
+      const call = DocumentApp.deleteDocument(
+        document.id,
+        SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID
+      );
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.ForbiddenAccess);
+      expect(
+        await DocumentDomain.loadDocumentBy({ id: document.id })
+      ).toBeDefined();
     });
 
     it('should refuse a caller without the DELETE capability on the service instance', async () => {

@@ -11,12 +11,13 @@ import { UserId } from '../../model/kanel/public/User';
 import { UserLoadUserBy } from '../../model/user';
 import * as access from '../../security/access';
 import { ErrorCode } from '../../utils/error/error.code';
-import { UserDomain } from '../organization-management/user/user-domain/user.domain';
+import { UserOrganizationDomain } from '../organization-management/user/user-organization/user-organization.domain';
 import { UserServiceCapabilityHelper } from '../security-management/user-service-capability/user-service-capability.helper';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
 import {
   assertCanAttributeDocument,
-  assertCanManageDocument,
+  assertHasServiceCapability,
+  assertOwnsDocument,
   isUserRestrictedToPublishedDocument,
 } from './document.security';
 
@@ -185,7 +186,7 @@ describe('document security', () => {
     });
   });
 
-  describe('assertCanManageDocument', () => {
+  describe('assertHasServiceCapability', () => {
     beforeEach(() => {
       vi.spyOn(access, 'isUserAdminPlatform').mockReturnValue(false);
     });
@@ -195,7 +196,7 @@ describe('document security', () => {
       const load = vi.spyOn(UserServiceCapabilityHelper, 'loadCapabilities');
 
       await expect(
-        assertCanManageDocument(
+        assertHasServiceCapability(
           mockUser,
           mockServiceInstanceId,
           ServiceRestriction.Delete
@@ -211,7 +212,7 @@ describe('document security', () => {
       ).mockResolvedValue([]);
 
       await expect(
-        assertCanManageDocument(
+        assertHasServiceCapability(
           mockUser,
           mockServiceInstanceId,
           ServiceRestriction.Upload
@@ -226,7 +227,7 @@ describe('document security', () => {
       ).mockResolvedValue([ServiceRestriction.Upload]);
 
       await expect(
-        assertCanManageDocument(
+        assertHasServiceCapability(
           mockUser,
           mockServiceInstanceId,
           ServiceRestriction.Delete
@@ -241,7 +242,7 @@ describe('document security', () => {
       ).mockResolvedValue([ServiceRestriction.Delete]);
 
       await expect(
-        assertCanManageDocument(
+        assertHasServiceCapability(
           mockUser,
           mockServiceInstanceId,
           ServiceRestriction.Delete
@@ -283,7 +284,10 @@ describe('document security', () => {
     });
 
     it('should refuse a user who is not a member of the caller organization', async () => {
-      vi.spyOn(UserDomain, 'isMemberOfOrganization').mockResolvedValue(false);
+      vi.spyOn(
+        UserOrganizationDomain,
+        'areAllUsersInOrganization'
+      ).mockResolvedValue(false);
 
       await expect(
         assertCanAttributeDocument(member, {
@@ -294,7 +298,10 @@ describe('document security', () => {
     });
 
     it('should allow the caller and a member of the caller organization', async () => {
-      vi.spyOn(UserDomain, 'isMemberOfOrganization').mockResolvedValue(true);
+      vi.spyOn(
+        UserOrganizationDomain,
+        'areAllUsersInOrganization'
+      ).mockResolvedValue(true);
 
       await expect(
         assertCanAttributeDocument(member, {
@@ -308,6 +315,44 @@ describe('document security', () => {
           uploaderOrganizationId: null,
         })
       ).resolves.toBeUndefined();
+    });
+  });
+
+  describe('assertOwnsDocument', () => {
+    beforeEach(() => {
+      vi.spyOn(access, 'isUserAdminPlatform').mockReturnValue(false);
+    });
+
+    it('should allow a member acting in the owning organization', () => {
+      expect(() =>
+        assertOwnsDocument(mockUser, {
+          uploader_organization_id: organizationId,
+        })
+      ).not.toThrow();
+    });
+
+    it('should refuse a caller acting in another organization', () => {
+      expect(() =>
+        assertOwnsDocument(mockUser, {
+          uploader_organization_id: uuidv4() as OrganizationId,
+        })
+      ).toThrow(ErrorCode.ForbiddenAccess);
+    });
+
+    it('should allow a platform administrator on any document', () => {
+      vi.spyOn(access, 'isUserAdminPlatform').mockReturnValue(true);
+
+      expect(() =>
+        assertOwnsDocument(mockUser, {
+          uploader_organization_id: uuidv4() as OrganizationId,
+        })
+      ).not.toThrow();
+    });
+
+    it('should leave a document without owner to the capability holders', () => {
+      expect(() =>
+        assertOwnsDocument(mockUser, { uploader_organization_id: null })
+      ).not.toThrow();
     });
   });
 });
