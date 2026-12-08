@@ -45,6 +45,7 @@ query SaasManagerPlatformsList(
   $contractEndRange: SaasPlatformContractEndRangeInput
   $hubConnections: [SaasPlatformHubConnection!]
   $health: [SaasPlatformHealth!]
+  $quickFilter: SaasPlatformQuickFilter
 ) {
   saasManagerPlatforms(
     first: $first
@@ -58,6 +59,7 @@ query SaasManagerPlatformsList(
     contractEndRange: $contractEndRange
     hubConnections: $hubConnections
     health: $health
+    quickFilter: $quickFilter
   ) {
     totalCount
     edges {
@@ -76,6 +78,7 @@ query SaasManagerPlatformFacets(
   $contractEndRange: SaasPlatformContractEndRangeInput
   $hubConnections: [SaasPlatformHubConnection!]
   $health: [SaasPlatformHealth!]
+  $quickFilter: SaasPlatformQuickFilter
 ) {
   saasManagerPlatformFacets(
     searchTerm: $searchTerm
@@ -85,6 +88,7 @@ query SaasManagerPlatformFacets(
     contractEndRange: $contractEndRange
     hubConnections: $hubConnections
     health: $health
+    quickFilter: $quickFilter
   ) {
     products {
       value
@@ -106,5 +110,16 @@ query SaasManagerPlatformFacets(
       value
       count
     }
+  }
+}
+
+fragment SaasPlatformQuickFilterCount on FacetBucket {
+  value
+  count
+}
+
+query SaasManagerPlatformQuickFilterCounts {
+  saasManagerPlatformQuickFilterCounts {
+    ...SaasPlatformQuickFilterCount
   }
 }

@@ -2302,6 +2302,7 @@ export type Query = {
   registeredSaasPlatformData?: Maybe<SaasPlatformData>;
   rolePortals: Array<RolePortal>;
   saasManagerPlatformFacets: SaasManagerInstanceFacets;
+  saasManagerPlatformQuickFilterCounts: Array<FacetBucket>;
   saasManagerPlatforms: SaasPlatformConnection;
   seoServiceInstance: SeoServiceInstance;
   seoServiceInstanceMetadata: Array<SeoServiceInstanceMetadata>;
@@ -2567,6 +2568,7 @@ export type QuerySaasManagerPlatformFacetsArgs = {
   hubConnections?: InputMaybe<Array<SaasPlatformHubConnection>>;
   plans?: InputMaybe<Array<SaasPlatformPlan>>;
   products?: InputMaybe<Array<SaasProduct>>;
+  quickFilter?: InputMaybe<SaasPlatformQuickFilter>;
   searchTerm?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -2582,6 +2584,7 @@ export type QuerySaasManagerPlatformsArgs = {
   orderMode: OrderingMode;
   plans?: InputMaybe<Array<SaasPlatformPlan>>;
   products?: InputMaybe<Array<SaasProduct>>;
+  quickFilter?: InputMaybe<SaasPlatformQuickFilter>;
   searchTerm?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -3054,6 +3057,14 @@ export enum SaasPlatformPlan {
   M = 'M',
   S = 'S',
   Xl = 'XL'
+}
+
+export enum SaasPlatformQuickFilter {
+  NeedsAttention = 'needs_attention',
+  NotConnectedToHub = 'not_connected_to_hub',
+  RenewalsUnder_90Days = 'renewals_under_90_days',
+  SlaBelowTarget = 'sla_below_target',
+  StorageOver_80Percent = 'storage_over_80_percent'
 }
 
 export enum SaasPlatformResolution {
@@ -4205,6 +4216,7 @@ export type ResolversTypes = ResolversObject<{
   SaasPlatformMonthlySla: ResolverTypeWrapper<SaasPlatformMonthlySla>;
   SaasPlatformOrdering: SaasPlatformOrdering;
   SaasPlatformPlan: SaasPlatformPlan;
+  SaasPlatformQuickFilter: SaasPlatformQuickFilter;
   SaasPlatformResolution: SaasPlatformResolution;
   SaasPlatformSla: ResolverTypeWrapper<SaasPlatformSla>;
   SaasPlatformStorage: ResolverTypeWrapper<SaasPlatformStorage>;
@@ -5564,6 +5576,7 @@ export type QueryResolvers<ContextType = PortalContext, ParentType extends Resol
   registeredSaasPlatformData?: Resolver<Maybe<ResolversTypes['SaasPlatformData']>, ParentType, ContextType, RequireFields<QueryRegisteredSaasPlatformDataArgs, 'input'>>;
   rolePortals?: Resolver<Array<ResolversTypes['RolePortal']>, ParentType, ContextType>;
   saasManagerPlatformFacets?: Resolver<ResolversTypes['SaasManagerInstanceFacets'], ParentType, ContextType, Partial<QuerySaasManagerPlatformFacetsArgs>>;
+  saasManagerPlatformQuickFilterCounts?: Resolver<Array<ResolversTypes['FacetBucket']>, ParentType, ContextType>;
   saasManagerPlatforms?: Resolver<ResolversTypes['SaasPlatformConnection'], ParentType, ContextType, RequireFields<QuerySaasManagerPlatformsArgs, 'first' | 'orderBy' | 'orderMode'>>;
   seoServiceInstance?: Resolver<ResolversTypes['SeoServiceInstance'], ParentType, ContextType, RequireFields<QuerySeoServiceInstanceArgs, 'slug'>>;
   seoServiceInstanceMetadata?: Resolver<Array<ResolversTypes['SeoServiceInstanceMetadata']>, ParentType, ContextType, RequireFields<QuerySeoServiceInstanceMetadataArgs, 'service_instance_id'>>;

@@ -1,6 +1,9 @@
 import {
   SaasPlatformContractEnd,
+  SaasPlatformHealth,
   SaasPlatformHealthIssue,
+  SaasPlatformHubConnection,
+  SaasPlatformQuickFilter,
   SaasProduct,
   type SaasPlatformContractEndRangeInput,
   type SaasPlatformStorage,
@@ -356,3 +359,69 @@ export const toSaasPlatformContractEndBuckets = (
       ]
     : []),
 ];
+
+// What a quick filter keeps: the platforms matching any of these health issues, end date ranges or hub connections.
+export interface SaasManagerInstanceQuickFilterCriteria {
+  health: SaasPlatformHealth[];
+  endDateRanges: SaasManagerInstanceEndDateRange[];
+  hubConnections: SaasPlatformHubConnection[];
+}
+
+// Every quick filter, in the order of the tiles.
+export const SAAS_PLATFORM_QUICK_FILTERS: readonly SaasPlatformQuickFilter[] =
+  Object.values(SaasPlatformQuickFilter);
+
+// The contract ends of the renewal tiles: ended included.
+const toRenewalEndDateRanges = (
+  now: Date
+): SaasManagerInstanceEndDateRange[] => [
+  toSaasPlatformEndDateRange(SaasPlatformContractEnd.Under_90Days, now),
+  toSaasPlatformEndDateRange(SaasPlatformContractEnd.Ended, now),
+];
+
+const STORAGE_HEALTHS = [
+  SaasPlatformHealth.Database,
+  SaasPlatformHealth.FileStorage,
+];
+
+// What each quick filter keeps at now. The thresholds are those the health issues are stored with.
+export const toSaasPlatformQuickFilterCriteria = (
+  quickFilter: SaasPlatformQuickFilter,
+  now: Date
+): SaasManagerInstanceQuickFilterCriteria => {
+  const none: SaasManagerInstanceQuickFilterCriteria = {
+    health: [],
+    endDateRanges: [],
+    hubConnections: [],
+  };
+  switch (quickFilter) {
+    case SaasPlatformQuickFilter.NeedsAttention:
+      return {
+        ...none,
+        health: [SaasPlatformHealth.Availability, ...STORAGE_HEALTHS],
+        endDateRanges: toRenewalEndDateRanges(now),
+      };
+    case SaasPlatformQuickFilter.RenewalsUnder_90Days:
+      return { ...none, endDateRanges: toRenewalEndDateRanges(now) };
+    case SaasPlatformQuickFilter.StorageOver_80Percent:
+      return { ...none, health: STORAGE_HEALTHS };
+    case SaasPlatformQuickFilter.SlaBelowTarget:
+      return { ...none, health: [SaasPlatformHealth.Availability] };
+    case SaasPlatformQuickFilter.NotConnectedToHub:
+      return {
+        ...none,
+        hubConnections: [SaasPlatformHubConnection.NotConnected],
+      };
+  }
+};
+
+// The criteria of every quick filter at now.
+export const toSaasPlatformQuickFilterCriteriaOfEach = (
+  now: Date
+): Record<SaasPlatformQuickFilter, SaasManagerInstanceQuickFilterCriteria> =>
+  Object.fromEntries(
+    SAAS_PLATFORM_QUICK_FILTERS.map((quickFilter) => [
+      quickFilter,
+      toSaasPlatformQuickFilterCriteria(quickFilter, now),
+    ])
+  ) as Record<SaasPlatformQuickFilter, SaasManagerInstanceQuickFilterCriteria>;

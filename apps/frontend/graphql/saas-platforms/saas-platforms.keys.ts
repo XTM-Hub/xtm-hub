@@ -2,6 +2,7 @@ import {
   type SaasManagerPlatformFacetsQueryVariables,
   type SaasManagerPlatformsListQueryVariables,
   useSaasManagerPlatformFacetsQuery,
+  useSaasManagerPlatformQuickFilterCountsQuery,
   useSaasManagerPlatformsListQuery,
 } from '@graphql/generated';
 
@@ -15,4 +16,9 @@ export const saasPlatformFacetsKeys = {
   all: useSaasManagerPlatformFacetsQuery.getRootKey,
   list: (variables: SaasManagerPlatformFacetsQueryVariables) =>
     useSaasManagerPlatformFacetsQuery.getKey(variables),
+};
+
+export const saasPlatformQuickFilterCountsKeys = {
+  all: useSaasManagerPlatformQuickFilterCountsQuery.getRootKey,
+  list: () => useSaasManagerPlatformQuickFilterCountsQuery.getKey(),
 };
