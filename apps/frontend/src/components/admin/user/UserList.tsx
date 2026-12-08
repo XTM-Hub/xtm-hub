@@ -17,9 +17,6 @@ import {
 import { PortalContext } from '@/components/me/AppPortalContext';
 import { buildOrganizationMembersListColumns } from '@/components/organization/members/OrganizationMembersListColumns';
 import { OrganizationFilter } from '@/components/organization/OrganizationFilter';
-import BadgeOverflowCounter, {
-  BadgeOverflow,
-} from '@/components/ui/BadgeOverflowCounter';
 import {
   DataTable,
   DataTableHeadBarOptions,
@@ -35,7 +32,6 @@ import useAdminPath from '@/hooks/use-admin-path';
 import { useBatchedInvalidation } from '@/hooks/use-batched-invalidation';
 import { useDebouncedSearch } from '@/hooks/use-debounced-search';
 import { useGraphqlSubscription } from '@/hooks/use-graphql-subscription';
-import { useIsFeatureEnabled } from '@/hooks/use-is-feature-enabled';
 import { useAdminByPass } from '@/hooks/use-portal-capability';
 import { useTablePagination } from '@/hooks/use-table-pagination';
 import { useTranslate } from '@/hooks/use-translate';
@@ -48,7 +44,6 @@ import { MoreVertIcon } from '@filigran/icon';
 import {
   AdminUserEventsDocument,
   AdminUserEventsSubscription,
-  FeatureFlag,
   FilterKey,
   OrganizationUserEventsDocument,
   OrganizationUserEventsSubscription,
@@ -80,7 +75,6 @@ const UserList = ({ organization }: UserListProps) => {
   const t = useTranslate();
   const formatDate = useDateFormatter();
   const isAdminPath = useAdminPath();
-  const isMyTeamView = useIsFeatureEnabled(FeatureFlag.MyTeam) && !isAdminPath;
   const {
     pageSize,
     setPageSize,
@@ -97,7 +91,7 @@ const UserList = ({ organization }: UserListProps) => {
     resetAll,
     removeOrder,
   } = useUserListLocalstorage(
-    isMyTeamView ? USER_LIST_MY_TEAM_STORAGE_SCOPE : undefined
+    isAdminPath ? undefined : USER_LIST_MY_TEAM_STORAGE_SCOPE
   );
 
   const canDeleteUser = useAdminByPass();
@@ -334,41 +328,16 @@ const UserList = ({ organization }: UserListProps) => {
         },
       },
     ];
-    const capabilityColumns: ColumnDef<UsersListUser>[] = [
-      {
-        accessorKey: 'capability',
-        id: 'capability',
-        header: t('UserListPage.Capability'),
-        cell: ({ row }: { row: { original: UsersListUser } }) => {
-          // As non-admin path, we should return only one organization
-          if (row.original.organization_capabilities) {
-            const capabilities = getOrganizationCapabilities(
-              row.original.organization_capabilities,
-              me?.selected_organization_id
-            ).map(
-              (capability) =>
-                ({
-                  id: capability,
-                  name: capability,
-                }) as BadgeOverflow
-            );
-            return <BadgeOverflowCounter badges={capabilities} />;
-          }
-          return null;
-        },
-      },
-    ];
-    const pathColumns = isAdminPath ? adminPathColumns : capabilityColumns;
-    const leadingColumns = isMyTeamView
-      ? buildOrganizationMembersListColumns<UsersListUser>({
+    const leadingColumns = isAdminPath
+      ? [...identityColumns, ...adminPathColumns]
+      : buildOrganizationMembersListColumns<UsersListUser>({
           t,
           getCapabilities: (row) =>
             getOrganizationCapabilities(
               row.organization_capabilities,
               me?.selected_organization_id
             ),
-        })
-      : [...identityColumns, ...pathColumns];
+        });
     return [
       ...leadingColumns,
       {
@@ -494,7 +463,6 @@ const UserList = ({ organization }: UserListProps) => {
     hasResendButtonColumn,
     handleResendInvite,
     isAdminPath,
-    isMyTeamView,
     isResendingInvite,
     me?.id,
     me?.selected_organization_id,
