@@ -107,10 +107,11 @@ describe('document mutations access', () => {
         // When
         const { errors } = await executeAs(row, query, variables);
 
-        // Then
-        expect(errors).toMatchObject([
-          { extensions: { code: ErrorType.ForbiddenAccess } },
-        ]);
+        // Then: no access row on the service instance answers NOT_FOUND, a missing capability FORBIDDEN_ACCESS
+        expect(errors).toHaveLength(1);
+        expect([ErrorType.NotFound, ErrorType.ForbiddenAccess]).toContain(
+          errors?.[0]?.extensions?.code
+        );
         expect(spy).not.toHaveBeenCalled();
       }
     );

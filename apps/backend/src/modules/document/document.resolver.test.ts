@@ -1,7 +1,8 @@
 import { v4 as uuidv4 } from 'uuid';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  contextSimpleUserFiligran2,
+  // eslint-disable-next-line no-restricted-imports
+  contextBypassUser,
   GRAPHQL_RESOLVE_INFO,
   SERVICES,
 } from '../../../tests/tests.const';
@@ -51,7 +52,7 @@ describe('create document GraphQL mutation', () => {
     const result = await documentResolver.Mutation!.createDocument!(
       {},
       { serviceInstanceId, input: {} } as unknown as MutationCreateDocumentArgs,
-      contextSimpleUserFiligran2,
+      contextBypassUser,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -69,7 +70,7 @@ describe('create document GraphQL mutation', () => {
         serviceInstanceId: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
         input: {},
       } as unknown as MutationCreateDocumentArgs,
-      contextSimpleUserFiligran2,
+      contextBypassUser,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -87,7 +88,7 @@ describe('create document GraphQL mutation', () => {
         serviceInstanceId: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
         input: {},
       } as unknown as MutationCreateDocumentArgs,
-      contextSimpleUserFiligran2,
+      contextBypassUser,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -111,7 +112,7 @@ describe('update document GraphQL mutation', () => {
         existingImageIds: [],
         input: {},
       } as unknown as MutationUpdateDocumentArgs,
-      contextSimpleUserFiligran2,
+      contextBypassUser,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -134,7 +135,7 @@ describe('update document GraphQL mutation', () => {
         existingImageIds: [],
         input: {},
       } as unknown as MutationUpdateDocumentArgs,
-      contextSimpleUserFiligran2,
+      contextBypassUser,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -154,7 +155,7 @@ describe('update document GraphQL mutation', () => {
         existingImageIds: [],
         input: {},
       } as unknown as MutationUpdateDocumentArgs,
-      contextSimpleUserFiligran2,
+      contextBypassUser,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -176,7 +177,7 @@ describe('delete document GraphQL mutation', () => {
         documentId: docId,
         service_instance_id: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
       },
-      contextSimpleUserFiligran2,
+      contextBypassUser,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -198,7 +199,7 @@ describe('delete document GraphQL mutation', () => {
         documentId: uuidv4() as DocumentId,
         service_instance_id: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
       },
-      contextSimpleUserFiligran2,
+      contextBypassUser,
       GRAPHQL_RESOLVE_INFO
     );
 

@@ -181,7 +181,7 @@ type Mutation {
     sourceDocument: Upload
     logo: Upload
     images: [Upload!]
-  ): Document! @auth @service_capa(requires: [UPLOAD])
+  ): Document!
   updateDocument(
     documentId: DocumentId!
     input: UpdateDocumentInput!
@@ -191,11 +191,11 @@ type Mutation {
     logo: Upload
     images: [Upload!]
     existingImageIds: [DocumentId!]
-  ): Document! @auth @service_capa(requires: [UPLOAD])
+  ): Document!
   deleteDocument(
     documentId: DocumentId!
     service_instance_id: ServiceInstanceId!
-  ): Document! @auth @service_capa(requires: [DELETE])
+  ): Document!
   incrementShareNumberDocument(documentId: DocumentId!): Document!
 }
 
