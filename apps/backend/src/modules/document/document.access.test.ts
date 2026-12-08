@@ -1,135 +1,201 @@
 import { toGlobalId } from 'graphql-relay/node/node.js';
 import { v4 as uuidv4 } from 'uuid';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
-import { SERVICES, TEST_ORGANIZATIONS } from '../../../tests/tests.const';
+import { TEST_ORGANIZATIONS } from '../../../tests/tests.const';
 import { DocumentStatus } from '../../__generated__/resolvers-types';
-import { ErrorType } from '../../utils/error/error.type';
+import { ServiceCapabilityId } from '../../model/kanel/public/ServiceCapability';
+import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
+import { SubscriptionId } from '../../model/kanel/public/Subscription';
+import { SubscriptionCapabilityId } from '../../model/kanel/public/SubscriptionCapability';
+import { UserId } from '../../model/kanel/public/User';
+import { UserServiceId } from '../../model/kanel/public/UserService';
+import {
+  ForbiddenErrorCode,
+  NotFoundErrorCode,
+  UnauthenticatedErrorCode,
+} from '../../utils/error/error.code';
+import { GenericServiceCapabilityIds } from '../security-management/service-capability/generic-service-capability.const';
 import { DocumentApp } from './document.app';
 
-const SERVICE_INSTANCE_ID = toGlobalId(
-  'ServiceInstance',
-  SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID
-);
-const DOCUMENT_ID = toGlobalId('Document', uuidv4());
+const { serviceManager: MANAGER_USER_ID, serviceMember: MEMBER_USER_ID } =
+  TestHelper.serviceRowUserIds;
 
-const CREATE = `mutation ($input: CreateDocumentInput!, $serviceInstanceId: ServiceInstanceId!) {
-  createDocument(input: $input, metadata: [], serviceInstanceId: $serviceInstanceId) { id }
-}`;
-const UPDATE = `mutation ($documentId: DocumentId!, $serviceInstanceId: ServiceInstanceId!) {
-  updateDocument(documentId: $documentId, input: {}, metadata: [], serviceInstanceId: $serviceInstanceId) { id }
-}`;
-const DELETE = `mutation ($documentId: DocumentId!, $serviceInstanceId: ServiceInstanceId!) {
-  deleteDocument(documentId: $documentId, service_instance_id: $serviceInstanceId) { id }
-}`;
+type Cleanup = () => Promise<void>;
 
-const OPERATIONS = [
-  {
-    name: 'createDocument',
-    query: CREATE,
-    variables: {
-      serviceInstanceId: SERVICE_INSTANCE_ID,
-      input: {
-        name: 'name',
-        slug: 'slug',
-        short_description: 'short_description',
-        meta_description: 'meta_description',
-        description: 'description',
-        status: DocumentStatus.Draft,
-        use_cases: [],
-        solution_categories: [],
-        uploader_id: toGlobalId(
-          'User',
-          TEST_ORGANIZATIONS.FILIGRAN.USERS.SIMPLE2.ID
-        ),
-      },
-    },
-  },
-  {
-    name: 'updateDocument',
-    query: UPDATE,
-    variables: {
-      documentId: DOCUMENT_ID,
-      serviceInstanceId: SERVICE_INSTANCE_ID,
-    },
-  },
-  {
-    name: 'deleteDocument',
-    query: DELETE,
-    variables: {
-      documentId: DOCUMENT_ID,
-      serviceInstanceId: SERVICE_INSTANCE_ID,
-    },
-  },
-] as const;
+// A service the Filigran organization subscribes to, where the manager holds UPLOAD and DELETE and the member
+// only ACCESS. Nothing is granted to the stranger, nor to the other users of the matrix
+const buildScene = async () => {
+  const cleanups: Cleanup[] = [];
+  const cleanup = async () => {
+    for (const run of cleanups.splice(0).reverse()) {
+      await run();
+    }
+  };
+  try {
+    const serviceInstance = await TestHelper.serviceInstance.create({
+      name: `document-access-${uuidv4()}`,
+    });
+    cleanups.push(() =>
+      TestHelper.serviceInstance.delete({ id: serviceInstance.id })
+    );
+    const subscription = await TestHelper.subscription.create({
+      organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
+      service_instance_id: serviceInstance.id,
+    });
+    const serviceCapabilityIds: ServiceCapabilityId[] = [];
+    cleanups.push(async () => {
+      await TestHelper.user_Service.delete({
+        subscription_id: subscription.id,
+      });
+      await TestHelper.subscriptionCapability.delete({
+        subscription_id: subscription.id,
+      });
+      await TestHelper.subscription.delete({ id: subscription.id });
+      for (const id of serviceCapabilityIds) {
+        await TestHelper.serviceCapability.delete({ id });
+      }
+    });
 
-// Callers that hold no service capability on the service instance: a member of the organization
-// with no access to the service, a member of another organization, and a user acting in an
-// organization they do not belong to
-const CALLERS_WITHOUT_CAPABILITY = [
-  'serviceStranger',
-  'otherOrganization',
-  'nonMember',
-] as const;
+    const manager = await TestHelper.user_Service.create({
+      user_id: MANAGER_USER_ID as UserId,
+      subscription_id: subscription.id as SubscriptionId,
+    });
+    for (const name of ['UPLOAD', 'DELETE']) {
+      const serviceCapability = await TestHelper.serviceCapability.create({
+        name,
+      });
+      serviceCapabilityIds.push(serviceCapability.id);
+      const subscriptionCapability =
+        await TestHelper.subscriptionCapability.create({
+          subscription_id: subscription.id,
+          service_capability_id: serviceCapability.id,
+        });
+      await TestHelper.user_ServiceCapability.create({
+        user_service_id: manager!.id as UserServiceId,
+        subscription_capability_id:
+          subscriptionCapability.id as SubscriptionCapabilityId,
+      });
+    }
+    await TestHelper.user_Service.createWithGenericCapabilities({
+      user_id: MEMBER_USER_ID as UserId,
+      subscription_id: subscription.id as SubscriptionId,
+      capabilities: [GenericServiceCapabilityIds.AccessId],
+    });
+
+    return {
+      serviceInstanceId: serviceInstance.id as ServiceInstanceId,
+      cleanup,
+    };
+  } catch (error) {
+    await cleanup();
+    throw error;
+  }
+};
+
+const GUARDED_ROWS = {
+  anonymous: UnauthenticatedErrorCode.Unauthenticated,
+  user: NotFoundErrorCode.NotFound,
+  admin: 'allowed',
+  serviceManager: 'allowed',
+  serviceMember: ForbiddenErrorCode.MissingCapabilityOnService,
+  serviceStranger: NotFoundErrorCode.NotFound,
+  tokenRead: ForbiddenErrorCode.ReadOnlyApiToken,
+  tokenReadWrite: NotFoundErrorCode.NotFound,
+  tokenAdmin: NotFoundErrorCode.NotFound,
+  tokenOtherOrganization: NotFoundErrorCode.NotFound,
+  tokenServiceManager: 'allowed',
+  tokenServiceMember: ForbiddenErrorCode.MissingCapabilityOnService,
+} as const;
+
+const DOCUMENT_ID = uuidv4();
+const mockedDocument = { id: DOCUMENT_ID, type: 'image' } as never;
+const expectedDocumentId = toGlobalId('Document', DOCUMENT_ID);
 
 afterEach(() => {
   vi.restoreAllMocks();
 });
 
-// Runs the real schema, so it covers the directive in front of the resolver and not only the app layer
-describe('document mutations access', () => {
-  const executeAs = TestHelper.useGraphqlAs();
-
-  it.each(OPERATIONS)(
-    'should refuse $name to an anonymous visitor before the app is called',
-    async ({ name, query, variables }) => {
-      // Given
-      const spy = vi.spyOn(DocumentApp, name);
-
-      // When
-      const { errors } = await executeAs('anonymous', query, variables);
-
-      // Then
-      expect(errors).toMatchObject([
-        { extensions: { code: ErrorType.Unauthenticated } },
-      ]);
-      expect(spy).not.toHaveBeenCalled();
-    }
-  );
-
-  describe.each(CALLERS_WITHOUT_CAPABILITY)('when the caller is %s', (row) => {
-    it.each(OPERATIONS)(
-      'should refuse $name before the app is called',
-      async ({ name, query, variables }) => {
-        // Given
-        const spy = vi.spyOn(DocumentApp, name);
-
-        // When
-        const { errors } = await executeAs(row, query, variables);
-
-        // Then: no access row on the service instance answers NOT_FOUND, a missing capability FORBIDDEN_ACCESS
-        expect(errors).toHaveLength(1);
-        expect([ErrorType.NotFound, ErrorType.ForbiddenAccess]).toContain(
-          errors?.[0]?.extensions?.code
-        );
-        expect(spy).not.toHaveBeenCalled();
-      }
-    );
+describe('createDocument mutation', () => {
+  TestHelper.expectAccessMatrix({
+    operation: `mutation ($input: CreateDocumentInput!, $serviceInstanceId: ServiceInstanceId!) {
+      createDocument(input: $input, metadata: [], serviceInstanceId: $serviceInstanceId) { id }
+    }`,
+    guarded: () =>
+      vi.spyOn(DocumentApp, 'createDocument').mockResolvedValue(mockedDocument),
+    expected: GUARDED_ROWS,
+    prepare: async () => {
+      const scene = await buildScene();
+      return {
+        variables: {
+          serviceInstanceId: toGlobalId(
+            'ServiceInstance',
+            scene.serviceInstanceId
+          ),
+          input: {
+            name: 'name',
+            slug: 'slug',
+            short_description: 'short_description',
+            meta_description: 'meta_description',
+            description: 'description',
+            status: DocumentStatus.Draft,
+            use_cases: [],
+            solution_categories: [],
+          },
+        },
+        expectedData: { createDocument: { id: expectedDocumentId } },
+        cleanup: scene.cleanup,
+      };
+    },
   });
+});
 
-  it.each(OPERATIONS)(
-    'should call the app for $name when the caller is a platform admin',
-    async ({ name, query, variables }) => {
-      // Given
-      const spy = vi
-        .spyOn(DocumentApp, name)
-        .mockResolvedValue({ id: uuidv4(), type: 'image' } as never);
+describe('updateDocument mutation', () => {
+  TestHelper.expectAccessMatrix({
+    operation: `mutation ($documentId: DocumentId!, $serviceInstanceId: ServiceInstanceId!) {
+      updateDocument(documentId: $documentId, input: {}, metadata: [], serviceInstanceId: $serviceInstanceId) { id }
+    }`,
+    guarded: () =>
+      vi.spyOn(DocumentApp, 'updateDocument').mockResolvedValue(mockedDocument),
+    expected: GUARDED_ROWS,
+    prepare: async () => {
+      const scene = await buildScene();
+      return {
+        variables: {
+          documentId: expectedDocumentId,
+          serviceInstanceId: toGlobalId(
+            'ServiceInstance',
+            scene.serviceInstanceId
+          ),
+        },
+        expectedData: { updateDocument: { id: expectedDocumentId } },
+        cleanup: scene.cleanup,
+      };
+    },
+  });
+});
 
-      // When
-      await executeAs('admin', query, variables);
-
-      // Then
-      expect(spy).toHaveBeenCalledTimes(1);
-    }
-  );
+describe('deleteDocument mutation', () => {
+  TestHelper.expectAccessMatrix({
+    operation: `mutation ($documentId: DocumentId!, $serviceInstanceId: ServiceInstanceId!) {
+      deleteDocument(documentId: $documentId, service_instance_id: $serviceInstanceId) { id }
+    }`,
+    guarded: () =>
+      vi.spyOn(DocumentApp, 'deleteDocument').mockResolvedValue(mockedDocument),
+    expected: GUARDED_ROWS,
+    prepare: async () => {
+      const scene = await buildScene();
+      return {
+        variables: {
+          documentId: expectedDocumentId,
+          serviceInstanceId: toGlobalId(
+            'ServiceInstance',
+            scene.serviceInstanceId
+          ),
+        },
+        expectedData: { deleteDocument: { id: expectedDocumentId } },
+        cleanup: scene.cleanup,
+      };
+    },
+  });
 });
