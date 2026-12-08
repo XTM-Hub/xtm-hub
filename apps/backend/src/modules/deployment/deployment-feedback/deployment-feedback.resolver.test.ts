@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   contextSimpleUserFiligran2,
   GRAPHQL_RESOLVE_INFO,
@@ -9,11 +9,21 @@ import {
   HasRepliedSatisfaction,
 } from '../../../__generated__/resolvers-types';
 import { DeploymentRequestId } from '../../../model/kanel/public/DeploymentRequest';
+import { OwnershipDomain } from '../../../security/guarded/ownership.domain';
 import { ErrorType } from '../../../utils/error/error.type';
 import { DeploymentFeedbackApp } from './deployment-feedback.app';
 import deploymentFeedbackResolver from './deployment-feedback.resolver';
 
 describe('give deployment feedback GraphQL mutation', () => {
+  beforeEach(() => {
+    // The request is the caller's: the guard is proved by the access test
+    vi.spyOn(OwnershipDomain, 'countOwnedRows').mockResolvedValue(1);
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('should delegate to DeploymentFeedbackApp.giveDeploymentFeedback and return success', async () => {
     // Given
     const input: GiveDeploymentFeedbackInput = {
