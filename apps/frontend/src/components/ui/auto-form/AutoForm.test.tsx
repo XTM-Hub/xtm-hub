@@ -1,7 +1,7 @@
 import testRender from '@/utils/test/test-render';
 import { screen, waitFor, within } from '@testing-library/react';
 import { useFormContext } from 'react-hook-form';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { AutoForm } from './AutoForm';
 import type { AutoFormInputComponentProps } from './types';
@@ -37,6 +37,10 @@ const stringsSchema = z.object({
 });
 
 describe('AutoForm', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('should draw a textbox per string named by its label, or by the beautified key without one', () => {
     // Given / When
     testRender(
@@ -296,20 +300,38 @@ describe('AutoForm', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('should not default an object field to an array', async () => {
+    // Given
+    const formSchema = z.object({
+      address: z.object({ city: z.string().optional() }),
+    });
+    const AddressField = ({ fieldProps }: AutoFormInputComponentProps) => (
+      <p>{`isArray: ${Array.isArray(fieldProps.value)}`}</p>
+    );
+
+    // When
+    testRender(
+      <AutoForm
+        formSchema={formSchema}
+        fieldConfig={{ address: { fieldType: AddressField } }}
+      />
+    );
+
+    // Then
+    expect(await screen.findByText('isArray: false')).toBeVisible();
+  });
+
   it('should throw for a nested object without a component fieldType', () => {
     // Given
     const formSchema = z.object({
       address: z.object({ city: z.string().optional() }),
     });
-    const consoleError = vi
-      .spyOn(console, 'error')
-      .mockImplementation(() => undefined);
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
 
     // When / Then
     expect(() => testRender(<AutoForm formSchema={formSchema} />)).toThrow(
       /object field "address" has no built-in renderer/
     );
-    consoleError.mockRestore();
   });
 
   it('should add the className to the form', () => {

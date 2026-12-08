@@ -40,7 +40,6 @@ const AutoFormObject = ({
       {Object.keys(shape).map((name) => {
         const item = shape[name] as z.ZodAny;
         const zodBaseType = getBaseType(item);
-        const key = name;
 
         // Arrays and objects have no built-in renderer: they only render
         // through a component `fieldType` in fieldConfig, which receives the
@@ -52,7 +51,7 @@ const AutoFormObject = ({
           if (typeof FieldType !== 'function') {
             if (zodBaseType === 'object') {
               throw new Error(
-                `AutoForm: the object field "${key}" has no built-in renderer. Pass a component fieldType in fieldConfig.${name}.`
+                `AutoForm: the object field "${name}" has no built-in renderer. Pass a component fieldType in fieldConfig.${name}.`
               );
             }
             return null;
@@ -63,8 +62,8 @@ const AutoFormObject = ({
           return (
             <FormField
               control={control}
-              name={key}
-              key={key}
+              name={name}
+              key={name}
               render={({ field }) => {
                 const fieldProps = {
                   ...field,
@@ -74,13 +73,13 @@ const AutoFormObject = ({
                   value:
                     field.value ??
                     fieldConfigItem.inputProps?.defaultValue ??
-                    [],
+                    (zodBaseType === 'array' ? [] : undefined),
                 };
                 return (
                   <FieldType
                     field={field}
                     fieldConfigItem={fieldConfigItem}
-                    label={key}
+                    label={name}
                     isRequired={fieldConfigItem.inputProps?.required ?? false}
                     zodItem={item}
                     fieldProps={fieldProps}
@@ -104,8 +103,8 @@ const AutoFormObject = ({
         return (
           <FormField
             control={control}
-            name={key}
-            key={key}
+            name={name}
+            key={name}
             render={({ field }) => {
               const inputType =
                 fieldConfigItem.fieldType ??
