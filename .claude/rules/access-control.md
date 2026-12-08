@@ -25,7 +25,7 @@ mechanisms coexist while modules migrate:
 
 | Mechanism | Where | Used by |
 | --- | --- | --- |
-| `@Public()` / `@Guarded(guard)` on the resolver | `src/security/guarded/` | Migrated modules (`solution-category`, `telemetry`, `manage-product-version`, `subscription`, `news-feed`, `user-service`, `user-service-capability`, `api-token`, `saas-manager-instance`, `service`, `deployment`) |
+| `@Public()` / `@Guarded(guard)` on the resolver | `src/security/guarded/` | Migrated modules (`solution-category`, `telemetry`, `manage-product-version`, `subscription`, `news-feed`, `user-service`, `user-service-capability`, `api-token`, `saas-manager-instance`, `service`, `deployment`, `user`; its four subscriptions keep `@auth`) |
 | `@auth`, `@service_capa`, `@system_token`, `@platform_token` in the `.graphql` file | `src/security/directive-graphql/` | Every other module. A field with no directive is public there |
 
 **An operation has a directive or a decorator, never both.** Migrating an operation removes its directive in the same
@@ -235,10 +235,12 @@ organization and right of that user, so anything that reads them again must appl
   only an `admin` token keeps organization capabilities.
 - A mutation that acts on the account itself (session, credentials, profile, personal space) is declared
   `@Guarded(sessionCallerGuard())` when nothing else is checked, else `@Guarded(allOf(sessionCallerGuard(), …))`, with
-  `sessionCallerGuard()` first. `anyOf` throws when it is built with it, directly or through an `allOf`. A module not migrated yet lists its
+  `sessionCallerGuard()` first. `anyOf` throws when it is built with it, directly or through an `allOf`. A mutation
+  that cannot carry a guard but must refuse token callers (a `@Public()` one) or a module not migrated yet lists its
   mutation in `API_TOKEN_DENIED_FIELDS`
   (`src/modules/api-token/api-token.plugin.ts`) instead, and never in both: the plugin refuses it before any
-  resolver runs.
+  resolver runs. A `@Public()` operation that authenticates from its own arguments (`login`) is not listed: a token
+  holder can already call it anonymously.
 - A read token is refused any mutation before the guard runs (`READ_ONLY_API_TOKEN`).
 - An expired, revoked or disabled-user token is answered 401 by the middleware: it never reaches GraphQL.
 

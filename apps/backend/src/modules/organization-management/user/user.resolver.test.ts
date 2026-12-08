@@ -455,32 +455,23 @@ describe('user mutation resolver', () => {
     });
     it('as Admin Organization - should not able to create user with different email domain', async () => {
       const testMail = `testAddUser${uuidv4()}@test.fr`;
-      try {
-        requestContext.set(requestContextAdminSecondOrga);
-        // @ts-ignore
-        await usersResolver.Mutation.adminAddUser(
-          undefined,
-          {
-            input: {
-              email: testMail,
-              password: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.PASSWORD,
-              organization_capabilities: [
-                {
-                  organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
-                  capabilities: [],
-                },
-              ],
-            } as AddUserInput,
-          },
-          contextAdminSecondOrga
-        );
-      } catch (error) {
-        const user = await UserDomain.loadUserBy({ 'User.email': testMail });
-        expect(user).toBeFalsy();
-        expect(error).toBeTruthy();
-      }
+      requestContext.set(requestContextAdminSecondOrga);
+
+      // @ts-ignore
+      const call = usersResolver.Mutation.addUser(
+        undefined,
+        { input: { email: testMail } as AddUserInput },
+        contextAdminSecondOrga
+      );
+
+      await expect(call).rejects.toThrow(
+        ErrorCode.EmailOutsideOrganizationError
+      );
+      expect(
+        await UserDomain.loadUserBy({ 'User.email': testMail })
+      ).toBeFalsy();
     });
-    describe('as Admin orga - should create user with personal space and add to ORGANIZATIONS_TEST.SECOND_ORGANIZATION.NAME organization', async () => {
+    describe('as Admin Organization - should create user with personal space and add to ORGANIZATIONS_TEST.SECOND_ORGANIZATION.NAME organization', async () => {
       let user: UserLoadUserBy;
       let organizations: Organization[];
       let response: { id: string } | undefined;
@@ -488,18 +479,12 @@ describe('user mutation resolver', () => {
         const testMail = `testAddUser${uuidv4()}@second-orga.com`;
         requestContext.set(requestContextAdminSecondOrga);
         // @ts-ignore
-        response = await usersResolver.Mutation.adminAddUser(
+        response = await usersResolver.Mutation.addUser(
           undefined,
           {
             input: {
               email: testMail,
               password: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.PASSWORD,
-              organization_capabilities: [
-                {
-                  organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
-                  capabilities: [],
-                },
-              ],
             } as AddUserInput,
           },
           contextAdminSecondOrga
