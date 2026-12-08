@@ -20,7 +20,7 @@ export const SharedContent = ({
     <main
       id={MAIN_CONTENT_ID}
       tabIndex={-1}
-      className={cn(mainClassName, 'focus:outline-none')}>
+      className={cn(mainClassName, 'relative focus:outline-none')}>
       <div className={cn('flex flex-col min-h-full', className)}>
         {children}
       </div>
