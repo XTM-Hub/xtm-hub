@@ -577,6 +577,9 @@ describe('buildPlatformPrincipal', () => {
       expect(principal).toEqual({
         kind: 'platform',
         actorId: PLATFORM_USER_UUID,
+        organizationCapabilities: [
+          OrganizationCapability.ManagePlatformRegistration,
+        ],
         platformId: PLATFORM_ID,
         organization: PLATFORM_ORGANIZATION,
         credential: 'registration',
@@ -620,6 +623,9 @@ describe('buildPlatformPrincipal', () => {
     expect(principal).toEqual({
       kind: 'platform',
       actorId: PLATFORM_USER_UUID,
+      organizationCapabilities: [
+        OrganizationCapability.ManagePlatformRegistration,
+      ],
       platformId: PLATFORM_ID,
       organization: PLATFORM_ORGANIZATION,
       credential: 'deploymentRequest',
@@ -1472,6 +1478,9 @@ describe('requirePlatformCaller', () => {
   const registrationCaller: PlatformPrincipal = {
     kind: 'platform',
     actorId: PLATFORM_USER_UUID,
+    organizationCapabilities: [
+      OrganizationCapability.ManagePlatformRegistration,
+    ],
     platformId: PLATFORM_ID,
     organization: PLATFORM_ORGANIZATION,
     credential: 'registration',
