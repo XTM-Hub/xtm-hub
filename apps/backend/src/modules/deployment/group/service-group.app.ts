@@ -32,7 +32,6 @@ import {
   ServiceGroupHelper,
   TrialAccessTelemetryContext,
 } from './service-group.helper';
-import { ServiceGroupSecurityHelper } from './service-group.security.helper';
 
 export type UpdateGroupsPayload = { id: ServiceGroupId; userIds: UserId[] }[];
 
@@ -70,9 +69,7 @@ export const ServiceGroupApp = {
     serviceInstanceId: ServiceInstanceId
   ): Promise<BundleUserServiceGroup[]> => {
     const { bundleDeploymentRequest } =
-      await ServiceGroupSecurityHelper.assertBundleAccessAndLoad(
-        serviceInstanceId
-      );
+      await ServiceGroupHelper.loadBundle(serviceInstanceId);
 
     const rows = await UserDomain.loadUsersWithDeploymentServiceGroups(
       bundleDeploymentRequest.id
@@ -106,9 +103,7 @@ export const ServiceGroupApp = {
     serviceInstanceId: ServiceInstanceId
   ): Promise<PlatformIdentifier[]> => {
     const { children } =
-      await ServiceGroupSecurityHelper.assertBundleAccessAndLoadChildren(
-        serviceInstanceId
-      );
+      await ServiceGroupHelper.loadBundleWithChildren(serviceInstanceId);
 
     return children.flatMap((child) =>
       child.platform_identifier ? [child.platform_identifier] : []
@@ -133,14 +128,7 @@ export const ServiceGroupApp = {
     }
 
     const { bundleDeploymentRequest, children, bundleOrganizationId } =
-      await ServiceGroupSecurityHelper.assertBundleAccessAndLoadChildren(
-        serviceInstanceId
-      );
-
-    await ServiceGroupSecurityHelper.assertUsersBelongToOrganization(
-      input.userIds,
-      bundleOrganizationId
-    );
+      await ServiceGroupHelper.loadBundleWithChildren(serviceInstanceId);
 
     const platformRoleAssignments = ServiceGroupHelper.matchRolesToChildren(
       children,
@@ -255,9 +243,7 @@ export const ServiceGroupApp = {
     const user = requestContext.requireUser();
 
     const { children, bundleOrganizationId } =
-      await ServiceGroupSecurityHelper.assertBundleAccessAndLoadChildren(
-        serviceInstanceId
-      );
+      await ServiceGroupHelper.loadBundleWithChildren(serviceInstanceId);
 
     const groups =
       await ServiceGroupDomain.loadServiceGroupsByServiceInstanceIds(
@@ -325,14 +311,7 @@ export const ServiceGroupApp = {
     }
 
     const { children, bundleOrganizationId } =
-      await ServiceGroupSecurityHelper.assertBundleAccessAndLoadChildren(
-        serviceInstanceId
-      );
-
-    await ServiceGroupSecurityHelper.assertUsersBelongToOrganization(
-      input.userIds,
-      bundleOrganizationId
-    );
+      await ServiceGroupHelper.loadBundleWithChildren(serviceInstanceId);
 
     const platformRoleAssignments = ServiceGroupHelper.matchRolesToChildren(
       children,
@@ -416,10 +395,6 @@ export const ServiceGroupApp = {
     }
 
     const oldUsers = await ServiceGroupDomain.loadServiceInstanceGroupUsers(
-      firstServiceInstanceId
-    );
-
-    await ServiceGroupSecurityHelper.assertOrganizationAccess(
       firstServiceInstanceId
     );
 
