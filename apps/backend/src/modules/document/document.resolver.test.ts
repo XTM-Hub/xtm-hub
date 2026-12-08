@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   // eslint-disable-next-line no-restricted-imports
   contextBypassUser,
+  contextSimpleUserFiligran2,
   GRAPHQL_RESOLVE_INFO,
   SERVICES,
 } from '../../../tests/tests.const';
