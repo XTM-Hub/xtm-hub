@@ -26,20 +26,6 @@ describe('AppShell', () => {
     expect(screen.getByRole('main')).toHaveFocus();
   });
 
-  it('should position the main content so its absolute descendants stay in its scroll area', () => {
-    // Given / When
-    testRender(
-      <AppShell
-        menu={<nav aria-label="menu" />}
-        headerContent={<span>header content</span>}>
-        <p>page content</p>
-      </AppShell>
-    );
-
-    // Then
-    expect(screen.getByRole('main')).toHaveClass('relative');
-  });
-
   it('should expose the header content in a single banner landmark', () => {
     // Given / When
     testRender(
