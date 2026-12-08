@@ -1,4 +1,12 @@
-import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vitest';
 import { TestHelper } from '../../../../tests/helper/test.helper';
 import { TEST_META_DESCRIPTIONS } from '../../../../tests/tests.const';
 import {
@@ -6,6 +14,7 @@ import {
   ManifestType,
   PlatformIdentifier,
   PortalCapability,
+  ServiceRestriction,
   type ManifestFragmentInput,
   type MutationIngestManifestFragmentsArgs,
 } from '../../../__generated__/resolvers-types';
@@ -15,6 +24,7 @@ import { SYSTEM_USER_CONTEXT } from '../../../portal.const';
 import { minioInit } from '../../../server/initialize';
 import * as FeatureFlagUtil from '../../../utils/feature-flag.util';
 import { DocumentApp } from '../../document/document.app';
+import { UserServiceCapabilityHelper } from '../../security-management/user-service-capability/user-service-capability.helper';
 import { ManifestRebuildQueueStatus } from '../manifest/manifest.consts';
 import { ManifestHelper } from '../manifest/manifest.helper';
 import { INTEGRATION_SERVICE_INSTANCE_ID } from '../opencti/integration/integration.model';
@@ -42,6 +52,7 @@ describe('manifestFragmentApp', () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     if (createdDocumentIds.length > 0) {
       for (const documentId of createdDocumentIds) {
         await TestHelper.documentMetadata.delete({
@@ -399,6 +410,10 @@ describe('manifestFragmentApp', () => {
         version: firstFragment.version,
       });
       createdDocumentIds.push(firstDocument!.id);
+      vi.spyOn(
+        UserServiceCapabilityHelper,
+        'loadCapabilities'
+      ).mockResolvedValue([ServiceRestriction.Upload]);
       await DocumentApp.updateDocument({
         parentDocumentId: firstDocument!.id,
         serviceInstanceId: INTEGRATION_SERVICE_INSTANCE_ID,
