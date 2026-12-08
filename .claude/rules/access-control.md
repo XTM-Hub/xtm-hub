@@ -82,12 +82,17 @@ export default resolvers;
 | `@Guarded(subscribedGuard({ serviceInstance: fromArg('service_instance_id') }))` | A member of the selected organization when it subscribes to the service instance, whatever the capabilities: use it to open a service to its subscribers, `serviceGuard` when a capability is needed. `BYPASS` always | `UNAUTHENTICATED` (anonymous or disabled user), `NOT_FOUND` (not a member, no subscription, no such service instance or no id) |
 | `@Guarded(publicServiceInstance({ serviceInstance: fromArg('service_instance_id') }))` | Anyone, anonymous included, on a public service instance: use it for an operation visitors may call, and put `loggedInGuard()` before it in an `allOf` to keep them out. Hands no `checked` | `NOT_FOUND` (hidden or unknown service instance, or no id) |
 | `@Guarded(sessionCallerGuard())`, or `allOf(sessionCallerGuard(), …)` | A caller who is not authenticated by an API token. Never inside `anyOf`, which throws on it: see [Personal API tokens](#personal-api-tokens) | `UNAUTHENTICATED` (anonymous or disabled user), `NOT_ALLOWED_WITH_API_TOKEN` (API token caller) |
+| `@Guarded(sessionOrPlatformCallerGuard())` | A user session, or a platform authenticated by `authenticatePlatform` with either credential: an `Active` registration with a subscribed organization, or a deployment request token in any hub status, trial deployments with no platform id included. Only for an operation both the Hub and the platforms call | `INVALID_PLATFORM_TOKEN` (anonymous or disabled user and no platform, system caller), the code of a refused assertion or token, see [Machine callers](#machine-callers) |
 | `@Guarded(callerIsGuard({ user: source }))` | The user the source names and nobody else: `BYPASS` does not pass | `UNAUTHENTICATED` (anonymous or disabled user), `NOT_FOUND` (another user, or no user from the source) |
 | `@Guarded(platformCallerGuard({ credential: 'registration' \| 'deploymentRequest' }))` | A platform sending a valid signed assertion (`xtm-hub-platform-assertion`), or valid `xtm-hub-platform-id` and `xtm-hub-platform-token` headers, for the required credential: an `Active` registration with a subscribed organization, or a deployment request token in the `Active`, `Pending` or `Provisioning` hub status | `UNAUTHENTICATED` (missing, invalid or unknown credentials, other credential, inactive registration or other hub status, session ignored); `PLATFORM_ASSERTION_INVALID`, `PLATFORM_KEY_MISMATCH` or `PLATFORM_TOKEN_REFUSED` when the platform sent an assertion or a token that is refused, see [Machine callers](#machine-callers) |
 
 A guard returns `allow()` or `deny(code)`. An exception from the guard, or anything else it returns, is a denial.
 An exception while building the principal (such as a database error) is not: it propagates and the resolver is not
 called. Add each new guard to this table.
+
+A rule that one or two operations need is a custom guard: one file per guard in `src/security/guarded/guards/custom/`,
+returning `allow()` or `deny(code)` like the others, with a unit test for the allow and for each denial. A principal
+only that guard builds sits next to it (`<name>.principal.ts`), with its own test, not in `principal.ts`.
 
 `orgGuard` checks the caller's membership, not that the data belongs to the organization: keep the row filter in
 `src/security/restriction/`. Whether `BYPASS` sees every row depends on the use case: some filters let it through
@@ -194,6 +199,12 @@ handler per outcome. Do not write another lookup of the platform headers.
 - The resolver gets a platform `context.user` bound to the matched organization. It reads the caller with
   `requirePlatformCaller(context, credential)`, which returns the principal narrowed to that credential.
 - The token lookup is not scoped by tenant: never use `platformCaller` to pick tenant data.
+
+`sessionOrPlatformCallerGuard()` tries the session first, then `authenticatePlatform` with `activeOnly` and
+`allowUnboundTrial` and no credential, so a platform of either credential gets in, a trial deployment with no platform id
+included. Its platform principal holds no organization capability: the platform user bound to the request holds its
+organization and nothing in it, unlike `platformCallerGuard`'s. The resolver tells a session from a platform with
+`context.platformCaller`.
 
 ```ts
 @Guarded(platformCallerGuard({ credential: 'registration' }))

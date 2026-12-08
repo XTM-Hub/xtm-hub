@@ -48,6 +48,7 @@ import { SYSTEM_TOKEN_HEADER } from '../system-token';
 import { allow, DenialCode, deny, Guard, GuardResult } from './guard.types';
 import { Guarded, Public } from './guarded.decorator';
 import { platformCallerGuard, systemCallerGuard } from './guards/caller.guard';
+import { sessionOrPlatformCallerGuard } from './guards/custom/session-or-platform.guard';
 import { portalCapabilityGuard } from './guards/portal.guard';
 import {
   buildPlatformPrincipal,
@@ -138,6 +139,10 @@ class TestResolvers {
 
   @Guarded(platformCallerGuard({ credential: 'deploymentRequest' }))
   static readonly deploymentRequestOnly: TestResolver = (...args) =>
+    resolve(...args);
+
+  @Guarded(sessionOrPlatformCallerGuard())
+  static readonly sessionOrPlatform: TestResolver = (...args) =>
     resolve(...args);
 
   @Guarded(failingPrincipalGuard)
@@ -1061,6 +1066,50 @@ describe('@Guarded decorator', () => {
       user: platformUser,
     });
     expect(context).toEqual(snapshot);
+  });
+
+  it('should call the resolver with a copied context holding a platform user without any capability and the platform caller when a registered platform calls an operation open to sessions', async () => {
+    // Given
+    givenRegistration(PLATFORM_ORGANIZATION);
+    const context = withPlatformHeaders(platformHeaders());
+    const contactUser = expect.objectContaining({
+      id: PLATFORM_USER_UUID,
+      selected_organization_id: PLATFORM_ORGANIZATION.id,
+      organizations: [PLATFORM_ORGANIZATION],
+      capabilities: [],
+      roles_portal: [],
+      selected_org_capabilities: [],
+      organization_capabilities: [
+        expect.objectContaining({
+          organization: PLATFORM_ORGANIZATION,
+          capabilities: [],
+        }),
+      ],
+    });
+
+    // When
+    await TestResolvers.sessionOrPlatform(PARENT, ARGS, context, INFO);
+
+    // Then
+    expect(resolve).toHaveBeenCalledExactlyOnceWith(
+      PARENT,
+      ARGS,
+      {
+        ...context,
+        user: contactUser,
+        platformCaller: expect.objectContaining({
+          kind: 'platform',
+          credential: 'registration',
+          organizationCapabilities: [],
+          platformId: PLATFORM_ID,
+          organization: PLATFORM_ORGANIZATION,
+        }),
+      },
+      INFO
+    );
+    expect(requestContext.update).toHaveBeenCalledExactlyOnceWith({
+      user: contactUser,
+    });
   });
 
   it.each([
