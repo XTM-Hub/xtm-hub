@@ -16,6 +16,7 @@ import {
   UnauthenticatedErrorCode,
 } from '../../utils/error/error.code';
 import { GenericServiceCapabilityIds } from '../security-management/service-capability/generic-service-capability.const';
+import { OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE } from '../shareable-resource/opencti/custom-dashboard/custom-dashboard.model';
 import { DocumentApp } from './document.app';
 
 const { serviceManager: MANAGER_USER_ID, serviceMember: MEMBER_USER_ID } =
@@ -109,8 +110,13 @@ const GUARDED_ROWS = {
 } as const;
 
 const DOCUMENT_ID = uuidv4();
-const mockedDocument = { id: DOCUMENT_ID, type: 'image' } as never;
-const expectedDocumentId = toGlobalId('Document', DOCUMENT_ID);
+// A type the Document union resolves, so the answer carries no warning of an unresolved type
+const mockedDocument = {
+  id: DOCUMENT_ID,
+  type: OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE,
+} as never;
+const DOCUMENT_GLOBAL_ID = toGlobalId('Document', DOCUMENT_ID);
+const expectedDocument = { type: OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE };
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -119,7 +125,7 @@ afterEach(() => {
 describe('createDocument mutation', () => {
   TestHelper.expectAccessMatrix({
     operation: `mutation ($input: CreateDocumentInput!, $serviceInstanceId: ServiceInstanceId!) {
-      createDocument(input: $input, metadata: [], serviceInstanceId: $serviceInstanceId) { id }
+      createDocument(input: $input, metadata: [], serviceInstanceId: $serviceInstanceId) { type }
     }`,
     guarded: () =>
       vi.spyOn(DocumentApp, 'createDocument').mockResolvedValue(mockedDocument),
@@ -141,9 +147,13 @@ describe('createDocument mutation', () => {
             status: DocumentStatus.Draft,
             use_cases: [],
             solution_categories: [],
+            uploader_id: toGlobalId(
+              'User',
+              TEST_ORGANIZATIONS.FILIGRAN.USERS.SIMPLE2.ID
+            ),
           },
         },
-        expectedData: { createDocument: { id: expectedDocumentId } },
+        expectedData: { createDocument: expectedDocument },
         cleanup: scene.cleanup,
       };
     },
@@ -153,7 +163,7 @@ describe('createDocument mutation', () => {
 describe('updateDocument mutation', () => {
   TestHelper.expectAccessMatrix({
     operation: `mutation ($documentId: DocumentId!, $serviceInstanceId: ServiceInstanceId!) {
-      updateDocument(documentId: $documentId, input: {}, metadata: [], serviceInstanceId: $serviceInstanceId) { id }
+      updateDocument(documentId: $documentId, input: {}, metadata: [], serviceInstanceId: $serviceInstanceId) { type }
     }`,
     guarded: () =>
       vi.spyOn(DocumentApp, 'updateDocument').mockResolvedValue(mockedDocument),
@@ -162,13 +172,13 @@ describe('updateDocument mutation', () => {
       const scene = await buildScene();
       return {
         variables: {
-          documentId: expectedDocumentId,
+          documentId: DOCUMENT_GLOBAL_ID,
           serviceInstanceId: toGlobalId(
             'ServiceInstance',
             scene.serviceInstanceId
           ),
         },
-        expectedData: { updateDocument: { id: expectedDocumentId } },
+        expectedData: { updateDocument: expectedDocument },
         cleanup: scene.cleanup,
       };
     },
@@ -178,7 +188,7 @@ describe('updateDocument mutation', () => {
 describe('deleteDocument mutation', () => {
   TestHelper.expectAccessMatrix({
     operation: `mutation ($documentId: DocumentId!, $serviceInstanceId: ServiceInstanceId!) {
-      deleteDocument(documentId: $documentId, service_instance_id: $serviceInstanceId) { id }
+      deleteDocument(documentId: $documentId, service_instance_id: $serviceInstanceId) { type }
     }`,
     guarded: () =>
       vi.spyOn(DocumentApp, 'deleteDocument').mockResolvedValue(mockedDocument),
@@ -187,13 +197,13 @@ describe('deleteDocument mutation', () => {
       const scene = await buildScene();
       return {
         variables: {
-          documentId: expectedDocumentId,
+          documentId: DOCUMENT_GLOBAL_ID,
           serviceInstanceId: toGlobalId(
             'ServiceInstance',
             scene.serviceInstanceId
           ),
         },
-        expectedData: { deleteDocument: { id: expectedDocumentId } },
+        expectedData: { deleteDocument: expectedDocument },
         cleanup: scene.cleanup,
       };
     },
