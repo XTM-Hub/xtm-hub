@@ -13,7 +13,10 @@ import { OrganizationHelper } from '../../src/modules/organization-management/or
 import type { FullPlatformConfiguration } from '../../src/modules/registration/platform-configuration/platform-configuration.domain';
 import { PLATFORM_USER_UUID, SYSTEM_USER_UUID } from '../../src/portal.const';
 import type { CallerOf } from '../../src/security/guarded/guard.types';
-import { Principal } from '../../src/security/guarded/principal';
+import {
+  PlatformPrincipal,
+  Principal,
+} from '../../src/security/guarded/principal';
 
 const USER_ID = 'user-id' as UserId;
 const API_TOKEN_ID = 'api-token-id' as ApiTokenId;
@@ -62,22 +65,29 @@ const buildSystemPrincipal = (
 
 const PLATFORM_ID = 'platform-id';
 
-const buildRegistrationPlatformPrincipal = (): Principal => ({
+const buildRegistrationPlatformPrincipal = (): PlatformPrincipal => ({
   kind: 'platform',
   actorId: PLATFORM_USER_UUID,
   platformId: PLATFORM_ID,
   organization: { id: ORGANIZATION_ID } as Organization,
   credential: 'registration',
   registration: {} as FullPlatformConfiguration,
+  organizationCapabilities: [OrganizationCapability.ManagePlatformRegistration],
 });
 
-const buildDeploymentRequestPlatformPrincipal = (): Principal => ({
+const buildDeploymentRequestPlatformPrincipal = (): PlatformPrincipal => ({
   kind: 'platform',
   actorId: PLATFORM_USER_UUID,
   platformId: PLATFORM_ID,
   organization: { id: ORGANIZATION_ID } as Organization,
   credential: 'deploymentRequest',
   deploymentRequest: {} as DeploymentRequest,
+  organizationCapabilities: [OrganizationCapability.ManagePlatformRegistration],
+});
+
+const buildPlatformPrincipalWithoutCapabilities = (): PlatformPrincipal => ({
+  ...buildRegistrationPlatformPrincipal(),
+  organizationCapabilities: [],
 });
 
 // In-memory principals and ids shared by the guard unit tests
@@ -93,5 +103,6 @@ export const TestGuardFixturesHelper = {
     buildSystemPrincipal,
     buildRegistrationPlatformPrincipal,
     buildDeploymentRequestPlatformPrincipal,
+    buildPlatformPrincipalWithoutCapabilities,
   },
 };
