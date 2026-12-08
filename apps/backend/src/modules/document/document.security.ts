@@ -44,29 +44,6 @@ export const isUserRestrictedToPublishedDocument = async (
 };
 
 /**
- * Object-level check, run by the application layer whatever the schema-level guard did:
- * the caller must hold the capability on the service instance named in the request
- * (platform administrators excepted).
- */
-export const assertHasServiceCapability = async (
-  user: UserLoadUserBy,
-  serviceInstanceId: ServiceInstanceId,
-  requiredCapability: ServiceRestriction
-) => {
-  if (isUserAdminPlatform(user)) {
-    return;
-  }
-  const capabilities = await UserServiceCapabilityHelper.loadCapabilities(
-    serviceInstanceId,
-    user.id,
-    user.selected_organization_id
-  );
-  if (!capabilities?.includes(requiredCapability)) {
-    throw ForbiddenAccess(ErrorCode.ForbiddenAccess);
-  }
-};
-
-/**
  * A document with an owning organization can only be modified by a member acting in that
  * organization (platform administrators excepted). A document without an owner is open to
  * the capability holders of its service instance.

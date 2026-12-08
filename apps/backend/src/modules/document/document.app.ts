@@ -10,7 +10,6 @@ import {
   PlatformIdentifier,
   QueryDocumentsArgs,
   QueryPublicDocumentsArgs,
-  ServiceRestriction,
 } from '../../__generated__/resolvers-types';
 import portalConfig from '../../config';
 import { withTransaction } from '../../context/database.context';
@@ -59,7 +58,6 @@ import {
 import { DocumentListOptions } from './document.model';
 import {
   assertCanAttributeDocument,
-  assertHasServiceCapability,
   assertOwnsDocument,
 } from './document.security';
 import { DocumentUploadsHelper, Upload } from './document.uploads.helper';
@@ -333,11 +331,6 @@ export const DocumentApp = {
     input: MutationUpdateDocumentArgsResolverType['input'];
   }) => {
     const user = requestContext.requireUser();
-    await assertHasServiceCapability(
-      user,
-      serviceInstanceId,
-      ServiceRestriction.Upload
-    );
 
     const serviceDefinition =
       await ServiceDefinitionDomain.loadServiceDefinitionByServiceInstance(
@@ -779,11 +772,6 @@ export const DocumentApp = {
     serviceInstanceId: ServiceInstanceId
   ): Promise<T> => {
     const user = requestContext.requireUser();
-    await assertHasServiceCapability(
-      user,
-      serviceInstanceId,
-      ServiceRestriction.Delete
-    );
     const documentFromDb = await DocumentDomain.loadDocumentBy({
       id: documentId,
       service_instance_id: serviceInstanceId,

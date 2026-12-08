@@ -16,7 +16,6 @@ import { UserServiceCapabilityHelper } from '../security-management/user-service
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
 import {
   assertCanAttributeDocument,
-  assertHasServiceCapability,
   assertOwnsDocument,
   isUserRestrictedToPublishedDocument,
 } from './document.security';
@@ -183,71 +182,6 @@ describe('document security', () => {
         mockServiceInstanceId
       );
       await expect(call).rejects.toThrow(ErrorCode.ServiceDefinitionNotFound);
-    });
-  });
-
-  describe('assertHasServiceCapability', () => {
-    beforeEach(() => {
-      vi.spyOn(access, 'isUserAdminPlatform').mockReturnValue(false);
-    });
-
-    it('should allow a platform administrator without any capability row', async () => {
-      vi.spyOn(access, 'isUserAdminPlatform').mockReturnValue(true);
-      const load = vi.spyOn(UserServiceCapabilityHelper, 'loadCapabilities');
-
-      await expect(
-        assertHasServiceCapability(
-          mockUser,
-          mockServiceInstanceId,
-          ServiceRestriction.Delete
-        )
-      ).resolves.toBeUndefined();
-      expect(load).not.toHaveBeenCalled();
-    });
-
-    it('should refuse a caller without any capability on the service instance', async () => {
-      vi.spyOn(
-        UserServiceCapabilityHelper,
-        'loadCapabilities'
-      ).mockResolvedValue([]);
-
-      await expect(
-        assertHasServiceCapability(
-          mockUser,
-          mockServiceInstanceId,
-          ServiceRestriction.Upload
-        )
-      ).rejects.toThrow(ErrorCode.ForbiddenAccess);
-    });
-
-    it('should refuse a caller holding another capability than the required one', async () => {
-      vi.spyOn(
-        UserServiceCapabilityHelper,
-        'loadCapabilities'
-      ).mockResolvedValue([ServiceRestriction.Upload]);
-
-      await expect(
-        assertHasServiceCapability(
-          mockUser,
-          mockServiceInstanceId,
-          ServiceRestriction.Delete
-        )
-      ).rejects.toThrow(ErrorCode.ForbiddenAccess);
-    });
-
-    it('should allow a caller holding the required capability', async () => {
-      vi.spyOn(
-        UserServiceCapabilityHelper,
-        'loadCapabilities'
-      ).mockResolvedValue([ServiceRestriction.Delete]);
-
-      await expect(
-        assertHasServiceCapability(
-          mockUser,
-          mockServiceInstanceId,
-          ServiceRestriction.Delete
-        )
-      ).resolves.toBeUndefined();
     });
   });
 
