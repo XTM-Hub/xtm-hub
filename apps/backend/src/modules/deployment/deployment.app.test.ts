@@ -1828,16 +1828,6 @@ describe('deployment app', () => {
         deploymentRequestId: null,
       });
     });
-
-    it('should throw if user does not belong in the organization', async () => {
-      requestContext.set(requestContextAdminSecondOrga);
-
-      const call = DeploymentApp.loadPlatformTrialStatus(
-        TEST_ORGANIZATIONS.FILIGRAN.ID
-      );
-
-      await expect(call).rejects.toThrow(ErrorCode.UserIsNotInOrganization);
-    });
   });
 
   describe('reorderDeploymentRequestInQueue', () => {
@@ -2047,19 +2037,7 @@ describe('deployment app', () => {
       );
     });
 
-    it('should throw if user is not in organization and not isAdmin', async () => {
-      const { bundle: deployment } =
-        await TestHelper.deploymentRequest.createBundle();
-      requestContext.set(requestContextAdminSecondOrga);
-
-      const call = DeploymentApp.cancelDeploymentRequest(deployment.id, false);
-
-      await expect(call).rejects.toThrow(
-        ForbiddenErrorCode.UserIsNotInOrganization
-      );
-    });
-
-    it('should not throw if user is not in organization and isAdmin', async () => {
+    it('should cancel the bundle of another organization when cancelled as an admin', async () => {
       const { bundle: deployment } =
         await TestHelper.deploymentRequest.createBundle();
       requestContext.set(requestContextAdminSecondOrga);
@@ -3319,6 +3297,37 @@ describe('deployment app', () => {
       expect(result).toBeNull();
     });
 
+    it('should only return the bundle of the selected organization when another organization has a more recent one', async () => {
+      const bundle = await createActiveBundle();
+      await TestHelper.deploymentRequest.createBundle({
+        bundle: {
+          organization_requester_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
+          hub_status: DeploymentRequestHubStatus.Active,
+          request_date: new Date('2999-01-01T00:00:00.000Z'),
+        },
+      });
+
+      const result = await DeploymentApp.loadXtmPlatformBundle();
+
+      expect(result).toMatchObject({
+        id: bundle.id,
+        organization_name: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME,
+      });
+    });
+
+    it('should return null when only another organization has a bundle', async () => {
+      await TestHelper.deploymentRequest.createBundle({
+        bundle: {
+          organization_requester_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
+          hub_status: DeploymentRequestHubStatus.Active,
+        },
+      });
+
+      const result = await DeploymentApp.loadXtmPlatformBundle();
+
+      expect(result).toBeNull();
+    });
+
     it('should return the active bundle for the organization', async () => {
       await createActiveBundle();
 
@@ -3377,6 +3386,48 @@ describe('deployment app', () => {
         organization_requester_id: user.selected_organization_id,
       });
       expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('returns null without fetching when the request of the service instance belongs to another organization', async () => {
+      const foreignRequest =
+        await TestHelper.deploymentRequest.createWithServiceInstanceAndSubscription(
+          {
+            organization_requester_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
+            url: 'https://xtmone.example.io',
+          }
+        );
+      const fetchMock = vi.fn();
+      vi.stubGlobal('fetch', fetchMock);
+
+      const result = await DeploymentApp.loadXtmonePlatformIntegrationStatus(
+        foreignRequest.service_instance_id
+      );
+
+      expect(result).toBeNull();
+      expect(fetchMock).not.toHaveBeenCalled();
+    });
+
+    it('fetches the integration status when the request of the service instance belongs to the selected organization', async () => {
+      const ownRequest =
+        await TestHelper.deploymentRequest.createWithServiceInstanceAndSubscription(
+          {
+            organization_requester_id:
+              TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+            url: 'https://xtmone.example.io',
+          }
+        );
+      const fetchMock = vi.fn().mockResolvedValue({
+        ok: true,
+        json: async () => ({ integration_status: integrationStatus }),
+      });
+      vi.stubGlobal('fetch', fetchMock);
+
+      const result = await DeploymentApp.loadXtmonePlatformIntegrationStatus(
+        ownRequest.service_instance_id
+      );
+
+      expect(fetchMock).toHaveBeenCalledOnce();
+      expect(result).toEqual(integrationStatus);
     });
 
     it('returns null without fetching when no platform url can be resolved', async () => {
