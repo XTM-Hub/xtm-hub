@@ -23,6 +23,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 const NOW = new Date('2026-06-16T00:00:00.000Z');
 const MEASUREMENT_ID = 'G-TEST';
 const GA_SERVICE = 'google-analytics';
+const CLARITY_SERVICE = 'microsoft-clarity';
 const HUBSPOT_SERVICE = 'hubspot';
 const GA_COOKIE = '_ga';
 const HUBSPOT_COOKIE = 'hubspotutk';
@@ -30,11 +31,13 @@ const GATED_CONTENT = 'gated content';
 
 const allGranted: ServiceConsent = {
   [GA_SERVICE]: true,
+  [CLARITY_SERVICE]: true,
   [HUBSPOT_SERVICE]: true,
 };
 
 const allDenied: ServiceConsent = {
   [GA_SERVICE]: false,
+  [CLARITY_SERVICE]: false,
   [HUBSPOT_SERVICE]: false,
 };
 
@@ -196,8 +199,24 @@ describe('CookieConsentProvider', () => {
     });
 
     it.each([
-      ['disable', { [GA_SERVICE]: false, [HUBSPOT_SERVICE]: true }, true],
-      ['keep', { [GA_SERVICE]: true, [HUBSPOT_SERVICE]: false }, false],
+      [
+        'disable',
+        {
+          [GA_SERVICE]: false,
+          [CLARITY_SERVICE]: false,
+          [HUBSPOT_SERVICE]: true,
+        },
+        true,
+      ],
+      [
+        'keep',
+        {
+          [GA_SERVICE]: true,
+          [CLARITY_SERVICE]: true,
+          [HUBSPOT_SERVICE]: false,
+        },
+        false,
+      ],
     ])(
       'should %s the measurement when the saved consent is %j',
       (_outcome, services, isDisabled) => {

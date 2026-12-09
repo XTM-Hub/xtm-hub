@@ -14,7 +14,10 @@ vi.mock('@/components/external/Hubspot', () => ({
   default: () => <div data-testid="hubspot-script" />,
 }));
 
-const clarityMock = vi.hoisted(() => ({ init: vi.fn() }));
+const clarityMock = vi.hoisted(() => ({
+  init: vi.fn(),
+  consentV2: vi.fn(),
+}));
 vi.mock('@microsoft/clarity', () => ({ default: clarityMock }));
 
 const NOW = new Date('2026-06-16T00:00:00.000Z');
@@ -46,6 +49,7 @@ const renderManagedScripts = (
 describe('ManagedScripts', () => {
   beforeEach(() => {
     clarityMock.init.mockClear();
+    clarityMock.consentV2.mockClear();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
   });
@@ -100,6 +104,33 @@ describe('ManagedScripts', () => {
 
     // Then
     expect(clarityMock.init).toHaveBeenCalledWith('clarity-test');
+  });
+
+  it('should init Clarity without sending consent when Clarity is not allowed', () => {
+    // Given / When
+    renderManagedScripts(
+      { 'microsoft-clarity': false },
+      { clarityProjectId: 'clarity-test' }
+    );
+
+    // Then
+    expect(clarityMock.init).toHaveBeenCalledWith('clarity-test');
+    expect(clarityMock.consentV2).not.toHaveBeenCalled();
+  });
+
+  it('should send the analytics consent to Clarity when Clarity is allowed', () => {
+    // Given / When
+    renderManagedScripts(
+      { 'microsoft-clarity': true },
+      { clarityProjectId: 'clarity-test' }
+    );
+
+    // Then
+    expect(clarityMock.consentV2).toHaveBeenCalledTimes(1);
+    expect(clarityMock.consentV2).toHaveBeenCalledWith({
+      ad_Storage: 'denied',
+      analytics_Storage: 'granted',
+    });
   });
 
   it('should not init Clarity when embedded', () => {

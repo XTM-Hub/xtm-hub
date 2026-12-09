@@ -21,11 +21,13 @@ import { describe, expect, it } from 'vitest';
 
 const allDenied: ServiceConsent = {
   'google-analytics': false,
+  'microsoft-clarity': false,
   hubspot: false,
 };
 
 const allGranted: ServiceConsent = {
   'google-analytics': true,
+  'microsoft-clarity': true,
   hubspot: true,
 };
 
@@ -47,7 +49,11 @@ describe('normalizeConsent', () => {
   it('drops unknown services and defaults missing ones to false', () => {
     expect(
       normalizeConsent({ 'google-analytics': true, unknown: true })
-    ).toEqual({ 'google-analytics': true, hubspot: false });
+    ).toEqual({
+      'google-analytics': true,
+      'microsoft-clarity': false,
+      hubspot: false,
+    });
   });
 });
 
@@ -81,10 +87,12 @@ describe('setCategoryConsent', () => {
   it('sets every service in the category and leaves others untouched', () => {
     expect(setCategoryConsent(allDenied, 'analytics', true)).toEqual({
       'google-analytics': true,
+      'microsoft-clarity': true,
       hubspot: false,
     });
     expect(setCategoryConsent(allGranted, 'marketing', false)).toEqual({
       'google-analytics': true,
+      'microsoft-clarity': true,
       hubspot: false,
     });
   });
@@ -94,6 +102,7 @@ describe('getRevokedServices', () => {
   it('lists services that moved from granted to denied', () => {
     expect(getRevokedServices(allGranted, allDenied)).toEqual([
       'google-analytics',
+      'microsoft-clarity',
       'hubspot',
     ]);
   });
@@ -105,10 +114,11 @@ describe('getRevokedServices', () => {
 
 describe('getCookiePatternsToPurge', () => {
   it.each`
-    revoked                 | expected
-    ${['google-analytics']} | ${['_ga', '_ga_*', '_gid', '_gat', '_gat_*', '_gcl_au', '_gac_*']}
-    ${['hubspot']}          | ${['__hstc', '__hssc', '__hssrc', 'hubspotutk']}
-    ${[]}                   | ${[]}
+    revoked                  | expected
+    ${['google-analytics']}  | ${['_ga', '_ga_*', '_gid', '_gat', '_gat_*', '_gcl_au', '_gac_*']}
+    ${['microsoft-clarity']} | ${['_clck', '_clsk', 'CLID', 'ANONCID', 'MR', 'MUID', 'SM']}
+    ${['hubspot']}           | ${['__hstc', '__hssc', '__hssrc', 'hubspotutk']}
+    ${[]}                    | ${[]}
   `('collects cookies for $revoked', ({ revoked, expected }) => {
     expect(getCookiePatternsToPurge(revoked)).toEqual(expected);
   });
@@ -154,7 +164,11 @@ describe('parseStoredConsent', () => {
     expect(parseStoredConsent(raw)).toEqual({
       version: 1,
       timestamp: '2026-01-01T00:00:00.000Z',
-      services: { 'google-analytics': true, hubspot: false },
+      services: {
+        'google-analytics': true,
+        'microsoft-clarity': false,
+        hubspot: false,
+      },
     });
   });
 });
