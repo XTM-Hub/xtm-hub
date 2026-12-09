@@ -9,7 +9,7 @@ import { readTrackedEvents, startAnalytics } from '@/utils/test/analytics';
 import testRender from '@/utils/test/test-render';
 import { DocumentOrdering, OrderingMode } from '@graphql/generated';
 import { screen } from '@testing-library/react';
-import { ComponentProps } from 'react';
+import { ComponentProps, useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
 
 const FILTERS_BUTTON_LABEL = 'Service.List.Filters';
@@ -190,10 +190,20 @@ describe('ServiceListHeader', () => {
 
   it('should switch the display mode with the arrow keys', async () => {
     // Given
-    testState.setDisplayMode.mockClear();
-    testState.useServiceListStorage.mockReturnValue(
-      buildStorageState(ServiceListDisplayMode.List)
-    );
+    // The stored mode follows the setter, as the real storage does, so the group sees the new selection.
+    testState.setDisplayMode.mockReset();
+    testState.useServiceListStorage.mockImplementation(() => {
+      const [displayMode, setDisplayMode] = useState(
+        ServiceListDisplayMode.List
+      );
+      return {
+        ...buildStorageState(displayMode),
+        setDisplayMode: (mode: ServiceListDisplayMode) => {
+          testState.setDisplayMode(mode);
+          setDisplayMode(mode);
+        },
+      };
+    });
     const { user } = renderHeader();
     screen.getByRole('radio', { name: 'Service.List.ViewList' }).focus();
 
@@ -201,12 +211,39 @@ describe('ServiceListHeader', () => {
     await user.keyboard('{ArrowLeft}');
 
     // Then
-    expect(testState.setDisplayMode).toHaveBeenCalledWith(
+    expect(testState.setDisplayMode).toHaveBeenLastCalledWith(
       ServiceListDisplayMode.Tab
     );
+    expect(
+      screen.getByRole('radio', { name: 'Service.List.ViewTab' })
+    ).toHaveFocus();
+
+    // When
+    await user.keyboard('{ArrowRight}');
+
+    // Then
+    expect(testState.setDisplayMode).toHaveBeenLastCalledWith(
+      ServiceListDisplayMode.List
+    );
+    expect(
+      screen.getByRole('radio', { name: 'Service.List.ViewList' })
+    ).toHaveFocus();
   });
 
-  it('should name the display mode buttons and hide their icons from assistive technology', () => {
+  it('should name the display mode group', () => {
+    // Given
+    testState.useServiceListStorage.mockReturnValue(buildStorageState());
+
+    // When
+    renderHeader();
+
+    // Then
+    expect(
+      screen.getByRole('radiogroup', { name: 'Service.List.DisplayMode' })
+    ).toBeInTheDocument();
+  });
+
+  it('should name the display mode options and hide their icons from assistive technology', () => {
     // Given
     testState.useServiceListStorage.mockReturnValue(buildStorageState());
 

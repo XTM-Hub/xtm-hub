@@ -90,17 +90,17 @@ export const ServiceListHeader = ({
     displayMode: storedDisplayMode,
     setDisplayMode: setStoredDisplayMode,
   } = useServiceListStorage(storageKey);
-  const handleDisplayModeChange = (mode: ServiceListDisplayMode) => {
-    setStoredDisplayMode(mode);
-    onDisplayModeChange?.(mode);
-  };
-  const handleDisplayModeValueChange = (value: string) => {
+  const handleDisplayModeChange = (value: string) => {
     const mode = Object.values(ServiceListDisplayMode).find(
       (displayMode) => displayMode === value
     );
-    if (mode) {
-      handleDisplayModeChange(mode);
+    // The ButtonGroup only calls this for another item than the selected one, so an unknown or empty value is
+    // ignored rather than stored.
+    if (!mode) {
+      return;
     }
+    setStoredDisplayMode(mode);
+    onDisplayModeChange?.(mode);
   };
 
   const sortOptions = SORTABLE_DOCUMENT_ORDERINGS.map((value) => ({
@@ -186,8 +186,9 @@ export const ServiceListHeader = ({
               </div>
             )}
             <ButtonGroup
+              aria-label={t('Service.List.DisplayMode')}
               value={storedDisplayMode}
-              onValueChange={handleDisplayModeValueChange}>
+              onValueChange={handleDisplayModeChange}>
               <ButtonGroupItem
                 {...analyticsId('resource_card_view_select')}
                 value={ServiceListDisplayMode.Tab}
