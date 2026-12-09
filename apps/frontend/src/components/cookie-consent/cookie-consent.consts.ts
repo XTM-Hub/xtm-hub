@@ -30,7 +30,7 @@ export const CONSENT_COOKIE_NAME = 'xtmhub_consent';
 
 export const EMBED_SEGMENT = '(embed)';
 
-export const CONSENT_VERSION = 1;
+export const CONSENT_VERSION = 2;
 
 export const CONSENT_MAX_AGE_DAYS = 180;
 

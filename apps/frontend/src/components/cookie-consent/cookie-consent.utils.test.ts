@@ -202,6 +202,21 @@ describe('needsConsent', () => {
     ).toBe(true);
   });
 
+  it('requires consent again for a consent stored before Clarity was added', () => {
+    // Given
+    const stored = {
+      version: 1,
+      timestamp: now.toISOString(),
+      services: { 'google-analytics': true, hubspot: true },
+    };
+
+    // When
+    const result = needsConsent(stored, now);
+
+    // Then
+    expect(result).toBe(true);
+  });
+
   it.each`
     ageDays                     | expected | description
     ${CONSENT_MAX_AGE_DAYS - 1} | ${false} | ${'within the validity window'}
