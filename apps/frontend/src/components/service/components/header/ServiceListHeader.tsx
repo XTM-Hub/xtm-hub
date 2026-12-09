@@ -94,8 +94,7 @@ export const ServiceListHeader = ({
     const mode = Object.values(ServiceListDisplayMode).find(
       (displayMode) => displayMode === value
     );
-    // The ButtonGroup only calls this for another item than the selected one, so an unknown or empty value is
-    // ignored rather than stored.
+    // ButtonGroup types its value as string; keep only known display modes.
     if (!mode) {
       return;
     }

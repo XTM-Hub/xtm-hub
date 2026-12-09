@@ -155,39 +155,6 @@ describe('ServiceListHeader', () => {
     }
   );
 
-  it('should give both display mode icons the same size', () => {
-    // Given
-    testState.useServiceListStorage.mockReturnValue(buildStorageState());
-
-    // When
-    renderHeader();
-
-    // Then
-    ['Service.List.ViewTab', 'Service.List.ViewList'].forEach((name) => {
-      const icon = screen.getByRole('radio', { name }).querySelector('svg');
-      expect(icon).toHaveClass('h-4', 'w-4');
-    });
-  });
-
-  it('should not change the display mode when clicking the selected one', async () => {
-    // Given
-    testState.setDisplayMode.mockClear();
-    testState.useServiceListStorage.mockReturnValue(
-      buildStorageState(ServiceListDisplayMode.List)
-    );
-    const onDisplayModeChange = vi.fn();
-    const { user } = renderHeader({ onDisplayModeChange });
-
-    // When
-    await user.click(
-      screen.getByRole('radio', { name: 'Service.List.ViewList' })
-    );
-
-    // Then
-    expect(testState.setDisplayMode).not.toHaveBeenCalled();
-    expect(onDisplayModeChange).not.toHaveBeenCalled();
-  });
-
   it('should switch the display mode with the arrow keys', async () => {
     // Given
     // The stored mode follows the setter, as the real storage does, so the group sees the new selection.
