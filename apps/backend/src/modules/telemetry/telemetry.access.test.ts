@@ -10,7 +10,6 @@ import {
   ServiceDefinitionIdentifier,
 } from '../../__generated__/resolvers-types';
 import { DocumentId } from '../../model/kanel/public/Document';
-import { UnauthenticatedErrorCode } from '../../utils/error/error.code';
 import { TelemetryApp } from './telemetry.app';
 
 const NAMESPACE_TYPE = 'SendTelemetryMutation';
@@ -18,12 +17,6 @@ const NAMESPACE_TYPE = 'SendTelemetryMutation';
 // Not isObjectType() & co: the schema comes from another copy of graphql, which fails their instanceof check
 const namedTypeName = (type: GraphQLType): string =>
   'ofType' in type ? namedTypeName(type.ofType) : type.name;
-
-const LOGGED_IN = {
-  anonymous: UnauthenticatedErrorCode.Unauthenticated,
-  user: 'allowed',
-  admin: 'allowed',
-} as const;
 
 const RESOURCE_ID = '3e7f1a9c-2b4d-4c8e-a6f1-7d9b2e5c1a08' as DocumentId;
 
@@ -84,7 +77,7 @@ describe('sendTelemetryEvent oneClickDeploy mutation', () => {
       vi
         .spyOn(TelemetryApp, 'sendOneClickDeployEvent')
         .mockResolvedValue(undefined),
-    expected: LOGGED_IN,
+    expected: TestHelper.expectedAccess.LOGGED_IN,
     prepare: () =>
       Promise.resolve({
         variables: { input: ONE_CLICK_DEPLOY_INPUT },
@@ -106,7 +99,7 @@ describe('sendTelemetryEvent newsFeedRedirect mutation', () => {
       vi
         .spyOn(TelemetryApp, 'sendResourceNewsFeedRedirectEvent')
         .mockResolvedValue(undefined),
-    expected: LOGGED_IN,
+    expected: TestHelper.expectedAccess.LOGGED_IN,
     prepare: () =>
       Promise.resolve({
         variables: { input: NEWS_FEED_REDIRECT_INPUT },

@@ -81,7 +81,7 @@ export default resolvers;
 | `@Guarded(serviceGuard({ serviceInstance: fromArg('service_instance_id'), capabilities: [ServiceRestriction.X, …] }))` | A user with an access row on the selected organization's subscription to the service instance, holding one of the service capabilities; `BYPASS` always. The list cannot be empty | `UNAUTHENTICATED` (anonymous or disabled user), `NOT_FOUND` (no such service instance, or no access row on it), `MISSING_CAPABILITY_ON_SERVICE` (capability missing) |
 | `@Guarded(subscribedGuard({ serviceInstance: fromArg('service_instance_id') }))` | A member of the selected organization when it subscribes to the service instance, whatever the capabilities: use it to open a service to its subscribers, `serviceGuard` when a capability is needed. `BYPASS` always | `UNAUTHENTICATED` (anonymous or disabled user), `NOT_FOUND` (not a member, no subscription, no such service instance or no id) |
 | `@Guarded(publicServiceInstance({ serviceInstance: fromArg('service_instance_id') }))` | Anyone, anonymous included, on a public service instance: use it for an operation visitors may call, and put `loggedInGuard()` before it in an `allOf` to keep them out. Hands no `checked` | `NOT_FOUND` (hidden or unknown service instance, or no id) |
-| `@Guarded(allOf(sessionCallerGuard(), …))` | A caller who is not authenticated by an API token. Only inside `allOf`: see [Personal API tokens](#personal-api-tokens) | `UNAUTHENTICATED` (anonymous or disabled user), `NOT_ALLOWED_WITH_API_TOKEN` (API token caller) |
+| `@Guarded(sessionCallerGuard())`, or `allOf(sessionCallerGuard(), …)` | A caller who is not authenticated by an API token. Never inside `anyOf`, which throws on it: see [Personal API tokens](#personal-api-tokens) | `UNAUTHENTICATED` (anonymous or disabled user), `NOT_ALLOWED_WITH_API_TOKEN` (API token caller) |
 | `@Guarded(callerIsGuard({ user: source }))` | The user the source names and nobody else: `BYPASS` does not pass | `UNAUTHENTICATED` (anonymous or disabled user), `NOT_FOUND` (another user, or no user from the source) |
 | `@Guarded(platformCallerGuard({ credential: 'registration' \| 'deploymentRequest' }))` | A platform sending a valid signed assertion (`xtm-hub-platform-assertion`), or valid `xtm-hub-platform-id` and `xtm-hub-platform-token` headers, for the required credential: an `Active` registration with a subscribed organization, or a deployment request token in the `Active`, `Pending` or `Provisioning` hub status | `UNAUTHENTICATED` (missing, invalid or unknown credentials, other credential, inactive registration or other hub status, session ignored); `PLATFORM_ASSERTION_INVALID`, `PLATFORM_KEY_MISMATCH` or `PLATFORM_TOKEN_REFUSED` when the platform sent an assertion or a token that is refused, see [Machine callers](#machine-callers) |
 
@@ -223,8 +223,8 @@ organization and right of that user, so anything that reads them again must appl
   `orgGuard` and `serviceGuard` are token-safe as they are: the token's memberships hold its organization only, and
   only an `admin` token keeps organization capabilities.
 - A mutation that acts on the account itself (session, credentials, profile, personal space) is declared
-  `@Guarded(allOf(sessionCallerGuard(), …))`, with `sessionCallerGuard()` first. `anyOf` throws when it is built with
-  it, directly or through an `allOf`. A module not migrated yet lists its
+  `@Guarded(sessionCallerGuard())` when nothing else is checked, else `@Guarded(allOf(sessionCallerGuard(), …))`, with
+  `sessionCallerGuard()` first. `anyOf` throws when it is built with it, directly or through an `allOf`. A module not migrated yet lists its
   mutation in `API_TOKEN_DENIED_FIELDS`
   (`src/modules/api-token/api-token.plugin.ts`) instead, and never in both: the plugin refuses it before any
   resolver runs.
@@ -243,39 +243,67 @@ pull request description if the change is in *who* can call it.
 
 ## Testing
 
-Test every guarded operation with the access matrix, which runs it through the real schema and `formatError`:
+Test every guarded operation with the access matrix. It runs the operation through the real schema and `formatError`,
+once per **persona**: a seeded user or a kind of caller, its session loaded from the database like a login. The
+personas and the shared outcomes are defined in `apps/backend/tests/helper/test.access-matrix.personas.ts` and seeded by
+`apps/backend/tests/seeds/05-insert-access-matrix-personas.js`: read them before writing a line.
 
 ```ts
 describe('addSolutionCategory mutation', () => {
   TestHelper.expectAccessMatrix({
     operation: `mutation ($input: AddSolutionCategoryInput!) { addSolutionCategory(input: $input) { name } }`,
     guarded: () => vi.spyOn(solutionCategoryDomain, 'insertSolutionCategory'),
-    expected: {
-      anonymous: UnauthenticatedErrorCode.Unauthenticated,
-      user: ForbiddenErrorCode.ForbiddenAccess,
-      admin: 'allowed',
-    },
+    expected: TestHelper.expectedAccess.PLATFORM_ADMIN_ONLY,
     prepare: async () => ({ variables, expectedData, cleanup }),
   });
 });
 ```
 
-Rows are `anonymous`, `user` (a member with no portal capability) and `admin` (a platform admin). An operation behind
-`orgGuard` also lists `memberWithoutCapability`, `otherOrganization` and `nonMember`; one behind a `serviceGuard` adds
-`serviceManager`, `serviceMember` and `serviceStranger` (organization members without organization capability, whose
-access to the service the fixture grants through `TestHelper.serviceRowUserIds`); one a system caller calls lists
-`system` and `invalidSystemToken`; one a platform calls lists `platform`, `invalidPlatformToken` and `unknownPlatform`
-(the fixture returns the `platformCredentials` of a registered platform, from `TestHelper.platformCaller.create()`; a
-platform that enrolled a key and signs its assertions comes from `TestHelper.keyedPlatformCaller.create()`);
-one a token may call lists the token rows: `tokenRead`, `tokenReadWrite` and `tokenAdmin` (tokens of an organization
-administrator of SECOND ORGA, one per scope), `tokenOtherOrganization` (a `read_write` token of a member of Filigran),
-and, behind a `serviceGuard`, `tokenServiceManager` and `tokenServiceMember` (`read_write` tokens of the users of the
-`serviceManager` and `serviceMember` rows). A token row creates its token and runs it through the real middleware, so the
-plugin, the principal and the restrictions all see it. A mutation answers a `read` token `READ_ONLY_API_TOKEN` whatever
-its guard says.
-`guarded` returns a spy on the function behind the operation: refused rows assert it was not called, allowed rows that
-it was called once and answered `expectedData`, or `expectedDataByRow[row]` for a row that sees different data. Wrap
-the call in a `describe` with a literal name, and use `TestHelper`, never the helper file directly.
+For an operation with `capabilities`, see `organizationApiTokens` in `api-token.access.test.ts`.
+
+- `expected` has one line per persona: `'allowed'` or the exact denial code. **List every required persona**: the matrix
+  throws when it is declared if one is missing, or if a name is unknown, so an access nobody listed cannot slip in. An
+  optional persona (`otherFiligranMember`) runs only if `expected` lists it.
+- `guarded` is a spy on the function behind the operation: a refused persona asserts it was not called, an allowed one
+  that it was called once and answered `expectedData` (or `expectedDataByPersona[persona]`).
+- `TestHelper.expectedAccess` holds the outcomes of the guards that do not depend on the operation (`PUBLIC`,
+  `LOGGED_IN`, `PLATFORM_ADMIN_ONLY`, `SYSTEM_ONLY`, `PLATFORM_ONLY`). An operation that differs spreads
+  the constant and overrides the differing persona. An operation guarded on capabilities writes its lines out and
+  spreads `TestHelper.expectedAccess.MACHINES_REFUSED` for the four machine personas, which a guard that lets users in
+  refuses with `UNAUTHENTICATED`.
+- `capabilities` says what the guards accept. Each listed capability adds a persona that holds it only
+  (`holds:<kind>:<CAPABILITY>` and its `.token`), and the "other" holders hold every other grantable one, so a guard
+  that accepts too wide a list or checks the wrong capability fails a line. A service capability needs the
+  `serviceInstanceId` the fixture returns.
+- Use `TestHelper`, never the helper file directly, and wrap the call in a `describe` with a literal name.
+
+Personas whose rights the name does not tell:
+
+- `filigranMember`: member of Filigran, nothing else. `otherFiligranMember` has the same rights.
+- `secondOrgaAdmin`: administrator of SECOND ORGA only. On an operation that **names** Filigran it is refused. On an
+  operation guarded on the **selected** organization it acts in its own organization and is usually allowed: the filter
+  test proves it gets none of Filigran's rows. It catches a guard that reads the selected organization instead of the
+  named one, and a missing `.targets`.
+- `platformAdmin`: `BYPASS`, member of no organization, so `orgGuard({ bypass: false })` refuses it.
+- `platform`, `platform.assertion`, `platform.refusedAssertion`: a registered platform sending its id and token; a
+  platform that enrolled a key, sending an assertion signed for each call; a platform sending an assertion that cannot be
+  read. An operation that takes a platform allows the first two and answers the last `PLATFORM_ASSERTION_INVALID`, a
+  public one allows all three, any other answers `UNAUTHENTICATED`.
+- `*.token`: an API token of that persona, `admin` scope (`read_write` for service holders).
+
+**A guard that contains `callerIsGuard`** (alone, or inside `anyOf` / `allOf`) names a user: its fixture makes
+`filigranMember` that user (the owner, the recipient) and its matrix lists `otherFiligranMember`, to prove that another
+member with the same rights does not get in. An operation that checks ownership in another way does the same.
+
+A fixture (`prepare`) receives the users behind the personas. It may create data owned by or addressed to one of them,
+never `otherFiligranMember`, and **never changes a persona's rights, memberships or roles**. It returns
+`platform` (`credentials` for the `platform` persona and `assertion` for `platform.assertion`, both required) when the platform guard needs a credential other than the file's registration.
+
+What does not depend on the operation is tested once: an invalid or missing system token (`guarded.test.ts`), why a
+platform assertion or token is refused (`platform-authentication.util.test.ts`: the matrix only checks that the refusal
+code reaches the client from each entry point), a read token refused a mutation (`api-token.access.test.ts`), the scope of a
+token (`api-token.auth.test.ts`). To call an operation as one persona outside a matrix, use
+`TestHelper.useGraphqlAs({ capabilities })`; as a user the test created, `TestHelper.useGraphqlAsUser()`.
 
 The matrix proves who may call the operation. **A filter has its own test**: seed one row the caller must not see (a
 `draft` document for a user without `UPLOAD`) next to one they may see, call the operation and every sibling path

@@ -197,6 +197,34 @@ describe('resolveApiToken', () => {
     expect(user.roles_portal.map(({ id }) => id)).not.toContain(ROLE_ADMIN.id);
   });
 
+  it.each([ApiTokenScope.Read, ApiTokenScope.ReadWrite])(
+    'should drop every portal capability of a platform administrator for a %s token',
+    async (scope) => {
+      // Given a user who holds BYPASS
+      const holder = await loadUser(FILIGRAN.USERS.BYPASS.ID);
+      expect(holder.capabilities.map(({ name }) => name)).toContain(
+        PortalCapability.Bypass
+      );
+      const { token } = await createToken(
+        FILIGRAN.USERS.BYPASS.ID,
+        FILIGRAN.ID,
+        scope
+      );
+
+      // When
+      const resolution = await resolveApiToken(token);
+
+      // Then
+      expect(resolution.authenticated).toBe(true);
+      if (!resolution.authenticated) return;
+      const { user } = resolution.authentication;
+      expect(user.capabilities).toEqual([]);
+      expect(user.roles_portal.map(({ id }) => id)).not.toContain(
+        ROLE_ADMIN.id
+      );
+    }
+  );
+
   it('should refuse a malformed or unknown token', async () => {
     await expectRefused('xhp_short', 'malformed');
     await expectRefused(ApiTokenHelper.generate().token, 'unknown');

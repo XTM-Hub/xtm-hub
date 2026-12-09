@@ -1,4 +1,8 @@
 import { v4 as uuidv4 } from 'uuid';
+import {
+  OrganizationCapability,
+  ServiceRestriction,
+} from '../../src/__generated__/resolvers-types';
 import { ServiceInstanceId } from '../../src/model/kanel/public/ServiceInstance';
 import Subscription, {
   SubscriptionId,
@@ -6,17 +10,21 @@ import Subscription, {
 import { UserId } from '../../src/model/kanel/public/User';
 import UserService from '../../src/model/kanel/public/UserService';
 import { GenericServiceCapabilityIds } from '../../src/modules/security-management/service-capability/generic-service-capability.const';
+import {
+  ForbiddenErrorCode,
+  NotFoundErrorCode,
+  UnauthenticatedErrorCode,
+} from '../../src/utils/error/error.code';
 import { TEST_ORGANIZATIONS } from '../tests.const';
-import { TestAccessMatrixHelper } from './test.access-matrix.helper';
+import {
+  type AccessMatrixCapabilities,
+  type Persona,
+  TestAccessMatrixHelper,
+} from './test.access-matrix.helper';
 import { TestServiceHelper } from './test.service.helper';
 import { TestUserHelper } from './test.user.helper';
 
-const { AccessId, ManageAccessId } = GenericServiceCapabilityIds;
-const { serviceManager: MANAGER_USER_ID, serviceMember: MEMBER_USER_ID } =
-  TestAccessMatrixHelper.serviceRowUserIds;
-// A user none of the rows of the access matrix is
-const TARGET_USER_ID =
-  TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA.ID;
+const { AccessId } = GenericServiceCapabilityIds;
 
 const grant = (
   user_id: UserId,
@@ -56,27 +64,84 @@ const withCleanup = async <T extends object>(
   }
 };
 
+const createServiceAndSubscription = async (
+  onCleanup: (cleanup: Cleanup) => void
+) => {
+  const serviceInstance = await TestServiceHelper.serviceInstance.create({
+    name: `user-service-scene-${uuidv4()}`,
+  });
+  onCleanup(() =>
+    TestServiceHelper.serviceInstance.delete({ id: serviceInstance.id })
+  );
+  const subscription = await TestServiceHelper.subscription.create({
+    organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
+    service_instance_id: serviceInstance.id,
+  });
+  onCleanup(() => deleteSubscription(subscription));
+  return { serviceInstance, subscription };
+};
+
+// What the operations that manage the user services of a service instance accept, and what each persona gets
+const MANAGE_USER_SERVICES_CAPABILITIES: AccessMatrixCapabilities = {
+  organization: [OrganizationCapability.ManageSubscription],
+  service: [ServiceRestriction.ManageAccess],
+};
+
+const MANAGE_USER_SERVICES = {
+  anonymous: UnauthenticatedErrorCode.Unauthenticated,
+  filigranMember: ForbiddenErrorCode.MissingCapabilityOnOrganization,
+  secondOrgaAdmin: NotFoundErrorCode.NotFound,
+  'secondOrgaAdmin.token': NotFoundErrorCode.NotFound,
+  platformAdmin: 'allowed',
+  ...TestAccessMatrixHelper.expectedAccess.MACHINES_REFUSED,
+  otherPortalCapabilitiesHolder:
+    ForbiddenErrorCode.MissingCapabilityOnOrganization,
+  otherOrganizationCapabilitiesHolder:
+    ForbiddenErrorCode.MissingCapabilityOnOrganization,
+  serviceStranger: ForbiddenErrorCode.MissingCapabilityOnOrganization,
+  otherServiceCapabilitiesHolder:
+    ForbiddenErrorCode.MissingCapabilityOnOrganization,
+  'holds:organization:MANAGE_SUBSCRIPTION': 'allowed',
+  'holds:organization:MANAGE_SUBSCRIPTION.token': 'allowed',
+  'holds:service:MANAGE_ACCESS': 'allowed',
+  'holds:service:MANAGE_ACCESS.token': 'allowed',
+} as const;
+
 export const TestUserServiceSceneHelper = {
   userServiceScene: {
-    // A service the Filigran organization subscribes to, where the manager holds MANAGE_ACCESS, the member ACCESS
-    // and the target user has a user service to edit or delete
+    manageCapabilities: MANAGE_USER_SERVICES_CAPABILITIES,
+    manageExpected: MANAGE_USER_SERVICES,
+
+    // Call inside a describe: runs an operation as a persona on the service instance the variables name
+    useGraphqlAsManager: () => {
+      const execute = TestAccessMatrixHelper.useGraphqlAs({
+        capabilities: MANAGE_USER_SERVICES_CAPABILITIES,
+      });
+      return (
+        persona: Persona,
+        operation: string,
+        variables: { instanceId: ServiceInstanceId }
+      ) =>
+        execute(persona, operation, variables, {
+          serviceInstanceId: variables.instanceId,
+        });
+    },
+
+    // A service the Filigran organization subscribes to, where a user created for the scene, a member of Filigran, has
+    // a user service to edit or delete. The access of the personas is granted by the access matrix
     create: () =>
       withCleanup(async (onCleanup) => {
-        const serviceInstance = await TestServiceHelper.serviceInstance.create({
-          name: `user-service-scene-${uuidv4()}`,
-        });
-        onCleanup(() =>
-          TestServiceHelper.serviceInstance.delete({ id: serviceInstance.id })
+        const { user } = await TestUserHelper.user.insertInOrganization(
+          TEST_ORGANIZATIONS.FILIGRAN.ID
         );
-        const subscription = await TestServiceHelper.subscription.create({
-          organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
-          service_instance_id: serviceInstance.id,
+        onCleanup(async () => {
+          await TestUserHelper.user_Organization.delete({ user_id: user.id });
+          await TestUserHelper.user.delete({ id: user.id });
         });
-        onCleanup(() => deleteSubscription(subscription));
-        await grant(MANAGER_USER_ID, subscription.id, ManageAccessId, AccessId);
-        await grant(MEMBER_USER_ID, subscription.id, AccessId);
-        const target = await grant(TARGET_USER_ID, subscription.id, AccessId);
-        return { serviceInstance, subscription, target };
+        const { serviceInstance, subscription } =
+          await createServiceAndSubscription(onCleanup);
+        const target = await grant(user.id, subscription.id, AccessId);
+        return { serviceInstance, subscription, target, targetUserId: user.id };
       }),
 
     // The second organization subscribes to the service instance and has a user service on it
@@ -95,8 +160,8 @@ export const TestUserServiceSceneHelper = {
         return { subscription, userService };
       }),
 
-    // The Filigran organization subscribes to another service instance and has a user service on it
-    createOtherInstanceRow: () =>
+    // The Filigran organization subscribes to another service instance and has a user service on it for the user
+    createOtherInstanceRow: (userId: UserId) =>
       withCleanup(async (onCleanup) => {
         const serviceInstance = await TestServiceHelper.serviceInstance.create({
           name: `user-service-scene-other-${uuidv4()}`,
@@ -109,11 +174,7 @@ export const TestUserServiceSceneHelper = {
           service_instance_id: serviceInstance.id,
         });
         onCleanup(() => deleteSubscription(subscription));
-        const userService = await grant(
-          TARGET_USER_ID,
-          subscription.id,
-          AccessId
-        );
+        const userService = await grant(userId, subscription.id, AccessId);
         return { serviceInstance, subscription, userService };
       }),
   },

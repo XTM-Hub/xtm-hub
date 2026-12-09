@@ -6,6 +6,7 @@ import {
   CAPABILITY_READ_SAAS_METRICS,
   contextSimpleUserSecondOrga,
 } from '../../../tests/tests.const';
+import { PortalCapability } from '../../__generated__/resolvers-types';
 import { PortalContext } from '../../model/portal-context';
 import { Context } from '../../server/apollo-plugins/log';
 import { createApolloServer } from '../../server/apollo-server';
@@ -27,19 +28,11 @@ const PURGE_OPERATION = `mutation ($before: Date!) {
   purgeSaasManagerInstances(before: $before) { applied skipped removed }
 }`;
 
-const SYSTEM_ONLY = {
-  anonymous: UnauthenticatedErrorCode.Unauthenticated,
-  user: UnauthenticatedErrorCode.Unauthenticated,
-  admin: UnauthenticatedErrorCode.Unauthenticated,
-  system: 'allowed',
-  invalidSystemToken: UnauthenticatedErrorCode.Unauthenticated,
-} as const;
-
 describe('upsertSaasManagerInstances mutation', () => {
   TestHelper.expectAccessMatrix({
     operation: UPSERT_OPERATION,
     guarded: () => vi.spyOn(SaasManagerInstanceDomain, 'upsertInstances'),
-    expected: SYSTEM_ONLY,
+    expected: TestHelper.expectedAccess.SYSTEM_ONLY,
     prepare: async () => {
       const id = uuidv4();
       return {
@@ -76,7 +69,7 @@ describe('purgeSaasManagerInstances mutation', () => {
     operation: PURGE_OPERATION,
     guarded: () =>
       vi.spyOn(SaasManagerInstanceDomain, 'deleteInstancesGeneratedBefore'),
-    expected: SYSTEM_ONLY,
+    expected: TestHelper.expectedAccess.SYSTEM_ONLY,
     prepare: async () => {
       const generatedAt = new Date('2000-01-01T00:00:00.000Z');
       const id = await TestHelper.saasManagerInstance.create({
@@ -104,10 +97,18 @@ describe('saasManagerPlatformFacets query', () => {
     }`,
     guarded: () => vi.spyOn(SaasManagerInstanceDomain, 'loadInServiceFacets'),
     // The rule of saasManagerPlatforms: BYPASS or READ_SAAS_METRICS
+    capabilities: { portal: [PortalCapability.ReadSaasMetrics] },
     expected: {
       anonymous: UnauthenticatedErrorCode.Unauthenticated,
-      user: ForbiddenErrorCode.ForbiddenAccess,
-      admin: 'allowed',
+      filigranMember: ForbiddenErrorCode.ForbiddenAccess,
+      secondOrgaAdmin: ForbiddenErrorCode.ForbiddenAccess,
+      'secondOrgaAdmin.token': ForbiddenErrorCode.ForbiddenAccess,
+      platformAdmin: 'allowed',
+      ...TestHelper.expectedAccess.MACHINES_REFUSED,
+      otherPortalCapabilitiesHolder: ForbiddenErrorCode.ForbiddenAccess,
+      otherOrganizationCapabilitiesHolder: ForbiddenErrorCode.ForbiddenAccess,
+      'holds:portal:READ_SAAS_METRICS': 'allowed',
+      'holds:portal:READ_SAAS_METRICS.token': 'allowed',
     },
     prepare: async () => {
       const customerName = `access-facet-${uuidv4()}`;
@@ -137,10 +138,18 @@ describe('saasManagerPlatformQuickFilterCounts query', () => {
     guarded: () =>
       vi.spyOn(SaasManagerInstanceDomain, 'loadInServiceQuickFilterCounts'),
     // The rule of saasManagerPlatforms: BYPASS or READ_SAAS_METRICS
+    capabilities: { portal: [PortalCapability.ReadSaasMetrics] },
     expected: {
       anonymous: UnauthenticatedErrorCode.Unauthenticated,
-      user: ForbiddenErrorCode.ForbiddenAccess,
-      admin: 'allowed',
+      filigranMember: ForbiddenErrorCode.ForbiddenAccess,
+      secondOrgaAdmin: ForbiddenErrorCode.ForbiddenAccess,
+      'secondOrgaAdmin.token': ForbiddenErrorCode.ForbiddenAccess,
+      platformAdmin: 'allowed',
+      ...TestHelper.expectedAccess.MACHINES_REFUSED,
+      otherPortalCapabilitiesHolder: ForbiddenErrorCode.ForbiddenAccess,
+      otherOrganizationCapabilitiesHolder: ForbiddenErrorCode.ForbiddenAccess,
+      'holds:portal:READ_SAAS_METRICS': 'allowed',
+      'holds:portal:READ_SAAS_METRICS.token': 'allowed',
     },
     prepare: async () => {
       const id = await TestHelper.saasManagerInstance.create({
