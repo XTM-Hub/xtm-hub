@@ -285,10 +285,7 @@ describe('updatePlatformServiceMetadata mutation', () => {
       secondOrgaAdmin: 'allowed',
       'secondOrgaAdmin.token': 'allowed',
       platformAdmin: 'allowed',
-      system: UnauthenticatedErrorCode.Unauthenticated,
-      platform: UnauthenticatedErrorCode.Unauthenticated,
-      'platform.assertion': UnauthenticatedErrorCode.Unauthenticated,
-      'platform.refusedAssertion': UnauthenticatedErrorCode.Unauthenticated,
+      ...TestHelper.expectedAccess.MACHINES_REFUSED,
       otherPortalCapabilitiesHolder:
         ForbiddenErrorCode.MissingCapabilityOnOrganization,
       otherOrganizationCapabilitiesHolder:

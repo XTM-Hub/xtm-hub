@@ -285,6 +285,14 @@ type BaselinePersona =
 const UNAUTHENTICATED = UnauthenticatedErrorCode.Unauthenticated;
 const FORBIDDEN = ForbiddenErrorCode.ForbiddenAccess;
 
+// The machine callers of a guard that only lets users in: none of them is a user
+export const MACHINES_REFUSED = {
+  system: UNAUTHENTICATED,
+  platform: UNAUTHENTICATED,
+  'platform.assertion': UNAUTHENTICATED,
+  'platform.refusedAssertion': UNAUTHENTICATED,
+} as const satisfies Partial<Record<BaselinePersona, AccessOutcome>>;
+
 // The outcomes of the guards that do not depend on the operation. An operation that differs spreads its constant and
 // overrides the differing personas
 export const EXPECTED_ACCESS = {
@@ -311,10 +319,7 @@ export const EXPECTED_ACCESS = {
     secondOrgaAdmin: 'allowed',
     'secondOrgaAdmin.token': 'allowed',
     platformAdmin: 'allowed',
-    system: UNAUTHENTICATED,
-    platform: UNAUTHENTICATED,
-    'platform.assertion': UNAUTHENTICATED,
-    'platform.refusedAssertion': UNAUTHENTICATED,
+    ...MACHINES_REFUSED,
     otherPortalCapabilitiesHolder: 'allowed',
     otherOrganizationCapabilitiesHolder: 'allowed',
   },
@@ -326,10 +331,7 @@ export const EXPECTED_ACCESS = {
     secondOrgaAdmin: FORBIDDEN,
     'secondOrgaAdmin.token': FORBIDDEN,
     platformAdmin: 'allowed',
-    system: UNAUTHENTICATED,
-    platform: UNAUTHENTICATED,
-    'platform.assertion': UNAUTHENTICATED,
-    'platform.refusedAssertion': UNAUTHENTICATED,
+    ...MACHINES_REFUSED,
     otherPortalCapabilitiesHolder: FORBIDDEN,
     otherOrganizationCapabilitiesHolder: FORBIDDEN,
   },

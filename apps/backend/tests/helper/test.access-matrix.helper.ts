@@ -18,6 +18,7 @@ import {
   PLATFORM_ID_HEADER,
   PLATFORM_TOKEN_HEADER,
 } from '../../src/modules/security-management/token/platform-headers.const';
+import { SYSTEM_TOKEN_HEADER } from '../../src/security/system-token';
 import type { Context } from '../../src/server/apollo-plugins/log';
 import { buildRequestContext } from '../../src/server/request-context.middleware';
 import {
@@ -28,9 +29,9 @@ import {
 import { ErrorType } from '../../src/utils/error/error.type';
 import {
   ACCESS_MATRIX,
-  contextSystemToken,
   TEST_DATA_LOADERS,
   TEST_ORGANIZATIONS,
+  TEST_SYSTEM_TOKEN,
 } from '../tests.const';
 import {
   type AccessMatrixCapabilities,
@@ -40,6 +41,7 @@ import {
   type Grants,
   holderOfToken,
   isTokenPersona,
+  MACHINES_REFUSED,
   optionalPersonasOf,
   type OrganizationGrant,
   organizationGrantsOf,
@@ -309,7 +311,8 @@ const loadFiligranSubscriptionId = async (
   return subscription.id;
 };
 
-const platformContext = (headers: Record<string, string>): Context =>
+// A machine request has no session: its headers are all the guard reads
+const machineContext = (headers: Record<string, string>): Context =>
   ({ req: { headers } }) as unknown as Context;
 
 // Not a JWS: the platform sends an assertion that cannot be read
@@ -472,14 +475,16 @@ const useCallers = (userIdOf: (persona: Persona) => UserId) => {
       }
     }
     tokens.clear();
-    if (registration) {
-      await (await registration).cleanup();
-      registration = null;
+    const registrations = await Promise.allSettled(
+      [registration, keyedRegistration].filter((created) => created !== null)
+    );
+    for (const result of registrations) {
+      if (result.status === 'fulfilled') {
+        await result.value.cleanup();
+      }
     }
-    if (keyedRegistration) {
-      await (await keyedRegistration).cleanup();
-      keyedRegistration = null;
-    }
+    registration = null;
+    keyedRegistration = null;
   });
 
   const tokenOf = (persona: Persona): Promise<ApiTokenRequest> => {
@@ -503,17 +508,17 @@ const useCallers = (userIdOf: (persona: Persona) => UserId) => {
       case 'anonymous':
         return contextOfUser(undefined);
       case 'system':
-        return contextSystemToken as unknown as Context;
+        return machineContext({ [SYSTEM_TOKEN_HEADER]: TEST_SYSTEM_TOKEN });
       case 'platform': {
         if (platform) {
-          return platformContext({
+          return machineContext({
             [PLATFORM_ID_HEADER]: platform.credentials.platformId,
             [PLATFORM_TOKEN_HEADER]: platform.credentials.token,
           });
         }
         registration ??= TestPlatformCallerHelper.platformCaller.create();
         const { platformId, token } = await registration;
-        return platformContext({
+        return machineContext({
           [PLATFORM_ID_HEADER]: platformId,
           [PLATFORM_TOKEN_HEADER]: token,
         });
@@ -524,14 +529,14 @@ const useCallers = (userIdOf: (persona: Persona) => UserId) => {
           platform?.assertion ??
           (await (keyedRegistration ??=
             TestPlatformCallerHelper.keyedPlatformCaller.create()));
-        return platformContext(
+        return machineContext(
           TestPlatformCallerHelper.keyedPlatformCaller.assertionHeaders(
             await signer.sign()
           )
         );
       }
       case 'platform.refusedAssertion':
-        return platformContext({
+        return machineContext({
           [PLATFORM_ASSERTION_HEADER]: UNREADABLE_ASSERTION,
         });
       default:
@@ -643,8 +648,9 @@ function expectAccessMatrix(options: AccessMatrixOptions): void {
 }
 
 export const TestAccessMatrixHelper = {
-  // The outcomes of the guards that do not depend on the operation, one line per persona
-  expectedAccess: EXPECTED_ACCESS,
+  // The outcomes of the guards that do not depend on the operation, one line per persona. `MACHINES_REFUSED` is the
+  // four machine lines only, for a guard that lets users in: spread it into the lines an operation writes out
+  expectedAccess: { ...EXPECTED_ACCESS, MACHINES_REFUSED },
 
   // Call inside a describe: runs an operation through the real schema as one persona. The capabilities are granted for
   // the describe; the service ones per call, on the instance the call names

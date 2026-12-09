@@ -59,10 +59,7 @@ describe('organizationApiTokens query', () => {
       secondOrgaAdmin: 'allowed',
       'secondOrgaAdmin.token': 'allowed',
       platformAdmin: 'allowed',
-      system: UnauthenticatedErrorCode.Unauthenticated,
-      platform: UnauthenticatedErrorCode.Unauthenticated,
-      'platform.assertion': UnauthenticatedErrorCode.Unauthenticated,
-      'platform.refusedAssertion': UnauthenticatedErrorCode.Unauthenticated,
+      ...TestHelper.expectedAccess.MACHINES_REFUSED,
       otherPortalCapabilitiesHolder:
         ForbiddenErrorCode.MissingCapabilityOnOrganization,
       otherOrganizationCapabilitiesHolder:
@@ -203,10 +200,7 @@ describe('createApiToken mutation', () => {
       secondOrgaAdmin: NotFoundErrorCode.NotFound,
       'secondOrgaAdmin.token': ForbiddenErrorCode.NotAllowedWithApiToken,
       platformAdmin: NotFoundErrorCode.NotFound,
-      system: UnauthenticatedErrorCode.Unauthenticated,
-      platform: UnauthenticatedErrorCode.Unauthenticated,
-      'platform.assertion': UnauthenticatedErrorCode.Unauthenticated,
-      'platform.refusedAssertion': UnauthenticatedErrorCode.Unauthenticated,
+      ...TestHelper.expectedAccess.MACHINES_REFUSED,
       otherPortalCapabilitiesHolder: 'allowed',
       otherOrganizationCapabilitiesHolder: 'allowed',
     },
@@ -270,10 +264,7 @@ describe('revokeApiToken mutation', () => {
       secondOrgaAdmin: NotFoundErrorCode.NotFound,
       'secondOrgaAdmin.token': NotFoundErrorCode.NotFound,
       platformAdmin: NotFoundErrorCode.NotFound,
-      system: UnauthenticatedErrorCode.Unauthenticated,
-      platform: UnauthenticatedErrorCode.Unauthenticated,
-      'platform.assertion': UnauthenticatedErrorCode.Unauthenticated,
-      'platform.refusedAssertion': UnauthenticatedErrorCode.Unauthenticated,
+      ...TestHelper.expectedAccess.MACHINES_REFUSED,
       otherPortalCapabilitiesHolder:
         ForbiddenErrorCode.MissingCapabilityOnOrganization,
       otherOrganizationCapabilitiesHolder:
