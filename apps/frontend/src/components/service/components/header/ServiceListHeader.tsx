@@ -1,6 +1,5 @@
 import { FilterSheet } from '@/components/service/components/header/filter/FilterSheet';
 import { useServiceListStorageKeyContext } from '@/components/service/components/ServiceListStorageKeyContext';
-import { Separator } from '@/components/ui/separator';
 import { SortControls } from '@/components/ui/SortControls';
 import { useDebouncedSearch } from '@/hooks/use-debounced-search';
 import { useServiceListStorage } from '@/hooks/use-service-list-storage';
@@ -18,7 +17,11 @@ import {
   type SortableDocumentOrdering,
 } from '@/utils/shareable-resources/shareable-resources.consts';
 import { type ShareableResourceType } from '@/utils/shareable-resources/shareable-resources.types';
-import { SearchField } from '@filigran/design-system';
+import {
+  ButtonGroup,
+  ButtonGroupItem,
+  SearchField,
+} from '@filigran/design-system';
 import { CalendarViewMonthIcon, ListViewIcon } from '@filigran/icon';
 import { type OrderingMode } from '@graphql/generated';
 import React from 'react';
@@ -90,6 +93,14 @@ export const ServiceListHeader = ({
   const handleDisplayModeChange = (mode: ServiceListDisplayMode) => {
     setStoredDisplayMode(mode);
     onDisplayModeChange?.(mode);
+  };
+  const handleDisplayModeValueChange = (value: string) => {
+    const mode = Object.values(ServiceListDisplayMode).find(
+      (displayMode) => displayMode === value
+    );
+    if (mode) {
+      handleDisplayModeChange(mode);
+    }
   };
 
   const sortOptions = SORTABLE_DOCUMENT_ORDERINGS.map((value) => ({
@@ -174,50 +185,32 @@ export const ServiceListHeader = ({
                 {paginationControls}
               </div>
             )}
-            <div className="p-2 border hover:cursor-pointer flex items-center align-middle gap-2">
-              <button
+            <ButtonGroup
+              value={storedDisplayMode}
+              onValueChange={handleDisplayModeValueChange}>
+              <ButtonGroupItem
                 {...analyticsId('resource_card_view_select')}
-                type="button"
-                onClick={() =>
-                  handleDisplayModeChange(ServiceListDisplayMode.Tab)
+                value={ServiceListDisplayMode.Tab}
+                aria-label={t('Service.List.ViewTab')}
+                icon={
+                  <CalendarViewMonthIcon
+                    aria-hidden={true}
+                    className="h-4 w-4"
+                  />
                 }
-                className="hover:cursor-pointer flex items-center"
-                aria-pressed={storedDisplayMode === ServiceListDisplayMode.Tab}
-                aria-label={t('Service.List.ViewTab')}>
-                <CalendarViewMonthIcon
-                  aria-hidden={true}
-                  className={cn(
-                    'h-5 w-5',
-                    storedDisplayMode === ServiceListDisplayMode.Tab
-                      ? 'text-icon-highlight'
-                      : 'text-icon-subtle'
-                  )}
-                />
-              </button>
-              <Separator
-                orientation="vertical"
-                className="h-5"
               />
-              <button
+              <ButtonGroupItem
                 {...analyticsId('resource_table_view_select')}
-                type="button"
-                onClick={() =>
-                  handleDisplayModeChange(ServiceListDisplayMode.List)
+                value={ServiceListDisplayMode.List}
+                aria-label={t('Service.List.ViewList')}
+                icon={
+                  <ListViewIcon
+                    aria-hidden={true}
+                    className="h-4 w-4"
+                  />
                 }
-                className="hover:cursor-pointer flex items-center"
-                aria-pressed={storedDisplayMode === ServiceListDisplayMode.List}
-                aria-label={t('Service.List.ViewList')}>
-                <ListViewIcon
-                  aria-hidden={true}
-                  className={cn(
-                    'h-4 w-4',
-                    storedDisplayMode === ServiceListDisplayMode.List
-                      ? 'text-icon-highlight'
-                      : 'text-icon-subtle'
-                  )}
-                />
-              </button>
-            </div>
+              />
+            </ButtonGroup>
             {exportAction}
           </div>
         </div>

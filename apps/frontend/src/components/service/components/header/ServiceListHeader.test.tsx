@@ -126,7 +126,7 @@ describe('ServiceListHeader', () => {
       const onDisplayModeChange = vi.fn();
       const { user } = renderHeader({ onDisplayModeChange });
 
-      await user.click(screen.getByRole('button', { name: clickedLabel }));
+      await user.click(screen.getByRole('radio', { name: clickedLabel }));
 
       expect(testState.setDisplayMode).toHaveBeenCalledWith(expectedMode);
       expect(onDisplayModeChange).toHaveBeenCalledWith(expectedMode);
@@ -134,29 +134,77 @@ describe('ServiceListHeader', () => {
   );
 
   it.each`
-    initialDisplayMode             | expectedTabClass         | expectedListClass
-    ${ServiceListDisplayMode.Tab}  | ${'text-icon-highlight'} | ${'text-icon-subtle'}
-    ${ServiceListDisplayMode.List} | ${'text-icon-subtle'}    | ${'text-icon-highlight'}
+    initialDisplayMode             | expectedTabChecked | expectedListChecked
+    ${ServiceListDisplayMode.Tab}  | ${'true'}          | ${'false'}
+    ${ServiceListDisplayMode.List} | ${'false'}         | ${'true'}
   `(
-    'applies selected color classes for mode=$initialDisplayMode',
-    ({ initialDisplayMode, expectedTabClass, expectedListClass }) => {
+    'marks the selected display mode as checked for mode=$initialDisplayMode',
+    ({ initialDisplayMode, expectedTabChecked, expectedListChecked }) => {
       testState.useServiceListStorage.mockReturnValue(
         buildStorageState(initialDisplayMode)
       );
 
       renderHeader();
 
-      const tabIcon = screen
-        .getByRole('button', { name: 'Service.List.ViewTab' })
-        .querySelector('svg');
-      const listIcon = screen
-        .getByRole('button', { name: 'Service.List.ViewList' })
-        .querySelector('svg');
-
-      expect(tabIcon).toHaveClass(expectedTabClass);
-      expect(listIcon).toHaveClass(expectedListClass);
+      expect(
+        screen.getByRole('radio', { name: 'Service.List.ViewTab' })
+      ).toHaveAttribute('aria-checked', expectedTabChecked);
+      expect(
+        screen.getByRole('radio', { name: 'Service.List.ViewList' })
+      ).toHaveAttribute('aria-checked', expectedListChecked);
     }
   );
+
+  it('should give both display mode icons the same size', () => {
+    // Given
+    testState.useServiceListStorage.mockReturnValue(buildStorageState());
+
+    // When
+    renderHeader();
+
+    // Then
+    ['Service.List.ViewTab', 'Service.List.ViewList'].forEach((name) => {
+      const icon = screen.getByRole('radio', { name }).querySelector('svg');
+      expect(icon).toHaveClass('h-4', 'w-4');
+    });
+  });
+
+  it('should not change the display mode when clicking the selected one', async () => {
+    // Given
+    testState.setDisplayMode.mockClear();
+    testState.useServiceListStorage.mockReturnValue(
+      buildStorageState(ServiceListDisplayMode.List)
+    );
+    const onDisplayModeChange = vi.fn();
+    const { user } = renderHeader({ onDisplayModeChange });
+
+    // When
+    await user.click(
+      screen.getByRole('radio', { name: 'Service.List.ViewList' })
+    );
+
+    // Then
+    expect(testState.setDisplayMode).not.toHaveBeenCalled();
+    expect(onDisplayModeChange).not.toHaveBeenCalled();
+  });
+
+  it('should switch the display mode with the arrow keys', async () => {
+    // Given
+    testState.setDisplayMode.mockClear();
+    testState.useServiceListStorage.mockReturnValue(
+      buildStorageState(ServiceListDisplayMode.List)
+    );
+    const { user } = renderHeader();
+    screen.getByRole('radio', { name: 'Service.List.ViewList' }).focus();
+
+    // When
+    await user.keyboard('{ArrowLeft}');
+
+    // Then
+    expect(testState.setDisplayMode).toHaveBeenCalledWith(
+      ServiceListDisplayMode.Tab
+    );
+  });
 
   it('should name the display mode buttons and hide their icons from assistive technology', () => {
     // Given
@@ -167,7 +215,7 @@ describe('ServiceListHeader', () => {
 
     // Then
     ['Service.List.ViewTab', 'Service.List.ViewList'].forEach((name) => {
-      const icon = screen.getByRole('button', { name }).querySelector('svg');
+      const icon = screen.getByRole('radio', { name }).querySelector('svg');
       expect(icon).toHaveAttribute('aria-hidden', 'true');
     });
   });
