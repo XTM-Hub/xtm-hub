@@ -3633,13 +3633,21 @@ export enum UseCaseOrdering {
 export type User = Node & {
   __typename?: 'User';
   capabilities?: Maybe<Array<Capability>>;
+  /**
+   * Visible to the user themselves, or to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the
+   * organization. Resolved manually (see user.resolver.ts): there is no self-exception in the @auth directive.
+   * A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+   */
   country?: Maybe<Scalars['String']['output']>;
+  /** Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. */
   disabled?: Maybe<Scalars['Boolean']['output']>;
   email: Scalars['String']['output'];
   first_name?: Maybe<Scalars['String']['output']>;
   has_replied_satisfaction?: Maybe<HasRepliedSatisfaction>;
   id: Scalars['ID']['output'];
+  /** Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. */
   invitation_date?: Maybe<Scalars['Date']['output']>;
+  /** Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. */
   last_login?: Maybe<Scalars['Date']['output']>;
   last_name?: Maybe<Scalars['String']['output']>;
   organization_capabilities?: Maybe<Array<OrganizationCapabilities>>;
@@ -3650,6 +3658,11 @@ export type User = Node & {
   selected_language?: Maybe<Scalars['String']['output']>;
   selected_org_capabilities?: Maybe<Array<OrganizationCapability>>;
   selected_organization_id?: Maybe<Scalars['OrganizationId']['output']>;
+  /**
+   * Also readable with MANAGE_PLATFORM_REGISTRATION: used to warn when adding an expired user to a trial bundle
+   * (use-trial-user-options.ts). Nullable: a refused read answers null and adds a ForbiddenAccess error, without
+   * failing the whole query.
+   */
   status?: Maybe<UserAccountStatus>;
 };
 

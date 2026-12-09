@@ -1290,8 +1290,18 @@ type User implements Node {
   first_name: String
   last_name: String
   picture: String
+
+  """
+  Visible to the user themselves, or to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the
+  organization. Resolved manually (see user.resolver.ts): there is no self-exception in the @auth directive.
+  A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+  """
   country: String
   selected_language: String
+
+  """
+  Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+  """
   disabled: Boolean
   selected_organization_id: OrganizationId
   organizations: [Organization!]
@@ -1299,9 +1309,23 @@ type User implements Node {
   capabilities: [Capability!]
   roles_portal: [RolePortal!]
   selected_org_capabilities: [OrganizationCapability!]
+
+  """
+  Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+  """
   last_login: Date
   pending_organization_id: OrganizationId
+
+  """
+  Also readable with MANAGE_PLATFORM_REGISTRATION: used to warn when adding an expired user to a trial bundle
+  (use-trial-user-options.ts). Nullable: a refused read answers null and adds a ForbiddenAccess error, without
+  failing the whole query.
+  """
   status: UserAccountStatus
+
+  """
+  Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+  """
   invitation_date: Date
   has_replied_satisfaction: HasRepliedSatisfaction
 }

@@ -39,19 +39,45 @@ type User implements Node {
   first_name: String
   last_name: String
   picture: String
+  """
+  Visible to the user themselves, or to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the
+  organization. Resolved manually (see user.resolver.ts): there is no self-exception in the @auth directive.
+  A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+  """
   country: String
   selected_language: String
-  disabled: Boolean
+  """
+  Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+  """
+  disabled: Boolean @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
   selected_organization_id: OrganizationId
   organizations: [Organization!]
   organization_capabilities: [OrganizationCapabilities!]
   capabilities: [Capability!]
   roles_portal: [RolePortal!]
   selected_org_capabilities: [OrganizationCapability!]
-  last_login: Date
+  """
+  Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+  """
+  last_login: Date @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
   pending_organization_id: OrganizationId
+  """
+  Also readable with MANAGE_PLATFORM_REGISTRATION: used to warn when adding an expired user to a trial bundle
+  (use-trial-user-options.ts). Nullable: a refused read answers null and adds a ForbiddenAccess error, without
+  failing the whole query.
+  """
   status: UserAccountStatus
-  invitation_date: Date
+    @auth(
+      orgaCapa: [
+        ADMINISTRATE_ORGANIZATION
+        MANAGE_ACCESS
+        MANAGE_PLATFORM_REGISTRATION
+      ]
+    )
+  """
+  Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+  """
+  invitation_date: Date @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
   has_replied_satisfaction: HasRepliedSatisfaction
 }
 
