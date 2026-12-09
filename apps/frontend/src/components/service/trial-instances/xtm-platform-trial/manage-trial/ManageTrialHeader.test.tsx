@@ -6,7 +6,7 @@ import {
   BundleUserServiceGroupsQuery,
   PlatformIdentifier,
   RemoveUsersFromBundleGroupsMutationVariables,
-  UsersQuery,
+  UsersForTrialPickerQuery,
 } from '@graphql/generated';
 import { mockUserConnection } from '@graphql/mocks';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -27,7 +27,7 @@ const bundleUserServiceGroupsResponse: BundleUserServiceGroupsQuery = {
   bundleUserServiceGroups: [],
 };
 
-const usersResponse: UsersQuery = {
+const usersResponse: UsersForTrialPickerQuery = {
   __typename: 'Query',
   users: mockUserConnection({ edges: [] }),
 };
@@ -38,7 +38,7 @@ const setupQueryMocks = () => {
       queryName: 'BundleUserServiceGroups',
       data: bundleUserServiceGroupsResponse,
     }),
-    mockGraphqlQuery({ queryName: 'Users', data: usersResponse })
+    mockGraphqlQuery({ queryName: 'UsersForTrialPicker', data: usersResponse })
   );
 };
 

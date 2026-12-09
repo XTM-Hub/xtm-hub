@@ -13,8 +13,8 @@ import {
   ServiceGroupName,
   User,
   UserAccountStatus,
-  UsersQuery,
-  UsersQueryVariables,
+  UsersForTrialPickerQuery,
+  UsersForTrialPickerQueryVariables,
 } from '@graphql/generated';
 import {
   mockBundleUserServiceGroup,
@@ -34,7 +34,7 @@ vi.mock('@/components/ui/snackbar/snackbar-store', () => ({
 }));
 
 const GQL_OPERATION_BUNDLE_USER_SERVICE_GROUPS = 'BundleUserServiceGroups';
-const GQL_OPERATION_USERS = 'Users';
+const GQL_OPERATION_USERS = 'UsersForTrialPicker';
 const GQL_OPERATION_ADD_USERS_TO_BUNDLE_GROUPS = 'AddUsersToBundleGroups';
 const GQL_OPERATION_ME_ORGANIZATION_DOMAINS = 'MeOrganizationDomains';
 
@@ -44,7 +44,7 @@ const bundleUserServiceGroupsResponse: BundleUserServiceGroupsQuery = {
 };
 
 // mockUser defaults status to Expired; null = active user, labelled by plain email
-const usersResponse: UsersQuery = {
+const usersResponse: UsersForTrialPickerQuery = {
   __typename: 'Query',
   users: mockUserConnection({
     edges: [
@@ -293,7 +293,7 @@ const setupSearchableQueryMocks = () => {
       } satisfies BundleUserServiceGroupsQuery,
     }),
     graphql.query(GQL_OPERATION_USERS, ({ variables }) => {
-      const { searchTerm } = variables as UsersQueryVariables;
+      const { searchTerm } = variables as UsersForTrialPickerQueryVariables;
       searchedTerms.push(searchTerm);
       const edges = organizationUsers
         .filter(({ email }) => !searchTerm || email.includes(searchTerm))

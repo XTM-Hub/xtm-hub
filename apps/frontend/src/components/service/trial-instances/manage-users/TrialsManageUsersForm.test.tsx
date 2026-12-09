@@ -6,7 +6,6 @@ import {
   OrderingMode,
   ServiceGroupName,
   ServiceGroupsQuery,
-  UserAccountStatus,
   UserOrdering,
   UsersQuery,
   UsersQueryVariables,
@@ -34,14 +33,12 @@ const USERS: UsersQuery = {
         node: {
           id: USER_ID,
           email: USER_EMAIL,
-          status: UserAccountStatus.Invited,
         },
       },
       {
         node: {
           id: OTHER_USER_ID,
           email: OTHER_USER_EMAIL,
-          status: UserAccountStatus.Invited,
         },
       },
     ],

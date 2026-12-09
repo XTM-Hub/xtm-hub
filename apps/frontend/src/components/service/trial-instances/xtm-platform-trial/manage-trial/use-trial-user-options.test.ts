@@ -2,7 +2,7 @@ import { toNewEmailEntry } from '@/components/service/trial-instances/xtm-platfo
 import { useTrialUserOptions } from '@/components/service/trial-instances/xtm-platform-trial/manage-trial/use-trial-user-options';
 import { DEBOUNCE_TIME } from '@/utils/constant';
 import { testRenderHook } from '@/utils/test/test-render';
-import { UsersQueryVariables } from '@graphql/generated';
+import { UsersForTrialPickerQueryVariables } from '@graphql/generated';
 import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -11,15 +11,15 @@ const OTHER_USER = { id: 'user-2', email: 'other@filigran.io', status: null };
 const NEW_EMAIL = 'new@filigran.io';
 
 const graphqlMocks = vi.hoisted(() => ({
-  useUsersQuery: Object.assign(vi.fn(), {
-    getKey: vi.fn((variables: unknown) => ['Users', variables]),
-    getRootKey: vi.fn(() => ['Users']),
+  useUsersForTrialPickerQuery: Object.assign(vi.fn(), {
+    getKey: vi.fn((variables: unknown) => ['UsersForTrialPicker', variables]),
+    getRootKey: vi.fn(() => ['UsersForTrialPicker']),
   }),
 }));
 
 vi.mock('@graphql/generated', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@graphql/generated')>()),
-  useUsersQuery: graphqlMocks.useUsersQuery,
+  useUsersForTrialPickerQuery: graphqlMocks.useUsersForTrialPickerQuery,
 }));
 
 vi.mock('@/lib/graphql-client', () => ({
@@ -47,8 +47,11 @@ const search = (onUsersInputChange: (value: string) => void, value: string) => {
 describe('useTrialUserOptions', () => {
   beforeEach(() => {
     vi.useFakeTimers();
-    graphqlMocks.useUsersQuery.mockImplementation(
-      (_client: unknown, { searchTerm }: UsersQueryVariables) => ({
+    graphqlMocks.useUsersForTrialPickerQuery.mockImplementation(
+      (
+        _client: unknown,
+        { searchTerm }: UsersForTrialPickerQueryVariables
+      ) => ({
         data: {
           users: {
             edges: [ACTIVE_USER, OTHER_USER]
