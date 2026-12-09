@@ -479,7 +479,6 @@
       "ORGANIZATION_NOT_FOUND": "組織が見つかりません",
       "ORGANIZATION_SAME_DOMAIN_EXISTS": "同じドメインの組織が既に存在する",
       "ORGANIZATION_SAME_NAME_EXISTS": "同じ名前の組織がすでに存在する",
-      "ORGANIZATIONS_DOES_NOT_MATCH_SELECTED_ORGANIZATION": "こんなことは許されない",
       "PENDING_USER_NOT_FOUND": "このユーザーには組織への参加リクエストがありません",
       "PLATFORM_CONFIGURATION_NOT_FOUND": "プラットフォーム設定が見つかりません",
       "PLATFORM_NOT_REGISTERED": "製品が接続されていません",

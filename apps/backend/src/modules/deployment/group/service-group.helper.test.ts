@@ -1,7 +1,11 @@
 import { v4 as uuidv4 } from 'uuid';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../../tests/helper/test.helper';
-import { TEST_ORGANIZATIONS } from '../../../../tests/tests.const';
+import {
+  // eslint-disable-next-line no-restricted-imports
+  requestContextAdminUser,
+  TEST_ORGANIZATIONS,
+} from '../../../../tests/tests.const';
 import {
   DeploymentRequestDeploymentType,
   PlatformConfigurationStatus,
@@ -9,6 +13,7 @@ import {
   PlatformIdentifier,
   ServiceGroupName,
 } from '../../../__generated__/resolvers-types';
+import { requestContext } from '../../../context/request.context';
 import { DeploymentRequestId } from '../../../model/kanel/public/DeploymentRequest';
 import ServiceGroupModel, {
   ServiceGroupId,
@@ -25,6 +30,15 @@ import { UpdateGroupsPayload } from './service-group.app';
 import { ServiceGroupHelper, UserGroups } from './service-group.helper';
 
 describe('serviceGroupHelper', () => {
+  const createdBundleIds: DeploymentRequestId[] = [];
+
+  afterEach(async () => {
+    for (const bundleId of createdBundleIds) {
+      await TestHelper.deploymentRequest.deleteBundle(bundleId);
+    }
+    createdBundleIds.length = 0;
+  });
+
   const userId1 = 'u1' as UserId;
   const userId2 = 'u2' as UserId;
 
@@ -878,6 +892,125 @@ describe('serviceGroupHelper', () => {
         TEST_ORGANIZATIONS.FILIGRAN.USERS.SIMPLE2.EMAIL,
         { [platformId]: { groups: ['Admin'] } }
       );
+    });
+  });
+
+  describe('loadBundle', () => {
+    it('should return the bundle deployment request and the organization subscribed to its service instance', async () => {
+      // Given
+      const bundle =
+        await TestHelper.deploymentRequest.createWithServiceInstanceAndSubscription(
+          {
+            type: DeploymentRequestDeploymentType.Bundle,
+            platform_identifier: null,
+          }
+        );
+      createdBundleIds.push(bundle.id);
+
+      // When
+      const result = await ServiceGroupHelper.loadBundle(
+        bundle.service_instance_id
+      );
+
+      // Then
+      expect(result.bundleDeploymentRequest.id).toBe(bundle.id);
+      expect(result.bundleOrganizationId).toBe(TEST_ORGANIZATIONS.FILIGRAN.ID);
+    });
+
+    it('should throw DeploymentRequestNotFound when there is no deployment request for the service instance', async () => {
+      // Given
+      const bundleServiceInstanceId = uuidv4() as ServiceInstanceId;
+
+      // When
+      const call = ServiceGroupHelper.loadBundle(bundleServiceInstanceId);
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.DeploymentRequestNotFound);
+    });
+
+    it('should throw SubscriptionNotFound when the bundle has no subscribed organization', async () => {
+      // Given
+      const bundle =
+        await TestHelper.deploymentRequest.createWithServiceInstanceAndSubscription(
+          {
+            type: DeploymentRequestDeploymentType.Bundle,
+            platform_identifier: null,
+          }
+        );
+      createdBundleIds.push(bundle.id);
+      await TestHelper.subscription.delete({
+        service_instance_id: bundle.service_instance_id,
+      });
+
+      // When
+      const call = ServiceGroupHelper.loadBundle(bundle.service_instance_id);
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.SubscriptionNotFound);
+    });
+
+    it('should return the subscribed organization, not the selected one of the caller', async () => {
+      // Given
+      const bundle =
+        await TestHelper.deploymentRequest.createWithServiceInstanceAndSubscription(
+          {
+            type: DeploymentRequestDeploymentType.Bundle,
+            platform_identifier: null,
+          },
+          TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID
+        );
+      createdBundleIds.push(bundle.id);
+      requestContext.set(requestContextAdminUser);
+
+      // When
+      const result = await ServiceGroupHelper.loadBundle(
+        bundle.service_instance_id
+      );
+
+      // Then
+      expect(result.bundleDeploymentRequest.id).toBe(bundle.id);
+      expect(result.bundleOrganizationId).toBe(
+        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID
+      );
+    });
+  });
+
+  describe('loadBundleWithChildren', () => {
+    it('should return the bundle deployment request, the subscribed organization and the children', async () => {
+      // Given
+      const { bundle, children } =
+        await TestHelper.deploymentRequest.createBundle({
+          children: [
+            { platform_identifier: PlatformIdentifier.Opencti },
+            { platform_identifier: PlatformIdentifier.Openaev },
+          ],
+        });
+      createdBundleIds.push(bundle.id);
+
+      // When
+      const result = await ServiceGroupHelper.loadBundleWithChildren(
+        bundle.service_instance_id
+      );
+
+      // Then
+      expect(result.bundleDeploymentRequest.id).toBe(bundle.id);
+      expect(result.bundleOrganizationId).toBe(TEST_ORGANIZATIONS.FILIGRAN.ID);
+      expect(result.children.map((child) => child.id)).toEqual(
+        expect.arrayContaining(children.map((child) => child.id))
+      );
+    });
+
+    it('should throw DeploymentRequestNotFound when the bundle has no deployment request', async () => {
+      // Given
+      const bundleServiceInstanceId = uuidv4() as ServiceInstanceId;
+
+      // When
+      const call = ServiceGroupHelper.loadBundleWithChildren(
+        bundleServiceInstanceId
+      );
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.DeploymentRequestNotFound);
     });
   });
 });
