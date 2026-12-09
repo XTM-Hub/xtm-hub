@@ -186,6 +186,7 @@ export const ServiceListHeader = ({
             )}
             <ButtonGroup
               aria-label={t('Service.List.DisplayMode')}
+              usecase="isolated"
               value={storedDisplayMode}
               onValueChange={handleDisplayModeChange}>
               <ButtonGroupItem
