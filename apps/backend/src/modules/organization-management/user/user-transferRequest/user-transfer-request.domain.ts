@@ -5,7 +5,6 @@ import UserTransferRequest, {
   UserTransferRequestInitializer,
   UserTransferRequestMutator,
 } from '../../../../model/kanel/public/UserTransferRequest';
-import { addPrefixToObject } from '../../../../utils/typescript';
 import { isUuid } from '../../../../utils/uuid.util';
 
 export const UserTransferRequestDomain = {
@@ -15,14 +14,6 @@ export const UserTransferRequestDomain = {
     return db<UserTransferRequest>('User_TransferRequest')
       .insert(data)
       .returning('*');
-  },
-
-  loadUserTransfer: (
-    field:
-      | addPrefixToObject<UserTransferRequestMutator, 'User_TransferRequest.'>
-      | UserTransferRequestMutator
-  ) => {
-    return db<UserTransferRequest>('User_TransferRequest').where(field).first();
   },
 
   // A malformed id would reach the query as a Postgres error

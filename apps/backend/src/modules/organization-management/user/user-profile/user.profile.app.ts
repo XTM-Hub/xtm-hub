@@ -138,9 +138,9 @@ export const userProfileApp = {
   ) => {
     try {
       const userTransferRequest =
-        await UserTransferRequestDomain.loadUserTransfer({
-          id: transferPersonalSpaceId,
-        });
+        await UserTransferRequestDomain.loadUserTransferById(
+          transferPersonalSpaceId
+        );
       if (!userTransferRequest) {
         throw new Error();
       }
