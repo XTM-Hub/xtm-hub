@@ -8,19 +8,20 @@ import {
   useMeOrganizationDomainsQuery,
   UserAccountStatus,
   UserOrdering,
-  UsersQuery,
-  UsersQueryVariables,
-  useUsersQuery,
+  UsersForTrialPickerQuery,
+  UsersForTrialPickerQueryVariables,
+  useUsersForTrialPickerQuery,
 } from '@graphql/generated';
 import { meOrganizationDomainsKeys } from '@graphql/me/me.keys';
-import { usersKeys } from '@graphql/user/users.keys';
+import { usersForTrialPickerKeys } from '@graphql/user/users.keys';
 import { keepPreviousData } from '@tanstack/react-query';
 import { useMemo, useState } from 'react';
 import { useDebounceCallback } from 'usehooks-ts';
 import { toNewEmailEntry, TrialUserOption } from './manage-trial.const';
 import { canInviteEmail, getUserStatusLabel } from './manage-trial.utils';
 
-type OrganizationUser = UsersQuery['users']['edges'][number]['node'];
+type OrganizationUser =
+  UsersForTrialPickerQuery['users']['edges'][number]['node'];
 
 interface UseTrialUserOptionsParams {
   organizationId?: string | null;
@@ -47,7 +48,7 @@ export const useTrialUserOptions = ({
     setSearchTerm(value.trim());
   }, DEBOUNCE_TIME);
 
-  const usersVariables: UsersQueryVariables = {
+  const usersVariables: UsersForTrialPickerQueryVariables = {
     first: USERS_PAGE_SIZE,
     orderBy: UserOrdering.Email,
     orderMode: OrderingMode.Asc,
@@ -60,8 +61,8 @@ export const useTrialUserOptions = ({
     data: usersData,
     isSuccess,
     isPlaceholderData,
-  } = useUsersQuery(portalGraphqlClient, usersVariables, {
-    queryKey: usersKeys.list(usersVariables),
+  } = useUsersForTrialPickerQuery(portalGraphqlClient, usersVariables, {
+    queryKey: usersForTrialPickerKeys.list(usersVariables),
     enabled: !!organizationId,
     placeholderData: keepPreviousData,
   });

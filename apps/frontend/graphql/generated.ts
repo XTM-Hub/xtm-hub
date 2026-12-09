@@ -3640,13 +3640,21 @@ export enum UseCaseOrdering {
 export type User = Node & {
   __typename?: 'User';
   capabilities: Maybe<Array<Capability>>;
+  /**
+   * Visible to the user themselves, or to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the
+   * organization. Resolved manually (see user.resolver.ts): there is no self-exception in the @auth directive.
+   * A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+   */
   country: Maybe<Scalars['String']['output']>;
+  /** Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. */
   disabled: Maybe<Scalars['Boolean']['output']>;
   email: Scalars['String']['output'];
   first_name: Maybe<Scalars['String']['output']>;
   has_replied_satisfaction: Maybe<HasRepliedSatisfaction>;
   id: Scalars['ID']['output'];
+  /** Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. */
   invitation_date: Maybe<Scalars['Date']['output']>;
+  /** Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. */
   last_login: Maybe<Scalars['Date']['output']>;
   last_name: Maybe<Scalars['String']['output']>;
   organization_capabilities: Maybe<Array<OrganizationCapabilities>>;
@@ -3657,6 +3665,11 @@ export type User = Node & {
   selected_language: Maybe<Scalars['String']['output']>;
   selected_org_capabilities: Maybe<Array<OrganizationCapability>>;
   selected_organization_id: Maybe<Scalars['OrganizationId']['output']>;
+  /**
+   * Also readable with MANAGE_PLATFORM_REGISTRATION: used to warn when adding an expired user to a trial bundle
+   * (use-trial-user-options.ts). Nullable: a refused read answers null and adds a ForbiddenAccess error, without
+   * failing the whole query.
+   */
   status: Maybe<UserAccountStatus>;
 };
 
@@ -5225,7 +5238,18 @@ export type UsersQueryVariables = Exact<{
 }>;
 
 
-export type UsersQuery = { __typename?: 'Query', users: { __typename?: 'UserConnection', edges: Array<{ __typename?: 'UserEdge', node: { __typename?: 'User', id: string, email: string, status: UserAccountStatus | null } }> } };
+export type UsersQuery = { __typename?: 'Query', users: { __typename?: 'UserConnection', edges: Array<{ __typename?: 'UserEdge', node: { __typename?: 'User', id: string, email: string } }> } };
+
+export type UsersForTrialPickerQueryVariables = Exact<{
+  first: Scalars['Int']['input'];
+  orderBy: UserOrdering;
+  orderMode: OrderingMode;
+  filters: InputMaybe<Array<Filter> | Filter>;
+  searchTerm: InputMaybe<Scalars['String']['input']>;
+}>;
+
+
+export type UsersForTrialPickerQuery = { __typename?: 'Query', users: { __typename?: 'UserConnection', edges: Array<{ __typename?: 'UserEdge', node: { __typename?: 'User', id: string, email: string, status: UserAccountStatus | null } }> } };
 
 export type PendingUsersQueryVariables = Exact<{
   first: Scalars['Int']['input'];
@@ -12809,7 +12833,6 @@ export const UsersDocument = `
       node {
         id
         email
-        status
       }
     }
   }
@@ -12860,6 +12883,71 @@ export const useInfiniteUsersQuery = <
 useInfiniteUsersQuery.getKey = (variables: UsersQueryVariables) => ['Users.infinite', variables];
 useInfiniteUsersQuery.getRootKey = () => ['Users.infinite'] as const;
 useUsersQuery.fetcher = (client: GraphQLClient, variables: UsersQueryVariables, headers?: RequestInit['headers']) => fetcher<UsersQuery, UsersQueryVariables>(client, UsersDocument, variables, headers);
+
+export const UsersForTrialPickerDocument = `
+    query UsersForTrialPicker($first: Int!, $orderBy: UserOrdering!, $orderMode: OrderingMode!, $filters: [Filter!], $searchTerm: String) {
+  users(
+    first: $first
+    orderBy: $orderBy
+    orderMode: $orderMode
+    filters: $filters
+    searchTerm: $searchTerm
+  ) {
+    edges {
+      node {
+        id
+        email
+        status
+      }
+    }
+  }
+}
+    `;
+
+export const useUsersForTrialPickerQuery = <
+      TData = UsersForTrialPickerQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: UsersForTrialPickerQueryVariables,
+      options?: Omit<UseQueryOptions<UsersForTrialPickerQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<UsersForTrialPickerQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<UsersForTrialPickerQuery, TError, TData>(
+      {
+    queryKey: ['UsersForTrialPicker', variables],
+    queryFn: fetcher<UsersForTrialPickerQuery, UsersForTrialPickerQueryVariables>(client, UsersForTrialPickerDocument, variables, headers),
+    ...options
+  }
+    )};
+
+useUsersForTrialPickerQuery.getKey = (variables: UsersForTrialPickerQueryVariables) => ['UsersForTrialPicker', variables];
+useUsersForTrialPickerQuery.getRootKey = () => ['UsersForTrialPicker'] as const;
+export const useInfiniteUsersForTrialPickerQuery = <
+      TData = InfiniteData<UsersForTrialPickerQuery>,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: UsersForTrialPickerQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<UsersForTrialPickerQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<UsersForTrialPickerQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useInfiniteQuery<UsersForTrialPickerQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? ['UsersForTrialPicker.infinite', variables],
+      queryFn: (metaData) => fetcher<UsersForTrialPickerQuery, UsersForTrialPickerQueryVariables>(client, UsersForTrialPickerDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteUsersForTrialPickerQuery.getKey = (variables: UsersForTrialPickerQueryVariables) => ['UsersForTrialPicker.infinite', variables];
+useInfiniteUsersForTrialPickerQuery.getRootKey = () => ['UsersForTrialPicker.infinite'] as const;
+useUsersForTrialPickerQuery.fetcher = (client: GraphQLClient, variables: UsersForTrialPickerQueryVariables, headers?: RequestInit['headers']) => fetcher<UsersForTrialPickerQuery, UsersForTrialPickerQueryVariables>(client, UsersForTrialPickerDocument, variables, headers);
 
 export const PendingUsersDocument = `
     query PendingUsers($first: Int!, $after: ID, $orderBy: UserOrdering!, $orderMode: OrderingMode!, $filters: [Filter!], $searchTerm: String) {
