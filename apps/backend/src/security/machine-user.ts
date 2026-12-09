@@ -33,11 +33,13 @@ export const buildScopedSystemUser = (
 export const PLATFORM_REGISTRATION_CAPABILITIES: readonly OrganizationCapability[] =
   [OrganizationCapability.ManagePlatformRegistration];
 
-// The platform of the organization. What it may do there is what its principal holds: registration management unless
-// told otherwise
+export const NO_ORGANIZATION_CAPABILITIES: readonly OrganizationCapability[] =
+  [];
+
+// The platform of the organization. What it may do there is what its principal holds, so the caller names it
 export const buildPlatformUser = (
   organization: Organization,
-  capabilities: readonly OrganizationCapability[] = PLATFORM_REGISTRATION_CAPABILITIES
+  capabilities: readonly OrganizationCapability[]
 ): UserLoadUserBy => {
   const organizationCapabilities = [...capabilities];
   return {

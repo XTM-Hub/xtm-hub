@@ -10,7 +10,12 @@ import {
   PLATFORM_USER_UUID,
   SYSTEM_USER_UUID,
 } from '../portal.const';
-import { buildPlatformUser, buildScopedSystemUser } from './machine-user';
+import {
+  buildPlatformUser,
+  buildScopedSystemUser,
+  NO_ORGANIZATION_CAPABILITIES,
+  PLATFORM_REGISTRATION_CAPABILITIES,
+} from './machine-user';
 
 const ORGANIZATION = {
   id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
@@ -54,7 +59,7 @@ describe('buildScopedSystemUser', () => {
 describe('buildPlatformUser', () => {
   it('should build the platform user of the organization holding the platform registration capability', () => {
     // When
-    const user = buildPlatformUser(ORGANIZATION);
+    const user = buildPlatformUser(ORGANIZATION, PLATFORM_REGISTRATION_CAPABILITIES);
 
     // Then
     expect(user).toMatchObject({
@@ -78,7 +83,7 @@ describe('buildPlatformUser', () => {
 
   it('should build the platform user of the organization without any capability when given none', () => {
     // When
-    const user = buildPlatformUser(ORGANIZATION, []);
+    const user = buildPlatformUser(ORGANIZATION, NO_ORGANIZATION_CAPABILITIES);
 
     // Then
     expect(user).toMatchObject({
