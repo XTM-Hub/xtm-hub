@@ -93,7 +93,14 @@ const MyTeamView = () => {
 const PageLoader = () => {
   const isMyTeamEnabled = useIsFeatureEnabled(FeatureFlag.MyTeam);
 
-  return isMyTeamEnabled ? <MyTeamView /> : <LegacyUsersView />;
+  // Personal data: masked in Clarity recordings. `contents` keeps the layout.
+  return (
+    <div
+      data-clarity-mask="true"
+      className="contents">
+      {isMyTeamEnabled ? <MyTeamView /> : <LegacyUsersView />}
+    </div>
+  );
 };
 
 // Component export

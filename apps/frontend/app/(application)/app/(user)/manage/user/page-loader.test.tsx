@@ -94,6 +94,29 @@ describe('Manage users page loader', () => {
     });
   });
 
+  it.each([
+    { description: 'My team is disabled', myTeam: false },
+    { description: 'My team is enabled', myTeam: true },
+  ])(
+    'should mask the page from Clarity recordings when $description',
+    ({ myTeam }) => {
+      // Given
+      vi.mocked(useIsFeatureEnabled).mockImplementation(
+        (flag) => myTeam && flag === FeatureFlag.MyTeam
+      );
+
+      // When
+      const { container } = testRender(<PageLoader />, {
+        me: ORGANIZATION_ADMIN,
+      });
+
+      // Then
+      expect(
+        container.querySelector('[data-clarity-mask="true"]')
+      ).toBeInTheDocument();
+    }
+  );
+
   describe('when My team is disabled', () => {
     it('should show the users list page to an organization admin', () => {
       // Given / When
