@@ -15,6 +15,11 @@ export default class OpenctiPage {
     return this.page.getByText(text, { exact: true });
   }
 
+  // The title of a page also holds its status, such as "Stopped" on a feed page.
+  getPageTitle(name: string) {
+    return this.page.getByRole('heading', { level: 1, name });
+  }
+
   getNameField() {
     return this.page.getByRole('textbox', { name: /^Name\s*\*?$/ });
   }

@@ -284,6 +284,8 @@ test.describe('XTM Platform Roadmap', () => {
   async function testXTMPlatformRoadmapForUser(page, userEmail?: string) {
     if (userEmail) {
       await loginPage.navigateToAndLogin(userEmail);
+      // The sign-in ends with a redirect to /app: navigating before it lands races with it.
+      await page.waitForURL('/app');
     } else {
       await loginPage.navigateToPublicPages();
     }
