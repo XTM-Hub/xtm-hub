@@ -13,6 +13,8 @@ export const GA_PRODUCTION_HOST = 'hub.filigran.io';
 
 export const GA_CONSENT_SERVICE_ID = 'google-analytics';
 
+export const CLARITY_PROJECT_ID = 'zj83upln12';
+
 export const GA_DEFAULT_CONSENT = {
   analytics_storage: 'granted',
   ad_storage: 'denied',

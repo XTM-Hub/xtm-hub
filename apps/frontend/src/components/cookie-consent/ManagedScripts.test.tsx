@@ -14,12 +14,18 @@ vi.mock('@/components/external/Hubspot', () => ({
   default: () => <div data-testid="hubspot-script" />,
 }));
 
+const clarityMock = vi.hoisted(() => ({ init: vi.fn() }));
+vi.mock('@microsoft/clarity', () => ({ default: clarityMock }));
+
 const NOW = new Date('2026-06-16T00:00:00.000Z');
 const MEASUREMENT_ID = 'G-TEST';
 
 const renderManagedScripts = (
   services: Record<string, boolean>,
-  { gaMeasurementId }: { gaMeasurementId?: string } = {
+  {
+    gaMeasurementId,
+    clarityProjectId,
+  }: { gaMeasurementId?: string; clarityProjectId?: string } = {
     gaMeasurementId: MEASUREMENT_ID,
   }
 ) =>
@@ -30,12 +36,16 @@ const renderManagedScripts = (
         timestamp: NOW.toISOString(),
         services,
       }}>
-      <ManagedScripts gaMeasurementId={gaMeasurementId} />
+      <ManagedScripts
+        gaMeasurementId={gaMeasurementId}
+        clarityProjectId={clarityProjectId}
+      />
     </CookieConsentProvider>
   );
 
 describe('ManagedScripts', () => {
   beforeEach(() => {
+    clarityMock.init.mockClear();
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(NOW);
   });
@@ -82,5 +92,32 @@ describe('ManagedScripts', () => {
 
     // Then
     expect(screen.queryByTestId('google-analytics-script')).toBeNull();
+  });
+
+  it('should init Clarity with the project id', () => {
+    // Given / When
+    renderManagedScripts({}, { clarityProjectId: 'clarity-test' });
+
+    // Then
+    expect(clarityMock.init).toHaveBeenCalledWith('clarity-test');
+  });
+
+  it('should not init Clarity when embedded', () => {
+    // Given
+    vi.mocked(useSelectedLayoutSegment).mockReturnValue('(embed)');
+
+    // When
+    renderManagedScripts({}, { clarityProjectId: 'clarity-test' });
+
+    // Then
+    expect(clarityMock.init).not.toHaveBeenCalled();
+  });
+
+  it('should not init Clarity without a project id', () => {
+    // Given / When
+    renderManagedScripts({}, { clarityProjectId: undefined });
+
+    // Then
+    expect(clarityMock.init).not.toHaveBeenCalled();
   });
 });
