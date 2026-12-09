@@ -3,13 +3,18 @@ import { v4 as uuidv4 } from 'uuid';
 import { describe, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import { SERVICES, TEST_ORGANIZATIONS } from '../../../tests/tests.const';
-import { PlatformConfigurationStatus } from '../../__generated__/resolvers-types';
+import {
+  PlatformConfigurationStatus,
+  PlatformIdentifier,
+  PlatformKeyEnrollmentStatus,
+} from '../../__generated__/resolvers-types';
 import {
   ForbiddenErrorCode,
   UnauthenticatedErrorCode,
 } from '../../utils/error/error.code';
 import { RegistrationApp } from './registration.app';
 import { RegistrationDomain } from './registration.domain';
+import { RegistrationEnrollKeyApp } from './registration.enroll-key.app';
 
 const ADMIN_ONLY = {
   anonymous: UnauthenticatedErrorCode.Unauthenticated,
@@ -103,6 +108,62 @@ describe('adminUnregisterPlatform mutation', () => {
           adminUnregisterPlatform: { success: true },
         },
         cleanup,
+      };
+    },
+  });
+});
+
+// Public: the platform authenticates by itself, with the token of each registration and a proof of the key. Any caller
+// reaches the mutation, and only that proof decides what it writes.
+describe('enrollPlatformKey mutation', () => {
+  TestHelper.expectAccessMatrix({
+    operation: `mutation ($input: EnrollPlatformKeyInput!) {
+      enrollPlatformKey(input: $input) { status tenants { tenantId status } }
+    }`,
+    guarded: () => vi.spyOn(RegistrationEnrollKeyApp, 'enrollPlatformKey'),
+    expected: { anonymous: 'allowed', user: 'allowed', admin: 'allowed' },
+    prepare: async () => {
+      const platformId = uuidv4();
+      const tenantId = uuidv4();
+      const caller = await TestHelper.platformCaller.create({
+        serviceDefinitionId: SERVICES.DEFINITIONS.OPENAEV_REGISTRATION.ID,
+        platformConfiguration: {
+          platform_id: platformId,
+          tenant_id: tenantId,
+          tenant_name: 'My tenant',
+        },
+      });
+      const key = await TestHelper.platformKey.create({
+        platformId,
+        tenantId,
+        identifier: PlatformIdentifier.Openaev,
+      });
+      return {
+        variables: {
+          input: {
+            platformId,
+            tenants: [
+              {
+                tenantId,
+                token: caller.token,
+                publicKey: key.publicJwk,
+                assertion: await key.sign(),
+              },
+            ],
+          },
+        },
+        expectedData: {
+          enrollPlatformKey: {
+            status: null,
+            tenants: [
+              { tenantId, status: PlatformKeyEnrollmentStatus.Enrolled },
+            ],
+          },
+        },
+        cleanup: async () => {
+          await TestHelper.platformAssertionJti.deleteAll(key.signedJtis);
+          await caller.cleanup();
+        },
       };
     },
   });

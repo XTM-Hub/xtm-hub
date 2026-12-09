@@ -44,6 +44,8 @@ const NON_UUID_CREDENTIALS = [
 const KEY_ID = 'enrolled-key-id';
 const OTHER_KEY_ID = 'other-key-id';
 
+const OTHER_X = 'Zr3Hy2vyYjGRVBhnq4mjNwQGTzG7xbPvy8UeJXxFQ6c';
+
 const makePublicKey = (kid: string): PlatformPublicKey => ({
   kty: 'OKP',
   crv: 'Ed25519',
@@ -422,6 +424,42 @@ describe('platformConfigurationDomain', () => {
         unregistered_at: expect.any(Date),
       });
       expect(stored?.unregistered_at?.getTime()).toBeGreaterThanOrEqual(before);
+    });
+
+    it.each([
+      {
+        name: 'clear the key of an explicit unregistration',
+        explicit: true,
+        expectedKeyId: null,
+      },
+      {
+        name: 'keep the key of a deactivation by the Hub',
+        explicit: false,
+        expectedKeyId: KEY_ID,
+      },
+    ])('should $name', async ({ explicit, expectedKeyId }) => {
+      // Given
+      await TestHelper.platformConfiguration.update(
+        { service_instance_id: serviceInstanceId },
+        {
+          public_key: JSON.stringify(makePublicKey(KEY_ID)),
+          public_key_id: KEY_ID,
+          key_enrolled_at: new Date(),
+        }
+      );
+
+      // When
+      await PlatformConfigurationDomain.deactivateConfiguration(
+        serviceInstanceId,
+        { explicit }
+      );
+
+      // Then
+      expect(
+        await TestHelper.platformConfiguration.load({
+          service_instance_id: serviceInstanceId,
+        })
+      ).toMatchObject({ public_key_id: expectedKeyId });
     });
 
     it('should leave the registration unmarked when the deactivation is not explicit', async () => {
@@ -1269,6 +1307,75 @@ describe('platformConfigurationDomain', () => {
       });
       expect(enrolled).toBeUndefined();
       expect(configuration).toMatchObject({ token, public_key_id: KEY_ID });
+    });
+
+    it('should not replace a stored key with another key reusing its key id', async () => {
+      // Given
+      await TestHelper.platformConfiguration.update(
+        { service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID },
+        {
+          public_key: JSON.stringify(makePublicKey(KEY_ID)),
+          public_key_id: KEY_ID,
+          key_enrolled_at: new Date(),
+        }
+      );
+
+      // When
+      const enrolled = await PlatformConfigurationDomain.enrollKey({
+        platform_id: platformId,
+        tenant_id: tenantId,
+        token,
+        publicKey: { ...makePublicKey(KEY_ID), x: OTHER_X },
+      });
+
+      // Then
+      const configuration = await TestHelper.platformConfiguration.load({
+        service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID,
+      });
+      expect(enrolled).toBeUndefined();
+      expect(configuration).toMatchObject({
+        token,
+        public_key: makePublicKey(KEY_ID),
+      });
+    });
+  });
+
+  describe('upsertConfiguration', () => {
+    afterEach(async () => {
+      await TestHelper.platformConfiguration.delete({});
+    });
+
+    it('should not write a token back on a registration that enrolled a key', async () => {
+      // Given
+      await TestHelper.platformConfiguration.delete({});
+      const keyed = await TestHelper.platformConfiguration.create({
+        service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        token: null,
+        public_key: JSON.stringify(makePublicKey(KEY_ID)),
+        public_key_id: KEY_ID,
+        key_enrolled_at: new Date(),
+      });
+
+      // When
+      await PlatformConfigurationDomain.upsertConfiguration(
+        SERVICES.INSTANCES.INTEGRATIONS.ID,
+        {
+          platform_id: keyed.platform_id,
+          platform_url: keyed.platform_url,
+          platform_title: keyed.platform_title,
+          platform_contract: keyed.platform_contract,
+          token: uuidv4(),
+          registerer_id: keyed.registerer_id,
+          last_connectivity_check: new Date(),
+        }
+      );
+
+      // Then
+      expect(
+        await TestHelper.platformConfiguration.load({
+          service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        })
+      ).toMatchObject({ token: null, public_key_id: KEY_ID });
     });
   });
 

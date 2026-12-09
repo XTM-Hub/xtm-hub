@@ -6,8 +6,6 @@ import {
   AdminRegisteredPlatformOrdering,
   AutoRegisterPlatformInput,
   CanUnregisterPlatformInput,
-  EnrollPlatformKeyInput,
-  EnrollPlatformKeyResponse,
   IsPlatformRegisteredInput,
   IsPlatformRegisteredResponse,
   OpenCtiPlatformRegistrationStatusInput,
@@ -17,8 +15,6 @@ import {
   PlatformContract,
   PlatformIdentifier,
   PlatformInput,
-  PlatformKeyEnrollmentStatus,
-  PlatformPublicKeyInput,
   PlatformRegistrationConnectivityStatus,
   PlatformRegistrationStatus,
   QueryAdminRegisteredPlatformsArgs,
@@ -47,15 +43,12 @@ import { securityGuard } from '../../security/guard';
 import { PLATFORM_ACCEPTED_HUB_STATUSES } from '../../security/platform-credential';
 import { sendMail } from '../../server/mail-service';
 import { logApp } from '../../utils/app-logger.util';
-import { isUniqueConstraintViolation } from '../../utils/error/error-guard.util';
 import {
   BadRequestErrorCode,
   ErrorCode,
   ForbiddenErrorCode,
   NotFoundErrorCode,
-  UnauthenticatedErrorCode,
 } from '../../utils/error/error.code';
-import { BadRequestError } from '../../utils/error/error.util';
 import { formatName } from '../../utils/format';
 import { isValidVersion } from '../../utils/versioning';
 import { DeploymentRequestDomain } from '../deployment/deployment.domain';
@@ -63,30 +56,12 @@ import { NewsFeedApp } from '../news-feed/news-feed.app';
 import { OrganizationDomain } from '../organization-management/organization/organization.domain';
 import { UserDomain } from '../organization-management/user/user-domain/user.domain';
 import { AuthHelper } from '../security-management/capability/auth.helper';
-import {
-  isValidPublicJwk,
-  PLATFORM_ASSERTION_CLOCK_SKEW_SECONDS,
-  PlatformAssertionClaims,
-  PlatformAssertionFailureReason,
-  PlatformPublicJwk,
-  verifyPlatformAssertion,
-} from '../security-management/token/platform-assertion.util';
-import {
-  buildPlatformAuthenticationError,
-  readTenantId,
-} from '../security-management/token/platform-authentication.util';
 import { ServiceDefinitionDomain } from '../service/definition/service-definition.domain';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
 import { SubscriptionDomain } from '../subscription/subscription.domain';
 import { TelemetryApp } from '../telemetry/telemetry.app';
 import { TelemetryHelper } from '../telemetry/telemetry.helper';
-import { PlatformAssertionDomain } from './platform-assertion/platform-assertion.domain';
-import {
-  FullPlatformConfiguration,
-  PLATFORM_KEY_UNIQUE_CONSTRAINT,
-  PlatformConfigurationDomain,
-  PlatformPublicKey,
-} from './platform-configuration/platform-configuration.domain';
+import { PlatformConfigurationDomain } from './platform-configuration/platform-configuration.domain';
 import {
   AdminRegisteredPlatformRow,
   DomainRegisteredPlatform,
@@ -227,259 +202,6 @@ const deactivateRegistration = async ({
     });
   }
   return true;
-};
-
-// An OpenAEV instance enrolls all its tenants in one call: bounded, since each tenant costs a signature check.
-export const MAX_ENROLLED_TENANTS = 500;
-
-// One registration to enroll: its token, the key and the assertion that proves the platform holds it. The tenant is
-// null for the key of a whole instance.
-type KeyEnrollmentRequest<TenantId extends string | null> = {
-  tenantId: TenantId;
-  token: string | undefined;
-  publicKey: PlatformPublicKeyInput;
-  assertion: string | undefined;
-};
-
-type ProvenKeyEnrollment<TenantId extends string | null> = {
-  tenantId: TenantId;
-  token: string | undefined;
-  publicKey: PlatformPublicJwk;
-  claims: PlatformAssertionClaims;
-};
-
-type KeyEnrollmentResult<TenantId extends string | null> = {
-  tenantId: TenantId;
-  status: PlatformKeyEnrollmentStatus;
-};
-
-// The refusals the enrollment decides, next to the verifier's own reasons. Logged, never returned to the caller.
-enum KeyEnrollmentRefusal {
-  MISSING_ASSERTION = 'MISSING_ASSERTION',
-  TENANT_MISMATCH = 'TENANT_MISMATCH',
-  HTU_NOT_ALLOWED = 'HTU_NOT_ALLOWED',
-  IDENTIFIER_MISMATCH = 'IDENTIFIER_MISMATCH',
-  TENANT_REQUIRED = 'TENANT_REQUIRED',
-  REPLAYED = 'REPLAYED',
-}
-
-// A GraphQL input sends an omitted optional field as undefined, an explicit one as null: the JWK has no null member.
-const toJwk = (publicKey: PlatformPublicKeyInput): Record<string, unknown> =>
-  Object.fromEntries(
-    Object.entries(publicKey).filter(
-      ([, value]) => value !== null && value !== undefined
-    )
-  );
-
-const toStoredKey = ({ x, kid }: PlatformPublicJwk): PlatformPublicKey => ({
-  kty: 'OKP',
-  crv: 'Ed25519',
-  x,
-  kid,
-  alg: 'EdDSA',
-  use: 'sig',
-});
-
-const isSameKey = (stored: unknown, publicKey: PlatformPublicJwk): boolean =>
-  isValidPublicJwk(stored) &&
-  stored.kid === publicKey.kid &&
-  stored.x === publicKey.x;
-
-// Any failed proof is a refused assertion, never a key mismatch: the platform keeps its token, and nothing tells it to
-// register again. The reason stays in the logs.
-const refuseKeyEnrollment = (
-  platformId: string,
-  reason: PlatformAssertionFailureReason | KeyEnrollmentRefusal
-): never => {
-  logApp.warn('Platform key enrollment refused', {
-    reason,
-    ...(isUuid(platformId) && { platformId }),
-  });
-  throw buildPlatformAuthenticationError(
-    UnauthenticatedErrorCode.PlatformAssertionInvalid
-  );
-};
-
-// The assertion must verify with the key sent, be issued by the platform, for this tenant (none for an instance key)
-// and for no path.
-const proveKeyPossession = async <TenantId extends string | null>(
-  platformId: string,
-  { tenantId, token, publicKey, assertion }: KeyEnrollmentRequest<TenantId>
-): Promise<ProvenKeyEnrollment<TenantId>> => {
-  if (!assertion) {
-    return refuseKeyEnrollment(
-      platformId,
-      KeyEnrollmentRefusal.MISSING_ASSERTION
-    );
-  }
-  const jwk = toJwk(publicKey);
-  const verification = await verifyPlatformAssertion(assertion, {
-    platformId,
-    publicJwk: jwk,
-  });
-  if (!verification.valid) {
-    return refuseKeyEnrollment(platformId, verification.reason);
-  }
-  const { claims } = verification;
-  if (readTenantId(claims.tenant_id) !== tenantId) {
-    return refuseKeyEnrollment(
-      platformId,
-      KeyEnrollmentRefusal.TENANT_MISMATCH
-    );
-  }
-  if (claims.htu !== undefined) {
-    return refuseKeyEnrollment(
-      platformId,
-      KeyEnrollmentRefusal.HTU_NOT_ALLOWED
-    );
-  }
-  // The verifier already checked the key: this only narrows its type.
-  if (!isValidPublicJwk(jwk)) {
-    return refuseKeyEnrollment(
-      platformId,
-      PlatformAssertionFailureReason.INVALID_PUBLIC_KEY
-    );
-  }
-  return { tenantId, token, publicKey: jwk, claims };
-};
-
-// The registration the token names, when it is active: the key is enrolled there.
-const loadRegistrationOfToken = async (
-  platformId: string,
-  { tenantId, token }: ProvenKeyEnrollment<string | null>
-): Promise<FullPlatformConfiguration | undefined> =>
-  token
-    ? PlatformConfigurationDomain.loadResolvedConfigurationByPlatformAndToken({
-        platform_id: platformId,
-        token,
-        tenant_id: tenantId ?? undefined,
-        withoutTenantId: tenantId === null,
-        activeOnly: true,
-      })
-    : undefined;
-
-// The rules every signed call of the registration is held to (authenticatePlatform): checked before the key is stored,
-// so the Hub never revokes a token for a key whose calls it would then refuse.
-const refuseUnusableKey = (
-  platformId: string,
-  { tenantId, claims }: ProvenKeyEnrollment<string | null>,
-  { platformIdentifier }: FullPlatformConfiguration
-): void => {
-  if (claims.identifier !== platformIdentifier) {
-    refuseKeyEnrollment(platformId, KeyEnrollmentRefusal.IDENTIFIER_MISMATCH);
-  }
-  // OpenAEV signs with one key per tenant: a key of the whole instance would sign no call it accepts.
-  if (platformIdentifier === PlatformIdentifier.Openaev && tenantId === null) {
-    refuseKeyEnrollment(platformId, KeyEnrollmentRefusal.TENANT_REQUIRED);
-  }
-};
-
-// Stores the key on the registration its token matched, with a conditional update: the registration must still hold
-// that token, be active, and hold no key or this one. When nothing matches (no registration of the token, the token is
-// already gone, or the registration holds another key), the keys enrolled for the platform and tenant decide: this key
-// answers enrolled (a retry, or the loser of two concurrent calls), another one conflict, none not_found.
-const enrollRegistrationKey = async (
-  platformId: string,
-  { tenantId, token, publicKey }: ProvenKeyEnrollment<string | null>,
-  registration: FullPlatformConfiguration | undefined
-): Promise<PlatformKeyEnrollmentStatus> => {
-  if (registration && token) {
-    try {
-      const enrolled = await PlatformConfigurationDomain.enrollKey({
-        platform_id: platformId,
-        tenant_id: tenantId,
-        token,
-        publicKey: toStoredKey(publicKey),
-      });
-      if (enrolled) {
-        return PlatformKeyEnrollmentStatus.Enrolled;
-      }
-    } catch (error) {
-      // The key is already enrolled on another registration of this platform and tenant.
-      if (!isUniqueConstraintViolation(error, PLATFORM_KEY_UNIQUE_CONSTRAINT)) {
-        throw error;
-      }
-      return PlatformKeyEnrollmentStatus.Conflict;
-    }
-  }
-  const storedKeys = await PlatformConfigurationDomain.loadActiveEnrolledKeys({
-    platform_id: platformId,
-    tenant_id: tenantId,
-  });
-  if (storedKeys.some(({ public_key }) => isSameKey(public_key, publicKey))) {
-    return PlatformKeyEnrollmentStatus.Enrolled;
-  }
-  return storedKeys.length > 0
-    ? PlatformKeyEnrollmentStatus.Conflict
-    : PlatformKeyEnrollmentStatus.NotFound;
-};
-
-// Nothing is written before every proof verified and every registration the tokens match accepts its key: one refusal
-// refuses the whole call. The jti of a proof is consumed only when its token matched a registration, the only case that
-// writes a key: an anonymous caller signing with a key of its own never writes anything, and replaying an answer that
-// writes nothing is harmless. Then each registration is enrolled on its own, so one answer never changes another.
-const enrollKeys = async <TenantId extends string | null>(
-  platformId: string,
-  requests: KeyEnrollmentRequest<TenantId>[]
-): Promise<KeyEnrollmentResult<TenantId>[]> => {
-  const proven: ProvenKeyEnrollment<TenantId>[] = [];
-  for (const request of requests) {
-    proven.push(await proveKeyPossession(platformId, request));
-  }
-  const registrations: (FullPlatformConfiguration | undefined)[] = [];
-  for (const enrollment of proven) {
-    const registration = await loadRegistrationOfToken(platformId, enrollment);
-    if (registration) {
-      refuseUnusableKey(platformId, enrollment, registration);
-    }
-    registrations.push(registration);
-  }
-  for (const [index, { claims }] of proven.entries()) {
-    if (!registrations[index]) {
-      continue;
-    }
-    const consumed = await PlatformAssertionDomain.consumeJti({
-      jti: claims.jti,
-      expiresAt: new Date(
-        (claims.exp + PLATFORM_ASSERTION_CLOCK_SKEW_SECONDS) * 1000
-      ),
-    });
-    if (!consumed) {
-      refuseKeyEnrollment(platformId, KeyEnrollmentRefusal.REPLAYED);
-    }
-  }
-  const results: KeyEnrollmentResult<TenantId>[] = [];
-  for (const [index, enrollment] of proven.entries()) {
-    const status = await enrollRegistrationKey(
-      platformId,
-      enrollment,
-      registrations[index]
-    );
-    logApp.info('Platform key enrollment', {
-      platformId,
-      ...(enrollment.tenantId !== null &&
-        isUuid(enrollment.tenantId) && { tenantId: enrollment.tenantId }),
-      status,
-    });
-    results.push({ tenantId: enrollment.tenantId, status });
-  }
-  return results;
-};
-
-// The platform id of the input, else of the header; both must agree when both are sent.
-const resolveEnrollingPlatformId = (
-  inputPlatformId: string | null | undefined,
-  headerPlatformId: string | undefined
-): string => {
-  const platformId = inputPlatformId || headerPlatformId;
-  const isConsistent =
-    !inputPlatformId ||
-    !headerPlatformId ||
-    inputPlatformId.toLowerCase() === headerPlatformId.toLowerCase();
-  if (!platformId || !isUuid(platformId) || !isConsistent) {
-    throw BadRequestError(BadRequestErrorCode.InvalidPlatformId);
-  }
-  return platformId;
 };
 
 export const RegistrationApp = {
@@ -666,12 +388,11 @@ export const RegistrationApp = {
           targetOrganizationId: organizationId as OrganizationId,
           configuration,
         });
-        // The registration just got a fresh token: it must not keep the key it enrolled before.
-        if (platformConfiguration.public_key_id) {
-          await PlatformConfigurationDomain.clearEnrolledKey(
-            platformConfiguration.service_instance_id
-          );
-        }
+        // The registration just got a fresh token: it must not keep a key. Cleared whatever the row read above said,
+        // since a key enrolled after that read would otherwise stay valid next to the new token.
+        await PlatformConfigurationDomain.clearEnrolledKey(
+          platformConfiguration.service_instance_id
+        );
         return refreshed;
       }
       await RegistrationDomain.registerNewPlatform({
@@ -978,53 +699,6 @@ export const RegistrationApp = {
     await UserDomain.updateUser(userId, { platform_token: token });
 
     return { token };
-  },
-
-  /**
-   * Trades the token of each registration for the public key the platform proves it holds: an assertion signed with
-   * that key. Either one instance key (publicKey, with the token and the assertion from the headers) or one key per
-   * OpenAEV tenant (tenants). Safe to repeat.
-   */
-  enrollPlatformKey: async ({
-    input: { platformId: inputPlatformId, publicKey, tenants },
-    credentials,
-  }: {
-    input: EnrollPlatformKeyInput;
-    // The platform headers, read by the resolver: XTM-Hub-Platform-Id, XTM-Hub-Platform-Token and
-    // XTM-Hub-Platform-Assertion.
-    credentials: { platformId?: string; token?: string; assertion?: string };
-  }): Promise<EnrollPlatformKeyResponse> => {
-    const isInstanceKey = publicKey !== null && publicKey !== undefined;
-    const isTenantKeys = tenants !== null && tenants !== undefined;
-    if (isInstanceKey === isTenantKeys) {
-      throw BadRequestError(BadRequestErrorCode.InvalidPlatformKeyEnrollment);
-    }
-    const platformId = resolveEnrollingPlatformId(
-      inputPlatformId,
-      credentials.platformId
-    );
-
-    if (isInstanceKey) {
-      const results = await enrollKeys(platformId, [
-        {
-          tenantId: null,
-          token: credentials.token,
-          publicKey,
-          assertion: credentials.assertion,
-        },
-      ]);
-      return { status: results[0]?.status };
-    }
-
-    if (
-      !isTenantKeys ||
-      tenants.length === 0 ||
-      tenants.length > MAX_ENROLLED_TENANTS
-    ) {
-      throw BadRequestError(BadRequestErrorCode.InvalidPlatformKeyEnrollment);
-    }
-    const tenantResults = await enrollKeys(platformId, tenants);
-    return { tenants: tenantResults };
   },
 
   autoRegisterPlatform: async (

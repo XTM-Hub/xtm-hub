@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
   requestContextAdminSecondOrga,
@@ -19,6 +19,11 @@ import {
 } from '../../utils/error/error.code';
 import { PlatformConfigurationDomain } from './platform-configuration/platform-configuration.domain';
 import { RegistrationApp } from './registration.app';
+import { RegistrationDomain } from './registration.domain';
+import {
+  MAX_ENROLLED_TENANTS,
+  RegistrationEnrollKeyApp,
+} from './registration.enroll-key.app';
 
 type TestPlatformKey = Awaited<
   ReturnType<typeof TestHelper.platformKey.create>
@@ -42,6 +47,7 @@ describe('registration app, enrollPlatformKey', () => {
   const keys: TestPlatformKey[] = [];
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await TestHelper.platformAssertionJti.deleteAll(
       keys.flatMap(({ signedJtis }) => signedJtis)
     );
@@ -79,12 +85,30 @@ describe('registration app, enrollPlatformKey', () => {
     key: TestPlatformKey;
     assertion?: string;
   }) =>
-    RegistrationApp.enrollPlatformKey({
+    RegistrationEnrollKeyApp.enrollPlatformKey({
       input: { publicKey: key.publicJwk },
       credentials: {
         platformId,
         token,
         assertion: assertion ?? (await key.sign()),
+      },
+    });
+
+  // A registration of the platform that holds this key, and a token too unless it is overridden.
+  const createKeyedCaller = (
+    platformId: string,
+    key: TestPlatformKey,
+    overrides: NonNullable<
+      Parameters<typeof TestHelper.platformCaller.create>[0]
+    >['platformConfiguration'] = {}
+  ) =>
+    createCaller({
+      platformConfiguration: {
+        platform_id: platformId,
+        public_key: JSON.stringify(storedKeyOf(key.publicJwk)),
+        public_key_id: key.publicJwk.kid,
+        key_enrolled_at: new Date(),
+        ...overrides,
       },
     });
 
@@ -233,7 +257,7 @@ describe('registration app, enrollPlatformKey', () => {
       });
     });
 
-    it('should answer enrolled to both of two concurrent enrollments of the same key', async () => {
+    it('should answer enrolled to both of two concurrent enrollments of the same key, both past the token check', async () => {
       // Given
       const caller = await createCaller();
       const key = await createKey({ platformId: caller.platformId });
@@ -241,6 +265,27 @@ describe('registration app, enrollPlatformKey', () => {
         key.sign(),
         key.sign(),
       ]);
+      // Both calls matched the token before either writes: the second write then finds the token gone.
+      const enrollKey = PlatformConfigurationDomain.enrollKey;
+      let releaseWrites: () => void = () => {};
+      const bothMatched = new Promise<void>((resolve) => {
+        releaseWrites = resolve;
+      });
+      let waitingWrites = 0;
+      vi.spyOn(PlatformConfigurationDomain, 'enrollKey').mockImplementation(
+        async (args) => {
+          waitingWrites += 1;
+          if (waitingWrites === 2) {
+            releaseWrites();
+          }
+          await bothMatched;
+          return enrollKey(args);
+        }
+      );
+      const loadStoredKeys = vi.spyOn(
+        PlatformConfigurationDomain,
+        'loadActiveEnrolledKeys'
+      );
 
       // When
       const results = await Promise.all([
@@ -263,9 +308,114 @@ describe('registration app, enrollPlatformKey', () => {
         { status: PlatformKeyEnrollmentStatus.Enrolled },
         { status: PlatformKeyEnrollmentStatus.Enrolled },
       ]);
+      expect(loadStoredKeys).toHaveBeenCalledTimes(1);
       expect(await loadConfiguration(caller.platformId)).toMatchObject({
         token: null,
         public_key_id: key.publicJwk.kid,
+      });
+    });
+
+    it('should answer conflict, and keep the stored key, for another key reusing the key id of the stored one', async () => {
+      // Given
+      const platformId = uuidv4();
+      const storedKey = await createKey({ platformId });
+      const caller = await createKeyedCaller(platformId, storedKey);
+      const sameKidKey = await createKey({
+        platformId,
+        kid: storedKey.publicJwk.kid,
+      });
+
+      // When
+      const result = await enrollInstanceKey({
+        platformId,
+        token: caller.token,
+        key: sameKidKey,
+      });
+
+      // Then
+      expect(result).toEqual({ status: PlatformKeyEnrollmentStatus.Conflict });
+      expect(await loadConfiguration(platformId)).toMatchObject({
+        token: caller.token,
+        public_key: storedKeyOf(storedKey.publicJwk),
+      });
+    });
+
+    describe('a key another registration of the platform holds', () => {
+      it('should answer conflict, keep the token and store no key when an active registration holds it', async () => {
+        // Given
+        const platformId = uuidv4();
+        const key = await createKey({ platformId });
+        const holder = await createKeyedCaller(platformId, key);
+        const enrolling = await createCaller({
+          platformConfiguration: { platform_id: platformId },
+        });
+
+        // When
+        const result = await enrollInstanceKey({
+          platformId,
+          token: enrolling.token,
+          key,
+        });
+
+        // Then
+        expect(result).toEqual({
+          status: PlatformKeyEnrollmentStatus.Conflict,
+        });
+        expect(
+          await PlatformConfigurationDomain.loadConfigurationByServiceInstance(
+            enrolling.serviceInstanceId
+          )
+        ).toMatchObject({ token: enrolling.token, public_key_id: null });
+        expect(
+          await PlatformConfigurationDomain.loadConfigurationByServiceInstance(
+            holder.serviceInstanceId
+          )
+        ).toMatchObject({ public_key_id: key.publicJwk.kid });
+      });
+
+      it('should enroll the key once the registration holding it was unregistered', async () => {
+        // Given
+        const platformId = uuidv4();
+        const key = await createKey({ platformId });
+        const holder = await createKeyedCaller(platformId, key);
+        await PlatformConfigurationDomain.deactivateConfiguration(
+          holder.serviceInstanceId,
+          { explicit: true }
+        );
+        const enrolling = await createCaller({
+          platformConfiguration: { platform_id: platformId },
+        });
+
+        // When
+        const result = await enrollInstanceKey({
+          platformId,
+          token: enrolling.token,
+          key,
+        });
+
+        // Then
+        expect(result).toEqual({
+          status: PlatformKeyEnrollmentStatus.Enrolled,
+        });
+      });
+
+      it('should let any other database error through', async () => {
+        // Given
+        const caller = await createCaller();
+        const key = await createKey({ platformId: caller.platformId });
+        vi.spyOn(PlatformConfigurationDomain, 'enrollKey').mockRejectedValue(
+          new Error('database unavailable')
+        );
+
+        // When
+        const enrollment = enrollInstanceKey({
+          platformId: caller.platformId,
+          token: caller.token,
+          key,
+        });
+
+        // Then
+        await expect(enrollment).rejects.toThrow('database unavailable');
       });
     });
 
@@ -276,7 +426,7 @@ describe('registration app, enrollPlatformKey', () => {
       const { kty, crv, x, kid } = key.publicJwk;
 
       // When
-      const result = await RegistrationApp.enrollPlatformKey({
+      const result = await RegistrationEnrollKeyApp.enrollPlatformKey({
         input: { publicKey: { kty, crv, x, kid, alg: null } },
         credentials: {
           platformId: caller.platformId,
@@ -344,6 +494,45 @@ describe('registration app, enrollPlatformKey', () => {
       });
     });
 
+    it('should clear a key enrolled after the registration was read when the platform registers again', async () => {
+      // Given
+      const caller = await createCaller();
+      const key = await createKey({ platformId: caller.platformId });
+      const refreshExistingPlatform =
+        RegistrationDomain.refreshExistingPlatform;
+      vi.spyOn(
+        RegistrationDomain,
+        'refreshExistingPlatform'
+      ).mockImplementation(async (args) => {
+        await enrollInstanceKey({
+          platformId: caller.platformId,
+          token: caller.token,
+          key,
+        });
+        return refreshExistingPlatform(args);
+      });
+      requestContext.set(requestContextAdminSecondOrga);
+
+      // When
+      const { token } = await RegistrationApp.registerPlatform({
+        organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        platform: {
+          id: caller.platformId,
+          title: 'My OpenCTI platform',
+          url: 'http://example.com',
+          contract: PlatformContract.Ee,
+          version: '6.8.0',
+        },
+        identifier: PlatformIdentifier.Opencti,
+      });
+
+      // Then
+      expect(await loadConfiguration(caller.platformId)).toMatchObject({
+        token,
+        public_key_id: null,
+      });
+    });
+
     describe('a proof the Hub refuses', () => {
       it.each([
         {
@@ -389,7 +578,7 @@ describe('registration app, enrollPlatformKey', () => {
         const other = await createKey({ platformId: caller.platformId });
 
         // When
-        const enrollment = RegistrationApp.enrollPlatformKey({
+        const enrollment = RegistrationEnrollKeyApp.enrollPlatformKey({
           input: { publicKey: key.publicJwk },
           credentials: {
             platformId: caller.platformId,
@@ -590,7 +779,7 @@ describe('registration app, enrollPlatformKey', () => {
       const unknownKey = await createTenantKey(platformId, unknownTenantId);
 
       // When
-      const result = await RegistrationApp.enrollPlatformKey({
+      const result = await RegistrationEnrollKeyApp.enrollPlatformKey({
         input: {
           platformId,
           tenants: [
@@ -641,7 +830,7 @@ describe('registration app, enrollPlatformKey', () => {
       const secondKey = await createTenantKey(platformId, secondTenantId);
 
       // When
-      const enrollment = RegistrationApp.enrollPlatformKey({
+      const enrollment = RegistrationEnrollKeyApp.enrollPlatformKey({
         input: {
           platformId,
           tenants: [
@@ -663,6 +852,119 @@ describe('registration app, enrollPlatformKey', () => {
         public_key_id: null,
       });
     });
+
+    it('should refuse a tenant written otherwise than the registration stores it, and keep the token', async () => {
+      // Given
+      const platformId = uuidv4();
+      const tenantId = uuidv4();
+      const caller = await createTenantCaller(platformId, tenantId);
+      const upperTenantId = tenantId.toUpperCase();
+      const key = await createTenantKey(platformId, upperTenantId);
+
+      // When
+      const enrollment = RegistrationEnrollKeyApp.enrollPlatformKey({
+        input: {
+          platformId,
+          tenants: [await tenantEnrollment(upperTenantId, caller.token, key)],
+        },
+        credentials: {},
+      });
+
+      // Then
+      await expect(enrollment).rejects.toThrow(
+        UnauthenticatedErrorCode.PlatformAssertionInvalid
+      );
+      expect(await loadConfiguration(platformId, tenantId)).toMatchObject({
+        token: caller.token,
+        public_key_id: null,
+      });
+    });
+
+    it('should consume no proof of a call refused for a replayed proof, so the same proofs can be sent again', async () => {
+      // Given
+      const platformId = uuidv4();
+      const [firstTenantId, secondTenantId] = [uuidv4(), uuidv4()];
+      const first = await createTenantCaller(platformId, firstTenantId);
+      const second = await createTenantCaller(platformId, secondTenantId);
+      const firstKey = await createTenantKey(platformId, firstTenantId);
+      const secondKey = await createTenantKey(platformId, secondTenantId);
+      const firstEnrollment = await tenantEnrollment(
+        firstTenantId,
+        first.token,
+        firstKey
+      );
+      const replayedEnrollment = await tenantEnrollment(
+        secondTenantId,
+        second.token,
+        secondKey
+      );
+      const [replayedJti] = secondKey.signedJtis;
+      await TestHelper.platformAssertionJti.create({
+        jti: replayedJti!,
+        expires_at: new Date(Date.now() + 120_000),
+      });
+      const refused = RegistrationEnrollKeyApp.enrollPlatformKey({
+        input: { platformId, tenants: [firstEnrollment, replayedEnrollment] },
+        credentials: {},
+      });
+      await expect(refused).rejects.toThrow(
+        UnauthenticatedErrorCode.PlatformAssertionInvalid
+      );
+
+      // When
+      const result = await RegistrationEnrollKeyApp.enrollPlatformKey({
+        input: {
+          platformId,
+          tenants: [
+            firstEnrollment,
+            await tenantEnrollment(secondTenantId, second.token, secondKey),
+          ],
+        },
+        credentials: {},
+      });
+
+      // Then
+      expect(result).toEqual({
+        tenants: [
+          {
+            tenantId: firstTenantId,
+            status: PlatformKeyEnrollmentStatus.Enrolled,
+          },
+          {
+            tenantId: secondTenantId,
+            status: PlatformKeyEnrollmentStatus.Enrolled,
+          },
+        ],
+      });
+    });
+
+    it('should answer every tenant of a call at the cap', async () => {
+      // Given
+      const platformId = uuidv4();
+      const key = await createTenantKey(platformId, uuidv4());
+      const tenants = await Promise.all(
+        Array.from({ length: MAX_ENROLLED_TENANTS }, async () => {
+          const tenantId = uuidv4();
+          return tenantEnrollment(tenantId, uuidv4(), key, {
+            tenant_id: tenantId,
+          });
+        })
+      );
+
+      // When
+      const result = await RegistrationEnrollKeyApp.enrollPlatformKey({
+        input: { platformId, tenants },
+        credentials: {},
+      });
+
+      // Then
+      expect(result.tenants).toHaveLength(MAX_ENROLLED_TENANTS);
+      expect(
+        result.tenants?.every(
+          ({ status }) => status === PlatformKeyEnrollmentStatus.NotFound
+        )
+      ).toBe(true);
+    });
   });
 
   describe('an input the Hub refuses', () => {
@@ -670,13 +972,23 @@ describe('registration app, enrollPlatformKey', () => {
       { name: 'neither publicKey nor tenants', withKey: false, tenants: null },
       { name: 'both publicKey and tenants', withKey: true, tenants: [] },
       { name: 'no tenant', withKey: false, tenants: [] },
+      {
+        name: 'more tenants than the cap',
+        withKey: false,
+        tenants: Array.from({ length: MAX_ENROLLED_TENANTS + 1 }, () => ({
+          tenantId: uuidv4(),
+          token: uuidv4(),
+          publicKey: { kty: 'OKP', crv: 'Ed25519', x: 'x', kid: 'kid' },
+          assertion: 'assertion',
+        })),
+      },
     ])('should refuse $name', async ({ withKey, tenants }) => {
       // Given
       const platformId = uuidv4();
       const key = await createKey({ platformId });
 
       // When
-      const enrollment = RegistrationApp.enrollPlatformKey({
+      const enrollment = RegistrationEnrollKeyApp.enrollPlatformKey({
         input: {
           platformId,
           publicKey: withKey ? key.publicJwk : null,
@@ -708,7 +1020,7 @@ describe('registration app, enrollPlatformKey', () => {
       const key = await createKey({ platformId: uuidv4() });
 
       // When
-      const enrollment = RegistrationApp.enrollPlatformKey({
+      const enrollment = RegistrationEnrollKeyApp.enrollPlatformKey({
         input: { platformId: input, publicKey: key.publicJwk },
         credentials: { platformId: header },
       });

@@ -20,7 +20,10 @@ import { BadRequestError } from '../../utils/error/error.util';
 import { assertUuid } from '../../utils/uuid.util';
 import { DeploymentRequestDomain } from '../deployment/deployment.domain';
 import { ServiceGroupApp } from '../deployment/group/service-group.app';
-import { hasPlatformAssertion } from '../security-management/token/platform-authentication.util';
+import {
+  hasPlatformAssertion,
+  isPlatformAuthenticationError,
+} from '../security-management/token/platform-authentication.util';
 import {
   PLATFORM_ASSERTION_HEADER,
   PLATFORM_ID_HEADER,
@@ -33,6 +36,7 @@ import {
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
 import { RegistrationApp } from './registration.app';
 import { RegistrationConnectivityApp } from './registration.connectivity.app';
+import { RegistrationEnrollKeyApp } from './registration.enroll-key.app';
 
 class RegistrationAdminQueries {
   @Guarded(bypassOnlyGuard())
@@ -71,15 +75,24 @@ class RegistrationPlatformMutations {
   @Public()
   static readonly enrollPlatformKey: NonNullable<
     MutationResolvers['enrollPlatformKey']
-  > = (_, { input }, context: PortalContext) =>
-    RegistrationApp.enrollPlatformKey({
-      input,
-      credentials: {
-        platformId: readHeaderValue(context.req, PLATFORM_ID_HEADER),
-        token: readHeaderValue(context.req, PLATFORM_TOKEN_HEADER),
-        assertion: readHeaderValue(context.req, PLATFORM_ASSERTION_HEADER),
-      },
-    });
+  > = async (_, { input }, context: PortalContext) => {
+    try {
+      return await RegistrationEnrollKeyApp.enrollPlatformKey({
+        input,
+        credentials: {
+          platformId: readHeaderValue(context.req, PLATFORM_ID_HEADER),
+          token: readHeaderValue(context.req, PLATFORM_TOKEN_HEADER),
+          assertion: readHeaderValue(context.req, PLATFORM_ASSERTION_HEADER),
+        },
+      });
+    } catch (error) {
+      // A refused proof keeps its own code (PLATFORM_ASSERTION_INVALID): mapping it would leave only UNAUTHENTICATED.
+      if (isPlatformAuthenticationError(error)) {
+        throw error;
+      }
+      throw mapToGraphQLError(error, UnknownErrorCode.UnknownError);
+    }
+  };
 }
 
 const resolvers: Resolvers = {

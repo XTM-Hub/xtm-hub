@@ -295,7 +295,8 @@ export const PlatformConfigurationDomain = {
   },
 
   // Stores the key and revokes the token in one conditional statement, on an active registration only (an
-  // unregistered one no longer vouches for its token), and only when it holds no key or this one: of two concurrent
+  // unregistered one no longer vouches for its token), and only when it holds no key or this very key (same kid and
+  // same x: a kid alone does not name the key, another key pair may reuse it): of two concurrent
   // enrollments with the same token, the second waits for the first, then matches nothing, so a second key can never
   // replace the first one here. A trial registers with the token of its deployment request, which no longer vouches for
   // it once it holds a key: that token is replaced in the same transaction by one nobody knows, since the column cannot
@@ -323,7 +324,11 @@ export const PlatformConfigurationDomain = {
         .where((keyQb) =>
           keyQb
             .whereNull('public_key_id')
-            .orWhere('public_key_id', '=', publicKey.kid)
+            .orWhere((sameKeyQb) =>
+              sameKeyQb
+                .where('public_key_id', '=', publicKey.kid)
+                .whereRaw(`public_key->>'x' = ?`, [publicKey.x])
+            )
         );
 
       const [enrolled] = await whereTenant(qb, tenant_id)
@@ -419,7 +424,16 @@ export const PlatformConfigurationDomain = {
     const updated = await db<PlatformConfiguration>('PlatformConfiguration')
       .update({
         status: PlatformConfigurationStatus.Inactive,
-        ...(explicit ? { unregistered_at: new Date() } : {}),
+        // Unregistered on purpose: the key no longer vouches for anything, and registering again issues a token. A
+        // registration deactivated by the Hub itself keeps its key, the only credential it can come back with.
+        ...(explicit
+          ? {
+              unregistered_at: new Date(),
+              public_key: null,
+              public_key_id: null,
+              key_enrolled_at: null,
+            }
+          : {}),
       })
       .where('service_instance_id', '=', serviceInstanceId)
       .where('status', '=', PlatformConfigurationStatus.Active)
@@ -461,7 +475,10 @@ export const PlatformConfigurationDomain = {
         ...config,
       })
       .onConflict('service_instance_id')
-      .merge();
+      .merge()
+      // A registration that enrolled a key no longer has a token: a deployment token read before the enrollment
+      // committed must not come back next to the key, nor replace it.
+      .whereNull('PlatformConfiguration.public_key_id');
   },
 
   deleteConfigurationBy: async (conditions: PlatformConfigurationMutator) => {
