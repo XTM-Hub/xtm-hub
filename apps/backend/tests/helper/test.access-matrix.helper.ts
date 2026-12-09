@@ -334,6 +334,16 @@ export const TestAccessMatrixHelper = {
       variables: Record<string, unknown>
     ) => execute(operation, variables, SESSION_CONTEXTS[row]);
   },
+  // Call inside a describe: runs an operation as an arbitrary context, for capability combinations the fixed
+  // SessionRow/OrganizationRow/ServiceRow rows of useGraphqlAs don't cover
+  useGraphqlAsContext: () => {
+    const execute = useGraphqlServer();
+    return (
+      context: Context,
+      operation: string,
+      variables: Record<string, unknown> = {}
+    ) => execute(operation, variables, context);
+  },
   // Call inside a describe: runs an operation as a call that sends the token of `TestApiTokenHelper.apiToken.send`
   useGraphqlAsToken: () => {
     const execute = useGraphqlServer();

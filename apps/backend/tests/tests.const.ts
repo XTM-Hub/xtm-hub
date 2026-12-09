@@ -327,6 +327,62 @@ export const requestContextAdminSecondOrga = {
   portalContext: contextAdminSecondOrga,
 };
 
+// All three seeded SECOND_ORGANIZATION users already have a dedicated capability context
+// (ADMIN_ORGA: contextAdminSecondOrga, SIMPLE: contextSimpleUserSecondOrga, REGISTERER:
+// contextRegistererUserSecondOrga): this reuses REGISTERER's seeded identity with a MANAGE_ACCESS-only
+// capability overlay instead of adding a fourth seeded user, the same technique MEMBER_WITHOUT_CAPABILITY
+// uses in test.access-matrix.helper.ts to overlay a different capability set onto an existing seeded user.
+export const contextManageAccessSecondOrga: PortalContext = {
+  user: {
+    id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.ID,
+    email: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.EMAIL,
+    password: null,
+    salt: null,
+    first_name:
+      TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.FIRST_NAME,
+    last_name:
+      TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.LAST_NAME,
+    selected_organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+    selected_org_capabilities: ['MANAGE_ACCESS'],
+    organizations: [
+      {
+        id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        name: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME,
+        personal_space: false,
+        domains: [TEST_ORGANIZATIONS.SECOND_ORGANIZATION.DOMAINS.FIRST],
+      },
+      {
+        id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER
+          .PERSONAL_SPACE_ID,
+        name: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.EMAIL,
+        personal_space: true,
+        domains: [],
+      },
+    ],
+    capabilities: [],
+    roles_portal: [],
+    organization_capabilities: [
+      {
+        id: 15,
+        organization: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        capabilities: ['MANAGE_ACCESS'],
+      },
+      {
+        id: 16,
+        organization:
+          TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER
+            .PERSONAL_SPACE_ID,
+        capabilities: ['MANAGE_ACCESS'],
+      },
+    ],
+  },
+} as unknown as PortalContext;
+
+export const requestContextManageAccessSecondOrga = {
+  user: contextManageAccessSecondOrga.user,
+  portalContext: contextManageAccessSecondOrga,
+};
+
 export const contextRegistererUserSecondOrga: PortalContext = {
   user: {
     id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.ID,

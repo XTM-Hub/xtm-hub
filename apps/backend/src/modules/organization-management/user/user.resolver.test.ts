@@ -1743,3 +1743,78 @@ describe('user fields of the caller of a request', () => {
     }
   });
 });
+
+describe('user country field resolver', () => {
+  // country has no @auth directive, so createSecureFieldResolver never lazy-loads caller.capabilities for it:
+  // the resolver must load it itself, the same way, before it can call hasCapability
+  const buildSource = (id: UserId, country: string) =>
+    ({ id, country }) as unknown as Parameters<
+      NonNullable<NonNullable<typeof usersResolver.User>['country']>
+    >[0];
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('should await a lazy capabilities load and return the country when the loaded capabilities grant access', async () => {
+    // Given
+    const getCapabilitiesSpy = vi
+      .spyOn(UserDomain, 'getCapabilities')
+      .mockResolvedValue([CAPABILITY_BYPASS]);
+    const callerId = TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.ID;
+    const context = {
+      user: { id: callerId, capabilities: undefined },
+    } as unknown as PortalContext;
+    const source = buildSource(
+      TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
+      TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.COUNTRY
+    );
+
+    // When
+    const result = await usersResolver.User!.country!(
+      source,
+      {},
+      context,
+      GRAPHQL_RESOLVE_INFO
+    );
+
+    // Then
+    expect(result).toBe(
+      TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.COUNTRY
+    );
+    expect(getCapabilitiesSpy).toHaveBeenCalledTimes(1);
+    expect(getCapabilitiesSpy).toHaveBeenCalledWith(callerId);
+  });
+
+  it('should throw ForbiddenAccess when the loaded capabilities still do not grant access', async () => {
+    // Given
+    const getCapabilitiesSpy = vi
+      .spyOn(UserDomain, 'getCapabilities')
+      .mockResolvedValue([]);
+    const context = {
+      user: {
+        id: TEST_ORGANIZATIONS.FILIGRAN.USERS.SIMPLE2.ID,
+        capabilities: undefined,
+        selected_org_capabilities: [],
+      },
+    } as unknown as PortalContext;
+    const source = buildSource(
+      TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
+      TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.COUNTRY
+    );
+
+    // When
+    const call = usersResolver.User!.country!(
+      source,
+      {},
+      context,
+      GRAPHQL_RESOLVE_INFO
+    );
+
+    // Then
+    await expect(call).rejects.toMatchObject({
+      extensions: { code: ErrorType.ForbiddenAccess },
+    });
+    expect(getCapabilitiesSpy).toHaveBeenCalledTimes(1);
+  });
+});
