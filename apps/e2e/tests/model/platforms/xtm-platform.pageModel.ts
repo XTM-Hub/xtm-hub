@@ -96,7 +96,11 @@ export default class XtmPlatformPage {
     // OpenCTI shows its login form on any URL, so first wait for the form to go, then for the home page:
     // OpenAEV redirects there after login.
     await expect(this.page.getByLabel('Login')).toBeHidden();
-    await this.page.waitForURL(/\/(dashboard|admin)/);
+    // The sign-in runs a chain of redirects: an intermediate address can match the pattern and be
+    // left before it loads, which aborts a wait on its load. Poll the address, then wait for the
+    // page that stays to load.
+    await expect(this.page).toHaveURL(/\/(dashboard|admin)/);
+    await this.page.waitForLoadState('load');
   }
 
   async navigateToExperience() {
