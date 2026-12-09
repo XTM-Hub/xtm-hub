@@ -14,11 +14,12 @@ import { mapToGraphQLError } from '../../../utils/error/error.mapping';
 import { DeploymentFeedbackApp } from './deployment-feedback.app';
 
 class DeploymentFeedbackMutations {
-  // Membership of the selected organization, which must own the request. A platform admin passes on any existing request
+  // Membership of the selected organization, which must own the request, whatever the platform rights
   @Guarded(
     orgGuard<MutationGiveDeploymentFeedbackArgs>({
       organization: selectedOrganization,
       capabilities: [],
+      bypass: false,
     }).targets(
       belongTo('DeploymentRequest', ({ input }) => [input.deploymentRequestId])
     )

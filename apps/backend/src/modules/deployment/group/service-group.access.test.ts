@@ -295,6 +295,29 @@ describe('addUsersToBundleGroups mutation', () => {
     },
   });
 
+  it('should let a platform admin add a user of another organization than the one of the bundle', async () => {
+    // Given
+    const { bundle } = await createBundleOf(SECOND_ORGANIZATION);
+    // Mocked: the real one synchronizes Auth0, sends emails and invites users
+    const spy = vi
+      .spyOn(ServiceGroupApp, 'addUsersToBundleGroups')
+      .mockResolvedValue(await bundleUserResult());
+
+    try {
+      // When
+      const { errors } = await executeAs('platformAdmin', OPERATION, {
+        serviceInstanceId: bundle.service_instance_id,
+        input: bundleUsersInput([FILIGRAN_MEMBER.ID]),
+      });
+
+      // Then
+      expect(errors).toBeUndefined();
+      expect(spy).toHaveBeenCalledOnce();
+    } finally {
+      await TestHelper.deploymentRequest.deleteBundle(bundle.id);
+    }
+  });
+
   it('should refuse with NOT_FOUND a user of another organization than the one of the bundle', async () => {
     // Given
     const { bundle } = await createBundleOf(SECOND_ORGANIZATION);
@@ -345,6 +368,29 @@ describe('updateBundleUserGroups mutation', () => {
         cleanup: () => TestHelper.deploymentRequest.deleteBundle(bundle.id),
       };
     },
+  });
+
+  it('should let a platform admin add a user of another organization than the one of the bundle', async () => {
+    // Given
+    const { bundle } = await createBundleOf(SECOND_ORGANIZATION);
+    // Mocked: the real one synchronizes Auth0, sends emails and invites users
+    const spy = vi
+      .spyOn(ServiceGroupApp, 'updateBundleUserGroups')
+      .mockResolvedValue(await bundleUserResult());
+
+    try {
+      // When
+      const { errors } = await executeAs('platformAdmin', OPERATION, {
+        serviceInstanceId: bundle.service_instance_id,
+        input: bundleUsersInput([FILIGRAN_MEMBER.ID]),
+      });
+
+      // Then
+      expect(errors).toBeUndefined();
+      expect(spy).toHaveBeenCalledOnce();
+    } finally {
+      await TestHelper.deploymentRequest.deleteBundle(bundle.id);
+    }
   });
 
   it('should refuse with NOT_FOUND a user of another organization than the one of the bundle', async () => {
@@ -398,10 +444,12 @@ describe('removeUsersFromBundleGroups mutation', () => {
     },
   });
 
-  it('should refuse with NOT_FOUND a user of another organization than the one of the bundle', async () => {
+  it('should remove a user who is not a member of the organization of the bundle any more', async () => {
     // Given
     const { bundle } = await createBundleOf(SECOND_ORGANIZATION);
-    const spy = vi.spyOn(ServiceGroupApp, 'removeUsersFromBundleGroups');
+    const spy = vi
+      .spyOn(ServiceGroupApp, 'removeUsersFromBundleGroups')
+      .mockResolvedValue([FILIGRAN_MEMBER.ID]);
 
     try {
       // When
@@ -411,8 +459,10 @@ describe('removeUsersFromBundleGroups mutation', () => {
       });
 
       // Then
-      expectNotFound(errors);
-      expect(spy).not.toHaveBeenCalled();
+      expect(errors).toBeUndefined();
+      expect(spy).toHaveBeenCalledWith(bundle.service_instance_id, [
+        FILIGRAN_MEMBER.ID,
+      ]);
     } finally {
       await TestHelper.deploymentRequest.deleteBundle(bundle.id);
     }

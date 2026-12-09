@@ -147,8 +147,7 @@ class ServiceGroupMutations {
     }).targets(
       belongTo('ServiceInstance', ({ serviceInstanceId }) => [
         serviceInstanceId,
-      ]),
-      belongTo('User', ({ userIds }) => userIds)
+      ])
     )
   )
   static readonly removeUsersFromBundleGroups: NonNullable<

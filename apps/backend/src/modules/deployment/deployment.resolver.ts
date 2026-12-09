@@ -170,11 +170,12 @@ class DeploymentMutations {
     }
   };
 
-  // A platform admin passes whatever the organization capabilities, on any existing request
+  // A member of the organization of the request: a platform admin cancels through adminCancelDeploymentRequest
   @Guarded(
     orgGuard<MutationCancelDeploymentRequestArgs>({
       organization: selectedOrganization,
       capabilities: PLATFORM_REGISTRATION_CAPABILITIES,
+      bypass: false,
     }).targets(
       belongTo('DeploymentRequest', ({ deploymentRequestId }) => [
         deploymentRequestId,

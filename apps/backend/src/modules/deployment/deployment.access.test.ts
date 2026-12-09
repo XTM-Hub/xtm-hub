@@ -10,7 +10,6 @@ import {
   OrganizationCapability,
   PortalCapability,
 } from '../../__generated__/resolvers-types';
-import { DeploymentRequestId } from '../../model/kanel/public/DeploymentRequest';
 import {
   ForbiddenErrorCode,
   NotFoundErrorCode,
@@ -405,17 +404,18 @@ describe('cancelDeploymentRequest mutation', () => {
       hub_status
     }
   }`;
-  const executeAs = TestHelper.useGraphqlAs();
 
   TestHelper.expectAccessMatrix({
     operation: OPERATION,
     guarded: () => vi.spyOn(DeploymentApp, 'cancelDeploymentRequest'),
     capabilities: PLATFORM_REGISTRATION,
-    // The request is Filigran's: the administrator of another organization does not find it
+    // The request is Filigran's: the administrator of another organization does not find it, and a platform admin
+    // acts as a member of its own organization, without the capability
     expected: {
       ...PLATFORM_REGISTRATION_EXPECTED,
       secondOrgaAdmin: NOT_FOUND,
       'secondOrgaAdmin.token': NOT_FOUND,
+      platformAdmin: MISSING_CAPABILITY,
     },
     prepare: async () => {
       // Mocked: the real one frees a place of the quota
@@ -436,22 +436,6 @@ describe('cancelDeploymentRequest mutation', () => {
         cleanup: () => TestHelper.deploymentRequest.deleteBundle(bundle.id),
       };
     },
-  });
-
-  it('should refuse a platform admin with NOT_FOUND when the request does not exist', async () => {
-    // Given
-    const spy = vi.spyOn(DeploymentApp, 'cancelDeploymentRequest');
-
-    // When
-    const { errors } = await executeAs('platformAdmin', OPERATION, {
-      deploymentRequestId: uuidv4() as DeploymentRequestId,
-    });
-
-    // Then
-    expect(errors).toMatchObject([
-      { message: NOT_FOUND, extensions: { code: ErrorType.NotFound } },
-    ]);
-    expect(spy).not.toHaveBeenCalled();
   });
 });
 
