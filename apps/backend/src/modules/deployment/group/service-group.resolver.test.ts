@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  contextAdminSecondOrgaForGuards,
   contextSimpleUserFiligran2,
   GRAPHQL_RESOLVE_INFO,
   SERVICES,
@@ -14,9 +15,21 @@ import ServiceGroupModel, {
   ServiceGroupId,
 } from '../../../model/kanel/public/ServiceGroup';
 import { UserId } from '../../../model/kanel/public/User';
+import { OwnershipDomain } from '../../../security/guarded/ownership.domain';
 import { ErrorType } from '../../../utils/error/error.type';
 import { ServiceGroupApp } from './service-group.app';
 import serviceGroupResolver from './service-group.resolver';
+
+beforeEach(() => {
+  // The ids of the request are the organization's: the guard is proved by the access test
+  vi.spyOn(OwnershipDomain, 'countOwnedRows').mockImplementation((_, ids) =>
+    Promise.resolve(ids.length)
+  );
+});
+
+afterEach(() => {
+  vi.restoreAllMocks();
+});
 
 describe('serviceGroup.users', () => {
   it('should load group users by service group id', async () => {
@@ -56,7 +69,7 @@ describe('service groups GraphQL query', () => {
     const result = await serviceGroupResolver.Query!.serviceGroups!(
       {},
       { serviceInstanceId },
-      contextSimpleUserFiligran2,
+      contextAdminSecondOrgaForGuards,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -78,7 +91,7 @@ describe('service groups GraphQL query', () => {
     const call = serviceGroupResolver.Query!.serviceGroups!(
       {},
       { serviceInstanceId },
-      contextSimpleUserFiligran2,
+      contextAdminSecondOrgaForGuards,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -104,7 +117,7 @@ describe('bundleUserServiceGroups GraphQL query', () => {
     const result = await serviceGroupResolver.Query!.bundleUserServiceGroups!(
       {},
       { serviceInstanceId },
-      contextSimpleUserFiligran2,
+      contextAdminSecondOrgaForGuards,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -126,7 +139,7 @@ describe('bundleUserServiceGroups GraphQL query', () => {
     const call = serviceGroupResolver.Query!.bundleUserServiceGroups!(
       {},
       { serviceInstanceId },
-      contextSimpleUserFiligran2,
+      contextAdminSecondOrgaForGuards,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -146,7 +159,7 @@ describe('bundleProducts GraphQL query', () => {
     const result = await serviceGroupResolver.Query!.bundleProducts!(
       {},
       { serviceInstanceId },
-      contextSimpleUserFiligran2,
+      contextAdminSecondOrgaForGuards,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -168,7 +181,7 @@ describe('bundleProducts GraphQL query', () => {
     const call = serviceGroupResolver.Query!.bundleProducts!(
       {},
       { serviceInstanceId },
-      contextSimpleUserFiligran2,
+      contextAdminSecondOrgaForGuards,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -194,7 +207,7 @@ describe('update service groups GraphQL mutation', () => {
           groups: [{ id: groupId, userIds: [userId1, userId2] }],
         },
       },
-      contextSimpleUserFiligran2,
+      contextAdminSecondOrgaForGuards,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -217,7 +230,7 @@ describe('update service groups GraphQL mutation', () => {
     const call = serviceGroupResolver.Mutation!.updateServiceGroups!(
       {},
       { input: { groups: [{ id: groupId, userIds: [userId] }] } },
-      contextSimpleUserFiligran2,
+      contextAdminSecondOrgaForGuards,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -248,7 +261,7 @@ describe('addUsersToBundleGroups GraphQL mutation', () => {
     const result = await serviceGroupResolver.Mutation!.addUsersToBundleGroups!(
       {},
       { serviceInstanceId, input },
-      contextSimpleUserFiligran2,
+      contextAdminSecondOrgaForGuards,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -277,7 +290,7 @@ describe('addUsersToBundleGroups GraphQL mutation', () => {
     const call = serviceGroupResolver.Mutation!.addUsersToBundleGroups!(
       {},
       { serviceInstanceId, input },
-      contextSimpleUserFiligran2,
+      contextAdminSecondOrgaForGuards,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -303,7 +316,7 @@ describe('removeUsersFromBundleGroups GraphQL mutation', () => {
       .removeUsersFromBundleGroups!(
       {},
       { serviceInstanceId, userIds: [userId] },
-      contextSimpleUserFiligran2,
+      contextAdminSecondOrgaForGuards,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -327,7 +340,7 @@ describe('removeUsersFromBundleGroups GraphQL mutation', () => {
     const call = serviceGroupResolver.Mutation!.removeUsersFromBundleGroups!(
       {},
       { serviceInstanceId, userIds: [userId] },
-      contextSimpleUserFiligran2,
+      contextAdminSecondOrgaForGuards,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -358,7 +371,7 @@ describe('updateBundleUserGroups GraphQL mutation', () => {
     const result = await serviceGroupResolver.Mutation!.updateBundleUserGroups!(
       {},
       { serviceInstanceId, input },
-      contextSimpleUserFiligran2,
+      contextAdminSecondOrgaForGuards,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -387,7 +400,7 @@ describe('updateBundleUserGroups GraphQL mutation', () => {
     const call = serviceGroupResolver.Mutation!.updateBundleUserGroups!(
       {},
       { serviceInstanceId, input },
-      contextSimpleUserFiligran2,
+      contextAdminSecondOrgaForGuards,
       GRAPHQL_RESOLVE_INFO
     );
 
