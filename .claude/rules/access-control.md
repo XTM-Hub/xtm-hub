@@ -223,8 +223,8 @@ organization and right of that user, so anything that reads them again must appl
   `orgGuard` and `serviceGuard` are token-safe as they are: the token's memberships hold its organization only, and
   only an `admin` token keeps organization capabilities.
 - A mutation that acts on the account itself (session, credentials, profile, personal space) is declared
-  `@Guarded(allOf(sessionCallerGuard(), …))`, with `sessionCallerGuard()` first. `anyOf` throws when it is built with
-  it, directly or through an `allOf`. A module not migrated yet lists its
+  `@Guarded(sessionCallerGuard())` when nothing else is checked, else `@Guarded(allOf(sessionCallerGuard(), …))`, with
+  `sessionCallerGuard()` first. `anyOf` throws when it is built with it, directly or through an `allOf`. A module not migrated yet lists its
   mutation in `API_TOKEN_DENIED_FIELDS`
   (`src/modules/api-token/api-token.plugin.ts`) instead, and never in both: the plugin refuses it before any
   resolver runs.
@@ -268,7 +268,9 @@ For an operation with `capabilities`, see `organizationApiTokens` in `api-token.
   that it was called once and answered `expectedData` (or `expectedDataByPersona[persona]`).
 - `TestHelper.expectedAccess` holds the outcomes of the guards that do not depend on the operation (`PUBLIC`,
   `LOGGED_IN`, `PLATFORM_ADMIN_ONLY`, `SYSTEM_ONLY`, `PLATFORM_ONLY`). An operation that differs spreads
-  the constant and overrides the differing persona. An operation guarded on capabilities writes its lines out.
+  the constant and overrides the differing persona. An operation guarded on capabilities writes its lines out and
+  spreads `TestHelper.expectedAccess.MACHINES_REFUSED` for the four machine personas, which a guard that lets users in
+  refuses with `UNAUTHENTICATED`.
 - `capabilities` says what the guards accept. Each listed capability adds a persona that holds it only
   (`holds:<kind>:<CAPABILITY>` and its `.token`), and the "other" holders hold every other grantable one, so a guard
   that accepts too wide a list or checks the wrong capability fails a line. A service capability needs the
