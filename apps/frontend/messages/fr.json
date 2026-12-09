@@ -479,7 +479,6 @@
       "ORGANIZATION_NOT_FOUND": "Organisation introuvable",
       "ORGANIZATION_SAME_DOMAIN_EXISTS": "Une organisation ayant le même domaine existe déjà",
       "ORGANIZATION_SAME_NAME_EXISTS": "Une organisation portant le même nom existe déjà",
-      "ORGANIZATIONS_DOES_NOT_MATCH_SELECTED_ORGANIZATION": "Vous n'êtes pas autorisé à faire ceci",
       "PENDING_USER_NOT_FOUND": "Cet utilisateur n'a pas de demande en attente pour rejoindre l'organisation",
       "PLATFORM_CONFIGURATION_NOT_FOUND": "La configuration de la plateforme n'a pas été trouvée",
       "PLATFORM_NOT_REGISTERED": "Le produit n'est pas connecté",
