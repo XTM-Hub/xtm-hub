@@ -763,14 +763,8 @@ describe('SaasList', () => {
   });
 
   it.each([
-    [
-      SaasProduct.Oaev,
-      'https://filigran.io/docs/openaev/administer/xtm-hub/',
-    ],
-    [
-      SaasProduct.Octi,
-      'https://filigran.io/docs/opencti/configure/xtm-hub/',
-    ],
+    [SaasProduct.Oaev, 'https://filigran.io/docs/openaev/administer/xtm-hub/'],
+    [SaasProduct.Octi, 'https://filigran.io/docs/opencti/configure/xtm-hub/'],
   ])(
     'should link a %s saas platform that is not registered in the Hub to its connection documentation',
     (product, documentationUrl) => {
