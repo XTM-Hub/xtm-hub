@@ -1,11 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../../tests/helper/test.helper';
+import { ServiceInstanceId } from '../../../model/kanel/public/ServiceInstance';
 import { UserServiceId } from '../../../model/kanel/public/UserService';
-import {
-  ForbiddenErrorCode,
-  NotFoundErrorCode,
-  UnauthenticatedErrorCode,
-} from '../../../utils/error/error.code';
+import { NotFoundErrorCode } from '../../../utils/error/error.code';
 import { ErrorType } from '../../../utils/error/error.type';
 import { UserServiceCapabilityApp } from './user-service-capability.app';
 
@@ -22,8 +19,8 @@ const NOT_FOUND = [
 
 const variables = (
   userServiceIds: UserServiceId[],
-  instanceId: string
-): Record<string, unknown> => ({
+  instanceId: ServiceInstanceId
+) => ({
   input: { userServiceIds, capabilities: ['MANAGE_ACCESS'] },
   instanceId,
 });
@@ -40,18 +37,8 @@ describe('addCapabilitiesToUserServices mutation', () => {
     operation: OPERATION,
     guarded: () =>
       vi.spyOn(UserServiceCapabilityApp, 'addCapabilitiesToUserServices'),
-    expected: {
-      anonymous: UnauthenticatedErrorCode.Unauthenticated,
-      user: 'allowed',
-      admin: 'allowed',
-      memberWithoutCapability:
-        ForbiddenErrorCode.MissingCapabilityOnOrganization,
-      otherOrganization: ForbiddenErrorCode.MissingCapabilityOnOrganization,
-      nonMember: NotFoundErrorCode.NotFound,
-      serviceManager: 'allowed',
-      serviceMember: ForbiddenErrorCode.MissingCapabilityOnOrganization,
-      serviceStranger: ForbiddenErrorCode.MissingCapabilityOnOrganization,
-    },
+    capabilities: TestHelper.userServiceScene.manageCapabilities,
+    expected: TestHelper.userServiceScene.manageExpected,
     prepare: async () => {
       const scene = await TestHelper.userServiceScene.create();
       return {
@@ -61,6 +48,7 @@ describe('addCapabilitiesToUserServices mutation', () => {
             { subscription_id: scene.subscription.id },
           ],
         },
+        serviceInstanceId: scene.serviceInstance.id,
         cleanup: scene.cleanup,
       };
     },
@@ -68,7 +56,7 @@ describe('addCapabilitiesToUserServices mutation', () => {
 });
 
 describe('addCapabilitiesToUserServices mutation on the rows it names', () => {
-  const executeAs = TestHelper.useGraphqlAs();
+  const executeAs = TestHelper.userServiceScene.useGraphqlAsManager();
   const cleanups: (() => Promise<void>)[] = [];
 
   afterEach(async () => {
@@ -84,17 +72,20 @@ describe('addCapabilitiesToUserServices mutation on the rows it names', () => {
   };
 
   it.each([
-    { row: 'user', label: 'an organization manager' },
-    { row: 'serviceManager', label: 'a service manager' },
+    {
+      persona: 'holds:organization:MANAGE_SUBSCRIPTION',
+      label: 'an organization manager',
+    },
+    { persona: 'holds:service:MANAGE_ACCESS', label: 'a service manager' },
   ] as const)(
     'should add the capabilities to the user services of its organization for $label',
-    async ({ row }) => {
+    async ({ persona }) => {
       // Given
       const scene = await givenScene();
 
       // When
       const { errors, data } = await executeAs(
-        row,
+        persona,
         OPERATION,
         variables([scene.target.id], scene.serviceInstance.id)
       );
@@ -111,11 +102,14 @@ describe('addCapabilitiesToUserServices mutation on the rows it names', () => {
   );
 
   it.each([
-    { row: 'user', label: 'an organization manager' },
-    { row: 'serviceManager', label: 'a service manager' },
+    {
+      persona: 'holds:organization:MANAGE_SUBSCRIPTION',
+      label: 'an organization manager',
+    },
+    { persona: 'holds:service:MANAGE_ACCESS', label: 'a service manager' },
   ] as const)(
     'should refuse $label when a user service of another organization on the same service instance is in the list',
-    async ({ row }) => {
+    async ({ persona }) => {
       // Given
       const scene = await givenScene();
       const other =
@@ -126,7 +120,7 @@ describe('addCapabilitiesToUserServices mutation on the rows it names', () => {
 
       // When
       const { errors } = await executeAs(
-        row,
+        persona,
         OPERATION,
         variables(
           [scene.target.id, other.userService.id],
@@ -142,20 +136,25 @@ describe('addCapabilitiesToUserServices mutation on the rows it names', () => {
   );
 
   it.each([
-    { row: 'user', label: 'an organization manager' },
-    { row: 'serviceManager', label: 'a service manager' },
-    { row: 'admin', label: 'an admin' },
+    {
+      persona: 'holds:organization:MANAGE_SUBSCRIPTION',
+      label: 'an organization manager',
+    },
+    { persona: 'holds:service:MANAGE_ACCESS', label: 'a service manager' },
+    { persona: 'platformAdmin', label: 'an admin' },
   ] as const)(
     'should refuse $label when a user service on another service instance is in the list',
-    async ({ row }) => {
+    async ({ persona }) => {
       // Given
       const scene = await givenScene();
-      const other = await TestHelper.userServiceScene.createOtherInstanceRow();
+      const other = await TestHelper.userServiceScene.createOtherInstanceRow(
+        scene.targetUserId
+      );
       cleanups.push(other.cleanup);
 
       // When
       const { errors } = await executeAs(
-        row,
+        persona,
         OPERATION,
         variables(
           [scene.target.id, other.userService.id],
@@ -173,12 +172,14 @@ describe('addCapabilitiesToUserServices mutation on the rows it names', () => {
   it('should refuse a service manager of a service instance naming a user service of another service instance', async () => {
     // Given
     const scene = await givenScene();
-    const other = await TestHelper.userServiceScene.createOtherInstanceRow();
+    const other = await TestHelper.userServiceScene.createOtherInstanceRow(
+      scene.targetUserId
+    );
     cleanups.push(other.cleanup);
 
     // When
     const { errors } = await executeAs(
-      'serviceManager',
+      'holds:service:MANAGE_ACCESS',
       OPERATION,
       variables([other.userService.id], scene.serviceInstance.id)
     );

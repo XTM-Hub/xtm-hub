@@ -299,7 +299,7 @@ describe('organizationApp', () => {
     // An organization id no organization has
     const UNKNOWN_ORGANIZATION_ID =
       'f7a1c0de-0000-4000-8000-0000000000aa' as OrganizationId;
-    const PAGE_SIZE = 20;
+    const PAGE_SIZE = 100;
     // Error objects, not strings: toThrow would accept NOT_FOUND inside ORGANIZATION_NOT_FOUND
     const NOT_FOUND = new Error(NotFoundErrorCode.NotFound);
     const ORGANIZATION_NOT_FOUND = new Error(ErrorCode.OrganizationNotFound);

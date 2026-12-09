@@ -9,7 +9,6 @@ import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { SubscriptionId } from '../../model/kanel/public/Subscription';
 import { UserServiceId } from '../../model/kanel/public/UserService';
 import {
-  ForbiddenErrorCode,
   NotFoundErrorCode,
   UnauthenticatedErrorCode,
 } from '../../utils/error/error.code';
@@ -20,30 +19,6 @@ import { UserServiceDomain } from './user-service.domain';
 const buildScene = () => TestHelper.userServiceScene.create();
 
 type Scene = Awaited<ReturnType<typeof buildScene>>;
-
-const MANAGE_USER_SERVICES = {
-  anonymous: UnauthenticatedErrorCode.Unauthenticated,
-  user: 'allowed',
-  admin: 'allowed',
-  memberWithoutCapability: ForbiddenErrorCode.MissingCapabilityOnOrganization,
-  otherOrganization: ForbiddenErrorCode.MissingCapabilityOnOrganization,
-  nonMember: NotFoundErrorCode.NotFound,
-  serviceManager: 'allowed',
-  serviceMember: ForbiddenErrorCode.MissingCapabilityOnOrganization,
-  serviceStranger: ForbiddenErrorCode.MissingCapabilityOnOrganization,
-} as const;
-
-// A token has no organization capability below the admin scope: the organization guard refuses it, and only the
-// access row of its user on the service can let it in. The admin token of SECOND ORGA passes the organization guard
-// but not the check that the subscription is its organization's
-const ADD_USER_SERVICE_TOKENS = {
-  tokenRead: ForbiddenErrorCode.ReadOnlyApiToken,
-  tokenReadWrite: ForbiddenErrorCode.MissingCapabilityOnOrganization,
-  tokenAdmin: NotFoundErrorCode.NotFound,
-  tokenOtherOrganization: ForbiddenErrorCode.MissingCapabilityOnOrganization,
-  tokenServiceManager: 'allowed',
-  tokenServiceMember: ForbiddenErrorCode.MissingCapabilityOnOrganization,
-} as const;
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -56,7 +31,8 @@ describe('addUserService mutation', () => {
     }`,
     guarded: () =>
       vi.spyOn(UserServiceApp, 'addUserService').mockResolvedValue([]),
-    expected: { ...MANAGE_USER_SERVICES, ...ADD_USER_SERVICE_TOKENS },
+    capabilities: TestHelper.userServiceScene.manageCapabilities,
+    expected: TestHelper.userServiceScene.manageExpected,
     prepare: async () => {
       const scene = await buildScene();
       return {
@@ -69,6 +45,7 @@ describe('addUserService mutation', () => {
           instanceId: scene.serviceInstance.id,
         },
         expectedData: { addUserService: [] },
+        serviceInstanceId: scene.serviceInstance.id,
         cleanup: scene.cleanup,
       };
     },
@@ -81,7 +58,8 @@ describe('editUserService mutation', () => {
       editUserService(input: $input, service_instance_id: $instanceId) { subscription_id }
     }`,
     guarded: () => vi.spyOn(UserServiceApp, 'editUserService'),
-    expected: MANAGE_USER_SERVICES,
+    capabilities: TestHelper.userServiceScene.manageCapabilities,
+    expected: TestHelper.userServiceScene.manageExpected,
     prepare: async () => {
       const scene = await buildScene();
       return {
@@ -92,6 +70,7 @@ describe('editUserService mutation', () => {
         expectedData: {
           editUserService: { subscription_id: scene.subscription.id },
         },
+        serviceInstanceId: scene.serviceInstance.id,
         cleanup: scene.cleanup,
       };
     },
@@ -104,7 +83,8 @@ describe('deleteUserServices mutation', () => {
       deleteUserServices(input: $input, service_instance_id: $instanceId) { subscription_id }
     }`,
     guarded: () => vi.spyOn(UserServiceApp, 'deleteUserServices'),
-    expected: MANAGE_USER_SERVICES,
+    capabilities: TestHelper.userServiceScene.manageCapabilities,
+    expected: TestHelper.userServiceScene.manageExpected,
     prepare: async () => {
       const scene = await buildScene();
       return {
@@ -115,6 +95,7 @@ describe('deleteUserServices mutation', () => {
         expectedData: {
           deleteUserServices: [{ subscription_id: scene.subscription.id }],
         },
+        serviceInstanceId: scene.serviceInstance.id,
         cleanup: scene.cleanup,
       };
     },
@@ -137,20 +118,20 @@ describe('userServiceFromSubscription query', () => {
     guarded: () => vi.spyOn(UserServiceDomain, 'loadUserServiceBySubscription'),
     expected: {
       anonymous: UnauthenticatedErrorCode.Unauthenticated,
-      user: 'allowed',
-      admin: 'allowed',
-      memberWithoutCapability: 'allowed',
-      otherOrganization: NotFoundErrorCode.NotFound,
-      nonMember: NotFoundErrorCode.NotFound,
-      serviceManager: 'allowed',
-      serviceMember: 'allowed',
-      serviceStranger: 'allowed',
+      filigranMember: 'allowed',
+      'filigranMember.token': 'allowed',
+      secondOrgaAdmin: NotFoundErrorCode.NotFound,
+      'secondOrgaAdmin.token': NotFoundErrorCode.NotFound,
+      platformAdmin: 'allowed',
+      ...TestHelper.expectedAccess.MACHINES_REFUSED,
+      otherPortalCapabilitiesHolder: 'allowed',
+      otherOrganizationCapabilitiesHolder: 'allowed',
     },
     prepare: async () => {
       const scene = await buildScene();
       return {
         variables: { subscriptionId: scene.subscription.id },
-        expectedData: { userServiceFromSubscription: { totalCount: 3 } },
+        expectedData: { userServiceFromSubscription: { totalCount: 1 } },
         cleanup: scene.cleanup,
       };
     },
@@ -170,9 +151,13 @@ describe('userServiceFromSubscription query', () => {
       const unknownSubscriptionId = uuidv4();
 
       // When
-      const { errors, data } = await executeAs('user', LIST_OPERATION, {
-        subscriptionId: unknownSubscriptionId,
-      });
+      const { errors, data } = await executeAs(
+        'filigranMember',
+        LIST_OPERATION,
+        {
+          subscriptionId: unknownSubscriptionId,
+        }
+      );
 
       // Then
       expect(errors).toMatchObject(NOT_FOUND);
@@ -184,9 +169,13 @@ describe('userServiceFromSubscription query', () => {
       const unknownSubscriptionId = uuidv4();
 
       // When
-      const { errors, data } = await executeAs('admin', LIST_OPERATION, {
-        subscriptionId: unknownSubscriptionId,
-      });
+      const { errors, data } = await executeAs(
+        'platformAdmin',
+        LIST_OPERATION,
+        {
+          subscriptionId: unknownSubscriptionId,
+        }
+      );
 
       // Then
       expect(errors).toMatchObject(NOT_FOUND);
@@ -196,7 +185,7 @@ describe('userServiceFromSubscription query', () => {
 });
 
 describe('user service mutations on the rows they name', () => {
-  const executeAs = TestHelper.useGraphqlAs();
+  const executeAs = TestHelper.userServiceScene.useGraphqlAsManager();
   const NOT_FOUND = [
     {
       message: NotFoundErrorCode.NotFound,
@@ -263,8 +252,10 @@ describe('user service mutations on the rows they name', () => {
     return row;
   };
 
-  const givenOtherInstanceRow = async () => {
-    const row = await TestHelper.userServiceScene.createOtherInstanceRow();
+  const givenOtherInstanceRow = async (scene: Scene) => {
+    const row = await TestHelper.userServiceScene.createOtherInstanceRow(
+      scene.targetUserId
+    );
     cleanups.push(row.cleanup);
     return row;
   };
@@ -273,18 +264,21 @@ describe('user service mutations on the rows they name', () => {
     (await TestHelper.user_Service.load({ id })) !== undefined;
 
   it.each([
-    { row: 'user', label: 'an organization manager' },
-    { row: 'serviceManager', label: 'a service manager' },
+    {
+      persona: 'holds:organization:MANAGE_SUBSCRIPTION',
+      label: 'an organization manager',
+    },
+    { persona: 'holds:service:MANAGE_ACCESS', label: 'a service manager' },
   ] as const)(
     'should refuse $label deleting a user service of another organization on the same service instance',
-    async ({ row }) => {
+    async ({ persona }) => {
       // Given
       const scene = await givenScene();
       const { userService } = await givenOtherOrganizationRow(scene);
 
       // When
       const { errors } = await executeAs(
-        row,
+        persona,
         DELETE,
         remove([userService.id], scene.serviceInstance.id)
       );
@@ -296,11 +290,14 @@ describe('user service mutations on the rows they name', () => {
   );
 
   it.each([
-    { row: 'user', label: 'an organization manager' },
-    { row: 'serviceManager', label: 'a service manager' },
+    {
+      persona: 'holds:organization:MANAGE_SUBSCRIPTION',
+      label: 'an organization manager',
+    },
+    { persona: 'holds:service:MANAGE_ACCESS', label: 'a service manager' },
   ] as const)(
     'should refuse $label editing a user service of another organization on the same service instance',
-    async ({ row }) => {
+    async ({ persona }) => {
       // Given
       const scene = await givenScene();
       const { userService } = await givenOtherOrganizationRow(scene);
@@ -310,7 +307,7 @@ describe('user service mutations on the rows they name', () => {
 
       // When
       const { errors } = await executeAs(
-        row,
+        persona,
         EDIT,
         edit(userService.id, scene.serviceInstance.id)
       );
@@ -326,11 +323,14 @@ describe('user service mutations on the rows they name', () => {
   );
 
   it.each([
-    { row: 'user', label: 'an organization manager' },
-    { row: 'serviceManager', label: 'a service manager' },
+    {
+      persona: 'holds:organization:MANAGE_SUBSCRIPTION',
+      label: 'an organization manager',
+    },
+    { persona: 'holds:service:MANAGE_ACCESS', label: 'a service manager' },
   ] as const)(
     'should refuse $label adding a user to a subscription of another organization on the same service instance',
-    async ({ row }) => {
+    async ({ persona }) => {
       // Given
       const scene = await givenScene();
       const { subscription } = await givenOtherOrganizationRow(scene);
@@ -338,7 +338,7 @@ describe('user service mutations on the rows they name', () => {
 
       // When
       const { errors } = await executeAs(
-        row,
+        persona,
         ADD,
         add(subscription.id, scene.serviceInstance.id)
       );
@@ -352,11 +352,11 @@ describe('user service mutations on the rows they name', () => {
   it('should refuse an organization manager deleting a user service of the organization that is on another service instance', async () => {
     // Given
     const scene = await givenScene();
-    const { userService } = await givenOtherInstanceRow();
+    const { userService } = await givenOtherInstanceRow(scene);
 
     // When
     const { errors } = await executeAs(
-      'user',
+      'holds:organization:MANAGE_SUBSCRIPTION',
       DELETE,
       remove([userService.id], scene.serviceInstance.id)
     );
@@ -369,11 +369,11 @@ describe('user service mutations on the rows they name', () => {
   it('should refuse an admin deleting a user service that is not on the service instance', async () => {
     // Given
     const scene = await givenScene();
-    const { userService } = await givenOtherInstanceRow();
+    const { userService } = await givenOtherInstanceRow(scene);
 
     // When
     const { errors } = await executeAs(
-      'admin',
+      'platformAdmin',
       DELETE,
       remove([userService.id], scene.serviceInstance.id)
     );
@@ -386,12 +386,12 @@ describe('user service mutations on the rows they name', () => {
   it('should refuse a service manager adding a user to a subscription on another service instance', async () => {
     // Given
     const scene = await givenScene();
-    const { subscription } = await givenOtherInstanceRow();
+    const { subscription } = await givenOtherInstanceRow(scene);
     const addUserService = vi.spyOn(UserServiceApp, 'addUserService');
 
     // When
     const { errors } = await executeAs(
-      'serviceManager',
+      'holds:service:MANAGE_ACCESS',
       ADD,
       add(subscription.id, scene.serviceInstance.id)
     );
@@ -402,19 +402,23 @@ describe('user service mutations on the rows they name', () => {
   });
 
   it.each([
-    { row: 'user', label: 'an organization manager' },
-    { row: 'serviceManager', label: 'a service manager' },
-    { row: 'admin', label: 'an admin' },
+    {
+      persona: 'holds:organization:MANAGE_SUBSCRIPTION',
+      label: 'an organization manager',
+    },
+    { persona: 'holds:service:MANAGE_ACCESS', label: 'a service manager' },
+    { persona: 'platformAdmin', label: 'an admin' },
   ] as const)(
     'should refuse the whole deletion by $label and delete nothing when one of the user services is foreign',
-    async ({ row }) => {
+    async ({ persona }) => {
       // Given
       const scene = await givenScene();
-      const { userService: foreignUserService } = await givenOtherInstanceRow();
+      const { userService: foreignUserService } =
+        await givenOtherInstanceRow(scene);
 
       // When
       const { errors } = await executeAs(
-        row,
+        persona,
         DELETE,
         remove(
           [scene.target.id, foreignUserService.id],
@@ -430,17 +434,20 @@ describe('user service mutations on the rows they name', () => {
   );
 
   it.each([
-    { row: 'user', label: 'an organization manager' },
-    { row: 'admin', label: 'an admin' },
+    {
+      persona: 'holds:organization:MANAGE_SUBSCRIPTION',
+      label: 'an organization manager',
+    },
+    { persona: 'platformAdmin', label: 'an admin' },
   ] as const)(
     'should refuse $label deleting a user service that does not exist',
-    async ({ row }) => {
+    async ({ persona }) => {
       // Given
       const scene = await givenScene();
 
       // When
       const { errors } = await executeAs(
-        row,
+        persona,
         DELETE,
         remove([uuidv4() as UserServiceId], scene.serviceInstance.id)
       );
@@ -451,17 +458,20 @@ describe('user service mutations on the rows they name', () => {
   );
 
   it.each([
-    { row: 'user', label: 'an organization manager' },
-    { row: 'serviceManager', label: 'a service manager' },
+    {
+      persona: 'holds:organization:MANAGE_SUBSCRIPTION',
+      label: 'an organization manager',
+    },
+    { persona: 'holds:service:MANAGE_ACCESS', label: 'a service manager' },
   ] as const)(
     'should delete the named user services of its organization for $label, each id counted once',
-    async ({ row }) => {
+    async ({ persona }) => {
       // Given
       const scene = await givenScene();
 
       // When
       const { errors, data } = await executeAs(
-        row,
+        persona,
         DELETE,
         remove([scene.target.id, scene.target.id], scene.serviceInstance.id)
       );
@@ -481,7 +491,7 @@ describe('user service mutations on the rows they name', () => {
 
     // When
     const { errors, data } = await executeAs(
-      'user',
+      'holds:organization:MANAGE_SUBSCRIPTION',
       DELETE,
       remove([], scene.serviceInstance.id)
     );

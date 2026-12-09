@@ -61,10 +61,8 @@ describe('generate-new-module templates', () => {
         "guarded: () => vi.spyOn(ReviewWidgetDomain, 'loadAll')"
       );
       expect(test).toContain(
-        'anonymous: UnauthenticatedErrorCode.Unauthenticated'
+        'expected: TestHelper.expectedAccess.PLATFORM_ADMIN_ONLY,'
       );
-      expect(test).toContain('user: ForbiddenErrorCode.ForbiddenAccess');
-      expect(test).toContain("admin: 'allowed'");
     });
   });
 
