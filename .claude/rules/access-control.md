@@ -64,6 +64,9 @@ export default resolvers;
   calls it directly passes a context whose user passes the guard.
 - A guard receives the caller (`Principal`, built from the context), never the session, and the arguments of the
   operation. It must not assume a full `PortalContext`: the SSE context is only `{ user, req }`.
+- A user's memberships and capabilities are read from the session. Removing or demoting a member takes effect when
+  `updateUserSession` or `destroyUserSessions` rewrites their sessions: a guard sees no change before that, and those
+  helpers log a store error without failing the request.
 - A namespace type (a root field returning `{}`, such as `sendTelemetryEvent`) is guarded on its root field only,
   and only while nothing else reaches that type (field, union or interface). Each one needs its own reachability
   test, as in `telemetry.access.test.ts`.
