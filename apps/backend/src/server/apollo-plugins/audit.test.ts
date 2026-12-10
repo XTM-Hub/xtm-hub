@@ -650,6 +650,24 @@ describe('the audited mutations', () => {
         platform_identifier: 'openCTI',
       },
     ],
+    [
+      'enrollPlatformKey',
+      {
+        input: {
+          platformId: PLATFORM_ID,
+          tenants: [
+            {
+              tenantId: USER_ID,
+              token: 'secret-token',
+              publicKey: { kty: 'OKP', crv: 'Ed25519', x: 'x', kid: 'k' },
+              assertion: 'secret-assertion',
+            },
+          ],
+        },
+      },
+      undefined,
+      { platform_id: PLATFORM_ID, tenant_count: '1' },
+    ],
     ['resetPassword', {}, undefined, {}],
     [
       'changeSelectedOrganization',
@@ -772,6 +790,7 @@ describe('the audited mutations', () => {
         'removeUsersFromBundleGroups',
         'registerPlatform',
         'refreshUserPlatformToken',
+        'enrollPlatformKey',
         'createApiToken',
         'revokeApiToken',
       ])

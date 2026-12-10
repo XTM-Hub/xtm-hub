@@ -901,6 +901,35 @@ export enum EditionType {
   PartialEe = 'partial_ee'
 }
 
+/**
+ * Either publicKey (OpenCTI, XTM One: the key of the whole instance, sent with the platform token headers and an
+ * assertion signed with that key in the XTM-Hub-Platform-Assertion header), or tenants (OpenAEV: one key per tenant,
+ * each with its own token and proof). platformId defaults to the XTM-Hub-Platform-Id header.
+ */
+export type EnrollPlatformKeyInput = {
+  platformId?: InputMaybe<Scalars['String']['input']>;
+  publicKey?: InputMaybe<PlatformPublicKeyInput>;
+  tenants?: InputMaybe<Array<EnrollPlatformKeyTenantInput>>;
+};
+
+/** status answers an enrollment of publicKey, tenants an enrollment of tenants, in the order sent. */
+export type EnrollPlatformKeyResponse = {
+  __typename?: 'EnrollPlatformKeyResponse';
+  status?: Maybe<PlatformKeyEnrollmentStatus>;
+  tenants?: Maybe<Array<TenantKeyEnrollment>>;
+};
+
+/**
+ * The key of one OpenAEV tenant, with the token of its registration and a proof of possession: an assertion signed with
+ * that key, whose tenant_id is the tenant.
+ */
+export type EnrollPlatformKeyTenantInput = {
+  assertion: Scalars['String']['input'];
+  publicKey: PlatformPublicKeyInput;
+  tenantId: Scalars['String']['input'];
+  token: Scalars['String']['input'];
+};
+
 export type Epic = Node & {
   __typename?: 'Epic';
   active: Scalars['Boolean']['output'];
@@ -1248,6 +1277,8 @@ export type Mutation = {
   editUseCase: UseCase;
   editUserCapabilities: User;
   editUserService?: Maybe<UserService>;
+  /** Trades the platform token of a registration for the public key the platform proves it holds. Safe to repeat. */
+  enrollPlatformKey: EnrollPlatformKeyResponse;
   frontendErrorLog?: Maybe<Scalars['Boolean']['output']>;
   generateManifest: Success;
   giveDeploymentFeedback: Success;
@@ -1574,6 +1605,11 @@ export type MutationEditUserCapabilitiesArgs = {
 export type MutationEditUserServiceArgs = {
   input: UserServiceEditInput;
   service_instance_id: Scalars['ServiceInstanceId']['input'];
+};
+
+
+export type MutationEnrollPlatformKeyArgs = {
+  input: EnrollPlatformKeyInput;
 };
 
 
@@ -2115,11 +2151,32 @@ export type PlatformInput = {
   version?: InputMaybe<Scalars['String']['input']>;
 };
 
+/**
+ * What a key enrollment answers, per registration: enrolled (the key is stored, by this call or an earlier one, so the
+ * platform may forget its token), conflict (the registration holds another key) or not_found (no active registration
+ * matches the token).
+ */
+export enum PlatformKeyEnrollmentStatus {
+  Conflict = 'conflict',
+  Enrolled = 'enrolled',
+  NotFound = 'not_found'
+}
+
 export type PlatformProvider = {
   __typename?: 'PlatformProvider';
   name: Scalars['String']['output'];
   provider: Scalars['String']['output'];
   type: Scalars['String']['output'];
+};
+
+/** The public Ed25519 key of a platform, as a JWK (kty OKP, crv Ed25519). Never a private key. */
+export type PlatformPublicKeyInput = {
+  alg?: InputMaybe<Scalars['String']['input']>;
+  crv: Scalars['String']['input'];
+  kid: Scalars['String']['input'];
+  kty: Scalars['String']['input'];
+  use?: InputMaybe<Scalars['String']['input']>;
+  x: Scalars['String']['input'];
 };
 
 export enum PlatformRegistrationConnectivityStatus {
@@ -3424,6 +3481,12 @@ export type TenantDetails = {
   url: Scalars['String']['input'];
 };
 
+export type TenantKeyEnrollment = {
+  __typename?: 'TenantKeyEnrollment';
+  status: PlatformKeyEnrollmentStatus;
+  tenantId: Scalars['String']['output'];
+};
+
 export type TenantStatus = {
   __typename?: 'TenantStatus';
   commercialModel?: Maybe<CommercialModel>;
@@ -4010,6 +4073,9 @@ export type ResolversTypes = ResolversObject<{
   EditUseCaseInput: EditUseCaseInput;
   EditUserCapabilitiesInput: EditUserCapabilitiesInput;
   EditionType: EditionType;
+  EnrollPlatformKeyInput: EnrollPlatformKeyInput;
+  EnrollPlatformKeyResponse: ResolverTypeWrapper<EnrollPlatformKeyResponse>;
+  EnrollPlatformKeyTenantInput: EnrollPlatformKeyTenantInput;
   Epic: ResolverTypeWrapper<Epic>;
   EpicConnection: ResolverTypeWrapper<EpicConnection>;
   EpicCountPerTimeline: ResolverTypeWrapper<EpicCountPerTimeline>;
@@ -4086,7 +4152,9 @@ export type ResolversTypes = ResolversObject<{
   PlatformDeploymentRequestEdge: ResolverTypeWrapper<PlatformDeploymentRequestEdge>;
   PlatformIdentifier: PlatformIdentifier;
   PlatformInput: PlatformInput;
+  PlatformKeyEnrollmentStatus: PlatformKeyEnrollmentStatus;
   PlatformProvider: ResolverTypeWrapper<PlatformProvider>;
+  PlatformPublicKeyInput: PlatformPublicKeyInput;
   PlatformRegistrationConnectivityStatus: PlatformRegistrationConnectivityStatus;
   PlatformRegistrationStatus: PlatformRegistrationStatus;
   PlatformTrialStatus: ResolverTypeWrapper<PlatformTrialStatus>;
@@ -4190,6 +4258,7 @@ export type ResolversTypes = ResolversObject<{
   TaxiiFeed: ResolverTypeWrapper<TaxiiFeed>;
   TelemetryResponse: ResolverTypeWrapper<TelemetryResponse>;
   TenantDetails: TenantDetails;
+  TenantKeyEnrollment: ResolverTypeWrapper<TenantKeyEnrollment>;
   TenantStatus: ResolverTypeWrapper<TenantStatus>;
   ThirdPartyIntegration: ResolverTypeWrapper<ThirdPartyIntegration>;
   Timeline: Timeline;
@@ -4320,6 +4389,9 @@ export type ResolversParentTypes = ResolversObject<{
   EditSolutionCategoryInput: EditSolutionCategoryInput;
   EditUseCaseInput: EditUseCaseInput;
   EditUserCapabilitiesInput: EditUserCapabilitiesInput;
+  EnrollPlatformKeyInput: EnrollPlatformKeyInput;
+  EnrollPlatformKeyResponse: EnrollPlatformKeyResponse;
+  EnrollPlatformKeyTenantInput: EnrollPlatformKeyTenantInput;
   Epic: Epic;
   EpicConnection: EpicConnection;
   EpicCountPerTimeline: EpicCountPerTimeline;
@@ -4375,6 +4447,7 @@ export type ResolversParentTypes = ResolversObject<{
   PlatformDeploymentRequestEdge: PlatformDeploymentRequestEdge;
   PlatformInput: PlatformInput;
   PlatformProvider: PlatformProvider;
+  PlatformPublicKeyInput: PlatformPublicKeyInput;
   PlatformTrialStatus: PlatformTrialStatus;
   ProductUseCaseInput: ProductUseCaseInput;
   ProvisionedNewsFeedItem: ProvisionedNewsFeedItem;
@@ -4451,6 +4524,7 @@ export type ResolversParentTypes = ResolversObject<{
   TaxiiFeed: TaxiiFeed;
   TelemetryResponse: TelemetryResponse;
   TenantDetails: TenantDetails;
+  TenantKeyEnrollment: TenantKeyEnrollment;
   TenantStatus: TenantStatus;
   ThirdPartyIntegration: ThirdPartyIntegration;
   UnregisterPlatformInput: UnregisterPlatformInput;
@@ -4933,6 +5007,12 @@ export interface DocumentIdScalarConfig extends GraphQLScalarTypeConfig<Resolver
   name: 'DocumentId';
 }
 
+export type EnrollPlatformKeyResponseResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['EnrollPlatformKeyResponse'] = ResolversParentTypes['EnrollPlatformKeyResponse']> = ResolversObject<{
+  status?: Resolver<Maybe<ResolversTypes['PlatformKeyEnrollmentStatus']>, ParentType, ContextType>;
+  tenants?: Resolver<Maybe<Array<ResolversTypes['TenantKeyEnrollment']>>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type EpicResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['Epic'] = ResolversParentTypes['Epic']> = ResolversObject<{
   active?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   created_at?: Resolver<ResolversTypes['Date'], ParentType, ContextType>;
@@ -5147,6 +5227,7 @@ export type MutationResolvers<ContextType = PortalContext, ParentType extends Re
   editUseCase?: Resolver<ResolversTypes['UseCase'], ParentType, ContextType, RequireFields<MutationEditUseCaseArgs, 'id' | 'input'>>;
   editUserCapabilities?: Resolver<ResolversTypes['User'], ParentType, ContextType, RequireFields<MutationEditUserCapabilitiesArgs, 'id' | 'input'>>;
   editUserService?: Resolver<Maybe<ResolversTypes['UserService']>, ParentType, ContextType, RequireFields<MutationEditUserServiceArgs, 'input' | 'service_instance_id'>>;
+  enrollPlatformKey?: Resolver<ResolversTypes['EnrollPlatformKeyResponse'], ParentType, ContextType, RequireFields<MutationEnrollPlatformKeyArgs, 'input'>>;
   frontendErrorLog?: Resolver<Maybe<ResolversTypes['Boolean']>, ParentType, ContextType, RequireFields<MutationFrontendErrorLogArgs, 'message'>>;
   generateManifest?: Resolver<ResolversTypes['Success'], ParentType, ContextType, RequireFields<MutationGenerateManifestArgs, 'product' | 'type' | 'version'>>;
   giveDeploymentFeedback?: Resolver<ResolversTypes['Success'], ParentType, ContextType, RequireFields<MutationGiveDeploymentFeedbackArgs, 'input'>>;
@@ -6011,6 +6092,12 @@ export type TelemetryResponseResolvers<ContextType = PortalContext, ParentType e
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type TenantKeyEnrollmentResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['TenantKeyEnrollment'] = ResolversParentTypes['TenantKeyEnrollment']> = ResolversObject<{
+  status?: Resolver<ResolversTypes['PlatformKeyEnrollmentStatus'], ParentType, ContextType>;
+  tenantId?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
 export type TenantStatusResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['TenantStatus'] = ResolversParentTypes['TenantStatus']> = ResolversObject<{
   commercialModel?: Resolver<Maybe<ResolversTypes['CommercialModel']>, ParentType, ContextType>;
   organizationName?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -6297,6 +6384,7 @@ export type Resolvers<ContextType = PortalContext> = ResolversObject<{
   DocumentConnection?: DocumentConnectionResolvers<ContextType>;
   DocumentEdge?: DocumentEdgeResolvers<ContextType>;
   DocumentId?: GraphQLScalarType;
+  EnrollPlatformKeyResponse?: EnrollPlatformKeyResponseResolvers<ContextType>;
   Epic?: EpicResolvers<ContextType>;
   EpicConnection?: EpicConnectionResolvers<ContextType>;
   EpicCountPerTimeline?: EpicCountPerTimelineResolvers<ContextType>;
@@ -6396,6 +6484,7 @@ export type Resolvers<ContextType = PortalContext> = ResolversObject<{
   Success?: SuccessResolvers<ContextType>;
   TaxiiFeed?: TaxiiFeedResolvers<ContextType>;
   TelemetryResponse?: TelemetryResponseResolvers<ContextType>;
+  TenantKeyEnrollment?: TenantKeyEnrollmentResolvers<ContextType>;
   TenantStatus?: TenantStatusResolvers<ContextType>;
   ThirdPartyIntegration?: ThirdPartyIntegrationResolvers<ContextType>;
   Upload?: GraphQLScalarType;
