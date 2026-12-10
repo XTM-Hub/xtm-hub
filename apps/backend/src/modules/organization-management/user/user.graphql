@@ -39,6 +39,9 @@ type User implements Node {
   first_name: String
   last_name: String
   picture: String
+  # The capabilities of country (user.resolver.ts) and the orgaCapa of disabled, last_login and invitation_date are
+  # GUARDED_USER_FIELDS_CAPABILITIES (user.security.ts), which also guards the sort and the search of the users query
+  # on these fields: change them together
   """
   Visible to the user themselves, or to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the
   organization. Resolved manually (see user.resolver.ts): there is no self-exception in the @auth directive.
@@ -110,6 +113,8 @@ type Query {
   usersWithCapabilitiesInOrganization(
     input: UsersWithCapabilitiesInOrganizationInput!
   ): [OrganizationMemberContact!]! @auth
+  # orderBy disabled, country, last_login or invitation_date, and a searchTerm matching the country, need the right to
+  # read those fields: see canReadGuardedUserFields (user.security.ts)
   users(
     first: Int!
     after: ID

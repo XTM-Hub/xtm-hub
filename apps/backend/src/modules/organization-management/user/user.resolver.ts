@@ -14,10 +14,12 @@ import { getErrorMessage } from '../../../utils/error/error-guard.util';
 import { requestContext } from '../../../context/request.context';
 import { UserTransferRequestId } from '../../../model/kanel/public/UserTransferRequest';
 import { PortalContext } from '../../../model/portal-context';
-import { RoleType } from '../../../security/directive-graphql/directive.model';
-import { hasCapability } from '../../../security/directive-graphql/validator/auth.validator';
 import { securityGuard } from '../../../security/guard';
-import { ErrorCode, UnknownErrorCode } from '../../../utils/error/error.code';
+import {
+  ErrorCode,
+  ForbiddenErrorCode,
+  UnknownErrorCode,
+} from '../../../utils/error/error.code';
 import { mapToGraphQLError } from '../../../utils/error/error.mapping';
 import {
   ForbiddenAccess,
@@ -43,6 +45,10 @@ import { UserOrganizationPendingDomain } from './user-pending/user-organization-
 import { userProfileApp } from './user-profile/user.profile.app';
 import { UserAuthApp } from './user.auth.app';
 import { UserHelper } from './user.helper';
+import {
+  canReadGuardedUserFields,
+  GUARDED_USER_ORDERINGS,
+} from './user.security';
 
 const assertCanListenOrganizationUsers = (organizationId: string) =>
   securityGuard.assertUserIsAllowedOnOrganization(
@@ -60,26 +66,23 @@ const resolvers: Resolvers = {
     organizations: ({ id }, _) => UserDomain.getOrganizations(id),
     capabilities: ({ id }, _) => UserDomain.getCapabilities(id),
     roles_portal: ({ id }, _) => UserDomain.getRolesPortal(id),
-    // No @auth directive carries a self-exception: this field is self-sufficient and lazy-loads the caller's
-    // capabilities itself, the same way createSecureFieldResolver does for a directive-guarded field.
+    // No @auth directive carries a self-exception, so this field checks the caller itself. The lazy load of the
+    // capabilities and the refusal message are those of the @auth directive (createSecureFieldResolver in
+    // directive.resolver.ts), so a refused country reads like the other refused fields.
     country: async ({ id, country }, _args, context) => {
       const caller = context.user;
-      if (caller && id === caller.id) {
+      if (!caller) {
+        throw ForbiddenAccess(
+          'Not authorized: The provided role does not meet schema requirements'
+        );
+      }
+      if (id === caller.id) {
         return country;
       }
-      if (caller && !caller.capabilities) {
+      if (!caller.capabilities) {
         caller.capabilities = await UserDomain.getCapabilities(caller.id);
       }
-      if (
-        caller &&
-        hasCapability(caller, {
-          [RoleType.PORTAL]: [],
-          [RoleType.ORGA]: [
-            OrganizationCapability.AdministrateOrganization,
-            OrganizationCapability.ManageAccess,
-          ],
-        })
-      ) {
+      if (canReadGuardedUserFields(caller)) {
         return country;
       }
       throw ForbiddenAccess(
@@ -103,8 +106,17 @@ const resolvers: Resolvers = {
       }),
     users: async (
       _,
-      { first, after, orderMode, orderBy, searchTerm, filters }
+      { first, after, orderMode, orderBy, searchTerm, filters },
+      context
     ) => {
+      // The @auth directive has loaded the capabilities of the caller. The order of the rows would give the guarded
+      // field away, so it needs the right to read it; the search is restricted in loadUserConnection
+      if (
+        GUARDED_USER_ORDERINGS.has(orderBy) &&
+        !canReadGuardedUserFields(context.user)
+      ) {
+        throw ForbiddenAccess(ForbiddenErrorCode.ForbiddenAccess);
+      }
       return UserDomain.loadUserConnection({
         first,
         after,

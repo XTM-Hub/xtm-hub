@@ -53,6 +53,20 @@ import { isEmpty } from '../../../../utils/utils';
 import { RolePortalDomain } from '../../../role-portal/role-portal.domain';
 import { TelemetryApp } from '../../../telemetry/telemetry.app';
 import { TelemetryHelper } from '../../../telemetry/telemetry.helper';
+import { canReadGuardedUserFields } from '../user.security';
+
+// The search of a reader who may not read the guarded User fields: paginate's applySearch also matches the country.
+// Grouped, so that an OR never escapes the organization filter or the restrictions
+const whereUserMatchesUnguardedColumns = (
+  query: Knex.QueryBuilder,
+  searchTerm: string
+) =>
+  query.where((search) =>
+    search
+      .whereILike('User.email', `%${searchTerm}%`)
+      .orWhereILike('User.first_name', `%${searchTerm}%`)
+      .orWhereILike('User.last_name', `%${searchTerm}%`)
+  );
 
 export type UserToSyncAccountStatus = User & {
   status: UserAccountStatus.Waiting | UserAccountStatus.Invited;
@@ -383,13 +397,7 @@ export const UserDomain = {
       .tap(restrictOrganizationToProfessionalSpace)
       .tap(restrictOrganizationToMembersReadable);
     if (searchTerm) {
-      // Grouped, so that an OR never escapes the organization filter or the restrictions
-      query.where((search) =>
-        search
-          .whereILike('User.email', `%${searchTerm}%`)
-          .orWhereILike('User.first_name', `%${searchTerm}%`)
-          .orWhereILike('User.last_name', `%${searchTerm}%`)
-      );
+      whereUserMatchesUnguardedColumns(query, searchTerm);
     }
     query
       .select(
@@ -409,7 +417,8 @@ export const UserDomain = {
           'User',
         ]
       );
-    // searchTerm not passed to paginate: its applySearch would also match the country
+    // searchTerm not passed to paginate: its applySearch would also match the country, which any member may list
+    // here (see whereUserMatchesUnguardedColumns)
     return paginate<OrganizationMember, OrganizationMemberConnection>(
       'User',
       { first, after },
@@ -459,16 +468,22 @@ export const UserDomain = {
       ])
       .groupBy(['User.id']);
 
+    const caller = requestContext.requireUser();
     if (!RolePortalDomain.isAdmin()) {
-      const user = requestContext.requireUser();
       loadUserQuery.where(
         'UserOrg.organization_id',
-        user.selected_organization_id
+        caller.selected_organization_id
       );
+    }
+    // A match on a guarded field would give its value away: a caller who may not read them searches the other
+    // columns only (the users resolver refuses the ordering on them)
+    const searchesGuardedFields = canReadGuardedUserFields(caller);
+    if (opts.searchTerm && !searchesGuardedFields) {
+      whereUserMatchesUnguardedColumns(loadUserQuery, opts.searchTerm);
     }
     return paginate<UserGenerated, UserConnection>(
       'User',
-      opts,
+      searchesGuardedFields ? opts : { ...opts, searchTerm: undefined },
       undefined,
       loadUserQuery
     );
