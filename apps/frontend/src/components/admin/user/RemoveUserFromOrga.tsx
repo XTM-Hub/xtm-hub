@@ -63,6 +63,7 @@ export const RemoveUserFromOrga = ({ user }: RemoveUserFromOrgaProps) => {
       title={t('UserActions.RemoveUser')}
       confirmLabel={t('MenuActions.Remove')}
       destructive
+      maskInClarity
       trigger={trigger}
       onConfirm={() => onRemoveUser(user.id)}>
       {t('RemoveUserOrgDialog.TextRemoveThisUser', {

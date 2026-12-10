@@ -29,6 +29,7 @@
     "@filigran/design-system": "1.14.0",
     "@filigran/icon": "0.24.3",
     "@hookform/resolvers": "5.9.2",
+    "@microsoft/clarity": "1.0.2",
     "@radix-ui/react-accordion": "1.2.21",
     "@radix-ui/react-dialog": "1.2.0",
     "@radix-ui/react-popover": "1.2.0",

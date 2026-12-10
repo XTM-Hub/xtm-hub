@@ -52,11 +52,18 @@ const PageLoader = () => {
     <>
       <BreadcrumbNav value={breadcrumbValue} />
       <h1 className="sr-only">{t('MenuLinks.MyTeam')}</h1>
-      {isOrganizationAdmin ? (
-        <UserListPage organization={me.selected_organization_id} />
-      ) : (
-        <OrganizationMembersList organizationId={me.selected_organization_id} />
-      )}
+      {/* Personal data: masked in Clarity recordings. `contents` keeps the layout. */}
+      <div
+        data-clarity-mask="true"
+        className="contents">
+        {isOrganizationAdmin ? (
+          <UserListPage organization={me.selected_organization_id} />
+        ) : (
+          <OrganizationMembersList
+            organizationId={me.selected_organization_id}
+          />
+        )}
+      </div>
     </>
   );
 };

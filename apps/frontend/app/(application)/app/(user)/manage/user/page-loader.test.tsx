@@ -90,6 +90,22 @@ describe('Manage users page loader', () => {
     });
   });
 
+  it.each([
+    { description: 'a member', me: MEMBER },
+    { description: 'an organization admin', me: ORGANIZATION_ADMIN },
+  ])(
+    'should mask the page from Clarity recordings for $description',
+    ({ me }) => {
+      // Given / When
+      const { container } = testRender(<PageLoader />, { me });
+
+      // Then
+      expect(
+        container.querySelector('[data-clarity-mask="true"]')
+      ).toBeInTheDocument();
+    }
+  );
+
   it('should show the members of the organization to a member', () => {
     // Given / When
     testRender(<PageLoader />, { me: MEMBER });
