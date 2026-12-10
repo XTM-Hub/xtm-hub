@@ -302,7 +302,7 @@ export const TestHelper = {
       const [row] = await db<Manifest>('Manifest')
         .insert({
           id: uuidv4() as ManifestId,
-          product: PlatformIdentifier.Opencti,
+          product: FiligranProduct.Opencti,
           version,
           version_padded:
             ManifestFragmentHelper.validateAndFormatManifestVersion(version),
@@ -404,7 +404,7 @@ export const TestHelper = {
       const [row] = await db<ProductVersion>('ProductVersion')
         .insert({
           id: uuidv4() as ProductVersionId,
-          product: PlatformIdentifier.Opencti,
+          product: FiligranProduct.Opencti,
           version,
           version_padded:
             ManifestFragmentHelper.validateAndFormatManifestVersion(version),

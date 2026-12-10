@@ -15,7 +15,7 @@ headers {
 }
 
 body:graphql {
-  mutation NewProductVersion($product: PlatformIdentifier!, $version: String!, $releasedAt: Date) {
+  mutation NewProductVersion($product: FiligranProduct!, $version: String!, $releasedAt: Date) {
     newProductVersion(product: $product, version: $version, releasedAt: $releasedAt) {
       success
     }
@@ -39,7 +39,7 @@ docs {
   Ensure xtm-hub-token is defined in environment (requires GENERATE_MANIFEST capability)
   
   Fill variables:
-  product: PlatformIdentifier enum value (e.g. opencti, openaev)
+  product: FiligranProduct enum value (opencti, openaev, xtmone, xtmhub, opencrq)
   version: product version, e.g. 6.4.0, or an LTS version, e.g. 7.260309.0-lts.8
   releasedAt (optional): publication date of the release, the published_at of the GitHub release, e.g.
   2026-04-09T10:15:30Z. ISO 8601 date-time with an explicit Z or +hh:mm offset, fractional seconds allowed. Used as the
@@ -50,10 +50,8 @@ docs {
   - A releasedAt more than 5 minutes ahead of the Hub's clock, not a string, or not an ISO 8601 date-time with a time
     zone is rejected (INVALID_RELEASE_DATE), for every product and version. Nothing is done: no manifest generation,
     no registration, no news feed item. A date up to 5 minutes ahead is accepted and stored as given.
-  - For opencti, a non-LTS version requests the connector manifest generation and registers the version. An LTS
-    version (-lts.N suffix) skips both.
-  - For openaev, never a manifest generation nor a registration, whatever the version. Example: product openaev,
-    version 3.261104.0 only creates the news feed item below.
+  - Any product: a non-LTS version is registered (idempotent). An LTS version (-lts.N suffix) is not.
+  - Only opencti: a non-LTS version also requests the connector manifest generation, before registering.
   - For opencti and openaev, every valid version also creates one GITHUB_RELEASE news feed item, once per product
     and version (a later call with the same version does nothing, even once the item is deleted), provisioned to
     the active platforms of that product on the same release track (LTS or not) whose version passes the gate of

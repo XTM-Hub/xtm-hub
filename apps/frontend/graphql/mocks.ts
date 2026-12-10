@@ -1925,7 +1925,7 @@ export const mockRegisteredProductVersion = (overrides?: Partial<RegisteredProdu
     return {
         __typename: 'RegisteredProductVersion',
         created_at: overrides && overrides.hasOwnProperty('created_at') ? overrides.created_at! : '2021-01-15T03:18:26.145Z',
-        product: overrides && overrides.hasOwnProperty('product') ? overrides.product! : PlatformIdentifier.Openaev,
+        product: overrides && overrides.hasOwnProperty('product') ? overrides.product! : FiligranProduct.Openaev,
         version: overrides && overrides.hasOwnProperty('version') ? overrides.version! : 'agnitio',
     };
 };

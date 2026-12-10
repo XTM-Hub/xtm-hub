@@ -1656,7 +1656,7 @@ export type MutationLoginArgs = {
 
 
 export type MutationNewProductVersionArgs = {
-  product: PlatformIdentifier;
+  product: FiligranProduct;
   releasedAt: InputMaybe<Scalars['Date']['input']>;
   version: Scalars['String']['input'];
 };
@@ -2825,7 +2825,7 @@ export type RegisteredPlatformsInput = {
 export type RegisteredProductVersion = {
   __typename?: 'RegisteredProductVersion';
   created_at: Scalars['Date']['output'];
-  product: PlatformIdentifier;
+  product: FiligranProduct;
   version: Scalars['String']['output'];
 };
 
