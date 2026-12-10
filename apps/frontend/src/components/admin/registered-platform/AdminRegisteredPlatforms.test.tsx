@@ -184,6 +184,12 @@ describe('AdminRegisteredPlatforms', () => {
       'AdminRegisteredPlatforms.Credential.TokenStored',
     ],
     [
+      'an enrolled key',
+      { kind: RegisteredPlatformCredentialKind.Key },
+      'AdminRegisteredPlatforms.Credential.Kind.key',
+      'AdminRegisteredPlatforms.Credential.NoTokenStored',
+    ],
+    [
       'no credential',
       { kind: RegisteredPlatformCredentialKind.None },
       'AdminRegisteredPlatforms.Credential.Kind.none',
@@ -303,6 +309,11 @@ describe('AdminRegisteredPlatforms', () => {
       'PlatformStatuses.inactive',
       { status: PlatformConfigurationStatus.Inactive },
     ],
+    [
+      'AdminRegisteredPlatforms.Filters.Credential',
+      'AdminRegisteredPlatforms.Credential.Kind.token',
+      { credential: RegisteredPlatformCredentialKind.Token },
+    ],
   ])(
     'should fetch the platforms filtered on the %s the admin picks',
     async (filterLabel, optionLabel, expectedFilter) => {
@@ -317,6 +328,7 @@ describe('AdminRegisteredPlatforms', () => {
         identifier: null,
         status: null,
         organizationId: null,
+        credential: null,
         ...expectedFilter,
       });
     }

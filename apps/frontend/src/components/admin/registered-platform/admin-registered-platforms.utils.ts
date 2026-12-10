@@ -27,6 +27,7 @@ export interface AdminRegisteredPlatformsFilters {
   identifier: PlatformIdentifier | null;
   status: PlatformConfigurationStatus | null;
   organizationId: string | null;
+  credential: RegisteredPlatformCredentialKind | null;
   searchTerm: string | null;
 }
 
@@ -35,6 +36,7 @@ export const EMPTY_ADMIN_REGISTERED_PLATFORMS_FILTERS: AdminRegisteredPlatformsF
     identifier: null,
     status: null,
     organizationId: null,
+    credential: null,
     searchTerm: null,
   };
 
@@ -53,11 +55,17 @@ export const toAdminRegisteredPlatformsFilter = ({
   identifier,
   status,
   organizationId,
+  credential,
 }: AdminRegisteredPlatformsFilters): AdminRegisteredPlatformsFilter | null => {
-  if (identifier === null && status === null && organizationId === null) {
+  if (
+    identifier === null &&
+    status === null &&
+    organizationId === null &&
+    credential === null
+  ) {
     return null;
   }
-  return { identifier, status, organizationId };
+  return { identifier, status, organizationId, credential };
 };
 
 export const buildAdminRegisteredPlatformsVariables = ({
@@ -92,12 +100,19 @@ export const parseStatusFilterValue = (
 ): PlatformConfigurationStatus | null =>
   isValueInEnum(value, PlatformConfigurationStatus) ? value : null;
 
+export const parseCredentialFilterValue = (
+  value: string
+): RegisteredPlatformCredentialKind | null =>
+  isValueInEnum(value, RegisteredPlatformCredentialKind) ? value : null;
+
 export const CREDENTIAL_KIND_LABEL_BY_CREDENTIAL_KIND: Record<
   RegisteredPlatformCredentialKind,
   string
 > = {
   [RegisteredPlatformCredentialKind.Token]:
     'AdminRegisteredPlatforms.Credential.Kind.token',
+  [RegisteredPlatformCredentialKind.Key]:
+    'AdminRegisteredPlatforms.Credential.Kind.key',
   [RegisteredPlatformCredentialKind.None]:
     'AdminRegisteredPlatforms.Credential.Kind.none',
 };

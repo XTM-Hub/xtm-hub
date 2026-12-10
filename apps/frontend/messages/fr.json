@@ -2753,6 +2753,7 @@
     "Credential": {
       "Kind": {
         "token": "Jeton",
+        "key": "Clé",
         "none": "Aucun"
       },
       "TokenStored": "Jeton enregistré",
@@ -2762,7 +2763,9 @@
       "Product": "Produit",
       "AllProducts": "Tous les produits",
       "Status": "Statut",
-      "AllStatuses": "Tous les statuts"
+      "AllStatuses": "Tous les statuts",
+      "Credential": "Identifiant de connexion",
+      "AllCredentials": "Tous les identifiants de connexion"
     },
     "Unregister": "Désinscrire",
     "UnregisterSuccess": "La plateforme « {title} » a été désinscrite",

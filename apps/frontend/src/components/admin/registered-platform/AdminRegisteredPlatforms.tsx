@@ -12,6 +12,7 @@ import {
   getLastPageIndex,
   getRegistererName,
   normalizeAdminRegisteredPlatformsPageSize,
+  parseCredentialFilterValue,
   parseIdentifierFilterValue,
   parseStatusFilterValue,
   toAdminRegisteredPlatformRows,
@@ -361,6 +362,13 @@ export const AdminRegisteredPlatforms = () => {
     })
   );
 
+  const credentialOptions = Object.values(RegisteredPlatformCredentialKind).map(
+    (kind) => ({
+      value: kind,
+      label: t(CREDENTIAL_KIND_LABEL_BY_CREDENTIAL_KIND[kind]),
+    })
+  );
+
   return (
     // One provider for every tooltip of the table, rather than one per cell.
     <TooltipProvider>
@@ -424,6 +432,20 @@ export const AdminRegisteredPlatforms = () => {
                     updateFilters({ status: parseStatusFilterValue(value) })
                   }
                   analyticsId="admin_registered_platform_statuses_open"
+                />
+                <AdminRegisteredPlatformsSelectFilter
+                  label={t('AdminRegisteredPlatforms.Filters.Credential')}
+                  allLabel={t(
+                    'AdminRegisteredPlatforms.Filters.AllCredentials'
+                  )}
+                  value={filters.credential ?? ALL_FILTER_VALUE}
+                  options={credentialOptions}
+                  onValueChange={(value) =>
+                    updateFilters({
+                      credential: parseCredentialFilterValue(value),
+                    })
+                  }
+                  analyticsId="admin_registered_platform_credentials_open"
                 />
                 <OrganizationFilter
                   analyticsId="admin_registered_platform_organizations_open"
