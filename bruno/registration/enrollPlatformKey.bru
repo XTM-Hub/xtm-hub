@@ -1,0 +1,66 @@
+meta {
+  name: enrollPlatformKey
+  type: graphql
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/graphql-api
+  body: graphql
+  auth: inherit
+}
+
+headers {
+  XTM-Hub-Platform-Id: {{platformId}}
+  XTM-Hub-Platform-Token: {{platformToken}}
+  XTM-Hub-Platform-Assertion: {{platformAssertion}}
+}
+
+body:graphql {
+  mutation EnrollPlatformKey($input: EnrollPlatformKeyInput!) {
+    enrollPlatformKey(input: $input) {
+      status
+      tenants {
+        tenantId
+        status
+      }
+    }
+  }
+}
+
+body:graphql:vars {
+  {
+    "input": {
+      "publicKey": {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "",
+        "kid": "",
+        "alg": "EdDSA",
+        "use": "sig"
+      }
+    }
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
+
+docs {
+  Trades the platform token of a registration for the public key the platform proves it holds. Safe to repeat.
+
+  OpenCTI and XTM One (shown here): the key of the whole instance in input.publicKey (its public JWK, never the private
+  key), with the token headers of the registration and, in XTM-Hub-Platform-Assertion, an assertion signed with that
+  key (iss: the platform id, no tenant_id, no htu). Set platformId, platformToken and platformAssertion in the
+  environment, and x and kid in the variables.
+
+  OpenAEV: no headers needed; one entry per tenant, each with its own key and proof:
+  { "input": { "platformId": "...", "tenants": [{ "tenantId": "...", "token": "...", "publicKey": { ... },
+  "assertion": "<assertion signed with that tenant's key, whose tenant_id is the tenant>" }] } }
+
+  Answers, per registration: enrolled (stored now or before: the platform may forget its token), conflict (another key
+  is enrolled), not_found (no active registration matches the token). A proof that does not verify with the key sent
+  is refused with PLATFORM_ASSERTION_INVALID, and the token stays valid.
+}

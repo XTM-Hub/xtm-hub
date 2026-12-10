@@ -15,7 +15,6 @@ import {
   SectionLink,
   SectionSubLink,
 } from '@/components/menu/navigation/shared/navigation.type';
-import { useIsFeatureEnabled } from '@/hooks/use-is-feature-enabled';
 import { useTranslate } from '@/hooks/use-translate';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import {
@@ -38,9 +37,7 @@ import {
   SlackIcon,
 } from '@filigran/icon';
 import {
-  FeatureFlag,
   OrderingMode,
-  OrganizationCapability,
   PlatformIdentifier,
   PlatformTrialStatusQueryVariables,
   PortalCapability,
@@ -102,24 +99,12 @@ type SettingsLinkConfig = SectionSubLink & {
 };
 
 export const usePrivateNavigation = (): NavigationConfig => {
-  const { me, isPersonalSpace, hasCapability, hasOrganizationCapability } =
-    useContext(PortalContext);
+  const { me, isPersonalSpace, hasCapability } = useContext(PortalContext);
   const tMenu = useTranslate('Menu');
   const tMenuLinks = useTranslate('MenuLinks');
-  const isMyTeamEnabled = useIsFeatureEnabled(FeatureFlag.MyTeam);
   const locale = useLocale();
   const selectedOrganizationId = me?.selected_organization_id;
-  const currentOrganization = me?.organizations.find(
-    (organization) => organization.id === selectedOrganizationId
-  );
-  const canManageUser =
-    !!hasOrganizationCapability &&
-    !currentOrganization?.personal_space &&
-    (hasOrganizationCapability(
-      OrganizationCapability.AdministrateOrganization
-    ) ||
-      hasOrganizationCapability(OrganizationCapability.ManageAccess));
-  const canShowUsersEntry = isMyTeamEnabled ? !isPersonalSpace : canManageUser;
+  const canShowUsersEntry = !isPersonalSpace;
   const isBypass = hasCapability?.(PortalCapability.Bypass) ?? false;
   const accessGroupLabel = tMenuLinks('SettingsAccess');
   const communityGroupLabel = tMenuLinks('SettingsCommunity');
@@ -478,7 +463,7 @@ export const usePrivateNavigation = (): NavigationConfig => {
           {
             key: 'users',
             analyticsId: 'nav_users_open',
-            label: isMyTeamEnabled ? tMenuLinks('MyTeam') : tMenuLinks('Users'),
+            label: tMenuLinks('MyTeam'),
             icon: IndividualIcon,
             pathPrefix: `/${APP_PATH}/manage/user`,
             href: `/${APP_PATH}/manage/user`,

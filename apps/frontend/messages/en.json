@@ -775,7 +775,6 @@
     "Security": "Security",
     "Settings": "Settings",
     "SettingsLabel": "Settings menu",
-    "Users": "Users",
     "MyTeam": "My team",
     "NewsFeed": "News feed",
     "VotingRound": "Feature voting",
@@ -2485,14 +2484,12 @@
     "Roles": "Roles",
     "Status": "Status",
     "TabTitle": "Users",
-    "Title": "Users list",
     "UserForm": {
       "Email": "Email",
       "Password": "Password",
       "SelectOrganization": "Select an organization",
       "SelectRoles": "Select roles"
-    },
-    "Capability": "Capability"
+    }
   },
   "Utils": {
     "Cancel": "Cancel",
