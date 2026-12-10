@@ -79,6 +79,17 @@ const MANAGE_NAMED_ORGANIZATION_USERS = {
   'secondOrgaAdmin.token': NotFoundErrorCode.NotFound,
 } as const satisfies Expected;
 
+// Whoever may manage the users of Filigran still finds nothing of a user that does not wait to join it. platformAdmin
+// is BYPASS: an admin is not bound to an organization, so the user only has to be pending somewhere
+const MANAGE_NAMED_ORGANIZATION_USERS_NOT_PENDING = {
+  ...MANAGE_NAMED_ORGANIZATION_USERS,
+  'holds:organization:ADMINISTRATE_ORGANIZATION': NotFoundErrorCode.NotFound,
+  'holds:organization:ADMINISTRATE_ORGANIZATION.token':
+    NotFoundErrorCode.NotFound,
+  'holds:organization:MANAGE_ACCESS': NotFoundErrorCode.NotFound,
+  'holds:organization:MANAGE_ACCESS.token': NotFoundErrorCode.NotFound,
+} as const satisfies Expected;
+
 // What the session alone may run: no API token, whatever its user holds
 const SESSION_ONLY = {
   ...TestHelper.expectedAccess.LOGGED_IN,
@@ -99,6 +110,17 @@ const TARGET_USER: UserLoadUserBy = {
   ...contextSimpleUserFiligran2.user,
   id: FILIGRAN.USERS.SIMPLE.ID,
   email: 'target@filigran.io',
+};
+
+// The target waits to join Filigran, or another organization: the guard of a pending user answers for the organization
+// the operation names
+const PENDING_IN_FILIGRAN_TARGET = {
+  user_id: TARGET_USER.id,
+  organization_id: FILIGRAN.ID,
+};
+const PENDING_ELSEWHERE_TARGET = {
+  user_id: TARGET_USER.id,
+  organization_id: SECOND.ID,
 };
 
 // What the profile operations answer, in the shape of the GraphQL type
@@ -395,14 +417,51 @@ describe('acceptPendingUserInOrganization mutation', () => {
         .mockResolvedValue(TARGET_USER),
     capabilities: MANAGE_USERS_CAPABILITIES,
     expected: MANAGE_NAMED_ORGANIZATION_USERS,
-    prepare: () =>
-      Promise.resolve({
+    prepare: async () => {
+      await TestHelper.user_OrganizationPending.create(
+        PENDING_IN_FILIGRAN_TARGET
+      );
+      return {
         variables: { user_id: TARGET_USER.id, organization_id: FILIGRAN.ID },
         expectedData: {
           acceptPendingUserInOrganization: { email: TARGET_USER.email },
         },
-        cleanup: () => Promise.resolve(),
-      }),
+        cleanup: () =>
+          TestHelper.user_OrganizationPending.delete(
+            PENDING_IN_FILIGRAN_TARGET
+          ),
+      };
+    },
+  });
+});
+
+describe('acceptPendingUserInOrganization mutation for a user pending in another organization', () => {
+  TestHelper.expectAccessMatrix({
+    operation: `mutation ($user_id: UserId!, $organization_id: OrganizationId!) {
+      acceptPendingUserInOrganization(user_id: $user_id, organization_id: $organization_id) { email }
+    }`,
+    guarded: () =>
+      vi
+        .spyOn(UserOrganizationApp, 'acceptPendingUserInOrganization')
+        .mockResolvedValue(TARGET_USER),
+    capabilities: MANAGE_USERS_CAPABILITIES,
+    expected: MANAGE_NAMED_ORGANIZATION_USERS_NOT_PENDING,
+    prepare: async () => {
+      await TestHelper.user_OrganizationPending.create(
+        PENDING_ELSEWHERE_TARGET
+      );
+      return {
+        variables: {
+          user_id: TARGET_USER.id,
+          organization_id: FILIGRAN.ID,
+        },
+        expectedData: {
+          acceptPendingUserInOrganization: { email: TARGET_USER.email },
+        },
+        cleanup: () =>
+          TestHelper.user_OrganizationPending.delete(PENDING_ELSEWHERE_TARGET),
+      };
+    },
   });
 });
 
@@ -417,14 +476,51 @@ describe('removePendingUserFromOrganization mutation', () => {
         .mockResolvedValue(TARGET_USER),
     capabilities: MANAGE_USERS_CAPABILITIES,
     expected: MANAGE_NAMED_ORGANIZATION_USERS,
-    prepare: () =>
-      Promise.resolve({
+    prepare: async () => {
+      await TestHelper.user_OrganizationPending.create(
+        PENDING_IN_FILIGRAN_TARGET
+      );
+      return {
         variables: { user_id: TARGET_USER.id, organization_id: FILIGRAN.ID },
         expectedData: {
           removePendingUserFromOrganization: { email: TARGET_USER.email },
         },
-        cleanup: () => Promise.resolve(),
-      }),
+        cleanup: () =>
+          TestHelper.user_OrganizationPending.delete(
+            PENDING_IN_FILIGRAN_TARGET
+          ),
+      };
+    },
+  });
+});
+
+describe('removePendingUserFromOrganization mutation for a user pending in another organization', () => {
+  TestHelper.expectAccessMatrix({
+    operation: `mutation ($user_id: UserId!, $organization_id: OrganizationId!) {
+      removePendingUserFromOrganization(user_id: $user_id, organization_id: $organization_id) { email }
+    }`,
+    guarded: () =>
+      vi
+        .spyOn(UserOrganizationApp, 'removePendingUserFromOrganization')
+        .mockResolvedValue(TARGET_USER),
+    capabilities: MANAGE_USERS_CAPABILITIES,
+    expected: MANAGE_NAMED_ORGANIZATION_USERS_NOT_PENDING,
+    prepare: async () => {
+      await TestHelper.user_OrganizationPending.create(
+        PENDING_ELSEWHERE_TARGET
+      );
+      return {
+        variables: {
+          user_id: TARGET_USER.id,
+          organization_id: FILIGRAN.ID,
+        },
+        expectedData: {
+          removePendingUserFromOrganization: { email: TARGET_USER.email },
+        },
+        cleanup: () =>
+          TestHelper.user_OrganizationPending.delete(PENDING_ELSEWHERE_TARGET),
+      };
+    },
   });
 });
 

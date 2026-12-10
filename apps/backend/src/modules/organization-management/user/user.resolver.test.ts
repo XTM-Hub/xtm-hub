@@ -54,6 +54,7 @@ import { auth0ClientMock } from '../../../thirdparty/auth0/mock';
 import {
   BadRequestErrorCode,
   ErrorCode,
+  NotFoundErrorCode,
 } from '../../../utils/error/error.code';
 import { ErrorType } from '../../../utils/error/error.type';
 import { loginFromProvider } from '../../security-management/authentication/auth-user';
@@ -889,6 +890,20 @@ describe('user mutation resolver', () => {
   });
 
   describe('acceptPendingUserInOrganization', () => {
+    // The guard of the operation refuses a user that does not wait to join the organization
+    const PENDING = {
+      user_id: contextSimpleUserSecondOrga.user.id,
+      organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+    };
+
+    beforeEach(async () => {
+      await TestHelper.user_OrganizationPending.create(PENDING);
+    });
+
+    afterEach(async () => {
+      await TestHelper.user_OrganizationPending.delete(PENDING);
+    });
+
     it('should delegate to UserOrganizationApp.acceptPendingUserInOrganization and return mapped user', async () => {
       const acceptedUser = contextSimpleUserSecondOrga.user;
       const acceptPendingUserInOrganizationSpy = vi
@@ -1015,6 +1030,35 @@ describe('user mutation resolver', () => {
       // Then
       expect(usersPendingOrg).toHaveLength(0);
       await UserHelper.removeUser({ email: pendingUser.email });
+    });
+
+    it('should refuse a user that waits to join another organization and leave it pending', async () => {
+      // Given
+      const pendingElsewhere = {
+        user_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
+        organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
+      };
+      await TestHelper.user_OrganizationPending.create(pendingElsewhere);
+
+      // When
+      const call = usersResolver.Mutation!.removePendingUserFromOrganization!(
+        {},
+        {
+          user_id: pendingElsewhere.user_id,
+          organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        },
+        contextAdminSecondOrga,
+        GRAPHQL_RESOLVE_INFO
+      );
+
+      // Then
+      await expect(call).rejects.toMatchObject({
+        message: NotFoundErrorCode.NotFound,
+      });
+      expect(
+        await TestHelper.user_OrganizationPending.loadAll(pendingElsewhere)
+      ).toHaveLength(1);
+      await TestHelper.user_OrganizationPending.delete(pendingElsewhere);
     });
 
     it('should dispatch event when pending user is removed from organization', async () => {

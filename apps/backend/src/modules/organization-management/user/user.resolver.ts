@@ -35,6 +35,7 @@ import {
   bypassOnlyGuard,
   loggedInGuard,
 } from '../../../security/guarded/guards/portal.guard';
+import { belongTo } from '../../../security/guarded/ownership';
 import { fromArg } from '../../../security/guarded/sources';
 import { ErrorCode, UnknownErrorCode } from '../../../utils/error/error.code';
 import { mapToGraphQLError } from '../../../utils/error/error.mapping';
@@ -297,7 +298,9 @@ class UserMutations {
   };
 
   @Guarded(
-    manageOrganizationUsers<MutationRemoveUserFromOrganizationArgs>(fromArg('organization_id'))
+    manageOrganizationUsers<MutationRemoveUserFromOrganizationArgs>(
+      fromArg('organization_id')
+    )
   )
   static readonly removeUserFromOrganization: NonNullable<
     MutationResolvers['removeUserFromOrganization']
@@ -361,7 +364,9 @@ class UserMutations {
   };
 
   @Guarded(
-    manageOrganizationUsers<MutationAcceptPendingUserInOrganizationArgs>(fromArg('organization_id'))
+    manageOrganizationUsers<MutationAcceptPendingUserInOrganizationArgs>(
+      fromArg('organization_id')
+    ).targets(belongTo('User_Organization_Pending', ({ user_id }) => [user_id]))
   )
   static readonly acceptPendingUserInOrganization: NonNullable<
     MutationResolvers['acceptPendingUserInOrganization']
@@ -386,7 +391,9 @@ class UserMutations {
   };
 
   @Guarded(
-    manageOrganizationUsers<MutationRemovePendingUserFromOrganizationArgs>(fromArg('organization_id'))
+    manageOrganizationUsers<MutationRemovePendingUserFromOrganizationArgs>(
+      fromArg('organization_id')
+    ).targets(belongTo('User_Organization_Pending', ({ user_id }) => [user_id]))
   )
   static readonly removePendingUserFromOrganization: NonNullable<
     MutationResolvers['removePendingUserFromOrganization']
