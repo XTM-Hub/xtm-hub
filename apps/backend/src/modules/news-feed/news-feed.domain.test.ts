@@ -84,9 +84,9 @@ describe('newsFeedDomain', () => {
 
     it.each`
       description                 | version         | expected
-      ${'below the shipped gate'} | ${'3.261117.0'} | ${false}
-      ${'at the shipped gate'}    | ${'3.261118.0'} | ${true}
-      ${'above the shipped gate'} | ${'3.261119.0'} | ${true}
+      ${'below the shipped gate'} | ${'3.261209.0'} | ${false}
+      ${'at the shipped gate'}    | ${'3.261210.0'} | ${true}
+      ${'above the shipped gate'} | ${'3.261211.0'} | ${true}
     `(
       'should list the blogpost type for OpenAEV $description ($version): $expected',
       ({ version, expected }) => {

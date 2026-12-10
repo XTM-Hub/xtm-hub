@@ -343,8 +343,8 @@ describe('newsFeedApp', () => {
 
       it.each`
         description                 | version         | expected
-        ${'below the shipped gate'} | ${'3.261117.0'} | ${false}
-        ${'at the shipped gate'}    | ${'3.261118.0'} | ${true}
+        ${'below the shipped gate'} | ${'3.261209.0'} | ${false}
+        ${'at the shipped gate'}    | ${'3.261210.0'} | ${true}
       `(
         'should list BLOG_POST with the shipped gate only when the OpenAEV version is $description ($version): $expected',
         async ({ version, expected }) => {

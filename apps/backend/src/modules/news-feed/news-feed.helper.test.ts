@@ -95,11 +95,11 @@ describe('news-feed.helper', () => {
         originalBlogpostSupport;
     });
 
-    it('is enabled from OpenCTI 7.261106.0 and the OpenAEV placeholder 3.261118.0, and disabled for XTM One in the shipped configuration', () => {
+    it('is enabled from OpenCTI 7.261106.0 and OpenAEV 3.261210.0, and disabled for XTM One in the shipped configuration', () => {
       // Given the shipped configuration
       expect(RequiredPlatformVersions.NewsFeedBlogpostSupport).toEqual({
         [PlatformIdentifier.Opencti]: '7.261106.0',
-        [PlatformIdentifier.Openaev]: '3.261118.0',
+        [PlatformIdentifier.Openaev]: '3.261210.0',
         [PlatformIdentifier.Xtmone]: null,
       });
 
@@ -116,17 +116,17 @@ describe('news-feed.helper', () => {
           '7.261105.0'
         )
       ).toBe(false);
-      // And OpenAEV follows its placeholder version
+      // And OpenAEV follows its release version
       expect(
         doesPlatformSupportBlogpostNewsFeed(
           PlatformIdentifier.Openaev,
-          '3.261118.0'
+          '3.261210.0'
         )
       ).toBe(true);
       expect(
         doesPlatformSupportBlogpostNewsFeed(
           PlatformIdentifier.Openaev,
-          '3.261117.0'
+          '3.261209.0'
         )
       ).toBe(false);
       // And XTM One never gets blogposts, whatever its version
