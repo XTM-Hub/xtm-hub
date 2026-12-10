@@ -16,6 +16,7 @@ import {
 import { requestContext } from '../../context/request.context';
 import DeploymentRequest from '../../model/kanel/public/DeploymentRequest';
 import {
+  AlreadyExistsErrorCode,
   BadRequestErrorCode,
   ErrorCode,
   NotFoundErrorCode,
@@ -668,6 +669,77 @@ describe('registration app, registering with a public key', () => {
       expect(registrations).toHaveLength(1);
       expect(registrations[0]?.token).toBeNull();
     });
+
+    it('should refuse a key another registration of the platform holds, and keep the deployment token', async () => {
+      // Given
+      const trial = await createTrial();
+      const platformId = newPlatformId();
+      const key = await createKey(platformId);
+      await register({ platformId, publicKey: key.publicJwk });
+
+      // When
+      const call = autoRegister(trial, platformId, key.publicJwk);
+
+      // Then
+      await expect(call).rejects.toThrow(
+        AlreadyExistsErrorCode.PlatformPublicKeyAlreadyEnrolled
+      );
+      expect(await loadRegistrations(platformId)).toEqual([
+        expect.objectContaining({
+          public_key_id: key.publicJwk.kid,
+        }),
+      ]);
+      const [deploymentRequest] = await TestHelper.deploymentRequest.loadMany({
+        id: trial.id,
+      });
+      expect(deploymentRequest?.platform_token_consumed_at).toBeNull();
+    });
+
+    it.each([
+      { name: 'with another key', withKey: true },
+      { name: 'without a key', withKey: false },
+    ])(
+      'should refuse a registration $name of a trial whose registration already holds a key, and keep the deployment token',
+      async ({ withKey }) => {
+        // Given
+        const trial = await createTrial();
+        const platformId = newPlatformId();
+        const enrolledKey = await createKey(platformId);
+        await TestHelper.platformConfiguration.create({
+          service_instance_id: trial.service_instance_id,
+          platform_id: platformId,
+          token: null,
+          public_key: JSON.stringify(storedKeyOf(enrolledKey.publicJwk)),
+          public_key_id: enrolledKey.publicJwk.kid,
+          key_enrolled_at: new Date(),
+        });
+        const otherKey = await createKey(platformId);
+
+        // When
+        const call = autoRegister(
+          trial,
+          platformId,
+          withKey ? otherKey.publicJwk : undefined
+        );
+
+        // Then
+        await expect(call).rejects.toThrow(
+          NotFoundErrorCode.DeploymentRequestNotFound
+        );
+        expect(await loadRegistrations(platformId)).toEqual([
+          expect.objectContaining({
+            token: null,
+            public_key_id: enrolledKey.publicJwk.kid,
+          }),
+        ]);
+        const [deploymentRequest] = await TestHelper.deploymentRequest.loadMany(
+          {
+            id: trial.id,
+          }
+        );
+        expect(deploymentRequest?.platform_token_consumed_at).toBeNull();
+      }
+    );
 
     it('should refuse an invalid public key, and register nothing', async () => {
       // Given

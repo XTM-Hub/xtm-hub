@@ -20,6 +20,7 @@ import { ErrorCode } from '../../../utils/error/error.code';
 import { formatRawObject } from '../../../utils/query-raw.util';
 import { isUuid } from '../../../utils/uuid.util';
 import { DeploymentRequestDomain } from '../../deployment/deployment.domain';
+import { PLATFORM_ASSERTION_KID_MAX_LENGTH } from '../../security-management/token/platform-assertion.util';
 import type { PlatformConfigurationInput } from '../registration.domain';
 import { platformIdentifierMappedByServiceDefinitionIdentifier } from '../registration.mapping';
 
@@ -49,7 +50,7 @@ const PlatformConfigurationValidationSchema = z.union([
   PlatformConfigurationFieldsSchema.extend({
     token: z.null(),
     public_key: z.string().min(1),
-    public_key_id: z.string().min(1).max(255),
+    public_key_id: z.string().min(1).max(PLATFORM_ASSERTION_KID_MAX_LENGTH),
     key_enrolled_at: z.date(),
   }).strict(),
 ]);
@@ -467,20 +468,23 @@ export const PlatformConfigurationDomain = {
     });
   },
 
+  // Whether the registration was written: false when it already holds a key.
   upsertConfiguration: async (
     serviceInstanceId: ServiceInstanceId,
     config: PlatformConfigurationInput
-  ) => {
-    await db<PlatformConfiguration>('PlatformConfiguration')
+  ): Promise<boolean> => {
+    const written = await db<PlatformConfiguration>('PlatformConfiguration')
       .insert({
         service_instance_id: serviceInstanceId,
         ...config,
       })
+      .returning('service_instance_id')
       .onConflict('service_instance_id')
       .merge()
       // A registration that enrolled a key no longer has a token: a deployment token read before the enrollment
       // committed must not come back next to the key, nor replace it.
       .whereNull('PlatformConfiguration.public_key_id');
+    return written.length > 0;
   },
 
   deleteConfigurationBy: async (conditions: PlatformConfigurationMutator) => {

@@ -3,10 +3,11 @@ import {
   RegisterPlatformMutation,
 } from '@graphql/generated';
 
-const REQUIRED_PUBLIC_KEY_MEMBERS = ['kty', 'crv', 'x', 'kid'] as const;
-
 const isNonEmptyString = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0;
+
+const isJsonObject = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
  * Reads the public key a platform puts in its register link: the JSON of its public JWK. Returns null when the link
@@ -25,13 +26,10 @@ export const parsePublicKeyParameter = (
   } catch {
     return undefined;
   }
-  if (typeof jwk !== 'object' || jwk === null || Array.isArray(jwk)) {
+  if (!isJsonObject(jwk)) {
     return undefined;
   }
-  const members = jwk as Record<string, unknown>;
-  const [kty, crv, x, kid] = REQUIRED_PUBLIC_KEY_MEMBERS.map(
-    (member) => members[member]
-  );
+  const { kty, crv, x, kid, alg, use } = jwk;
   if (
     !isNonEmptyString(kty) ||
     !isNonEmptyString(crv) ||
@@ -40,7 +38,6 @@ export const parsePublicKeyParameter = (
   ) {
     return undefined;
   }
-  const { alg, use } = members;
   return {
     kty,
     crv,

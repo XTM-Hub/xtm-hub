@@ -8,6 +8,11 @@ export type HeadersOf = {
 };
 
 // The one reader of the platform headers: a header that is not a non-empty string is absent.
+// A consumed token (the trial registered or enrolled its public key) authenticates nothing.
+export const hasConsumedPlatformToken = (
+  deploymentRequest: Pick<DeploymentRequest, 'platform_token_consumed_at'>
+): boolean => Boolean(deploymentRequest.platform_token_consumed_at);
+
 export const readHeaderValue = (
   req: HeadersOf | undefined,
   name: string
@@ -33,10 +38,9 @@ export const validateAndGetRequestedPlatformToken = async ({
       platform_token: token,
     });
 
-  // A consumed token (the trial registered or enrolled its public key) authenticates nothing.
   const isValid =
     deploymentRequest &&
-    !deploymentRequest.platform_token_consumed_at &&
+    !hasConsumedPlatformToken(deploymentRequest) &&
     (deploymentRequest.platform_id === null
       ? allowUnbound
       : deploymentRequest.platform_id === platform_id);

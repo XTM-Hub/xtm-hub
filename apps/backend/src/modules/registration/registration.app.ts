@@ -58,6 +58,7 @@ import { NewsFeedApp } from '../news-feed/news-feed.app';
 import { OrganizationDomain } from '../organization-management/organization/organization.domain';
 import { UserDomain } from '../organization-management/user/user-domain/user.domain';
 import { AuthHelper } from '../security-management/capability/auth.helper';
+import { hasConsumedPlatformToken } from '../security-management/token/platform-token.util';
 import { ServiceDefinitionDomain } from '../service/definition/service-definition.domain';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
 import { SubscriptionDomain } from '../subscription/subscription.domain';
@@ -104,6 +105,14 @@ const loadRegistration = async (
     { ...filter, tenant_id: null }
   );
 };
+
+// Another registration of this platform and tenant holds the key.
+const toPlatformKeyAlreadyEnrolledError = (error: unknown) =>
+  isUniqueConstraintViolation(error, PLATFORM_KEY_UNIQUE_CONSTRAINT)
+    ? new Error(AlreadyExistsErrorCode.PlatformPublicKeyAlreadyEnrolled, {
+        cause: error,
+      })
+    : error;
 
 // The credential a registration holds: the public key the platform registered with, else the token.
 const buildPlatformCredential = (
@@ -455,16 +464,7 @@ export const RegistrationApp = {
         }
       );
     } catch (error) {
-      // Another registration of this platform and tenant holds the key.
-      if (isUniqueConstraintViolation(error, PLATFORM_KEY_UNIQUE_CONSTRAINT)) {
-        throw new Error(
-          AlreadyExistsErrorCode.PlatformPublicKeyAlreadyEnrolled,
-          {
-            cause: error,
-          }
-        );
-      }
-      throw error;
+      throw toPlatformKeyAlreadyEnrolledError(error);
     }
     if (takeover) {
       logApp.info('Platform taken over by another organization', {
@@ -777,7 +777,7 @@ export const RegistrationApp = {
       });
 
     // A consumed token (the trial already holds a key) is refused like an unknown one.
-    if (!deploymentRequest || deploymentRequest.platform_token_consumed_at) {
+    if (!deploymentRequest || hasConsumedPlatformToken(deploymentRequest)) {
       throw new Error(NotFoundErrorCode.DeploymentRequestNotFound);
     }
 
@@ -848,60 +848,70 @@ export const RegistrationApp = {
     );
 
     // The same lock as registerPlatform: a registration of the platform from its register page waits for this one.
-    await withAdvisoryLock(
-      PLATFORM_REGISTRATION_LOCK_NAMESPACE,
-      input.platform.id,
-      async () => {
-        // With a key, the deployment token is used once: of two concurrent registrations with it, the second is refused
-        // and writes nothing.
-        if (
-          storedPublicKey &&
-          !(await DeploymentRequestDomain.consumePlatformToken(
-            deploymentRequest.id
-          ))
-        ) {
-          throw new Error(NotFoundErrorCode.DeploymentRequestNotFound);
-        }
-        await Promise.all([
-          PlatformConfigurationDomain.upsertConfiguration(
-            deploymentRequest.service_instance_id,
-            configuration
-          ),
-          ServiceInstanceDomain.updateServiceInstance(
-            deploymentRequest.service_instance_id,
-            {
-              creation_status: ServiceInstanceCreationStatus.Ready,
-            }
-          ),
-        ]);
-
-        try {
-          const selectedOrga = await OrganizationDomain.loadOrganizationBy({
-            id: deploymentRequest.organization_requester_id,
-          });
-
-          if (!selectedOrga) {
-            throw new Error(NotFoundErrorCode.OrganizationNotFound);
+    try {
+      await withAdvisoryLock(
+        PLATFORM_REGISTRATION_LOCK_NAMESPACE,
+        input.platform.id,
+        async () => {
+          // With a key, the deployment token is used once: of two concurrent registrations with it, the second is refused
+          // and writes nothing.
+          if (
+            storedPublicKey &&
+            !(await DeploymentRequestDomain.consumePlatformToken(
+              deploymentRequest.id
+            ))
+          ) {
+            throw new Error(NotFoundErrorCode.DeploymentRequestNotFound);
           }
-          const registerEvent = TelemetryHelper.buildRegisterEvent(
-            selectedOrga,
-            deploymentRequest.user_requester_id,
-            platformIdentifier,
-            input.platform.id,
-            input.platform.contract,
-            input.platform.version,
-            input.platform.url,
-            input.existing_users_count ?? undefined,
-            input.platform.tenantId ?? undefined
-          );
-          await TelemetryApp.sendTelemetryEvent(registerEvent);
-        } catch (error) {
-          logApp.error('Unable to send telemetry event for registration', {
-            error,
-          });
+          const [written] = await Promise.all([
+            PlatformConfigurationDomain.upsertConfiguration(
+              deploymentRequest.service_instance_id,
+              configuration
+            ),
+            ServiceInstanceDomain.updateServiceInstance(
+              deploymentRequest.service_instance_id,
+              {
+                creation_status: ServiceInstanceCreationStatus.Ready,
+              }
+            ),
+          ]);
+          // Nothing written: the registration of the trial already holds a key, so its deployment token no longer
+          // vouches for it, like a consumed one. Refusing rolls the consumption back.
+          if (!written) {
+            throw new Error(NotFoundErrorCode.DeploymentRequestNotFound);
+          }
         }
+      );
+    } catch (error) {
+      throw toPlatformKeyAlreadyEnrolledError(error);
+    }
+
+    // After the commit: a slow telemetry call must not hold the lock of the platform.
+    try {
+      const selectedOrga = await OrganizationDomain.loadOrganizationBy({
+        id: deploymentRequest.organization_requester_id,
+      });
+
+      if (!selectedOrga) {
+        throw new Error(NotFoundErrorCode.OrganizationNotFound);
       }
-    );
+      const registerEvent = TelemetryHelper.buildRegisterEvent(
+        selectedOrga,
+        deploymentRequest.user_requester_id,
+        platformIdentifier,
+        input.platform.id,
+        input.platform.contract,
+        input.platform.version,
+        input.platform.url,
+        input.existing_users_count ?? undefined,
+        input.platform.tenantId ?? undefined
+      );
+      await TelemetryApp.sendTelemetryEvent(registerEvent);
+    } catch (error) {
+      logApp.error('Unable to send telemetry event for registration', {
+        error,
+      });
+    }
 
     // After the commit, fire and forget: it never throws and must not delay nor break the registration
     void NewsFeedApp.backfillBlogpostsForPlatform({
