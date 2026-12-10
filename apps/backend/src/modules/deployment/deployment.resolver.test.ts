@@ -1,10 +1,14 @@
+import { v4 as uuidv4 } from 'uuid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../../knexfile';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
+  contextAdminSecondOrgaForGuards,
   contextRegistererUserSecondOrga,
+  contextSimpleUserFiligran2,
+  contextSystemToken,
   GRAPHQL_RESOLVE_INFO,
-  requestContextRegistererUserSecondOrga,
+  requestContextAdminSecondOrgaForGuards,
   requestContextSystemUserManageDeployment,
   TEST_ORGANIZATIONS,
 } from '../../../tests/tests.const';
@@ -21,19 +25,34 @@ import {
   DeploymentRequestUseCase,
   PlatformDeploymentRequestConnection,
   PlatformIdentifier,
+  PortalCapability,
   QueryDeploymentRequestsArgs,
   QueryDeploymentRequestsListArgs,
   RegisteredPlatform,
   ReorderDeploymentRequestInQueueDirection,
 } from '../../__generated__/resolvers-types';
 import { requestContext } from '../../context/request.context';
+import { CapabilityPortalId } from '../../model/kanel/public/CapabilityPortal';
 import { DeploymentRequestId } from '../../model/kanel/public/DeploymentRequest';
 import DeploymentRequestQuota from '../../model/kanel/public/DeploymentRequestQuota';
+import { OwnershipDomain } from '../../security/guarded/ownership.domain';
 import { ErrorCode } from '../../utils/error/error.code';
 import { ErrorType } from '../../utils/error/error.type';
 import { DeploymentApp } from './deployment.app';
 import { DeploymentRequestDomain } from './deployment.domain';
 import resolver from './deployment.resolver';
+
+const trialsManagerContext = {
+  ...contextSimpleUserFiligran2,
+  user: {
+    ...contextSimpleUserFiligran2.user,
+    capabilities: [
+      PortalCapability.ReadTrials,
+      PortalCapability.ModifyTrials,
+      PortalCapability.ModifyTrialsQuota,
+    ].map((name) => ({ id: `holder-${name}` as CapabilityPortalId, name })),
+  },
+} as typeof contextSimpleUserFiligran2;
 
 describe('deployment resolver', () => {
   afterEach(async () => {
@@ -41,11 +60,11 @@ describe('deployment resolver', () => {
   });
   describe('createDeploymentRequest', () => {
     beforeEach(() => {
-      requestContext.set(requestContextRegistererUserSecondOrga);
+      requestContext.set(requestContextAdminSecondOrgaForGuards);
     });
     it('should return the bundle deployment request created', async () => {
-      const deployment = await resolver.Mutation.createDeploymentRequest(
-        undefined,
+      const deployment = await resolver.Mutation!.createDeploymentRequest!(
+        {},
         {
           input: {
             activity_sector:
@@ -64,7 +83,9 @@ describe('deployment resolver', () => {
             region: DeploymentRequestPlatformRegion.UsEast,
             source: DeploymentRequestSource.Xtmhub,
           },
-        }
+        },
+        contextAdminSecondOrgaForGuards,
+        GRAPHQL_RESOLVE_INFO
       );
       expect(deployment).toMatchObject({
         activity_sector:
@@ -109,14 +130,17 @@ describe('deployment resolver', () => {
         actual_state: DeploymentRequestPlatformState.Unprovisioned,
       });
 
-      const updatedDeployment = await resolver.Mutation.updateDeploymentRequest(
-        undefined,
+      const updatedDeployment = await resolver.Mutation!
+        .updateDeploymentRequest!(
+        {},
         {
           input: {
             id: initialDeployment.id,
             actual_state: DeploymentRequestPlatformState.Provisioning,
           },
-        }
+        },
+        contextSystemToken,
+        GRAPHQL_RESOLVE_INFO
       );
 
       expect(updatedDeployment).toMatchObject({
@@ -130,8 +154,10 @@ describe('deployment resolver', () => {
         end_date: null,
       });
 
-      const updatedActiveDeployment =
-        await resolver.Mutation.updateDeploymentRequest(undefined, {
+      const updatedActiveDeployment = await resolver.Mutation!
+        .updateDeploymentRequest!(
+        {},
+        {
           input: {
             id: initialDeployment.id,
             actual_state: DeploymentRequestPlatformState.Provisioning,
@@ -140,7 +166,10 @@ describe('deployment resolver', () => {
             platform_id: 'fake product instance id',
             failure_reason: 'not failed',
           },
-        });
+        },
+        contextSystemToken,
+        GRAPHQL_RESOLVE_INFO
+      );
       expect(updatedActiveDeployment).toMatchObject({
         activity_sector:
           DeploymentRequestActivitySector.ComputerNetworkSecurity,
@@ -174,9 +203,12 @@ describe('deployment resolver', () => {
         actual_state: DeploymentRequestPlatformState.Removed,
       };
 
-      const call = resolver.Mutation.updateDeploymentRequest(undefined, {
-        input: updates,
-      });
+      const call = resolver.Mutation!.updateDeploymentRequest!(
+        {},
+        { input: updates },
+        contextSystemToken,
+        GRAPHQL_RESOLVE_INFO
+      );
 
       await expect(call).rejects.toMatchObject({
         name: ErrorType.BadRequest,
@@ -205,8 +237,13 @@ describe('deployment resolver', () => {
           DeploymentRequestPlatformRegion.EuWest,
           DeploymentRequestPlatformRegion.UsEast,
         ]);
-      const availableDeployments =
-        await resolver.Query.deploymentRequestsAvailable();
+      const availableDeployments = await resolver.Query!
+        .deploymentRequestsAvailable!(
+        {},
+        {},
+        trialsManagerContext,
+        GRAPHQL_RESOLVE_INFO
+      );
 
       expect(availableDeployments).toStrictEqual([
         {
@@ -249,9 +286,11 @@ describe('deployment resolver — unit tests', () => {
         'loadPlatformDeploymentRequests'
       ).mockResolvedValue(expected);
 
-      const result = await resolver.Query.deploymentRequests(
-        undefined,
-        {} as unknown as QueryDeploymentRequestsArgs
+      const result = await resolver.Query!.deploymentRequests!(
+        {},
+        {} as unknown as QueryDeploymentRequestsArgs,
+        contextSystemToken,
+        GRAPHQL_RESOLVE_INFO
       );
 
       expect(result).toEqual(expected);
@@ -263,9 +302,11 @@ describe('deployment resolver — unit tests', () => {
         'loadPlatformDeploymentRequests'
       ).mockRejectedValue(new Error(ErrorCode.DeploymentRequestNotFound));
 
-      const call = resolver.Query.deploymentRequests(
-        undefined,
-        {} as unknown as QueryDeploymentRequestsArgs
+      const call = resolver.Query!.deploymentRequests!(
+        {},
+        {} as unknown as QueryDeploymentRequestsArgs,
+        contextSystemToken,
+        GRAPHQL_RESOLVE_INFO
       );
       await expect(call).rejects.toMatchObject({ name: ErrorType.NotFound });
     });
@@ -279,9 +320,11 @@ describe('deployment resolver — unit tests', () => {
         'loadDeploymentRequests'
       ).mockResolvedValue(expected);
 
-      const result = await resolver.Query.deploymentRequestsList(
-        undefined,
-        {} as unknown as QueryDeploymentRequestsListArgs
+      const result = await resolver.Query!.deploymentRequestsList!(
+        {},
+        {} as unknown as QueryDeploymentRequestsListArgs,
+        trialsManagerContext,
+        GRAPHQL_RESOLVE_INFO
       );
 
       expect(result).toEqual(expected);
@@ -295,31 +338,48 @@ describe('deployment resolver — unit tests', () => {
         new Error(ErrorCode.DeploymentRequestHubStatusNotQueued)
       );
 
-      const call = resolver.Query.deploymentRequestsList(
-        undefined,
-        {} as unknown as QueryDeploymentRequestsListArgs
+      const call = resolver.Query!.deploymentRequestsList!(
+        {},
+        {} as unknown as QueryDeploymentRequestsListArgs,
+        trialsManagerContext,
+        GRAPHQL_RESOLVE_INFO
       );
       await expect(call).rejects.toMatchObject({ name: ErrorType.BadRequest });
     });
   });
 
   describe('cancel deployment request GraphQL mutation', () => {
+    const deploymentRequestId = uuidv4() as DeploymentRequestId;
+
+    beforeEach(() => {
+      // The request is the caller's: the guard is proved by the access test
+      vi.spyOn(OwnershipDomain, 'countOwnedRows').mockResolvedValue(1);
+    });
+
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
     it('should call DeploymentApp.cancelDeploymentRequest with isAdmin=false', async () => {
-      const expected = { id: 'req-1' } as unknown as DeploymentRequest;
+      const expected = {
+        id: deploymentRequestId,
+      } as unknown as DeploymentRequest;
       vi.spyOn(DeploymentApp, 'cancelDeploymentRequest').mockResolvedValue(
         expected
       );
 
-      const result = await resolver.Mutation.cancelDeploymentRequest(
-        undefined,
+      const result = await resolver.Mutation!.cancelDeploymentRequest!(
+        {},
         {
-          deploymentRequestId: 'req-1' as DeploymentRequestId,
+          deploymentRequestId,
           cancellationReason: 'reason',
-        }
+        },
+        contextAdminSecondOrgaForGuards,
+        GRAPHQL_RESOLVE_INFO
       );
 
       expect(DeploymentApp.cancelDeploymentRequest).toHaveBeenCalledWith(
-        'req-1',
+        deploymentRequestId,
         false,
         'reason'
       );
@@ -331,10 +391,15 @@ describe('deployment resolver — unit tests', () => {
         new Error(ErrorCode.NotAllowedByDeploymentStatus)
       );
 
-      const call = resolver.Mutation.cancelDeploymentRequest(undefined, {
-        deploymentRequestId: 'req-1' as DeploymentRequestId,
-        cancellationReason: 'reason',
-      });
+      const call = resolver.Mutation!.cancelDeploymentRequest!(
+        {},
+        {
+          deploymentRequestId,
+          cancellationReason: 'reason',
+        },
+        contextAdminSecondOrgaForGuards,
+        GRAPHQL_RESOLVE_INFO
+      );
 
       await expect(call).rejects.toMatchObject({
         name: ErrorType.ForbiddenAccess,
@@ -349,9 +414,11 @@ describe('deployment resolver — unit tests', () => {
         expected
       );
 
-      const result = await resolver.Mutation.adminCancelDeploymentRequest(
-        undefined,
-        { deploymentRequestId: 'req-1' as DeploymentRequestId }
+      const result = await resolver.Mutation!.adminCancelDeploymentRequest!(
+        {},
+        { deploymentRequestId: 'req-1' as DeploymentRequestId },
+        trialsManagerContext,
+        GRAPHQL_RESOLVE_INFO
       );
 
       expect(DeploymentApp.cancelDeploymentRequest).toHaveBeenCalledWith(
@@ -366,9 +433,12 @@ describe('deployment resolver — unit tests', () => {
         new Error(ErrorCode.DeploymentRequestStatusUpdateNotAllowed)
       );
 
-      const call = resolver.Mutation.adminCancelDeploymentRequest(undefined, {
-        deploymentRequestId: 'req-1' as DeploymentRequestId,
-      });
+      const call = resolver.Mutation!.adminCancelDeploymentRequest!(
+        {},
+        { deploymentRequestId: 'req-1' as DeploymentRequestId },
+        trialsManagerContext,
+        GRAPHQL_RESOLVE_INFO
+      );
 
       await expect(call).rejects.toMatchObject({ name: ErrorType.BadRequest });
     });
@@ -388,9 +458,11 @@ describe('deployment resolver — unit tests', () => {
         direction: ReorderDeploymentRequestInQueueDirection.Up,
       };
 
-      const result = await resolver.Mutation.reorderDeploymentRequestInQueue(
-        undefined,
-        { input }
+      const result = await resolver.Mutation!.reorderDeploymentRequestInQueue!(
+        {},
+        { input },
+        trialsManagerContext,
+        GRAPHQL_RESOLVE_INFO
       );
 
       expect(
@@ -415,9 +487,11 @@ describe('deployment resolver — unit tests', () => {
         platform_identifier: PlatformIdentifier.Opencti,
       };
 
-      const result = await resolver.Mutation.updateDeploymentQuotaCapacity(
-        undefined,
-        { input }
+      const result = await resolver.Mutation!.updateDeploymentQuotaCapacity!(
+        {},
+        { input },
+        trialsManagerContext,
+        GRAPHQL_RESOLVE_INFO
       );
 
       expect(DeploymentApp.updateDeploymentQuotaCapacity).toHaveBeenCalledWith(

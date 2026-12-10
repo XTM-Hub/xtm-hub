@@ -78,7 +78,6 @@ export enum BadRequestErrorCode {
   InvalidPlatformVersion = 'INVALID_PLATFORM_VERSION',
   InvalidReleaseDate = 'INVALID_RELEASE_DATE',
   ServiceGroupsLinkedToMultipleServiceInstances = 'SERVICE_GROUPS_LINKED_TO_MULTIPLE_SERVICE_INSTANCES',
-  OrganizationDoesNotMatchSelectedOrganization = 'ORGANIZATIONS_DOES_NOT_MATCH_SELECTED_ORGANIZATION',
   DeploymentRequestHubStatusNotQueued = 'DEPLOYMENT_REQUEST_HUB_STATUS_NOT_QUEUED',
   DocumentMissingMetadata = 'DOCUMENT_MISSING_METADATA',
   InvalidSSOGroupRolePortal = 'INVALID_SSO_GROUP_ROLE_PORTAL',

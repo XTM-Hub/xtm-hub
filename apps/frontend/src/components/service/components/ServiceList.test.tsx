@@ -261,6 +261,9 @@ describe('ServiceList', () => {
   });
 
   it('forwards display mode changes to local storage setter via header actions', async () => {
+    testState.useServiceListStorage.mockImplementation(() =>
+      buildStorageState(ServiceListDisplayMode.List)
+    );
     const { user } = testRender(
       <ServiceList
         published={[]}
@@ -273,7 +276,7 @@ describe('ServiceList', () => {
     );
 
     await user.click(
-      screen.getByRole('button', { name: 'Service.List.ViewTab' })
+      screen.getByRole('radio', { name: 'Service.List.ViewTab' })
     );
 
     expect(testState.setDisplayMode).toHaveBeenCalledWith(

@@ -1407,7 +1407,6 @@ type Subscription {
   AdminUser: UserSubscription
   MeUser: MeUserSubscription
   UserPending(organizationId: ID!): UserPendingSubscription
-  ServiceInstance: ServiceInstanceSubscription
 }
 
 type SaasPlatformData {
@@ -2170,12 +2169,6 @@ type SubscribedServiceInstanceConfiguration {
   registerer_id: String!
   platform_title: String!
   platform_contract: PlatformContract!
-}
-
-type ServiceInstanceSubscription {
-  add: ServiceInstance
-  edit: ServiceInstance
-  delete: ServiceInstance
 }
 
 enum FeatureFlag {

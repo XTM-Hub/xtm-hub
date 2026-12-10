@@ -236,7 +236,6 @@ export const ANALYTICS_ELEMENT_IDS = {
 
   common_confirmation_cancel: { action: 'Cancel confirmation' },
   common_error_page_refresh: { action: 'Retry after application error' },
-  common_form_section_toggle: { action: 'Expand or collapse form section' },
   common_panel_close: { action: 'Close side panel' },
   common_translation_drafts_deletion_confirm: {
     action: 'Confirm discarding translation drafts',

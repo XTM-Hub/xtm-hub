@@ -3249,13 +3249,6 @@ export enum ServiceInstanceOrdering {
   Ordering = 'ordering'
 }
 
-export type ServiceInstanceSubscription = {
-  __typename?: 'ServiceInstanceSubscription';
-  add: Maybe<ServiceInstance>;
-  delete: Maybe<ServiceInstance>;
-  edit: Maybe<ServiceInstance>;
-};
-
 export enum ServiceInstanceTag {
   OpenAev = 'openAEV',
   OpenCti = 'openCTI',
@@ -3379,7 +3372,6 @@ export type Subscription = {
   __typename?: 'Subscription';
   AdminUser: Maybe<UserSubscription>;
   MeUser: Maybe<MeUserSubscription>;
-  ServiceInstance: Maybe<ServiceInstanceSubscription>;
   User: Maybe<UserSubscription>;
   UserPending: Maybe<UserPendingSubscription>;
 };
