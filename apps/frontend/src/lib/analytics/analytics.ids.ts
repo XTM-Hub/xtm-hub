@@ -1,4 +1,7 @@
-import { ANALYTICS_ID_ATTRIBUTE } from '@/lib/analytics/analytics.consts';
+import {
+  ANALYTICS_ID_ATTRIBUTE,
+  ANALYTICS_PANEL_CLOSE_LABEL_ATTRIBUTE,
+} from '@/lib/analytics/analytics.consts';
 import { ANALYTICS_ELEMENT_IDS } from '@/lib/analytics/analytics.registry';
 
 const ANALYTICS_DOMAINS = {
@@ -68,6 +71,12 @@ export type AnalyticsElementId = keyof typeof ANALYTICS_ELEMENT_IDS;
 
 export const analyticsId = (id: AnalyticsElementId) => ({
   [ANALYTICS_ID_ATTRIBUTE]: id,
+});
+
+// The close control of a design system Drawer is drawn by its header and takes
+// no analytics id: the panel names it, and a click on it is `common_panel_close`
+export const analyticsPanelClose = (closeLabel: string) => ({
+  [ANALYTICS_PANEL_CLOSE_LABEL_ATTRIBUTE]: closeLabel,
 });
 
 export type AnalyticsFieldProps =

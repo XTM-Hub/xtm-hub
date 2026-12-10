@@ -2,6 +2,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { isEscapeFromExpandedCombobox } from '@/components/ui/escape-from-expanded-combobox.utils';
 import { useTranslate } from '@/hooks/use-translate';
 import { type AnalyticsContextAttributes } from '@/lib/analytics/analytics.context';
+import { analyticsPanelClose } from '@/lib/analytics/analytics.ids';
 import {
   Drawer,
   DrawerContent,
@@ -54,6 +55,7 @@ export const SheetWithPreventingDialog = ({
   maskInClarity = false,
 }: UserFormSheetProps) => {
   const t = useTranslate();
+  const closeLabel = t('Utils.Close');
   const [openDialog, setOpenDialog] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   // Raised by the file fields: an upload is not in the form state, so reverting a field cannot undo it
@@ -85,6 +87,7 @@ export const SheetWithPreventingDialog = ({
         {trigger && <DrawerTrigger asChild>{trigger}</DrawerTrigger>}
         <DrawerContent
           {...analyticsContext}
+          {...analyticsPanelClose(closeLabel)}
           data-clarity-mask={maskInClarity ? 'true' : undefined}
           size={size}
           // The Drawer has no description slot
@@ -98,7 +101,7 @@ export const SheetWithPreventingDialog = ({
           <DrawerHeader
             title={title}
             badge={titleBadge}
-            closeLabel={t('Utils.Close')}
+            closeLabel={closeLabel}
           />
           <DialogContext.Provider
             value={{

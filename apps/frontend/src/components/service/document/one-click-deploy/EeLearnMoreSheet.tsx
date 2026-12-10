@@ -11,7 +11,10 @@ import {
   analyticsResource,
   type AnalyticsResourceData,
 } from '@/lib/analytics/analytics.context';
-import { analyticsId } from '@/lib/analytics/analytics.ids';
+import {
+  analyticsId,
+  analyticsPanelClose,
+} from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import {
   FiligranWebsiteUtmCampaign,
@@ -61,6 +64,7 @@ const EeLearnMoreSheet = ({
   resource,
 }: EeLearnMoreSheetProps) => {
   const t = useTranslate();
+  const closeLabel = t('Utils.Close');
   const defaultMessage = t(
     'Service.ShareableResources.Deploy.EELearnMore.DefaultMessage'
   );
@@ -122,12 +126,13 @@ const EeLearnMoreSheet = ({
       <DrawerContent
         {...analyticsResource(resource)}
         {...analyticsProduct(platformIdentifier)}
+        {...analyticsPanelClose(closeLabel)}
         // The Drawer has no description slot
         aria-describedby={undefined}>
         <DrawerHeader
           title={t('Service.ShareableResources.Deploy.EELearnMore.Title')}
           badge={<EeBadge />}
-          closeLabel={t('Utils.Close')}
+          closeLabel={closeLabel}
         />
         <DrawerBody>
           <p className="content-base text-default-primary">
