@@ -14,7 +14,8 @@ import { ErrorType } from '../../../utils/error/error.type';
 // screen shows but a plain organization member must not read of a colleague. country has no @auth directive (it is
 // self-or-capability, resolved manually in user.resolver.ts); the other 4 carry @auth(orgaCapa: [...]).
 const SIMPLE_ID = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID;
-const ADMIN_ORGA_ID = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA.ID;
+const ADMIN_ORGA_ID =
+  TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA.ID;
 const REGISTERER_ID =
   TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.ID;
 
@@ -144,7 +145,13 @@ describe('users query - access to the sensitive User fields', () => {
           'node',
           'invitation_date',
         ]),
-        forbiddenFieldError(['users', 'edges', colleagueIndex, 'node', 'country']),
+        forbiddenFieldError([
+          'users',
+          'edges',
+          colleagueIndex,
+          'node',
+          'country',
+        ]),
         forbiddenFieldError([
           'users',
           'edges',
@@ -278,7 +285,13 @@ describe('users query - access to the sensitive User fields', () => {
           'node',
           'invitation_date',
         ]),
-        forbiddenFieldError(['users', 'edges', colleagueIndex, 'node', 'country']),
+        forbiddenFieldError([
+          'users',
+          'edges',
+          colleagueIndex,
+          'node',
+          'country',
+        ]),
         forbiddenFieldError([
           'users',
           'edges',

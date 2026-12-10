@@ -77,7 +77,8 @@ type User implements Node {
   """
   Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
   """
-  invitation_date: Date @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
+  invitation_date: Date
+    @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
   has_replied_satisfaction: HasRepliedSatisfaction
 }
 
