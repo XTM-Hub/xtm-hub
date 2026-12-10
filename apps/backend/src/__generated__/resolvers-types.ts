@@ -3185,13 +3185,6 @@ export enum ServiceInstanceOrdering {
   Ordering = 'ordering'
 }
 
-export type ServiceInstanceSubscription = {
-  __typename?: 'ServiceInstanceSubscription';
-  add?: Maybe<ServiceInstance>;
-  delete?: Maybe<ServiceInstance>;
-  edit?: Maybe<ServiceInstance>;
-};
-
 export enum ServiceInstanceTag {
   OpenAev = 'openAEV',
   OpenCti = 'openCTI',
@@ -3315,7 +3308,6 @@ export type Subscription = {
   __typename?: 'Subscription';
   AdminUser?: Maybe<UserSubscription>;
   MeUser?: Maybe<MeUserSubscription>;
-  ServiceInstance?: Maybe<ServiceInstanceSubscription>;
   User?: Maybe<UserSubscription>;
   UserPending?: Maybe<UserPendingSubscription>;
 };
@@ -4185,7 +4177,6 @@ export type ResolversTypes = ResolversObject<{
   ServiceInstanceFilterKey: ServiceInstanceFilterKey;
   ServiceInstanceId: ResolverTypeWrapper<Scalars['ServiceInstanceId']['output']>;
   ServiceInstanceOrdering: ServiceInstanceOrdering;
-  ServiceInstanceSubscription: ResolverTypeWrapper<ServiceInstanceSubscription>;
   ServiceInstanceTag: ServiceInstanceTag;
   ServiceLink: ResolverTypeWrapper<ServiceLink>;
   ServiceRestriction: ServiceRestriction;
@@ -4453,7 +4444,6 @@ export type ResolversParentTypes = ResolversObject<{
   ServiceInstanceEdge: ServiceInstanceEdge;
   ServiceInstanceFilter: ServiceInstanceFilter;
   ServiceInstanceId: Scalars['ServiceInstanceId']['output'];
-  ServiceInstanceSubscription: ServiceInstanceSubscription;
   ServiceLink: ServiceLink;
   Settings: Settings;
   ShareableResource: ShareableResource;
@@ -5851,13 +5841,6 @@ export interface ServiceInstanceIdScalarConfig extends GraphQLScalarTypeConfig<R
   name: 'ServiceInstanceId';
 }
 
-export type ServiceInstanceSubscriptionResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['ServiceInstanceSubscription'] = ResolversParentTypes['ServiceInstanceSubscription']> = ResolversObject<{
-  add?: Resolver<Maybe<ResolversTypes['ServiceInstance']>, ParentType, ContextType>;
-  delete?: Resolver<Maybe<ResolversTypes['ServiceInstance']>, ParentType, ContextType>;
-  edit?: Resolver<Maybe<ResolversTypes['ServiceInstance']>, ParentType, ContextType>;
-  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
-}>;
-
 export type ServiceLinkResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['ServiceLink'] = ResolversParentTypes['ServiceLink']> = ResolversObject<{
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
@@ -5958,7 +5941,6 @@ export type SubscribedServiceInstanceConfigurationResolvers<ContextType = Portal
 export type SubscriptionResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['Subscription'] = ResolversParentTypes['Subscription']> = ResolversObject<{
   AdminUser?: SubscriptionResolver<Maybe<ResolversTypes['UserSubscription']>, "AdminUser", ParentType, ContextType>;
   MeUser?: SubscriptionResolver<Maybe<ResolversTypes['MeUserSubscription']>, "MeUser", ParentType, ContextType>;
-  ServiceInstance?: SubscriptionResolver<Maybe<ResolversTypes['ServiceInstanceSubscription']>, "ServiceInstance", ParentType, ContextType>;
   User?: SubscriptionResolver<Maybe<ResolversTypes['UserSubscription']>, "User", ParentType, ContextType, RequireFields<SubscriptionUserArgs, 'organizationId'>>;
   UserPending?: SubscriptionResolver<Maybe<ResolversTypes['UserPendingSubscription']>, "UserPending", ParentType, ContextType, RequireFields<SubscriptionUserPendingArgs, 'organizationId'>>;
 }>;
@@ -6410,7 +6392,6 @@ export type Resolvers<ContextType = PortalContext> = ResolversObject<{
   ServiceInstance?: ServiceInstanceResolvers<ContextType>;
   ServiceInstanceEdge?: ServiceInstanceEdgeResolvers<ContextType>;
   ServiceInstanceId?: GraphQLScalarType;
-  ServiceInstanceSubscription?: ServiceInstanceSubscriptionResolvers<ContextType>;
   ServiceLink?: ServiceLinkResolvers<ContextType>;
   Settings?: SettingsResolvers<ContextType>;
   ShareableResource?: ShareableResourceResolvers<ContextType>;

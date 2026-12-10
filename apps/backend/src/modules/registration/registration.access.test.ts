@@ -4,18 +4,8 @@ import { describe, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import { SERVICES, TEST_ORGANIZATIONS } from '../../../tests/tests.const';
 import { PlatformConfigurationStatus } from '../../__generated__/resolvers-types';
-import {
-  ForbiddenErrorCode,
-  UnauthenticatedErrorCode,
-} from '../../utils/error/error.code';
 import { RegistrationApp } from './registration.app';
 import { RegistrationDomain } from './registration.domain';
-
-const ADMIN_ONLY = {
-  anonymous: UnauthenticatedErrorCode.Unauthenticated,
-  user: ForbiddenErrorCode.ForbiddenAccess,
-  admin: 'allowed',
-} as const;
 
 // The matrix spies on the guarded function after prepare(), so fixtures made here are not counted
 const createRegistration = async (title: string) => {
@@ -54,7 +44,7 @@ describe('adminRegisteredPlatforms query', () => {
       }
     }`,
     guarded: () => vi.spyOn(RegistrationDomain, 'loadAdminRegisteredPlatforms'),
-    expected: ADMIN_ONLY,
+    expected: TestHelper.expectedAccess.PLATFORM_ADMIN_ONLY,
     prepare: async () => {
       const title = `access-matrix-${uuidv4()}`;
       const { cleanup } = await createRegistration(title);
@@ -88,7 +78,7 @@ describe('adminUnregisterPlatform mutation', () => {
       }
     }`,
     guarded: () => vi.spyOn(RegistrationApp, 'adminUnregisterPlatform'),
-    expected: ADMIN_ONLY,
+    expected: TestHelper.expectedAccess.PLATFORM_ADMIN_ONLY,
     prepare: async () => {
       const title = `access-matrix-${uuidv4()}`;
       const { configuration, cleanup } = await createRegistration(title);

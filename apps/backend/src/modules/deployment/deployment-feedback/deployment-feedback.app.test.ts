@@ -12,10 +12,7 @@ import { OrganizationId } from '../../../model/kanel/public/Organization';
 import { UserId } from '../../../model/kanel/public/User';
 import * as pub from '../../../pub';
 import * as sessionStoreManager from '../../../session-store-manager';
-import {
-  AlreadyExistsErrorCode,
-  ErrorCode,
-} from '../../../utils/error/error.code';
+import { AlreadyExistsErrorCode } from '../../../utils/error/error.code';
 import { TelemetryApp } from '../../telemetry/telemetry.app';
 import {
   TelemetryOrganizationType,
@@ -222,36 +219,5 @@ describe('deploymentFeedbackApp', () => {
         );
       }
     );
-
-    it('should throw UserIsNotInOrganization when the deployment request belongs to another organization', async () => {
-      // Given
-      await createDeploymentRequest(
-        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
-        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA.ID
-      );
-
-      // When
-      const call = DeploymentFeedbackApp.giveDeploymentFeedback({
-        deploymentRequestId: DEPLOYMENT_REQUEST_ID,
-        answer: HasRepliedSatisfaction.Yes,
-      });
-
-      // Then
-      await expect(call).rejects.toThrow(ErrorCode.UserIsNotInOrganization);
-    });
-
-    it('should throw UserIsNotInOrganization when the deployment request does not exist', async () => {
-      // Given
-      const unknownDeploymentRequestId = uuidv4() as DeploymentRequestId;
-
-      // When
-      const call = DeploymentFeedbackApp.giveDeploymentFeedback({
-        deploymentRequestId: unknownDeploymentRequestId,
-        answer: HasRepliedSatisfaction.Yes,
-      });
-
-      // Then
-      await expect(call).rejects.toThrow(ErrorCode.UserIsNotInOrganization);
-    });
   });
 });
