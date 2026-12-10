@@ -69,6 +69,47 @@ class RegistrationAdminMutations {
 }
 
 class RegistrationPlatformMutations {
+  // Public: the platform signs the call, checked here so a refused signature never reaches the refresh, or names each
+  // registration with its token, which the app looks up. A call that matches no registration learns only that it is
+  // not registered.
+  @Public()
+  static readonly refreshPlatformRegistrationConnectivityStatus: NonNullable<
+    MutationResolvers['refreshPlatformRegistrationConnectivityStatus']
+  > = async (_, { input }, context: PortalContext) =>
+    RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatus(
+      input,
+      await RegistrationConnectivityApp.authenticateSignedRefresh(context.req, {
+        platformId: input.platformId,
+        platformVersion: input.platformVersion,
+      })
+    );
+
+  @Public()
+  static readonly refreshPlatformRegistrationConnectivityStatusSingleTenant: NonNullable<
+    MutationResolvers['refreshPlatformRegistrationConnectivityStatusSingleTenant']
+  > = async (_, { input }, context: PortalContext) =>
+    RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatusSingleTenant(
+      input,
+      await RegistrationConnectivityApp.authenticateSignedRefresh(context.req, {
+        platformId: input.platformId,
+        platformVersion: input.platformVersion,
+        tenantIds: [input.tenantId],
+      })
+    );
+
+  @Public()
+  static readonly refreshPlatformRegistrationConnectivityStatusAllTenants: NonNullable<
+    MutationResolvers['refreshPlatformRegistrationConnectivityStatusAllTenants']
+  > = async (_, { input }, context: PortalContext) =>
+    RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatusAllTenants(
+      input,
+      await RegistrationConnectivityApp.authenticateSignedRefresh(context.req, {
+        platformId: input.platformId,
+        platformVersion: input.platformVersion,
+        tenantIds: input.tenants.map((tenant) => tenant.tenantId),
+      })
+    );
+
   // Public: the platform authenticates with the token of each registration and proves it holds the key it enrolls,
   // which the app checks. The token and the assertion are read together on purpose, so authenticatePlatform (one or
   // the other) does not apply.
@@ -226,24 +267,6 @@ const resolvers: Resolvers = {
         );
       }
     },
-    refreshPlatformRegistrationConnectivityStatus: async (_, { input }) =>
-      RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatus(
-        input
-      ),
-    refreshPlatformRegistrationConnectivityStatusSingleTenant: async (
-      _,
-      { input }
-    ) =>
-      RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatusSingleTenant(
-        input
-      ),
-    refreshPlatformRegistrationConnectivityStatusAllTenants: async (
-      _,
-      { input }
-    ) =>
-      RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatusAllTenants(
-        input
-      ),
     autoRegisterPlatform: async (
       _,
       { platform, input },
