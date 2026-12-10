@@ -33,6 +33,7 @@ export const PendingUserConfirmDialog = ({
           ? 'organization_join_request_approval_confirm'
           : 'organization_join_request_rejection_confirm'
       }
+      maskInClarity
       open={!!pendingUserDialog}
       onOpenChange={onOpenChange}
       title={t(`${i18nKey}.Title`)}

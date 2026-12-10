@@ -2,7 +2,10 @@ import AppContext from '@/components/AppContext';
 import { CookieConsentProvider } from '@/components/cookie-consent/CookieConsentProvider';
 import { readServerConsent } from '@/components/cookie-consent/cookie-consent.server';
 import I18nContext from '@/i18n/i18n-context';
-import { getProductionGaMeasurementId } from '@/lib/analytics/analytics.measurement';
+import {
+  getClarityProjectId,
+  getProductionGaMeasurementId,
+} from '@/lib/analytics/analytics.measurement';
 import { getMetadataBase } from '@/utils/metadata';
 import { Metadata } from 'next';
 import { headers } from 'next/headers';
@@ -26,7 +29,9 @@ const RootLayout = async ({ children }: RootLayoutProps) => {
   return (
     <I18nContext>
       <CookieConsentProvider initialConsent={initialConsent}>
-        <AppContext gaMeasurementId={getProductionGaMeasurementId(host)}>
+        <AppContext
+          gaMeasurementId={getProductionGaMeasurementId(host)}
+          clarityProjectId={getClarityProjectId(host)}>
           {children}
         </AppContext>
       </CookieConsentProvider>

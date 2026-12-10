@@ -166,4 +166,19 @@ describe('RemoveUserFromOrga', () => {
       })
     );
   });
+
+  it('should mask the confirm dialog from Clarity recordings', async () => {
+    // Given
+    mockMutationHook(mocks.useUserOrganizationRemoveMutation, 'success');
+    const { user } = testRender(<RemoveUserFromOrga user={MEMBER} />);
+
+    // When
+    await user.click(screen.getByRole('button', { name: REMOVE_LABEL }));
+
+    // Then
+    expect(screen.getByRole('alertdialog')).toHaveAttribute(
+      'data-clarity-mask',
+      'true'
+    );
+  });
 });

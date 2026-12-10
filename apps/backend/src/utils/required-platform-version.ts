@@ -32,18 +32,17 @@ export const RequiredPlatformVersions: RequiredPlatformVersionsConfig = {
     [PlatformIdentifier.Openaev]: '1.0.0', // Placeholder until the first OpenAEV version that reads news feed items is released
     [PlatformIdentifier.Xtmone]: null,
   },
-  // OpenCTI 7.261106.0 is the first version to render blogpost items. XTM One stays null (disabled) until it ships
-  // blogpost support.
+  // OpenCTI 7.261106.0 and OpenAEV 3.261210.0 are the first versions to render blogpost items. XTM One stays null
+  // (disabled) until it ships blogpost support.
   NewsFeedBlogpostSupport: {
     [PlatformIdentifier.Opencti]: '7.261106.0',
-    // TODO: 3.261118.0 is a placeholder version. Replace it with the first OpenAEV version that supports news feed
-    // blogposts once it is released.
-    [PlatformIdentifier.Openaev]: '3.261118.0',
+    [PlatformIdentifier.Openaev]: '3.261210.0',
     [PlatformIdentifier.Xtmone]: null,
   },
   NewsFeedGithubReleaseSupport: {
     [PlatformIdentifier.Opencti]: '7.261204.0',
-    [PlatformIdentifier.Openaev]: null,
+    // OpenAEV 3.261210.0 is the first version to render GitHub release items
+    [PlatformIdentifier.Openaev]: '3.261210.0',
     [PlatformIdentifier.Xtmone]: null,
   },
   NewsFeedGithubReleaseLtsSupport: {

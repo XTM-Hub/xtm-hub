@@ -4717,6 +4717,13 @@ __metadata:
   languageName: node
   linkType: hard
 
+"@microsoft/clarity@npm:1.0.2":
+  version: 1.0.2
+  resolution: "@microsoft/clarity@npm:1.0.2"
+  checksum: 10/d0aaaf917878e84e77fc346458feb5c201f6b0aa79392730b62f2c2e12fe22729977bae7f82483f8ded5f5aaa1fdedd073800e3d86d3a63b9a3636bd6631298d
+  languageName: node
+  linkType: hard
+
 "@mswjs/interceptors@npm:^0.41.3":
   version: 0.41.9
   resolution: "@mswjs/interceptors@npm:0.41.9"
@@ -9497,6 +9504,7 @@ __metadata:
     "@graphql-codegen/typescript-react-query": "npm:6.1.2"
     "@hookform/resolvers": "npm:5.9.2"
     "@lingual/i18n-check": "npm:0.9.5"
+    "@microsoft/clarity": "npm:1.0.2"
     "@radix-ui/react-accordion": "npm:1.2.21"
     "@radix-ui/react-dialog": "npm:1.2.0"
     "@radix-ui/react-popover": "npm:1.2.0"

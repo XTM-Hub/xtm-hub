@@ -775,7 +775,6 @@
     "Security": "セキュリティ",
     "Settings": "設定",
     "SettingsLabel": "設定メニュー",
-    "Users": "ユーザー",
     "MyTeam": "マイチーム",
     "NewsFeed": "ニュースフィード",
     "VotingRound": "機能への投票",
@@ -1731,6 +1730,7 @@
       "Retry": "再試行",
       "ViewTab": "タブ表示を選択",
       "ViewList": "リスト表示を選択",
+      "DisplayMode": "表示モード",
       "ClearAllFilters": "すべてクリア",
       "Filters": "フィルター",
       "FilterInformation": "このフィルターについて",
@@ -2484,14 +2484,12 @@
     "Roles": "役割",
     "Status": "地位",
     "TabTitle": "ユーザー",
-    "Title": "ユーザーリスト",
     "UserForm": {
       "Email": "メール",
       "Password": "パスワード",
       "SelectOrganization": "組織を選択",
       "SelectRoles": "役割を選択"
-    },
-    "Capability": "能力"
+    }
   },
   "Utils": {
     "Cancel": "キャンセル",

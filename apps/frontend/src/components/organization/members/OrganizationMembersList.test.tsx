@@ -182,6 +182,17 @@ describe('OrganizationMembersList', () => {
     });
   });
 
+  it('should mask the members from Clarity recordings', () => {
+    // Given / When
+    renderList();
+
+    // Then
+    const mask = screen
+      .getByText(ADMINISTRATOR.email)
+      .closest('[data-clarity-mask="true"]');
+    expect(mask).toBeInTheDocument();
+  });
+
   describe('variables', () => {
     it('should ask for the first page of the route organization, not the selected one', () => {
       // Given / When

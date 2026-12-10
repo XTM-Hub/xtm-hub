@@ -61,11 +61,12 @@ export const createSecureFieldResolver = (
       throw UnauthenticatedAccess('Not authorized: You are not authenticated');
     }
 
-    if (
-      authDirective &&
-      (authDirective.portalCapa || authDirective.orgaCapa) &&
-      serviceCapaDirective
-    ) {
+    // `@auth` defaults its lists to [], which a bare `@auth` carries as empty arrays: only a
+    // non-empty list asks for a role capability that can stand in for the service capability
+    const requiresRoleCapability =
+      !!authDirective?.portalCapa?.length || !!authDirective?.orgaCapa?.length;
+
+    if (authDirective && requiresRoleCapability && serviceCapaDirective) {
       const portalCapabilitiesRequired = authDirective.portalCapa || [];
       const orgaCapabilitiesRequired = authDirective.orgaCapa || [];
       const hasRoleCapability = hasCapabilityFn(user, {
