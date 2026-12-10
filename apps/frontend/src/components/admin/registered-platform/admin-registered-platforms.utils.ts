@@ -100,6 +100,13 @@ export const parseStatusFilterValue = (
 ): PlatformConfigurationStatus | null =>
   isValueInEnum(value, PlatformConfigurationStatus) ? value : null;
 
+// The credentials the filter offers. None is left out: a registration always holds a token or a key, so it would only
+// ever show an empty list.
+export const CREDENTIAL_FILTER_KINDS = [
+  RegisteredPlatformCredentialKind.Token,
+  RegisteredPlatformCredentialKind.Key,
+];
+
 export const parseCredentialFilterValue = (
   value: string
 ): RegisteredPlatformCredentialKind | null =>

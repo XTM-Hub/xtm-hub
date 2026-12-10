@@ -170,24 +170,23 @@ const getAdminRegisteredPlatformsBaseQuery = () =>
       Object.values(serviceDefinitionIdentifierMappedByPlatformIdentifier)
     );
 
-// A registration holds a key or a token, never both (the credential CHECK); none is a token-less registration
-// without a key yet, which only a rollback of the key pair migration leaves behind.
-const whereCredential = (
-  query: Knex.QueryBuilder,
-  credential: RegisteredPlatformCredentialKind
-) => {
-  switch (credential) {
-    case RegisteredPlatformCredentialKind.Key:
-      return query.whereNotNull('PlatformConfiguration.public_key_id');
-    case RegisteredPlatformCredentialKind.Token:
-      return query
-        .whereNotNull('PlatformConfiguration.token')
-        .whereNull('PlatformConfiguration.public_key_id');
-    case RegisteredPlatformCredentialKind.None:
-      return query
-        .whereNull('PlatformConfiguration.token')
-        .whereNull('PlatformConfiguration.public_key_id');
-  }
+// The credential CHECK keeps every registration holding a token or a key, never both and never neither, so none
+// matches no row: it is kept because the filter takes every value of the enum. A Record rather than a switch, so a new
+// credential kind fails check-ts until it has its condition instead of silently filtering nothing.
+const WHERE_CREDENTIAL: Record<
+  RegisteredPlatformCredentialKind,
+  (query: Knex.QueryBuilder) => Knex.QueryBuilder
+> = {
+  [RegisteredPlatformCredentialKind.Key]: (query) =>
+    query.whereNotNull('PlatformConfiguration.public_key_id'),
+  [RegisteredPlatformCredentialKind.Token]: (query) =>
+    query
+      .whereNotNull('PlatformConfiguration.token')
+      .whereNull('PlatformConfiguration.public_key_id'),
+  [RegisteredPlatformCredentialKind.None]: (query) =>
+    query
+      .whereNull('PlatformConfiguration.token')
+      .whereNull('PlatformConfiguration.public_key_id'),
 };
 
 const applyAdminRegisteredPlatformsFilters = (
@@ -210,7 +209,7 @@ const applyAdminRegisteredPlatformsFilters = (
     query.where('OwnerSubscription.organization_id', '=', organizationId);
   }
   if (credential) {
-    whereCredential(query, credential);
+    WHERE_CREDENTIAL[credential](query);
   }
   const trimmedSearchTerm = searchTerm
     ?.trim()

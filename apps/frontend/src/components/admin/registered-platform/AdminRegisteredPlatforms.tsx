@@ -7,6 +7,7 @@ import {
   ALL_FILTER_VALUE,
   buildAdminRegisteredPlatformsVariables,
   canUnregisterPlatform,
+  CREDENTIAL_FILTER_KINDS,
   CREDENTIAL_KIND_LABEL_BY_CREDENTIAL_KIND,
   EMPTY_ADMIN_REGISTERED_PLATFORMS_FILTERS,
   getLastPageIndex,
@@ -362,12 +363,10 @@ export const AdminRegisteredPlatforms = () => {
     })
   );
 
-  const credentialOptions = Object.values(RegisteredPlatformCredentialKind).map(
-    (kind) => ({
-      value: kind,
-      label: t(CREDENTIAL_KIND_LABEL_BY_CREDENTIAL_KIND[kind]),
-    })
-  );
+  const credentialOptions = CREDENTIAL_FILTER_KINDS.map((kind) => ({
+    value: kind,
+    label: t(CREDENTIAL_KIND_LABEL_BY_CREDENTIAL_KIND[kind]),
+  }));
 
   return (
     // One provider for every tooltip of the table, rather than one per cell.

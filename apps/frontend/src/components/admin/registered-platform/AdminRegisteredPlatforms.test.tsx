@@ -314,6 +314,11 @@ describe('AdminRegisteredPlatforms', () => {
       'AdminRegisteredPlatforms.Credential.Kind.token',
       { credential: RegisteredPlatformCredentialKind.Token },
     ],
+    [
+      'AdminRegisteredPlatforms.Filters.Credential',
+      'AdminRegisteredPlatforms.Credential.Kind.key',
+      { credential: RegisteredPlatformCredentialKind.Key },
+    ],
   ])(
     'should fetch the platforms filtered on the %s the admin picks',
     async (filterLabel, optionLabel, expectedFilter) => {
@@ -333,6 +338,30 @@ describe('AdminRegisteredPlatforms', () => {
       });
     }
   );
+
+  it('should not offer the none credential, which no registration has', async () => {
+    // Given
+    const { user } = testRender(<AdminRegisteredPlatforms />);
+
+    // When
+    await user.click(
+      screen.getByRole('combobox', {
+        name: 'AdminRegisteredPlatforms.Filters.Credential',
+      })
+    );
+
+    // Then
+    expect(
+      screen.queryByRole('option', {
+        name: 'AdminRegisteredPlatforms.Credential.Kind.none',
+      })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('option', {
+        name: 'AdminRegisteredPlatforms.Credential.Kind.key',
+      })
+    ).toBeInTheDocument();
+  });
 
   it('should fetch the platforms of the organization the admin picks', async () => {
     // Given
