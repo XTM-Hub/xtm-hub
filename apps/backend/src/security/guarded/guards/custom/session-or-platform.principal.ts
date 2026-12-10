@@ -1,9 +1,9 @@
+import { NO_ORGANIZATION_CAPABILITIES } from '../../../machine-user';
 import {
   authenticatePlatformPrincipal,
   buildPrincipal,
   PrincipalBuilder,
 } from '../../principal';
-import { NO_ORGANIZATION_CAPABILITIES } from '../../../machine-user';
 
 // A session user, else a platform that authenticates, which holds no capability: for an operation the Hub and the
 // platforms both call. A platform of either credential gets in: an active registration, or a deployment request in any hub status.

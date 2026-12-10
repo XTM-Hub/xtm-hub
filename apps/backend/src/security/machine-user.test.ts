@@ -59,7 +59,10 @@ describe('buildScopedSystemUser', () => {
 describe('buildPlatformUser', () => {
   it('should build the platform user of the organization holding the platform registration capability', () => {
     // When
-    const user = buildPlatformUser(ORGANIZATION, PLATFORM_REGISTRATION_CAPABILITIES);
+    const user = buildPlatformUser(
+      ORGANIZATION,
+      PLATFORM_REGISTRATION_CAPABILITIES
+    );
 
     // Then
     expect(user).toMatchObject({

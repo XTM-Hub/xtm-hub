@@ -20,11 +20,11 @@ import {
 import { readHeaderValue } from '../../modules/security-management/token/platform-token.util';
 import { PLATFORM_USER_UUID, SYSTEM_USER_UUID } from '../../portal.const';
 import { logApp } from '../../utils/app-logger.util';
+import { PLATFORM_REGISTRATION_CAPABILITIES } from '../machine-user';
 import {
   PlatformCredential,
   PlatformCredentialMatch,
 } from '../platform-credential';
-import { PLATFORM_REGISTRATION_CAPABILITIES } from '../machine-user';
 import { isValidSystemToken, SYSTEM_TOKEN_HEADER } from '../system-token';
 
 // Structural on purpose: the SSE context is only { user, req }, not a full PortalContext
