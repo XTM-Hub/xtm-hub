@@ -1,3 +1,7 @@
+import {
+  USER_LIST_ORDER_BY_KEY,
+  USER_LIST_ORDER_MODE_KEY,
+} from '@/components/admin/user/user-list-localstorage';
 import SelectUsersFormField from '@/components/ui/SelectUsers';
 import testRender from '@/utils/test/test-render';
 import {
@@ -94,11 +98,11 @@ describe('SelectUsersFormField', () => {
   it('should sort by email, ascending, when the user list stored a sort on last_login', () => {
     // Given the user list sorted on a field a member may not read
     localStorage.setItem(
-      'orderByUserList',
+      USER_LIST_ORDER_BY_KEY,
       JSON.stringify(UserOrdering.LastLogin)
     );
     localStorage.setItem(
-      'orderModeUserList',
+      USER_LIST_ORDER_MODE_KEY,
       JSON.stringify(OrderingMode.Desc)
     );
 

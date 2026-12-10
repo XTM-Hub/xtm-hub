@@ -34,7 +34,7 @@ vi.mock('@/components/ui/snackbar/snackbar-store', () => ({
 }));
 
 const GQL_OPERATION_BUNDLE_USER_SERVICE_GROUPS = 'BundleUserServiceGroups';
-const GQL_OPERATION_USERS = 'UsersForTrialPicker';
+const GQL_OPERATION_USERS_FOR_TRIAL_PICKER = 'UsersForTrialPicker';
 const GQL_OPERATION_ADD_USERS_TO_BUNDLE_GROUPS = 'AddUsersToBundleGroups';
 const GQL_OPERATION_ME_ORGANIZATION_DOMAINS = 'MeOrganizationDomains';
 
@@ -73,7 +73,7 @@ const setupQueryMocks = () => {
       data: bundleUserServiceGroupsResponse,
     }),
     mockGraphqlQuery({
-      queryName: GQL_OPERATION_USERS,
+      queryName: GQL_OPERATION_USERS_FOR_TRIAL_PICKER,
       data: usersResponse,
     })
   );
@@ -129,7 +129,7 @@ describe('AddTrialUserForm', () => {
         } satisfies BundleUserServiceGroupsQuery,
       }),
       mockGraphqlQuery({
-        queryName: GQL_OPERATION_USERS,
+        queryName: GQL_OPERATION_USERS_FOR_TRIAL_PICKER,
         data: usersResponse,
       })
     );
@@ -292,7 +292,7 @@ const setupSearchableQueryMocks = () => {
         ],
       } satisfies BundleUserServiceGroupsQuery,
     }),
-    graphql.query(GQL_OPERATION_USERS, ({ variables }) => {
+    graphql.query(GQL_OPERATION_USERS_FOR_TRIAL_PICKER, ({ variables }) => {
       const { searchTerm } = variables as UsersForTrialPickerQueryVariables;
       searchedTerms.push(searchTerm);
       const edges = organizationUsers
