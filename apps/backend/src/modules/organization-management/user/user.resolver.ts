@@ -14,6 +14,8 @@ import { getErrorMessage } from '../../../utils/error/error-guard.util';
 import { requestContext } from '../../../context/request.context';
 import { UserTransferRequestId } from '../../../model/kanel/public/UserTransferRequest';
 import { PortalContext } from '../../../model/portal-context';
+import { ROLE_REQUIREMENTS_NOT_MET_MESSAGE } from '../../../security/directive-graphql/directive.model';
+import { isAuthenticated } from '../../../security/directive-graphql/validator/auth.validator';
 import { securityGuard } from '../../../security/guard';
 import {
   ErrorCode,
@@ -66,14 +68,14 @@ const resolvers: Resolvers = {
     organizations: ({ id }, _) => UserDomain.getOrganizations(id),
     capabilities: ({ id }, _) => UserDomain.getCapabilities(id),
     roles_portal: ({ id }, _) => UserDomain.getRolesPortal(id),
-    // No @auth directive carries a self-exception, so this field checks the caller itself. The lazy load of the
-    // capabilities and the refusal message are those of the @auth directive (createSecureFieldResolver in
-    // directive.resolver.ts), so a refused country reads like the other refused fields.
+    // No @auth directive carries a self-exception, so this field checks the caller itself. The authentication check,
+    // the lazy load of the capabilities and the refusal messages are those of the @auth directive
+    // (createSecureFieldResolver in directive.resolver.ts), so a refused country reads like the other refused fields.
     country: async ({ id, country }, _args, context) => {
       const caller = context.user;
-      if (!caller) {
-        throw ForbiddenAccess(
-          'Not authorized: The provided role does not meet schema requirements'
+      if (!caller || !isAuthenticated(caller)) {
+        throw UnauthenticatedAccess(
+          'Not authorized: You are not authenticated'
         );
       }
       if (id === caller.id) {
@@ -85,9 +87,7 @@ const resolvers: Resolvers = {
       if (canReadGuardedUserFields(caller)) {
         return country;
       }
-      throw ForbiddenAccess(
-        'Not authorized: The provided role does not meet schema requirements'
-      );
+      throw ForbiddenAccess(ROLE_REQUIREMENTS_NOT_MET_MESSAGE);
     },
   },
   Query: {

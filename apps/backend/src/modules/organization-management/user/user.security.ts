@@ -6,10 +6,10 @@ import { UserLoadUserBy } from '../../../model/user';
 import { RoleType } from '../../../security/directive-graphql/directive.model';
 import { hasCapability } from '../../../security/directive-graphql/validator/auth.validator';
 
-// Keep in step with the @auth(orgaCapa: [...]) of disabled, last_login and invitation_date in user.graphql: the same
-// capabilities guard the sort and the search of the users query on those fields. status is also readable with
-// MANAGE_PLATFORM_REGISTRATION, but it is neither an ordering nor a searched column
-const GUARDED_USER_FIELDS_CAPABILITIES = [
+// Keep in step with the @auth(orgaCapa: [...]) of disabled, last_login and invitation_date in user.graphql (checked by
+// user.security.test.ts): the same capabilities guard country and the sort and the search of the users query. status
+// is also readable with MANAGE_PLATFORM_REGISTRATION, but it is neither an ordering nor a searched column
+export const GUARDED_USER_FIELDS_CAPABILITIES = [
   OrganizationCapability.AdministrateOrganization,
   OrganizationCapability.ManageAccess,
 ];
