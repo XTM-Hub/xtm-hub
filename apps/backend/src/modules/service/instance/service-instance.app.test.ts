@@ -35,7 +35,6 @@ import ServiceDefinition, {
 import ServiceInstance, {
   ServiceInstanceId,
 } from '../../../model/kanel/public/ServiceInstance';
-import * as pub from '../../../pub';
 import * as securityGuardModule from '../../../security/guard';
 import { ErrorCode } from '../../../utils/error/error.code';
 import { DocumentHelper } from '../../document/document.helper';
@@ -107,12 +106,10 @@ describe('service Instance app', () => {
   });
 
   describe('updatePlatformServiceMetadata', () => {
-    let dispatchSpy: MockInstance;
     let serviceDefinition: ServiceDefinition;
     let serviceInstance: ServiceInstance;
 
     beforeEach(async () => {
-      dispatchSpy = vi.spyOn(pub, 'dispatch').mockResolvedValue(undefined);
       vi.spyOn(
         securityGuardModule.securityGuard,
         'assertUserCanModifyPlatformService'
@@ -139,7 +136,7 @@ describe('service Instance app', () => {
       await TestHelper.serviceDefinition.delete({ id: serviceDefinition.id });
     });
 
-    it('should update name, sync config title, dispatch, and return RegisteredPlatform', async () => {
+    it('should update name, sync config title, and return RegisteredPlatform', async () => {
       // Given
       const input: UpdatePlatformServiceMetadataInput = {
         serviceInstanceId: serviceInstance.id,
@@ -160,15 +157,6 @@ describe('service Instance app', () => {
         title: 'Updated Platform Name',
         url: 'https://test.com',
       });
-
-      expect(dispatchSpy).toHaveBeenCalledWith(
-        'ServiceInstance',
-        'edit',
-        expect.objectContaining({
-          id: serviceInstance.id,
-          name: 'Updated Platform Name',
-        })
-      );
     });
 
     it('should not update service instance or config when no fields to update', async () => {
@@ -512,7 +500,6 @@ describe('service Instance app', () => {
   describe('addServicePicture', () => {
     let uploadNewFileSpy: MockInstance;
     let updateServiceInstanceSpy: MockInstance;
-    let dispatchSpy: MockInstance;
 
     const mockServiceInstanceId = uuidv4() as ServiceInstanceId;
     const mockDocumentId = uuidv4();
@@ -547,12 +534,10 @@ describe('service Instance app', () => {
         ServiceInstanceDomain,
         'updateServiceInstance'
       );
-      dispatchSpy = vi.spyOn(pub, 'dispatch');
       updateServiceInstanceSpy.mockResolvedValue(mockUpdatedServiceInstance);
-      dispatchSpy.mockResolvedValue(undefined);
     });
 
-    it('should upload a logo, update the service instance, and dispatch an edit event', async () => {
+    it('should upload a logo, and update the service instance', async () => {
       // Given
       uploadNewFileSpy.mockResolvedValue(mockUploadedDocument);
 
@@ -571,11 +556,6 @@ describe('service Instance app', () => {
       expect(updateServiceInstanceSpy).toHaveBeenCalledWith(
         mockServiceInstanceId,
         { logo_document_id: mockDocumentId }
-      );
-      expect(dispatchSpy).toHaveBeenCalledWith(
-        'ServiceInstance',
-        'edit',
-        mockUpdatedServiceInstance
       );
     });
 
@@ -599,11 +579,6 @@ describe('service Instance app', () => {
         mockUpload,
         mockServiceInstanceId
       );
-      expect(dispatchSpy).toHaveBeenCalledWith(
-        'ServiceInstance',
-        'edit',
-        mockUpdatedServiceInstance
-      );
     });
 
     it('should throw a mapped GraphQL error when upload fails', async () => {
@@ -621,7 +596,6 @@ describe('service Instance app', () => {
 
       // Then
       expect(updateServiceInstanceSpy).not.toHaveBeenCalled();
-      expect(dispatchSpy).not.toHaveBeenCalled();
     });
   });
 });

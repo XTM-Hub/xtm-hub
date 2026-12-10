@@ -12,7 +12,6 @@ import {
   ServiceInstanceMutator,
 } from '../../../model/kanel/public/ServiceInstance';
 import { UserLoadUserBy } from '../../../model/user';
-import { dispatch } from '../../../pub';
 import { securityGuard } from '../../../security/guard';
 import { ErrorCode } from '../../../utils/error/error.code';
 import { NotFoundError } from '../../../utils/error/error.util';
@@ -64,7 +63,6 @@ export const ServiceInstanceApp = {
     if (!updatedServiceInstance) {
       throw new Error(ErrorCode.ServiceInstanceNotFound);
     }
-    await dispatch('ServiceInstance', 'edit', updatedServiceInstance);
 
     return updatedServiceInstance as unknown as ServiceInstance;
   },
@@ -130,8 +128,6 @@ export const ServiceInstanceApp = {
       }
       return result;
     });
-
-    await dispatch('ServiceInstance', 'edit', updatedServiceInstance);
 
     // Build RegisteredPlatform response
     const config =
