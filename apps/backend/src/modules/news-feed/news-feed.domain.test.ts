@@ -171,9 +171,9 @@ describe('newsFeedDomain', () => {
 
       it.each`
         description      | requiredVersion              | version                      | expected
-        ${'disabled'}    | ${null}                      | ${'99.0.0'}                  | ${[NewsFeedItemType.ResourceScenario]}
-        ${'not reached'} | ${BLOGPOST_REQUIRED_VERSION} | ${'7.260831.0'}              | ${[NewsFeedItemType.ResourceScenario]}
-        ${'reached'}     | ${BLOGPOST_REQUIRED_VERSION} | ${BLOGPOST_REQUIRED_VERSION} | ${[NewsFeedItemType.ResourceScenario, NewsFeedItemType.BlogPost]}
+        ${'disabled'}    | ${null}                      | ${'99.0.0'}                  | ${[NewsFeedItemType.ResourceScenario, NewsFeedItemType.GithubRelease]}
+        ${'not reached'} | ${BLOGPOST_REQUIRED_VERSION} | ${'7.260831.0'}              | ${[NewsFeedItemType.ResourceScenario, NewsFeedItemType.GithubRelease]}
+        ${'reached'}     | ${BLOGPOST_REQUIRED_VERSION} | ${BLOGPOST_REQUIRED_VERSION} | ${[NewsFeedItemType.ResourceScenario, NewsFeedItemType.BlogPost, NewsFeedItemType.GithubRelease]}
       `(
         'should list the blogpost type for OpenAEV only when its gate is $description',
         ({ requiredVersion, version, expected }) => {

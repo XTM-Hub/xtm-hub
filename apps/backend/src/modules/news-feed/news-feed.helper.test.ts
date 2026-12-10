@@ -224,6 +224,27 @@ describe('news-feed.helper', () => {
       }
     );
 
+    it.each`
+      description                                    | version               | expected
+      ${'a non-LTS version below the shipped gate'}  | ${'3.261209.0'}       | ${false}
+      ${'a non-LTS version at the shipped gate'}     | ${'3.261210.0'}       | ${true}
+      ${'an LTS version, the shipped LTS gate null'} | ${'3.261210.0-lts.1'} | ${false}
+    `(
+      'should return $expected for OpenAEV $description ($version) when the shipped configuration is used',
+      ({ version, expected }) => {
+        // Given the shipped configuration, left untouched
+
+        // When
+        const result = doesPlatformSupportGithubReleaseNewsFeed(
+          PlatformIdentifier.Openaev,
+          version
+        );
+
+        // Then
+        expect(result).toBe(expected);
+      }
+    );
+
     it.each([
       [
         'a non-LTS version below the non-LTS gate',
