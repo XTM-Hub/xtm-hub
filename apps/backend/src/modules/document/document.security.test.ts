@@ -11,9 +11,14 @@ import { UserId } from '../../model/kanel/public/User';
 import { UserLoadUserBy } from '../../model/user';
 import * as access from '../../security/access';
 import { ErrorCode } from '../../utils/error/error.code';
+import { UserOrganizationDomain } from '../organization-management/user/user-organization/user-organization.domain';
 import { UserServiceCapabilityHelper } from '../security-management/user-service-capability/user-service-capability.helper';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
-import { isUserRestrictedToPublishedDocument } from './document.security';
+import {
+  assertCanAttributeDocument,
+  assertOwnsDocument,
+  isUserRestrictedToPublishedDocument,
+} from './document.security';
 
 const organizationId = uuidv4() as OrganizationId;
 
@@ -177,6 +182,111 @@ describe('document security', () => {
         mockServiceInstanceId
       );
       await expect(call).rejects.toThrow(ErrorCode.ServiceDefinitionNotFound);
+    });
+  });
+
+  describe('assertCanAttributeDocument', () => {
+    const otherOrganizationId = uuidv4() as OrganizationId;
+    const otherUserId = uuidv4() as UserId;
+    const member = {
+      ...mockUser,
+      organizations: [{ id: organizationId }],
+    } as unknown as UserLoadUserBy;
+
+    beforeEach(() => {
+      vi.spyOn(access, 'isUserAdminPlatform').mockReturnValue(false);
+    });
+
+    it('should allow a platform administrator to choose any publisher', async () => {
+      vi.spyOn(access, 'isUserAdminPlatform').mockReturnValue(true);
+
+      await expect(
+        assertCanAttributeDocument(member, {
+          uploaderId: otherUserId,
+          uploaderOrganizationId: otherOrganizationId,
+        })
+      ).resolves.toBeUndefined();
+    });
+
+    it('should refuse an organization the caller does not belong to', async () => {
+      await expect(
+        assertCanAttributeDocument(member, {
+          uploaderId: member.id,
+          uploaderOrganizationId: otherOrganizationId,
+        })
+      ).rejects.toThrow(ErrorCode.ForbiddenAccess);
+    });
+
+    it('should refuse a user who is not a member of the caller organization', async () => {
+      vi.spyOn(
+        UserOrganizationDomain,
+        'loadUserOrganization'
+      ).mockResolvedValue([]);
+
+      await expect(
+        assertCanAttributeDocument(member, {
+          uploaderId: otherUserId,
+          uploaderOrganizationId: organizationId,
+        })
+      ).rejects.toThrow(ErrorCode.ForbiddenAccess);
+    });
+
+    it('should allow the caller and a member of the caller organization', async () => {
+      vi.spyOn(
+        UserOrganizationDomain,
+        'loadUserOrganization'
+      ).mockResolvedValue([{ id: 'user-organization-id' } as never]);
+
+      await expect(
+        assertCanAttributeDocument(member, {
+          uploaderId: member.id,
+          uploaderOrganizationId: organizationId,
+        })
+      ).resolves.toBeUndefined();
+      await expect(
+        assertCanAttributeDocument(member, {
+          uploaderId: otherUserId,
+          uploaderOrganizationId: null,
+        })
+      ).resolves.toBeUndefined();
+    });
+  });
+
+  describe('assertOwnsDocument', () => {
+    beforeEach(() => {
+      vi.spyOn(access, 'isUserAdminPlatform').mockReturnValue(false);
+    });
+
+    it('should allow a member acting in the owning organization', () => {
+      expect(() =>
+        assertOwnsDocument(mockUser, {
+          uploader_organization_id: organizationId,
+        })
+      ).not.toThrow();
+    });
+
+    it('should refuse a caller acting in another organization', () => {
+      expect(() =>
+        assertOwnsDocument(mockUser, {
+          uploader_organization_id: uuidv4() as OrganizationId,
+        })
+      ).toThrow(ErrorCode.ForbiddenAccess);
+    });
+
+    it('should allow a platform administrator on any document', () => {
+      vi.spyOn(access, 'isUserAdminPlatform').mockReturnValue(true);
+
+      expect(() =>
+        assertOwnsDocument(mockUser, {
+          uploader_organization_id: uuidv4() as OrganizationId,
+        })
+      ).not.toThrow();
+    });
+
+    it('should leave a document without owner to the capability holders', () => {
+      expect(() =>
+        assertOwnsDocument(mockUser, { uploader_organization_id: null })
+      ).not.toThrow();
     });
   });
 });
