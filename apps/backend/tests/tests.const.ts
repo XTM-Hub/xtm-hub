@@ -365,14 +365,15 @@ export const contextAdminSecondOrga: PortalContext = {
     organization_capabilities: [
       {
         id: 12,
-        organization: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        organization: { id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID },
         capabilities: ['ADMINISTRATE_ORGANIZATION'],
       },
       {
         id: 13,
-        organization:
-          TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA
+        organization: {
+          id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA
             .PERSONAL_SPACE_ID,
+        },
         capabilities: ['ADMINISTRATE_ORGANIZATION'],
       },
     ],
@@ -382,28 +383,6 @@ export const contextAdminSecondOrga: PortalContext = {
 export const requestContextAdminSecondOrga = {
   user: contextAdminSecondOrga.user,
   portalContext: contextAdminSecondOrga,
-};
-
-// The memberships of contextAdminSecondOrga name the organization by its id, where the guards read `organization.id`
-export const contextAdminSecondOrgaForGuards = {
-  ...contextAdminSecondOrga,
-  user: {
-    ...contextAdminSecondOrga.user,
-    organization_capabilities:
-      contextAdminSecondOrga.user.organization_capabilities?.map(
-        (membership) => ({
-          ...membership,
-          organization: {
-            id: membership.organization as unknown as OrganizationId,
-          },
-        })
-      ),
-  },
-} as unknown as PortalContext;
-
-export const requestContextAdminSecondOrgaForGuards = {
-  user: contextAdminSecondOrgaForGuards.user,
-  portalContext: contextAdminSecondOrgaForGuards,
 };
 
 export const contextRegistererUserSecondOrga: PortalContext = {

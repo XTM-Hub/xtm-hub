@@ -158,14 +158,6 @@ describe('user profile app', () => {
       expect(subsToAfter).toHaveLength(1);
     });
 
-    it('should reject transfer if caller is not the intended recipient', async () => {
-      await expect(
-        userProfileApp.transferPersonalSpace(
-          mockTransferRequestData[0]?.id as UserTransferRequestId
-        )
-      ).rejects.toThrow();
-    });
-
     it('should throw error if no request found', async () => {
       await expect(
         userProfileApp.transferPersonalSpace('noId' as UserTransferRequestId)

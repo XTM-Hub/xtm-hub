@@ -1,5 +1,6 @@
 import {
   ApiTokenScope,
+  OrganizationCapability,
   PortalCapability,
 } from '../../__generated__/resolvers-types';
 import { requestContext } from '../../context/request.context';
@@ -13,11 +14,13 @@ import {
   authenticatePlatform,
   buildPlatformAuthenticationError,
   handlePlatformAuthentication,
+  PlatformAuthenticationOptions,
   PlatformAuthenticationOutcome,
 } from '../../modules/security-management/token/platform-authentication.util';
 import { readHeaderValue } from '../../modules/security-management/token/platform-token.util';
 import { PLATFORM_USER_UUID, SYSTEM_USER_UUID } from '../../portal.const';
 import { logApp } from '../../utils/app-logger.util';
+import { PLATFORM_REGISTRATION_CAPABILITIES } from '../machine-user';
 import {
   PlatformCredential,
   PlatformCredentialMatch,
@@ -34,9 +37,11 @@ export type PrincipalBuilder = (
   context: GuardedContext
 ) => Principal | Promise<Principal>;
 
+// What the platform may do in its organization is part of the principal: the operation that builds it decides
 export type PlatformPrincipal = {
   kind: 'platform';
   actorId: UserId;
+  organizationCapabilities: readonly OrganizationCapability[];
 } & PlatformCredentialMatch;
 
 export type Principal =
@@ -107,34 +112,45 @@ export const requirePlatformCaller = <Credential extends PlatformCredential>(
   return platformCaller;
 };
 
+// The platform caller of the headers, with what the operation lets it do in its organization. The options say which
+// credentials the operation accepts: anything else is anonymous, a refused one is an error
+export const authenticatePlatformPrincipal = async (
+  req: GuardedContext['req'],
+  options: PlatformAuthenticationOptions,
+  organizationCapabilities: readonly OrganizationCapability[]
+): Promise<Principal> =>
+  handlePlatformAuthentication<Principal>(
+    await authenticatePlatform(req, options),
+    {
+      [PlatformAuthenticationOutcome.MISSING]: () => ANONYMOUS_PRINCIPAL,
+      // Thrown rather than answered UNAUTHENTICATED: the platform must learn that its assertion or its token is
+      // refused (PLATFORM_ASSERTION_INVALID, PLATFORM_KEY_MISMATCH, PLATFORM_TOKEN_REFUSED) to reconnect. `enforce`
+      // does not catch an error of the principal builder, so it reaches the client as it is.
+      [PlatformAuthenticationOutcome.REFUSED]: ({ code }) => {
+        throw buildPlatformAuthenticationError(code);
+      },
+      [PlatformAuthenticationOutcome.REJECTED]: () => {
+        logApp.warn('Rejected platform credentials');
+        return ANONYMOUS_PRINCIPAL;
+      },
+      [PlatformAuthenticationOutcome.AUTHENTICATED]: ({ match }) => ({
+        kind: 'platform',
+        actorId: PLATFORM_USER_UUID,
+        organizationCapabilities,
+        ...match,
+      }),
+    }
+  );
+
 // A platform operation is judged on the platform headers alone, never on the session: a signed assertion, else the
 // platform id and token. Only the credential this operation requires, in a status it accepts, makes a platform caller
 export const buildPlatformPrincipal =
   (credential: PlatformCredential): PrincipalBuilder =>
-  async (context) =>
-    handlePlatformAuthentication<Principal>(
-      await authenticatePlatform(context.req, {
-        credential,
-        acceptedStatusesOnly: true,
-      }),
-      {
-        [PlatformAuthenticationOutcome.MISSING]: () => ANONYMOUS_PRINCIPAL,
-        // Thrown rather than answered UNAUTHENTICATED: the platform must learn that its assertion or its token is
-        // refused (PLATFORM_ASSERTION_INVALID, PLATFORM_KEY_MISMATCH, PLATFORM_TOKEN_REFUSED) to reconnect. `enforce`
-        // does not catch an error of the principal builder, so it reaches the client as it is.
-        [PlatformAuthenticationOutcome.REFUSED]: ({ code }) => {
-          throw buildPlatformAuthenticationError(code);
-        },
-        [PlatformAuthenticationOutcome.REJECTED]: () => {
-          logApp.warn('Rejected platform credentials');
-          return ANONYMOUS_PRINCIPAL;
-        },
-        [PlatformAuthenticationOutcome.AUTHENTICATED]: ({ match }) => ({
-          kind: 'platform',
-          actorId: PLATFORM_USER_UUID,
-          ...match,
-        }),
-      }
+  (context) =>
+    authenticatePlatformPrincipal(
+      context.req,
+      { credential, acceptedStatusesOnly: true },
+      PLATFORM_REGISTRATION_CAPABILITIES
     );
 
 export const buildPrincipal = async (

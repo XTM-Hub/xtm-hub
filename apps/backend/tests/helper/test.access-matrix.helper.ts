@@ -78,6 +78,7 @@ const ERROR_FAMILY: Record<
     ErrorType.ForbiddenAccess,
   [ForbiddenErrorCode.MissingCapabilityOnService]: ErrorType.ForbiddenAccess,
   [ForbiddenErrorCode.NotAllowedWithApiToken]: ErrorType.ForbiddenAccess,
+  [ForbiddenErrorCode.InvalidPlatformToken]: ErrorType.ForbiddenAccess,
   [NotFoundErrorCode.NotFound]: ErrorType.NotFound,
   [UnauthenticatedErrorCode.PlatformAssertionInvalid]:
     UnauthenticatedErrorCode.PlatformAssertionInvalid,
@@ -323,8 +324,13 @@ const contextWithoutUser = {
   dataLoaders: TEST_DATA_LOADERS,
 } as unknown as Context;
 
+// The request of a session carries a session that keeps nothing, for the operations that write to it
 const contextOfUser = (user: Context['user'] | undefined): Context =>
-  ({ ...contextWithoutUser, user }) as Context;
+  ({
+    ...contextWithoutUser,
+    user,
+    req: { headers: {}, session: { save: () => undefined } },
+  }) as unknown as Context;
 
 // The call of an API client: the request the middleware authenticated is the one the operation runs with
 const contextOfToken = ({ req }: ApiTokenRequest): Context => {
