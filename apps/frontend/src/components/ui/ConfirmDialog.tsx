@@ -39,6 +39,8 @@ export interface ConfirmDialogProps {
   cancelLabel?: string;
   className?: string;
   analyticsContext?: AnalyticsContextAttributes;
+  /** The dialog is portaled out of the page: it carries its own Clarity mask. */
+  maskInClarity?: boolean;
 }
 
 export const ConfirmDialog = ({
@@ -57,6 +59,7 @@ export const ConfirmDialog = ({
   cancelLabel,
   className,
   analyticsContext,
+  maskInClarity = false,
 }: ConfirmDialogProps) => {
   const t = useTranslate();
 
@@ -67,6 +70,7 @@ export const ConfirmDialog = ({
       {trigger && <DialogTrigger asChild>{trigger}</DialogTrigger>}
       <DialogContent
         {...analyticsContext}
+        data-clarity-mask={maskInClarity ? 'true' : undefined}
         role="alertdialog"
         onInteractOutside={(e) => e.preventDefault()}
         hideCloseButton={!hideCancelButton}
