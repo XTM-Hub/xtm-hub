@@ -40,7 +40,7 @@ export const RequiredPlatformVersions: RequiredPlatformVersionsConfig = {
     [PlatformIdentifier.Xtmone]: null,
   },
   NewsFeedGithubReleaseSupport: {
-    [PlatformIdentifier.Opencti]: null,
+    [PlatformIdentifier.Opencti]: '7.261204.0',
     // OpenAEV 3.261210.0 is the first version to render GitHub release items
     [PlatformIdentifier.Openaev]: '3.261210.0',
     [PlatformIdentifier.Xtmone]: null,

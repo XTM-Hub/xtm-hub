@@ -203,12 +203,14 @@ describe('news-feed.helper', () => {
         originalGithubReleaseLtsSupport;
     });
 
-    it.each([
-      ['a non-LTS', '99.0.0'],
-      ['an LTS', '99.0.0-lts.1'],
-    ])(
-      'should return false for %s OpenCTI version when the shipped configuration is used',
-      (_description, version) => {
+    it.each`
+      description                                    | version           | expected
+      ${'a non-LTS version below the shipped gate'}  | ${'7.261203.0'}   | ${false}
+      ${'a non-LTS version at the shipped gate'}     | ${'7.261204.0'}   | ${true}
+      ${'an LTS version, the shipped LTS gate null'} | ${'99.0.0-lts.1'} | ${false}
+    `(
+      'should return $expected for $description ($version) when the shipped configuration is used',
+      ({ version, expected }) => {
         // Given the shipped configuration, left untouched
 
         // When
@@ -218,7 +220,7 @@ describe('news-feed.helper', () => {
         );
 
         // Then
-        expect(result).toBe(false);
+        expect(result).toBe(expected);
       }
     );
 

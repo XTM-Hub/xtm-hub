@@ -1,6 +1,9 @@
 import { v4 as uuidv4 } from 'uuid';
 import { expect } from 'vitest';
 import { db } from '../../knexfile';
+import CapabilityPortal, {
+  CapabilityPortalMutator,
+} from '../../src/model/kanel/public/CapabilityPortal';
 import { GenericServiceCapabilityId } from '../../src/model/kanel/public/GenericServiceCapability';
 import { OrganizationId } from '../../src/model/kanel/public/Organization';
 import RolePortal, {
@@ -318,6 +321,13 @@ export const TestUserHelper = {
       await db<SSOGroupRolePortal>('SSOGroup_RolePortal')
         .where(field as SSOGroupRolePortalMutator)
         .del();
+    },
+  },
+  capabilityPortal: {
+    loadAll: async (
+      field: CapabilityPortalMutator = {}
+    ): Promise<CapabilityPortal[]> => {
+      return db<CapabilityPortal>('CapabilityPortal').where(field);
     },
   },
   rolePortal_CapabilityPortal: {

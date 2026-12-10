@@ -7,7 +7,6 @@ import {
   Resolvers,
 } from '../../../__generated__/resolvers-types';
 import { ServiceInstanceId } from '../../../model/kanel/public/ServiceInstance';
-import { listen } from '../../../pub';
 import { Guarded, Public } from '../../../security/guarded/guarded.decorator';
 import { allOf, anyOf } from '../../../security/guarded/guards/combinators';
 import {
@@ -177,11 +176,6 @@ const resolvers: Resolvers = {
   },
   Query: { ...ServiceInstanceQueries },
   Mutation: { ...ServiceInstanceMutations },
-  Subscription: {
-    ServiceInstance: {
-      subscribe: (_, __, context) => listen(context, ['ServiceInstance']),
-    },
-  },
 };
 
 export default resolvers;

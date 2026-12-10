@@ -1,10 +1,6 @@
 import { describe, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import { PlatformIdentifier } from '../../__generated__/resolvers-types';
-import {
-  ForbiddenErrorCode,
-  UnauthenticatedErrorCode,
-} from '../../utils/error/error.code';
 import { NewsFeedApp } from '../news-feed/news-feed.app';
 import { ManifestApp } from '../shareable-resource/manifest/manifest.app';
 import { ManageProductVersionApp } from './manage-product-version.app';
@@ -25,17 +21,8 @@ describe('newProductVersion mutation', () => {
       vi
         .spyOn(NewsFeedApp, 'createGithubReleaseNewsFeedItem')
         .mockResolvedValue(undefined),
-    expected: {
-      anonymous: UnauthenticatedErrorCode.Unauthenticated,
-      user: UnauthenticatedErrorCode.Unauthenticated,
-      admin: UnauthenticatedErrorCode.Unauthenticated,
-      system: 'allowed',
-      invalidSystemToken: UnauthenticatedErrorCode.Unauthenticated,
-      // A Bearer token is not the system token: the caller is anonymous, a read token is refused first
-      tokenRead: ForbiddenErrorCode.ReadOnlyApiToken,
-      tokenReadWrite: UnauthenticatedErrorCode.Unauthenticated,
-      tokenAdmin: UnauthenticatedErrorCode.Unauthenticated,
-    },
+    // A Bearer token is not the system token: the caller is anonymous
+    expected: TestHelper.expectedAccess.SYSTEM_ONLY,
     prepare: async () => {
       // Mocked: it queues a manifest build
       const requestManifestGeneration = vi
@@ -60,7 +47,7 @@ describe('registeredProductVersions query', () => {
     }`,
     guarded: () =>
       vi.spyOn(ManageProductVersionApp, 'loadRegisteredProductVersions'),
-    expected: { anonymous: 'allowed', user: 'allowed', admin: 'allowed' },
+    expected: TestHelper.expectedAccess.PUBLIC,
     prepare: async () => {
       await TestHelper.productVersion.create({
         product: PRODUCT,
