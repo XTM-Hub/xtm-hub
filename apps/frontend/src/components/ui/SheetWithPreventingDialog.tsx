@@ -21,6 +21,8 @@ interface UserFormSheetProps {
   children: ReactNode;
   onOpenAutoFocus?: (event: Event) => void;
   analyticsContext?: AnalyticsContextAttributes;
+  // The sheet is portaled out of the page: it must carry its own Clarity mask
+  maskInClarity?: boolean;
 }
 
 interface DialogContextProps {
@@ -49,6 +51,7 @@ export const SheetWithPreventingDialog = ({
   children,
   onOpenAutoFocus,
   analyticsContext,
+  maskInClarity = false,
 }: UserFormSheetProps) => {
   const t = useTranslate();
   const [openDialog, setOpenDialog] = useState(false);
@@ -78,6 +81,7 @@ export const SheetWithPreventingDialog = ({
         {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
         <SheetContent
           {...analyticsContext}
+          data-clarity-mask={maskInClarity ? 'true' : undefined}
           side={'right'}
           closeLabel={t('Utils.Close')}
           onPointerDownOutside={(e) => alertDialogSheetClose(e)}
