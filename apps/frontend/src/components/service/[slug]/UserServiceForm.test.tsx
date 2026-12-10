@@ -16,7 +16,7 @@ import {
 import { userServicesKeys } from '@graphql/user-service/user-service.keys';
 import { keepPreviousData, QueryClient } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const VALIDATE_LABEL = 'Utils.Validate';
 const EMAIL_LABEL = 'InviteUserServiceForm.Email';
@@ -162,6 +162,11 @@ describe('UserServiceForm', () => {
     vi.spyOn(SnackbarStore, 'showSnackbar').mockImplementation(() => undefined);
   });
 
+  // The user list stores its sort in localStorage, which the tests share
+  afterEach(() => {
+    localStorage.clear();
+  });
+
   it('should disable the validate button while the user service mutation is in flight', () => {
     // Given a user service mutation in flight
     mockMutationHook(mocks.useAddUserServiceMutation, 'success', {
@@ -195,6 +200,24 @@ describe('UserServiceForm', () => {
   });
 
   it('should load the users of the subscription organization', () => {
+    // When
+    renderUserServiceForm();
+
+    // Then
+    expect(lastQueryVariables()).toEqual(FIRST_LOAD_VARIABLES);
+  });
+
+  it('should sort by email, ascending, when the user list stored a sort on last_login', () => {
+    // Given the user list sorted on a field a member may not read
+    localStorage.setItem(
+      'orderByUserList',
+      JSON.stringify(UserOrdering.LastLogin)
+    );
+    localStorage.setItem(
+      'orderModeUserList',
+      JSON.stringify(OrderingMode.Desc)
+    );
+
     // When
     renderUserServiceForm();
 

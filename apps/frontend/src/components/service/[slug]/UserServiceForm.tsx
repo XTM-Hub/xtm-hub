@@ -12,7 +12,10 @@ import {
 } from '@graphql/generated';
 import { useContext, useEffect, useMemo, useState } from 'react';
 
-import { useUserListLocalstorage } from '@/components/admin/user/user-list-localstorage';
+import {
+  USER_PICKER_ORDERING,
+  useUserListPageSize,
+} from '@/components/admin/user/user-list-localstorage';
 import Loader from '@/components/Loader';
 import { PortalContext } from '@/components/me/AppPortalContext';
 import { Form, FormField } from '@/components/ui/form';
@@ -212,7 +215,7 @@ export const UserServiceForm = ({
     });
   };
 
-  const { pageSize, orderMode, orderBy } = useUserListLocalstorage();
+  const pageSize = useUserListPageSize();
 
   const isCapabilityDisabled = (id: string) => {
     if (id === ServiceRestriction.ManageAccess) {
@@ -228,14 +231,13 @@ export const UserServiceForm = ({
   const usersVariables = useMemo<UsersQueryVariables>(
     () => ({
       first: pageSize,
-      orderMode,
-      orderBy,
+      ...USER_PICKER_ORDERING,
       searchTerm: usersSearchTerm,
       filters: organizationId
         ? [{ key: FilterKey.OrganizationId, value: [organizationId] }]
         : null,
     }),
-    [pageSize, orderMode, orderBy, usersSearchTerm, organizationId]
+    [pageSize, usersSearchTerm, organizationId]
   );
   const { data, isLoading, isPlaceholderData } = useUsersQuery(
     portalGraphqlClient,

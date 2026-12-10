@@ -8,7 +8,7 @@ import {
 } from '@graphql/generated';
 import { keepPreviousData } from '@tanstack/react-query';
 import { screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const LABEL = 'Service.Form.Author';
 const AUTHOR_ID = 'user-1';
@@ -84,6 +84,29 @@ describe('SelectUsersFormField', () => {
       isLoading: mocks.isLoading,
       isPlaceholderData: mocks.isPlaceholderData,
     }));
+  });
+
+  // The user list stores its sort in localStorage, which the tests share
+  afterEach(() => {
+    localStorage.clear();
+  });
+
+  it('should sort by email, ascending, when the user list stored a sort on last_login', () => {
+    // Given the user list sorted on a field a member may not read
+    localStorage.setItem(
+      'orderByUserList',
+      JSON.stringify(UserOrdering.LastLogin)
+    );
+    localStorage.setItem(
+      'orderModeUserList',
+      JSON.stringify(OrderingMode.Desc)
+    );
+
+    // When
+    renderSelectUsers();
+
+    // Then
+    expect(lastQueryVariables()).toEqual(FIRST_LOAD_VARIABLES);
   });
 
   it('should display the default author when the form sets an unloaded id after mount', () => {

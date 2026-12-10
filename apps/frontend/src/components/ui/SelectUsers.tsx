@@ -1,4 +1,4 @@
-import { useUserListLocalstorage } from '@/components/admin/user/user-list-localstorage';
+import { USER_PICKER_ORDERING } from '@/components/admin/user/user-list-localstorage';
 import { AppCombobox } from '@/components/ui/AppCombobox';
 import { useKeepSelectedOptions } from '@/hooks/use-keep-selected-options';
 import { useTranslate } from '@/hooks/use-translate';
@@ -41,7 +41,6 @@ const SelectUsersFormField = ({
 }: SelectUsersFormFieldProps) => {
   const t = useTranslate();
 
-  const { orderMode, orderBy } = useUserListLocalstorage();
   const [search, setSearch] = useState({
     first: INITIAL_USERS_COUNT,
     searchTerm: '',
@@ -49,12 +48,11 @@ const SelectUsersFormField = ({
   const variables = useMemo<UsersQueryVariables>(
     () => ({
       first: search.first,
-      orderBy,
-      orderMode,
+      ...USER_PICKER_ORDERING,
       searchTerm: search.searchTerm,
       filters: null,
     }),
-    [search, orderBy, orderMode]
+    [search]
   );
   const { data, isLoading, isPlaceholderData } = useUsersQuery(
     portalGraphqlClient,

@@ -1,4 +1,7 @@
-import { useUserListLocalstorage } from '@/components/admin/user/user-list-localstorage';
+import {
+  USER_PICKER_ORDERING,
+  useUserListPageSize,
+} from '@/components/admin/user/user-list-localstorage';
 import Loader from '@/components/Loader';
 import { AppCombobox } from '@/components/ui/AppCombobox';
 import { Form, FormField } from '@/components/ui/form';
@@ -51,13 +54,12 @@ export const TrialsManageUsersForm = ({
   serviceInstanceId,
   onCompleted,
 }: TrialsManageUsersFormProps) => {
-  const { orderMode, orderBy, pageSize } = useUserListLocalstorage();
+  const pageSize = useUserListPageSize();
   const { data: availableUsers } = useUsersQuery(
     portalGraphqlClient,
     {
       first: pageSize,
-      orderMode,
-      orderBy,
+      ...USER_PICKER_ORDERING,
       searchTerm: null,
       filters: organizationId
         ? [{ key: FilterKey.OrganizationId, value: [organizationId] }]

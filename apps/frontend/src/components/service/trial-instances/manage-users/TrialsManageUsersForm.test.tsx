@@ -13,7 +13,7 @@ import {
 import { serviceGroupsKeys } from '@graphql/service-group/service-group.keys';
 import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const GROUP_ID = 'group-1';
 const GROUP_NAME = ServiceGroupName.Admin;
@@ -184,6 +184,11 @@ describe('TrialsManageUsersForm', () => {
     mockMutationHook(mocks.useUpdateServiceGroupsMutation, 'success');
   });
 
+  // The user list stores its sort in localStorage, which the tests share
+  afterEach(() => {
+    localStorage.clear();
+  });
+
   it('should disable the validate button while the service groups update is in flight', async () => {
     // Given a service groups update in flight
     mockMutationHook(mocks.useUpdateServiceGroupsMutation, 'success', {
@@ -201,6 +206,30 @@ describe('TrialsManageUsersForm', () => {
   });
 
   it('should load the users of the trial organization', () => {
+    // When
+    renderTrialsManageUsersForm();
+
+    // Then
+    expect(lastQueryVariables()).toEqual({
+      first: 50,
+      orderMode: OrderingMode.Asc,
+      orderBy: UserOrdering.Email,
+      searchTerm: null,
+      filters: [{ key: FilterKey.OrganizationId, value: [ORGANIZATION_ID] }],
+    });
+  });
+
+  it('should sort by email, ascending, when the user list stored a sort on last_login', () => {
+    // Given the user list sorted on a field a member may not read
+    localStorage.setItem(
+      'orderByUserList',
+      JSON.stringify(UserOrdering.LastLogin)
+    );
+    localStorage.setItem(
+      'orderModeUserList',
+      JSON.stringify(OrderingMode.Desc)
+    );
+
     // When
     renderTrialsManageUsersForm();
 
