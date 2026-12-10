@@ -220,8 +220,8 @@ describe('document security', () => {
     it('should refuse a user who is not a member of the caller organization', async () => {
       vi.spyOn(
         UserOrganizationDomain,
-        'areAllUsersInOrganization'
-      ).mockResolvedValue(false);
+        'loadUserOrganization'
+      ).mockResolvedValue([]);
 
       await expect(
         assertCanAttributeDocument(member, {
@@ -234,8 +234,8 @@ describe('document security', () => {
     it('should allow the caller and a member of the caller organization', async () => {
       vi.spyOn(
         UserOrganizationDomain,
-        'areAllUsersInOrganization'
-      ).mockResolvedValue(true);
+        'loadUserOrganization'
+      ).mockResolvedValue([{ id: 'user-organization-id' } as never]);
 
       await expect(
         assertCanAttributeDocument(member, {

@@ -83,14 +83,13 @@ export const assertCanAttributeDocument = async (
   ) {
     throw ForbiddenAccess(ErrorCode.ForbiddenAccess);
   }
-  if (
-    uploaderId &&
-    uploaderId !== user.id &&
-    !(await UserOrganizationDomain.areAllUsersInOrganization(
-      [uploaderId],
-      uploaderOrganizationId ?? user.selected_organization_id
-    ))
-  ) {
-    throw ForbiddenAccess(ErrorCode.ForbiddenAccess);
+  if (uploaderId && uploaderId !== user.id) {
+    const memberships = await UserOrganizationDomain.loadUserOrganization({
+      user_id: uploaderId,
+      organization_id: uploaderOrganizationId ?? user.selected_organization_id,
+    });
+    if (memberships.length === 0) {
+      throw ForbiddenAccess(ErrorCode.ForbiddenAccess);
+    }
   }
 };
