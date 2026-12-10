@@ -180,10 +180,10 @@ describe('PrivateNavigation component — open={true}', () => {
 
     expect(
       container.querySelectorAll('div[data-orientation="horizontal"]')
-    ).toHaveLength(1);
+    ).toHaveLength(2);
   });
 
-  it('renders Users and Settings after Slack with a dedicated separator when user is authorized', async () => {
+  it('renders My team and Settings after Slack with a dedicated separator', async () => {
     const user = userEvent.setup();
 
     const { container } = testRender(<PrivateNavigation open={true} />, {
@@ -199,7 +199,7 @@ describe('PrivateNavigation component — open={true}', () => {
       name: 'Slack Accessibility.OpensInNewTab',
     });
     const usersLink = screen.getByRole('link', {
-      name: 'Users',
+      name: 'MyTeam',
     });
 
     expect(

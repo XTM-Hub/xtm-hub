@@ -775,7 +775,6 @@
     "Security": "Sécurité",
     "Settings": "Paramètres",
     "SettingsLabel": "Menu des paramètres",
-    "Users": "Utilisateurs",
     "MyTeam": "Mon équipe",
     "NewsFeed": "Fil d'actualité",
     "VotingRound": "Vote des fonctionnalités",
@@ -2485,14 +2484,12 @@
     "Roles": "Rôles",
     "Status": "Statut",
     "TabTitle": "Utilisateurs",
-    "Title": "Liste des utilisateurs",
     "UserForm": {
       "Email": "Email",
       "Password": "Mot de passe",
       "SelectOrganization": "Sélectionner une organisation",
       "SelectRoles": "Sélectionner des rôles"
-    },
-    "Capability": "Capacité"
+    }
   },
   "Utils": {
     "Cancel": "Annuler",
