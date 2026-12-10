@@ -9,8 +9,6 @@ import {
   Sheet,
   SheetContent,
   type SheetContentProps,
-  SheetDescription,
-  SheetFooter,
   SheetHeader,
   SheetTitle,
   SheetTrigger,
@@ -18,16 +16,12 @@ import {
 
 const TRIGGER_LABEL = 'Add user';
 const TITLE = 'Add a user';
-const DESCRIPTION = 'Invite someone to the organization';
 const FIELD_LABEL = 'Email';
 const SUGGESTIONS_ID = 'email-suggestions';
-const FOOTER_ACTION = 'Validate';
 const CLOSE_LABEL = 'Close menu';
 const HEADER_TEST_ID = 'sheet-header';
-const FOOTER_TEST_ID = 'sheet-footer';
 const PANEL_ELEVATION_CLASS = 'layer-2';
 const HEADER_BACKGROUND_CLASS = 'bg-elevation-heading';
-const FOOTER_JUSTIFY_CLASS = 'justify-end';
 const PANEL_CLASSES = [
   PANEL_ELEVATION_CLASS,
   'rounded-none',
@@ -35,6 +29,7 @@ const PANEL_CLASSES = [
   'pt-16',
   'z-[var(--fds-z-overlay,50)]',
   'flex-col',
+  'left-0',
   'w-full',
   'md:w-1/2',
 ];
@@ -61,35 +56,21 @@ const HEADER_CLASSES = [
   'pr-14',
   HEADER_BACKGROUND_CLASS,
 ];
-const FOOTER_CLASSES = [
-  'flex',
-  'items-center',
-  FOOTER_JUSTIFY_CLASS,
-  'gap-2',
-  'pb-6',
-];
 const PANEL_BACKGROUND_CLASS = 'bg-elevation-default';
 const CALLER_BACKGROUND_CLASS = 'bg-gradient-default';
 const HEADER_DIRECTION_CLASS = 'flex-col';
 const CALLER_PADDING_LEFT_CLASS = 'pl-4';
 const CALLER_DIRECTION_CLASS = 'flex-row';
-const FOOTER_PADDING_BOTTOM_CLASS = 'pb-6';
-const CALLER_PADDING_BOTTOM_CLASS = 'pb-0';
-const CALLER_JUSTIFY_CLASS = 'sm:justify-between';
 
 const sheetBody = (
   <>
     <SheetHeader data-testid={HEADER_TEST_ID}>
       <SheetTitle>{TITLE}</SheetTitle>
-      <SheetDescription>{DESCRIPTION}</SheetDescription>
     </SheetHeader>
     <label>
       {FIELD_LABEL}
       <input type="email" />
     </label>
-    <SheetFooter data-testid={FOOTER_TEST_ID}>
-      <button type="submit">{FOOTER_ACTION}</button>
-    </SheetFooter>
   </>
 );
 
@@ -102,6 +83,7 @@ const renderSheet = (
       <SheetTrigger>{TRIGGER_LABEL}</SheetTrigger>
       <SheetContent
         closeLabel={CLOSE_LABEL}
+        aria-describedby={undefined}
         {...contentProps}>
         {children}
       </SheetContent>
@@ -119,7 +101,9 @@ const openSheet = async (contentProps: Partial<SheetContentProps> = {}) => {
 const renderOpenSheet = (children: ReactNode) =>
   testRender(
     <Sheet defaultOpen>
-      <SheetContent closeLabel={CLOSE_LABEL}>
+      <SheetContent
+        closeLabel={CLOSE_LABEL}
+        aria-describedby={undefined}>
         <SheetTitle>{TITLE}</SheetTitle>
         {children}
       </SheetContent>
@@ -135,7 +119,7 @@ describe('Sheet', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
 
-  it('should open a dialog in the document body named by its title and described by its description when the trigger is clicked', async () => {
+  it('should open a dialog in the document body named by its title when the trigger is clicked', async () => {
     // Given
     const { user, container } = renderSheet();
 
@@ -144,7 +128,6 @@ describe('Sheet', () => {
 
     // Then
     const dialog = screen.getByRole('dialog', { name: TITLE });
-    expect(dialog).toHaveAccessibleDescription(DESCRIPTION);
     expect(dialog.parentElement).toBe(document.body);
     expect(container).not.toContainElement(dialog);
   });
@@ -159,21 +142,15 @@ describe('Sheet', () => {
     expect(dialog.firstElementChild).toHaveClass(...BODY_CLASSES);
   });
 
-  it.each<[SheetContentProps['side'], string, string]>([
-    [undefined, 'right-0', 'left-0'],
-    ['left', 'left-0', 'right-0'],
-  ])(
-    'should draw the panel against its edge when side is %s',
-    async (side, expectedClass, otherClass) => {
-      // Given / When
-      await openSheet({ side });
+  it('should draw the panel against the left edge of the viewport when it opens', async () => {
+    // Given / When
+    await openSheet();
 
-      // Then
-      const dialog = screen.getByRole('dialog');
-      expect(dialog).toHaveClass(expectedClass);
-      expect(dialog).not.toHaveClass(otherClass);
-    }
-  );
+    // Then
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveClass('left-0');
+    expect(dialog).not.toHaveClass('right-0');
+  });
 
   it('should replace the panel background when the caller gives one', async () => {
     // Given / When
@@ -233,6 +210,7 @@ describe('Sheet', () => {
       <Sheet defaultOpen>
         <SheetContent
           closeLabel={CLOSE_LABEL}
+          aria-describedby={undefined}
           onEscapeKeyDown={onEscapeKeyDown}>
           <SheetTitle>{TITLE}</SheetTitle>
           <input
@@ -261,6 +239,7 @@ describe('Sheet', () => {
       <Sheet defaultOpen>
         <SheetContent
           closeLabel={CLOSE_LABEL}
+          aria-describedby={undefined}
           onEscapeKeyDown={onEscapeKeyDown}>
           <SheetTitle>{TITLE}</SheetTitle>
           <input
@@ -303,13 +282,12 @@ describe('Sheet', () => {
     expect(screen.getByRole('dialog', { name: TITLE })).toBeInTheDocument();
   });
 
-  it('should apply the heading bar and footer classes when no className is given', async () => {
+  it('should apply the heading bar classes when no className is given', async () => {
     // Given / When
     await openSheet();
 
     // Then
     expect(screen.getByTestId(HEADER_TEST_ID)).toHaveClass(...HEADER_CLASSES);
-    expect(screen.getByTestId(FOOTER_TEST_ID)).toHaveClass(...FOOTER_CLASSES);
   });
 
   it('should add the caller classes to the heading bar and drop its column direction when a className is given', () => {
@@ -331,41 +309,19 @@ describe('Sheet', () => {
     expect(header).not.toHaveClass(HEADER_DIRECTION_CLASS);
   });
 
-  it('should replace the footer bottom padding when the caller gives one', () => {
-    // Given / When
-    renderOpenSheet(
-      <SheetFooter
-        data-testid={FOOTER_TEST_ID}
-        className={`${CALLER_PADDING_BOTTOM_CLASS} ${CALLER_JUSTIFY_CLASS}`}
-      />
-    );
-
-    // Then
-    const footer = screen.getByTestId(FOOTER_TEST_ID);
-    expect(footer).toHaveClass(
-      CALLER_PADDING_BOTTOM_CLASS,
-      CALLER_JUSTIFY_CLASS,
-      FOOTER_JUSTIFY_CLASS
-    );
-    expect(footer).not.toHaveClass(FOOTER_PADDING_BOTTOM_CLASS);
-  });
-
-  it('should reach the panel, the title and the description when refs are given', () => {
+  it('should reach the panel and the title when refs are given', () => {
     // Given
     const panelRef = createRef<HTMLDivElement>();
     const titleRef = createRef<HTMLHeadingElement>();
-    const descriptionRef = createRef<HTMLParagraphElement>();
 
     // When
     testRender(
       <Sheet defaultOpen>
         <SheetContent
           closeLabel={CLOSE_LABEL}
+          aria-describedby={undefined}
           ref={panelRef}>
           <SheetTitle ref={titleRef}>{TITLE}</SheetTitle>
-          <SheetDescription ref={descriptionRef}>
-            {DESCRIPTION}
-          </SheetDescription>
         </SheetContent>
       </Sheet>
     );
@@ -374,6 +330,5 @@ describe('Sheet', () => {
     expect(panelRef.current).toBe(screen.getByRole('dialog'));
     expect(panelRef.current?.tagName).toBe('DIV');
     expect(titleRef.current).toBe(screen.getByText(TITLE));
-    expect(descriptionRef.current).toBe(screen.getByText(DESCRIPTION));
   });
 });

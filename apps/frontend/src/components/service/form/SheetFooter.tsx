@@ -1,12 +1,11 @@
 import { useServiceContext } from '@/components/service/components/ServiceContext';
-import { SheetFooter } from '@/components/ui/sheet';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { useTranslate } from '@/hooks/use-translate';
 import {
   analyticsId,
   type AnalyticsElementId,
 } from '@/lib/analytics/analytics.ids';
-import { Button } from '@filigran/design-system';
+import { Button, DrawerFooter } from '@filigran/design-system';
 import { DocumentStatus } from '@graphql/generated';
 import { useEffect, useState } from 'react';
 import { useFormContext } from 'react-hook-form';
@@ -99,22 +98,20 @@ export const ServiceFormSheetFooter = ({
   const { secondary, primary } = FOOTER_ACTIONS[status ?? DocumentStatus.Draft];
 
   return (
-    <SheetFooter className="sm:justify-between pt-2">
-      <div className="ml-auto flex gap-2">
-        {secondary && (
-          <Button
-            {...analyticsId(secondary.analyticsId)}
-            priority="secondary"
-            {...submitProps(secondary.requested)}>
-            {t(secondary.labelKey)}
-          </Button>
-        )}
+    <DrawerFooter>
+      {secondary && (
         <Button
-          {...analyticsId(primary.analyticsId)}
-          {...submitProps(primary.requested)}>
-          {t(primary.labelKey)}
+          {...analyticsId(secondary.analyticsId)}
+          priority="secondary"
+          {...submitProps(secondary.requested)}>
+          {t(secondary.labelKey)}
         </Button>
-      </div>
-    </SheetFooter>
+      )}
+      <Button
+        {...analyticsId(primary.analyticsId)}
+        {...submitProps(primary.requested)}>
+        {t(primary.labelKey)}
+      </Button>
+    </DrawerFooter>
   );
 };

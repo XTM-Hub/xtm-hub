@@ -21,6 +21,7 @@ import {
   isIntegrationItem,
   ShareableResourceType,
 } from '@/utils/shareable-resources/shareable-resources.types';
+import { DrawerBody } from '@filigran/design-system';
 import {
   DocumentImageType,
   DocumentItemFragment,
@@ -151,49 +152,52 @@ export const TaxiiFeedForm = ({
 
   return (
     <>
-      <AutoForm
-        onSubmit={(values, _methods) => {
-          onSubmit(values as TaxiiFeedFormValues);
-        }}
-        onValuesChange={(values, form) => {
-          if (isCreation && values.name !== undefined) {
-            const generatedSlug = slugify(values.name, {
-              lower: true,
-              strict: true,
-            });
-            const currentSlug = form.getValues('slug');
-            if (currentSlug !== generatedSlug) {
-              form.setValue('slug', generatedSlug, { shouldDirty: false });
+      <DrawerBody asChild>
+        <AutoForm
+          className="space-y-0"
+          onSubmit={(values, _methods) => {
+            onSubmit(values as TaxiiFeedFormValues);
+          }}
+          onValuesChange={(values, form) => {
+            if (isCreation && values.name !== undefined) {
+              const generatedSlug = slugify(values.name, {
+                lower: true,
+                strict: true,
+              });
+              const currentSlug = form.getValues('slug');
+              if (currentSlug !== generatedSlug) {
+                form.setValue('slug', generatedSlug, { shouldDirty: false });
+              }
             }
-          }
-        }}
-        values={values}
-        formSchema={formSchema}
-        fieldConfig={{
-          description,
-          use_cases,
-          solution_categories,
-          license_type: {
-            ...license_type,
-            fieldType: 'radio',
-          },
-          uploader_id,
-          uploader_organization_id,
-          document: documentField,
-          logo,
-          images: imagesField,
-          status,
-          meta_description,
-          short_description,
-          slug,
-          name,
-          integration_type,
-          datasheet_url,
-          blogpost_url,
-          demo_url,
-        }}>
-        <ServiceFormSheetFooter status={document?.status} />
-      </AutoForm>
+          }}
+          values={values}
+          formSchema={formSchema}
+          fieldConfig={{
+            description,
+            use_cases,
+            solution_categories,
+            license_type: {
+              ...license_type,
+              fieldType: 'radio',
+            },
+            uploader_id,
+            uploader_organization_id,
+            document: documentField,
+            logo,
+            images: imagesField,
+            status,
+            meta_description,
+            short_description,
+            slug,
+            name,
+            integration_type,
+            datasheet_url,
+            blogpost_url,
+            demo_url,
+          }}>
+          <ServiceFormSheetFooter status={document?.status} />
+        </AutoForm>
+      </DrawerBody>
     </>
   );
 };

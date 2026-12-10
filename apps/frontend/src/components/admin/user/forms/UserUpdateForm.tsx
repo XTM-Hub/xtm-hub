@@ -6,7 +6,6 @@ import { UsersListUser } from '@/components/admin/user/user-list.types';
 import { PortalContext } from '@/components/me/AppPortalContext';
 import { CapabilityMultiSelect } from '@/components/ui/capability/MultiSelect';
 import { Form, FormField } from '@/components/ui/form';
-import { SheetFooter } from '@/components/ui/sheet';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import useAdminPath from '@/hooks/use-admin-path';
@@ -14,7 +13,7 @@ import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import { isEmpty } from '@/lib/utils';
-import { Button } from '@filigran/design-system';
+import { Button, DrawerBody, DrawerFooter } from '@filigran/design-system';
 import {
   EditUserCapabilitiesInput,
   useUserCapabilitiesEditMutation,
@@ -87,26 +86,26 @@ export const UserUpdateForm = ({ user, callback }: UserUpdateFormProps) => {
   };
   return (
     <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit(onSubmit)}
-        className="w-full space-y-6">
-        <CapabilityDescription />
-        <FormField
-          control={form.control}
-          name="capabilities"
-          render={({ field, fieldState }) => (
-            <CapabilityMultiSelect
-              label={t('UserForm.OrganizationCapabilities')}
-              value={field.value}
-              onChange={field.onChange}
-              error={fieldState.error?.message}
-            />
-          )}
-        />
+      <DrawerBody asChild>
+        <form onSubmit={form.handleSubmit(onSubmit)}>
+          <CapabilityDescription />
+          <FormField
+            control={form.control}
+            name="capabilities"
+            render={({ field, fieldState }) => (
+              <CapabilityMultiSelect
+                label={t('UserForm.OrganizationCapabilities')}
+                value={field.value}
+                onChange={field.onChange}
+                error={fieldState.error?.message}
+              />
+            )}
+          />
 
-        <SheetFooter className="justify-between sm:justify-between pb-0">
-          <RemoveUserFromOrga user={user} />
-          <div className="flex gap-2">
+          <DrawerFooter>
+            <div className="mr-auto">
+              <RemoveUserFromOrga user={user} />
+            </div>
             <Button
               priority="secondary"
               type="button"
@@ -120,9 +119,9 @@ export const UserUpdateForm = ({ user, callback }: UserUpdateFormProps) => {
               {...analyticsId('organization_member_submit')}>
               {t('Utils.Validate')}
             </Button>
-          </div>
-        </SheetFooter>
-      </form>
+          </DrawerFooter>
+        </form>
+      </DrawerBody>
     </Form>
   );
 };

@@ -2,7 +2,7 @@
 import { Form } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { type ReactNode, useEffect, useMemo } from 'react';
+import { type ComponentProps, type ReactNode, useEffect, useMemo } from 'react';
 import {
   type DefaultValues,
   type FormState,
@@ -18,7 +18,12 @@ import {
   type ZodObjectOrWrapped,
 } from './utils';
 
-export type AutoFormProps<SchemaType extends ZodObjectOrWrapped> = {
+// The `<form>` is the root element, so the props and the ref of a parent that
+// renders it as its own (a `DrawerBody asChild`) reach the `<form>` itself.
+export type AutoFormProps<SchemaType extends ZodObjectOrWrapped> = Omit<
+  ComponentProps<'form'>,
+  'onSubmit' | 'children'
+> & {
   formSchema: SchemaType;
   values?: z.infer<SchemaType>;
   onValuesChange?: (
@@ -32,7 +37,6 @@ export type AutoFormProps<SchemaType extends ZodObjectOrWrapped> = {
   fieldConfig?: FieldConfig<z.infer<SchemaType>>;
   children?:
     ReactNode | ((formState: FormState<z.infer<SchemaType>>) => ReactNode);
-  className?: string;
 };
 
 const AutoForm = <SchemaType extends ZodObjectOrWrapped>({
@@ -43,6 +47,7 @@ const AutoForm = <SchemaType extends ZodObjectOrWrapped>({
   fieldConfig,
   children,
   className,
+  ...formProps
 }: AutoFormProps<SchemaType>) => {
   const objectFormSchema = getObjectFormSchema(formSchema);
 
@@ -100,24 +105,23 @@ const AutoForm = <SchemaType extends ZodObjectOrWrapped>({
       : children;
 
   return (
-    <div className="w-full">
-      <Form {...form}>
-        <form
-          onSubmit={(e) => {
-            form.handleSubmit(onSubmit)(e);
-          }}
-          className={cn('space-y-5', className)}>
-          <AutoFormObject
-            schema={objectFormSchema as ZodObjectOrWrapped}
-            fieldConfig={
-              fieldConfig as FieldConfig<Record<string, unknown>> | undefined
-            }
-          />
+    <Form {...form}>
+      <form
+        {...formProps}
+        onSubmit={(e) => {
+          form.handleSubmit(onSubmit)(e);
+        }}
+        className={cn('space-y-5', className)}>
+        <AutoFormObject
+          schema={objectFormSchema as ZodObjectOrWrapped}
+          fieldConfig={
+            fieldConfig as FieldConfig<Record<string, unknown>> | undefined
+          }
+        />
 
-          {renderChildren}
-        </form>
-      </Form>
-    </div>
+        {renderChildren}
+      </form>
+    </Form>
   );
 };
 

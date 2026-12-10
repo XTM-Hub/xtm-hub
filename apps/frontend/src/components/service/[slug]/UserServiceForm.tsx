@@ -16,7 +16,6 @@ import { useUserListLocalstorage } from '@/components/admin/user/user-list-local
 import Loader from '@/components/Loader';
 import { PortalContext } from '@/components/me/AppPortalContext';
 import { Form, FormField } from '@/components/ui/form';
-import { SheetFooter } from '@/components/ui/sheet';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useKeepSelectedOptions } from '@/hooks/use-keep-selected-options';
@@ -28,6 +27,8 @@ import { invalidateUserServiceQueries } from '@/utils/query-invalidation/user-se
 import {
   Button,
   Checkbox,
+  DrawerBody,
+  DrawerFooter,
   Paper,
   Tooltip,
   TooltipContent,
@@ -288,116 +289,119 @@ export const UserServiceForm = ({
 
   return (
     <Form {...(form as typeof extendedForm)}>
-      <form
-        className="space-y-6"
-        onSubmit={(e) => {
-          e.preventDefault();
-          userService?.id
-            ? capabilitiesForm.handleSubmit(onSubmitCapabilitiesSchema)(e)
-            : extendedForm.handleSubmit(onSubmitExtendSchema)(e);
-        }}>
-        {!userService?.id && (
-          <>
-            <FormField
-              control={extendedForm.control}
-              name="email"
-              render={({ field, fieldState }) => (
-                <AppCombobox
-                  formField
-                  multiple
-                  label={t('InviteUserServiceForm.Email')}
-                  placeholder={t('Service.Management.Email')}
-                  error={fieldState.error?.message}
-                  options={usersOptionIds.ids}
-                  value={field.value ?? []}
-                  onValueChange={field.onChange}
-                  onInputChange={(text, meta) => {
-                    if (meta.cause !== 'select') handleUsersInputChange(text);
-                  }}
-                  filterOptions={(options) => options}
-                  getOptionLabel={usersOptionIds.getOptionLabel}
-                  loading={isLoading || isPlaceholderData}
-                />
-              )}
-            />
-          </>
-        )}
-
-        <Paper
-          as="section"
-          elevation={3}
-          className="flex flex-col gap-2"
-          padding={16}
-          title={t('OrganizationInServiceAction.SelectCapa')}>
-          <p className="content-compact italic">
-            {t('InviteUserServiceForm.Description')}
-          </p>
-          {capabilitiesData.map((capability) => (
-            <FormField
-              key={capability!.id}
-              control={(form as typeof capabilitiesForm).control}
-              name="capabilities"
-              render={({ field }) => (
-                <TooltipProvider>
-                  <Checkbox
-                    {...field}
-                    disabled={isCapabilityDisabled(capability!.id)}
-                    checked={(field.value as string[]).includes(capability!.id)}
-                    onCheckedChange={(checked) => {
-                      const newValue = checked
-                        ? Array.from(
-                            new Set([...(field.value || []), capability!.id])
-                          )
-                        : (field.value || []).filter(
-                            (value) => value !== capability!.id
-                          );
-                      field.onChange(newValue);
+      <DrawerBody asChild>
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            userService?.id
+              ? capabilitiesForm.handleSubmit(onSubmitCapabilitiesSchema)(e)
+              : extendedForm.handleSubmit(onSubmitExtendSchema)(e);
+          }}>
+          {!userService?.id && (
+            <>
+              <FormField
+                control={extendedForm.control}
+                name="email"
+                render={({ field, fieldState }) => (
+                  <AppCombobox
+                    formField
+                    multiple
+                    label={t('InviteUserServiceForm.Email')}
+                    placeholder={t('Service.Management.Email')}
+                    error={fieldState.error?.message}
+                    options={usersOptionIds.ids}
+                    value={field.value ?? []}
+                    onValueChange={field.onChange}
+                    onInputChange={(text, meta) => {
+                      if (meta.cause !== 'select') handleUsersInputChange(text);
                     }}
-                    label={
-                      <Tooltip>
-                        <TooltipTrigger asChild>
-                          <span>
-                            {capability!.name ===
-                            ServiceRestriction.ManageAccess
-                              ? t('Service.Form.ManageAccessCapabilityLabel')
-                              : t('Service.Form.CapabilityAccessLabel', {
-                                  name: capability!.name ?? '',
-                                  description: capability!.description ?? '',
-                                })}
-                          </span>
-                        </TooltipTrigger>
-                        <TooltipContent>
-                          <p>
-                            {isCapabilityDisabled(capability!.id)
-                              ? t('InviteUserServiceForm.DisabledCapability')
-                              : t('InviteUserServiceForm.GrantCapability')}
-                          </p>
-                        </TooltipContent>
-                      </Tooltip>
-                    }
+                    filterOptions={(options) => options}
+                    getOptionLabel={usersOptionIds.getOptionLabel}
+                    loading={isLoading || isPlaceholderData}
                   />
-                </TooltipProvider>
-              )}
-            />
-          ))}
-        </Paper>
+                )}
+              />
+            </>
+          )}
 
-        <SheetFooter className="pt-2">
-          <Button
-            {...analyticsId('subscription_user_cancel')}
-            priority="secondary"
-            type="button"
-            onClick={(e) => handleCloseSheet(e)}>
-            {t('Utils.Cancel')}
-          </Button>
-          <Button
-            {...analyticsId('subscription_user_submit')}
-            type="submit"
-            loading={isEditInFlight || isCreateInFlight}>
-            {t('Utils.Validate')}
-          </Button>
-        </SheetFooter>
-      </form>
+          <Paper
+            as="section"
+            elevation={3}
+            className="flex flex-col gap-2"
+            padding={16}
+            title={t('OrganizationInServiceAction.SelectCapa')}>
+            <p className="content-compact italic">
+              {t('InviteUserServiceForm.Description')}
+            </p>
+            {capabilitiesData.map((capability) => (
+              <FormField
+                key={capability!.id}
+                control={(form as typeof capabilitiesForm).control}
+                name="capabilities"
+                render={({ field }) => (
+                  <TooltipProvider>
+                    <Checkbox
+                      {...field}
+                      disabled={isCapabilityDisabled(capability!.id)}
+                      checked={(field.value as string[]).includes(
+                        capability!.id
+                      )}
+                      onCheckedChange={(checked) => {
+                        const newValue = checked
+                          ? Array.from(
+                              new Set([...(field.value || []), capability!.id])
+                            )
+                          : (field.value || []).filter(
+                              (value) => value !== capability!.id
+                            );
+                        field.onChange(newValue);
+                      }}
+                      label={
+                        <Tooltip>
+                          <TooltipTrigger asChild>
+                            <span>
+                              {capability!.name ===
+                              ServiceRestriction.ManageAccess
+                                ? t('Service.Form.ManageAccessCapabilityLabel')
+                                : t('Service.Form.CapabilityAccessLabel', {
+                                    name: capability!.name ?? '',
+                                    description: capability!.description ?? '',
+                                  })}
+                            </span>
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            <p>
+                              {isCapabilityDisabled(capability!.id)
+                                ? t('InviteUserServiceForm.DisabledCapability')
+                                : t('InviteUserServiceForm.GrantCapability')}
+                            </p>
+                          </TooltipContent>
+                        </Tooltip>
+                      }
+                    />
+                  </TooltipProvider>
+                )}
+              />
+            ))}
+          </Paper>
+
+          <DrawerFooter>
+            <Button
+              {...analyticsId('subscription_user_cancel')}
+              priority="secondary"
+              type="button"
+              onClick={(e) => handleCloseSheet(e)}>
+              {t('Utils.Cancel')}
+            </Button>
+            <Button
+              {...analyticsId('subscription_user_submit')}
+              type="submit"
+              loading={isEditInFlight || isCreateInFlight}>
+              {t('Utils.Validate')}
+            </Button>
+          </DrawerFooter>
+        </form>
+      </DrawerBody>
     </Form>
   );
 };

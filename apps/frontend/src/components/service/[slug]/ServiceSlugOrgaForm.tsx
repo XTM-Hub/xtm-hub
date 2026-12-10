@@ -3,7 +3,6 @@ import {
   useUnsubscribedOrganizations,
 } from '@/components/organization/Organization.service';
 import { AppCombobox } from '@/components/ui/AppCombobox';
-import { SheetFooter } from '@/components/ui/sheet';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { portalGraphqlClient } from '@/lib/graphql-client';
@@ -28,7 +27,14 @@ import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { DEBOUNCE_TIME } from '@/utils/constant';
 import { toComboboxOptionIds } from '@/utils/design-system/combobox';
-import { Button, Checkbox, DatePicker, Paper } from '@filigran/design-system';
+import {
+  Button,
+  Checkbox,
+  DatePicker,
+  DrawerBody,
+  DrawerFooter,
+  Paper,
+} from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocale } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
@@ -191,128 +197,130 @@ export const ServiceSlugOrgaForm = ({
   return (
     <>
       <Form {...form}>
-        <form
-          onSubmit={form.handleSubmit(onSubmit)}
-          className="w-full space-y-6">
-          {!subscriptionToEdit && (
+        <DrawerBody asChild>
+          <form onSubmit={form.handleSubmit(onSubmit)}>
+            {!subscriptionToEdit && (
+              <FormField
+                control={form.control}
+                name="organization_id"
+                render={({ field, fieldState }) => (
+                  <AppCombobox
+                    formField
+                    multiple
+                    label={t('OrganizationInServiceAction.Organization')}
+                    placeholder={t(
+                      'OrganizationInServiceAction.SelectOrganization'
+                    )}
+                    error={
+                      fieldState.error?.message ??
+                      (isOrganizationsError
+                        ? t('OrganizationActions.LoadOrganizationsError')
+                        : undefined)
+                    }
+                    loading={isLoadingOrganizations || isSearchingOrganizations}
+                    options={organizationOptionIds.ids}
+                    value={field.value ?? []}
+                    onValueChange={field.onChange}
+                    onInputChange={(text, meta) => {
+                      if (meta.cause !== 'select')
+                        handleOrganizationsInputChange(text);
+                    }}
+                    filterOptions={(options) => options}
+                    getOptionLabel={organizationOptionIds.getOptionLabel}
+                  />
+                )}
+              />
+            )}
+
+            <Paper
+              as="section"
+              elevation={3}
+              className="flex flex-col gap-2"
+              padding={16}
+              title={t('OrganizationInServiceAction.SelectCapa')}>
+              <p className="content-compact italic">
+                {t('OrganizationInServiceAction.SelectCapaDescription')}
+              </p>
+              {serviceInstance.service_definition?.service_capability
+                ?.filter((sc) => !!sc)
+                ?.map(({ id, name, description }) => (
+                  <FormField
+                    key={id}
+                    control={form.control}
+                    name="capability_ids"
+                    render={({ field }) => (
+                      <Checkbox
+                        label={t('Service.Form.CapabilityAccessLabel', {
+                          name: name ?? '',
+                          description: description ?? '',
+                        })}
+                        checked={field.value.includes(id)}
+                        onCheckedChange={(checked) => {
+                          const newValue = checked
+                            ? [...field.value, id]
+                            : field.value.filter(
+                                (value: string) => value !== id
+                              );
+                          field.onChange(newValue);
+                        }}
+                      />
+                    )}
+                  />
+                ))}
+            </Paper>
+
             <FormField
               control={form.control}
-              name="organization_id"
+              name="start_date"
               render={({ field, fieldState }) => (
-                <AppCombobox
-                  formField
-                  multiple
-                  label={t('OrganizationInServiceAction.Organization')}
-                  placeholder={t(
-                    'OrganizationInServiceAction.SelectOrganization'
-                  )}
-                  error={
-                    fieldState.error?.message ??
-                    (isOrganizationsError
-                      ? t('OrganizationActions.LoadOrganizationsError')
-                      : undefined)
+                <DatePicker
+                  {...getDatePickerLabels(t, startDateLabel)}
+                  label={startDateLabel}
+                  locale={locale}
+                  value={toDatePickerValue(field.value)}
+                  onChange={(date, context) =>
+                    field.onChange(fromDatePickerChange(date, context))
                   }
-                  loading={isLoadingOrganizations || isSearchingOrganizations}
-                  options={organizationOptionIds.ids}
-                  value={field.value ?? []}
-                  onValueChange={field.onChange}
-                  onInputChange={(text, meta) => {
-                    if (meta.cause !== 'select')
-                      handleOrganizationsInputChange(text);
-                  }}
-                  filterOptions={(options) => options}
-                  getOptionLabel={organizationOptionIds.getOptionLabel}
+                  error={fieldState.error?.message}
                 />
               )}
             />
-          )}
 
-          <Paper
-            as="section"
-            elevation={3}
-            className="flex flex-col gap-2"
-            padding={16}
-            title={t('OrganizationInServiceAction.SelectCapa')}>
-            <p className="content-compact italic">
-              {t('OrganizationInServiceAction.SelectCapaDescription')}
-            </p>
-            {serviceInstance.service_definition?.service_capability
-              ?.filter((sc) => !!sc)
-              ?.map(({ id, name, description }) => (
-                <FormField
-                  key={id}
-                  control={form.control}
-                  name="capability_ids"
-                  render={({ field }) => (
-                    <Checkbox
-                      label={t('Service.Form.CapabilityAccessLabel', {
-                        name: name ?? '',
-                        description: description ?? '',
-                      })}
-                      checked={field.value.includes(id)}
-                      onCheckedChange={(checked) => {
-                        const newValue = checked
-                          ? [...field.value, id]
-                          : field.value.filter((value: string) => value !== id);
-                        field.onChange(newValue);
-                      }}
-                    />
-                  )}
+            <FormField
+              control={form.control}
+              name="end_date"
+              render={({ field, fieldState }) => (
+                <DatePicker
+                  {...getDatePickerLabels(t, endDateLabel)}
+                  label={endDateLabel}
+                  locale={locale}
+                  value={toDatePickerValue(field.value)}
+                  onChange={(date, context) =>
+                    field.onChange(fromDatePickerChange(date, context))
+                  }
+                  error={fieldState.error?.message}
+                  clearable
                 />
-              ))}
-          </Paper>
+              )}
+            />
 
-          <FormField
-            control={form.control}
-            name="start_date"
-            render={({ field, fieldState }) => (
-              <DatePicker
-                {...getDatePickerLabels(t, startDateLabel)}
-                label={startDateLabel}
-                locale={locale}
-                value={toDatePickerValue(field.value)}
-                onChange={(date, context) =>
-                  field.onChange(fromDatePickerChange(date, context))
-                }
-                error={fieldState.error?.message}
-              />
-            )}
-          />
-
-          <FormField
-            control={form.control}
-            name="end_date"
-            render={({ field, fieldState }) => (
-              <DatePicker
-                {...getDatePickerLabels(t, endDateLabel)}
-                label={endDateLabel}
-                locale={locale}
-                value={toDatePickerValue(field.value)}
-                onChange={(date, context) =>
-                  field.onChange(fromDatePickerChange(date, context))
-                }
-                error={fieldState.error?.message}
-                clearable
-              />
-            )}
-          />
-
-          <SheetFooter className="pt-2">
-            <Button
-              {...analyticsId('admin_form_cancel')}
-              priority="secondary"
-              type="button"
-              onClick={(e) => handleCloseSheet(e)}>
-              {t('Utils.Cancel')}
-            </Button>
-            <Button
-              {...analyticsId('admin_subscription_submit')}
-              disabled={!form.formState.isValid || isCreating || isUpdating}
-              type="submit">
-              {t('Utils.Validate')}
-            </Button>
-          </SheetFooter>
-        </form>
+            <DrawerFooter>
+              <Button
+                {...analyticsId('admin_form_cancel')}
+                priority="secondary"
+                type="button"
+                onClick={(e) => handleCloseSheet(e)}>
+                {t('Utils.Cancel')}
+              </Button>
+              <Button
+                {...analyticsId('admin_subscription_submit')}
+                disabled={!form.formState.isValid || isCreating || isUpdating}
+                type="submit">
+                {t('Utils.Validate')}
+              </Button>
+            </DrawerFooter>
+          </form>
+        </DrawerBody>
       </Form>
     </>
   );

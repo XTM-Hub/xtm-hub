@@ -2,7 +2,6 @@ import { useUserListLocalstorage } from '@/components/admin/user/user-list-local
 import Loader from '@/components/Loader';
 import { AppCombobox } from '@/components/ui/AppCombobox';
 import { Form, FormField } from '@/components/ui/form';
-import { SheetFooter } from '@/components/ui/sheet';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useKeepSelectedOptions } from '@/hooks/use-keep-selected-options';
 import { useTranslate } from '@/hooks/use-translate';
@@ -10,7 +9,7 @@ import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import { throwOnFirstLoadError } from '@/lib/query-client';
 import { toComboboxOptionIds } from '@/utils/design-system/combobox';
-import { Button } from '@filigran/design-system';
+import { Button, DrawerBody, DrawerFooter } from '@filigran/design-system';
 import {
   FilterKey,
   type ServiceGroupsQuery,
@@ -251,12 +250,10 @@ const TrialsManageUsersFormContent = ({
 
   return (
     <Form {...form}>
-      <form
-        className="w-full space-y-6"
-        onSubmit={form.handleSubmit(onSubmit)}>
-        {groupFields}
-        <SheetFooter>
-          <div className="flex gap-2">
+      <DrawerBody asChild>
+        <form onSubmit={form.handleSubmit(onSubmit)}>
+          {groupFields}
+          <DrawerFooter>
             <Button
               {...analyticsId('trial_users_cancel')}
               priority="secondary"
@@ -271,9 +268,9 @@ const TrialsManageUsersFormContent = ({
               type="submit">
               {t('Utils.Validate')}
             </Button>
-          </div>
-        </SheetFooter>
-      </form>
+          </DrawerFooter>
+        </form>
+      </DrawerBody>
     </Form>
   );
 };

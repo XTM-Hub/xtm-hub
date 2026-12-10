@@ -1,14 +1,18 @@
 import { trialsRegionKey } from '@/components/trials/trials.const';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Form, FormField } from '@/components/ui/form';
-import { SheetFooter } from '@/components/ui/sheet';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import { isEmpty } from '@/lib/utils';
-import { Button, Input } from '@filigran/design-system';
+import {
+  Button,
+  DrawerBody,
+  DrawerFooter,
+  Input,
+} from '@filigran/design-system';
 import { trialsQuotasKeys } from '@graphql/deployment/deployment.keys';
 import {
   DeploymentRequestPlatformRegion,
@@ -87,31 +91,31 @@ export const TrialsTabQuotasPlatformUpdateForm = ({
   return (
     <>
       <Form {...form}>
-        <form
-          onSubmit={form.handleSubmit(onSubmit)}
-          className="w-full space-y-6">
-          <FormField
-            control={form.control}
-            name="newCapacity"
-            render={({ field }) => (
-              <Input
-                label={t('TrialsDashboard.UpdateQuotasForm.NewCapacityLabel')}
-                {...field}
-                value={Number.isFinite(field.value) ? String(field.value) : ''}
-                placeholder={t(
-                  'TrialsDashboard.UpdateQuotasForm.NewCapacityLabel'
-                )}
-                type="number"
-                min={0}
-                onChange={(event) =>
-                  field.onChange(Number.parseInt(event.target.value, 10))
-                }
-              />
-            )}
-          />
+        <DrawerBody asChild>
+          <form onSubmit={form.handleSubmit(onSubmit)}>
+            <FormField
+              control={form.control}
+              name="newCapacity"
+              render={({ field }) => (
+                <Input
+                  label={t('TrialsDashboard.UpdateQuotasForm.NewCapacityLabel')}
+                  {...field}
+                  value={
+                    Number.isFinite(field.value) ? String(field.value) : ''
+                  }
+                  placeholder={t(
+                    'TrialsDashboard.UpdateQuotasForm.NewCapacityLabel'
+                  )}
+                  type="number"
+                  min={0}
+                  onChange={(event) =>
+                    field.onChange(Number.parseInt(event.target.value, 10))
+                  }
+                />
+              )}
+            />
 
-          <SheetFooter className="justify-end pb-0">
-            <div className="flex gap-2">
+            <DrawerFooter>
               <Button
                 priority="secondary"
                 type="button"
@@ -152,9 +156,9 @@ export const TrialsTabQuotasPlatformUpdateForm = ({
                   )}
                 </p>
               </ConfirmDialog>
-            </div>
-          </SheetFooter>
-        </form>
+            </DrawerFooter>
+          </form>
+        </DrawerBody>
       </Form>
     </>
   );

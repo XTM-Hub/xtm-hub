@@ -2,13 +2,6 @@ import EeBadge from '@/components/service/document/one-click-deploy/EeBadge';
 import { Form, FormField } from '@/components/ui/form';
 import { NewTabHint } from '@/components/ui/NewTabHint';
 import { Separator } from '@/components/ui/separator';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-} from '@/components/ui/sheet';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useTranslate } from '@/hooks/use-translate';
 import { trackEvent } from '@/lib/analytics/analytics.client';
@@ -24,7 +17,14 @@ import {
   FiligranWebsiteUtmCampaign,
   withFiligranWebsiteUtm,
 } from '@/utils/filigran-website-utm';
-import { Button, Textarea } from '@filigran/design-system';
+import {
+  Button,
+  Drawer,
+  DrawerBody,
+  DrawerContent,
+  DrawerHeader,
+  Textarea,
+} from '@filigran/design-system';
 import {
   PlatformIdentifier,
   useReachSalesAboutPlatformMutation,
@@ -116,111 +116,110 @@ const EeLearnMoreSheet = ({
   };
 
   return (
-    <Sheet
+    <Drawer
       open={open}
       onOpenChange={setOpen}>
-      <SheetContent
+      <DrawerContent
         {...analyticsResource(resource)}
         {...analyticsProduct(platformIdentifier)}
-        side="right"
-        closeLabel={t('Utils.Close')}>
-        <SheetHeader>
-          <div className="flex items-center gap-2">
-            <SheetTitle>
-              {t('Service.ShareableResources.Deploy.EELearnMore.Title')}
-            </SheetTitle>
-            <EeBadge />
-          </div>
-          <SheetDescription>
+        // The Drawer has no description slot
+        aria-describedby={undefined}>
+        <DrawerHeader
+          title={t('Service.ShareableResources.Deploy.EELearnMore.Title')}
+          badge={<EeBadge />}
+          closeLabel={t('Utils.Close')}
+        />
+        <DrawerBody>
+          <p className="content-base text-default-primary">
             {t('Service.ShareableResources.Deploy.EELearnMore.Subtitle')}
-          </SheetDescription>
-        </SheetHeader>
-        <div className="flex flex-col min-h-full pb-4">
-          <div className="flex flex-col gap-4">
-            <p className="text-sm font-semibold">
-              {t('Service.ShareableResources.Deploy.EELearnMore.Heading')}
-            </p>
-            <p className="text-sm text-default-secondary">
-              {t(
-                'Service.ShareableResources.Deploy.EELearnMore.FirstParagraph'
-              )}
-            </p>
-            <p className="text-sm text-default-secondary">
-              {t(
-                'Service.ShareableResources.Deploy.EELearnMore.SecondParagraph'
-              )}
-            </p>
-          </div>
-          <div className="mt-auto flex flex-col gap-6">
-            <Separator />
-            <div className="flex flex-col">
-              <h3 className="text-sm font-semibold mb-2">
-                {t(
-                  'Service.ShareableResources.Deploy.EELearnMore.EnterpriseEditionTitle'
-                )}
-              </h3>
+          </p>
+          <div className="flex flex-1 flex-col">
+            <div className="flex flex-col gap-4">
+              <p className="text-sm font-semibold">
+                {t('Service.ShareableResources.Deploy.EELearnMore.Heading')}
+              </p>
               <p className="text-sm text-default-secondary">
                 {t(
-                  'Service.ShareableResources.Deploy.EELearnMore.EnterpriseEditionDescription'
+                  'Service.ShareableResources.Deploy.EELearnMore.FirstParagraph'
                 )}
               </p>
-              <Link
-                {...analyticsId('ee_details_open')}
-                target="_blank"
-                rel="noopener noreferrer"
-                href={EE_OPENCTI_LEARN_MORE_URL}
-                className="text-sm underline text-filigran-brand-primary w-fit">
-                {t('Service.ShareableResources.Deploy.EELearnMore.Link')}
-                <NewTabHint />
-              </Link>
+              <p className="text-sm text-default-secondary">
+                {t(
+                  'Service.ShareableResources.Deploy.EELearnMore.SecondParagraph'
+                )}
+              </p>
             </div>
-            <div className="flex flex-col gap-2">
-              <h3 className="text-sm font-semibold">
-                {t(
-                  'Service.ShareableResources.Deploy.EELearnMore.InterestedTitle'
-                )}
-              </h3>
-              <p className="text-sm text-default-secondary">
-                {t(
-                  'Service.ShareableResources.Deploy.EELearnMore.InterestedSubtitle'
-                )}
-              </p>
-              <Form {...form}>
-                <form
-                  onSubmit={form.handleSubmit(handleSubmit)}
-                  className="flex flex-col gap-2">
-                  <FormField
-                    control={form.control}
-                    name="message"
-                    render={({ field, fieldState }) => (
-                      <Textarea
-                        aria-label={t(
-                          'Service.ShareableResources.Deploy.EELearnMore.InterestedTitle'
-                        )}
-                        rows={4}
-                        placeholder={defaultMessage}
-                        error={fieldState.error?.message}
-                        {...field}
-                      />
-                    )}
-                  />
-                  <div className="flex justify-end">
-                    <Button
-                      {...analyticsId('ee_contact_submit')}
-                      type="submit"
-                      disabled={isInFlight || !message?.trim()}>
-                      {t(
-                        'Service.ShareableResources.Deploy.EELearnMore.SendButton'
+            <div className="mt-auto flex flex-col gap-6">
+              <Separator />
+              <div className="flex flex-col">
+                <h3 className="text-sm font-semibold mb-2">
+                  {t(
+                    'Service.ShareableResources.Deploy.EELearnMore.EnterpriseEditionTitle'
+                  )}
+                </h3>
+                <p className="text-sm text-default-secondary">
+                  {t(
+                    'Service.ShareableResources.Deploy.EELearnMore.EnterpriseEditionDescription'
+                  )}
+                </p>
+                <Link
+                  {...analyticsId('ee_details_open')}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  href={EE_OPENCTI_LEARN_MORE_URL}
+                  className="text-sm underline text-filigran-brand-primary w-fit">
+                  {t('Service.ShareableResources.Deploy.EELearnMore.Link')}
+                  <NewTabHint />
+                </Link>
+              </div>
+              <div className="flex flex-col gap-2">
+                <h3 className="text-sm font-semibold">
+                  {t(
+                    'Service.ShareableResources.Deploy.EELearnMore.InterestedTitle'
+                  )}
+                </h3>
+                <p className="text-sm text-default-secondary">
+                  {t(
+                    'Service.ShareableResources.Deploy.EELearnMore.InterestedSubtitle'
+                  )}
+                </p>
+                <Form {...form}>
+                  <form
+                    onSubmit={form.handleSubmit(handleSubmit)}
+                    className="flex flex-col gap-2">
+                    <FormField
+                      control={form.control}
+                      name="message"
+                      render={({ field, fieldState }) => (
+                        <Textarea
+                          aria-label={t(
+                            'Service.ShareableResources.Deploy.EELearnMore.InterestedTitle'
+                          )}
+                          rows={4}
+                          placeholder={defaultMessage}
+                          error={fieldState.error?.message}
+                          {...field}
+                        />
                       )}
-                    </Button>
-                  </div>
-                </form>
-              </Form>
+                    />
+                    <div className="flex justify-end">
+                      <Button
+                        {...analyticsId('ee_contact_submit')}
+                        type="submit"
+                        disabled={isInFlight || !message?.trim()}>
+                        {t(
+                          'Service.ShareableResources.Deploy.EELearnMore.SendButton'
+                        )}
+                      </Button>
+                    </div>
+                  </form>
+                </Form>
+              </div>
             </div>
           </div>
-        </div>
-      </SheetContent>
-    </Sheet>
+        </DrawerBody>
+      </DrawerContent>
+    </Drawer>
   );
 };
 

@@ -1,11 +1,16 @@
 import { AppCombobox } from '@/components/ui/AppCombobox';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Form, FormField } from '@/components/ui/form';
-import { SheetFooter } from '@/components/ui/sheet';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { toComboboxOptionIds } from '@/utils/design-system/combobox';
-import { Button, ColorPicker, Input } from '@filigran/design-system';
+import {
+  Button,
+  ColorPicker,
+  DrawerBody,
+  DrawerFooter,
+  Input,
+} from '@filigran/design-system';
 import { FiligranProduct } from '@graphql/generated';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -63,73 +68,72 @@ const UseCaseForm = ({
 
   return (
     <Form {...form}>
-      <form
-        className="w-full space-y-6"
-        onSubmit={form.handleSubmit(handleSubmit)}>
-        <FormField
-          control={form.control}
-          name="name"
-          render={({ field }) => (
-            <Input
-              label={t('UseCaseForm.Name')}
-              placeholder={t('UseCaseForm.Name')}
-              {...field}
-            />
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="product"
-          render={({ field, fieldState }) => (
-            <AppCombobox
-              formField
-              multiple
-              label={t('UseCaseForm.Product')}
-              placeholder={t('UseCaseForm.Product')}
-              error={fieldState.error?.message}
-              options={productTagOptionIds.ids}
-              value={field.value ?? []}
-              onValueChange={field.onChange}
-              getOptionLabel={productTagOptionIds.getOptionLabel}
-            />
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="color"
-          render={({ field: { value, onChange } }) => (
-            <ColorPicker
-              label={t('UseCaseForm.Color')}
-              placeholder={t('UseCaseForm.Color')}
-              maxLength={7}
-              value={value ?? ''}
-              onValueChange={onChange}
-            />
-          )}
-        />
+      <DrawerBody asChild>
+        <form onSubmit={form.handleSubmit(handleSubmit)}>
+          <FormField
+            control={form.control}
+            name="name"
+            render={({ field }) => (
+              <Input
+                label={t('UseCaseForm.Name')}
+                placeholder={t('UseCaseForm.Name')}
+                {...field}
+              />
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="product"
+            render={({ field, fieldState }) => (
+              <AppCombobox
+                formField
+                multiple
+                label={t('UseCaseForm.Product')}
+                placeholder={t('UseCaseForm.Product')}
+                error={fieldState.error?.message}
+                options={productTagOptionIds.ids}
+                value={field.value ?? []}
+                onValueChange={field.onChange}
+                getOptionLabel={productTagOptionIds.getOptionLabel}
+              />
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="color"
+            render={({ field: { value, onChange } }) => (
+              <ColorPicker
+                label={t('UseCaseForm.Color')}
+                placeholder={t('UseCaseForm.Color')}
+                maxLength={7}
+                value={value ?? ''}
+                onValueChange={onChange}
+              />
+            )}
+          />
 
-        <SheetFooter className={useCase ? 'sm:justify-between pb-0' : 'pt-2'}>
-          {useCase && (
-            <ConfirmDialog
-              confirmAnalyticsId="admin_use_case_deletion_confirm"
-              title={t('MenuActions.Delete')}
-              confirmLabel={t('MenuActions.Delete')}
-              destructive
-              trigger={
-                <Button
-                  variant="destructive"
-                  priority="secondary"
-                  {...analyticsId('admin_use_case_delete')}>
-                  {t('MenuActions.Delete')}
-                </Button>
-              }
-              onConfirm={() => handleDelete!()}>
-              {t('DeleteUseCaseDialog.TextDeleteUseCase', {
-                name: useCase.name,
-              })}
-            </ConfirmDialog>
-          )}
-          <div className="flex gap-2">
+          <DrawerFooter>
+            {useCase && (
+              <ConfirmDialog
+                confirmAnalyticsId="admin_use_case_deletion_confirm"
+                title={t('MenuActions.Delete')}
+                confirmLabel={t('MenuActions.Delete')}
+                destructive
+                trigger={
+                  <Button
+                    className="mr-auto"
+                    variant="destructive"
+                    priority="secondary"
+                    {...analyticsId('admin_use_case_delete')}>
+                    {t('MenuActions.Delete')}
+                  </Button>
+                }
+                onConfirm={() => handleDelete!()}>
+                {t('DeleteUseCaseDialog.TextDeleteUseCase', {
+                  name: useCase.name,
+                })}
+              </ConfirmDialog>
+            )}
             <Button
               priority="secondary"
               type="button"
@@ -143,9 +147,9 @@ const UseCaseForm = ({
               {...analyticsId('admin_use_case_submit')}>
               {t('Utils.Validate')}
             </Button>
-          </div>
-        </SheetFooter>
-      </form>
+          </DrawerFooter>
+        </form>
+      </DrawerBody>
     </Form>
   );
 };

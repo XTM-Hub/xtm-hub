@@ -1,14 +1,14 @@
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@/components/ui/sheet';
+import { isEscapeFromExpandedCombobox } from '@/components/ui/escape-from-expanded-combobox.utils';
 import { useTranslate } from '@/hooks/use-translate';
 import { type AnalyticsContextAttributes } from '@/lib/analytics/analytics.context';
+import {
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  type DrawerSize,
+  DrawerTrigger,
+} from '@filigran/design-system';
 import { createContext, ReactNode, useContext, useState } from 'react';
 
 interface UserFormSheetProps {
@@ -17,7 +17,7 @@ interface UserFormSheetProps {
   trigger?: ReactNode;
   title: string;
   titleBadge?: ReactNode;
-  description?: string;
+  size?: DrawerSize;
   children: ReactNode;
   onOpenAutoFocus?: (event: Event) => void;
   analyticsContext?: AnalyticsContextAttributes;
@@ -47,7 +47,7 @@ export const SheetWithPreventingDialog = ({
   trigger,
   title,
   titleBadge,
-  description = '',
+  size,
   children,
   onOpenAutoFocus,
   analyticsContext,
@@ -59,52 +59,58 @@ export const SheetWithPreventingDialog = ({
   // Raised by the file fields: an upload is not in the form state, so reverting a field cannot undo it
   const [uploadsDirty, setUploadsDirty] = useState(false);
 
-  const alertDialogSheetClose = (
-    e?: Event | React.MouseEvent<HTMLButtonElement>
-  ) => {
+  const closeOrAsk = () => {
     if (isDirty || uploadsDirty) {
-      e?.preventDefault();
       setOpenDialog(true);
     } else {
       setOpen(false);
     }
   };
 
+  // The Drawer reports every dismissal (Escape, outside press, the header
+  // control) through onOpenChange: one gate asks before losing input.
+  const handleOpenChange = (nextOpen: boolean) =>
+    nextOpen ? setOpen(true) : closeOrAsk();
+
+  const handleCloseSheet = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    closeOrAsk();
+  };
+
   return (
     <>
-      <Sheet
-        key={'right'}
+      <Drawer
         open={open}
-        onOpenChange={(nextOpen) =>
-          nextOpen ? setOpen(true) : alertDialogSheetClose()
-        }>
-        {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
-        <SheetContent
+        onOpenChange={handleOpenChange}>
+        {trigger && <DrawerTrigger asChild>{trigger}</DrawerTrigger>}
+        <DrawerContent
           {...analyticsContext}
           data-clarity-mask={maskInClarity ? 'true' : undefined}
-          side={'right'}
-          closeLabel={t('Utils.Close')}
-          onPointerDownOutside={(e) => alertDialogSheetClose(e)}
-          onEscapeKeyDown={(e) => alertDialogSheetClose(e)}
+          size={size}
+          // The Drawer has no description slot
+          aria-describedby={undefined}
+          onEscapeKeyDown={(e) => {
+            if (isEscapeFromExpandedCombobox(e)) {
+              e.preventDefault();
+            }
+          }}
           onOpenAutoFocus={onOpenAutoFocus}>
-          <SheetHeader>
-            <div className="flex items-center gap-3">
-              <SheetTitle>{title}</SheetTitle>
-              {titleBadge}
-            </div>
-            <SheetDescription>{description}</SheetDescription>
-          </SheetHeader>
+          <DrawerHeader
+            title={title}
+            badge={titleBadge}
+            closeLabel={t('Utils.Close')}
+          />
           <DialogContext.Provider
             value={{
-              handleCloseSheet: alertDialogSheetClose,
+              handleCloseSheet,
               setIsDirty,
               setUploadsDirty,
               setOpenSheet: setOpen,
             }}>
             {children}
           </DialogContext.Provider>
-        </SheetContent>
-      </Sheet>
+        </DrawerContent>
+      </Drawer>
       <ConfirmDialog
         confirmAnalyticsId="common_unsaved_changes_confirm"
         analyticsContext={analyticsContext}

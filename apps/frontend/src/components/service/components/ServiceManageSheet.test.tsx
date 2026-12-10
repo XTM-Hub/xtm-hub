@@ -6,9 +6,11 @@ import {
   toUpdateDocumentInput,
 } from '@/components/service/document/document-mutation.utils';
 import { ServiceFormSheetFooter } from '@/components/service/form/SheetFooter';
+import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { ShareableResourceType } from '@/utils/shareable-resources/shareable-resources.types';
 import { readTrackedEvents, startAnalytics } from '@/utils/test/analytics';
 import testRender from '@/utils/test/test-render';
+import { Button } from '@filigran/design-system';
 import { DocumentItemFragment, DocumentStatus } from '@graphql/generated';
 import { screen } from '@testing-library/react';
 import { FormProvider, useForm } from 'react-hook-form';
@@ -45,6 +47,17 @@ const SAVE_AS_DRAFT_LABEL = 'Service.Form.SaveAsDraft';
 const REQUEST_VALIDATION_LABEL = 'Service.Form.RequestValidation';
 const PUBLISH_LABEL = 'Service.Form.Publish';
 const NAME_FIELD_LABEL = 'Name';
+const CANCEL_LABEL = 'Cancel';
+
+// The design system Drawer draws its own close control, which carries no analytics id
+const CancelStubForm = () => (
+  <Button
+    {...analyticsId('admin_form_cancel')}
+    type="button"
+    priority="secondary">
+    {CANCEL_LABEL}
+  </Button>
+);
 
 const StubForm = ({
   document,
@@ -101,12 +114,12 @@ describe('ServiceManageSheet', () => {
     testState.useServiceCapability.mockReturnValue(true);
   });
 
-  it('should send the resource of the edited document when the sheet opened without a trigger is closed', async () => {
+  it('should send the resource of the edited document when a control of the sheet opened without a trigger is clicked', async () => {
     // Given
     testState.serviceContext = {
       serviceInstance: {},
       translationKey: 'Service.OpenctiPlaybooks',
-      ServiceForm: () => null,
+      ServiceForm: CancelStubForm,
       handleAddSheet: vi.fn(),
       handleUpdateSheet: vi.fn(),
       isSubmitting: false,
@@ -124,12 +137,12 @@ describe('ServiceManageSheet', () => {
     );
 
     // When
-    await user.click(screen.getByRole('button', { name: 'Utils.Close' }));
+    await user.click(screen.getByRole('button', { name: CANCEL_LABEL }));
 
     // Then
     expect(readTrackedEvents('ui_click')).toEqual([
       expect.objectContaining({
-        element_id: 'common_panel_close',
+        element_id: 'admin_form_cancel',
         resource_id: RESOURCE_UUID,
         resource_name: RESOURCE_NAME,
         library: 'Playbooks',

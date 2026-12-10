@@ -21,7 +21,6 @@ import {
 } from '@/components/ui/form';
 import { SelectField } from '@/components/ui/SelectField';
 import { Separator } from '@/components/ui/separator';
-import { SheetFooter } from '@/components/ui/sheet';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
@@ -29,6 +28,8 @@ import { toComboboxOptionIds } from '@/utils/design-system/combobox';
 import {
   Button,
   Checkbox,
+  DrawerBody,
+  DrawerFooter,
   Input,
   Radio,
   RadioGroup,
@@ -264,197 +265,197 @@ const EpicForm = ({
 
   return (
     <Form {...form}>
-      <form
-        className="w-full space-y-4"
-        noValidate
-        onSubmit={form.handleSubmit(handleSubmit)}>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <FormField
-            control={form.control}
-            name="products"
-            render={({ field, fieldState }) => (
-              <AppCombobox
-                formField
-                multiple
-                label={t('Epic.Form.FiligranProduct')}
-                required
-                placeholder={t('Epic.Form.FiligranProduct')}
-                error={fieldState.error?.message}
-                options={FILIGRAN_PRODUCT_OPTION_IDS.ids}
-                value={field.value ?? []}
-                onValueChange={(products) =>
-                  field.onChange(sortFiligranProducts(products))
-                }
-                getOptionLabel={FILIGRAN_PRODUCT_OPTION_IDS.getOptionLabel}
-              />
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="timeline"
-            render={({ field, fieldState }) => (
-              <SelectField
-                formField
-                label={t('Epic.Form.Timeline')}
-                required
-                placeholder={t('Epic.Form.TimelineOption.now')}
-                options={TIMELINE_VALUES.map((timeline) => ({
-                  value: timeline,
-                  label: t(
-                    `Epic.Form.TimelineOption.${timeline.toLowerCase()}`
-                  ),
-                }))}
-                value={field.value ?? Timeline.Now}
-                onValueChange={field.onChange}
-                error={fieldState.error?.message}
-              />
-            )}
-          />
-        </div>
-
-        <FormField
-          control={form.control}
-          name="edition_type"
-          render={({ field }) => (
-            <FormItem>
-              <EpicFieldLabel
-                labelKey="Epic.Form.EditionType"
-                infoKey="Epic.Form.EditionTypeInfo"
-              />
-              <div className="flex flex-wrap items-center gap-4">
-                <FormControl>
-                  <RadioGroup
-                    orientation="horizontal"
-                    className="flex-wrap"
-                    aria-label={t('Epic.Form.EditionType')}
-                    onValueChange={field.onChange}
-                    value={field.value ?? EditionType.CommunityEdition}>
-                    {Object.values(EditionType).map((value) => (
-                      <Radio
-                        key={value}
-                        value={value}
-                        label={EditionTypeMapping[value].label}
-                      />
-                    ))}
-                  </RadioGroup>
-                </FormControl>
-                <Separator
-                  orientation="vertical"
-                  className="h-6"
+      <DrawerBody asChild>
+        <form
+          noValidate
+          onSubmit={form.handleSubmit(handleSubmit)}>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <FormField
+              control={form.control}
+              name="products"
+              render={({ field, fieldState }) => (
+                <AppCombobox
+                  formField
+                  multiple
+                  label={t('Epic.Form.FiligranProduct')}
+                  required
+                  placeholder={t('Epic.Form.FiligranProduct')}
+                  error={fieldState.error?.message}
+                  options={FILIGRAN_PRODUCT_OPTION_IDS.ids}
+                  value={field.value ?? []}
+                  onValueChange={(products) =>
+                    field.onChange(sortFiligranProducts(products))
+                  }
+                  getOptionLabel={FILIGRAN_PRODUCT_OPTION_IDS.getOptionLabel}
                 />
-                <FormField
-                  control={form.control}
-                  name="is_integration"
-                  render={({ field: integrationField }) => (
-                    <Checkbox
-                      label={t('Epic.Form.Integration')}
-                      checked={integrationField.value ?? false}
-                      onCheckedChange={integrationField.onChange}
-                    />
-                  )}
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="timeline"
+              render={({ field, fieldState }) => (
+                <SelectField
+                  formField
+                  label={t('Epic.Form.Timeline')}
+                  required
+                  placeholder={t('Epic.Form.TimelineOption.now')}
+                  options={TIMELINE_VALUES.map((timeline) => ({
+                    value: timeline,
+                    label: t(
+                      `Epic.Form.TimelineOption.${timeline.toLowerCase()}`
+                    ),
+                  }))}
+                  value={field.value ?? Timeline.Now}
+                  onValueChange={field.onChange}
+                  error={fieldState.error?.message}
+                />
+              )}
+            />
+          </div>
+
+          <FormField
+            control={form.control}
+            name="edition_type"
+            render={({ field }) => (
+              <FormItem>
+                <EpicFieldLabel
+                  labelKey="Epic.Form.EditionType"
+                  infoKey="Epic.Form.EditionTypeInfo"
+                />
+                <div className="flex flex-wrap items-center gap-4">
+                  <FormControl>
+                    <RadioGroup
+                      orientation="horizontal"
+                      className="flex-wrap"
+                      aria-label={t('Epic.Form.EditionType')}
+                      onValueChange={field.onChange}
+                      value={field.value ?? EditionType.CommunityEdition}>
+                      {Object.values(EditionType).map((value) => (
+                        <Radio
+                          key={value}
+                          value={value}
+                          label={EditionTypeMapping[value].label}
+                        />
+                      ))}
+                    </RadioGroup>
+                  </FormControl>
+                  <Separator
+                    orientation="vertical"
+                    className="h-6"
+                  />
+                  <FormField
+                    control={form.control}
+                    name="is_integration"
+                    render={({ field: integrationField }) => (
+                      <Checkbox
+                        label={t('Epic.Form.Integration')}
+                        checked={integrationField.value ?? false}
+                        onCheckedChange={integrationField.onChange}
+                      />
+                    )}
+                  />
+                </div>
+              </FormItem>
+            )}
+          />
+
+          <FormField
+            control={form.control}
+            name="title"
+            render={({ field, fieldState }) => (
+              <div className="flex flex-col gap-2">
+                <Input
+                  label={t('Epic.Form.Title')}
+                  required
+                  {...field}
+                  value={field.value ?? ''}
+                  placeholder={t('Epic.Form.Placeholder.Title')}
+                  error={fieldState.error?.message}
+                />
+                <CharacterCounter
+                  value={field.value ?? ''}
+                  maxChars={TITLE_MAX_CHARS}
                 />
               </div>
-            </FormItem>
-          )}
-        />
+            )}
+          />
 
-        <FormField
-          control={form.control}
-          name="title"
-          render={({ field, fieldState }) => (
-            <div className="flex flex-col gap-2">
-              <Input
-                label={t('Epic.Form.Title')}
-                required
-                {...field}
-                value={field.value ?? ''}
-                placeholder={t('Epic.Form.Placeholder.Title')}
-                error={fieldState.error?.message}
-              />
-              <CharacterCounter
-                value={field.value ?? ''}
-                maxChars={TITLE_MAX_CHARS}
-              />
-            </div>
-          )}
-        />
+          <EpicTextareaField
+            control={form.control}
+            name="short_description"
+            labelKey="Epic.Form.ShortDesc"
+            placeholderKey="Epic.Form.Placeholder.ShortDesc"
+            maxChars={SHORT_DESCRIPTION_MAX_CHARS}
+            required
+          />
 
-        <EpicTextareaField
-          control={form.control}
-          name="short_description"
-          labelKey="Epic.Form.ShortDesc"
-          placeholderKey="Epic.Form.Placeholder.ShortDesc"
-          maxChars={SHORT_DESCRIPTION_MAX_CHARS}
-          required
-        />
+          <Separator />
+          <p className="text-default-secondary title-xs uppercase">
+            {t('Epic.Form.DetailsSection')}
+          </p>
 
-        <Separator />
-        <p className="text-default-secondary title-xs uppercase">
-          {t('Epic.Form.DetailsSection')}
-        </p>
+          <EpicTextareaField
+            control={form.control}
+            name="description"
+            labelKey="Epic.Form.Description"
+            placeholderKey="Epic.Form.Placeholder.Description"
+            maxChars={SECTION_MAX_CHARS}
+          />
+          <EpicTextareaField
+            control={form.control}
+            name="problem_to_solve"
+            labelKey="Epic.Form.ProblemToSolve"
+            placeholderKey="Epic.Form.Placeholder.ProblemToSolve"
+            maxChars={SECTION_MAX_CHARS}
+            required
+          />
+          <EpicTextareaField
+            control={form.control}
+            name="proposed_solution"
+            labelKey="Epic.Form.ProposedSolution"
+            placeholderKey="Epic.Form.Placeholder.ProposedSolution"
+            maxChars={SECTION_MAX_CHARS}
+            required
+          />
+          <EpicTextareaField
+            control={form.control}
+            name="expected_value"
+            labelKey="Epic.Form.ExpectedValue"
+            placeholderKey="Epic.Form.Placeholder.ExpectedValue"
+            maxChars={SECTION_MAX_CHARS}
+            required
+          />
 
-        <EpicTextareaField
-          control={form.control}
-          name="description"
-          labelKey="Epic.Form.Description"
-          placeholderKey="Epic.Form.Placeholder.Description"
-          maxChars={SECTION_MAX_CHARS}
-        />
-        <EpicTextareaField
-          control={form.control}
-          name="problem_to_solve"
-          labelKey="Epic.Form.ProblemToSolve"
-          placeholderKey="Epic.Form.Placeholder.ProblemToSolve"
-          maxChars={SECTION_MAX_CHARS}
-          required
-        />
-        <EpicTextareaField
-          control={form.control}
-          name="proposed_solution"
-          labelKey="Epic.Form.ProposedSolution"
-          placeholderKey="Epic.Form.Placeholder.ProposedSolution"
-          maxChars={SECTION_MAX_CHARS}
-          required
-        />
-        <EpicTextareaField
-          control={form.control}
-          name="expected_value"
-          labelKey="Epic.Form.ExpectedValue"
-          placeholderKey="Epic.Form.Placeholder.ExpectedValue"
-          maxChars={SECTION_MAX_CHARS}
-          required
-        />
-
-        <FormField
-          control={form.control}
-          name="slack_link"
-          render={({ field, fieldState }) => (
-            <AutocompleteInput
-              label={t('Epic.Form.SlackLink')}
-              options={EPIC_SLACK_LINK_OPTIONS}
-              value={field.value}
-              onChange={field.onChange}
-              placeholder={t('Epic.Form.SlackLinkPlaceholder')}
-              listLabel={t('Epic.Form.SlackLink')}
-              error={fieldState.error?.message}
-            />
-          )}
-        />
-
-        <SheetFooter className="bg-elevation-default sticky bottom-0 -mx-6 gap-4 border-t px-6 py-3 sm:items-center sm:justify-between">
           <FormField
             control={form.control}
-            name="active"
-            render={({ field }) => (
-              <Checkbox
-                label={t('Epic.Form.PublishNow')}
-                description={t('Epic.Form.PublishNowHint')}
-                checked={field.value ?? false}
-                onCheckedChange={field.onChange}
+            name="slack_link"
+            render={({ field, fieldState }) => (
+              <AutocompleteInput
+                label={t('Epic.Form.SlackLink')}
+                options={EPIC_SLACK_LINK_OPTIONS}
+                value={field.value}
+                onChange={field.onChange}
+                placeholder={t('Epic.Form.SlackLinkPlaceholder')}
+                listLabel={t('Epic.Form.SlackLink')}
+                error={fieldState.error?.message}
               />
             )}
           />
-          <div className="flex gap-2">
+
+          <DrawerFooter>
+            <FormField
+              control={form.control}
+              name="active"
+              render={({ field }) => (
+                <Checkbox
+                  wrapperClassName="mr-auto"
+                  label={t('Epic.Form.PublishNow')}
+                  description={t('Epic.Form.PublishNowHint')}
+                  checked={field.value ?? false}
+                  onCheckedChange={field.onChange}
+                />
+              )}
+            />
             <Button
               {...analyticsId('roadmap_epic_form_cancel')}
               priority="secondary"
@@ -472,9 +473,9 @@ const EpicForm = ({
                   : 'Epic.EpicActions.CreateEpicButton'
               )}
             </Button>
-          </div>
-        </SheetFooter>
-      </form>
+          </DrawerFooter>
+        </form>
+      </DrawerBody>
     </Form>
   );
 };

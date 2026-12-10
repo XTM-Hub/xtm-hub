@@ -4,6 +4,7 @@ import { AutoForm } from '@/components/ui/auto-form';
 import { useFormField } from '@/components/ui/form';
 import { useTranslate } from '@/hooks/use-translate';
 import { portalGraphqlClient } from '@/lib/graphql-client';
+import { DrawerBody } from '@filigran/design-system';
 import { RolePortalsQuery, useRolePortalsQuery } from '@graphql/generated';
 import { useMemo } from 'react';
 import { ControllerRenderProps, FieldValues } from 'react-hook-form';
@@ -77,26 +78,29 @@ const SsoGroupRolePortalForm = ({
   const formSchema = useMemo(() => buildSsoGroupRolePortalFormSchema(t), [t]);
 
   return (
-    <AutoForm
-      formSchema={formSchema}
-      values={ssoGroupRolePortal}
-      onSubmit={(values) => handleSubmit(values)}
-      fieldConfig={{
-        ssoGroup: {
-          label: t('RoleListPage.SsoGroup'),
-          inputProps: { placeholder: t('RoleListPage.SsoGroup') },
-        },
-        rolePortal: {
-          fieldType: RolePortalField,
-        },
-      }}>
-      {({ isDirty }) => (
-        <RoleSheetFormFooter
-          isDirty={isDirty}
-          submitAnalyticsId="admin_sso_group_mapping_submit"
-        />
-      )}
-    </AutoForm>
+    <DrawerBody asChild>
+      <AutoForm
+        className="space-y-0"
+        formSchema={formSchema}
+        values={ssoGroupRolePortal}
+        onSubmit={(values) => handleSubmit(values)}
+        fieldConfig={{
+          ssoGroup: {
+            label: t('RoleListPage.SsoGroup'),
+            inputProps: { placeholder: t('RoleListPage.SsoGroup') },
+          },
+          rolePortal: {
+            fieldType: RolePortalField,
+          },
+        }}>
+        {({ isDirty }) => (
+          <RoleSheetFormFooter
+            isDirty={isDirty}
+            submitAnalyticsId="admin_sso_group_mapping_submit"
+          />
+        )}
+      </AutoForm>
+    </DrawerBody>
   );
 };
 

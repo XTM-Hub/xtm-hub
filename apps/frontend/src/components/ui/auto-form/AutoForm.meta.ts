@@ -30,6 +30,9 @@ export const AutoFormMeta: ComponentMeta = {
       'ReactNode | (formState: FormState) => ReactNode (optional) - rendered after the fields inside the form, typically the submit button; as a function it gets the react-hook-form formState (isValid, isDirty...).',
     className:
       "string (optional) - merged with tailwind-merge over the form's space-y-5.",
+    ref: 'Ref<HTMLFormElement> (optional) - the form element.',
+    '...formProps':
+      'The other attributes of a <form> (id, aria-*, data-*...), spread on the form element, which is the root: a parent rendering it as its own (a DrawerBody asChild) reaches it.',
   },
   accessibility: {
     wcag: '2.1 AA',

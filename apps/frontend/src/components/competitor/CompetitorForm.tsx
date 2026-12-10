@@ -4,10 +4,9 @@ import { formatTier } from '@/components/competitor/competitor.utils';
 import { AutoForm } from '@/components/ui/auto-form';
 import { useFormField } from '@/components/ui/form';
 import { SelectField } from '@/components/ui/SelectField';
-import { SheetFooter } from '@/components/ui/sheet';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
-import { Button } from '@filigran/design-system';
+import { Button, DrawerBody, DrawerFooter } from '@filigran/design-system';
 import { CompetitorRowFragment, CompetitorTier } from '@graphql/generated';
 import { ControllerRenderProps, FieldValues } from 'react-hook-form';
 import { z } from 'zod';
@@ -67,38 +66,39 @@ const CompetitorForm = ({
   const t = useTranslate();
   const isCreation = competitor === undefined;
   return (
-    <AutoForm
-      formSchema={competitorFormSchema}
-      values={{
-        name: competitor?.name ?? '',
-        domain: competitor?.domain ?? '',
-        tier: competitor?.tier ?? CompetitorTier.Tier1,
-      }}
-      onSubmit={(values) => handleSubmit(values)}
-      fieldConfig={{
-        name: {
-          label: t('CompetitorForm.Name'),
-          inputProps: {
-            placeholder: t('CompetitorForm.Name'),
+    <DrawerBody asChild>
+      <AutoForm
+        className="space-y-0"
+        formSchema={competitorFormSchema}
+        values={{
+          name: competitor?.name ?? '',
+          domain: competitor?.domain ?? '',
+          tier: competitor?.tier ?? CompetitorTier.Tier1,
+        }}
+        onSubmit={(values) => handleSubmit(values)}
+        fieldConfig={{
+          name: {
+            label: t('CompetitorForm.Name'),
+            inputProps: {
+              placeholder: t('CompetitorForm.Name'),
+            },
           },
-        },
-        domain: {
-          label: t('CompetitorForm.Domain'),
-          inputProps: {
-            placeholder: t('CompetitorForm.Domain'),
+          domain: {
+            label: t('CompetitorForm.Domain'),
+            inputProps: {
+              placeholder: t('CompetitorForm.Domain'),
+            },
           },
-        },
-        tier: {
-          fieldType: ({ field }) => (
-            <TierField
-              field={field}
-              defaultTier={competitor?.tier ?? CompetitorTier.Tier1}
-            />
-          ),
-        },
-      }}>
-      <SheetFooter className={'sm:justify-end pb-0'}>
-        <div className="flex gap-2">
+          tier: {
+            fieldType: ({ field }) => (
+              <TierField
+                field={field}
+                defaultTier={competitor?.tier ?? CompetitorTier.Tier1}
+              />
+            ),
+          },
+        }}>
+        <DrawerFooter>
           <Button
             priority="secondary"
             type="button"
@@ -113,9 +113,9 @@ const CompetitorForm = ({
               ? t('CompetitorForm.AddButton')
               : t('CompetitorForm.EditButton')}
           </Button>
-        </div>
-      </SheetFooter>
-    </AutoForm>
+        </DrawerFooter>
+      </AutoForm>
+    </DrawerBody>
   );
 };
 

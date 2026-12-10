@@ -6,14 +6,18 @@ import {
   translateServiceDefinitionIdentifier,
 } from '@/components/registration/PlatformIdentifierMapping';
 import { Form, FormField } from '@/components/ui/form';
-import { SheetFooter } from '@/components/ui/sheet';
 import { SheetWithPreventingDialog } from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsProduct } from '@/lib/analytics/analytics.context';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
-import { Button, Input } from '@filigran/design-system';
+import {
+  Button,
+  DrawerBody,
+  DrawerFooter,
+  Input,
+} from '@filigran/design-system';
 import {
   ServiceDefinitionIdentifier,
   useUpdatePlatformServiceMetadataMutation,
@@ -119,51 +123,52 @@ export const PlatformUpdateSheet = ({
     <SheetWithPreventingDialog
       open={open}
       setOpen={setOpen}
+      size="md"
       analyticsContext={
         platformIdentifier && analyticsProduct(platformIdentifier)
       }
       title={t('Platform.UpdateMetadata', { platformName: getPlatformName() })}>
       <Form {...form}>
-        <form
-          onSubmit={form.handleSubmit(onSubmit)}
-          className="space-y-4">
-          <FormField
-            control={form.control}
-            name="name"
-            render={({ field, fieldState }) => (
-              <Input
-                label={t('Platform.Name')}
-                placeholder={t('Platform.NamePlaceholder')}
-                error={fieldState.error?.message}
-                {...field}
-              />
-            )}
-          />
+        <DrawerBody asChild>
+          <form onSubmit={form.handleSubmit(onSubmit)}>
+            <FormField
+              control={form.control}
+              name="name"
+              render={({ field, fieldState }) => (
+                <Input
+                  label={t('Platform.Name')}
+                  placeholder={t('Platform.NamePlaceholder')}
+                  error={fieldState.error?.message}
+                  {...field}
+                />
+              )}
+            />
 
-          <Input
-            label={t('Register.Details.ProductURL')}
-            value={platformUrl}
-            disabled
-          />
+            <Input
+              label={t('Register.Details.ProductURL')}
+              value={platformUrl}
+              disabled
+            />
 
-          <SheetFooter>
-            <Button
-              {...analyticsId('platform_name_cancel')}
-              type="button"
-              priority="secondary"
-              onClick={() => setOpen(false)}>
-              {t('Utils.Cancel')}
-            </Button>
-            <Button
-              {...analyticsId('platform_name_submit')}
-              type="submit"
-              disabled={form.formState.isSubmitting}>
-              {form.formState.isSubmitting
-                ? t('Utils.Updating')
-                : t('Utils.Update')}
-            </Button>
-          </SheetFooter>
-        </form>
+            <DrawerFooter>
+              <Button
+                {...analyticsId('platform_name_cancel')}
+                type="button"
+                priority="secondary"
+                onClick={() => setOpen(false)}>
+                {t('Utils.Cancel')}
+              </Button>
+              <Button
+                {...analyticsId('platform_name_submit')}
+                type="submit"
+                disabled={form.formState.isSubmitting}>
+                {form.formState.isSubmitting
+                  ? t('Utils.Updating')
+                  : t('Utils.Update')}
+              </Button>
+            </DrawerFooter>
+          </form>
+        </DrawerBody>
       </Form>
     </SheetWithPreventingDialog>
   );

@@ -11,7 +11,6 @@ import {
 } from '@/components/ui/form';
 import MarkdownInput from '@/components/ui/MarkdownInput';
 import { SelectField } from '@/components/ui/SelectField';
-import { SheetFooter } from '@/components/ui/sheet';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import {
@@ -21,6 +20,8 @@ import {
 } from '@/utils/design-system/file-select';
 import {
   Button,
+  DrawerBody,
+  DrawerFooter,
   FileSelect,
   IconButton,
   Input,
@@ -114,179 +115,182 @@ const VotableFeatureForm = ({
 
   return (
     <Form {...form}>
-      <form
-        className="w-full space-y-4"
-        onSubmit={form.handleSubmit(handleSubmit)}>
-        <FormField
-          control={form.control}
-          name="title"
-          render={({ field, fieldState }) => (
-            <Input
-              label={t('VotingRound.Feature.Title')}
-              placeholder={t('VotingRound.Feature.Title')}
-              error={fieldState.error?.message}
-              {...field}
-            />
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="product"
-          render={({ field, fieldState }) => (
-            <SelectField
-              formField
-              label={t('VotingRound.Feature.Product')}
-              options={VOTING_PRODUCTS.map((product) => ({
-                value: product,
-                label: product.toUpperCase(),
-              }))}
-              value={field.value}
-              onValueChange={(value) => {
-                field.onChange(value);
-                // Use cases are scoped per product, so the previous
-                // selection no longer applies.
-                form.setValue('use_case_ids', [], { shouldDirty: true });
-              }}
-              error={fieldState.error?.message}
-            />
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="short_description"
-          render={({ field, fieldState }) => (
-            <Input
-              label={t('VotingRound.Feature.ShortDescription')}
-              placeholder={t('VotingRound.Feature.ShortDescription')}
-              error={fieldState.error?.message}
-              {...field}
-            />
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="description"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t('VotingRound.Feature.Description')}</FormLabel>
-              <FormControl>
-                <MarkdownInput
-                  value={field.value}
-                  onChange={(value) => field.onChange(value ?? '')}
-                  placeholder={t('VotingRound.Feature.DescriptionPlaceholder')}
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="use_case_ids"
-          render={({ field }) => (
-            <ServiceFormUseCasesField
-              field={field}
-              product={selectedProduct}
-            />
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="illustration_document"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t('VotingRound.Feature.Illustration')}</FormLabel>
-              {showCurrentIllustration && (
-                <div
-                  style={{
-                    backgroundImage: `url(/document/images/${serviceInstanceId}/${feature!.illustration_document_id})`,
-                    backgroundSize: 'cover',
-                  }}
-                  className="relative min-h-[10rem] rounded border">
-                  <div className="flex h-12 flex-row items-center justify-end layer-1 bg-elevation-default opacity-90">
-                    <IconButton
-                      variant="destructive"
-                      priority="secondary"
-                      type="button"
-                      {...analyticsId(
-                        'admin_votable_feature_illustration_remove'
-                      )}
-                      aria-label={t('VotingRound.Feature.RemoveIllustration')}
-                      className="m-2"
-                      icon={<DeleteIcon className="size-4" />}
-                      onClick={() =>
-                        form.setValue('remove_illustration', true, {
-                          shouldDirty: true,
-                        })
-                      }
-                    />
+      <DrawerBody asChild>
+        <form onSubmit={form.handleSubmit(handleSubmit)}>
+          <FormField
+            control={form.control}
+            name="title"
+            render={({ field, fieldState }) => (
+              <Input
+                label={t('VotingRound.Feature.Title')}
+                placeholder={t('VotingRound.Feature.Title')}
+                error={fieldState.error?.message}
+                {...field}
+              />
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="product"
+            render={({ field, fieldState }) => (
+              <SelectField
+                formField
+                label={t('VotingRound.Feature.Product')}
+                options={VOTING_PRODUCTS.map((product) => ({
+                  value: product,
+                  label: product.toUpperCase(),
+                }))}
+                value={field.value}
+                onValueChange={(value) => {
+                  field.onChange(value);
+                  // Use cases are scoped per product, so the previous
+                  // selection no longer applies.
+                  form.setValue('use_case_ids', [], { shouldDirty: true });
+                }}
+                error={fieldState.error?.message}
+              />
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="short_description"
+            render={({ field, fieldState }) => (
+              <Input
+                label={t('VotingRound.Feature.ShortDescription')}
+                placeholder={t('VotingRound.Feature.ShortDescription')}
+                error={fieldState.error?.message}
+                {...field}
+              />
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="description"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('VotingRound.Feature.Description')}</FormLabel>
+                <FormControl>
+                  <MarkdownInput
+                    value={field.value}
+                    onChange={(value) => field.onChange(value ?? '')}
+                    placeholder={t(
+                      'VotingRound.Feature.DescriptionPlaceholder'
+                    )}
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="use_case_ids"
+            render={({ field }) => (
+              <ServiceFormUseCasesField
+                field={field}
+                product={selectedProduct}
+              />
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="illustration_document"
+            render={({ field }) => (
+              <FormItem>
+                <FormLabel>{t('VotingRound.Feature.Illustration')}</FormLabel>
+                {showCurrentIllustration && (
+                  <div
+                    style={{
+                      backgroundImage: `url(/document/images/${serviceInstanceId}/${feature!.illustration_document_id})`,
+                      backgroundSize: 'cover',
+                    }}
+                    className="relative min-h-[10rem] rounded border">
+                    <div className="flex h-12 flex-row items-center justify-end layer-1 bg-elevation-default opacity-90">
+                      <IconButton
+                        variant="destructive"
+                        priority="secondary"
+                        type="button"
+                        {...analyticsId(
+                          'admin_votable_feature_illustration_remove'
+                        )}
+                        aria-label={t('VotingRound.Feature.RemoveIllustration')}
+                        className="m-2"
+                        icon={<DeleteIcon className="size-4" />}
+                        onClick={() =>
+                          form.setValue('remove_illustration', true, {
+                            shouldDirty: true,
+                          })
+                        }
+                      />
+                    </div>
                   </div>
-                </div>
-              )}
-              <FormControl>
-                <FileSelect
-                  {...getFileSelectLabels(t)}
-                  aria-label={t('VotingRound.Feature.Illustration')}
-                  triggerLabel={t('Service.FileForm.SelectDocument')}
-                  placeholder={t('Service.FileForm.NoDocument')}
-                  accept="image/jpeg, image/gif, image/png, image/svg+xml"
-                  name={field.name}
-                  ref={field.ref}
-                  value={toFileSelectValue(field.value)}
-                  onValueChange={(next) =>
-                    field.onChange(fromFileSelectValue(next))
-                  }
-                />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="position"
-          render={({ field, fieldState }) => (
-            <Input
-              label={t('VotingRound.Feature.Position')}
-              type="number"
-              min={0}
-              error={fieldState.error?.message}
-              {...field}
-            />
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="active"
-          render={({ field }) => (
-            // eslint-disable-next-line no-restricted-syntax -- form field sent by its tagged submit button
-            <Switch
-              label={t('VotingRound.Feature.Active')}
-              checked={field.value}
-              onCheckedChange={field.onChange}
-            />
-          )}
-        />
-        <SheetFooter className={feature ? 'sm:justify-between pb-0' : 'pt-2'}>
-          {feature && (
-            <ConfirmDialog
-              confirmAnalyticsId="admin_votable_feature_deletion_confirm"
-              title={t('MenuActions.Delete')}
-              confirmLabel={t('MenuActions.Delete')}
-              destructive
-              trigger={
-                <Button
-                  variant="destructive"
-                  priority="secondary"
-                  {...analyticsId('admin_votable_feature_delete')}>
-                  {t('MenuActions.Delete')}
-                </Button>
-              }
-              onConfirm={() => handleDelete!()}>
-              {t('VotingRound.Dialog.DeleteFeature', { title: feature.title })}
-            </ConfirmDialog>
-          )}
-          <div className="flex gap-2">
+                )}
+                <FormControl>
+                  <FileSelect
+                    {...getFileSelectLabels(t)}
+                    aria-label={t('VotingRound.Feature.Illustration')}
+                    triggerLabel={t('Service.FileForm.SelectDocument')}
+                    placeholder={t('Service.FileForm.NoDocument')}
+                    accept="image/jpeg, image/gif, image/png, image/svg+xml"
+                    name={field.name}
+                    ref={field.ref}
+                    value={toFileSelectValue(field.value)}
+                    onValueChange={(next) =>
+                      field.onChange(fromFileSelectValue(next))
+                    }
+                  />
+                </FormControl>
+                <FormMessage />
+              </FormItem>
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="position"
+            render={({ field, fieldState }) => (
+              <Input
+                label={t('VotingRound.Feature.Position')}
+                type="number"
+                min={0}
+                error={fieldState.error?.message}
+                {...field}
+              />
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="active"
+            render={({ field }) => (
+              // eslint-disable-next-line no-restricted-syntax -- form field sent by its tagged submit button
+              <Switch
+                label={t('VotingRound.Feature.Active')}
+                checked={field.value}
+                onCheckedChange={field.onChange}
+              />
+            )}
+          />
+          <DrawerFooter>
+            {feature && (
+              <ConfirmDialog
+                confirmAnalyticsId="admin_votable_feature_deletion_confirm"
+                title={t('MenuActions.Delete')}
+                confirmLabel={t('MenuActions.Delete')}
+                destructive
+                trigger={
+                  <Button
+                    className="mr-auto"
+                    variant="destructive"
+                    priority="secondary"
+                    {...analyticsId('admin_votable_feature_delete')}>
+                    {t('MenuActions.Delete')}
+                  </Button>
+                }
+                onConfirm={() => handleDelete!()}>
+                {t('VotingRound.Dialog.DeleteFeature', {
+                  title: feature.title,
+                })}
+              </ConfirmDialog>
+            )}
             <Button
               priority="secondary"
               type="button"
@@ -300,9 +304,9 @@ const VotableFeatureForm = ({
               {...analyticsId('admin_votable_feature_submit')}>
               {t('Utils.Validate')}
             </Button>
-          </div>
-        </SheetFooter>
-      </form>
+          </DrawerFooter>
+        </form>
+      </DrawerBody>
     </Form>
   );
 };

@@ -1,6 +1,5 @@
 import { organizationFormSchema } from '@/components/organization/OrganizationForm.schema';
 import { Form, FormField } from '@/components/ui/form';
-import { SheetFooter } from '@/components/ui/sheet';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
@@ -12,6 +11,8 @@ import {
   ComboboxHelperText,
   ComboboxInput,
   ComboboxLabel,
+  DrawerBody,
+  DrawerFooter,
   Input,
 } from '@filigran/design-system';
 import { OrganizationItemFragment } from '@graphql/generated';
@@ -109,84 +110,85 @@ export const OrganizationForm = ({
 
   return (
     <Form {...form}>
-      <form
-        className="w-full space-y-6"
-        onSubmit={(event) => {
-          if (domainInput.trim()) {
-            event.preventDefault();
-            return;
-          }
-          return form.handleSubmit(onSubmit)(event);
-        }}>
-        <FormField
-          control={form.control}
-          name="name"
-          render={({ field }) => (
-            <Input
-              label={t('OrganizationForm.Name')}
-              placeholder={t('OrganizationForm.Name')}
-              {...field}
-            />
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="domains"
-          render={({ field, fieldState }) => (
-            <Combobox<string>
-              multiple
-              options={[]}
-              value={field.value}
-              onValueChange={(next) =>
-                setValue('domains', next as string[], { shouldDirty: true })
-              }
-              open={false}
-              allowCustomValue
-              createValueFromInput={(input) => input}
-              inputValue={domainInput}
-              onInputChange={setDomainInput}
-              error={Boolean(fieldState.error?.message)}>
-              <ComboboxLabel>{t('OrganizationForm.Domains')}</ComboboxLabel>
-              <ComboboxField>
-                <ComboboxChips
-                  aria-label={t('DesignSystem.Combobox.SelectedValues')}
-                />
-                <ComboboxInput
-                  ref={field.ref}
-                  onBlur={() => {
-                    field.onBlur();
-                    commitTypedDomain();
-                  }}
-                  placeholder={t('OrganizationForm.DomainsPlaceholder')}
-                  onKeyDown={handleDomainKeyDown}
-                  aria-invalid={fieldState.error?.message ? true : undefined}
-                />
-              </ComboboxField>
-              {fieldState.error?.message && (
-                <ComboboxHelperText>
-                  {fieldState.error.message}
-                </ComboboxHelperText>
-              )}
-            </Combobox>
-          )}
-        />
+      <DrawerBody asChild>
+        <form
+          onSubmit={(event) => {
+            if (domainInput.trim()) {
+              event.preventDefault();
+              return;
+            }
+            return form.handleSubmit(onSubmit)(event);
+          }}>
+          <FormField
+            control={form.control}
+            name="name"
+            render={({ field }) => (
+              <Input
+                label={t('OrganizationForm.Name')}
+                placeholder={t('OrganizationForm.Name')}
+                {...field}
+              />
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="domains"
+            render={({ field, fieldState }) => (
+              <Combobox<string>
+                multiple
+                options={[]}
+                value={field.value}
+                onValueChange={(next) =>
+                  setValue('domains', next as string[], { shouldDirty: true })
+                }
+                open={false}
+                allowCustomValue
+                createValueFromInput={(input) => input}
+                inputValue={domainInput}
+                onInputChange={setDomainInput}
+                error={Boolean(fieldState.error?.message)}>
+                <ComboboxLabel>{t('OrganizationForm.Domains')}</ComboboxLabel>
+                <ComboboxField>
+                  <ComboboxChips
+                    aria-label={t('DesignSystem.Combobox.SelectedValues')}
+                  />
+                  <ComboboxInput
+                    ref={field.ref}
+                    onBlur={() => {
+                      field.onBlur();
+                      commitTypedDomain();
+                    }}
+                    placeholder={t('OrganizationForm.DomainsPlaceholder')}
+                    onKeyDown={handleDomainKeyDown}
+                    aria-invalid={fieldState.error?.message ? true : undefined}
+                  />
+                </ComboboxField>
+                {fieldState.error?.message && (
+                  <ComboboxHelperText>
+                    {fieldState.error.message}
+                  </ComboboxHelperText>
+                )}
+              </Combobox>
+            )}
+          />
 
-        <SheetFooter className="pt-2">
-          <Button
-            {...analyticsId('admin_form_cancel')}
-            priority="secondary"
-            type="button"
-            onClick={(e) => handleCloseSheet(e)}>
-            {t('Utils.Cancel')}
-          </Button>
-          <Button
-            {...analyticsId('admin_organization_form_submit')}
-            disabled={!form.formState.isDirty || isSubmitting}
-            type="submit">
-            {t('Utils.Validate')}
-          </Button>
-        </SheetFooter>
-      </form>
+          <DrawerFooter>
+            <Button
+              {...analyticsId('admin_form_cancel')}
+              priority="secondary"
+              type="button"
+              onClick={(e) => handleCloseSheet(e)}>
+              {t('Utils.Cancel')}
+            </Button>
+            <Button
+              {...analyticsId('admin_organization_form_submit')}
+              disabled={!form.formState.isDirty || isSubmitting}
+              type="submit">
+              {t('Utils.Validate')}
+            </Button>
+          </DrawerFooter>
+        </form>
+      </DrawerBody>
     </Form>
   );
 };

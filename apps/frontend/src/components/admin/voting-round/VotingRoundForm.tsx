@@ -2,10 +2,15 @@ import { RoadmapServiceInstance } from '@/components/admin/voting-round/use-road
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Form, FormField } from '@/components/ui/form';
 import { SelectField } from '@/components/ui/SelectField';
-import { SheetFooter } from '@/components/ui/sheet';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
-import { Button, Input, Textarea } from '@filigran/design-system';
+import {
+  Button,
+  DrawerBody,
+  DrawerFooter,
+  Input,
+  Textarea,
+} from '@filigran/design-system';
 import { VotingRoundTheme } from '@graphql/generated';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -75,21 +80,62 @@ const VotingRoundForm = ({
 
   return (
     <Form {...form}>
-      <form
-        className="w-full space-y-6"
-        onSubmit={form.handleSubmit(handleSubmit)}>
-        {!votingRound && (
+      <DrawerBody asChild>
+        <form onSubmit={form.handleSubmit(handleSubmit)}>
+          {!votingRound && (
+            <FormField
+              control={form.control}
+              name="service_instance_id"
+              render={({ field, fieldState }) => (
+                <SelectField
+                  formField
+                  label={t('VotingRound.Form.ServiceInstance')}
+                  placeholder={t('VotingRound.Form.ServiceInstancePlaceholder')}
+                  options={serviceInstances.map((serviceInstance) => ({
+                    value: serviceInstance.id,
+                    label: serviceInstance.name,
+                  }))}
+                  value={field.value}
+                  onValueChange={field.onChange}
+                  error={fieldState.error?.message}
+                />
+              )}
+            />
+          )}
           <FormField
             control={form.control}
-            name="service_instance_id"
+            name="name"
+            render={({ field, fieldState }) => (
+              <Input
+                label={t('VotingRound.Form.Name')}
+                placeholder={t('VotingRound.Form.Name')}
+                error={fieldState.error?.message}
+                {...field}
+              />
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="description"
+            render={({ field, fieldState }) => (
+              <Textarea
+                label={t('VotingRound.Form.Description')}
+                placeholder={t('VotingRound.Form.DescriptionPlaceholder')}
+                error={fieldState.error?.message}
+                {...field}
+              />
+            )}
+          />
+          <FormField
+            control={form.control}
+            name="theme"
             render={({ field, fieldState }) => (
               <SelectField
                 formField
-                label={t('VotingRound.Form.ServiceInstance')}
-                placeholder={t('VotingRound.Form.ServiceInstancePlaceholder')}
-                options={serviceInstances.map((serviceInstance) => ({
-                  value: serviceInstance.id,
-                  label: serviceInstance.name,
+                label={t('VotingRound.Form.Theme')}
+                options={THEME_VALUES.map((themeValue) => ({
+                  value: themeValue,
+                  label: t(`VotingRound.Theme.${themeValue}`),
                 }))}
                 value={field.value}
                 onValueChange={field.onChange}
@@ -97,97 +143,56 @@ const VotingRoundForm = ({
               />
             )}
           />
-        )}
-        <FormField
-          control={form.control}
-          name="name"
-          render={({ field, fieldState }) => (
-            <Input
-              label={t('VotingRound.Form.Name')}
-              placeholder={t('VotingRound.Form.Name')}
-              error={fieldState.error?.message}
-              {...field}
+          {!votingRound && copySources.length > 0 && (
+            <FormField
+              control={form.control}
+              name="copy_features_from_round_id"
+              render={({ field, fieldState }) => (
+                <SelectField
+                  formField
+                  label={t('VotingRound.Form.CopyFeaturesFrom')}
+                  placeholder={t('VotingRound.Form.CopyFeaturesNone')}
+                  options={[
+                    {
+                      value: NO_COPY,
+                      label: t('VotingRound.Form.CopyFeaturesNone'),
+                    },
+                    ...copySources.map((source) => ({
+                      value: source.id,
+                      label: source.name,
+                    })),
+                  ]}
+                  value={field.value ?? NO_COPY}
+                  onValueChange={(value) =>
+                    field.onChange(value === NO_COPY ? undefined : value)
+                  }
+                  error={fieldState.error?.message}
+                />
+              )}
             />
           )}
-        />
-        <FormField
-          control={form.control}
-          name="description"
-          render={({ field, fieldState }) => (
-            <Textarea
-              label={t('VotingRound.Form.Description')}
-              placeholder={t('VotingRound.Form.DescriptionPlaceholder')}
-              error={fieldState.error?.message}
-              {...field}
-            />
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="theme"
-          render={({ field, fieldState }) => (
-            <SelectField
-              formField
-              label={t('VotingRound.Form.Theme')}
-              options={THEME_VALUES.map((themeValue) => ({
-                value: themeValue,
-                label: t(`VotingRound.Theme.${themeValue}`),
-              }))}
-              value={field.value}
-              onValueChange={field.onChange}
-              error={fieldState.error?.message}
-            />
-          )}
-        />
-        {!votingRound && copySources.length > 0 && (
-          <FormField
-            control={form.control}
-            name="copy_features_from_round_id"
-            render={({ field, fieldState }) => (
-              <SelectField
-                formField
-                label={t('VotingRound.Form.CopyFeaturesFrom')}
-                placeholder={t('VotingRound.Form.CopyFeaturesNone')}
-                options={[
-                  {
-                    value: NO_COPY,
-                    label: t('VotingRound.Form.CopyFeaturesNone'),
-                  },
-                  ...copySources.map((source) => ({
-                    value: source.id,
-                    label: source.name,
-                  })),
-                ]}
-                value={field.value ?? NO_COPY}
-                onValueChange={(value) =>
-                  field.onChange(value === NO_COPY ? undefined : value)
+          <DrawerFooter>
+            {votingRound && (
+              <ConfirmDialog
+                confirmAnalyticsId="admin_voting_round_deletion_confirm"
+                title={t('MenuActions.Delete')}
+                confirmLabel={t('MenuActions.Delete')}
+                destructive
+                trigger={
+                  <Button
+                    className="mr-auto"
+                    variant="destructive"
+                    priority="secondary"
+                    {...analyticsId('admin_voting_round_delete')}>
+                    {t('MenuActions.Delete')}
+                  </Button>
                 }
-                error={fieldState.error?.message}
-              />
+                onConfirm={() => handleDelete!()}>
+                {t('VotingRound.Dialog.DeleteRound', {
+                  name: votingRound.name,
+                })}
+              </ConfirmDialog>
             )}
-          />
-        )}
-        <SheetFooter
-          className={votingRound ? 'sm:justify-between pb-0' : 'pt-2'}>
-          {votingRound && (
-            <ConfirmDialog
-              confirmAnalyticsId="admin_voting_round_deletion_confirm"
-              title={t('MenuActions.Delete')}
-              confirmLabel={t('MenuActions.Delete')}
-              destructive
-              trigger={
-                <Button
-                  variant="destructive"
-                  priority="secondary"
-                  {...analyticsId('admin_voting_round_delete')}>
-                  {t('MenuActions.Delete')}
-                </Button>
-              }
-              onConfirm={() => handleDelete!()}>
-              {t('VotingRound.Dialog.DeleteRound', { name: votingRound.name })}
-            </ConfirmDialog>
-          )}
-          <div className="flex gap-2">
             <Button
               priority="secondary"
               type="button"
@@ -201,9 +206,9 @@ const VotingRoundForm = ({
               {...analyticsId('admin_voting_round_submit')}>
               {t('Utils.Validate')}
             </Button>
-          </div>
-        </SheetFooter>
-      </form>
+          </DrawerFooter>
+        </form>
+      </DrawerBody>
     </Form>
   );
 };
