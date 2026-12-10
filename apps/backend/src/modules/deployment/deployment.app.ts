@@ -14,7 +14,6 @@ import {
   PlatformDeploymentRequest,
   PlatformDeploymentRequestConnection,
   PlatformIdentifier,
-  PortalCapability,
   QueryDeploymentRequestsArgs,
   ReorderDeploymentRequestInQueueDirection,
   ServiceDefinitionIdentifier,
@@ -46,7 +45,6 @@ import {
   XTM_HUB_DEV_TEAM_EMAIL,
   XTM_HUB_SUPPORT_EMAIL,
 } from '../../portal.const';
-import { securityGuard } from '../../security/guard';
 import { buildXtmPlatformTrialLink, sendMail } from '../../server/mail-service';
 import {
   formatProductNames,
@@ -156,13 +154,6 @@ export const DeploymentApp = {
   updateDeploymentRequest: async (
     input: UpdateDeploymentRequestInput
   ): Promise<PlatformDeploymentRequest> => {
-    const user = requestContext.requireUser();
-
-    await securityGuard.assertUserPortalCapabilities(user, [
-      PortalCapability.ManageDeployment,
-      PortalCapability.ModifyTrials,
-    ]);
-
     const deploymentRequestId = input.id;
     const deploymentRequest =
       await loadDeploymentRequestForUpdate(deploymentRequestId);
@@ -215,12 +206,6 @@ export const DeploymentApp = {
   loadPlatformDeploymentRequests: async (
     args: QueryDeploymentRequestsArgs
   ): Promise<PlatformDeploymentRequestConnection> => {
-    const user = requestContext.requireUser();
-
-    await securityGuard.assertUserPortalCapabilities(user, [
-      PortalCapability.ManageDeployment,
-    ]);
-
     args.filters = args.filters || [];
 
     // By default, only return deployments with sync offset (target_state different from actual_state)
@@ -339,14 +324,6 @@ export const DeploymentApp = {
       throw new Error(NotFoundErrorCode.DeploymentRequestNotFound);
     }
 
-    if (
-      !isAdmin &&
-      user.selected_organization_id !==
-        deploymentRequest.organization_requester_id
-    ) {
-      throw new Error(ForbiddenErrorCode.UserIsNotInOrganization);
-    }
-
     const family =
       await DeploymentRequestDomain.loadDeploymentRequestWithChildren(
         deploymentRequest
@@ -415,9 +392,6 @@ export const DeploymentApp = {
   },
 
   loadPlatformTrialStatus: async (organizationId: OrganizationId) => {
-    const user = requestContext.requireUser();
-    await securityGuard.assertUserIsInOrganization(user, organizationId);
-
     const organization = await OrganizationDomain.loadOrganizationBy({
       id: organizationId,
     });

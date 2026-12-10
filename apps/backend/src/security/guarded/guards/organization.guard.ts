@@ -28,9 +28,13 @@ export const orgGuard = <Args = unknown>({
       return allow({ kind: 'admin' });
     }
     const organizationId = await organization(user, args);
-    const membership = user.memberships.find(
-      ({ organization: { id } }) => id === organizationId
-    );
+    // An id from the request keeps the casing the client wrote, the stored one is lowercase
+    const membership = organizationId
+      ? user.memberships.find(
+          ({ organization: { id } }) =>
+            id.toLowerCase() === organizationId.toLowerCase()
+        )
+      : undefined;
     if (!organizationId || !membership) {
       return deny(NotFoundErrorCode.NotFound);
     }
@@ -43,6 +47,9 @@ export const orgGuard = <Args = unknown>({
         })
       );
     return allowed
-      ? allow({ kind: 'organization', organizationId })
+      ? allow({
+          kind: 'organization',
+          organizationId: membership.organization.id,
+        })
       : deny(ForbiddenErrorCode.MissingCapabilityOnOrganization);
   });

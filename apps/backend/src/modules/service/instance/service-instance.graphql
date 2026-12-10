@@ -126,13 +126,3 @@ type SubscribedServiceInstanceConfiguration {
   platform_title: String!
   platform_contract: PlatformContract!
 }
-
-type ServiceInstanceSubscription {
-  add: ServiceInstance
-  edit: ServiceInstance
-  delete: ServiceInstance
-}
-
-type Subscription {
-  ServiceInstance: ServiceInstanceSubscription @auth
-}

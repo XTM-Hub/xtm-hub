@@ -20,6 +20,7 @@ import DeploymentRequest, {
 import DeploymentRequestQuota, {
   DeploymentRequestQuotaMutator,
 } from '../../src/model/kanel/public/DeploymentRequestQuota';
+import { OrganizationId } from '../../src/model/kanel/public/Organization';
 import ServiceInstance, {
   ServiceInstanceId,
 } from '../../src/model/kanel/public/ServiceInstance';
@@ -90,8 +91,10 @@ export const TestDeploymentHelper = {
         .returning('*');
       return deploymentRequest;
     },
+    // The service instance is subscribed by `subscriberId`, Filigran by default
     createWithServiceInstanceAndSubscription: async (
-      deploymentRequest: Partial<DeploymentRequestInitializer>
+      deploymentRequest: Partial<DeploymentRequestInitializer>,
+      subscriberId: OrganizationId = TEST_ORGANIZATIONS.FILIGRAN.ID
     ): Promise<DeploymentRequest> => {
       const serviceInstanceId = uuidv4() as ServiceInstanceId;
       await ServiceInstanceDomain.insertServiceInstance({
@@ -110,7 +113,7 @@ export const TestDeploymentHelper = {
 
       await db<Subscription>('Subscription').insert({
         id: uuidv4() as SubscriptionId,
-        organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
+        organization_id: subscriberId,
         service_instance_id: serviceInstanceId,
       });
 
@@ -140,9 +143,11 @@ export const TestDeploymentHelper = {
         ...deploymentRequest,
       });
     },
+    // The service instances of the bundle and of its children are subscribed by `subscriberId`, Filigran by default
     createBundle: async (data?: {
       bundle?: Partial<DeploymentRequestInitializer>;
       children?: Partial<DeploymentRequestInitializer>[];
+      subscriberId?: OrganizationId;
     }): Promise<{
       bundle: DeploymentRequest;
       children: DeploymentRequest[];
@@ -153,7 +158,8 @@ export const TestDeploymentHelper = {
             type: DeploymentRequestDeploymentType.Bundle,
             platform_identifier: null,
             ...data?.bundle,
-          }
+          },
+          data?.subscriberId
         );
 
       const children = await Promise.all(
@@ -162,7 +168,8 @@ export const TestDeploymentHelper = {
             {
               parent_id: bundle.id,
               ...child,
-            }
+            },
+            data?.subscriberId
           )
         )
       );
@@ -256,6 +263,46 @@ export const TestDeploymentHelper = {
           cancellation_user_id
         );
       }
+    },
+  },
+  // Each fixture returns the `cleanup` that removes what it created
+  serviceInstanceWithGroup: {
+    // A trial of Filigran: its request, its service instance and a group on it
+    createSubscribed: async () => {
+      const deploymentRequest =
+        await TestDeploymentHelper.deploymentRequest.createWithServiceInstanceAndSubscription(
+          {}
+        );
+      const serviceInstanceId = deploymentRequest.service_instance_id;
+      const serviceGroup = await TestServiceHelper.serviceGroup.create({
+        service_instance_id: serviceInstanceId,
+      });
+      return {
+        deploymentRequest,
+        serviceInstanceId,
+        serviceGroup,
+        cleanup: () =>
+          TestDeploymentHelper.deploymentRequest.deleteBundle(
+            deploymentRequest.id
+          ),
+      };
+    },
+    // A service instance and a service group nobody subscribes to
+    createUnsubscribed: async () => {
+      const serviceInstance = await TestServiceHelper.serviceInstance.create();
+      const serviceGroup = await TestServiceHelper.serviceGroup.create({
+        service_instance_id: serviceInstance.id,
+      });
+      return {
+        serviceInstance,
+        serviceGroup,
+        cleanup: async () => {
+          await TestServiceHelper.serviceGroup.delete({ id: serviceGroup.id });
+          await TestServiceHelper.serviceInstance.delete({
+            id: serviceInstance.id,
+          });
+        },
+      };
     },
   },
   deploymentRequestQuota: {

@@ -4,14 +4,10 @@ import {
 } from '../../../__generated__/resolvers-types';
 import { requestContext } from '../../../context/request.context';
 
-import {
-  AlreadyExistsErrorCode,
-  ErrorCode,
-} from '../../../utils/error/error.code';
+import { AlreadyExistsErrorCode } from '../../../utils/error/error.code';
 import { UserHelper } from '../../organization-management/user/user.helper';
 import { TelemetryApp } from '../../telemetry/telemetry.app';
 import { TelemetryHelper } from '../../telemetry/telemetry.helper';
-import { DeploymentRequestDomain } from '../deployment.domain';
 import { DeploymentFeedbackDomain } from './deployment-feedback.domain';
 
 export const DeploymentFeedbackApp = {
@@ -21,16 +17,6 @@ export const DeploymentFeedbackApp = {
     const user = requestContext.requireUser();
     if (user.has_replied_satisfaction) {
       throw new Error(AlreadyExistsErrorCode.DeploymentFeedbackAlreadyExists);
-    }
-    const deploymentRequest =
-      await DeploymentRequestDomain.loadDeploymentRequestBy({
-        id: input.deploymentRequestId,
-      });
-    if (
-      deploymentRequest?.organization_requester_id !==
-      user.selected_organization_id
-    ) {
-      throw new Error(ErrorCode.UserIsNotInOrganization);
     }
     const isFeedbackStored =
       await DeploymentFeedbackDomain.giveDeploymentFeedback(

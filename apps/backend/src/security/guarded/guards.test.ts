@@ -6,6 +6,7 @@ import {
   OrganizationCapability,
   PortalCapability,
 } from '../../__generated__/resolvers-types';
+import { OrganizationId } from '../../model/kanel/public/Organization';
 import { UserId } from '../../model/kanel/public/User';
 import {
   ForbiddenErrorCode,
@@ -26,6 +27,7 @@ import {
 } from './guards/portal.guard';
 import { publicAccess } from './guards/public-access.guard';
 import { buildPrincipal } from './principal';
+import { fromArg } from './sources';
 
 const {
   ANONYMOUS,
@@ -474,6 +476,28 @@ describe('orgGuard on the selected organization', () => {
       expect(result).toEqual(expected);
     }
   );
+
+  it('should allow a member whose organization id from the request has another casing than the stored one', async () => {
+    // Given
+    const guard = orgGuard<{ organizationId: OrganizationId }>({
+      organization: fromArg('organizationId'),
+      capabilities: [],
+    });
+    const principal = buildUserPrincipal({
+      memberships: { [ORGANIZATION_ID]: [] },
+    });
+
+    // When
+    const result = await guard.check(principal, {
+      organizationId: ORGANIZATION_ID.toUpperCase() as OrganizationId,
+    });
+
+    // Then
+    expect(result).toEqual({
+      allowed: true,
+      checked: { kind: 'organization', organizationId: ORGANIZATION_ID },
+    });
+  });
 
   it('should refuse with NOT_FOUND a user whose session has no organization capabilities', async () => {
     // Given
