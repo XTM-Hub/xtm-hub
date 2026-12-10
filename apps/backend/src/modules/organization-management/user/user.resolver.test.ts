@@ -35,6 +35,7 @@ import {
   Organization,
   OrganizationCapability,
   PortalCapability,
+  User,
   UserOrdering,
 } from '../../../__generated__/resolvers-types';
 import { requestContext } from '../../../context/request.context';
@@ -1746,17 +1747,31 @@ describe('user fields of the caller of a request', () => {
 
 describe('user country field resolver', () => {
   // country has no @auth directive, so createSecureFieldResolver never lazy-loads caller.capabilities for it:
-  // the resolver must load it itself, the same way, before it can call hasCapability
-  const buildSource = (id: UserId, country: string) =>
-    ({ id, country }) as unknown as Parameters<
-      NonNullable<NonNullable<typeof usersResolver.User>['country']>
-    >[0];
+  // the resolver must load it itself, the same way, before it can check the capabilities
+  const countryResolver = usersResolver.User?.country;
+  if (typeof countryResolver !== 'function') {
+    throw new Error('User.country must be a resolver function');
+  }
+  const resolveCountry = (
+    source: Pick<User, 'id' | 'country'>,
+    context: PortalContext
+  ) =>
+    countryResolver(
+      source as Parameters<typeof countryResolver>[0],
+      {},
+      context,
+      GRAPHQL_RESOLVE_INFO
+    );
+  const COLLEAGUE: Pick<User, 'id' | 'country'> = {
+    id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
+    country: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.COUNTRY,
+  };
 
   afterEach(() => {
     vi.restoreAllMocks();
   });
 
-  it('should await a lazy capabilities load and return the country when the loaded capabilities grant access', async () => {
+  it('should load the capabilities of the caller and answer the country when they grant access', async () => {
     // Given
     const getCapabilitiesSpy = vi
       .spyOn(UserDomain, 'getCapabilities')
@@ -1765,28 +1780,17 @@ describe('user country field resolver', () => {
     const context = {
       user: { id: callerId, capabilities: undefined },
     } as unknown as PortalContext;
-    const source = buildSource(
-      TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
-      TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.COUNTRY
-    );
 
     // When
-    const result = await usersResolver.User!.country!(
-      source,
-      {},
-      context,
-      GRAPHQL_RESOLVE_INFO
-    );
+    const result = await resolveCountry(COLLEAGUE, context);
 
     // Then
-    expect(result).toBe(
-      TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.COUNTRY
-    );
+    expect(result).toBe(COLLEAGUE.country);
     expect(getCapabilitiesSpy).toHaveBeenCalledTimes(1);
     expect(getCapabilitiesSpy).toHaveBeenCalledWith(callerId);
   });
 
-  it('should throw ForbiddenAccess when the loaded capabilities still do not grant access', async () => {
+  it('should throw ForbiddenAccess when the loaded capabilities do not grant access', async () => {
     // Given
     const getCapabilitiesSpy = vi
       .spyOn(UserDomain, 'getCapabilities')
@@ -1798,18 +1802,9 @@ describe('user country field resolver', () => {
         selected_org_capabilities: [],
       },
     } as unknown as PortalContext;
-    const source = buildSource(
-      TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
-      TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.COUNTRY
-    );
 
     // When
-    const call = usersResolver.User!.country!(
-      source,
-      {},
-      context,
-      GRAPHQL_RESOLVE_INFO
-    );
+    const call = resolveCountry(COLLEAGUE, context);
 
     // Then
     await expect(call).rejects.toMatchObject({
