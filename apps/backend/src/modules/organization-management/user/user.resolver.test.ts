@@ -1757,6 +1757,8 @@ describe('user country field resolver', () => {
     context: PortalContext
   ) =>
     countryResolver(
+      // The parent type is the whole User the query loads (email is required): the resolver reads id and country
+      // only, so the fixture holds those two and is widened here, once
       source as Parameters<typeof countryResolver>[0],
       {},
       context,
@@ -1769,6 +1771,54 @@ describe('user country field resolver', () => {
 
   afterEach(() => {
     vi.restoreAllMocks();
+  });
+
+  it.each([
+    { label: 'there is no caller', context: { user: undefined } },
+    {
+      label: 'the caller is disabled',
+      context: {
+        user: {
+          id: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.ID,
+          disabled: true,
+          capabilities: [CAPABILITY_BYPASS],
+        },
+      },
+    },
+  ])(
+    'should throw UNAUTHENTICATED without loading any capability when $label',
+    async ({ context }) => {
+      // Given
+      const getCapabilitiesSpy = vi.spyOn(UserDomain, 'getCapabilities');
+
+      // When
+      const call = resolveCountry(
+        COLLEAGUE,
+        context as unknown as PortalContext
+      );
+
+      // Then
+      await expect(call).rejects.toMatchObject({
+        message: 'Not authorized: You are not authenticated',
+        extensions: { code: ErrorType.Unauthenticated },
+      });
+      expect(getCapabilitiesSpy).not.toHaveBeenCalled();
+    }
+  );
+
+  it('should answer the country without loading any capability when the caller reads their own', async () => {
+    // Given
+    const getCapabilitiesSpy = vi.spyOn(UserDomain, 'getCapabilities');
+    const context = {
+      user: { id: COLLEAGUE.id, capabilities: undefined },
+    } as unknown as PortalContext;
+
+    // When
+    const result = await resolveCountry(COLLEAGUE, context);
+
+    // Then
+    expect(result).toBe(COLLEAGUE.country);
+    expect(getCapabilitiesSpy).not.toHaveBeenCalled();
   });
 
   it('should load the capabilities of the caller and answer the country when they grant access', async () => {
