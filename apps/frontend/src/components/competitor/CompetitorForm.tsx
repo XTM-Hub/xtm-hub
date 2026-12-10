@@ -4,10 +4,12 @@ import { formatTier } from '@/components/competitor/competitor.utils';
 import { AutoForm } from '@/components/ui/auto-form';
 import { useFormField } from '@/components/ui/form';
 import { SelectField } from '@/components/ui/SelectField';
+import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { Button, DrawerBody, DrawerFooter } from '@filigran/design-system';
 import { CompetitorRowFragment, CompetitorTier } from '@graphql/generated';
+import { useEffect } from 'react';
 import { ControllerRenderProps, FieldValues } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -54,14 +56,49 @@ const TierField = ({
   );
 };
 
+const CompetitorFormFooter = ({
+  isDirty,
+  isCreation,
+}: {
+  isDirty: boolean;
+  isCreation: boolean;
+}) => {
+  const t = useTranslate();
+  const { handleCloseSheet, setIsDirty } = useDialogContext();
+
+  // The sheet unmounts its content on close: the cleanup resets the dirty
+  // state so the next opening does not inherit the previous draft's.
+  useEffect(() => {
+    setIsDirty(isDirty);
+    return () => setIsDirty(false);
+  }, [isDirty, setIsDirty]);
+
+  return (
+    <DrawerFooter>
+      <Button
+        priority="secondary"
+        type="button"
+        {...analyticsId('admin_form_cancel')}
+        onClick={(e) => handleCloseSheet(e)}>
+        {t('Utils.Cancel')}
+      </Button>
+      <Button
+        type="submit"
+        {...analyticsId('admin_competitor_form_submit')}>
+        {isCreation
+          ? t('CompetitorForm.AddButton')
+          : t('CompetitorForm.EditButton')}
+      </Button>
+    </DrawerFooter>
+  );
+};
+
 const CompetitorForm = ({
   competitor,
   handleSubmit,
-  onClose,
 }: {
   competitor?: CompetitorRowFragment;
   handleSubmit: (values: z.infer<typeof competitorFormSchema>) => void;
-  onClose: () => void;
 }) => {
   const t = useTranslate();
   const isCreation = competitor === undefined;
@@ -98,22 +135,12 @@ const CompetitorForm = ({
             ),
           },
         }}>
-        <DrawerFooter>
-          <Button
-            priority="secondary"
-            type="button"
-            {...analyticsId('admin_form_cancel')}
-            onClick={onClose}>
-            {t('Utils.Cancel')}
-          </Button>
-          <Button
-            type="submit"
-            {...analyticsId('admin_competitor_form_submit')}>
-            {isCreation
-              ? t('CompetitorForm.AddButton')
-              : t('CompetitorForm.EditButton')}
-          </Button>
-        </DrawerFooter>
+        {({ isDirty }) => (
+          <CompetitorFormFooter
+            isDirty={isDirty}
+            isCreation={isCreation}
+          />
+        )}
       </AutoForm>
     </DrawerBody>
   );

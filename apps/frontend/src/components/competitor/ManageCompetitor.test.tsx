@@ -14,6 +14,9 @@ import {
 import { mockCompetitor } from '@graphql/mocks';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { act, screen } from '@testing-library/react';
+import userEvent, {
+  PointerEventsCheckLevel,
+} from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => {
@@ -345,5 +348,87 @@ describe('ManageCompetitor', () => {
 
     // Then
     expect(setOpen).not.toHaveBeenCalled();
+  });
+
+  describe('closing the sheet', () => {
+    const PREVENT_TITLE = 'DialogActions.PreventSheetTitle';
+
+    const renderSheet = (competitor?: CompetitorRowFragment) => {
+      testRender(
+        <QueryClientProvider client={new QueryClient()}>
+          <ManageCompetitor
+            competitor={competitor}
+            listVariables={DISPLAYED_PAGE_VARIABLES}
+            open
+            setOpen={setOpen}
+          />
+        </QueryClientProvider>
+      );
+      // The open modal sets pointer-events: none on the body, which user-event would refuse to click through.
+      return userEvent.setup({
+        pointerEventsCheck: PointerEventsCheckLevel.Never,
+      });
+    };
+
+    it.each([
+      ['creation', undefined],
+      ['edition', ACME],
+    ])(
+      'should close without asking when Escape is pressed on an untouched %s form',
+      async (_mode, competitor) => {
+        // Given
+        const user = renderSheet(competitor);
+
+        // When
+        await user.keyboard('{Escape}');
+
+        // Then
+        expect(setOpen).toHaveBeenCalledWith(false);
+        expect(
+          screen.queryByRole('alertdialog', { name: PREVENT_TITLE })
+        ).not.toBeInTheDocument();
+      }
+    );
+
+    it('should ask before closing when Escape is pressed after the name was edited', async () => {
+      // Given
+      const user = renderSheet(ACME);
+      await user.type(screen.getByLabelText(/CompetitorForm.Name/i), ' Inc');
+
+      // When
+      await user.keyboard('{Escape}');
+
+      // Then
+      expect(
+        await screen.findByRole('alertdialog', { name: PREVENT_TITLE })
+      ).toBeInTheDocument();
+      expect(setOpen).not.toHaveBeenCalled();
+    });
+
+    it('should ask before closing when Cancel is clicked after a field was filled in', async () => {
+      // Given
+      const user = renderSheet();
+      await user.type(screen.getByLabelText(/CompetitorForm.Name/i), 'Acme');
+
+      // When
+      await user.click(screen.getByRole('button', { name: 'Utils.Cancel' }));
+
+      // Then
+      expect(
+        await screen.findByRole('alertdialog', { name: PREVENT_TITLE })
+      ).toBeInTheDocument();
+      expect(setOpen).not.toHaveBeenCalled();
+    });
+
+    it('should close when Cancel is clicked on an untouched form', async () => {
+      // Given
+      const user = renderSheet();
+
+      // When
+      await user.click(screen.getByRole('button', { name: 'Utils.Cancel' }));
+
+      // Then
+      expect(setOpen).toHaveBeenCalledWith(false);
+    });
   });
 });

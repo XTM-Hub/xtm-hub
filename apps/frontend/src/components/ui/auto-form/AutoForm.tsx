@@ -66,11 +66,18 @@ const AutoForm = <SchemaType extends ZodObjectOrWrapped>({
     [objectFormSchema, valuesProp]
   );
 
-  const defaultValues =
-    getDefaultValues(
+  // The same holds for the default values: a field registering a key they lack
+  // makes any later change, even to the value it already holds, report the
+  // form as dirty.
+  const defaultValues = {
+    ...Object.fromEntries(
+      Object.keys(objectFormSchema.shape).map((key) => [key, undefined])
+    ),
+    ...getDefaultValues(
       objectFormSchema,
       fieldConfig as FieldConfig<Record<string, unknown>>
-    ) ?? undefined;
+    ),
+  };
 
   const form = useForm<z.infer<SchemaType>>({
     // zodResolver's generic Resolver<TFieldValues> can't be derived from the

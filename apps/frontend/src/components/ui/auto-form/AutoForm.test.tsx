@@ -1,7 +1,7 @@
 import testRender from '@/utils/test/test-render';
 import { DrawerBody } from '@filigran/design-system';
 import { screen, waitFor, within } from '@testing-library/react';
-import { createRef } from 'react';
+import { createRef, useEffect } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -402,5 +402,37 @@ describe('AutoForm', () => {
     expect(
       screen.getByRole('textbox', { name: NAME_LABEL }).closest('form')
     ).toHaveClass('overflow-y-auto');
+  });
+
+  it('should not report the form dirty when a field of a form without values is set to the value it holds', async () => {
+    // Given
+    const TAGS_FIELD = ({ field }: AutoFormInputComponentProps) => {
+      useEffect(() => {
+        field.onChange([]);
+        // eslint-disable-next-line react-hooks/exhaustive-deps -- once, as a field normalizing its value on mount
+      }, []);
+      return null;
+    };
+    const formSchema = z.object({
+      name: z.string(),
+      [TAGS_KEY]: z.array(z.string()).default([]),
+    });
+
+    // When
+    testRender(
+      <AutoForm
+        formSchema={formSchema}
+        fieldConfig={{
+          name: { label: NAME_LABEL },
+          [TAGS_KEY]: { fieldType: TAGS_FIELD },
+        }}>
+        {({ isDirty }) => <output>{`dirty: ${isDirty}`}</output>}
+      </AutoForm>
+    );
+
+    // Then
+    await waitFor(() =>
+      expect(screen.getByText('dirty: false')).toBeInTheDocument()
+    );
   });
 });

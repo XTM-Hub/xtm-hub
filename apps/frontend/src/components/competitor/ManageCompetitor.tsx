@@ -107,7 +107,6 @@ const ManageCompetitor = ({
       open={open}>
       <CompetitorForm
         competitor={competitor}
-        onClose={() => setOpen(false)}
         handleSubmit={(values) => {
           isCreation ? handleCreate(values) : handleUpdate(values);
         }}
