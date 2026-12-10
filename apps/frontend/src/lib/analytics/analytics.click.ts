@@ -110,8 +110,9 @@ const isPanelCloseControl = (element: Element): boolean => {
   return (
     element.matches('button') &&
     label !== undefined &&
+    // The panel itself, not a dialog opened inside it
     readAttribute(
-      element.closest(`[${ANALYTICS_PANEL_CLOSE_LABEL_ATTRIBUTE}]`),
+      element.closest('[role="dialog"]'),
       ANALYTICS_PANEL_CLOSE_LABEL_ATTRIBUTE
     ) === label
   );

@@ -15,6 +15,9 @@ import { ShareableResourceType } from '@/utils/shareable-resources/shareable-res
 import testRender from '@/utils/test/test-render';
 import {
   Button,
+  Dialog,
+  DialogContent,
+  DialogTitle,
   Drawer,
   DrawerBody,
   DrawerClose,
@@ -27,6 +30,8 @@ import { describe, expect, it } from 'vitest';
 
 const TITLE = 'Edit playbook';
 const CLOSE_LABEL = 'Close the panel';
+const NESTED_TITLE = 'Nested dialog';
+const NESTED_BUTTON = 'Nested button';
 const OTHER_LABEL = 'Other label';
 const CANCEL_LABEL = 'Cancel';
 const PAGE_TYPE = 'Library';
@@ -121,6 +126,41 @@ describe('findTrackedElement', () => {
     const tracked = findTrackedElement(
       screen.getByRole('button', { name: 'Untracked' })
     );
+
+    // Then
+    expect(tracked).toBeNull();
+  });
+
+  it('should track nothing for a same-named button of a dialog opened inside the panel', () => {
+    // Given
+    testRender(
+      <Drawer open>
+        <DrawerContent
+          aria-describedby={undefined}
+          {...analyticsPanelClose(CLOSE_LABEL)}>
+          <DrawerHeader
+            title={TITLE}
+            closeLabel={CLOSE_LABEL}
+          />
+          <DrawerBody>
+            <Dialog open>
+              <DialogContent aria-describedby={undefined}>
+                <DialogTitle>{NESTED_TITLE}</DialogTitle>
+                <button
+                  type="button"
+                  aria-label={CLOSE_LABEL}>
+                  {NESTED_BUTTON}
+                </button>
+              </DialogContent>
+            </Dialog>
+          </DrawerBody>
+        </DrawerContent>
+      </Drawer>
+    );
+    const nested = screen.getByText(NESTED_BUTTON).closest('button')!;
+
+    // When
+    const tracked = findTrackedElement(nested);
 
     // Then
     expect(tracked).toBeNull();

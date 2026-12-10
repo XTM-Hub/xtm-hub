@@ -143,7 +143,7 @@ export const UserAdminForm = ({ handleSubmit }: UserAdminFormProps) => {
 
           <div
             className={cn(
-              '!mt-3 px-4 py-2 space-y-2',
+              'px-4 py-2 space-y-2',
               fields.length > 0 && 'layer-1 border bg-elevation-default rounded'
             )}>
             {fields.map((field, index) => {
