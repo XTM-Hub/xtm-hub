@@ -7,6 +7,7 @@ import {
   IsPlatformRegisteredQuery,
   PlatformIdentifier,
   PlatformInput,
+  PlatformPublicKeyInput,
   PlatformRegistrationStatus,
   UserOrganizationsQuery,
 } from '@graphql/generated';
@@ -32,7 +33,7 @@ const testState = vi.hoisted(() => ({
     onSuccess: (data: unknown) => void;
     onError: (error: Error) => void;
   }[],
-  token: 'a-token',
+  token: 'a-token' as string | null,
   organizationName: 'Org One' as string | null,
   errorMessage: 'SOME_ERROR',
   lastRegisterVariables: null as Record<string, unknown> | null,
@@ -126,10 +127,20 @@ const mockPlatform: PlatformInput = {
 
 const USER_ORGANIZATIONS_LOADING = 'user-organizations-loading';
 
+const PUBLIC_KEY: PlatformPublicKeyInput = {
+  kty: 'OKP',
+  crv: 'Ed25519',
+  x: '11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo',
+  kid: 'instance-key',
+  alg: null,
+  use: null,
+};
+
 const renderRegisterSuspended = (
   identifier: PlatformIdentifier = PlatformIdentifier.Opencti,
   state?: string,
-  platformOrigin: string = PLATFORM_ORIGIN
+  platformOrigin: string = PLATFORM_ORIGIN,
+  publicKey?: PlatformPublicKeyInput
 ) =>
   testRender(
     <RegistrationContext.Provider
@@ -143,6 +154,7 @@ const renderRegisterSuspended = (
           platform={mockPlatform}
           platformOrigin={platformOrigin}
           state={state}
+          publicKey={publicKey}
         />
       </Suspense>
     </RegistrationContext.Provider>
@@ -286,6 +298,7 @@ describe('Register', () => {
           organizationId: 'org-3',
           platform: mockPlatform,
           identifier: PlatformIdentifier.Opencti,
+          publicKey: null,
         },
       });
     });
@@ -404,6 +417,7 @@ describe('Register', () => {
           organizationId: 'org-auto',
           platform: mockPlatform,
           identifier: PlatformIdentifier.Opencti,
+          publicKey: null,
         },
       });
     });
@@ -463,6 +477,7 @@ describe('Register', () => {
           organizationId: 'org-1',
           platform: mockPlatform,
           identifier: PlatformIdentifier.Opencti,
+          publicKey: null,
         },
       });
     });
@@ -553,6 +568,93 @@ describe('Register', () => {
 
     // Then
     expect(await screen.findByTestId('organization-form')).toBeInTheDocument();
+  });
+
+  describe('with the public key of the platform', () => {
+    beforeEach(() => {
+      testState.isPlatformRegistered = {
+        status: PlatformRegistrationStatus.NeverRegistered,
+        platformTitle: null,
+        organization: null,
+      } as IsPlatformRegisteredQuery['isPlatformRegistered'];
+      testState.token = null;
+    });
+
+    it('should register with the public key and post registered with no secret', async () => {
+      // Given
+      const postMessage = vi.fn();
+      Object.defineProperty(window, 'opener', {
+        value: { postMessage },
+        writable: true,
+      });
+      const { user } = await renderRegister(
+        PlatformIdentifier.Opencti,
+        undefined,
+        PLATFORM_ORIGIN,
+        PUBLIC_KEY
+      );
+
+      // When
+      await user.click(screen.getByRole('button', { name: 'mock-confirm' }));
+
+      // Then
+      await waitFor(() => {
+        expect(postMessage).toHaveBeenCalledWith(
+          { action: 'registered', organizationName: 'Org One' },
+          PLATFORM_ORIGIN
+        );
+      });
+      expect(testState.lastRegisterVariables).toMatchObject({
+        input: { publicKey: PUBLIC_KEY },
+      });
+    });
+
+    it('should echo the state in the registered message for XTM One', async () => {
+      // Given
+      const postMessage = vi.fn();
+      Object.defineProperty(window, 'opener', {
+        value: { postMessage },
+        writable: true,
+      });
+      const { user } = await renderRegister(
+        PlatformIdentifier.Xtmone,
+        's-1',
+        PLATFORM_ORIGIN,
+        PUBLIC_KEY
+      );
+
+      // When
+      await user.click(screen.getByRole('button', { name: 'mock-confirm' }));
+
+      // Then
+      await waitFor(() => {
+        expect(postMessage).toHaveBeenCalledWith(
+          { action: 'registered', organizationName: 'Org One', state: 's-1' },
+          PLATFORM_ORIGIN
+        );
+      });
+    });
+
+    it('should not send a public key when the link carries none', async () => {
+      // Given
+      testState.token = 'my-token';
+      Object.defineProperty(window, 'opener', {
+        value: { postMessage: vi.fn() },
+        writable: true,
+      });
+      const { user } = await renderRegister();
+
+      // When
+      await user.click(screen.getByRole('button', { name: 'mock-confirm' }));
+
+      // Then
+      await waitFor(() => {
+        expect(testState.lastRegisterVariables).not.toBeNull();
+      });
+      expect(testState.lastRegisterVariables).toMatchObject({
+        input: { publicKey: null },
+      });
+    });
   });
 
   describe('state echo', () => {

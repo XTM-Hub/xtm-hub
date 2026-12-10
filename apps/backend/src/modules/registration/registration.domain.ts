@@ -54,9 +54,24 @@ export type PlatformConfigurationInput = {
   platform_version?: string;
   platform_contract: PlatformContract;
   last_connectivity_check: Date;
-  token: string;
   commercial_model?: CommercialModel;
-};
+} & PlatformCredentialInput;
+
+// A registration holds a token or a public key, never both: every write of a credential sets all four columns.
+export type PlatformCredentialInput =
+  | {
+      token: string;
+      public_key: null;
+      public_key_id: null;
+      key_enrolled_at: null;
+    }
+  | {
+      token: null;
+      // The JSON of a PlatformPublicKey (jsonb column).
+      public_key: string;
+      public_key_id: string;
+      key_enrolled_at: Date;
+    };
 
 export interface DomainRegisteredPlatform extends PlatformConfigurationModel {
   identifier: ServiceDefinitionIdentifier;

@@ -28,7 +28,7 @@ import {
   ServiceInstanceCreationStatus,
   UnregisterPlatformInput,
 } from '../../__generated__/resolvers-types';
-import { withTransaction } from '../../context/database.context';
+import { withAdvisoryLock } from '../../context/database.context';
 import { requestContext } from '../../context/request.context';
 import DeploymentRequest from '../../model/kanel/public/DeploymentRequest';
 import Organization, {
@@ -43,7 +43,9 @@ import { securityGuard } from '../../security/guard';
 import { PLATFORM_ACCEPTED_HUB_STATUSES } from '../../security/platform-credential';
 import { sendMail } from '../../server/mail-service';
 import { logApp } from '../../utils/app-logger.util';
+import { isUniqueConstraintViolation } from '../../utils/error/error-guard.util';
 import {
+  AlreadyExistsErrorCode,
   BadRequestErrorCode,
   ErrorCode,
   ForbiddenErrorCode,
@@ -61,11 +63,18 @@ import { ServiceInstanceDomain } from '../service/instance/service-instance.doma
 import { SubscriptionDomain } from '../subscription/subscription.domain';
 import { TelemetryApp } from '../telemetry/telemetry.app';
 import { TelemetryHelper } from '../telemetry/telemetry.helper';
-import { PlatformConfigurationDomain } from './platform-configuration/platform-configuration.domain';
+import {
+  PLATFORM_KEY_UNIQUE_CONSTRAINT,
+  PlatformConfigurationDomain,
+  PlatformPublicKey,
+} from './platform-configuration/platform-configuration.domain';
+import { parsePlatformPublicKey } from './platform-configuration/platform-public-key';
 import {
   AdminRegisteredPlatformRow,
   DomainRegisteredPlatform,
   PlatformConfigurationInput,
+  PlatformCredentialInput,
+  PlatformTakeover,
   RegistrationDomain,
 } from './registration.domain';
 import { RegistrationHelper } from './registration.helper';
@@ -96,10 +105,28 @@ const loadRegistration = async (
   );
 };
 
+// The credential a registration holds: the public key the platform registered with, else the token.
+const buildPlatformCredential = (
+  publicKey: PlatformPublicKey | null,
+  token: string
+): PlatformCredentialInput =>
+  publicKey
+    ? {
+        token: null,
+        public_key: JSON.stringify(publicKey),
+        public_key_id: publicKey.kid,
+        key_enrolled_at: new Date(),
+      }
+    : { token, public_key: null, public_key_id: null, key_enrolled_at: null };
+
+// The registrations of one platform (register page and trial auto-registration) are serialized: without it, two first
+// registrations would each create a registration of the platform, one with a key and the other with a live token.
+const PLATFORM_REGISTRATION_LOCK_NAMESPACE = 'platform-registration';
+
 const buildPlatformConfiguration = (
   platform: PlatformInput,
   registererId: UserId,
-  token: string
+  credential: PlatformCredentialInput
 ): PlatformConfigurationInput => ({
   registerer_id: registererId,
   platform_id: platform.id,
@@ -110,7 +137,7 @@ const buildPlatformConfiguration = (
   platform_contract: platform.contract,
   platform_version: platform.version ?? undefined,
   last_connectivity_check: new Date(),
-  token,
+  ...credential,
 });
 
 // A larger page size is clamped: the API never returns more rows at once.
@@ -316,12 +343,17 @@ export const RegistrationApp = {
     organizationId,
     platform,
     identifier,
+    publicKey,
   }: RegisterPlatformInput): Promise<{
-    token: string;
+    token: string | null;
     organizationName: string | null;
   }> => {
     const user = requestContext.requireUser();
-    const token = uuidv4();
+    const storedPublicKey = publicKey
+      ? parsePlatformPublicKey(publicKey)
+      : null;
+    // A platform that registers with its key gets no token: it signs its calls.
+    const credential = buildPlatformCredential(storedPublicKey, uuidv4());
 
     if (platform.version && !isValidVersion(platform.version)) {
       throw new Error(BadRequestErrorCode.InvalidPlatformVersion);
@@ -338,7 +370,11 @@ export const RegistrationApp = {
       throw new Error(BadRequestErrorCode.TenantIdNotSupported);
     }
 
-    const configuration = buildPlatformConfiguration(platform, user.id, token);
+    const configuration = buildPlatformConfiguration(
+      platform,
+      user.id,
+      credential
+    );
 
     const serviceDefinition =
       await ServiceDefinitionDomain.loadServiceDefinitionByPlatformIdentifier(
@@ -356,53 +392,80 @@ export const RegistrationApp = {
       throw new Error(ErrorCode.InvalidPlatformConfiguration);
     }
 
-    // A platform_id belongs to one product, whatever the tenant of its registrations.
-    const anyRegistration =
-      await PlatformConfigurationDomain.loadResolvedConfigurationByPlatform(
-        platform.id
-      );
-    if (anyRegistration && anyRegistration.platformIdentifier !== identifier) {
-      throw new Error(ErrorCode.InvalidPlatformIdentifier);
-    }
-
-    const existingRegistration = await loadRegistration(
-      platform.id,
-      platform.tenantId
-    );
-    const platformConfiguration = existingRegistration?.platformConfiguration;
-
-    const existingConfigTenantId = platformConfiguration?.tenant_id;
-    if (existingConfigTenantId && !platform.tenantId) {
-      throw new Error(BadRequestErrorCode.TenantIdMandatory);
-    }
-
     // Loaded before the registration is saved: a failed read must not lose the token of a saved registration.
     const selectedOrga = await OrganizationDomain.loadOrganizationBy({
       id: organizationId as OrganizationId,
     });
 
-    const takeover = await withTransaction(async () => {
-      if (platformConfiguration) {
-        const refreshed = await RegistrationDomain.refreshExistingPlatform({
-          serviceInstanceId: platformConfiguration.service_instance_id,
-          targetOrganizationId: organizationId as OrganizationId,
-          configuration,
-        });
-        // The registration just got a fresh token: it must not keep a key. Cleared whatever the row read above said,
-        // since a key enrolled after that read would otherwise stay valid next to the new token.
-        await PlatformConfigurationDomain.clearEnrolledKey(
-          platformConfiguration.service_instance_id
+    let takeover: PlatformTakeover | null;
+    try {
+      // The registration is read under the lock: a concurrent registration of the platform has committed by then.
+      takeover = await withAdvisoryLock(
+        PLATFORM_REGISTRATION_LOCK_NAMESPACE,
+        platform.id,
+        async () => {
+          // A platform_id belongs to one product, whatever the tenant of its registrations.
+          const anyRegistration =
+            await PlatformConfigurationDomain.loadResolvedConfigurationByPlatform(
+              platform.id
+            );
+          if (
+            anyRegistration &&
+            anyRegistration.platformIdentifier !== identifier
+          ) {
+            throw new Error(ErrorCode.InvalidPlatformIdentifier);
+          }
+
+          const existingRegistration = await loadRegistration(
+            platform.id,
+            platform.tenantId
+          );
+          const platformConfiguration =
+            existingRegistration?.platformConfiguration;
+
+          if (platformConfiguration?.tenant_id && !platform.tenantId) {
+            throw new Error(BadRequestErrorCode.TenantIdMandatory);
+          }
+
+          if (!platformConfiguration) {
+            await RegistrationDomain.registerNewPlatform({
+              serviceDefinitionId: serviceDefinition.id,
+              organizationId: organizationId as OrganizationId,
+              configuration,
+              platformIdentifier: identifier,
+            });
+            return null;
+          }
+
+          // One statement writes the token and the key columns: the registration keeps its id and history, and holds
+          // the new key (replacing the one it held, or its token) or a new token (a downgraded product giving its key
+          // up). A key enrolled concurrently is overwritten as a whole, never kept next to the new token.
+          const refreshed = await RegistrationDomain.refreshExistingPlatform({
+            serviceInstanceId: platformConfiguration.service_instance_id,
+            targetOrganizationId: organizationId as OrganizationId,
+            configuration,
+          });
+          // A trial holding a key no longer vouches for the token of its deployment request.
+          if (storedPublicKey) {
+            await DeploymentRequestDomain.consumePlatformTokensOfServiceInstance(
+              platformConfiguration.service_instance_id
+            );
+          }
+          return refreshed;
+        }
+      );
+    } catch (error) {
+      // Another registration of this platform and tenant holds the key.
+      if (isUniqueConstraintViolation(error, PLATFORM_KEY_UNIQUE_CONSTRAINT)) {
+        throw new Error(
+          AlreadyExistsErrorCode.PlatformPublicKeyAlreadyEnrolled,
+          {
+            cause: error,
+          }
         );
-        return refreshed;
       }
-      await RegistrationDomain.registerNewPlatform({
-        serviceDefinitionId: serviceDefinition.id,
-        organizationId: organizationId as OrganizationId,
-        configuration,
-        platformIdentifier: identifier,
-      });
-      return null;
-    });
+      throw error;
+    }
     if (takeover) {
       logApp.info('Platform taken over by another organization', {
         serviceInstanceId: takeover.serviceInstanceId,
@@ -464,7 +527,10 @@ export const RegistrationApp = {
       });
     }
 
-    return { token, organizationName: selectedOrga?.name ?? null };
+    return {
+      token: credential.token,
+      organizationName: selectedOrga?.name ?? null,
+    };
   },
 
   unregisterPlatform: async ({
@@ -710,11 +776,15 @@ export const RegistrationApp = {
         platform_token: token,
       });
 
-    if (!deploymentRequest) {
+    // A consumed token (the trial already holds a key) is refused like an unknown one.
+    if (!deploymentRequest || deploymentRequest.platform_token_consumed_at) {
       throw new Error(NotFoundErrorCode.DeploymentRequestNotFound);
     }
 
     assertValidDeploymentRequest(deploymentRequest, input.platform.id);
+    const storedPublicKey = input.publicKey
+      ? parsePlatformPublicKey(input.publicKey)
+      : null;
 
     if (!deploymentRequest.platform_identifier) {
       throw new Error(BadRequestErrorCode.InvalidPlatformIdentifier);
@@ -774,49 +844,64 @@ export const RegistrationApp = {
     const configuration = buildPlatformConfiguration(
       input.platform,
       deploymentRequest.user_requester_id,
-      deploymentRequest.platform_token
+      buildPlatformCredential(storedPublicKey, deploymentRequest.platform_token)
     );
 
-    await withTransaction(async () => {
-      await Promise.all([
-        PlatformConfigurationDomain.upsertConfiguration(
-          deploymentRequest.service_instance_id,
-          configuration
-        ),
-        ServiceInstanceDomain.updateServiceInstance(
-          deploymentRequest.service_instance_id,
-          {
-            creation_status: ServiceInstanceCreationStatus.Ready,
-          }
-        ),
-      ]);
-
-      try {
-        const selectedOrga = await OrganizationDomain.loadOrganizationBy({
-          id: deploymentRequest.organization_requester_id,
-        });
-
-        if (!selectedOrga) {
-          throw new Error(NotFoundErrorCode.OrganizationNotFound);
+    // The same lock as registerPlatform: a registration of the platform from its register page waits for this one.
+    await withAdvisoryLock(
+      PLATFORM_REGISTRATION_LOCK_NAMESPACE,
+      input.platform.id,
+      async () => {
+        // With a key, the deployment token is used once: of two concurrent registrations with it, the second is refused
+        // and writes nothing.
+        if (
+          storedPublicKey &&
+          !(await DeploymentRequestDomain.consumePlatformToken(
+            deploymentRequest.id
+          ))
+        ) {
+          throw new Error(NotFoundErrorCode.DeploymentRequestNotFound);
         }
-        const registerEvent = TelemetryHelper.buildRegisterEvent(
-          selectedOrga,
-          deploymentRequest.user_requester_id,
-          platformIdentifier,
-          input.platform.id,
-          input.platform.contract,
-          input.platform.version,
-          input.platform.url,
-          input.existing_users_count ?? undefined,
-          input.platform.tenantId ?? undefined
-        );
-        await TelemetryApp.sendTelemetryEvent(registerEvent);
-      } catch (error) {
-        logApp.error('Unable to send telemetry event for registration', {
-          error,
-        });
+        await Promise.all([
+          PlatformConfigurationDomain.upsertConfiguration(
+            deploymentRequest.service_instance_id,
+            configuration
+          ),
+          ServiceInstanceDomain.updateServiceInstance(
+            deploymentRequest.service_instance_id,
+            {
+              creation_status: ServiceInstanceCreationStatus.Ready,
+            }
+          ),
+        ]);
+
+        try {
+          const selectedOrga = await OrganizationDomain.loadOrganizationBy({
+            id: deploymentRequest.organization_requester_id,
+          });
+
+          if (!selectedOrga) {
+            throw new Error(NotFoundErrorCode.OrganizationNotFound);
+          }
+          const registerEvent = TelemetryHelper.buildRegisterEvent(
+            selectedOrga,
+            deploymentRequest.user_requester_id,
+            platformIdentifier,
+            input.platform.id,
+            input.platform.contract,
+            input.platform.version,
+            input.platform.url,
+            input.existing_users_count ?? undefined,
+            input.platform.tenantId ?? undefined
+          );
+          await TelemetryApp.sendTelemetryEvent(registerEvent);
+        } catch (error) {
+          logApp.error('Unable to send telemetry event for registration', {
+            error,
+          });
+        }
       }
-    });
+    );
 
     // After the commit, fire and forget: it never throws and must not delay nor break the registration
     void NewsFeedApp.backfillBlogpostsForPlatform({

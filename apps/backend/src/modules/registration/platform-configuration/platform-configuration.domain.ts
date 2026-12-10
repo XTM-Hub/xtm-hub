@@ -26,20 +26,33 @@ import { platformIdentifierMappedByServiceDefinitionIdentifier } from '../regist
 // A platform URL is stored and rendered as a link: only web schemes, never javascript: or file:.
 export const PlatformUrlSchema = z.url({ protocol: /^https?$/ });
 
-const PlatformConfigurationValidationSchema = z
-  .object({
-    registerer_id: z.uuid(),
-    platform_id: z.uuid(),
-    tenant_id: z.string().min(1).optional(),
-    tenant_name: z.string().min(1).optional(),
-    platform_url: PlatformUrlSchema,
-    platform_title: z.string().min(1),
-    platform_version: z.string().min(1).optional(),
-    platform_contract: z.enum(PlatformContract),
-    last_connectivity_check: z.date().optional(),
+const PlatformConfigurationFieldsSchema = z.object({
+  registerer_id: z.uuid(),
+  platform_id: z.uuid(),
+  tenant_id: z.string().min(1).optional(),
+  tenant_name: z.string().min(1).optional(),
+  platform_url: PlatformUrlSchema,
+  platform_title: z.string().min(1),
+  platform_version: z.string().min(1).optional(),
+  platform_contract: z.enum(PlatformContract),
+  last_connectivity_check: z.date().optional(),
+});
+
+// A token or a public key, never both (the platformconfiguration_credential_check constraint allows both).
+const PlatformConfigurationValidationSchema = z.union([
+  PlatformConfigurationFieldsSchema.extend({
     token: z.uuid(),
-  })
-  .strict();
+    public_key: z.null(),
+    public_key_id: z.null(),
+    key_enrolled_at: z.null(),
+  }).strict(),
+  PlatformConfigurationFieldsSchema.extend({
+    token: z.null(),
+    public_key: z.string().min(1),
+    public_key_id: z.string().min(1).max(255),
+    key_enrolled_at: z.date(),
+  }).strict(),
+]);
 
 export type FullPlatformConfiguration = {
   platformConfiguration: PlatformConfiguration;
@@ -284,23 +297,12 @@ export const PlatformConfigurationDomain = {
     return row !== undefined;
   },
 
-  // A registration holds a key or a token, not both: a platform registered again with a token (a downgraded product)
-  // gives its key up.
-  clearEnrolledKey: async (
-    service_instance_id: ServiceInstanceId
-  ): Promise<void> => {
-    await db<PlatformConfiguration>('PlatformConfiguration')
-      .where('service_instance_id', '=', service_instance_id)
-      .update({ public_key: null, public_key_id: null, key_enrolled_at: null });
-  },
-
   // Stores the key and revokes the token in one conditional statement, on an active registration only (an
   // unregistered one no longer vouches for its token), and only when it holds no key or this very key (same kid and
   // same x: a kid alone does not name the key, another key pair may reuse it): of two concurrent
   // enrollments with the same token, the second waits for the first, then matches nothing, so a second key can never
   // replace the first one here. A trial registers with the token of its deployment request, which no longer vouches for
-  // it once it holds a key: that token is replaced in the same transaction by one nobody knows, since the column cannot
-  // be null.
+  // it once it holds a key: that token is marked consumed in the same transaction.
   enrollKey: async ({
     platform_id,
     tenant_id,
@@ -341,7 +343,7 @@ export const PlatformConfigurationDomain = {
         .returning('*');
 
       if (enrolled) {
-        await DeploymentRequestDomain.retirePlatformTokenOfServiceInstance(
+        await DeploymentRequestDomain.consumePlatformTokensOfServiceInstance(
           enrolled.service_instance_id
         );
       }

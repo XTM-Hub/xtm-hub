@@ -256,6 +256,8 @@ export const AUDITED_MUTATIONS: Partial<
         platform_url: asOrigin(platform?.url),
         platform_identifier: asString(input(args).identifier),
         organization_id: asId(input(args).organizationId),
+        // Which credential the registration now holds: its public key, or a new token.
+        credential: input(args).publicKey ? 'public_key' : 'token',
       };
     },
   },

@@ -33,8 +33,10 @@ export const validateAndGetRequestedPlatformToken = async ({
       platform_token: token,
     });
 
+  // A consumed token (the trial registered or enrolled its public key) authenticates nothing.
   const isValid =
     deploymentRequest &&
+    !deploymentRequest.platform_token_consumed_at &&
     (deploymentRequest.platform_id === null
       ? allowUnbound
       : deploymentRequest.platform_id === platform_id);

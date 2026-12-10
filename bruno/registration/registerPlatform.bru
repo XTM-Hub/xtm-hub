@@ -1,0 +1,59 @@
+meta {
+  name: registerPlatform
+  type: graphql
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/graphql-api
+  body: graphql
+  auth: inherit
+}
+
+headers {
+  cookie: {{cookie}}
+}
+
+body:graphql {
+  mutation RegisterPlatform($input: RegisterPlatformInput!) {
+    registerPlatform(input: $input) {
+      token
+      organizationName
+    }
+  }
+}
+
+body:graphql:vars {
+  {
+    "input": {
+      "organizationId": "",
+      "identifier": "opencti",
+      "platform": {
+        "id": "",
+        "title": "",
+        "url": "",
+        "contract": "EE",
+        "version": ""
+      },
+      "publicKey": {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "",
+        "kid": ""
+      }
+    }
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
+
+docs {
+  What the register page sends once the session user picked an organization they may manage platforms of.
+  With publicKey (the public JWK the platform put in its register link), the registration holds that key and token is
+  null: the page posts registered to the platform, with no secret. Without it, the registration gets a new token
+  (deprecated). Registering again replaces the credential of the same registration: a new key replaces the key or the
+  token, no key gives a token back.
+}
