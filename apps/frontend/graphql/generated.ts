@@ -908,6 +908,35 @@ export enum EditionType {
   PartialEe = 'partial_ee'
 }
 
+/**
+ * Either publicKey (OpenCTI, XTM One: the key of the whole instance, sent with the platform token headers and an
+ * assertion signed with that key in the XTM-Hub-Platform-Assertion header), or tenants (OpenAEV: one key per tenant,
+ * each with its own token and proof). platformId defaults to the XTM-Hub-Platform-Id header.
+ */
+export type EnrollPlatformKeyInput = {
+  platformId: InputMaybe<Scalars['String']['input']>;
+  publicKey: InputMaybe<PlatformPublicKeyInput>;
+  tenants: InputMaybe<Array<EnrollPlatformKeyTenantInput>>;
+};
+
+/** status answers an enrollment of publicKey, tenants an enrollment of tenants, in the order sent. */
+export type EnrollPlatformKeyResponse = {
+  __typename?: 'EnrollPlatformKeyResponse';
+  status: Maybe<PlatformKeyEnrollmentStatus>;
+  tenants: Maybe<Array<TenantKeyEnrollment>>;
+};
+
+/**
+ * The key of one OpenAEV tenant, with the token of its registration and a proof of possession: an assertion signed with
+ * that key, whose tenant_id is the tenant.
+ */
+export type EnrollPlatformKeyTenantInput = {
+  assertion: Scalars['String']['input'];
+  publicKey: PlatformPublicKeyInput;
+  tenantId: Scalars['String']['input'];
+  token: Scalars['String']['input'];
+};
+
 export type Epic = Node & {
   __typename?: 'Epic';
   active: Scalars['Boolean']['output'];
@@ -1256,6 +1285,8 @@ export type Mutation = {
   editUseCase: UseCase;
   editUserCapabilities: User;
   editUserService: Maybe<UserService>;
+  /** Trades the platform token of a registration for the public key the platform proves it holds. Safe to repeat. */
+  enrollPlatformKey: EnrollPlatformKeyResponse;
   frontendErrorLog: Maybe<Scalars['Boolean']['output']>;
   generateManifest: Success;
   giveDeploymentFeedback: Success;
@@ -1582,6 +1613,11 @@ export type MutationEditUserCapabilitiesArgs = {
 export type MutationEditUserServiceArgs = {
   input: UserServiceEditInput;
   service_instance_id: Scalars['ServiceInstanceId']['input'];
+};
+
+
+export type MutationEnrollPlatformKeyArgs = {
+  input: EnrollPlatformKeyInput;
 };
 
 
@@ -2123,11 +2159,32 @@ export type PlatformInput = {
   version: InputMaybe<Scalars['String']['input']>;
 };
 
+/**
+ * What a key enrollment answers, per registration: enrolled (the key is stored, by this call or an earlier one, so the
+ * platform may forget its token), conflict (the registration holds another key) or not_found (no active registration
+ * matches the token).
+ */
+export enum PlatformKeyEnrollmentStatus {
+  Conflict = 'conflict',
+  Enrolled = 'enrolled',
+  NotFound = 'not_found'
+}
+
 export type PlatformProvider = {
   __typename?: 'PlatformProvider';
   name: Scalars['String']['output'];
   provider: Scalars['String']['output'];
   type: Scalars['String']['output'];
+};
+
+/** The public Ed25519 key of a platform, as a JWK (kty OKP, crv Ed25519). Never a private key. */
+export type PlatformPublicKeyInput = {
+  alg: InputMaybe<Scalars['String']['input']>;
+  crv: Scalars['String']['input'];
+  kid: Scalars['String']['input'];
+  kty: Scalars['String']['input'];
+  use: InputMaybe<Scalars['String']['input']>;
+  x: Scalars['String']['input'];
 };
 
 export enum PlatformRegistrationConnectivityStatus {
@@ -3430,6 +3487,12 @@ export type TenantDetails = {
   tenantName: Scalars['String']['input'];
   token: Scalars['String']['input'];
   url: Scalars['String']['input'];
+};
+
+export type TenantKeyEnrollment = {
+  __typename?: 'TenantKeyEnrollment';
+  status: PlatformKeyEnrollmentStatus;
+  tenantId: Scalars['String']['output'];
 };
 
 export type TenantStatus = {

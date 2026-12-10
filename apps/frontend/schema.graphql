@@ -260,6 +260,11 @@ type Mutation {
   refreshPlatformRegistrationConnectivityStatus(input: RefreshPlatformRegistrationConnectivityStatusInput!): RefreshPlatformRegistrationConnectivityStatusResponse!
   refreshPlatformRegistrationConnectivityStatusSingleTenant(input: RefreshPlatformRegistrationConnectivityStatusSingleTenantInput!): RefreshPlatformRegistrationConnectivityStatusResponse!
   refreshPlatformRegistrationConnectivityStatusAllTenants(input: RefreshPlatformRegistrationConnectivityStatusAllTenantsInput!): RefreshPlatformRegistrationConnectivityStatusAllTenantsResponse!
+
+  """
+  Trades the platform token of a registration for the public key the platform proves it holds. Safe to repeat.
+  """
+  enrollPlatformKey(input: EnrollPlatformKeyInput!): EnrollPlatformKeyResponse!
   autoRegisterPlatform(platform: PlatformInput @deprecated(reason: "Use input instead"), input: AutoRegisterPlatformInput): Success!
   addSSOGroupRolePortal(input: AddSSOGroupRolePortalInput!): SSOGroupRolePortal!
   updateSSOGroupRolePortal(ssoGroup: String!, rolePortal: String!, input: UpdateSSOGroupRolePortalInput!): SSOGroupRolePortal!
@@ -1741,6 +1746,64 @@ type TenantStatus {
 
 type RefreshPlatformRegistrationConnectivityStatusAllTenantsResponse {
   statuses: [TenantStatus!]!
+}
+
+"""
+What a key enrollment answers, per registration: enrolled (the key is stored, by this call or an earlier one, so the
+platform may forget its token), conflict (the registration holds another key) or not_found (no active registration
+matches the token).
+"""
+enum PlatformKeyEnrollmentStatus {
+  enrolled
+  conflict
+  not_found
+}
+
+"""
+The public Ed25519 key of a platform, as a JWK (kty OKP, crv Ed25519). Never a private key.
+"""
+input PlatformPublicKeyInput {
+  kty: String!
+  crv: String!
+  x: String!
+  kid: String!
+  alg: String
+  use: String
+}
+
+"""
+The key of one OpenAEV tenant, with the token of its registration and a proof of possession: an assertion signed with
+that key, whose tenant_id is the tenant.
+"""
+input EnrollPlatformKeyTenantInput {
+  tenantId: String!
+  token: String!
+  publicKey: PlatformPublicKeyInput!
+  assertion: String!
+}
+
+"""
+Either publicKey (OpenCTI, XTM One: the key of the whole instance, sent with the platform token headers and an
+assertion signed with that key in the XTM-Hub-Platform-Assertion header), or tenants (OpenAEV: one key per tenant,
+each with its own token and proof). platformId defaults to the XTM-Hub-Platform-Id header.
+"""
+input EnrollPlatformKeyInput {
+  platformId: String
+  publicKey: PlatformPublicKeyInput
+  tenants: [EnrollPlatformKeyTenantInput!]
+}
+
+type TenantKeyEnrollment {
+  tenantId: String!
+  status: PlatformKeyEnrollmentStatus!
+}
+
+"""
+status answers an enrollment of publicKey, tenants an enrollment of tenants, in the order sent.
+"""
+type EnrollPlatformKeyResponse {
+  status: PlatformKeyEnrollmentStatus
+  tenants: [TenantKeyEnrollment!]
 }
 
 type RefreshUserPlatformTokenResponse {

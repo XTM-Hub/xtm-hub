@@ -255,7 +255,7 @@ const inputValue = (value: string | null | undefined): string | undefined =>
   isNonEmptyString(value) ? value : undefined;
 
 // A missing tenant is the registration of the whole instance (null); any other non-string value is unreadable.
-const readTenantId = (value: unknown): string | null | undefined => {
+export const readTenantId = (value: unknown): string | null | undefined => {
   if (value === undefined || value === null) {
     return null;
   }
