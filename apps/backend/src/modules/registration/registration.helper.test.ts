@@ -1,8 +1,9 @@
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   PlatformContract,
   PlatformIdentifier,
 } from '../../__generated__/resolvers-types';
+import { RequiredPlatformVersions } from '../../utils/required-platform-version';
 import { RegistrationHelper } from './registration.helper';
 
 describe('registration helper', () => {
@@ -57,5 +58,62 @@ describe('registration helper', () => {
         expect(result).toBe(expected);
       }
     );
+  });
+
+  describe('isVerifiedRegistration', () => {
+    const KEY_ID = 'key-id';
+
+    const configuredVersions = RequiredPlatformVersions.KeyPairAuthentication;
+
+    afterEach(() => {
+      RequiredPlatformVersions.KeyPairAuthentication = configuredVersions;
+    });
+
+    const givenKeyPairAuthenticationFrom = (version: string | null) => {
+      RequiredPlatformVersions.KeyPairAuthentication = {
+        [PlatformIdentifier.Opencti]: version,
+        [PlatformIdentifier.Openaev]: version,
+        [PlatformIdentifier.Xtmone]: version,
+      };
+    };
+
+    it.each`
+      publicKeyId | version    | expected | description
+      ${null}     | ${'7.0.0'} | ${false} | ${'a token registration, even above the version'}
+      ${KEY_ID}   | ${'6.9.9'} | ${false} | ${'a keyed registration below the version'}
+      ${KEY_ID}   | ${'7.0.0'} | ${true}  | ${'a keyed registration at the version'}
+      ${KEY_ID}   | ${'7.2.1'} | ${true}  | ${'a keyed registration above the version'}
+      ${KEY_ID}   | ${null}    | ${false} | ${'a keyed registration without a version'}
+      ${KEY_ID}   | ${'7.0'}   | ${false} | ${'a keyed registration with an invalid version'}
+    `(
+      'should return $expected for $description',
+      ({ publicKeyId, version, expected }) => {
+        // Given
+        givenKeyPairAuthenticationFrom('7.0.0');
+
+        // When
+        const result = RegistrationHelper.isVerifiedRegistration(
+          PlatformIdentifier.Opencti,
+          { public_key_id: publicKeyId, platform_version: version }
+        );
+
+        // Then
+        expect(result).toBe(expected);
+      }
+    );
+
+    it('should not verify a keyed registration of a product with no signing version yet', () => {
+      // Given
+      givenKeyPairAuthenticationFrom(null);
+
+      // When
+      const result = RegistrationHelper.isVerifiedRegistration(
+        PlatformIdentifier.Openaev,
+        { public_key_id: KEY_ID, platform_version: '3.261210.0' }
+      );
+
+      // Then
+      expect(result).toBe(false);
+    });
   });
 });

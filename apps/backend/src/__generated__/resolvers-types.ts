@@ -177,6 +177,8 @@ export type AdminRegisteredPlatformRegisterer = {
 };
 
 export type AdminRegisteredPlatformsFilter = {
+  /** The registrations with this credential: token ones still authenticate with the shared platform token, key ones enrolled a key. */
+  credential?: InputMaybe<RegisteredPlatformCredentialKind>;
   identifier?: InputMaybe<PlatformIdentifier>;
   organizationId?: InputMaybe<Scalars['OrganizationId']['input']>;
   status?: InputMaybe<PlatformConfigurationStatus>;
@@ -2801,6 +2803,7 @@ export type RegisteredPlatformCredential = {
 
 /** How a registration authenticates to the Hub. More kinds are expected, so a client must accept a value it does not know. */
 export enum RegisteredPlatformCredentialKind {
+  Key = 'key',
   None = 'none',
   Token = 'token'
 }

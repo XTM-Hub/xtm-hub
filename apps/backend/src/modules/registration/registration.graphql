@@ -238,6 +238,7 @@ How a registration authenticates to the Hub. More kinds are expected, so a clien
 """
 enum RegisteredPlatformCredentialKind {
   token
+  key
   none
 }
 
@@ -302,6 +303,8 @@ input AdminRegisteredPlatformsFilter {
   identifier: PlatformIdentifier
   status: PlatformConfigurationStatus
   organizationId: OrganizationId
+  "The registrations with this credential: token ones still authenticate with the shared platform token, key ones enrolled a key."
+  credential: RegisteredPlatformCredentialKind
 }
 
 type Query {

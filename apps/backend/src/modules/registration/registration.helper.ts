@@ -2,6 +2,7 @@ import {
   PlatformContract,
   PlatformIdentifier,
 } from '../../__generated__/resolvers-types';
+import PlatformConfiguration from '../../model/kanel/public/PlatformConfiguration';
 import { RequiredPlatformVersions } from '../../utils/required-platform-version';
 import { doesVersionSatisfy, isValidVersion } from '../../utils/versioning';
 
@@ -40,5 +41,27 @@ export const RegistrationHelper = {
     if (!requiredVersion) return false;
     if (!version || !isValidVersion(version)) return false;
     return doesVersionSatisfy({ givenVersion: version, requiredVersion });
+  },
+
+  // The check for features that need a platform's identity: the registration enrolled a key, and the version it
+  // reports is at or above the first one of its product that signs. The version is reported by the platform itself,
+  // so this says what the platform supports, it does not prove who the platform is. A missing or invalid version, or
+  // a product with no signing version yet, is not verified.
+  isVerifiedRegistration: (
+    identifier: PlatformIdentifier,
+    {
+      public_key_id,
+      platform_version,
+    }: Pick<PlatformConfiguration, 'public_key_id' | 'platform_version'>
+  ): boolean => {
+    if (!public_key_id) return false;
+    const requiredVersion =
+      RequiredPlatformVersions.KeyPairAuthentication[identifier];
+    if (!requiredVersion) return false;
+    if (!platform_version || !isValidVersion(platform_version)) return false;
+    return doesVersionSatisfy({
+      givenVersion: platform_version,
+      requiredVersion,
+    });
   },
 };
