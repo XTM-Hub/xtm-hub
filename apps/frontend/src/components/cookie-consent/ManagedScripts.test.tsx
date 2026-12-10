@@ -100,13 +100,16 @@ describe('ManagedScripts', () => {
 
   it('should init Clarity with the project id', () => {
     // Given / When
-    renderManagedScripts({}, { clarityProjectId: 'clarity-test' });
+    renderManagedScripts(
+      { 'microsoft-clarity': true },
+      { clarityProjectId: 'clarity-test' }
+    );
 
     // Then
     expect(clarityMock.init).toHaveBeenCalledWith('clarity-test');
   });
 
-  it('should init Clarity without sending consent when Clarity is not allowed', () => {
+  it('should not init Clarity when the visitor answered with Clarity off', () => {
     // Given / When
     renderManagedScripts(
       { 'microsoft-clarity': false },
@@ -114,7 +117,7 @@ describe('ManagedScripts', () => {
     );
 
     // Then
-    expect(clarityMock.init).toHaveBeenCalledWith('clarity-test');
+    expect(clarityMock.init).not.toHaveBeenCalled();
     expect(clarityMock.consentV2).not.toHaveBeenCalled();
   });
 
@@ -138,7 +141,10 @@ describe('ManagedScripts', () => {
     vi.mocked(useSelectedLayoutSegment).mockReturnValue('(embed)');
 
     // When
-    renderManagedScripts({}, { clarityProjectId: 'clarity-test' });
+    renderManagedScripts(
+      { 'microsoft-clarity': true },
+      { clarityProjectId: 'clarity-test' }
+    );
 
     // Then
     expect(clarityMock.init).not.toHaveBeenCalled();
@@ -146,7 +152,10 @@ describe('ManagedScripts', () => {
 
   it('should not init Clarity without a project id', () => {
     // Given / When
-    renderManagedScripts({}, { clarityProjectId: undefined });
+    renderManagedScripts(
+      { 'microsoft-clarity': true },
+      { clarityProjectId: undefined }
+    );
 
     // Then
     expect(clarityMock.init).not.toHaveBeenCalled();

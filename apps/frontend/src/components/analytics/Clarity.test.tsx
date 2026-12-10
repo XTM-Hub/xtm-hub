@@ -27,14 +27,19 @@ const ConsentButtons = () => {
   );
 };
 
-const renderTracker = (clarityAllowed: boolean) =>
+// `null` is a visitor who has not answered the banner yet.
+const renderTracker = (clarityAllowed: boolean | null) =>
   testRender(
     <CookieConsentProvider
-      initialConsent={{
-        version: CONSENT_VERSION,
-        timestamp: NOW.toISOString(),
-        services: { 'microsoft-clarity': clarityAllowed },
-      }}>
+      initialConsent={
+        clarityAllowed === null
+          ? null
+          : {
+              version: CONSENT_VERSION,
+              timestamp: NOW.toISOString(),
+              services: { 'microsoft-clarity': clarityAllowed },
+            }
+      }>
       <ClarityTracker projectId={PROJECT_ID} />
       <ConsentButtons />
     </CookieConsentProvider>
@@ -53,15 +58,16 @@ describe('ClarityTracker', () => {
     vi.useRealTimers();
   });
 
-  it('should send the granted consent once when the visitor accepts after mount', async () => {
+  it('should start Clarity and send the granted consent once when a visitor who turned it off accepts', async () => {
     // Given
     const { user } = renderTracker(false);
-    expect(clarityMock.consentV2).not.toHaveBeenCalled();
+    expect(clarityMock.init).not.toHaveBeenCalled();
 
     // When
     await user.click(screen.getByRole('button', { name: 'accept' }));
 
     // Then
+    expect(clarityMock.init).toHaveBeenCalledWith(PROJECT_ID);
     expect(clarityMock.consentV2).toHaveBeenCalledTimes(1);
     expect(clarityMock.consentV2).toHaveBeenCalledWith({
       ad_Storage: 'denied',
@@ -85,15 +91,36 @@ describe('ClarityTracker', () => {
     });
   });
 
-  it('should send nothing to a visitor who never accepted', async () => {
+  it('should not start Clarity for a visitor who answered with Clarity off', () => {
+    // Given / When
+    renderTracker(false);
+
+    // Then
+    expect(clarityMock.init).not.toHaveBeenCalled();
+    expect(clarityMock.consentV2).not.toHaveBeenCalled();
+  });
+
+  it('should run Clarity cookieless for a visitor who has not answered yet', () => {
+    // Given / When
+    renderTracker(null);
+
+    // Then
+    expect(clarityMock.init).toHaveBeenCalledWith(PROJECT_ID);
+    expect(clarityMock.consentV2).not.toHaveBeenCalled();
+  });
+
+  it('should deny the consent when a visitor who has not answered rejects', async () => {
     // Given
-    const { user } = renderTracker(false);
+    const { user } = renderTracker(null);
 
     // When
     await user.click(screen.getByRole('button', { name: 'reject' }));
 
     // Then
-    expect(clarityMock.init).toHaveBeenCalledWith(PROJECT_ID);
-    expect(clarityMock.consentV2).not.toHaveBeenCalled();
+    expect(clarityMock.consentV2).toHaveBeenCalledTimes(1);
+    expect(clarityMock.consentV2).toHaveBeenCalledWith({
+      ad_Storage: 'denied',
+      analytics_Storage: 'denied',
+    });
   });
 });

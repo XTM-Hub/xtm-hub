@@ -9,27 +9,35 @@ interface ClarityTrackerProps {
   projectId: string;
 }
 
-// Clarity runs cookieless until the visitor accepts analytics: nothing is sent
-// for a visitor who never accepted. Consent is only withdrawn when it was
-// granted earlier in this session, so Clarity stops setting its cookies again.
+// A visitor who has not answered the banner yet gets Clarity cookieless. A
+// visitor who answered with Clarity off never loads it: Clarity cannot be
+// unloaded, so the script must not start for them. When the visitor turns it
+// off while it already runs, its consent is denied so it drops its cookies, and
+// the next full page load does not start it.
 export const ClarityTracker = ({ projectId }: ClarityTrackerProps) => {
-  const { isServiceAllowed } = useConsent();
+  const { isServiceAllowed, showBanner } = useConsent();
   const isAllowed = isServiceAllowed(CLARITY_CONSENT_SERVICE_ID);
+  const isDeclined = !showBanner && !isAllowed;
+  const isInitialized = useRef(false);
 
   useEffect(() => {
-    Clarity.init(projectId);
-  }, [projectId]);
-
-  const wasAllowed = useRef(false);
-
-  useEffect(() => {
+    if (isDeclined) {
+      if (isInitialized.current) {
+        Clarity.consentV2({
+          ad_Storage: 'denied',
+          analytics_Storage: 'denied',
+        });
+      }
+      return;
+    }
+    if (!isInitialized.current) {
+      Clarity.init(projectId);
+      isInitialized.current = true;
+    }
     if (isAllowed) {
       Clarity.consentV2({ ad_Storage: 'denied', analytics_Storage: 'granted' });
-    } else if (wasAllowed.current) {
-      Clarity.consentV2({ ad_Storage: 'denied', analytics_Storage: 'denied' });
     }
-    wasAllowed.current = isAllowed;
-  }, [isAllowed]);
+  }, [projectId, isAllowed, isDeclined]);
 
   return null;
 };
