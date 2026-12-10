@@ -388,12 +388,11 @@ export const RegistrationApp = {
           targetOrganizationId: organizationId as OrganizationId,
           configuration,
         });
-        // The registration just got a fresh token: it must not keep the key it enrolled before.
-        if (platformConfiguration.public_key_id) {
-          await PlatformConfigurationDomain.clearEnrolledKey(
-            platformConfiguration.service_instance_id
-          );
-        }
+        // The registration just got a fresh token: it must not keep a key. Cleared whatever the row read above said,
+        // since a key enrolled after that read would otherwise stay valid next to the new token.
+        await PlatformConfigurationDomain.clearEnrolledKey(
+          platformConfiguration.service_instance_id
+        );
         return refreshed;
       }
       await RegistrationDomain.registerNewPlatform({

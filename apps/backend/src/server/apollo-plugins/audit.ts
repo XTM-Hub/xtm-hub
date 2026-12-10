@@ -272,6 +272,14 @@ export const AUDITED_MUTATIONS: Partial<
   },
   // The token it hands out is a secret and is never read here
   refreshUserPlatformToken: { target: () => ({}) },
+  // Trades the token of a registration for a public key. The token, the key and the proof are never read; the
+  // platform id of an instance enrollment comes from a header, so only the OpenAEV input carries one
+  enrollPlatformKey: {
+    target: (args) => ({
+      platform_id: asId(input(args).platformId),
+      tenant_count: sizeOf(input(args).tenants),
+    }),
+  },
   // API tokens
   createApiToken: {
     target: (args, data) => ({

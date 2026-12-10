@@ -28,6 +28,18 @@ export const databaseContext = {
     });
   },
 
+  // Runs the callback in a savepoint of the current transaction, or in a transaction of its own when there is none: an
+  // error inside it (a unique violation) rolls back its own writes only, and the enclosing transaction goes on.
+  withSavepoint: async <T>(callback: () => Promise<T>): Promise<T> => {
+    const transaction = dbAsyncLocalStorage.getStore()?.transaction;
+    if (!transaction) {
+      return databaseContext.withTransaction(callback);
+    }
+    return transaction.transaction(async (savepoint) =>
+      dbAsyncLocalStorage.run({ transaction: savepoint }, callback)
+    );
+  },
+
   withAdvisoryLock: async <T>(
     namespace: string,
     key: string,
@@ -61,4 +73,5 @@ export const databaseContext = {
   },
 };
 
-export const { withAdvisoryLock, withTransaction } = databaseContext;
+export const { withAdvisoryLock, withSavepoint, withTransaction } =
+  databaseContext;

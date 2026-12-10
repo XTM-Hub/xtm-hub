@@ -74,6 +74,7 @@ export enum BadRequestErrorCode {
   MissingStartOrEndDate = 'MISSING_START_OR_END_DATE',
   DeploymentRequestStatusUpdateNotAllowed = 'DEPLOYMENT_REQUEST_STATUS_UPDATE_NOT_ALLOWED',
   InvalidPlatformId = 'INVALID_PLATFORM_ID',
+  InvalidPlatformKeyEnrollment = 'INVALID_PLATFORM_KEY_ENROLLMENT',
   InvalidPlatformVersion = 'INVALID_PLATFORM_VERSION',
   InvalidReleaseDate = 'INVALID_RELEASE_DATE',
   ServiceGroupsLinkedToMultipleServiceInstances = 'SERVICE_GROUPS_LINKED_TO_MULTIPLE_SERVICE_INSTANCES',

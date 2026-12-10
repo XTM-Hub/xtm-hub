@@ -171,6 +171,57 @@ describe('createSecureFieldResolver', () => {
     });
   });
 
+  describe('bare @auth with the default empty capability lists + service capability check', () => {
+    it('should throw FORBIDDEN_ACCESS when missing the service capability', async () => {
+      // Given: getDirective returns the defaults of `@auth` (empty arrays) for a bare `@auth`
+      const originalResolve = vi.fn();
+      const resolver = createSecureFieldResolver(originalResolve, {
+        isAuthenticatedFn: () => true,
+        hasCapabilityFn: () => true,
+        hasServiceCapabilityFn: vi.fn().mockResolvedValue(false),
+        authDirective: { portalCapa: [], orgaCapa: [] },
+        serviceCapaDirective: { requires: ['UPLOAD'] },
+      });
+
+      // When
+      const call = resolver(
+        {},
+        {},
+        { user: { id: '1', capabilities: [] } } as unknown as PortalContext,
+        GRAPHQL_RESOLVE_INFO
+      );
+
+      // Then
+      await expect(call).rejects.toMatchObject({
+        name: ErrorType.ForbiddenAccess,
+      });
+      expect(originalResolve).not.toHaveBeenCalled();
+    });
+
+    it('should call the original resolver when holding the service capability', async () => {
+      // Given
+      const originalResolve = vi.fn().mockResolvedValue('ok');
+      const resolver = createSecureFieldResolver(originalResolve, {
+        isAuthenticatedFn: () => true,
+        hasCapabilityFn: () => true,
+        hasServiceCapabilityFn: vi.fn().mockResolvedValue(true),
+        authDirective: { portalCapa: [], orgaCapa: [] },
+        serviceCapaDirective: { requires: ['UPLOAD'] },
+      });
+
+      // When
+      const result = await resolver(
+        {},
+        {},
+        { user: { id: '1', capabilities: [] } } as unknown as PortalContext,
+        GRAPHQL_RESOLVE_INFO
+      );
+
+      // Then
+      expect(result).toBe('ok');
+    });
+  });
+
   describe('combined auth and service capability checks', () => {
     it.each`
       hasRoleCapability | hasServiceCapability | shouldThrow

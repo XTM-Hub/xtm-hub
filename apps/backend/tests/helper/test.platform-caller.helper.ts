@@ -56,6 +56,25 @@ export interface TestKeyedPlatformCaller {
   cleanup: () => Promise<void>;
 }
 
+// An Ed25519 key a platform has not enrolled yet: what it sends to enrollPlatformKey, and its proof of possession.
+export interface TestPlatformKey {
+  publicJwk: {
+    kty: 'OKP';
+    crv: 'Ed25519';
+    x: string;
+    kid: string;
+    alg: string;
+    use: string;
+  };
+  // Signs an assertion of the platform with this key, valid for a minute from now unless the claims say otherwise.
+  sign: (options?: {
+    claims?: Record<string, unknown>;
+    header?: Partial<JWSHeaderParameters>;
+  }) => Promise<string>;
+  // The jtis it signed, to delete once the test ran.
+  signedJtis: string[];
+}
+
 const IDENTIFIER_OF_SERVICE_DEFINITION: Record<string, PlatformIdentifier> = {
   [SERVICES.DEFINITIONS.OPENCTI_REGISTRATION.ID]: PlatformIdentifier.Opencti,
   [SERVICES.DEFINITIONS.OPENAEV_REGISTRATION.ID]: PlatformIdentifier.Openaev,
@@ -63,6 +82,72 @@ const IDENTIFIER_OF_SERVICE_DEFINITION: Record<string, PlatformIdentifier> = {
 };
 
 const ASSERTION_LIFETIME_SECONDS = 60;
+
+const generatePlatformKeyPair = async (kid: string) => {
+  const { privateKey, publicKey } = await generateKeyPair('Ed25519', {
+    extractable: true,
+  });
+  const { x } = await exportJWK(publicKey);
+  if (!x) {
+    throw new Error('An Ed25519 public key has an x');
+  }
+  return {
+    privateKey,
+    publicJwk: {
+      kty: 'OKP' as const,
+      crv: 'Ed25519' as const,
+      x,
+      kid,
+      alg: 'EdDSA',
+      use: 'sig',
+    },
+  };
+};
+
+const signPlatformAssertion = ({
+  platformId,
+  tenantId,
+  identifier,
+  kid,
+  key,
+  claims = {},
+  header = {},
+  signedJtis,
+}: {
+  platformId: string;
+  tenantId: string | null;
+  identifier: PlatformIdentifier;
+  kid: string;
+  key: CryptoKey;
+  claims?: Record<string, unknown>;
+  header?: Partial<JWSHeaderParameters>;
+  signedJtis: string[];
+}): Promise<string> => {
+  const iat = Math.floor(Date.now() / 1000);
+  const jti = uuidv4();
+  signedJtis.push(jti);
+  return new CompactSign(
+    new TextEncoder().encode(
+      JSON.stringify({
+        iss: platformId,
+        aud: PLATFORM_ASSERTION_AUDIENCE,
+        iat,
+        exp: iat + ASSERTION_LIFETIME_SECONDS,
+        jti,
+        identifier,
+        ...(tenantId === null ? {} : { tenant_id: tenantId }),
+        ...claims,
+      })
+    )
+  )
+    .setProtectedHeader({
+      alg: 'EdDSA',
+      typ: PLATFORM_ASSERTION_TYPE,
+      kid,
+      ...header,
+    })
+    .sign(key);
+};
 
 const createRegistration = async ({
   overrides,
@@ -158,15 +243,7 @@ export const TestPlatformCallerHelper = {
       if (!identifier) {
         throw new Error('A keyed platform caller needs a registration service');
       }
-      const { privateKey, publicKey } = await generateKeyPair('Ed25519', {
-        extractable: true,
-      });
-      const publicJwk = {
-        ...(await exportJWK(publicKey)),
-        kid,
-        alg: 'EdDSA',
-        use: 'sig',
-      };
+      const { privateKey, publicJwk } = await generatePlatformKeyPair(kid);
       const { serviceInstanceId, platformConfiguration, cleanup } =
         await createRegistration({
           overrides: {
@@ -184,35 +261,20 @@ export const TestPlatformCallerHelper = {
       const signedJtis: string[] = [];
 
       const sign: TestKeyedPlatformCaller['sign'] = ({
-        claims = {},
-        header = {},
+        claims,
+        header,
         key = privateKey,
-      } = {}) => {
-        const iat = Math.floor(Date.now() / 1000);
-        const jti = uuidv4();
-        signedJtis.push(jti);
-        return new CompactSign(
-          new TextEncoder().encode(
-            JSON.stringify({
-              iss: platformId,
-              aud: PLATFORM_ASSERTION_AUDIENCE,
-              iat,
-              exp: iat + ASSERTION_LIFETIME_SECONDS,
-              jti,
-              identifier,
-              ...(tenantId === null ? {} : { tenant_id: tenantId }),
-              ...claims,
-            })
-          )
-        )
-          .setProtectedHeader({
-            alg: 'EdDSA',
-            typ: PLATFORM_ASSERTION_TYPE,
-            kid,
-            ...header,
-          })
-          .sign(key);
-      };
+      } = {}) =>
+        signPlatformAssertion({
+          platformId,
+          tenantId,
+          identifier,
+          kid,
+          key,
+          claims,
+          header,
+          signedJtis,
+        });
 
       return {
         organizationId,
@@ -234,5 +296,37 @@ export const TestPlatformCallerHelper = {
     assertionHeaders: (assertion: string): Record<string, string> => ({
       [PLATFORM_ASSERTION_HEADER]: assertion,
     }),
+  },
+  // A key the platform has not enrolled yet. Delete its signedJtis with platformAssertionJti.deleteAll once done.
+  platformKey: {
+    create: async ({
+      platformId,
+      tenantId = null,
+      identifier = PlatformIdentifier.Opencti,
+      kid = `key-${uuidv4()}`,
+    }: {
+      platformId: string;
+      tenantId?: string | null;
+      identifier?: PlatformIdentifier;
+      kid?: string;
+    }): Promise<TestPlatformKey> => {
+      const { privateKey, publicJwk } = await generatePlatformKeyPair(kid);
+      const signedJtis: string[] = [];
+      return {
+        publicJwk,
+        signedJtis,
+        sign: ({ claims, header } = {}) =>
+          signPlatformAssertion({
+            platformId,
+            tenantId,
+            identifier,
+            kid,
+            key: privateKey,
+            claims,
+            header,
+            signedJtis,
+          }),
+      };
+    },
   },
 };
