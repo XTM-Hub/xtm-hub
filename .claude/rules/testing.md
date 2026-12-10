@@ -27,6 +27,7 @@ rewriting an existing test without asking). This file covers only the XTM Hub-sp
 - Integration tests hit a real `test_database` PostgreSQL instance, selected by `VITEST_MODE=true`.
 - Vitest runs with `fileParallelism: false`, so tests share the database — leave it in the state you found it.
 - Don't use directly db<> to manipulate the DB in the test. Always add a helper function in TestHelper.
+- Access tests (`*.access.test.ts`) use the access matrix: see [`access-control.md`](access-control.md#testing).
 
 ## Extract pure utilities instead of testing component internals
 
