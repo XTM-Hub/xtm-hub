@@ -100,25 +100,29 @@ describe('ClarityTracker', () => {
     expect(clarityMock.consentV2).not.toHaveBeenCalled();
   });
 
-  it('should run Clarity cookieless for a visitor who has not answered yet', () => {
+  it('should start Clarity with its consent denied for a visitor who has not answered yet', () => {
     // Given / When
     renderTracker(null);
 
     // Then
     expect(clarityMock.init).toHaveBeenCalledWith(PROJECT_ID);
-    expect(clarityMock.consentV2).not.toHaveBeenCalled();
+    expect(clarityMock.consentV2).toHaveBeenCalledTimes(1);
+    expect(clarityMock.consentV2).toHaveBeenCalledWith({
+      ad_Storage: 'denied',
+      analytics_Storage: 'denied',
+    });
   });
 
-  it('should deny the consent when a visitor who has not answered rejects', async () => {
+  it('should keep the consent denied when a visitor who has not answered rejects', async () => {
     // Given
     const { user } = renderTracker(null);
+    clarityMock.consentV2.mockClear();
 
     // When
     await user.click(screen.getByRole('button', { name: 'reject' }));
 
     // Then
-    expect(clarityMock.consentV2).toHaveBeenCalledTimes(1);
-    expect(clarityMock.consentV2).toHaveBeenCalledWith({
+    expect(clarityMock.consentV2).toHaveBeenLastCalledWith({
       ad_Storage: 'denied',
       analytics_Storage: 'denied',
     });
