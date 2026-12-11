@@ -14,6 +14,7 @@ jobs:
       !startsWith(github.event.pull_request.title, '[Snyk]')
     permissions:
       contents: read
+      issues: read
     steps:
       - uses: Slashgear/action-check-pr-title@76166c63ec0b25cdbe693e5e972e83ca186313fb
         with:
@@ -30,3 +31,62 @@ jobs:
               fix(backend): handle missing auth token (#456)
               chore(ci): update docker base image (#101)
               fix(security): hide the server headers (private#170)
+
+      # The issue of the title must be open: a closed one is usually a forgotten "private" prefix (#151 of xtm-hub-private
+      # written #151 reaches the closed xtm-hub#151) or a typo. A pull request of this repository runs its own copy of the
+      # rules; one from a fork runs the default branch copy and has no app token, so its private issue is not checked.
+      - name: Checkout the project dates rules
+        uses: actions/checkout@v6
+        with:
+          ref: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.sha || github.event.repository.default_branch }}
+          sparse-checkout: .github/actions/project-dates
+          persist-credentials: false
+
+      - name: Create a token that reads the issues of xtm-hub-private
+        if: github.event.pull_request.head.repo.full_name == github.repository
+        uses: actions/create-github-app-token@v3
+        id: app-token
+        with:
+          app-id: ${{ vars.FILIGRANHQ_PROJECT_APP_ID }}
+          private-key: ${{ secrets.FILIGRANHQ_PROJECT_APP_PRIVATE_KEY }}
+          owner: ${{ github.repository_owner }}
+
+      - name: Check that the issue of the title is open
+        uses: actions/github-script@v9
+        env:
+          HAS_APP_TOKEN: ${{ steps.app-token.outputs.token != '' }}
+        with:
+          github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          script: |
+            const { isPrivateRef, parseIssueRef, titleIssueProblem, titleIssueRef } = await import(`${process.env.GITHUB_WORKSPACE}/.github/actions/project-dates/project-dates-lib.mjs`);
+            const ref = titleIssueRef(context.payload.pull_request.title);
+            if (!ref) return;
+            if (isPrivateRef(ref) && process.env.HAS_APP_TOKEN !== 'true') {
+              core.notice('A pull request from a fork cannot read xtm-hub-private: the issue of the title is not checked');
+              return;
+            }
+
+            const { repository, number } = parseIssueRef(ref);
+            let issue = null;
+            try {
+              ({ data: issue } = await github.rest.issues.get({
+                owner: context.repo.owner,
+                repo: repository || context.repo.repo,
+                issue_number: number,
+              }));
+            } catch (error) {
+              // 410: an issue that was deleted
+              if (error.status !== 404 && error.status !== 410) throw error;
+            }
+            // A token that cannot read xtm-hub-private also gets a 404: that is a setup problem, not a wrong title
+            if (!issue && repository) {
+              try {
+                await github.rest.repos.get({ owner: context.repo.owner, repo: repository });
+              } catch (error) {
+                if (error.status !== 404) throw error;
+                core.warning(`The token cannot read ${context.repo.owner}/${repository}: the issue of the title is not checked`);
+                return;
+              }
+            }
+            const problem = titleIssueProblem(ref, issue);
+            if (problem) core.setFailed(problem);

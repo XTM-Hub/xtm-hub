@@ -58,6 +58,44 @@ export function parseIssueRef(ref) {
   return { repository: match[1] || null, number: parseInt(match[2], 10) };
 }
 
+/** Whether an issue reference (see formatIssueRef) is an issue of xtm-hub-private. */
+export function isPrivateRef(ref) {
+  return parseIssueRef(ref).repository === PRIVATE_REPOSITORY;
+}
+
+// Roles (role_name of the collaborator permission API) of a pull request author who can write to xtm-hub. Only they
+// can make CI touch an issue of xtm-hub-private: a pull request from anyone else keeps its xtm-hub references only.
+const WRITE_ROLES = ['admin', 'maintain', 'write'];
+
+/** Whether a repository role lets its holder write to the repository. */
+export function canWrite(roleName) {
+  return WRITE_ROLES.includes(String(roleName ?? '').toLowerCase());
+}
+
+/** The issue reference (see formatIssueRef) a pull request title ends with, "(#12)" or "(private#12)", or null. */
+export function titleIssueRef(title) {
+  const match = String(title ?? '').match(/\((private)?#(\d+)\)$/);
+  return match ? formatIssueRef(match[1] ? PRIVATE_REPOSITORY : null, match[2]) : null;
+}
+
+/**
+ * Why the issue a pull request title names cannot be the one the pull request works on, or null when it can. `issue`
+ * is the REST issue (null when it does not exist): a closed issue is usually a forgotten "private" prefix, or a typo.
+ */
+export function titleIssueProblem(ref, issue) {
+  const { repository, number } = parseIssueRef(ref);
+  const label = `${repository || 'xtm-hub'}#${number}`;
+  const otherForm = repository
+    ? `, or write (#${number}) if you meant an issue of xtm-hub`
+    : `, or write (private#${number}) if you meant XTM-Hub/${PRIVATE_REPOSITORY}#${number}`;
+  if (!issue) return `The title names ${label}, which does not exist${otherForm}.`;
+  if (issue.pull_request) return `The title names ${label}, which is a pull request, not an issue.`;
+  if (issue.state === 'closed') {
+    return `The title names ${label}, which is closed: reopen it if this pull request still works on it${otherForm}. Then run this check again.`;
+  }
+  return null;
+}
+
 /**
  * Issue references a pull request makes (see formatIssueRef), ignoring everything under its "Release notes" heading:
  * the section ends at the next heading of the same level or a higher one, so its own subsections stay excluded.

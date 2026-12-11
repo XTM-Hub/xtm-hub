@@ -7,13 +7,17 @@ import {
   PRIVATE_REPOSITORY,
   STATUS,
   buildAlert,
+  canWrite,
   dayOf,
   extractIssueRefs,
+  isPrivateRef,
   parseIssueRef,
   planUpdate,
   readyToMerge,
   requiredFields,
   targetStatus,
+  titleIssueProblem,
+  titleIssueRef,
 } from './project-dates-lib.mjs';
 
 const day = '2026-11-26';
@@ -65,6 +69,43 @@ test('parseIssueRef reads both forms of reference and rejects anything else', ()
   assert.deepEqual(parseIssueRef(' xtm-hub-private#151 '), { repository: 'xtm-hub-private', number: 151 });
   assert.throws(() => parseIssueRef('abc'), /Invalid issue reference/);
   assert.throws(() => parseIssueRef('#12'), /Invalid issue reference/);
+});
+
+test('isPrivateRef tells the issues of xtm-hub-private from the ones of xtm-hub', () => {
+  assert.equal(isPrivateRef('xtm-hub-private#151'), true);
+  assert.equal(isPrivateRef('151'), false);
+});
+
+test('canWrite accepts the roles that can write to the repository only', () => {
+  for (const role of ['admin', 'maintain', 'write', 'Write']) assert.equal(canWrite(role), true, role);
+  for (const role of ['triage', 'read', 'none', '', null, undefined]) assert.equal(canWrite(role), false, String(role));
+});
+
+test('titleIssueRef reads the issue a title ends with, in both forms', () => {
+  assert.equal(titleIssueRef('fix(ci): x (#4651)'), '4651');
+  assert.equal(titleIssueRef('fix(security): headers (private#170)'), 'xtm-hub-private#170');
+  assert.equal(titleIssueRef('fix: x (#12) and more'), null);
+  assert.equal(titleIssueRef(''), null);
+  assert.equal(titleIssueRef(undefined), null);
+});
+
+test('titleIssueProblem accepts an open issue only', () => {
+  assert.equal(titleIssueProblem('151', { state: 'open' }), null);
+  assert.equal(titleIssueProblem('xtm-hub-private#151', { state: 'open' }), null);
+});
+
+test('titleIssueProblem rejects a closed issue and points at the other repository', () => {
+  const local = titleIssueProblem('151', { state: 'closed' });
+  assert.match(local, /xtm-hub#151, which is closed: reopen it/);
+  assert.match(local, /\(private#151\) if you meant XTM-Hub\/xtm-hub-private#151/);
+  const remote = titleIssueProblem('xtm-hub-private#151', { state: 'closed' });
+  assert.match(remote, /xtm-hub-private#151, which is closed/);
+  assert.match(remote, /\(#151\) if you meant an issue of xtm-hub/);
+});
+
+test('titleIssueProblem rejects a missing issue and a pull request', () => {
+  assert.match(titleIssueProblem('99999', null), /xtm-hub#99999, which does not exist/);
+  assert.match(titleIssueProblem('4652', { state: 'open', pull_request: {} }), /is a pull request, not an issue/);
 });
 
 test('start writes the Dev start date and moves a draft to Development', () => {

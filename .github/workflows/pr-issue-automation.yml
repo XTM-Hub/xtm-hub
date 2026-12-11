@@ -150,8 +150,30 @@ jobs:
 
             // One parser for every step and for the project dates action: it ignores the Release notes section, and
             // answers 12 for an issue of this repository, xtm-hub-private#12 for one of XTM-Hub/xtm-hub-private
-            const { extractIssueRefs } = await import(`${process.env.GITHUB_WORKSPACE}/.github/actions/project-dates/project-dates-lib.mjs`);
-            const uniqueIssues = extractIssueRefs({ title: pullRequest.title, body: pullRequest.body });
+            const { canWrite, extractIssueRefs, isPrivateRef } = await import(`${process.env.GITHUB_WORKSPACE}/.github/actions/project-dates/project-dates-lib.mjs`);
+            let uniqueIssues = extractIssueRefs({ title: pullRequest.title, body: pullRequest.body });
+
+            // Only an author who can write to this repository makes CI touch an issue of xtm-hub-private: the app token
+            // reaches it, and pull_request_target runs with that token for a pull request from a fork too. The log
+            // names no private issue, since the logs of this repository are public.
+            if (uniqueIssues.some(isPrivateRef)) {
+              const author = pullRequest.user.login;
+              let role = null;
+              try {
+                const { data } = await github.rest.repos.getCollaboratorPermissionLevel({
+                  owner: context.repo.owner,
+                  repo: context.repo.repo,
+                  username: author,
+                });
+                role = data.role_name;
+              } catch (error) {
+                if (error.status !== 404) throw error;
+              }
+              if (!canWrite(role)) {
+                console.log(`${author} cannot write to ${context.repo.repo}: the xtm-hub-private references are ignored`);
+                uniqueIssues = uniqueIssues.filter((ref) => !isPrivateRef(ref));
+              }
+            }
 
             // Output
             core.setOutput('issue_numbers', uniqueIssues.join(','));
