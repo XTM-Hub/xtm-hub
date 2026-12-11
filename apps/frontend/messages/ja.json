@@ -1470,6 +1470,10 @@
         "Name": "Slack",
         "Description": "成長を続ける脅威管理コミュニティ (メンバー5,000人以上) に参加しましょう。経験を共有し、必要なサポートを得られます。"
       },
+      "xtm-platform-releases": {
+        "Name": "XTM Platform リリース",
+        "Description": "XTM Platform の月次リリースで、OpenCTI、OpenAEV、XTM One、XTM Hub の最新情報をご確認ください。"
+      },
       "xtm-platform-roadmap": {
         "Name": "XTM Platform ロードマップ",
         "Description": "Filigran XTM Platform のロードマップを確認し、フォローしましょう。"

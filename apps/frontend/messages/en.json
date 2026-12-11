@@ -1470,6 +1470,10 @@
         "Name": "Slack",
         "Description": "Connect with our growing threat management community (5000+ members). Share your experiences and find the support you need."
       },
+      "xtm-platform-releases": {
+        "Name": "XTM Platform Releases",
+        "Description": "Explore the monthly releases of the XTM Platform: what's new in OpenCTI, OpenAEV, XTM One and XTM Hub."
+      },
       "xtm-platform-roadmap": {
         "Name": "XTM Platform Roadmap",
         "Description": "Explore and follow the Filigran XTM Platform roadmap."

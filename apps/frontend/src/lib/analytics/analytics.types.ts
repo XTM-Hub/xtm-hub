@@ -26,6 +26,7 @@ export type AnalyticsPageType =
   | 'Library'
   | 'Resource page'
   | 'Roadmap'
+  | 'Releases'
   | 'Trial'
   | 'Trial guide'
   | 'CSM board'
