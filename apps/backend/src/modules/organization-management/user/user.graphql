@@ -44,6 +44,8 @@ type User implements Node {
   """
   Visible to the user themselves, or to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the
   organization. Resolved manually (see user.resolver.ts): there is no self-exception in the @auth directive.
+  Only this field has the self-exception: disabled, last_login, status and invitation_date are refused to the user
+  themselves too, without the capability.
   A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
   """
   country: String

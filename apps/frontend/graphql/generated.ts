@@ -2333,6 +2333,11 @@ export type Query = {
   userOrganizations: Array<Organization>;
   userServiceCapabilities: UserServiceCapabilitiesResponse;
   userServiceFromSubscription: Maybe<UserServiceConnection>;
+  /**
+   * The user directory: the users of the selected organization, for its administrators, who hold ADMINISTRATE_ORGANIZATION
+   * or MANAGE_ACCESS on it. BYPASS is allowed too, and the platform administrator role gets the users of every
+   * organization. The user pickers list the members of an organization with organizationMembers instead.
+   */
   users: UserConnection;
   usersWithCapabilitiesInOrganization: Array<OrganizationMemberContact>;
   votingRound: Maybe<VotingRound>;
@@ -3703,6 +3708,8 @@ export type User = Node & {
   /**
    * Visible to the user themselves, or to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the
    * organization. Resolved manually (see user.resolver.ts): there is no self-exception in the @auth directive.
+   * Only this field has the self-exception: disabled, last_login, status and invitation_date are refused to the user
+   * themselves too, without the capability.
    * A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
    */
   country: Maybe<Scalars['String']['output']>;
@@ -3726,9 +3733,8 @@ export type User = Node & {
   selected_org_capabilities: Maybe<Array<OrganizationCapability>>;
   selected_organization_id: Maybe<Scalars['OrganizationId']['output']>;
   /**
-   * Also readable with MANAGE_PLATFORM_REGISTRATION: used to warn when adding an expired user to a trial bundle
-   * (use-trial-user-options.ts). Nullable: a refused read answers null and adds a ForbiddenAccess error, without
-   * failing the whole query.
+   * Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. The trial
+   * user picker reads the status of the members of an organization with OrganizationMember.status.
    */
   status: Maybe<UserAccountStatus>;
 };

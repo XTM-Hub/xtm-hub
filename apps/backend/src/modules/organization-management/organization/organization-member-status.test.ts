@@ -14,8 +14,10 @@ import {
 import { OrganizationId } from '../../../model/kanel/public/Organization';
 import { UserId } from '../../../model/kanel/public/User';
 import { ROLE_REQUIREMENTS_NOT_MET_MESSAGE } from '../../../security/directive-graphql/directive.model';
+import { ErrorCode } from '../../../utils/error/error.code';
 import { ErrorType } from '../../../utils/error/error.type';
 import { AuthHelper } from '../../security-management/capability/auth.helper';
+import { OrganizationHelper } from './organization.helper';
 
 // Issue #4558: the status of the members of an organization is read with ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS or
 // MANAGE_PLATFORM_REGISTRATION on the listed organization, or BYPASS.
@@ -127,6 +129,32 @@ const insertCaller = async ({
     await membershipOf(user.id, organizationId, capabilities);
   }
   return user;
+};
+
+// A caller whose session selects its own personal space, which it administrates, as on sign-up
+const insertPersonalSpaceOwner = async () => {
+  const id = uuidv4() as UserId;
+  const email = `member-status-personal-${uuidv4()}@member-status-test.io`;
+  const personalSpace = await TestHelper.organization.create({
+    id: OrganizationHelper.personalSpaceIdOf({ id }),
+    name: email,
+    personal_space: true,
+  });
+  cleanups.push(async () => {
+    await TestHelper.organization.delete({ id: personalSpace.id });
+  });
+  const user = await TestHelper.user.insert({
+    id,
+    email,
+    selected_organization_id: personalSpace.id,
+  });
+  cleanups.push(async () => {
+    await TestHelper.user.delete({ id: user.id });
+  });
+  await membershipOf(user.id, personalSpace.id, [
+    OrganizationCapability.AdministrateOrganization,
+  ]);
+  return { user, personalSpaceId: personalSpace.id };
 };
 
 const grantReadOrganizationMembers = async (userId: UserId) => {
@@ -436,5 +464,33 @@ describe('organizationMembers query - status of the members for an API token', (
 
     // Then
     expectStatusRefused(response, emails);
+  });
+});
+
+// A personal space has no member list: the whole query is refused before any status is read
+describe('organizationMembers query - status of the members of a personal space', () => {
+  const executeAsUser = TestHelper.useGraphqlAsUser();
+
+  it('should refuse with ORGANIZATION_NOT_FOUND, and check no capability for the status, when the owner of a personal space reads its members', async () => {
+    // Given a caller who selects its personal space, which it administrates
+    const { user, personalSpaceId } = await insertPersonalSpaceOwner();
+    const checkSpy = vi.spyOn(AuthHelper, 'isUserAllowedOnOrganization');
+
+    // When
+    const { data, errors } = await executeAsUser(
+      user.id,
+      MEMBER_STATUS_QUERY,
+      variablesOf(personalSpaceId, '')
+    );
+
+    // Then
+    expect(data).toBeNull();
+    expect(errors).toMatchObject([
+      {
+        message: ErrorCode.OrganizationNotFound,
+        extensions: { code: ErrorType.NotFound },
+      },
+    ]);
+    expect(checkSpy).not.toHaveBeenCalled();
   });
 });

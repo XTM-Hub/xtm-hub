@@ -1,6 +1,6 @@
 import { toGlobalId } from 'graphql-relay/node/node.js';
 import { v4 as uuidv4 } from 'uuid';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, MockInstance, vi } from 'vitest';
 import { TestHelper } from '../../../../tests/helper/test.helper';
 import { TEST_ORGANIZATIONS } from '../../../../tests/tests.const';
 import {
@@ -13,6 +13,7 @@ import { UserId } from '../../../model/kanel/public/User';
 import { ROLE_ADMIN } from '../../../portal.const';
 import { ForbiddenErrorCode } from '../../../utils/error/error.code';
 import { ErrorType } from '../../../utils/error/error.type';
+import { OrganizationHelper } from '../organization/organization.helper';
 import { UserDomain } from './user-domain/user.domain';
 
 // Issue #4558: the users query, the user directory, is restricted to organization administrators: ADMINISTRATE_ORGANIZATION
@@ -53,7 +54,7 @@ const idsOf = (data: unknown) =>
 
 const expectRefused = (
   { data, errors }: Response,
-  loadSpy: ReturnType<typeof vi.spyOn>,
+  loadSpy: MockInstance,
   refusal: { message: string; code: ErrorType }
 ) => {
   expect(data).toBeNull();
@@ -120,6 +121,43 @@ const insertCaller = async (
       await TestHelper.user_Organization.delete({ id: userOrganization!.id });
     });
   }
+  return user;
+};
+
+// A caller whose session selects its own personal space, which it administrates, as on sign-up
+const insertPersonalSpaceOwner = async () => {
+  const id = uuidv4() as UserId;
+  const email = `users-query-personal-${uuidv4()}@users-query-test.io`;
+  const personalSpace = await TestHelper.organization.create({
+    id: OrganizationHelper.personalSpaceIdOf({ id }),
+    name: email,
+    personal_space: true,
+  });
+  cleanups.push(async () => {
+    await TestHelper.organization.delete({ id: personalSpace.id });
+  });
+  const user = await TestHelper.user.insert({
+    id,
+    email,
+    selected_organization_id: personalSpace.id,
+  });
+  cleanups.push(async () => {
+    await TestHelper.user.delete({ id: user.id });
+  });
+  const userOrganization = await TestHelper.user_Organization.create({
+    user_id: user.id,
+    organization_id: personalSpace.id,
+  });
+  await TestHelper.user_OrganizationCapability.create({
+    user_organization_id: userOrganization!.id,
+    name: OrganizationCapability.AdministrateOrganization,
+  });
+  cleanups.push(async () => {
+    await TestHelper.user_OrganizationCapability.delete({
+      user_organization_id: userOrganization!.id,
+    });
+    await TestHelper.user_Organization.delete({ id: userOrganization!.id });
+  });
   return user;
 };
 
@@ -225,6 +263,24 @@ describe('users query - callers no persona stands for', () => {
 
     // Then
     expectRefused(response, loadSpy, MISSING_CAPABILITY);
+  });
+});
+
+// A personal space is administrated by its owner: the guard lets the owner in, and the only user of the space is the
+// owner
+describe('users query - personal space selected', () => {
+  const executeAsUser = TestHelper.useGraphqlAsUser();
+
+  it('should answer the caller only when its session selects its own personal space', async () => {
+    // Given a caller whose session selects its personal space
+    const caller = await insertPersonalSpaceOwner();
+
+    // When
+    const { data, errors } = await executeAsUser(caller.id, USERS_QUERY, {});
+
+    // Then
+    expect(errors).toBeUndefined();
+    expect(idsOf(data)).toEqual([toGlobalId('User', caller.id)]);
   });
 });
 
