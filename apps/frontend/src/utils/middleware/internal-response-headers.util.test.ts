@@ -1,6 +1,6 @@
 import { IncomingMessage, ServerResponse } from 'node:http';
 import { Socket } from 'node:net';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
 import {
   hideInternalResponseHeaders,
   registerInternalResponseHeadersFilter,
@@ -16,7 +16,7 @@ const buildResponse = () => {
 };
 
 describe('hideInternalResponseHeaders', () => {
-  it.each(['x-middleware-rewrite', 'X-Middleware-Rewrite'])(
+  it.each(['x-middleware-rewrite', 'X-Middleware-Rewrite', 'x-nextjs-rewrite'])(
     'should drop %s, which carries the internal backend address',
     (name) => {
       // Given
@@ -27,7 +27,7 @@ describe('hideInternalResponseHeaders', () => {
 
       // Then
       expect(result).toBe(response);
-      expect(response.hasHeader('x-middleware-rewrite')).toBe(false);
+      expect(response.hasHeader(name)).toBe(false);
     }
   );
 
@@ -59,6 +59,17 @@ describe('hideInternalResponseHeaders', () => {
 });
 
 describe('registerInternalResponseHeadersFilter', () => {
+  const installedMarker = Symbol.for('xtm-hub.hide-internal-response-headers');
+  const originalSetHeader = ServerResponse.prototype.setHeader;
+
+  // The registration patches the real prototype: put it back so no other test runs against the patched one
+  afterEach(() => {
+    ServerResponse.prototype.setHeader = originalSetHeader;
+    delete (ServerResponse.prototype as unknown as Record<symbol, unknown>)[
+      installedMarker
+    ];
+  });
+
   it('should do nothing outside the Node.js runtime', () => {
     // Given the Edge runtime
     const setHeader = ServerResponse.prototype.setHeader;

@@ -4,8 +4,10 @@ import { ServerResponse } from 'node:http';
 // x-middleware-rewrite: when the proxy rewrites a request to the backend (see graphql-request.util.ts), Next.js copies
 // the rewrite target, the internal backend address, to the client response before relaying the request. It does this
 // after the proxy has run and never reads the header back, so the proxy cannot remove it but the response can drop it.
-export const INTERNAL_RESPONSE_HEADERS: ReadonlySet<string> = new Set([
+// x-nextjs-rewrite: the same target, added when the request carries x-nextjs-data.
+const INTERNAL_RESPONSE_HEADERS: ReadonlySet<string> = new Set([
   'x-middleware-rewrite',
+  'x-nextjs-rewrite',
 ]);
 
 const INSTALLED = Symbol.for('xtm-hub.hide-internal-response-headers');

@@ -109,12 +109,16 @@ describe('errorHandlerMiddleware', () => {
     // Given a route that fails after writing part of its body
     const error = vi.spyOn(logApp, 'error').mockImplementation(() => {});
 
-    // When
-    const res = await post('/partial', '{}');
+    // When the request is made and its body read
+    const outcome = await post('/partial', '{}')
+      .then((res) => res.text())
+      .then(
+        () => 'completed',
+        () => 'aborted'
+      );
 
-    // Then the partial response is cut, nothing is appended to it and the handler logs nothing
-    expect(res.status).toBe(200);
-    await expect(res.text()).rejects.toThrow();
+    // Then the connection is cut, whether before or after the headers arrive, and the handler logs nothing
+    expect(outcome).toBe('aborted');
     expect(error).not.toHaveBeenCalled();
   });
 });
