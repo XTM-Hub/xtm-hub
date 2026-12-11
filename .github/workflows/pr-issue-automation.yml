@@ -324,9 +324,9 @@ jobs:
           pr-author: ${{ github.event.pull_request.user.login }}
           webhook-url: ${{ secrets.N8N_NOTIF_DEPLOYMENT_WEBHOOK }}
 
-      # Development finished: the task is Ready to Deploy and its Adjusted ETA is the merge date. A PR reopened and
-      # merged again, or the last PR of a task with several PRs, overwrites it: the latest merge wins.
-      - name: Set Ready to Deploy and Adjusted ETA on merge
+      # Development finished: the task is Ready to Deploy. CI writes no ETA field: Planned ETA and Adjusted ETA are a
+      # person's.
+      - name: Set Ready to Deploy on merge
         if: github.event_name == 'pull_request' && github.event.action == 'closed' && github.event.pull_request.merged == true && steps.extract_issues.outputs.issue_numbers != ''
         continue-on-error: true
         uses: ./.github/actions/project-dates
@@ -334,7 +334,6 @@ jobs:
           event: merge
           token: ${{ steps.app-token.outputs.token }}
           issues: ${{ steps.extract_issues.outputs.issue_numbers }}
-          event-date: ${{ github.event.pull_request.merged_at }}
           pr-number: ${{ github.event.pull_request.number }}
           pr-url: ${{ github.event.pull_request.html_url }}
           pr-author: ${{ github.event.pull_request.user.login }}

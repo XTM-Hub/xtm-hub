@@ -83,16 +83,17 @@ test('start still takes the other statuses to Development or Code review', () =>
   }
 });
 
-test('merge overwrites the Adjusted ETA so the latest merge wins, and moves to Ready to Deploy', () => {
-  const plan = planUpdate('merge', { status: 'Code review', dates: { [FIELDS.adjusted]: '2026-11-01' } }, day);
-  assert.deepEqual(plan.set, [{ field: FIELDS.adjusted, date: day }]);
+test('merge moves a task to Ready to Deploy and writes no date, the ETA fields stay untouched', () => {
+  const plan = planUpdate('merge', { status: 'Code review', dates: { 'Adjusted ETA': '2026-11-01' } }, day);
+  assert.deepEqual(plan.set, []);
   assert.equal(plan.status, STATUS.readyToDeploy);
 });
 
-test('merge rewrites the Adjusted ETA of a task already in Ready to Deploy, without a status change', () => {
+test('merge on a task already in Ready to Deploy changes nothing', () => {
   const plan = planUpdate('merge', { status: 'Ready to Deploy', dates: {} }, day);
-  assert.deepEqual(plan.set, [{ field: FIELDS.adjusted, date: day }]);
+  assert.deepEqual(plan.set, []);
   assert.equal(plan.status, null);
+  assert.ok(plan.skipped);
 });
 
 test('ready moves a task to Ready to Merge, once', () => {
@@ -137,7 +138,7 @@ test('an unknown event is rejected', () => {
 
 test('every event needs its own project fields, and an unknown event is rejected', () => {
   assert.deepEqual(requiredFields('start'), [FIELDS.start, FIELDS.status]);
-  assert.deepEqual(requiredFields('merge'), [FIELDS.adjusted, FIELDS.status]);
+  assert.deepEqual(requiredFields('merge'), [FIELDS.status]);
   assert.deepEqual(requiredFields('release'), [FIELDS.prod, FIELDS.status]);
   assert.deepEqual(requiredFields('ready'), [FIELDS.status]);
   assert.throws(() => requiredFields('other'), /Unknown event/);
