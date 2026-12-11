@@ -1,7 +1,7 @@
 import testRender from '@/utils/test/test-render';
 import { screen, waitFor, within } from '@testing-library/react';
 import { useFormContext } from 'react-hook-form';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { AutoForm } from './AutoForm';
 import type { AutoFormInputComponentProps } from './types';
@@ -12,7 +12,7 @@ const PUBLISHED_LABEL = 'Published';
 const COUNT_LABEL = 'Count';
 const LICENSE_LABEL = 'License';
 const NOTIFY_LABEL = 'Notify';
-const ADDRESS_TRIGGER = 'Address';
+const ADDRESS_KEY = 'address';
 const CITY_LABEL = 'City';
 const SUBMIT_LABEL = 'Submit';
 const SAVE_LABEL = 'Save';
@@ -37,6 +37,10 @@ const stringsSchema = z.object({
 });
 
 describe('AutoForm', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('should draw a textbox per string named by its label, or by the beautified key without one', () => {
     // Given / When
     testRender(
@@ -272,21 +276,62 @@ describe('AutoForm', () => {
     ).toBeInTheDocument();
   });
 
-  it('should show the fields of a nested object once its accordion trigger is clicked', async () => {
+  it('should render a nested object only through a component fieldType', async () => {
     // Given
     const formSchema = z.object({
       address: z.object({ city: z.string().optional() }),
     });
-    const { user } = testRender(<AutoForm formSchema={formSchema} />);
+    const AddressField = ({ field }: AutoFormInputComponentProps) => (
+      <p>{`${field.name}: custom`}</p>
+    );
+
+    // When
+    testRender(
+      <AutoForm
+        formSchema={formSchema}
+        fieldConfig={{ address: { fieldType: AddressField } }}
+      />
+    );
+
+    // Then
+    expect(await screen.findByText(`${ADDRESS_KEY}: custom`)).toBeVisible();
     expect(
       screen.queryByRole('textbox', { name: CITY_LABEL })
     ).not.toBeInTheDocument();
+  });
+
+  it('should not default an object field to an array', async () => {
+    // Given
+    const formSchema = z.object({
+      address: z.object({ city: z.string().optional() }),
+    });
+    const AddressField = ({ fieldProps }: AutoFormInputComponentProps) => (
+      <p>{`isArray: ${Array.isArray(fieldProps.value)}`}</p>
+    );
 
     // When
-    await user.click(screen.getByRole('button', { name: ADDRESS_TRIGGER }));
+    testRender(
+      <AutoForm
+        formSchema={formSchema}
+        fieldConfig={{ address: { fieldType: AddressField } }}
+      />
+    );
 
     // Then
-    expect(screen.getByRole('textbox', { name: CITY_LABEL })).toBeVisible();
+    expect(await screen.findByText('isArray: false')).toBeVisible();
+  });
+
+  it('should throw for a nested object without a component fieldType', () => {
+    // Given
+    const formSchema = z.object({
+      address: z.object({ city: z.string().optional() }),
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    // When / Then
+    expect(() => testRender(<AutoForm formSchema={formSchema} />)).toThrow(
+      /object field "address" has no built-in renderer/
+    );
   });
 
   it('should add the className to the form', () => {

@@ -1,6 +1,5 @@
 import config from 'config';
 import { EditMeUserInput } from '../../../../__generated__/resolvers-types';
-import { requestContext } from '../../../../context/request.context';
 import { UserTransferRequestId } from '../../../../model/kanel/public/UserTransferRequest';
 import { UserLoadUserBy } from '../../../../model/user';
 import { sendMail } from '../../../../server/mail-service';
@@ -13,7 +12,6 @@ import {
   UnknownErrorCode,
 } from '../../../../utils/error/error.code';
 import { mapToGraphQLError } from '../../../../utils/error/error.mapping';
-import { ForbiddenAccess } from '../../../../utils/error/error.util';
 import { stripNulls } from '../../../../utils/typescript';
 import { isValidEmail } from '../../../../utils/verify-email.util';
 import { DocumentHelper } from '../../../document/document.helper';
@@ -140,16 +138,11 @@ export const userProfileApp = {
   ) => {
     try {
       const userTransferRequest =
-        await UserTransferRequestDomain.loadUserTransfer({
-          id: transferPersonalSpaceId,
-        });
+        await UserTransferRequestDomain.loadUserTransferById(
+          transferPersonalSpaceId
+        );
       if (!userTransferRequest) {
         throw new Error();
-      }
-
-      const user = requestContext.requireUser();
-      if (userTransferRequest.to_user_id !== user.id) {
-        throw ForbiddenAccess(ErrorCode.UserIsNotInOrganization);
       }
 
       const fromUser = await UserDomain.loadSimpleUserBy({

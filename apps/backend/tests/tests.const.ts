@@ -33,7 +33,7 @@ import {
   PLATFORM_ORGANIZATION_UUID,
   SYSTEM_USER_CONTEXT,
 } from '../src/portal.const';
-import { SYSTEM_TOKEN_HEADER } from '../src/security/system-token';
+import { SYSTEM_TOKEN_HEADER } from '../src/security/util/token-headers';
 
 export const GRAPHQL_RESOLVE_INFO = {} as GraphQLResolveInfo;
 
@@ -365,14 +365,15 @@ export const contextAdminSecondOrga: PortalContext = {
     organization_capabilities: [
       {
         id: 12,
-        organization: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        organization: { id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID },
         capabilities: ['ADMINISTRATE_ORGANIZATION'],
       },
       {
         id: 13,
-        organization:
-          TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA
+        organization: {
+          id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA
             .PERSONAL_SPACE_ID,
+        },
         capabilities: ['ADMINISTRATE_ORGANIZATION'],
       },
     ],
@@ -382,84 +383,6 @@ export const contextAdminSecondOrga: PortalContext = {
 export const requestContextAdminSecondOrga = {
   user: contextAdminSecondOrga.user,
   portalContext: contextAdminSecondOrga,
-};
-
-// All three seeded SECOND_ORGANIZATION users already have a dedicated capability context
-// (ADMIN_ORGA: contextAdminSecondOrga, SIMPLE: contextSimpleUserSecondOrga, REGISTERER:
-// contextRegistererUserSecondOrga): this reuses REGISTERER's seeded identity with a MANAGE_ACCESS-only
-// capability overlay instead of adding a fourth seeded user, the same way contextRegistererUserSecondOrga
-// below overlays MANAGE_PLATFORM_REGISTRATION onto that same seeded user.
-export const contextManageAccessSecondOrga: PortalContext = {
-  user: {
-    id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.ID,
-    email: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.EMAIL,
-    password: null,
-    salt: null,
-    first_name:
-      TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.FIRST_NAME,
-    last_name:
-      TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.LAST_NAME,
-    selected_organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
-    selected_org_capabilities: ['MANAGE_ACCESS'],
-    organizations: [
-      {
-        id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
-        name: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME,
-        personal_space: false,
-        domains: [TEST_ORGANIZATIONS.SECOND_ORGANIZATION.DOMAINS.FIRST],
-      },
-      {
-        id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER
-          .PERSONAL_SPACE_ID,
-        name: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.EMAIL,
-        personal_space: true,
-        domains: [],
-      },
-    ],
-    capabilities: [],
-    roles_portal: [],
-    organization_capabilities: [
-      {
-        id: 15,
-        organization: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
-        capabilities: ['MANAGE_ACCESS'],
-      },
-      {
-        id: 16,
-        organization:
-          TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER
-            .PERSONAL_SPACE_ID,
-        capabilities: ['MANAGE_ACCESS'],
-      },
-    ],
-  },
-} as unknown as PortalContext;
-
-export const requestContextManageAccessSecondOrga = {
-  user: contextManageAccessSecondOrga.user,
-  portalContext: contextManageAccessSecondOrga,
-};
-
-// The memberships of contextAdminSecondOrga name the organization by its id, where the guards read `organization.id`
-export const contextAdminSecondOrgaForGuards = {
-  ...contextAdminSecondOrga,
-  user: {
-    ...contextAdminSecondOrga.user,
-    organization_capabilities:
-      contextAdminSecondOrga.user.organization_capabilities?.map(
-        (membership) => ({
-          ...membership,
-          organization: {
-            id: membership.organization as unknown as OrganizationId,
-          },
-        })
-      ),
-  },
-} as unknown as PortalContext;
-
-export const requestContextAdminSecondOrgaForGuards = {
-  user: contextAdminSecondOrgaForGuards.user,
-  portalContext: contextAdminSecondOrgaForGuards,
 };
 
 export const contextRegistererUserSecondOrga: PortalContext = {
@@ -686,7 +609,7 @@ export const requestContextSimpleUserFiligran2 = {
   portalContext: contextSimpleUserFiligran2,
 };
 
-// Matches system_token_hash in config/default.json
+// Matches system_token.hash in config/default.json
 export const TEST_SYSTEM_TOKEN = 'changeMe';
 
 // A machine request has no session, and the resolvers under test read neither res nor dataLoaders

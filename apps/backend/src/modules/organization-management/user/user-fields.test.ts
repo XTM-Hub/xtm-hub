@@ -1,45 +1,28 @@
 import { toGlobalId } from 'graphql-relay/node/node.js';
 import { v4 as uuidv4 } from 'uuid';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TestHelper } from '../../../../tests/helper/test.helper';
-import {
-  contextAdminSecondOrga,
-  contextManageAccessSecondOrga,
-  contextRegistererUserSecondOrga,
-  contextSimpleUserSecondOrga,
-  TEST_ORGANIZATIONS,
-} from '../../../../tests/tests.const';
+import { TEST_ORGANIZATIONS } from '../../../../tests/tests.const';
 import {
   OrderingMode,
   OrganizationCapability,
   ServiceRestriction,
-  UserOrdering,
   UserServiceOrdering,
 } from '../../../__generated__/resolvers-types';
 import { OrganizationId } from '../../../model/kanel/public/Organization';
 import User from '../../../model/kanel/public/User';
-import { PortalContext } from '../../../model/portal-context';
 import { ROLE_REQUIREMENTS_NOT_MET_MESSAGE } from '../../../security/directive-graphql/directive.model';
 import { ErrorType } from '../../../utils/error/error.type';
-import { UserDomain } from './user-domain/user.domain';
 
 // Issue #4558: country, disabled, last_login, status and invitation_date are the 5 User fields the UsersList admin
 // screen shows. country has no @auth directive (it is self-or-capability, resolved manually in user.resolver.ts); the
 // other 4 carry @auth(orgaCapa: [...]).
 //
 // The users query is restricted to organization administrators (ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the
-// selected organization, or BYPASS): who may call it is tested per persona in users-query.test.ts. This file covers
-// what the personas cannot hold: the SECOND_ORGANIZATION contexts, whose capabilities (MANAGE_PLATFORM_REGISTRATION,
-// MANAGE_ACCESS outside the selected organization) are refused the whole query, whatever its sort and search, and the
-// answer of the 5 fields to the callers it allows. The refusal of each field to a caller without capability is tested
+// selected organization, or BYPASS): who may call it is the access matrix of user.access.test.ts. This file covers the
+// answer of the 5 fields to the callers the query allows, and the refusal of each field to a caller without capability,
 // through the paths open to such callers: me, for the own row, and userServiceFromSubscription, for a colleague.
 const SECOND_ORGANIZATION_ID = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID;
-const REGISTERER_ID =
-  TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.ID;
-const REGISTERER_PERSONAL_SPACE_ID =
-  TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.PERSONAL_SPACE_ID;
-const ADMIN_ORGA_ID =
-  TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA.ID;
 
 const COLLEAGUE_LAST_LOGIN = new Date('2026-03-04T05:06:07.000Z');
 const COLLEAGUE_INVITATION_DATE = new Date('2026-01-02T03:04:05.000Z');
@@ -73,18 +56,33 @@ type SensitiveEdges = { node: SensitiveNode }[];
 type SensitiveFieldsData = { users: { edges: SensitiveEdges } };
 
 // A member of its own, so that no seeded user is changed: its guarded fields are all set, its country unique to it,
-// and it selects the organization, so that it can also be the caller
-const insertColleague = async (organizationId: OrganizationId) => {
-  const { user } = await TestHelper.user.insertInOrganization(organizationId, {
-    selected_organization_id: organizationId,
-    country: `country-${uuidv4()}`,
-    disabled: false,
-    last_login: COLLEAGUE_LAST_LOGIN,
-    invitation_date: COLLEAGUE_INVITATION_DATE,
-  });
+// and it selects the organization, so that it can also be the caller, with the organization capabilities given
+const insertColleague = async (
+  organizationId: OrganizationId,
+  capabilities: OrganizationCapability[] = []
+) => {
+  const { user, userOrganization } = await TestHelper.user.insertInOrganization(
+    organizationId,
+    {
+      selected_organization_id: organizationId,
+      country: `country-${uuidv4()}`,
+      disabled: false,
+      last_login: COLLEAGUE_LAST_LOGIN,
+      invitation_date: COLLEAGUE_INVITATION_DATE,
+    }
+  );
+  for (const name of capabilities) {
+    await TestHelper.user_OrganizationCapability.create({
+      user_organization_id: userOrganization.id,
+      name,
+    });
+  }
   return {
     colleague: user,
     cleanup: async () => {
+      await TestHelper.user_OrganizationCapability.delete({
+        user_organization_id: userOrganization.id,
+      });
       await TestHelper.user_Organization.delete({ user_id: user.id });
       await TestHelper.user.delete({ id: user.id });
     },
@@ -147,49 +145,8 @@ const expectFieldsRefusedUnder = (
   );
 };
 
-// The refusal of the @auth directive of the users query: the whole query, with no row, and no user loaded
-const expectQueryRefused = (
-  { data, errors }: { data?: unknown; errors?: FormattedErrors },
-  loadSpy: ReturnType<typeof vi.spyOn>
-) => {
-  expect(data).toBeNull();
-  expect(errors).toMatchObject([
-    {
-      message: ROLE_REQUIREMENTS_NOT_MET_MESSAGE,
-      extensions: { code: ErrorType.ForbiddenAccess },
-    },
-  ]);
-  expect(loadSpy).not.toHaveBeenCalled();
-};
-
-// The same caller, with the capabilities it holds on SECOND ORGA moved to its personal space while SECOND ORGA stays
-// selected: the @auth directive and canReadGuardedUserFields read the capabilities of the selected organization only
-const withCapabilitiesOutsideSelectedOrga = (
-  context: PortalContext
-): PortalContext =>
-  ({
-    ...context,
-    user: {
-      ...context.user,
-      selected_org_capabilities: [],
-      organization_capabilities: [
-        {
-          id: 'personal-space',
-          organization: { id: REGISTERER_PERSONAL_SPACE_ID },
-          capabilities: context.user.selected_org_capabilities,
-        },
-      ],
-    },
-  }) as unknown as PortalContext;
-
-// Both contexts are the seeded REGISTERER of SECOND ORGA
-const contextManageAccessOutsideSelectedOrga =
-  withCapabilitiesOutsideSelectedOrga(contextManageAccessSecondOrga);
-const contextRegistrationOutsideSelectedOrga =
-  withCapabilitiesOutsideSelectedOrga(contextRegistererUserSecondOrga);
-
 describe('users query - access to the sensitive User fields', () => {
-  const executeAsContext = TestHelper.useGraphqlAsContext();
+  const executeAsUser = TestHelper.useGraphqlAsUser();
   const executeAs = TestHelper.useGraphqlAs();
   let colleague: User;
   let cleanupColleague: () => Promise<void>;
@@ -202,70 +159,35 @@ describe('users query - access to the sensitive User fields', () => {
 
   afterEach(async () => {
     await cleanupColleague();
-    vi.restoreAllMocks();
   });
 
   it.each([
-    {
-      label: 'has no organization capability',
-      context: contextSimpleUserSecondOrga,
-    },
-    {
-      label: 'holds only MANAGE_PLATFORM_REGISTRATION',
-      context: contextRegistererUserSecondOrga,
-    },
-    {
-      label:
-        'holds MANAGE_ACCESS on an organization that is not the selected one',
-      context: contextManageAccessOutsideSelectedOrga,
-    },
-    {
-      label:
-        'holds MANAGE_PLATFORM_REGISTRATION on an organization that is not the selected one',
-      context: contextRegistrationOutsideSelectedOrga,
-    },
+    OrganizationCapability.ManageAccess,
+    OrganizationCapability.AdministrateOrganization,
   ])(
-    'should refuse the whole query and load no user when the caller $label',
-    async ({ context }) => {
-      // Given
-      const loadSpy = vi.spyOn(UserDomain, 'loadUserConnection');
-
-      // When
-      const response = await executeAsContext(context, SENSITIVE_FIELDS_QUERY);
-
-      // Then
-      expectQueryRefused(response, loadSpy);
-    }
-  );
-
-  it.each([
-    {
-      label: 'MANAGE_ACCESS',
-      context: contextManageAccessSecondOrga,
-      callerId: REGISTERER_ID,
-    },
-    {
-      label: 'ADMINISTRATE_ORGANIZATION',
-      context: contextAdminSecondOrga,
-      callerId: ADMIN_ORGA_ID,
-    },
-  ])(
-    'should answer every sensitive field with no error, on self and on a colleague, when the caller holds $label',
-    async ({ context, callerId }) => {
-      // Given
-      const caller = await TestHelper.user.load({ id: callerId });
-
-      // When
-      const { data, errors } = await executeAsContext(
-        context,
-        SENSITIVE_FIELDS_QUERY
+    'should answer every sensitive field with no error, on self and on a colleague, when the caller holds %s',
+    async (capability) => {
+      // Given a caller of SECOND ORGA, of its own, holding the capability there, its 5 fields set
+      const { colleague: caller, cleanup } = await insertColleague(
+        SECOND_ORGANIZATION_ID,
+        [capability]
       );
+      try {
+        // When
+        const { data, errors } = await executeAsUser(
+          caller.id,
+          SENSITIVE_FIELDS_QUERY,
+          {}
+        );
 
-      // Then
-      expect(errors).toBeUndefined();
-      const { edges } = (data as unknown as SensitiveFieldsData).users;
-      expectGuardedFieldsOf(edgeOf(edges, callerId).node, caller);
-      expectGuardedFieldsOf(edgeOf(edges, colleague.id).node, colleague);
+        // Then
+        expect(errors).toBeUndefined();
+        const { edges } = (data as unknown as SensitiveFieldsData).users;
+        expectGuardedFieldsOf(edgeOf(edges, caller.id).node, caller);
+        expectGuardedFieldsOf(edgeOf(edges, colleague.id).node, colleague);
+      } finally {
+        await cleanup();
+      }
     }
   );
 
@@ -284,144 +206,6 @@ describe('users query - access to the sensitive User fields', () => {
     const { edges } = (data as unknown as SensitiveFieldsData).users;
     expect(edges).toHaveLength(1);
     expectGuardedFieldsOf(edgeOf(edges, colleague.id).node, colleague);
-  });
-});
-
-const ORDERED_USERS_QUERY = `query ($orderBy: UserOrdering!) {
-  users(first: 1, orderBy: $orderBy, orderMode: desc) {
-    edges { node { id } }
-  }
-}`;
-
-const GUARDED_ORDERINGS = [
-  UserOrdering.Disabled,
-  UserOrdering.Country,
-  UserOrdering.LastLogin,
-  UserOrdering.InvitationDate,
-];
-
-const CAPABILITIES = {
-  organization: [
-    OrganizationCapability.AdministrateOrganization,
-    OrganizationCapability.ManageAccess,
-  ],
-};
-
-describe('users query - sort on a sensitive User field', () => {
-  const executeAs = TestHelper.useGraphqlAs({ capabilities: CAPABILITIES });
-  const executeAsContext = TestHelper.useGraphqlAsContext();
-
-  afterEach(() => {
-    vi.restoreAllMocks();
-  });
-
-  it.each([
-    ...GUARDED_ORDERINGS.map((orderBy) => ({
-      persona: 'filigranMember' as const,
-      orderBy,
-    })),
-    { persona: 'filigranMember', orderBy: UserOrdering.Email },
-    { persona: 'filigranMember', orderBy: UserOrdering.LastName },
-    {
-      persona: 'otherOrganizationCapabilitiesHolder',
-      orderBy: UserOrdering.LastLogin,
-    },
-  ] as const)(
-    'should refuse the whole query and load no user when $persona orders by $orderBy',
-    async ({ persona, orderBy }) => {
-      // Given
-      const loadSpy = vi.spyOn(UserDomain, 'loadUserConnection');
-
-      // When
-      const response = await executeAs(persona, ORDERED_USERS_QUERY, {
-        orderBy,
-      });
-
-      // Then
-      expectQueryRefused(response, loadSpy);
-    }
-  );
-
-  it.each(GUARDED_ORDERINGS)(
-    'should refuse the whole query and load no user when a caller holding MANAGE_ACCESS outside the selected organization orders by %s',
-    async (orderBy) => {
-      // Given contextManageAccessOutsideSelectedOrga: MANAGE_ACCESS on its personal space, SECOND ORGA selected
-      const loadSpy = vi.spyOn(UserDomain, 'loadUserConnection');
-
-      // When
-      const response = await executeAsContext(
-        contextManageAccessOutsideSelectedOrga,
-        ORDERED_USERS_QUERY,
-        { orderBy }
-      );
-
-      // Then
-      expectQueryRefused(response, loadSpy);
-    }
-  );
-});
-
-const SEARCHED_USERS_QUERY = `query ($searchTerm: String) {
-  users(first: 10, orderBy: email, orderMode: asc, searchTerm: $searchTerm) {
-    edges { node { id } }
-  }
-}`;
-
-describe('users query - search on a sensitive User field', () => {
-  const executeAs = TestHelper.useGraphqlAs({ capabilities: CAPABILITIES });
-  const executeAsContext = TestHelper.useGraphqlAsContext();
-  let colleague: User;
-  let cleanupColleague: () => Promise<void>;
-
-  beforeEach(async () => {
-    ({ colleague, cleanup: cleanupColleague } = await insertColleague(
-      TEST_ORGANIZATIONS.FILIGRAN.ID
-    ));
-  });
-
-  afterEach(async () => {
-    await cleanupColleague();
-    vi.restoreAllMocks();
-  });
-
-  it.each([
-    { persona: 'filigranMember', searchedBy: 'country' },
-    { persona: 'filigranMember', searchedBy: 'email' },
-  ] as const)(
-    'should refuse the whole query and load no user when $persona searches by the $searchedBy of a colleague',
-    async ({ persona, searchedBy }) => {
-      // Given filigranMember, without the capabilities, and a Filigran colleague with a unique country
-      const loadSpy = vi.spyOn(UserDomain, 'loadUserConnection');
-
-      // When
-      const response = await executeAs(persona, SEARCHED_USERS_QUERY, {
-        searchTerm: colleague[searchedBy],
-      });
-
-      // Then
-      expectQueryRefused(response, loadSpy);
-    }
-  );
-
-  it('should refuse the whole query and load no user when a caller holding MANAGE_ACCESS outside the selected organization searches by the country of a colleague', async () => {
-    // Given contextManageAccessOutsideSelectedOrga, and a colleague in SECOND ORGA, the organization it selects
-    const { colleague: secondOrgaColleague, cleanup } = await insertColleague(
-      SECOND_ORGANIZATION_ID
-    );
-    const loadSpy = vi.spyOn(UserDomain, 'loadUserConnection');
-    try {
-      // When
-      const response = await executeAsContext(
-        contextManageAccessOutsideSelectedOrga,
-        SEARCHED_USERS_QUERY,
-        { searchTerm: secondOrgaColleague.country }
-      );
-
-      // Then
-      expectQueryRefused(response, loadSpy);
-    } finally {
-      await cleanup();
-    }
   });
 });
 

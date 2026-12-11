@@ -1,7 +1,7 @@
 import { FieldDefinitionNode, Kind } from 'graphql';
 import { describe, expect, it } from 'vitest';
 import createSchema from '../../../server/graphql-schema';
-import { GUARDED_USER_FIELDS_CAPABILITIES } from './user.security';
+import { MANAGE_ORGANIZATION_USERS_CAPABILITIES } from './user.security';
 
 // The fields of a type of the schema. Read by shape: the schema may be built with another copy of the graphql module,
 // which an instanceof check would refuse
@@ -41,7 +41,7 @@ describe('guarded User fields capabilities', () => {
       const orgaCapa = orgaCapaOf(userType, fieldName);
 
       // Then
-      expect(orgaCapa).toEqual(GUARDED_USER_FIELDS_CAPABILITIES);
+      expect(orgaCapa).toEqual(MANAGE_ORGANIZATION_USERS_CAPABILITIES);
     }
   );
 });

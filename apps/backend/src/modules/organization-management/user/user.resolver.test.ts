@@ -55,6 +55,7 @@ import { auth0ClientMock } from '../../../thirdparty/auth0/mock';
 import {
   BadRequestErrorCode,
   ErrorCode,
+  NotFoundErrorCode,
 } from '../../../utils/error/error.code';
 import { ErrorType } from '../../../utils/error/error.type';
 import { loginFromProvider } from '../../security-management/authentication/auth-user';
@@ -456,32 +457,23 @@ describe('user mutation resolver', () => {
     });
     it('as Admin Organization - should not able to create user with different email domain', async () => {
       const testMail = `testAddUser${uuidv4()}@test.fr`;
-      try {
-        requestContext.set(requestContextAdminSecondOrga);
-        // @ts-ignore
-        await usersResolver.Mutation.adminAddUser(
-          undefined,
-          {
-            input: {
-              email: testMail,
-              password: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.PASSWORD,
-              organization_capabilities: [
-                {
-                  organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
-                  capabilities: [],
-                },
-              ],
-            } as AddUserInput,
-          },
-          contextAdminSecondOrga
-        );
-      } catch (error) {
-        const user = await UserDomain.loadUserBy({ 'User.email': testMail });
-        expect(user).toBeFalsy();
-        expect(error).toBeTruthy();
-      }
+      requestContext.set(requestContextAdminSecondOrga);
+
+      // @ts-ignore
+      const call = usersResolver.Mutation.addUser(
+        undefined,
+        { input: { email: testMail } as AddUserInput },
+        contextAdminSecondOrga
+      );
+
+      await expect(call).rejects.toThrow(
+        ErrorCode.EmailOutsideOrganizationError
+      );
+      expect(
+        await UserDomain.loadUserBy({ 'User.email': testMail })
+      ).toBeFalsy();
     });
-    describe('as Admin orga - should create user with personal space and add to ORGANIZATIONS_TEST.SECOND_ORGANIZATION.NAME organization', async () => {
+    describe('as Admin Organization - should create user with personal space and add to ORGANIZATIONS_TEST.SECOND_ORGANIZATION.NAME organization', async () => {
       let user: UserLoadUserBy;
       let organizations: Organization[];
       let response: { id: string } | undefined;
@@ -489,18 +481,12 @@ describe('user mutation resolver', () => {
         const testMail = `testAddUser${uuidv4()}@second-orga.com`;
         requestContext.set(requestContextAdminSecondOrga);
         // @ts-ignore
-        response = await usersResolver.Mutation.adminAddUser(
+        response = await usersResolver.Mutation.addUser(
           undefined,
           {
             input: {
               email: testMail,
               password: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.PASSWORD,
-              organization_capabilities: [
-                {
-                  organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
-                  capabilities: [],
-                },
-              ],
             } as AddUserInput,
           },
           contextAdminSecondOrga
@@ -905,6 +891,20 @@ describe('user mutation resolver', () => {
   });
 
   describe('acceptPendingUserInOrganization', () => {
+    // The guard of the operation refuses a user that does not wait to join the organization
+    const PENDING = {
+      user_id: contextSimpleUserSecondOrga.user.id,
+      organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+    };
+
+    beforeEach(async () => {
+      await TestHelper.user_OrganizationPending.create(PENDING);
+    });
+
+    afterEach(async () => {
+      await TestHelper.user_OrganizationPending.delete(PENDING);
+    });
+
     it('should delegate to UserOrganizationApp.acceptPendingUserInOrganization and return mapped user', async () => {
       const acceptedUser = contextSimpleUserSecondOrga.user;
       const acceptPendingUserInOrganizationSpy = vi
@@ -1031,6 +1031,35 @@ describe('user mutation resolver', () => {
       // Then
       expect(usersPendingOrg).toHaveLength(0);
       await UserHelper.removeUser({ email: pendingUser.email });
+    });
+
+    it('should refuse a user that waits to join another organization and leave it pending', async () => {
+      // Given
+      const pendingElsewhere = {
+        user_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
+        organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
+      };
+      await TestHelper.user_OrganizationPending.create(pendingElsewhere);
+
+      // When
+      const call = usersResolver.Mutation!.removePendingUserFromOrganization!(
+        {},
+        {
+          user_id: pendingElsewhere.user_id,
+          organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        },
+        contextAdminSecondOrga,
+        GRAPHQL_RESOLVE_INFO
+      );
+
+      // Then
+      await expect(call).rejects.toMatchObject({
+        message: NotFoundErrorCode.NotFound,
+      });
+      expect(
+        await TestHelper.user_OrganizationPending.loadAll(pendingElsewhere)
+      ).toHaveLength(1);
+      await TestHelper.user_OrganizationPending.delete(pendingElsewhere);
     });
 
     it('should dispatch event when pending user is removed from organization', async () => {

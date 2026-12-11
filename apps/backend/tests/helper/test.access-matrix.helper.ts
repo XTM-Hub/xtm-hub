@@ -18,7 +18,7 @@ import {
   PLATFORM_ID_HEADER,
   PLATFORM_TOKEN_HEADER,
 } from '../../src/modules/security-management/token/platform-headers.const';
-import { SYSTEM_TOKEN_HEADER } from '../../src/security/system-token';
+import { SYSTEM_TOKEN_HEADER } from '../../src/security/util/token-headers';
 import type { Context } from '../../src/server/apollo-plugins/log';
 import { buildRequestContext } from '../../src/server/request-context.middleware';
 import {
@@ -78,6 +78,7 @@ const ERROR_FAMILY: Record<
     ErrorType.ForbiddenAccess,
   [ForbiddenErrorCode.MissingCapabilityOnService]: ErrorType.ForbiddenAccess,
   [ForbiddenErrorCode.NotAllowedWithApiToken]: ErrorType.ForbiddenAccess,
+  [ForbiddenErrorCode.InvalidPlatformToken]: ErrorType.ForbiddenAccess,
   [NotFoundErrorCode.NotFound]: ErrorType.NotFound,
   [UnauthenticatedErrorCode.PlatformAssertionInvalid]:
     UnauthenticatedErrorCode.PlatformAssertionInvalid,
@@ -323,8 +324,13 @@ const contextWithoutUser = {
   dataLoaders: TEST_DATA_LOADERS,
 } as unknown as Context;
 
+// The request of a session carries a session that keeps nothing, for the operations that write to it
 const contextOfUser = (user: Context['user'] | undefined): Context =>
-  ({ ...contextWithoutUser, user }) as Context;
+  ({
+    ...contextWithoutUser,
+    user,
+    req: { headers: {}, session: { save: () => undefined } },
+  }) as unknown as Context;
 
 // The call of an API client: the request the middleware authenticated is the one the operation runs with
 const contextOfToken = ({ req }: ApiTokenRequest): Context => {
@@ -699,17 +705,6 @@ export const TestAccessMatrixHelper = {
         variables,
         contextOfUser(await loadSessionUser(userId, 'user'))
       );
-  },
-  // Call inside a describe: runs an operation as an arbitrary context, for a capability useGraphqlAs cannot
-  // grant (its holder personas are Filigran-only) or a hand-built PortalContext with no session behind it,
-  // such as the SECOND_ORGANIZATION contexts in tests.const.ts
-  useGraphqlAsContext: () => {
-    const execute = useGraphqlServer();
-    return (
-      context: Context,
-      operation: string,
-      variables: Record<string, unknown> = {}
-    ) => execute(operation, variables, context);
   },
 
   // Call inside a describe: runs an operation as a call that sends the token of `TestApiTokenHelper.apiToken.send`

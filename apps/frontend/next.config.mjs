@@ -9,6 +9,7 @@ const isProductionOrStaging =
  * @type {import('next').NextConfig}
  */
 const nextConfig = {
+  poweredByHeader: false,
   redirects: async () => {
     return [
       // Redirect browser navigation only; keep GraphQL API requests untouched.
@@ -127,6 +128,8 @@ const nextConfig = {
       'https://www.googletagmanager.com',
       'https://snap.licdn.com',
       'https://copilot.filigran.ai',
+      'https://*.clarity.ms',
+      'https://c.bing.com',
       ...hubspotScriptHosts,
       ...(isDev ? ["'unsafe-eval'", ...apolloCdnHosts] : []),
     ].join(' ');
@@ -154,6 +157,8 @@ const nextConfig = {
       'https://track-eu1.hubspot.com',
       'https://*.filigran.io',
       'https://*.filigran.ai',
+      'https://*.clarity.ms',
+      'https://c.bing.com',
       ...(!isProductionOrStaging ? apolloCdnHosts : []),
     ].join(' ');
 

@@ -3,13 +3,11 @@ import { USER_LIST_MY_TEAM_STORAGE_SCOPE } from '@/components/admin/user/user-li
 import { UsersListUser } from '@/components/admin/user/user-list.types';
 import { PortalContext } from '@/components/me/AppPortalContext';
 import { INVALIDATION_BATCH_DELAY_MS } from '@/hooks/use-batched-invalidation';
-import { useIsFeatureEnabled } from '@/hooks/use-is-feature-enabled';
 import { toCursor } from '@/hooks/use-table-pagination';
 import { formatName } from '@/utils/format/name';
 import testRender from '@/utils/test/test-render';
 import {
   AdminUserEventsDocument,
-  FeatureFlag,
   FilterKey,
   OrganizationCapability,
   OrganizationUserEventsDocument,
@@ -468,44 +466,6 @@ describe('UserList', () => {
     ).toBe(false);
   });
 
-  it('should include capability column outside the admin path', () => {
-    mocks.totalCount = 1;
-    mocks.isAdminPath = false;
-    mocks.edges = [
-      {
-        node: {
-          id: 'user-1',
-          email: 'user-1@test.io',
-          first_name: 'First',
-          last_name: 'Last',
-          disabled: false,
-          last_login: null,
-          country: null,
-          organization_capabilities: [
-            {
-              id: 'org-cap-1',
-              organization: {
-                id: 'organization-1',
-                name: 'Organization',
-                personal_space: false,
-              },
-              capabilities: ['ADMINISTRATE_ORGANIZATION'],
-            },
-          ],
-        },
-      },
-    ];
-
-    renderUserList();
-
-    expect(
-      mocks.capturedColumns.some((column) => column.id === 'capability')
-    ).toBe(true);
-    expect(
-      mocks.capturedColumns.some((column) => column.id === 'actions')
-    ).toBe(false);
-  });
-
   describe('edit sheet', () => {
     beforeEach(() => {
       vi.useFakeTimers();
@@ -743,52 +703,6 @@ describe('UserList', () => {
 
       // Then it shows the full date, or a dash
       expect(screen.getByText(expectedText)).toBeInTheDocument();
-    });
-  });
-
-  describe('capability cell with MY_TEAM disabled', () => {
-    beforeEach(() => {
-      mocks.isAdminPath = false;
-    });
-
-    it('should show only the capabilities held in the selected organization', () => {
-      // Given a user with capabilities in the selected organization and in another one
-      const node = makeUserNode({
-        organization_capabilities: [
-          selectedOrganizationCapabilities,
-          {
-            id: 'organization-capabilities-3',
-            organization: {
-              id: OTHER_ORGANIZATION_ID,
-              name: 'Other organization',
-              personal_space: false,
-            },
-            capabilities: [OTHER_ORGANIZATION_CAPABILITY],
-          },
-        ],
-      });
-
-      // When the capability cell is rendered
-      renderUserCell('capability', node);
-
-      // Then only the selected organization's capability is shown
-      expect(
-        screen.getByText(formatName(SELECTED_ORGANIZATION_CAPABILITY))
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByText(formatName(OTHER_ORGANIZATION_CAPABILITY))
-      ).not.toBeInTheDocument();
-    });
-
-    it('should render nothing when the user has no organization capabilities', () => {
-      // Given a user without organization capabilities
-      const node = makeUserNode({ organization_capabilities: null });
-
-      // When the capability cell is rendered
-      const { container } = renderUserCell('capability', node);
-
-      // Then no capability is shown
-      expect(container).toBeEmptyDOMElement();
     });
   });
 
@@ -1279,11 +1193,8 @@ describe('UserList', () => {
     });
   });
 
-  describe('when MY_TEAM is enabled', () => {
+  describe('by path', () => {
     beforeEach(() => {
-      vi.mocked(useIsFeatureEnabled).mockImplementation(
-        (flag) => flag === FeatureFlag.MyTeam
-      );
       mocks.isAdminPath = false;
       mocks.capturedStorageScope = undefined;
     });
@@ -1377,31 +1288,14 @@ describe('UserList', () => {
     });
   });
 
-  it.each<{ view: string; isAdminPath: boolean; enabledFlags: FeatureFlag[] }>([
-    {
-      view: 'MY_TEAM disabled on the org-admin manage/user path',
-      isAdminPath: false,
-      enabledFlags: [],
-    },
-    {
-      view: 'MY_TEAM enabled on the bypass admin path',
-      isAdminPath: true,
-      enabledFlags: [FeatureFlag.MyTeam],
-    },
-  ])(
-    'should store the list settings without a scope when $view',
-    ({ isAdminPath, enabledFlags }) => {
-      // Given
-      mocks.isAdminPath = isAdminPath;
-      vi.mocked(useIsFeatureEnabled).mockImplementation((flag) =>
-        enabledFlags.includes(flag)
-      );
+  it('should store the list settings without a scope on the bypass admin path', () => {
+    // Given
+    mocks.isAdminPath = true;
 
-      // When
-      renderUserListWith(makeUserNode());
+    // When
+    renderUserListWith(makeUserNode());
 
-      // Then
-      expect(mocks.capturedStorageScope).toBeUndefined();
-    }
-  );
+    // Then
+    expect(mocks.capturedStorageScope).toBeUndefined();
+  });
 });

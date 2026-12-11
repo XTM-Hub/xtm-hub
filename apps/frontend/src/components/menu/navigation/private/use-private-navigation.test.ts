@@ -5,11 +5,9 @@ import {
   getPrivateNavigationServiceHrefs,
 } from '@/components/menu/navigation/private/private-navigation.utils';
 import { usePrivateNavigation } from '@/components/menu/navigation/private/use-private-navigation';
-import { useIsFeatureEnabled } from '@/hooks/use-is-feature-enabled';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import { APP_PATH } from '@/utils/path/constant';
 import {
-  FeatureFlag,
   OrderingMode,
   OrganizationCapability,
   PlatformIdentifier,
@@ -137,11 +135,6 @@ const getFooterSection = (
   key: string
 ) => footerSections.find((section) => section.key === key);
 
-const givenMyTeamEnabled = () =>
-  vi
-    .mocked(useIsFeatureEnabled)
-    .mockImplementation((flag) => flag === FeatureFlag.MyTeam);
-
 describe('usePrivateNavigation', () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -185,7 +178,9 @@ describe('usePrivateNavigation', () => {
       'xtm-one',
       'opencrq',
     ]);
-    expect(result.current.footerSections).toEqual([]);
+    expect(
+      result.current.footerSections?.map((section) => section.key)
+    ).toEqual(['users']);
     expect(result.current.bottomLinks).toEqual([
       {
         key: 'filigran-academy',
@@ -322,7 +317,7 @@ describe('usePrivateNavigation', () => {
     ]);
     expect(
       result.current.footerSections?.map((section) => section.key)
-    ).toEqual(['settings']);
+    ).toEqual(['users', 'settings']);
   });
 
   it('hides settings footer section when user has no authorized settings links', () => {
@@ -722,13 +717,13 @@ describe('usePrivateNavigation', () => {
 
       expect(usersSection).toMatchObject({
         key: 'users',
-        label: 'Users',
+        label: 'MyTeam',
         href: `/${APP_PATH}/manage/user`,
         pathPrefix: `/${APP_PATH}/manage/user`,
       });
       expect(getSection(result.current.sections, 'users')).toBeUndefined();
       expect(
-        settingsSection?.links.some((link) => link.label === 'Users')
+        settingsSection?.links.some((link) => link.label === 'MyTeam')
       ).toBe(false);
     }
   );
@@ -748,23 +743,7 @@ describe('usePrivateNavigation', () => {
     ).toBeUndefined();
   });
 
-  it('hides Users footer section when organization capabilities are missing', () => {
-    const { result } = renderUsePrivateNavigation({
-      selectedOrganizationId: 'org-1',
-      organizationCapabilities: [],
-      selectedOrganizationPersonalSpace: false,
-      capabilities: [PortalCapability.Bypass],
-    });
-
-    expect(
-      getFooterSection(result.current.footerSections, 'users')
-    ).toBeUndefined();
-  });
-
-  it('should show the My team footer section to a member without capability when MY_TEAM is on', () => {
-    // Given
-    givenMyTeamEnabled();
-
+  it('should show the My team footer section to a member without capability', () => {
     // When
     const { result } = renderUsePrivateNavigation({
       selectedOrganizationId: 'org-1',
@@ -781,10 +760,7 @@ describe('usePrivateNavigation', () => {
     });
   });
 
-  it('should hide the users footer section when MY_TEAM is on and the selected organization is a personal space', () => {
-    // Given
-    givenMyTeamEnabled();
-
+  it('should hide the My team footer section when the selected organization is a personal space', () => {
     // When
     const { result } = renderUsePrivateNavigation({
       selectedOrganizationId: 'org-1',
