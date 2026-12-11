@@ -3,15 +3,11 @@ import * as SnackbarStore from '@/components/ui/snackbar/snackbar-store';
 import { mockMutationHook } from '@/utils/test/mock-mutation-hook';
 import testRender from '@/utils/test/test-render';
 import {
-  FilterKey,
-  OrderingMode,
+  OrganizationMembersForPickerQuery,
+  OrganizationMembersForPickerQueryVariables,
   ServiceRestriction,
   SubscriptionByIdQuery,
-  UserAccountStatus,
-  UserOrdering,
   UserServiceItemFragment,
-  UsersQuery,
-  UsersQueryVariables,
 } from '@graphql/generated';
 import { userServicesKeys } from '@graphql/user-service/user-service.keys';
 import { keepPreviousData, QueryClient } from '@tanstack/react-query';
@@ -21,15 +17,21 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const VALIDATE_LABEL = 'Utils.Validate';
 const EMAIL_LABEL = 'InviteUserServiceForm.Email';
 const ORGANIZATION_ID = 'organization-1';
+// The organizations testRender signs the user in with: its selected
+// organization, and its personal space
+const SELECTED_ORGANIZATION_ID = 'org-test-456';
+const PERSONAL_SPACE_ID = 'mock_id';
 const SEARCH_TERM = 'jane';
 const LOADER_TEST_ID = 'loader';
 // The user testRender signs in.
 const ME_ID = 'mock_id';
 const ME_EMAIL = 'me@filigran.io';
 const OTHER_EMAIL = 'other@filigran.io';
-const USER_STATUS = UserAccountStatus.Invited;
 const LOADING_MESSAGE = 'Utils.Loading';
 const SERVER_ERROR = 'USER_SERVICE_ALREADY_EXISTS';
+// The answer of organizationMembers for a personal space that is not the
+// user's, which a platform administrator reaches through its subscription
+const ORGANIZATION_NOT_FOUND = new Error('ORGANIZATION_NOT_FOUND');
 
 const SUBSCRIPTION_ID = 'subscription-1';
 const SERVICE_INSTANCE_ID = 'service-instance-1';
@@ -69,30 +71,40 @@ const SUBSCRIPTION = {
   },
 } as unknown as SubscriptionByIdQuery;
 
-const USERS: UsersQuery = {
-  users: {
+const USERS: OrganizationMembersForPickerQuery = {
+  organizationMembers: {
     edges: [
-      { node: { id: ME_ID, email: ME_EMAIL, status: USER_STATUS } },
-      { node: { id: 'other-id', email: OTHER_EMAIL, status: USER_STATUS } },
+      { node: { id: ME_ID, email: ME_EMAIL } },
+      { node: { id: 'other-id', email: OTHER_EMAIL } },
     ],
   },
 };
 
-const FIRST_LOAD_VARIABLES: UsersQueryVariables = {
+const FIRST_LOAD_VARIABLES: OrganizationMembersForPickerQueryVariables = {
+  organizationId: ORGANIZATION_ID,
   first: 50,
-  orderMode: OrderingMode.Asc,
-  orderBy: UserOrdering.Email,
   searchTerm: null,
-  filters: [{ key: FilterKey.OrganizationId, value: [ORGANIZATION_ID] }],
 };
 
-type UsersQueryOptions = {
+type MembersQueryOptions = {
+  enabled: boolean;
   placeholderData: unknown;
+  retry: (failureCount: number, error: Error) => boolean;
   throwOnError: (
     error: Error,
-    query: { state: { data: UsersQuery | undefined } }
+    query: {
+      state: { data: OrganizationMembersForPickerQuery | undefined };
+    }
   ) => boolean;
 };
+
+const subscriptionOf = (organizationId: string | undefined) =>
+  ({
+    subscriptionById: {
+      ...SUBSCRIPTION.subscriptionById,
+      organization: organizationId ? { id: organizationId } : null,
+    },
+  }) as unknown as SubscriptionByIdQuery;
 
 const mocks = vi.hoisted(() => ({
   usersQuery: vi.fn(),
@@ -105,7 +117,7 @@ vi.mock('@graphql/generated', async (importOriginal) => {
     await import('@/utils/test/mock-generated-query');
   return {
     ...(await mockGeneratedQueryHooks(importOriginal, {
-      useUsersQuery: mocks.usersQuery,
+      useOrganizationMembersForPickerQuery: mocks.usersQuery,
     })),
     useAddUserServiceMutation: mocks.useAddUserServiceMutation,
     useEditUserServiceMutation: mocks.useEditUserServiceMutation,
@@ -133,10 +145,11 @@ vi.mock('@/components/ui/SheetWithPreventingDialog', () => ({
 }));
 
 const lastQueryVariables = () =>
-  mocks.usersQuery.mock.lastCall?.[1] as UsersQueryVariables;
+  mocks.usersQuery.mock
+    .lastCall?.[1] as OrganizationMembersForPickerQueryVariables;
 
 const lastQueryOptions = () =>
-  mocks.usersQuery.mock.lastCall?.[2] as UsersQueryOptions;
+  mocks.usersQuery.mock.lastCall?.[2] as MembersQueryOptions;
 
 const renderUserServiceForm = (userService?: UserServiceItemFragment) =>
   testRender(
@@ -194,12 +207,63 @@ describe('UserServiceForm', () => {
     expect(surface?.parentElement).toContainElement(title);
   });
 
-  it('should load the users of the subscription organization', () => {
+  it('should load the members of the subscription organization', () => {
     // When
     renderUserServiceForm();
 
     // Then
     expect(lastQueryVariables()).toEqual(FIRST_LOAD_VARIABLES);
+  });
+
+  it('should load the members of the selected organization when the subscription names none', () => {
+    // When
+    testRender(<UserServiceForm subscription={subscriptionOf(undefined)} />);
+
+    // Then
+    expect(lastQueryVariables()).toEqual({
+      ...FIRST_LOAD_VARIABLES,
+      organizationId: SELECTED_ORGANIZATION_ID,
+    });
+  });
+
+  it('should show the form without loading any member when the subscription belongs to the personal space of the user', () => {
+    // Given
+    mocks.usersQuery.mockReturnValue({ data: undefined });
+
+    // When
+    testRender(
+      <UserServiceForm subscription={subscriptionOf(PERSONAL_SPACE_ID)} />
+    );
+
+    // Then
+    expect(lastQueryOptions().enabled).toBe(false);
+    expect(
+      screen.getByRole('combobox', { name: EMAIL_LABEL })
+    ).toBeInTheDocument();
+  });
+
+  it('should show the form with no member, instead of the error page, when the organization of the subscription has no member list', () => {
+    // Given
+    mocks.usersQuery.mockReturnValue({
+      data: undefined,
+      error: ORGANIZATION_NOT_FOUND,
+    });
+
+    // When
+    renderUserServiceForm();
+
+    // Then
+    const options = lastQueryOptions();
+    expect(
+      options.throwOnError(ORGANIZATION_NOT_FOUND, {
+        state: { data: undefined },
+      })
+    ).toBe(false);
+    expect(options.retry(0, ORGANIZATION_NOT_FOUND)).toBe(false);
+    expect(screen.queryByTestId(LOADER_TEST_ID)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('combobox', { name: EMAIL_LABEL })
+    ).toBeInTheDocument();
   });
 
   it('should search the users with the typed text', async () => {
@@ -251,7 +315,7 @@ describe('UserServiceForm', () => {
     expect(shouldThrow).toBe(expected);
   });
 
-  it('should show the loader until the users are loaded', () => {
+  it('should show the loader until the members are loaded', () => {
     // Given
     mocks.usersQuery.mockReturnValue({ data: undefined });
 

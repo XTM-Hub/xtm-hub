@@ -466,6 +466,7 @@ export const UserDomain = {
         user.selected_organization_id
       );
     }
+    // The users query is restricted to the readers of the guarded User fields: they sort and search on them too
     return paginate<UserGenerated, UserConnection>(
       'User',
       opts,

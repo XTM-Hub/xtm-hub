@@ -15,6 +15,7 @@ import type { VotableFeatureId } from '../model/kanel/public/VotableFeature.js';
 import type { VotingRoundId } from '../model/kanel/public/VotingRound.js';
 import type { GraphQLResolveInfo, GraphQLScalarType, GraphQLScalarTypeConfig } from 'graphql';
 import type { VotingRoundModel, VotableFeatureModel } from '../modules/feature-voting/feature-voting.app.js';
+import type { OrganizationMemberModel } from '../modules/organization-management/organization/organization.app.js';
 import type { PortalContext } from '../model/portal-context.js';
 export type Maybe<T> = T | null | undefined;
 export type InputMaybe<T> = T | null;
@@ -2043,6 +2044,12 @@ export type OrganizationMember = {
   first_name?: Maybe<Scalars['String']['output']>;
   id: Scalars['UserId']['output'];
   last_name?: Maybe<Scalars['String']['output']>;
+  /**
+   * Visible to a reader with ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS or MANAGE_PLATFORM_REGISTRATION on the listed
+   * organization, or BYPASS. Resolved manually (see organization.resolver.ts): the @auth directive would check the
+   * selected organization. A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+   */
+  status?: Maybe<UserAccountStatus>;
 };
 
 export type OrganizationMemberConnection = {
@@ -2320,6 +2327,11 @@ export type Query = {
   userOrganizations: Array<Organization>;
   userServiceCapabilities: UserServiceCapabilitiesResponse;
   userServiceFromSubscription?: Maybe<UserServiceConnection>;
+  /**
+   * The user directory: the users of the selected organization, for its administrators, who hold ADMINISTRATE_ORGANIZATION
+   * or MANAGE_ACCESS on it. BYPASS is allowed too, and the platform administrator role gets the users of every
+   * organization. The user pickers list the members of an organization with organizationMembers instead.
+   */
   users: UserConnection;
   usersWithCapabilitiesInOrganization: Array<OrganizationMemberContact>;
   votingRound?: Maybe<VotingRound>;
@@ -3687,13 +3699,23 @@ export enum UseCaseOrdering {
 export type User = Node & {
   __typename?: 'User';
   capabilities?: Maybe<Array<Capability>>;
+  /**
+   * Visible to the user themselves, or to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the
+   * organization. Resolved manually (see user.resolver.ts): there is no self-exception in the @auth directive.
+   * Only this field has the self-exception: disabled, last_login, status and invitation_date are refused to the user
+   * themselves too, without the capability.
+   * A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+   */
   country?: Maybe<Scalars['String']['output']>;
+  /** Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. */
   disabled?: Maybe<Scalars['Boolean']['output']>;
   email: Scalars['String']['output'];
   first_name?: Maybe<Scalars['String']['output']>;
   has_replied_satisfaction?: Maybe<HasRepliedSatisfaction>;
   id: Scalars['ID']['output'];
+  /** Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. */
   invitation_date?: Maybe<Scalars['Date']['output']>;
+  /** Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. */
   last_login?: Maybe<Scalars['Date']['output']>;
   last_name?: Maybe<Scalars['String']['output']>;
   organization_capabilities?: Maybe<Array<OrganizationCapabilities>>;
@@ -3704,6 +3726,10 @@ export type User = Node & {
   selected_language?: Maybe<Scalars['String']['output']>;
   selected_org_capabilities?: Maybe<Array<OrganizationCapability>>;
   selected_organization_id?: Maybe<Scalars['OrganizationId']['output']>;
+  /**
+   * Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. The trial
+   * user picker reads the status of the members of an organization with OrganizationMember.status.
+   */
   status?: Maybe<UserAccountStatus>;
 };
 
@@ -4138,10 +4164,10 @@ export type ResolversTypes = ResolversObject<{
   OrganizationEdge: ResolverTypeWrapper<OrganizationEdge>;
   OrganizationId: ResolverTypeWrapper<Scalars['OrganizationId']['output']>;
   OrganizationInput: OrganizationInput;
-  OrganizationMember: ResolverTypeWrapper<OrganizationMember>;
-  OrganizationMemberConnection: ResolverTypeWrapper<OrganizationMemberConnection>;
+  OrganizationMember: ResolverTypeWrapper<OrganizationMemberModel>;
+  OrganizationMemberConnection: ResolverTypeWrapper<Omit<OrganizationMemberConnection, 'edges'> & { edges: Array<ResolversTypes['OrganizationMemberEdge']> }>;
   OrganizationMemberContact: ResolverTypeWrapper<OrganizationMemberContact>;
-  OrganizationMemberEdge: ResolverTypeWrapper<OrganizationMemberEdge>;
+  OrganizationMemberEdge: ResolverTypeWrapper<Omit<OrganizationMemberEdge, 'node'> & { node: ResolversTypes['OrganizationMember'] }>;
   OrganizationOrdering: OrganizationOrdering;
   OrganizationRef: ResolverTypeWrapper<OrganizationRef>;
   PageInfo: ResolverTypeWrapper<PageInfo>;
@@ -4436,10 +4462,10 @@ export type ResolversParentTypes = ResolversObject<{
   OrganizationEdge: OrganizationEdge;
   OrganizationId: Scalars['OrganizationId']['output'];
   OrganizationInput: OrganizationInput;
-  OrganizationMember: OrganizationMember;
-  OrganizationMemberConnection: OrganizationMemberConnection;
+  OrganizationMember: OrganizationMemberModel;
+  OrganizationMemberConnection: Omit<OrganizationMemberConnection, 'edges'> & { edges: Array<ResolversParentTypes['OrganizationMemberEdge']> };
   OrganizationMemberContact: OrganizationMemberContact;
-  OrganizationMemberEdge: OrganizationMemberEdge;
+  OrganizationMemberEdge: Omit<OrganizationMemberEdge, 'node'> & { node: ResolversParentTypes['OrganizationMember'] };
   OrganizationRef: OrganizationRef;
   PageInfo: PageInfo;
   PlatformDeploymentRequest: PlatformDeploymentRequest;
@@ -5410,6 +5436,7 @@ export type OrganizationMemberResolvers<ContextType = PortalContext, ParentType 
   first_name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['UserId'], ParentType, ContextType>;
   last_name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  status?: Resolver<Maybe<ResolversTypes['UserAccountStatus']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 

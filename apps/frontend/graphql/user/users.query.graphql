@@ -1,27 +1,3 @@
-query Users(
-  $first: Int!
-  $orderBy: UserOrdering!
-  $orderMode: OrderingMode!
-  $filters: [Filter!]
-  $searchTerm: String
-) {
-  users(
-    first: $first
-    orderBy: $orderBy
-    orderMode: $orderMode
-    filters: $filters
-    searchTerm: $searchTerm
-  ) {
-    edges {
-      node {
-        id
-        email
-        status
-      }
-    }
-  }
-}
-
 query PendingUsers(
   $first: Int!
   $after: ID

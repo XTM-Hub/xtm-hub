@@ -1,20 +1,24 @@
 import { AppCombobox } from '@/components/ui/AppCombobox';
 import { DEBOUNCE_TIME } from '@/utils/constant';
 import {
-  FilterKey,
+  OrganizationMembersForPickerQueryVariables,
   ServiceRestriction,
   SubscriptionByIdQuery,
   useAddUserServiceMutation,
   useEditUserServiceMutation,
+  useOrganizationMembersForPickerQuery,
   type UserServiceItemFragment,
-  UsersQueryVariables,
-  useUsersQuery,
 } from '@graphql/generated';
 import { useContext, useEffect, useMemo, useState } from 'react';
 
-import { useUserListLocalstorage } from '@/components/admin/user/user-list-localstorage';
 import Loader from '@/components/Loader';
 import { PortalContext } from '@/components/me/AppPortalContext';
+import {
+  canListOrganizationMembers,
+  isOrganizationNotFoundError,
+  retryUnlessOrganizationNotFound,
+  throwOnFirstLoadErrorUnlessOrganizationNotFound,
+} from '@/components/organization/members/organization-member-picker.utils';
 import { Form, FormField } from '@/components/ui/form';
 import { SheetFooter } from '@/components/ui/sheet';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
@@ -46,6 +50,9 @@ interface UserServiceFormProps {
 }
 
 const getUserOptionValue = ({ value }: { value: string }) => value;
+
+// The members offered to invite: a search narrows them
+const MEMBERS_PAGE_SIZE = 50;
 
 export const UserServiceForm = ({
   userService,
@@ -212,8 +219,6 @@ export const UserServiceForm = ({
     });
   };
 
-  const { pageSize, orderMode, orderBy } = useUserListLocalstorage();
-
   const isCapabilityDisabled = (id: string) => {
     if (id === ServiceRestriction.ManageAccess) {
       return false;
@@ -224,37 +229,37 @@ export const UserServiceForm = ({
     );
   };
 
+  // The members of the organization of the subscription, which a platform
+  // administrator may manage without being a member of it
+  const membersOrganizationId = organizationId ?? me?.selected_organization_id;
+  const canListMembers = canListOrganizationMembers(me, membersOrganizationId);
   const [usersSearchTerm, setUsersSearchTerm] = useState<string | null>(null);
-  const usersVariables = useMemo<UsersQueryVariables>(
+  const usersVariables = useMemo<OrganizationMembersForPickerQueryVariables>(
     () => ({
-      first: pageSize,
-      orderMode,
-      orderBy,
+      organizationId: membersOrganizationId ?? '',
+      first: MEMBERS_PAGE_SIZE,
       searchTerm: usersSearchTerm,
-      filters: organizationId
-        ? [{ key: FilterKey.OrganizationId, value: [organizationId] }]
-        : null,
     }),
-    [pageSize, orderMode, orderBy, usersSearchTerm, organizationId]
+    [membersOrganizationId, usersSearchTerm]
   );
-  const { data, isLoading, isPlaceholderData } = useUsersQuery(
-    portalGraphqlClient,
-    usersVariables,
-    {
+  const { data, error, isLoading, isPlaceholderData } =
+    useOrganizationMembersForPickerQuery(portalGraphqlClient, usersVariables, {
+      enabled: canListMembers,
       // A search keeps the previous data, so the field never goes back to empty.
       placeholderData: keepPreviousData,
-      // A failed first load reaches the error page; a failed background
-      // refetch keeps the options shown.
-      throwOnError: (_error, query) => query.state.data === undefined,
-    }
-  );
+      retry: retryUnlessOrganizationNotFound,
+      // A failed first load reaches the error page, unless the organization
+      // has no member list; a failed background refetch keeps the options shown.
+      throwOnError: throwOnFirstLoadErrorUnlessOrganizationNotFound,
+    });
+  const hasNoMemberList = isOrganizationNotFoundError(error);
   const handleUsersInputChange = useDebounceCallback((search: string) => {
     setUsersSearchTerm(search);
   }, DEBOUNCE_TIME);
 
   const usersOptions = useMemo(
     () =>
-      data?.users.edges
+      data?.organizationMembers.edges
         .filter(({ node }) => node.id !== me?.id)
         .map(({ node }) => ({
           label: node.email,
@@ -281,8 +286,8 @@ export const UserServiceForm = ({
     [keptUsersOptions]
   );
 
-  // The form waits for the users before it renders.
-  if (!data) {
+  // The form waits for the members before it renders, unless it lists none.
+  if (canListMembers && !data && !hasNoMemberList) {
     return <Loader />;
   }
 

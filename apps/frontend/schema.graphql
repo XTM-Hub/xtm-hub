@@ -132,6 +132,12 @@ type Query {
   ): OrganizationMemberConnection!
   me: User
   usersWithCapabilitiesInOrganization(input: UsersWithCapabilitiesInOrganizationInput!): [OrganizationMemberContact!]!
+
+  """
+  The user directory: the users of the selected organization, for its administrators, who hold ADMINISTRATE_ORGANIZATION
+  or MANAGE_ACCESS on it. BYPASS is allowed too, and the platform administrator role gets the users of every
+  organization. The user pickers list the members of an organization with organizationMembers instead.
+  """
   users(first: Int!, after: ID, orderBy: UserOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [Filter!]): UserConnection!
   pendingUsers(first: Int!, after: ID, orderBy: UserOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [Filter!]): UserConnection!
   registeredSaasPlatformData(input: RegisteredSaasPlatformDataInput!): SaasPlatformData
@@ -1235,6 +1241,13 @@ type OrganizationMember {
   first_name: String
   last_name: String
   capabilities: [OrganizationCapability!]!
+
+  """
+  Visible to a reader with ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS or MANAGE_PLATFORM_REGISTRATION on the listed
+  organization, or BYPASS. Resolved manually (see organization.resolver.ts): the @auth directive would check the
+  selected organization. A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+  """
+  status: UserAccountStatus
 }
 
 type OrganizationMemberEdge {
@@ -1295,8 +1308,20 @@ type User implements Node {
   first_name: String
   last_name: String
   picture: String
+
+  """
+  Visible to the user themselves, or to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the
+  organization. Resolved manually (see user.resolver.ts): there is no self-exception in the @auth directive.
+  Only this field has the self-exception: disabled, last_login, status and invitation_date are refused to the user
+  themselves too, without the capability.
+  A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+  """
   country: String
   selected_language: String
+
+  """
+  Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+  """
   disabled: Boolean
   selected_organization_id: OrganizationId
   organizations: [Organization!]
@@ -1304,9 +1329,22 @@ type User implements Node {
   capabilities: [Capability!]
   roles_portal: [RolePortal!]
   selected_org_capabilities: [OrganizationCapability!]
+
+  """
+  Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+  """
   last_login: Date
   pending_organization_id: OrganizationId
+
+  """
+  Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. The trial
+  user picker reads the status of the members of an organization with OrganizationMember.status.
+  """
   status: UserAccountStatus
+
+  """
+  Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+  """
   invitation_date: Date
   has_replied_satisfaction: HasRepliedSatisfaction
 }
