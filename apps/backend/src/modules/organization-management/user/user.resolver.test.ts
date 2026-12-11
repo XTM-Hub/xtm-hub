@@ -29,20 +29,34 @@ import {
 } from '../../../../tests/tests.const';
 import {
   AddUserInput,
+  ApiTokenScope,
   FilterKey,
   OrderingMode,
   Organization,
   OrganizationCapability,
+  PortalCapability,
   UserOrdering,
 } from '../../../__generated__/resolvers-types';
 import { requestContext } from '../../../context/request.context';
-import { OrganizationId } from '../../../model/kanel/public/Organization';
+import OrganizationRow, {
+  OrganizationId,
+} from '../../../model/kanel/public/Organization';
+import { RolePortalId } from '../../../model/kanel/public/RolePortal';
 import { UserId } from '../../../model/kanel/public/User';
 import { PortalContext } from '../../../model/portal-context';
 import { UserLoadUserBy } from '../../../model/user';
-import { PLATFORM_IDP_GROUP } from '../../../portal.const';
+import {
+  CAPABILITY_BYPASS,
+  PLATFORM_IDP_GROUP,
+  ROLE_ADMIN,
+} from '../../../portal.const';
 import { auth0ClientMock } from '../../../thirdparty/auth0/mock';
-import { ErrorCode } from '../../../utils/error/error.code';
+import {
+  BadRequestErrorCode,
+  ErrorCode,
+  NotFoundErrorCode,
+} from '../../../utils/error/error.code';
+import { ErrorType } from '../../../utils/error/error.type';
 import { loginFromProvider } from '../../security-management/authentication/auth-user';
 import { UserAdminApp } from './user-admin/user.admin.app';
 import { UserDomain } from './user-domain/user.domain';
@@ -442,32 +456,23 @@ describe('user mutation resolver', () => {
     });
     it('as Admin Organization - should not able to create user with different email domain', async () => {
       const testMail = `testAddUser${uuidv4()}@test.fr`;
-      try {
-        requestContext.set(requestContextAdminSecondOrga);
-        // @ts-ignore
-        await usersResolver.Mutation.adminAddUser(
-          undefined,
-          {
-            input: {
-              email: testMail,
-              password: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.PASSWORD,
-              organization_capabilities: [
-                {
-                  organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
-                  capabilities: [],
-                },
-              ],
-            } as AddUserInput,
-          },
-          contextAdminSecondOrga
-        );
-      } catch (error) {
-        const user = await UserDomain.loadUserBy({ 'User.email': testMail });
-        expect(user).toBeFalsy();
-        expect(error).toBeTruthy();
-      }
+      requestContext.set(requestContextAdminSecondOrga);
+
+      // @ts-ignore
+      const call = usersResolver.Mutation.addUser(
+        undefined,
+        { input: { email: testMail } as AddUserInput },
+        contextAdminSecondOrga
+      );
+
+      await expect(call).rejects.toThrow(
+        ErrorCode.EmailOutsideOrganizationError
+      );
+      expect(
+        await UserDomain.loadUserBy({ 'User.email': testMail })
+      ).toBeFalsy();
     });
-    describe('as Admin orga - should create user with personal space and add to ORGANIZATIONS_TEST.SECOND_ORGANIZATION.NAME organization', async () => {
+    describe('as Admin Organization - should create user with personal space and add to ORGANIZATIONS_TEST.SECOND_ORGANIZATION.NAME organization', async () => {
       let user: UserLoadUserBy;
       let organizations: Organization[];
       let response: { id: string } | undefined;
@@ -475,18 +480,12 @@ describe('user mutation resolver', () => {
         const testMail = `testAddUser${uuidv4()}@second-orga.com`;
         requestContext.set(requestContextAdminSecondOrga);
         // @ts-ignore
-        response = await usersResolver.Mutation.adminAddUser(
+        response = await usersResolver.Mutation.addUser(
           undefined,
           {
             input: {
               email: testMail,
               password: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.PASSWORD,
-              organization_capabilities: [
-                {
-                  organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
-                  capabilities: [],
-                },
-              ],
             } as AddUserInput,
           },
           contextAdminSecondOrga
@@ -750,6 +749,37 @@ describe('user mutation resolver', () => {
       await UserHelper.removeUser({ email: pendingUser.email });
     });
   });
+  describe('editUserCapabilities with an identifier that is not a uuid', () => {
+    it.each([
+      ['free text', 'not-a-uuid'],
+      ['a Type:uuid identifier', `User:${uuidv4()}`],
+    ])(
+      'should answer a bad request for %s, before any update',
+      async (_description, id) => {
+        // Given
+        const editUserCapabilities = vi.spyOn(
+          UserAdminApp,
+          'editUserCapabilities'
+        );
+
+        // When
+        const call = usersResolver.Mutation!.editUserCapabilities!(
+          {},
+          { id, input: { capabilities: [] } },
+          contextAdminSecondOrga,
+          GRAPHQL_RESOLVE_INFO
+        );
+
+        // Then
+        await expect(call).rejects.toMatchObject({
+          message: BadRequestErrorCode.InvalidIdentifier,
+          extensions: { code: ErrorType.BadRequest },
+        });
+        expect(editUserCapabilities).not.toHaveBeenCalled();
+      }
+    );
+  });
+
   describe('editMeUser', () => {
     let simpleUserSecondOrga: UserLoadUserBy;
     let auth0Spy: MockInstance;
@@ -860,6 +890,20 @@ describe('user mutation resolver', () => {
   });
 
   describe('acceptPendingUserInOrganization', () => {
+    // The guard of the operation refuses a user that does not wait to join the organization
+    const PENDING = {
+      user_id: contextSimpleUserSecondOrga.user.id,
+      organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+    };
+
+    beforeEach(async () => {
+      await TestHelper.user_OrganizationPending.create(PENDING);
+    });
+
+    afterEach(async () => {
+      await TestHelper.user_OrganizationPending.delete(PENDING);
+    });
+
     it('should delegate to UserOrganizationApp.acceptPendingUserInOrganization and return mapped user', async () => {
       const acceptedUser = contextSimpleUserSecondOrga.user;
       const acceptPendingUserInOrganizationSpy = vi
@@ -986,6 +1030,35 @@ describe('user mutation resolver', () => {
       // Then
       expect(usersPendingOrg).toHaveLength(0);
       await UserHelper.removeUser({ email: pendingUser.email });
+    });
+
+    it('should refuse a user that waits to join another organization and leave it pending', async () => {
+      // Given
+      const pendingElsewhere = {
+        user_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
+        organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
+      };
+      await TestHelper.user_OrganizationPending.create(pendingElsewhere);
+
+      // When
+      const call = usersResolver.Mutation!.removePendingUserFromOrganization!(
+        {},
+        {
+          user_id: pendingElsewhere.user_id,
+          organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        },
+        contextAdminSecondOrga,
+        GRAPHQL_RESOLVE_INFO
+      );
+
+      // Then
+      await expect(call).rejects.toMatchObject({
+        message: NotFoundErrorCode.NotFound,
+      });
+      expect(
+        await TestHelper.user_OrganizationPending.loadAll(pendingElsewhere)
+      ).toHaveLength(1);
+      await TestHelper.user_OrganizationPending.delete(pendingElsewhere);
     });
 
     it('should dispatch event when pending user is removed from organization', async () => {
@@ -1485,5 +1558,217 @@ describe('user subscription resolver', () => {
       { MeUser: { edit: { id: memberId } } },
     ]);
     await otherSpy.expectNoEvents();
+  });
+});
+
+describe('user fields of the caller of a request', () => {
+  // A user in two organizations, with the platform administrator role and a role carrying a portal capability
+  let tokenOrganization: OrganizationRow;
+  let otherOrganization: OrganizationRow;
+  let userId: UserId;
+  let rolePortalId: RolePortalId;
+
+  const actAsSession = async () => {
+    requestContext.set({
+      user: (await UserDomain.loadUserBy({ 'User.id': userId }))!,
+    });
+  };
+
+  const loadMe = async () => {
+    const context = {
+      ...contextSimpleUserFiligran2,
+      user: requestContext.requireUser(),
+    };
+    const me = (await usersResolver.Query!.me!(
+      {},
+      {},
+      context,
+      GRAPHQL_RESOLVE_INFO
+    ))!;
+    const [organizations, capabilities, rolesPortal] = await Promise.all([
+      usersResolver.User!.organizations!(me, {}, context, GRAPHQL_RESOLVE_INFO),
+      usersResolver.User!.capabilities!(me, {}, context, GRAPHQL_RESOLVE_INFO),
+      usersResolver.User!.roles_portal!(me, {}, context, GRAPHQL_RESOLVE_INFO),
+    ]);
+    return { organizations, capabilities, rolesPortal };
+  };
+
+  beforeEach(async () => {
+    tokenOrganization = await TestHelper.organization.create();
+    otherOrganization = await TestHelper.organization.create();
+    const { user } = await TestHelper.user.insertInOrganization(
+      tokenOrganization.id,
+      {
+        email: `caller-fields-${uuidv4()}@caller-fields-test.io`,
+        selected_organization_id: tokenOrganization.id,
+      }
+    );
+    userId = user.id;
+    await TestHelper.user_Organization.create({
+      user_id: userId,
+      organization_id: otherOrganization.id,
+    });
+    const rolePortal = await TestHelper.rolePortal.create({});
+    rolePortalId = rolePortal!.id;
+    await TestHelper.rolePortal_CapabilityPortal.create({
+      role_portal_id: rolePortalId,
+      capability_portal_id: CAPABILITY_BYPASS.id,
+    });
+    await TestHelper.user_RolePortal.create({
+      user_id: userId,
+      role_portal_id: rolePortalId,
+    });
+    await TestHelper.user_RolePortal.create({
+      user_id: userId,
+      role_portal_id: ROLE_ADMIN.id,
+    });
+  });
+
+  afterEach(async () => {
+    await TestHelper.user_RolePortal.delete({ user_id: userId });
+    await TestHelper.rolePortal_CapabilityPortal.delete({
+      role_portal_id: rolePortalId,
+    });
+    await TestHelper.rolePortal.delete({ id: rolePortalId });
+    await TestHelper.user.delete({ id: userId });
+    await TestHelper.organization.delete({ id: tokenOrganization.id });
+    await TestHelper.organization.delete({ id: otherOrganization.id });
+  });
+
+  it('should list every organization, portal capability and role of the user for a session', async () => {
+    // Given
+    await actAsSession();
+
+    // When
+    const { organizations, capabilities, rolesPortal } = await loadMe();
+
+    // Then
+    expect(organizations).toHaveLength(2);
+    expect(organizations).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: tokenOrganization.id,
+          name: tokenOrganization.name,
+        }),
+        expect.objectContaining({
+          id: otherOrganization.id,
+          name: otherOrganization.name,
+        }),
+      ])
+    );
+    expect(capabilities).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          id: CAPABILITY_BYPASS.id,
+          name: PortalCapability.Bypass,
+        }),
+      ])
+    );
+    expect(rolesPortal).toHaveLength(2);
+    expect(rolesPortal).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ id: rolePortalId }),
+        expect.objectContaining({ id: ROLE_ADMIN.id, name: ROLE_ADMIN.name }),
+      ])
+    );
+  });
+
+  it.each([ApiTokenScope.Read, ApiTokenScope.ReadWrite])(
+    'should list only the token organization, no portal capability and no administrator role for a %s token',
+    async (scope) => {
+      // Given
+      await TestHelper.apiToken.actAs(userId, tokenOrganization.id, scope);
+
+      // When
+      const { organizations, capabilities, rolesPortal } = await loadMe();
+
+      // Then
+      expect(organizations).toMatchObject([
+        { id: tokenOrganization.id, name: tokenOrganization.name },
+      ]);
+      expect(capabilities).toEqual([]);
+      expect(rolesPortal).toMatchObject([{ id: rolePortalId }]);
+    }
+  );
+
+  it('should list only the token organization, without BYPASS nor the administrator role, for an admin token', async () => {
+    // Given
+    await TestHelper.apiToken.actAs(
+      userId,
+      tokenOrganization.id,
+      ApiTokenScope.Admin
+    );
+
+    // When
+    const { organizations, capabilities, rolesPortal } = await loadMe();
+
+    // Then
+    expect(organizations).toMatchObject([
+      { id: tokenOrganization.id, name: tokenOrganization.name },
+    ]);
+    expect(capabilities).not.toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({ name: PortalCapability.Bypass }),
+      ])
+    );
+    expect(rolesPortal).toMatchObject([{ id: rolePortalId }]);
+  });
+
+  it("should list every organization, portal capability and role of another user for a token, which narrows its own user's only", async () => {
+    // Given
+    const { user: tokenUser } = await TestHelper.user.insertInOrganization(
+      tokenOrganization.id,
+      {
+        email: `caller-fields-token-user-${uuidv4()}@caller-fields-test.io`,
+        selected_organization_id: tokenOrganization.id,
+      }
+    );
+    await TestHelper.apiToken.actAs(
+      tokenUser.id,
+      tokenOrganization.id,
+      ApiTokenScope.Admin
+    );
+    const context = {
+      ...contextSimpleUserFiligran2,
+      user: requestContext.requireUser(),
+    };
+    const otherUser = { id: userId } as Parameters<
+      NonNullable<NonNullable<typeof usersResolver.User>['organizations']>
+    >[0];
+
+    try {
+      // When
+      const [organizations, capabilities, rolesPortal] = await Promise.all([
+        usersResolver.User!.organizations!(
+          otherUser,
+          {},
+          context,
+          GRAPHQL_RESOLVE_INFO
+        ),
+        usersResolver.User!.capabilities!(
+          otherUser,
+          {},
+          context,
+          GRAPHQL_RESOLVE_INFO
+        ),
+        usersResolver.User!.roles_portal!(
+          otherUser,
+          {},
+          context,
+          GRAPHQL_RESOLVE_INFO
+        ),
+      ]);
+
+      // Then
+      expect(organizations).toHaveLength(2);
+      expect(capabilities).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ id: CAPABILITY_BYPASS.id }),
+        ])
+      );
+      expect(rolesPortal).toHaveLength(2);
+    } finally {
+      await TestHelper.user.delete({ id: tokenUser.id });
+    }
   });
 });

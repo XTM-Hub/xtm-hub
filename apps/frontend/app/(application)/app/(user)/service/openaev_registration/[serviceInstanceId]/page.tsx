@@ -1,4 +1,4 @@
-import { RegisteredPlatformOverview } from '@/components/service/registration/RegisteredPlatformOverview';
+import { PrefetchedRegisteredPlatformOverview } from '@/components/service/registration/PrefetchedRegisteredPlatformOverview';
 import { RegistrationLearnMore } from '@/components/service/registration/RegistrationLearnMore';
 import { PlatformIdentifier } from '@graphql/generated';
 
@@ -8,7 +8,10 @@ export interface ServiceOpenAEVRegistrationPageProps {
 const Page = ({ params }: ServiceOpenAEVRegistrationPageProps) => {
   return (
     <>
-      <RegisteredPlatformOverview params={params} />
+      <PrefetchedRegisteredPlatformOverview
+        params={params}
+        platformIdentifier={PlatformIdentifier.Openaev}
+      />
       <RegistrationLearnMore platformIdentifier={PlatformIdentifier.Openaev} />
     </>
   );

@@ -35,7 +35,7 @@ src/config.ts                Configuration via node-config
 src/crons.ts                 Scheduled jobs (node-cron)
 src/portal.const.ts          Platform constants (UUIDs, roles, system user)
 src/modules/                 Feature modules
-src/security/                Authorization: @auth directive, guards, restrictions
+src/security/                Authorization: @Guarded decorator (security/guarded), @auth directives, restrictions
 src/context/                 AsyncLocalStorage (request, database transaction)
 src/model/kanel/             Types generated from PostgreSQL via kanel
 src/nodes/                   Relay-compatible GraphQL Node interface
@@ -69,9 +69,13 @@ Adding a module:
 ## REST endpoint structure
 
 Every REST endpoint (as opposed to a GraphQL operation) lives under `src/server/endpoints/<name>/`, named
-`<name>-endpoint.ts`, with optional `<name>-endpoint.utils.ts` / `.errors.ts` / `.rate-limit.ts` siblings for
-non-trivial endpoints (see `manifest/` or `versions-matrix/` for the fuller shape). Endpoints delegate to a module's
-`.domain.ts` (or `.app.ts`) rather than querying the database directly.
+`<name>-endpoint.ts`, with optional `<name>-endpoint.utils.ts` / `.errors.ts` siblings for non-trivial endpoints
+(see `manifest/` or `versions-matrix/` for the fuller shape). Endpoints delegate to a module's `.domain.ts` (or
+`.app.ts`) rather than querying the database directly.
+
+Every rate limiter — the Express middleware of each endpoint and GraphQL, and the key limiters a resolver or app
+calls — lives in `src/utils/rate-limit.util.ts`. Add a new one there and import it, rather than calling
+`rateLimit()` next to the route.
 
 All endpoints are wired in `src/server/endpoints/index.ts` (`registerEndpoints(app)`), the single place `src/index.ts`
 calls to mount them — do not import or call an endpoint directly from `src/index.ts`.
@@ -90,6 +94,28 @@ that must happen once, stay unique, keep at least one of something, respect a li
 before adding a lock, read [`.claude/skills/postgres-concurrency/SKILL.md`](../skills/postgres-concurrency/SKILL.md).
 
 `knexconfig.ts` holds the base connection; `knexfile.ts` layers on migrations, seeds, security and pagination.
+
+### Filters
+
+A filter key from a request is never used as a column name. `FILTER_ALLOW_LISTS` in `knexfile.ts` lists, per entity
+(the queried table, or the `filterScope` a `paginate` call names when one table backs two queries), the keys that
+entity accepts, each mapped to the handler that writes its column or join. `applyFilters`, `applyFilterJoins` and
+`applyLogicalFilter` refuse any other key with `INVALID_FILTER_KEY` (a client error) before a condition is added, and
+an entity with no list refuses every key. **A new filter is not usable until it is added to the list of its entity.**
+A new key in a GraphQL filter enum changes nothing on its own, except for the entities that have an enum of their own
+(`ServiceInstanceFilterKey`, `SubscriptionFilterKey`, `DeploymentRequestFilterKey`): their lists are typed
+`Record<TheEnum, FilterHandler>`, so a new value without a handler fails `check-ts`. The lists keyed by the shared
+`FilterKey` cannot be typed that way.
+
+### Ordering
+
+`paginate` never uses the `orderBy` of a request as a column name either. `ORDER_ALLOW_LISTS` in `knexfile.ts` lists, per
+table, the value of its GraphQL ordering enum mapped to the column it sorts, qualified with the table (or the alias the
+query gives a join). `paginate` takes the **enum value** as `orderBy`, not a column — a caller does not map or prefix it —
+and refuses any other value with `INVALID_ORDER_BY` (a client error) before the query is built; a table with no list
+refuses every `orderBy`. **A new ordering value is not usable until it is added to the list of its table**, and its column
+must exist in the query (add the join in the domain). The two queries backed by `User` sort on the same columns, so they share one list.
+A query that orders without `paginate` (the SaaS manager instances query) is outside this list: never feed it a request value as a column.
 
 ### Free-text search
 
@@ -111,14 +137,24 @@ resolves it once at module level (`TELEMETRY_INDEX` in `telemetry.app.ts`); ES m
 `ELASTIC_INDEX_PREFIX` lets several instances share one cluster: a literal name escapes the prefix and reads or writes
 the indices of another instance. Without a prefix the names are unchanged.
 
+## Elasticsearch client
+
+The backend ships the 8.x and the 9.x Elastic clients. `esDbClient.init()` picks one at startup, before the ES
+migrations (`src/thirdparty/elasticsearch/engine-detection.ts`): detected from the server's `GET /` by default,
+forced with `ELASTIC_ENGINE_CLIENT` (`elasticsearch8`, `elasticsearch9`). OpenSearch is refused. Call Elasticsearch
+through `esDbClient` only: its calls are typed in `src/thirdparty/elasticsearch/engine-api.ts` so that a request must
+fit the types of both majors, and both clients satisfy them without a cast. A new call goes there first. The
+`*.es.test.ts` suites (`yarn test:es`, run by the "Elasticsearch tests" CI job on each major) check the calls against a
+real server.
+
 ## Configuration
 
 `node-config` reads `config/*.json` (`default`, `development`, `production`, `staging`, `local`). Environment
 variables map through `config/custom-environment-variables.json`:
 `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_USER`, `DATABASE_PASSWORD`, `DATABASE_BASE`, `ADMIN_EMAIL`,
 `ADMIN_PASSWORD`, `MINIO_ENDPOINT`, `MINIO_PORT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET_NAME`,
-`MINIO_USE_SSL`, `ELASTIC_HOST`, `ELASTIC_PORT`, `ELASTIC_INDEX_PREFIX`, `NODE_ENV`, `VITEST_MODE`, `DATA_SEEDING`,
-`SESSION_STORE_TYPE`, `BASE_URL_FRONT`.
+`MINIO_USE_SSL`, `ELASTIC_HOST`, `ELASTIC_PORT`, `ELASTIC_INDEX_PREFIX`, `ELASTIC_ENGINE_CLIENT`,
+`ELASTIC_REQUEST_TIMEOUT`, `NODE_ENV`, `VITEST_MODE`, `DATA_SEEDING`, `SESSION_STORE_TYPE`, `BASE_URL_FRONT`.
 
 Never read `process.env` directly in application code — go through `src/config.ts`.
 
@@ -126,14 +162,20 @@ Never read `process.env` directly in application code — go through `src/config
 
 - Providers: OIDC (`openid-client`) and local form-based, under `src/modules/security-management/authentication/`.
 - Sessions: `express-session`, PostgreSQL or memory store (`src/session-store-manager.ts`).
-- GraphQL authorization: the `@auth` directive transformer in `src/security/directive-graphql/`. Put access control
-  on the schema, not scattered through resolvers.
+- GraphQL authorization: `@Guarded` / `@Public()` on the resolver for migrated modules, the `@auth` directive
+  transformer in `src/security/directive-graphql/` for the others. Never both on one operation. See
+  [`access-control.md`](access-control.md). Put access control in that declaration, not scattered through resolvers.
 - Subscriptions: GraphQL SSE (`graphql-sse`) on `/graphql-sse`, with PubSub in `src/pub.ts`.
 
 ## Logging
 
 Use `logApp` from `src/utils/app-logger.util.ts`. `console.log` is never acceptable. `console.warn` and
 `console.error` are tolerated only in standalone scripts and launch code that is not part of the running app.
+
+## Background jobs (pgboss)
+
+A pgboss worker builds its handler with `createBatchHandler(identity, processJob)` (`src/thirdparty/pgboss/workers.ts`).
+Each job runs in a copy of that identity, so it always has a user in its request context.
 
 ## API collection (Bruno)
 

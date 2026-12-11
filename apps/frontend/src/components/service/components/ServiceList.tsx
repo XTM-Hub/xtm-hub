@@ -1,9 +1,14 @@
-import { PortalCapability, ServiceRestriction } from '@graphql/generated';
+import {
+  DocumentItemFragment,
+  PortalCapability,
+  ServiceRestriction,
+} from '@graphql/generated';
 
 import DocumentList from '@/components/service/components/DocumentList';
 import { FilterSidebar } from '@/components/service/components/header/filter/FilterSidebar';
 import { IntegrationsCsvExportButton } from '@/components/service/components/header/IntegrationsCsvExportButton';
 import {
+  ServiceListDisplayMode,
   ServiceListFilterMap,
   ServiceListHeader,
 } from '@/components/service/components/header/ServiceListHeader';
@@ -21,30 +26,47 @@ import { useServiceListStorage } from '@/hooks/use-service-list-storage';
 import { useStickyHeaderOffset } from '@/hooks/use-sticky-header-offset';
 import { useTranslate } from '@/hooks/use-translate';
 import { ShareableResourceType } from '@/utils/shareable-resources/shareable-resources.types';
-import { documentItem_fragment$data } from '@generated/documentItem_fragment.graphql';
 import { useLayoutEffect, useRef } from 'react';
 
 export interface ServiceListProps {
-  active: documentItem_fragment$data[];
-  draft: documentItem_fragment$data[];
+  published: DocumentItemFragment[];
+  draft: DocumentItemFragment[];
+  inValidation: DocumentItemFragment[];
   search: string;
   onSearchChange: (v: string) => void;
   additionalFilters: ServiceListFilterMap;
-  connectionId?: string;
   paginationControls?: React.ReactNode;
 }
 
+const DocumentSection = ({
+  title,
+  documents,
+  displayMode,
+}: {
+  title?: string;
+  documents: DocumentItemFragment[];
+  displayMode: ServiceListDisplayMode;
+}) => (
+  <>
+    {title && <div className="title-xs">{title}:</div>}
+    <DocumentList
+      documents={documents}
+      displayMode={displayMode}
+    />
+  </>
+);
+
 const ServiceList = ({
-  active,
+  published,
   draft,
+  inValidation,
   search,
   onSearchChange,
   additionalFilters,
-  connectionId,
   paginationControls,
 }: ServiceListProps) => {
   const t = useTranslate();
-  const { translationKey, serviceInstance, type } = useServiceContext();
+  const { serviceInstance, type } = useServiceContext();
   const userCanUpdate = useServiceCapability(
     ServiceRestriction.Upload,
     serviceInstance
@@ -80,6 +102,7 @@ const ServiceList = ({
         <ServiceListHeader
           search={search}
           onSearchChange={onSearchChange}
+          resourceType={type}
           actions={<ServiceListHeaderButtons />}
           exportAction={
             type === ShareableResourceType.OPENCTI_INTEGRATION && (
@@ -99,25 +122,28 @@ const ServiceList = ({
         <FilterSidebar filters={additionalFilters} />
         <div className="grow shrink min-w-0 px-3 pb-3 flex flex-col gap-6">
           {userCanUpdate && draft.length > 0 && (
-            <>
-              <div className="title-xs">
-                {t(`${translationKey}.NonActive`)}:
-              </div>
-              <DocumentList
-                documents={draft}
-                displayMode={selectedDisplayMode}
-                connectionId={connectionId}
-              />
-              {active.length > 0 && (
-                <div className="title-xs">{t(`${translationKey}.Active`)}:</div>
-              )}
-            </>
-          )}
-          {active.length > 0 && (
-            <DocumentList
-              documents={active}
+            <DocumentSection
+              title={t('DocumentStatus.Draft')}
+              documents={draft}
               displayMode={selectedDisplayMode}
-              connectionId={connectionId}
+            />
+          )}
+          {userCanUpdate && inValidation.length > 0 && (
+            <DocumentSection
+              title={t('DocumentStatus.InValidation')}
+              documents={inValidation}
+              displayMode={selectedDisplayMode}
+            />
+          )}
+          {published.length > 0 && (
+            <DocumentSection
+              title={
+                userCanUpdate && (draft.length > 0 || inValidation.length > 0)
+                  ? t('DocumentStatus.Published')
+                  : undefined
+              }
+              documents={published}
+              displayMode={selectedDisplayMode}
             />
           )}
         </div>

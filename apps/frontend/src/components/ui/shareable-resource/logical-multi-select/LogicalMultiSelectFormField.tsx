@@ -1,3 +1,8 @@
+import { trackEvent } from '@/lib/analytics/analytics.client';
+import {
+  type AnalyticsFilter,
+  buildFilterApplyEvents,
+} from '@/utils/analytics/filter-analytics.utils';
 import { Checkbox } from '@filigran/design-system';
 import * as React from 'react';
 import { useMemo } from 'react';
@@ -43,11 +48,12 @@ interface MultiSelectFormFieldProps<
   keyLabel?: keyof T;
   keyValue?: keyof T;
   keyChildren?: keyof T;
-  initialValue?: Selection;
+  value: Selection;
   noResultString: string;
   onValueChange: (value: Selection) => void;
   optionLabel: string;
   facetCounts?: Record<string, number>;
+  analyticsFilter?: AnalyticsFilter;
 }
 
 const LogicalMultiSelectFormField = React.forwardRef<
@@ -60,19 +66,16 @@ const LogicalMultiSelectFormField = React.forwardRef<
       keyLabel = 'label',
       keyValue = 'value',
       keyChildren = 'children',
-      initialValue,
+      value: selectedValues,
       onValueChange,
       optionLabel,
       noResultString = 'No results found',
       facetCounts,
+      analyticsFilter,
       ...props
     },
     ref
   ) => {
-    const [selectedValues, setSelectedValues] = React.useState<Selection>(
-      initialValue || {}
-    );
-
     const flatOptions = useMemo<FlatOption[]>(() => {
       const res: FlatOption[] = [];
       for (const parent of options) {
@@ -93,6 +96,24 @@ const LogicalMultiSelectFormField = React.forwardRef<
       }
       return res;
     }, [options, keyValue, keyLabel, keyChildren]);
+
+    const changeSelection = (newSelection: Selection) => {
+      if (analyticsFilter) {
+        buildFilterApplyEvents(
+          {
+            ...analyticsFilter,
+            valueLabels:
+              analyticsFilter.valueLabels ??
+              Object.fromEntries(
+                flatOptions.map(({ value, label }) => [value, label])
+              ),
+          },
+          selectedValues,
+          newSelection
+        ).forEach((event) => trackEvent('filter_apply', event));
+      }
+      onValueChange(newSelection);
+    };
 
     const getChildIdsForParent = (parentValue: string): string[] => {
       const parent = options.find((o) => String(o[keyValue]) === parentValue);
@@ -164,8 +185,7 @@ const LogicalMultiSelectFormField = React.forwardRef<
           }
         }
       }
-      setSelectedValues(newSelection);
-      onValueChange(newSelection);
+      changeSelection(newSelection);
     };
 
     const toggleParent = (parentValue: string) => {
@@ -189,8 +209,7 @@ const LogicalMultiSelectFormField = React.forwardRef<
         }
       }
 
-      setSelectedValues(newSelection);
-      onValueChange(newSelection);
+      changeSelection(newSelection);
     };
 
     return (

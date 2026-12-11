@@ -3,6 +3,8 @@
 import { PortalContext } from '@/components/me/AppPortalContext';
 import { Avatar } from '@/components/ui/avatar';
 import { useTranslate } from '@/hooks/use-translate';
+import { analyticsId } from '@/lib/analytics/analytics.ids';
+import { getGravatarSizedUrl } from '@/utils/format/gravatar';
 import {
   Button,
   Card,
@@ -14,6 +16,9 @@ import {
 import { EditIcon } from '@filigran/icon';
 import React, { useContext, useRef, useState } from 'react';
 
+// Displayed size of the profile picture in px: keep it in step with the size-24 of its wrapper.
+const PROFILE_PICTURE_SIZE = 96;
+
 interface ProfileFormPictureProps {
   onSubmit: (files: (File | null)[]) => void;
 }
@@ -24,6 +29,8 @@ export const ProfileFormPicture = ({ onSubmit }: ProfileFormPictureProps) => {
   const inputRef = useRef<HTMLInputElement>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [preview, setPreview] = useState<string | null>(null);
+  // Both names are nullable: with neither, the alt names no one rather than reading "Avatar of ".
+  const userName = [me?.first_name, me?.last_name].filter(Boolean).join(' ');
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -52,7 +59,7 @@ export const ProfileFormPicture = ({ onSubmit }: ProfileFormPictureProps) => {
   return (
     <Card>
       <CardHeader>
-        <CardTitle as="h3">{t('ProfilePage.Picture')}</CardTitle>
+        <CardTitle as="h2">{t('ProfilePage.Picture')}</CardTitle>
       </CardHeader>
       <CardContent clamp={0}>
         <input
@@ -63,13 +70,29 @@ export const ProfileFormPicture = ({ onSubmit }: ProfileFormPictureProps) => {
           onChange={handleFileChange}
         />
         <div
+          {...analyticsId('account_picture_select')}
           className="size-24 cursor-pointer"
           onClick={() => inputRef.current?.click()}>
-          <Avatar src={preview || me?.picture || undefined} />
+          {/* The stored URL (with its cache-buster), not the optimiser copy: the user sees a new
+              picture at once, while the optimised views catch up within the backend cache lifetime. */}
+          <Avatar
+            src={getGravatarSizedUrl(
+              preview || me?.picture || undefined,
+              PROFILE_PICTURE_SIZE
+            )}
+            alt={
+              userName
+                ? t('ProfilePage.AvatarAlt', { name: userName })
+                : t('ProfilePage.AvatarAltWithoutName')
+            }
+            size={PROFILE_PICTURE_SIZE}
+            loading="eager"
+          />
         </div>
       </CardContent>
       <CardFooter>
         <Button
+          {...analyticsId('account_picture_select')}
           priority="tertiary"
           aria-label={t('Utils.Edit')}
           className="ml-2"
@@ -78,6 +101,7 @@ export const ProfileFormPicture = ({ onSubmit }: ProfileFormPictureProps) => {
           {t('Utils.Edit')}
         </Button>
         <Button
+          {...analyticsId('account_picture_upload')}
           aria-label={t('ProfilePage.UpdatePicture')}
           onClick={handleSubmit}>
           {t('Utils.Update')}

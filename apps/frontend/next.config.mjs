@@ -127,6 +127,8 @@ const nextConfig = {
       'https://www.googletagmanager.com',
       'https://snap.licdn.com',
       'https://copilot.filigran.ai',
+      'https://*.clarity.ms',
+      'https://c.bing.com',
       ...hubspotScriptHosts,
       ...(isDev ? ["'unsafe-eval'", ...apolloCdnHosts] : []),
     ].join(' ');
@@ -154,6 +156,8 @@ const nextConfig = {
       'https://track-eu1.hubspot.com',
       'https://*.filigran.io',
       'https://*.filigran.ai',
+      'https://*.clarity.ms',
+      'https://c.bing.com',
       ...(!isProductionOrStaging ? apolloCdnHosts : []),
     ].join(' ');
 
@@ -200,6 +204,10 @@ const nextConfig = {
             key: 'X-Frame-Options',
             value: 'DENY',
           },
+          {
+            key: 'X-Content-Type-Options',
+            value: 'nosniff',
+          },
         ],
       },
     ];
@@ -227,13 +235,6 @@ const nextConfig = {
   },
   skipTrailingSlashRedirect: true,
   reactStrictMode: true,
-  compiler: {
-    relay: {
-      src: './',
-      language: 'typescript',
-      artifactDirectory: '__generated__',
-    },
-  },
   turbopack: {
     rules: {
       '*.svg': {

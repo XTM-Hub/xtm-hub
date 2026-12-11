@@ -1,19 +1,23 @@
 'use client';
 
 import { PlatformMetadataMapping } from '@/components/registration/PlatformIdentifierMapping';
+import { ResourceViewTracker } from '@/components/service/document/ResourceViewTracker';
 import { DisabledActionTooltip } from '@/components/ui/DisabledActionTooltip';
 import { ShareLinkButton } from '@/components/ui/share-link/ShareLinkButton';
 import { useTranslate } from '@/hooks/use-translate';
-import { isValueInEnum } from '@/utils/is-value-in-enum';
+import { analyticsId } from '@/lib/analytics/analytics.ids';
+import { type AnalyticsDeployEligibility } from '@/lib/analytics/analytics.types';
+import { portalGraphqlClient } from '@/lib/graphql-client';
 import { getPlatformIdentifier } from '@/utils/platform';
-import { buildSignupRedirect } from '@/utils/redirect';
+import {
+  buildPrivateCounterpartTarget,
+  buildSignupRedirect,
+} from '@/utils/redirect';
 import {
   isConnectorResource,
-  PublicDocumentDetailsData,
-  ServiceSlug,
+  PublicDocumentByServiceSlugItem,
 } from '@/utils/shareable-resources/shareable-resources.types';
 import {
-  getServiceInfo,
   isResourceDeployable,
   isResourceDownloadable,
 } from '@/utils/shareable-resources/utils/shareable-resources.client.utils';
@@ -26,34 +30,51 @@ import {
   TooltipTrigger,
 } from '@filigran/design-system';
 import { DownloadIcon } from '@filigran/icon';
+import { useMeAnalyticsQuery } from '@graphql/generated';
+import { meAnalyticsKeys } from '@graphql/me/me.keys';
 import Link from 'next/link';
+import { usePathname } from 'next/navigation';
+
+const resolvePublicDeployEligibility = ({
+  isDeployAvailable,
+  isSignedOut,
+}: {
+  isDeployAvailable: boolean;
+  isSignedOut: boolean;
+}): AnalyticsDeployEligibility | undefined => {
+  if (!isDeployAvailable) {
+    return 'Resource not deployable';
+  }
+  return isSignedOut ? 'Signed out' : undefined;
+};
 
 interface PublicResourceActionsProps {
-  documentData: PublicDocumentDetailsData;
-  serviceInstance: { id: string; slug: string | null | undefined };
+  documentData: PublicDocumentByServiceSlugItem;
   pageUrl: string;
   shareTooltipText?: string;
 }
 
 export const PublicResourceActions = ({
   documentData,
-  serviceInstance,
   pageUrl,
   shareTooltipText,
 }: PublicResourceActionsProps) => {
   const t = useTranslate();
+  const { data: meData, isPending: isMePending } = useMeAnalyticsQuery(
+    portalGraphqlClient,
+    undefined,
+    { queryKey: meAnalyticsKeys.detail(), enabled: false }
+  );
 
-  const privateResourceLink = isValueInEnum(serviceInstance.slug, ServiceSlug)
-    ? getServiceInfo(
-        { id: serviceInstance.id, slug: serviceInstance.slug },
-        documentData.id
-      )?.link
-    : undefined;
-  const signupHref = buildSignupRedirect(privateResourceLink);
+  const pathname = usePathname();
+  const signupHref = buildSignupRedirect(
+    pathname ? buildPrivateCounterpartTarget(pathname) : undefined
+  );
 
   const isConnector = isConnectorResource(documentData);
   const showDeploy = isResourceDeployable(documentData);
   const canDeploy = !isConnector || documentData.manager_supported;
+  const isDeployAvailable = showDeploy && canDeploy;
   const deployLabel = t('Service.ShareableResources.Deploy.DeployPlatform', {
     platformName:
       PlatformMetadataMapping[getPlatformIdentifier(documentData.type)].name,
@@ -61,7 +82,17 @@ export const PublicResourceActions = ({
 
   return (
     <div className="flex items-center gap-2 ml-auto">
+      {!isMePending && (
+        <ResourceViewTracker
+          resource={documentData}
+          deployEligibility={resolvePublicDeployEligibility({
+            isDeployAvailable,
+            isSignedOut: meData?.me === null,
+          })}
+        />
+      )}
       <ShareLinkButton
+        analyticsId="resource_share"
         documentId={documentData.id}
         url={pageUrl}
         tooltipText={shareTooltipText}
@@ -79,7 +110,10 @@ export const PublicResourceActions = ({
                   className="z-[2]"
                   aria-label={t('Service.ShareableResources.Download')}
                   icon={<DownloadIcon className="h-4 w-4" />}>
-                  <Link href={signupHref} />
+                  <Link
+                    {...analyticsId('resource_download_signup')}
+                    href={signupHref}
+                  />
                 </IconButton>
               </TooltipTrigger>
               <TooltipContent>
@@ -91,7 +125,11 @@ export const PublicResourceActions = ({
           <Button
             asChild
             className="whitespace-nowrap">
-            <Link href={signupHref}>{t('PublicResourcePage.Download')}</Link>
+            <Link
+              {...analyticsId('resource_download_signup')}
+              href={signupHref}>
+              {t('PublicResourcePage.Download')}
+            </Link>
           </Button>
         ))}
       {showDeploy &&
@@ -99,7 +137,11 @@ export const PublicResourceActions = ({
           <Button
             asChild
             className="whitespace-nowrap">
-            <Link href={signupHref}>{deployLabel}</Link>
+            <Link
+              {...analyticsId('resource_deploy_signup')}
+              href={signupHref}>
+              {deployLabel}
+            </Link>
           </Button>
         ) : (
           <DisabledActionTooltip

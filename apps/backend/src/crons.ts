@@ -3,9 +3,11 @@ import portalConfig from './config';
 import { requestContext } from './context/request.context';
 import { DeploymentApp } from './modules/deployment/deployment.app';
 import { ServiceGroupApp } from './modules/deployment/group/service-group.app';
+import { DocumentApp } from './modules/document/document.app';
 import { NewsFeedApp } from './modules/news-feed/news-feed.app';
 import { UserAccountStatusSyncApp } from './modules/organization-management/user/user-account-status-sync/user-account-status-sync.app';
 import { UserOrganizationApp } from './modules/organization-management/user/user-organization/user-organization.app';
+import { PlatformAssertionApp } from './modules/registration/platform-assertion/platform-assertion.app';
 import { EpicApp } from './modules/xtm-platform-roadmap/epic.app';
 import { CRONS_USER_CONTEXT } from './portal.const';
 import { logApp } from './utils/app-logger.util';
@@ -78,6 +80,28 @@ const syncUserAccountStatus = async (): Promise<void> => {
   });
 };
 
+const sendResourceNotPublishedReminder = async (): Promise<void> => {
+  logApp.info('Running sendResourceNotPublishedReminder job');
+  await requestContext.run(CRONS_USER_CONTEXT, async () => {
+    try {
+      await DocumentApp.sendResourceNotPublishedReminder();
+    } catch (error) {
+      logApp.error('sendResourceNotPublishedReminder job failed:', { error });
+    }
+  });
+};
+
+const purgeExpiredPlatformAssertionIds = async (): Promise<void> => {
+  logApp.info('Running purgeExpiredPlatformAssertionIds job');
+  await requestContext.run(CRONS_USER_CONTEXT, async () => {
+    try {
+      await PlatformAssertionApp.purgeExpiredAssertionIds();
+    } catch (error) {
+      logApp.error('purgeExpiredPlatformAssertionIds job failed:', { error });
+    }
+  });
+};
+
 export const initCronJobs = () => {
   logApp.info('Initializing cron jobs');
   scheduledTasks.push(cron.schedule('0 2 * * *', expireTrials));
@@ -89,6 +113,12 @@ export const initCronJobs = () => {
   );
   scheduledTasks.push(cron.schedule('0 3 * * *', cleanExpiredTrialGroups));
   scheduledTasks.push(cron.schedule('0 4 * * *', cleanExpiredNewsFeedItems));
+  scheduledTasks.push(
+    cron.schedule('0 5 * * *', purgeExpiredPlatformAssertionIds)
+  );
+  scheduledTasks.push(
+    cron.schedule('0 10 * * 1', sendResourceNotPublishedReminder)
+  );
   if (portalConfig.auth0_sync.enabled) {
     // Environments restored from production share the Auth0 tenant and keep
     // real accounts, so the sync is enabled explicitly per environment.

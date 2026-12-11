@@ -1,8 +1,19 @@
+export enum UnauthenticatedErrorCode {
+  Unauthenticated = 'UNAUTHENTICATED',
+  PlatformAssertionInvalid = 'PLATFORM_ASSERTION_INVALID',
+  PlatformKeyMismatch = 'PLATFORM_KEY_MISMATCH',
+  PlatformTokenRefused = 'PLATFORM_TOKEN_REFUSED',
+}
+
 export enum ForbiddenErrorCode {
+  ForbiddenAccess = 'FORBIDDEN_ACCESS',
+  ReadOnlyApiToken = 'READ_ONLY_API_TOKEN',
+  NotAllowedWithApiToken = 'NOT_ALLOWED_WITH_API_TOKEN',
   MissingCapabilityOnOrganization = 'MISSING_CAPABILITY_ON_ORGANIZATION',
   MissingCapabilityOnService = 'MISSING_CAPABILITY_ON_SERVICE',
   ServiceInstanceNotPublic = 'SERVICE_INSTANCE_NOT_PUBLIC',
   RegistrationOnAnotherOrganizationForbidden = 'REGISTRATION_ON_ANOTHER_ORGANIZATION_FORBIDDEN',
+  TrialPlatformCannotBeUnregistered = 'TRIAL_PLATFORM_CANNOT_BE_UNREGISTERED',
   UserIsNotInOrganization = 'USER_IS_NOT_IN_ORGANIZATION',
   AlreadySubscribed = 'ALREADY_SUBSCRIBED',
   EditCapabilitiesCantRemoveLastManageAccess = 'EDIT_CAPABILITIES_CANT_REMOVE_LAST_MANAGE_ACCESS',
@@ -49,9 +60,11 @@ export enum ForbiddenErrorCode {
   OpenVotingRoundWithoutActiveFeature = 'OPEN_VOTING_ROUND_WITHOUT_ACTIVE_FEATURE',
   RolePortalProtected = 'ROLE_PORTAL_PROTECTED',
   CantDeleteBlogpostNewsFeedItem = 'CANT_DELETE_BLOGPOST_NEWS_FEED_ITEM',
+  SetUserPasswordNotAllowed = 'SET_USER_PASSWORD_NOT_ALLOWED',
 }
 
 export enum BadRequestErrorCode {
+  InvalidApiToken = 'INVALID_API_TOKEN',
   InvalidImageUrl = 'INVALID_IMAGE_URL',
   InvalidPlatformConfiguration = 'INVALID_PLATFORM_CONFIGURATION',
   PlatformNotRegistered = 'PLATFORM_NOT_REGISTERED',
@@ -61,9 +74,10 @@ export enum BadRequestErrorCode {
   MissingStartOrEndDate = 'MISSING_START_OR_END_DATE',
   DeploymentRequestStatusUpdateNotAllowed = 'DEPLOYMENT_REQUEST_STATUS_UPDATE_NOT_ALLOWED',
   InvalidPlatformId = 'INVALID_PLATFORM_ID',
+  InvalidPlatformKeyEnrollment = 'INVALID_PLATFORM_KEY_ENROLLMENT',
   InvalidPlatformVersion = 'INVALID_PLATFORM_VERSION',
+  InvalidReleaseDate = 'INVALID_RELEASE_DATE',
   ServiceGroupsLinkedToMultipleServiceInstances = 'SERVICE_GROUPS_LINKED_TO_MULTIPLE_SERVICE_INSTANCES',
-  OrganizationDoesNotMatchSelectedOrganization = 'ORGANIZATIONS_DOES_NOT_MATCH_SELECTED_ORGANIZATION',
   DeploymentRequestHubStatusNotQueued = 'DEPLOYMENT_REQUEST_HUB_STATUS_NOT_QUEUED',
   DocumentMissingMetadata = 'DOCUMENT_MISSING_METADATA',
   InvalidSSOGroupRolePortal = 'INVALID_SSO_GROUP_ROLE_PORTAL',
@@ -72,6 +86,7 @@ export enum BadRequestErrorCode {
   MissingAutoRegisterPlatformArgument = 'MISSING_AUTO_REGISTER_PLATFORM_ARGUMENT',
   DocumentFileMissing = 'DOCUMENT_FILE_MISSING',
   NewsFeedBlogpostEmptyFeed = 'NEWS_FEED_BLOGPOST_EMPTY_FEED',
+  NewsFeedBlogpostSyncFailed = 'NEWS_FEED_BLOGPOST_SYNC_FAILED',
   TenantIdMandatory = 'TENANT_ID_MANDATORY',
   TenantIdNotSupported = 'TENANT_ID_NOT_SUPPORTED',
   NewsFeedItemMissingTitle = 'NEWS_FEED_ITEM_MISSING_TITLE',
@@ -87,8 +102,21 @@ export enum BadRequestErrorCode {
   InvalidContentTranslationKey = 'INVALID_CONTENT_TRANSLATION_KEY',
   UserStatusChangedConcurrently = 'USER_STATUS_CHANGED_CONCURRENTLY',
   TooManyEmails = 'TOO_MANY_EMAILS',
+  TooManyRequests = 'TOO_MANY_REQUESTS',
   VotableFeatureProductNotVotable = 'VOTABLE_FEATURE_PRODUCT_NOT_VOTABLE',
   InvalidDocumentStatusTransition = 'INVALID_DOCUMENT_STATUS_TRANSITION',
+  MetaDescriptionRequired = 'META_DESCRIPTION_REQUIRED',
+  MetaDescriptionTooShort = 'META_DESCRIPTION_TOO_SHORT',
+  MetaDescriptionTooLong = 'META_DESCRIPTION_TOO_LONG',
+  MetaDescriptionInvalidDash = 'META_DESCRIPTION_INVALID_DASH',
+  MetaDescriptionMatchesTitle = 'META_DESCRIPTION_MATCHES_TITLE',
+  InvalidDocumentCreationStatus = 'INVALID_DOCUMENT_CREATION_STATUS',
+  InvalidSaasManagerInstance = 'INVALID_SAAS_MANAGER_INSTANCE',
+  InvalidFilterKey = 'INVALID_FILTER_KEY',
+  InvalidOrderBy = 'INVALID_ORDER_BY',
+  InvalidSaasPlatformContractEndRange = 'INVALID_SAAS_PLATFORM_CONTRACT_END_RANGE',
+  InvalidIdentifier = 'INVALID_IDENTIFIER',
+  InvalidInput = 'INVALID_INPUT',
 }
 
 export enum UnknownErrorCode {
@@ -148,6 +176,7 @@ export enum AlreadyExistsErrorCode {
 }
 
 export enum NotFoundErrorCode {
+  NotFound = 'NOT_FOUND',
   ServiceInstanceNotFound = 'SERVICE_INSTANCE_NOT_FOUND',
   SeoServiceInstanceNotFound = 'SEO_SERVICE_INSTANCE_NOT_FOUND',
   ServiceDefinitionNotFound = 'SERVICE_DEFINITION_NOT_FOUND',
@@ -173,6 +202,7 @@ export enum NotFoundErrorCode {
 }
 
 export const ErrorCode = {
+  ...UnauthenticatedErrorCode,
   ...ForbiddenErrorCode,
   ...BadRequestErrorCode,
   ...AlreadyExistsErrorCode,

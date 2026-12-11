@@ -3,7 +3,6 @@ import {
   SubscriptionConnection,
   SubscriptionOrdering,
 } from '../../__generated__/resolvers-types';
-import { requestContext } from '../../context/request.context';
 import { OrganizationId } from '../../model/kanel/public/Organization';
 import ServiceCapability from '../../model/kanel/public/ServiceCapability';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
@@ -16,18 +15,20 @@ import SubscriptionCapability, {
   SubscriptionCapabilityId,
 } from '../../model/kanel/public/SubscriptionCapability';
 import UserService from '../../model/kanel/public/UserService';
-import { isUserAdminPlatform } from '../../security/access';
 import { restrictSubscriptionToUserOrganization } from '../../security/restriction/subscription';
 import { restrictUserServiceToUserOrganization } from '../../security/restriction/user-service';
-import { UnknownErrorCode } from '../../utils/error/error.code';
+import { logApp } from '../../utils/app-logger.util';
+import { ErrorCode } from '../../utils/error/error.code';
 import { formatRawObject } from '../../utils/query-raw.util';
 
 export const SubscriptionDomain = {
   loadSubscriptions: async (opts: QueryOpts) => {
     const { filters, searchTerm, orderBy } = opts;
-    const subscriptionOrderBy = getSubscriptionOrdering(orderBy);
+    // A value that is not an ordering is refused by paginate, which maps the ordering to its column
+    const subscriptionOrderBy: string =
+      orderBy || SubscriptionOrdering.StartDate;
     const normalizedSearchTerm = searchTerm?.trim();
-    const orderingsRequiringServiceInstanceJoin = [
+    const orderingsRequiringServiceInstanceJoin: string[] = [
       SubscriptionOrdering.ServiceName,
       SubscriptionOrdering.ServiceDescription,
       SubscriptionOrdering.ServiceProvider,
@@ -52,7 +53,7 @@ export const SubscriptionDomain = {
       'Subscription',
       {
         ...opts,
-        orderBy: mapSubscriptionOrderingToColumn(subscriptionOrderBy),
+        orderBy: subscriptionOrderBy,
         filters,
         searchTerm: undefined,
       },
@@ -132,9 +133,18 @@ export const SubscriptionDomain = {
   ): Promise<Subscription> => {
     const [createdSubscription] = await db<Subscription>('Subscription')
       .insert(data)
+      .onConflict(['organization_id', 'service_instance_id'])
+      .ignore()
       .returning('*');
     if (!createdSubscription) {
-      throw new Error(UnknownErrorCode.ServiceSubscriptionError);
+      logApp.warn(
+        'Subscription already exists for this organization and service instance',
+        {
+          organizationId: data.organization_id,
+          serviceInstanceId: data.service_instance_id,
+        }
+      );
+      throw new Error(ErrorCode.AlreadySubscribed);
     }
     return createdSubscription;
   },
@@ -180,13 +190,8 @@ export const SubscriptionDomain = {
   loadSubscriptionWithOrganizationAndCapabilitiesBy: async (
     field: SubscriptionMutator
   ) => {
-    const user = requestContext.requireUser();
-    const query = db<Subscription>('Subscription');
-    if (!isUserAdminPlatform(user)) {
-      query.tap(restrictSubscriptionToUserOrganization);
-    }
-
-    return query
+    return db<Subscription>('Subscription')
+      .tap(restrictSubscriptionToUserOrganization)
       .where(field)
       .leftJoin(
         'Organization',
@@ -290,11 +295,9 @@ const buildLoadSubscriptionsQuery = ({
   shouldJoinOrganization: boolean;
   shouldJoinServiceInstanceAndDefinition: boolean;
 }) => {
-  const user = requestContext.requireUser();
-  const queryContext = db<Subscription>('Subscription');
-  if (!isUserAdminPlatform(user)) {
-    queryContext.tap(restrictSubscriptionToUserOrganization);
-  }
+  const queryContext = db<Subscription>('Subscription').tap(
+    restrictSubscriptionToUserOrganization
+  );
 
   if (shouldJoinOrganization) {
     queryContext.leftJoin(
@@ -342,30 +345,4 @@ const buildLoadSubscriptionsQuery = ({
   }
 
   return queryContext;
-};
-
-const subscriptionOrderings = new Set(Object.values(SubscriptionOrdering));
-const getSubscriptionOrdering = (
-  orderBy: string | null | undefined
-): SubscriptionOrdering => {
-  if (orderBy && subscriptionOrderings.has(orderBy as SubscriptionOrdering)) {
-    return orderBy as SubscriptionOrdering;
-  }
-  return SubscriptionOrdering.StartDate;
-};
-
-const SUBSCRIPTION_ORDERING_TO_COLUMN: Record<SubscriptionOrdering, string> = {
-  [SubscriptionOrdering.OrganizationName]: 'Organization.name',
-  [SubscriptionOrdering.StartDate]: 'Subscription.start_date',
-  [SubscriptionOrdering.EndDate]: 'Subscription.end_date',
-  [SubscriptionOrdering.ServiceName]: 'ServiceInstance.name',
-  [SubscriptionOrdering.ServiceDescription]: 'ServiceDefinition.description',
-  [SubscriptionOrdering.ServiceType]: 'ServiceDefinition.identifier',
-  [SubscriptionOrdering.ServiceProvider]: 'ServiceDefinition.name',
-};
-
-const mapSubscriptionOrderingToColumn = (
-  orderBy: SubscriptionOrdering
-): string => {
-  return SUBSCRIPTION_ORDERING_TO_COLUMN[orderBy] ?? 'Subscription.start_date';
 };

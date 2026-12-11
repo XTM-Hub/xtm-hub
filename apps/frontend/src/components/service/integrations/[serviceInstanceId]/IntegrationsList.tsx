@@ -1,19 +1,18 @@
 import ShareableResourceServiceList from '@/components/service/components/ShareableResourceServiceList';
 import { useIntegrationListStorage } from '@/components/service/integrations/[serviceInstanceId]/use-integration-list-storage';
+import { LogicalFilters } from '@/hooks/use-logical-filters-from-storage';
 import { ShareableResourceType } from '@/utils/shareable-resources/shareable-resources.types';
-import { documentsQuery } from '@generated/documentsQuery.graphql';
-import { serviceInstance_fragment$data } from '@generated/serviceInstance_fragment.graphql';
-import { PreloadedQuery } from 'react-relay';
+import { ServiceInstanceItemFragment } from '@graphql/generated';
 
 interface IntegrationsListProps {
-  queryRef: PreloadedQuery<documentsQuery>;
-  serviceInstance: serviceInstance_fragment$data;
+  logicalFilters: LogicalFilters;
+  serviceInstance: ServiceInstanceItemFragment;
   search: string;
   onSearchChange: (v: string) => void;
 }
 
 const IntegrationsList = ({
-  queryRef,
+  logicalFilters,
   serviceInstance,
   search,
   onSearchChange,
@@ -22,7 +21,7 @@ const IntegrationsList = ({
 
   return (
     <ShareableResourceServiceList
-      queryRef={queryRef}
+      logicalFilters={logicalFilters}
       serviceInstance={serviceInstance}
       search={search}
       onSearchChange={onSearchChange}

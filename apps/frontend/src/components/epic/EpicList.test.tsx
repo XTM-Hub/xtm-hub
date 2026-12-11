@@ -1,21 +1,21 @@
 import { EpicList } from '@/components/epic/EpicList';
-import { EpicListContext } from '@/hooks/use-epic-list-context';
 import { APP_PATH } from '@/utils/path/constant';
 import { mockGraphqlQuery } from '@/utils/test/msw/graphql-api';
 import { mswServer } from '@/utils/test/msw/server';
 import testRender from '@/utils/test/test-render';
-import { epic_fragment$data } from '@generated/epic_fragment.graphql';
-import { serviceInstance_fragment$data } from '@generated/serviceInstance_fragment.graphql';
 import {
   CurrentVotingRoundCalloutQuery,
   EditionType,
+  EpicFieldsFragment,
   EpicType,
   FiligranProduct,
   OrganizationCapability,
   SeoServiceInstanceItemFragment,
+  ServiceInstanceItemFragment,
   ServiceRestriction,
   Timeline,
 } from '@graphql/generated';
+import { mockEpic } from '@graphql/mocks';
 import { screen } from '@testing-library/react';
 import { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -54,7 +54,6 @@ vi.mock('usehooks-ts', async (importOriginal) => {
 });
 
 const GQL_OPERATION_CALLOUT = 'CurrentVotingRoundCallout';
-const CONNECTION_ID = 'connection-id-1';
 const SERVICE_INSTANCE_ID = 'service-instance-1';
 const SUBSCRIPTION_ID = 'subscription-id-1';
 const NOW_EPIC_TITLE = 'Now epic';
@@ -73,29 +72,35 @@ const mockCurrentRound = (
   );
 
 const makeEpic = (
-  overrides: Partial<epic_fragment$data> = {}
-): epic_fragment$data => ({
-  id: 'epic-id',
-  short_description: 'short description',
-  description: 'description',
-  problem_to_solve: 'problem to solve',
-  proposed_solution: 'proposed solution',
-  expected_value: 'expected value',
-  title: NOW_EPIC_TITLE,
-  timeline: Timeline.Now,
-  edition_type: EditionType.CommunityEdition,
-  products: [FiligranProduct.Opencti],
-  active: true,
-  epic_type: EpicType.Other,
-  created_at: '2026-01-01T00:00:00.000Z',
-  updated_at: '2026-01-01T00:00:00.000Z',
-  ...overrides,
-});
+  overrides: Partial<EpicFieldsFragment> = {}
+): EpicFieldsFragment =>
+  mockEpic({
+    id: 'epic-id',
+    short_description: 'short description',
+    description: 'description',
+    problem_to_solve: 'problem to solve',
+    proposed_solution: 'proposed solution',
+    expected_value: 'expected value',
+    title: NOW_EPIC_TITLE,
+    timeline: Timeline.Now,
+    edition_type: EditionType.CommunityEdition,
+    products: [FiligranProduct.Opencti],
+    slack_link: null,
+    active: true,
+    epic_type: EpicType.Other,
+    created_at: '2026-01-01T00:00:00.000Z',
+    updated_at: '2026-01-01T00:00:00.000Z',
+    ...overrides,
+  });
 
-const serviceInstance = {
+const serviceInstance: ServiceInstanceItemFragment = {
   id: SERVICE_INSTANCE_ID,
+  name: 'Service',
+  description: null,
+  slug: null,
   capabilities: [],
-} as serviceInstance_fragment$data;
+  service_definition: null,
+};
 const seoServiceInstance = {
   id: SERVICE_INSTANCE_ID,
 } as SeoServiceInstanceItemFragment;
@@ -114,12 +119,10 @@ const renderEpicList = (
 
   return {
     ...testRender(
-      <EpicListContext.Provider value={{ connectionID: CONNECTION_ID }}>
-        <EpicList
-          {...defaultProps}
-          {...propsOverrides}
-        />
-      </EpicListContext.Provider>,
+      <EpicList
+        {...defaultProps}
+        {...propsOverrides}
+      />,
       { me: { selected_org_capabilities: organizationCapabilities } }
     ),
     props: { ...defaultProps, ...propsOverrides },
@@ -139,6 +142,44 @@ describe('EpicList', () => {
 
   afterEach(() => {
     vi.useRealTimers();
+  });
+
+  it('should render each epic as a direct list item of its timeline list', () => {
+    // Given
+    const epics = [
+      makeEpic({
+        id: 'now-epic',
+        title: NOW_EPIC_TITLE,
+        timeline: Timeline.Now,
+      }),
+    ];
+
+    // When
+    renderEpicList({ epics });
+
+    // Then
+    const items = screen.getAllByRole('listitem');
+    expect(items.length).toBeGreaterThan(0);
+    items.forEach((item) => expect(item.parentElement?.tagName).toBe('UL'));
+  });
+
+  it('should title each timeline as a second-level heading', () => {
+    // Given
+    const epics = [
+      makeEpic({
+        id: 'now-epic',
+        title: NOW_EPIC_TITLE,
+        timeline: Timeline.Now,
+      }),
+    ];
+
+    // When
+    renderEpicList({ epics });
+
+    // Then
+    expect(
+      screen.getByRole('heading', { level: 2, name: 'Epic.Timeline.now' })
+    ).toBeInTheDocument();
   });
 
   it('should hide draft timeline when user cannot update or delete epics', () => {
@@ -260,12 +301,10 @@ describe('EpicList', () => {
 
     // When
     rerender(
-      <EpicListContext.Provider value={{ connectionID: CONNECTION_ID }}>
-        <EpicList
-          {...props}
-          selectedProducts={[FiligranProduct.Openaev]}
-        />
-      </EpicListContext.Provider>
+      <EpicList
+        {...props}
+        selectedProducts={[FiligranProduct.Openaev]}
+      />
     );
 
     // Then
@@ -333,10 +372,14 @@ describe('EpicList', () => {
 
   it('should pass detailed service instance to capability hooks when capabilities exist', () => {
     // Given
-    const detailedServiceInstance = {
+    const detailedServiceInstance: ServiceInstanceItemFragment = {
       id: SERVICE_INSTANCE_ID,
+      name: 'Service',
+      description: null,
+      slug: null,
       capabilities: [ServiceRestriction.ManageAccess],
-    } as serviceInstance_fragment$data;
+      service_definition: null,
+    };
 
     // When
     renderEpicList({ serviceInstance: detailedServiceInstance });

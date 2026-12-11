@@ -6,8 +6,6 @@ import unicorn from 'eslint-plugin-unicorn';
 const restrictedGlobalTestMocks = new Set([
   'next-intl',
   'next/navigation',
-  '@/relay/environment/registry',
-  '@/components/error-frontend-log.graphql',
   '@/hooks/use-registered-platforms',
   '@/hooks/use-is-feature-enabled',
 ]);
@@ -15,6 +13,26 @@ const restrictedGlobalTestMocks = new Set([
 const filigranUiImportPattern = {
   group: ['@filigran/ui', '@filigran/ui/*'],
   message: 'Import from `@filigran/design-system` or `@/components/ui/`.',
+};
+
+const deepRelativeImportRestriction = {
+  selector: 'ImportDeclaration[source.value=/^(\\.\\.\\/){2,}/]',
+  message: "Avoid deep relative imports. Use '@/...'.",
+};
+
+const clickableComponentNamePattern =
+  '/^(?:button|Button|IconButton|MenuItem|MenuSubTrigger|TabsTrigger|NavbarItem|NavbarSubmenuItem|ButtonGroupItem|IconActionsItem|Link|SheetTrigger|Switch|AccordionTrigger|SelectTrigger|ComboboxTrigger|MenuTrigger|PopoverTrigger|DialogTrigger|DialogClose)$/';
+
+const untaggedClickableRestriction = {
+  selector: [
+    'JSXOpeningElement',
+    `:matches([name.name=${clickableComponentNamePattern}], [name.name='a']:has(> JSXAttribute[name.name='href']), [name.name=/^[a-z]/]:has(> JSXAttribute[name.name='onClick']), :has(> JSXAttribute[name.name='role']:matches([value.value=/^(?:button|link|menuitem|tab)$/], [value.expression.value=/^(?:button|link|menuitem|tab)$/])))`,
+    ':not(:has(> JSXAttribute[name.name=/^(?:analyticsId|\\w+AnalyticsId|asChild)$/]))',
+    ":not(:has(> JSXAttribute[name.name='disabled']:matches(:not([value]), [value.expression.value=true])))",
+    ":not(:has(> JSXSpreadAttribute:matches([argument.callee.name='analyticsId'], [argument.left.callee.name='analyticsId'], [argument.right.callee.name='analyticsId'], [argument.consequent.callee.name='analyticsId'], [argument.alternate.callee.name='analyticsId'])))",
+  ].join(''),
+  message:
+    "Spread analyticsId() from '@/lib/analytics/analytics.ids' on this clickable element, or pass it an analyticsId prop.",
 };
 
 const getStringLiteralValue = (node) => {
@@ -352,6 +370,82 @@ const localThemeRulesPlugin = {
   },
 };
 
+// A `target` value that opens a new tab in at least one branch: `"_blank"`,
+// `{external ? '_blank' : undefined}`, `{external && '_blank'}`. A value held in
+// a variable (`target={target}`) is out of reach and stays on review.
+const mayOpenNewTab = (node) => {
+  switch (node?.type) {
+    case 'Literal':
+      return node.value === '_blank';
+    case 'JSXExpressionContainer':
+      return mayOpenNewTab(node.expression);
+    case 'ConditionalExpression':
+      return mayOpenNewTab(node.consequent) || mayOpenNewTab(node.alternate);
+    case 'LogicalExpression':
+      return mayOpenNewTab(node.left) || mayOpenNewTab(node.right);
+    default:
+      return false;
+  }
+};
+
+const containsNewTabHint = (node, visitorKeys) => {
+  if (!node || typeof node.type !== 'string') {
+    return false;
+  }
+  if (
+    node.type === 'JSXOpeningElement' &&
+    node.name.type === 'JSXIdentifier' &&
+    node.name.name === 'NewTabHint'
+  ) {
+    return true;
+  }
+  return (visitorKeys[node.type] ?? []).some((key) => {
+    const child = node[key];
+    return Array.isArray(child)
+      ? child.some((item) => containsNewTabHint(item, visitorKeys))
+      : containsNewTabHint(child, visitorKeys);
+  });
+};
+
+const localA11yRulesPlugin = {
+  rules: {
+    'new-tab-link-needs-hint': {
+      meta: {
+        type: 'problem',
+        docs: {
+          description:
+            'Require a <NewTabHint /> inside every element opened in a new tab with target="_blank" (WCAG 3.2.5, G201).',
+        },
+        schema: [],
+      },
+      create(context) {
+        return {
+          JSXAttribute(node) {
+            if (
+              node.name.type !== 'JSXIdentifier' ||
+              node.name.name !== 'target' ||
+              !mayOpenNewTab(node.value)
+            ) {
+              return;
+            }
+            const element = node.parent.parent;
+            const hasHint = element.children.some((child) =>
+              containsNewTabHint(child, context.sourceCode.visitorKeys)
+            );
+            if (!hasHint) {
+              context.report({
+                node,
+                message:
+                  'A link opened in a new tab must warn screen reader users: add `<NewTabHint />` as its last child.',
+              });
+            }
+          },
+        };
+      },
+    },
+  },
+};
+
 const eslintConfig = [
   {
     plugins: {
@@ -413,10 +507,8 @@ const eslintConfig = [
       ],
       'no-restricted-syntax': [
         'error',
-        {
-          selector: 'ImportDeclaration[source.value=/^(\\.\\.\\/){2,}/]',
-          message: "Avoid deep relative imports. Use '@/...'.",
-        },
+        deepRelativeImportRestriction,
+        untaggedClickableRestriction,
       ],
       'no-restricted-imports': [
         'error',
@@ -459,7 +551,7 @@ const eslintConfig = [
   // Default → kebab-case (utils, hooks, etc.)
   {
     files: ['**/*.{ts,tsx}'],
-    ignores: ['**/components/**', '**/__generated__/**'],
+    ignores: ['**/components/**'],
     rules: {
       'unicorn/filename-case': ['error', { case: 'kebabCase' }],
     },
@@ -501,11 +593,7 @@ const eslintConfig = [
   },
   {
     files: ['**/*.{ts,tsx}'],
-    ignores: [
-      '**/*.test.{ts,tsx}',
-      '**/*.spec.{ts,tsx}',
-      '**/__generated__/**',
-    ],
+    ignores: ['**/*.test.{ts,tsx}', '**/*.spec.{ts,tsx}'],
     plugins: {
       'xtm-hub-theme-rules': localThemeRulesPlugin,
     },
@@ -515,7 +603,6 @@ const eslintConfig = [
   },
   {
     files: ['**/*.{ts,tsx}'],
-    ignores: ['**/__generated__/**'],
     plugins: {
       'xtm-hub-theme-rules': localThemeRulesPlugin,
     },
@@ -524,11 +611,22 @@ const eslintConfig = [
     },
   },
   {
+    files: ['**/*.tsx'],
+    ignores: ['**/*.test.tsx', '**/*.spec.tsx'],
+    plugins: {
+      'xtm-hub-a11y-rules': localA11yRulesPlugin,
+    },
+    rules: {
+      'xtm-hub-a11y-rules/new-tab-link-needs-hint': 'error',
+    },
+  },
+  {
     files: ['**/*.test.{ts,tsx}'],
     plugins: {
       'xtm-hub-test-rules': localTestRulesPlugin,
     },
     rules: {
+      'no-restricted-syntax': ['error', deepRelativeImportRestriction],
       'xtm-hub-test-rules/no-remock-shared-globals': 'error',
     },
   },

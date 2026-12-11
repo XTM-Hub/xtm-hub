@@ -82,7 +82,7 @@ type Query {
   me: User
   usersWithCapabilitiesInOrganization(
     input: UsersWithCapabilitiesInOrganizationInput!
-  ): [OrganizationMemberContact!]! @auth
+  ): [OrganizationMemberContact!]!
   users(
     first: Int!
     after: ID
@@ -90,7 +90,7 @@ type Query {
     orderMode: OrderingMode!
     searchTerm: String
     filters: [Filter!]
-  ): UserConnection! @auth
+  ): UserConnection!
   pendingUsers(
     first: Int!
     after: ID
@@ -98,7 +98,7 @@ type Query {
     orderMode: OrderingMode!
     searchTerm: String
     filters: [Filter!]
-  ): UserConnection! @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
+  ): UserConnection!
 }
 
 input AdminEditUserInput {
@@ -106,6 +106,11 @@ input AdminEditUserInput {
   first_name: String
   last_name: String
   email: String
+  """
+  Sets the password of a local account. Platform administrators only, in development environments only.
+  An empty or null value leaves the password unchanged.
+  """
+  password: String
   organization_capabilities: [OrganizationCapabilitiesInput!]
 }
 
@@ -147,46 +152,43 @@ input BulkPendingUserFromOrganizationInput {
 
 type Mutation {
   # Admin
-  adminAddUser(input: AdminAddUserInput!): User @auth(portalCapa: [BYPASS])
+  adminAddUser(input: AdminAddUserInput!): User
   adminEditUser(id: ID!, input: AdminEditUserInput!): User!
-    @auth(portalCapa: [BYPASS])
-  deleteUser(id: ID!): User! @auth(portalCapa: [BYPASS])
+  deleteUser(id: ID!): User!
 
   # Management
   addUser(input: AddUserInput!): User
-    @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
   editUserCapabilities(id: ID!, input: EditUserCapabilitiesInput!): User!
-    @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
-  changeSelectedOrganization(organization_id: OrganizationId!): User @auth
+  changeSelectedOrganization(organization_id: OrganizationId!): User
   bulkRemovePendingUserFromOrganization(
     input: BulkPendingUserFromOrganizationInput!
-  ): Success @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
+  ): Success
   bulkAcceptPendingUserInOrganization(
     input: BulkPendingUserFromOrganizationInput!
-  ): Success @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
+  ): Success
   acceptPendingUserInOrganization(
     user_id: UserId!
     organization_id: OrganizationId!
-  ): User @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
+  ): User
   removePendingUserFromOrganization(
     user_id: UserId!
     organization_id: OrganizationId!
-  ): User @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
+  ): User
   removeUserFromOrganization(
     user_id: UserId!
     organization_id: OrganizationId!
-  ): User @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
+  ): User
 
   # Profile
-  editMeUser(input: EditMeUserInput!): User! @auth
-  uploadUserPicture(document: Upload!): User! @auth
-  resetPassword: Success! @auth
-  requestTransferPersonalSpace(new_email: String!): Success! @auth
-  transferPersonalSpace(requestId: ID!): Success! @auth
+  editMeUser(input: EditMeUserInput!): User!
+  uploadUserPicture(document: Upload!): User!
+  resetPassword: Success!
+  requestTransferPersonalSpace(new_email: String!): Success!
+  transferPersonalSpace(requestId: ID!): Success!
 
   # Login
   login(email: String!, password: String): User
-  logout: ID! @auth
+  logout: ID!
 
   # Contact
   ############ USED IN OpenCTI ############ DO NOT RENAME/REMOVE

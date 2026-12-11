@@ -12,9 +12,11 @@ import {
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
   requestContextRegistererUserSecondOrga,
+  requestContextSimpleUserFiligran2,
   TEST_ORGANIZATIONS,
 } from '../../../tests/tests.const';
 import {
+  CommercialModel,
   NewsFeedItemType,
   PlatformConfigurationStatus,
   PlatformContract,
@@ -30,11 +32,12 @@ import { NewsFeedDomain } from '../news-feed/news-feed.domain';
 import { PlatformConfigurationDomain } from './platform-configuration/platform-configuration.domain';
 import { RegistrationApp } from './registration.app';
 import { RegistrationConnectivityApp } from './registration.connectivity.app';
+import { RegistrationDomain } from './registration.domain';
 
 const HOUR_IN_MS = 60 * 60 * 1000;
 
-const registerOpenaevTenant = (platformId: string, tenantId: string) =>
-  RegistrationApp.registerPlatform({
+const registerOpenaevTenant = async (platformId: string, tenantId: string) => {
+  const { token } = await RegistrationApp.registerPlatform({
     organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
     platform: {
       id: platformId,
@@ -47,6 +50,8 @@ const registerOpenaevTenant = (platformId: string, tenantId: string) =>
     },
     identifier: PlatformIdentifier.Openaev,
   });
+  return token;
+};
 
 const loadTenantConfiguration = (platformId: string, tenantId: string) =>
   PlatformConfigurationDomain.loadConfigurationByPlatform(platformId, {
@@ -94,6 +99,13 @@ describe('registration connectivity app', () => {
   });
 
   describe('refreshPlatformRegistrationConnectivityStatus', () => {
+    let pushedInstanceIds: string[] = [];
+
+    afterEach(async () => {
+      await TestHelper.saasManagerInstance.delete(pushedInstanceIds);
+      pushedInstanceIds = [];
+    });
+
     it('should throw an error when version is not formatted as a semantic version', async () => {
       const call =
         RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatus(
@@ -191,7 +203,7 @@ describe('registration connectivity app', () => {
     it('should return active when an XTM One platform is registered', async () => {
       // Given
       const platformId = uuidv4();
-      const token = await RegistrationApp.registerPlatform({
+      const { token } = await RegistrationApp.registerPlatform({
         organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         platform: {
           id: platformId,
@@ -218,9 +230,154 @@ describe('registration connectivity app', () => {
       expect(result.status).toBe(PlatformRegistrationConnectivityStatus.Active);
     });
 
+    it('should return the stored commercial model when the platform is registered', async () => {
+      // Given
+      const platformId = uuidv4();
+      const { token } = await RegistrationApp.registerPlatform({
+        organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        platform: {
+          id: platformId,
+          url: 'http://example.com',
+          contract: PlatformContract.Ee,
+          title: 'Fake title',
+          version: '6.7.18',
+        },
+        identifier: PlatformIdentifier.Opencti,
+      });
+      const config =
+        await PlatformConfigurationDomain.loadConfigurationByPlatform(
+          platformId
+        );
+      await PlatformConfigurationDomain.updateConfiguration(
+        config!.service_instance_id,
+        { commercial_model: CommercialModel.Saas }
+      );
+
+      // When
+      const result =
+        await RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatus(
+          {
+            platformId,
+            token,
+            platformVersion: '6.7.18',
+            platformIdentifier: PlatformIdentifier.Opencti,
+          }
+        );
+
+      // Then
+      expect(result).toEqual({
+        status: PlatformRegistrationConnectivityStatus.Active,
+        commercialModel: CommercialModel.Saas,
+        organizationName: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME,
+      });
+    });
+
+    it.each([
+      [
+        'SAAS when the SaaS Manager pushed it as PROD',
+        'PROD',
+        CommercialModel.Saas,
+      ],
+      [
+        'OTHER when the SaaS Manager pushed it as another model',
+        'DEV',
+        CommercialModel.Other,
+      ],
+    ])(
+      'should return the commercial model of a platform stored as OTHER as %s',
+      async (_, pushedCommercialModel, expectedCommercialModel) => {
+        // Given
+        const platformId = uuidv4();
+        const { token } = await RegistrationApp.registerPlatform({
+          organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+          platform: {
+            id: platformId,
+            url: 'http://example.com',
+            contract: PlatformContract.Ee,
+            title: 'Fake title',
+            version: '6.7.18',
+          },
+          identifier: PlatformIdentifier.Opencti,
+        });
+        pushedInstanceIds.push(
+          await TestHelper.saasManagerInstance.create({
+            id: platformId,
+            data: { commercial_model: pushedCommercialModel },
+          })
+        );
+
+        // When
+        const result =
+          await RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatus(
+            {
+              platformId,
+              token,
+              platformVersion: '6.7.18',
+              platformIdentifier: PlatformIdentifier.Opencti,
+            }
+          );
+
+        // Then
+        expect(result.commercialModel).toBe(expectedCommercialModel);
+      }
+    );
+
+    it('should return no commercial model when the platform is not registered', async () => {
+      // When
+      const result =
+        await RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatus(
+          {
+            platformId: uuidv4(),
+            token: uuidv4(),
+            platformVersion: '7.0.0',
+            platformIdentifier: PlatformIdentifier.Opencti,
+          }
+        );
+
+      // Then
+      expect(result).toEqual({
+        status: PlatformRegistrationConnectivityStatus.NotFound,
+        commercialModel: null,
+        organizationName: null,
+      });
+    });
+
+    it('should return the name of the organization the platform is registered in, not the one of the caller', async () => {
+      // Given
+      const platformId = uuidv4();
+      const { token } = await RegistrationApp.registerPlatform({
+        organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        platform: {
+          id: platformId,
+          url: 'http://example.com',
+          contract: PlatformContract.Ee,
+          title: 'Fake title',
+          version: '6.7.18',
+        },
+        identifier: PlatformIdentifier.Opencti,
+      });
+      requestContext.set(requestContextSimpleUserFiligran2);
+
+      // When
+      const result =
+        await RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatus(
+          {
+            platformId,
+            token,
+            platformVersion: '6.7.18',
+            platformIdentifier: PlatformIdentifier.Opencti,
+          }
+        );
+
+      // Then
+      expect(result.organizationName).toBe(
+        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME
+      );
+    });
+
     it('should return active when platform is registered and update version', async () => {
       const platformId = uuidv4();
-      const token = await RegistrationApp.registerPlatform({
+      const { token } = await RegistrationApp.registerPlatform({
         organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         platform: {
           id: platformId,
@@ -251,6 +408,56 @@ describe('registration connectivity app', () => {
       expect(result.status).toBe(PlatformRegistrationConnectivityStatus.Active);
     });
 
+    describe('when the organization lookup fails', () => {
+      afterEach(() => {
+        vi.restoreAllMocks();
+      });
+
+      it('should refresh the platform and return no organization name', async () => {
+        // Given
+        const platformId = uuidv4();
+        const { token } = await RegistrationApp.registerPlatform({
+          organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+          platform: {
+            id: platformId,
+            url: 'http://example.com',
+            contract: PlatformContract.Ee,
+            title: 'Fake title',
+            version: '1.0.0',
+          },
+          identifier: PlatformIdentifier.Opencti,
+        });
+        vi.spyOn(
+          RegistrationDomain,
+          'loadPlatformOwnerOrganizationsByServiceInstanceIds'
+        ).mockRejectedValue(new Error('database unavailable'));
+        const logError = vi
+          .spyOn(logApp, 'error')
+          .mockImplementation(() => logApp);
+
+        // When
+        const result =
+          await RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatus(
+            { platformId, token, platformVersion: '6.7.18' }
+          );
+
+        // Then
+        expect(result).toMatchObject({
+          status: PlatformRegistrationConnectivityStatus.Active,
+          organizationName: null,
+        });
+        const configuration =
+          await PlatformConfigurationDomain.loadConfigurationByPlatform(
+            platformId
+          );
+        expect(configuration?.platform_version).toBe('6.7.18');
+        expect(logError).toHaveBeenCalledWith(
+          'Failed to load the organizations of the refreshed platform',
+          expect.objectContaining({ platformId })
+        );
+      });
+    });
+
     it.each([
       [PlatformContract.Ee, PlatformContract.Ce, PlatformContract.Ee],
       [PlatformContract.Ce, PlatformContract.Ee, PlatformContract.Ce],
@@ -262,7 +469,7 @@ describe('registration connectivity app', () => {
         // Given
         const platformId = uuidv4();
         const platformVersion = '6.7.18';
-        const token = await RegistrationApp.registerPlatform({
+        const { token } = await RegistrationApp.registerPlatform({
           organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
           platform: {
             id: platformId,
@@ -316,7 +523,7 @@ describe('registration connectivity app', () => {
       const platformId = uuidv4();
       const tenantId = uuidv4();
       const tenantName = 'My tenant';
-      const token = await RegistrationApp.registerPlatform({
+      const { token } = await RegistrationApp.registerPlatform({
         organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         platform: {
           id: platformId,
@@ -346,11 +553,157 @@ describe('registration connectivity app', () => {
       expect(result.status).toBe(PlatformRegistrationConnectivityStatus.Active);
     });
 
+    it('should return the stored commercial model of the refreshed tenant', async () => {
+      // Given
+      const platformId = uuidv4();
+      const tenantId = uuidv4();
+      const token = await registerOpenaevTenant(platformId, tenantId);
+      const config = await loadTenantConfiguration(platformId, tenantId);
+      await PlatformConfigurationDomain.updateConfiguration(
+        config!.service_instance_id,
+        { commercial_model: CommercialModel.Saas }
+      );
+
+      // When
+      const result =
+        await RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatusSingleTenant(
+          {
+            platformId,
+            token,
+            platformVersion: '2.4.0',
+            url: `http://example.com/${tenantId}`,
+            tenantId,
+            tenantName: `Tenant ${tenantId}`,
+            platformIdentifier: PlatformIdentifier.Openaev,
+          }
+        );
+
+      // Then
+      expect(result).toEqual({
+        status: PlatformRegistrationConnectivityStatus.Active,
+        commercialModel: CommercialModel.Saas,
+        organizationName: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME,
+      });
+    });
+
+    describe('when the organization lookup fails', () => {
+      afterEach(() => {
+        vi.restoreAllMocks();
+      });
+
+      it('should refresh the tenant and return no organization name', async () => {
+        // Given
+        const platformId = uuidv4();
+        const tenantId = uuidv4();
+        const token = await registerOpenaevTenant(platformId, tenantId);
+        vi.spyOn(
+          RegistrationDomain,
+          'loadPlatformOwnerOrganizationsByServiceInstanceIds'
+        ).mockRejectedValue(new Error('database unavailable'));
+        const logError = vi
+          .spyOn(logApp, 'error')
+          .mockImplementation(() => logApp);
+
+        // When
+        const result =
+          await RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatusSingleTenant(
+            {
+              platformId,
+              token,
+              platformVersion: '2.5.0',
+              url: `http://example.com/${tenantId}`,
+              tenantId,
+              tenantName: `Tenant ${tenantId}`,
+              platformIdentifier: PlatformIdentifier.Openaev,
+            }
+          );
+
+        // Then
+        expect(result).toEqual({
+          status: PlatformRegistrationConnectivityStatus.Active,
+          commercialModel: CommercialModel.Other,
+          organizationName: null,
+        });
+        const configuration = await loadTenantConfiguration(
+          platformId,
+          tenantId
+        );
+        expect(configuration?.platform_version).toBe('2.5.0');
+        expect(logError).toHaveBeenCalledWith(
+          'Failed to load the organizations of the refreshed platform',
+          expect.objectContaining({ platformId })
+        );
+      });
+    });
+
+    it('should only record the check of an unregistered tenant, never what it sends', async () => {
+      // Given
+      const platformId = uuidv4();
+      const tenantId = uuidv4();
+      const token = await registerOpenaevTenant(platformId, tenantId);
+      await ageLastConnectivityCheck(platformId, tenantId, 1);
+      const registered = await loadTenantConfiguration(platformId, tenantId);
+      await PlatformConfigurationDomain.deactivateConfiguration(
+        registered!.service_instance_id,
+        { explicit: true }
+      );
+
+      // When
+      const result =
+        await RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatusSingleTenant(
+          {
+            platformId,
+            token,
+            platformVersion: '2.5.0',
+            url: 'http://example.com/elsewhere',
+            tenantId,
+            tenantName: 'Renamed tenant',
+            platformIdentifier: PlatformIdentifier.Openaev,
+            platformContract: PlatformContract.Ce,
+          }
+        );
+
+      // Then
+      expect(result.status).toBe(
+        PlatformRegistrationConnectivityStatus.Inactive
+      );
+      const stored = await loadTenantConfiguration(platformId, tenantId);
+      expect(stored).toMatchObject({
+        status: PlatformConfigurationStatus.Inactive,
+        platform_version: registered!.platform_version,
+        platform_url: registered!.platform_url,
+        tenant_name: registered!.tenant_name,
+        platform_contract: registered!.platform_contract,
+      });
+      expect(stored!.last_connectivity_check!.getTime()).toBeGreaterThan(
+        registered!.last_connectivity_check!.getTime()
+      );
+    });
+
+    it('should return no commercial model when the tenant is not registered', async () => {
+      // When
+      const result =
+        await RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatusSingleTenant(
+          {
+            platformId: uuidv4(),
+            token: uuidv4(),
+            platformVersion: '2.4.0',
+            url: 'http://example.com/tenant',
+            tenantId: uuidv4(),
+            tenantName: 'My tenant',
+            platformIdentifier: PlatformIdentifier.Openaev,
+          }
+        );
+
+      // Then
+      expect(result.commercialModel).toBeNull();
+    });
+
     it('should update the url in the configuration when url changes', async () => {
       const platformId = uuidv4();
       const tenantId = uuidv4();
       const tenantName = 'My tenant';
-      const token = await RegistrationApp.registerPlatform({
+      const { token } = await RegistrationApp.registerPlatform({
         organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         platform: {
           id: platformId,
@@ -388,7 +741,7 @@ describe('registration connectivity app', () => {
     it('should update the tenant_name in the configuration when tenant_name changes', async () => {
       const platformId = uuidv4();
       const tenantId = uuidv4();
-      const token = await RegistrationApp.registerPlatform({
+      const { token } = await RegistrationApp.registerPlatform({
         organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         platform: {
           id: platformId,
@@ -426,7 +779,7 @@ describe('registration connectivity app', () => {
     it('should return not found when platform is registered with tenant_id but wrong tenant_id is provided', async () => {
       const platformId = uuidv4();
       const tenantId = uuidv4();
-      const token = await RegistrationApp.registerPlatform({
+      const { token } = await RegistrationApp.registerPlatform({
         organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         platform: {
           id: platformId,
@@ -462,7 +815,7 @@ describe('registration connectivity app', () => {
       const platformId = uuidv4();
       const tenantId = uuidv4();
       const tenantName = 'My tenant';
-      const token = await RegistrationApp.registerPlatform({
+      const { token } = await RegistrationApp.registerPlatform({
         organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         platform: {
           id: platformId,
@@ -499,10 +852,59 @@ describe('registration connectivity app', () => {
       });
     });
 
+    it('should answer inactive, not not found, when an unregistered legacy platform upgrades to a version that requires a tenant', async () => {
+      // Given OpenAEV deletes its registration on NOT_FOUND, and keeps it on INACTIVE
+      const platformId = uuidv4();
+      const tenantId = uuidv4();
+      const { token } = await RegistrationApp.registerPlatform({
+        organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        platform: {
+          id: platformId,
+          url: 'http://example.com',
+          contract: PlatformContract.Ee,
+          title: 'Fake title',
+          version: '1.0.0',
+        },
+        identifier: PlatformIdentifier.Openaev,
+      });
+      const legacyConfig =
+        await PlatformConfigurationDomain.loadConfigurationByPlatform(
+          platformId
+        );
+      await PlatformConfigurationDomain.updateConfiguration(
+        legacyConfig!.service_instance_id,
+        { status: PlatformConfigurationStatus.Inactive }
+      );
+
+      // When
+      const result =
+        await RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatusSingleTenant(
+          {
+            platformId,
+            token,
+            platformVersion: '2.4.0',
+            url: 'http://example.com/tenantId',
+            tenantId,
+            tenantName: 'My tenant',
+            platformIdentifier: PlatformIdentifier.Openaev,
+          }
+        );
+
+      // Then
+      expect(result.status).toBe(
+        PlatformRegistrationConnectivityStatus.Inactive
+      );
+      const config =
+        await PlatformConfigurationDomain.loadConfigurationByPlatform(
+          platformId
+        );
+      expect(config?.status).toBe(PlatformConfigurationStatus.Inactive);
+    });
+
     it('should not attach a tenant id to an OpenCTI registration, whatever platform identifier the request sends', async () => {
       // Given
       const platformId = uuidv4();
-      const token = await RegistrationApp.registerPlatform({
+      const { token } = await RegistrationApp.registerPlatform({
         organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         platform: {
           id: platformId,
@@ -549,7 +951,7 @@ describe('registration connectivity app', () => {
         const platformId = uuidv4();
         const tenantId = uuidv4();
         const tenantName = 'My tenant';
-        const token = await RegistrationApp.registerPlatform({
+        const { token } = await RegistrationApp.registerPlatform({
           organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
           platform: {
             id: platformId,
@@ -597,7 +999,7 @@ describe('registration connectivity app', () => {
       const otherTenantId = uuidv4();
       const refreshedTenantName = 'Refreshed tenant';
       const refreshedTenantUrl = 'http://example.com/refreshed';
-      const token = await RegistrationApp.registerPlatform({
+      const { token } = await RegistrationApp.registerPlatform({
         organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         platform: {
           id: platformId,
@@ -659,7 +1061,7 @@ describe('registration connectivity app', () => {
     it('should not attach a non-UUID tenant id to a legacy platform that upgrades to a version that requires one', async () => {
       // Given
       const platformId = uuidv4();
-      const token = await RegistrationApp.registerPlatform({
+      const { token } = await RegistrationApp.registerPlatform({
         organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         platform: {
           id: platformId,
@@ -694,6 +1096,10 @@ describe('registration connectivity app', () => {
   });
 
   describe('refreshPlatformRegistrationConnectivityStatusAllTenants', () => {
+    afterEach(() => {
+      vi.restoreAllMocks();
+    });
+
     it('should return inactive for all tenants when version is not formatted as a semantic version', async () => {
       const tenantId = uuidv4();
       const result =
@@ -717,6 +1123,8 @@ describe('registration connectivity app', () => {
       expect(result.statuses[0]).toEqual({
         tenantId,
         status: PlatformRegistrationConnectivityStatus.Inactive,
+        commercialModel: null,
+        organizationName: null,
       });
     });
 
@@ -727,7 +1135,7 @@ describe('registration connectivity app', () => {
       const tenantName1 = 'Tenant One';
       const tenantName2 = 'Tenant Two';
 
-      const token1 = await RegistrationApp.registerPlatform({
+      const { token: token1 } = await RegistrationApp.registerPlatform({
         organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         platform: {
           id: platformId,
@@ -741,7 +1149,7 @@ describe('registration connectivity app', () => {
         identifier: PlatformIdentifier.Openaev,
       });
 
-      const token2 = await RegistrationApp.registerPlatform({
+      const { token: token2 } = await RegistrationApp.registerPlatform({
         organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         platform: {
           id: platformId,
@@ -784,10 +1192,14 @@ describe('registration connectivity app', () => {
           {
             tenantId: tenantId1,
             status: PlatformRegistrationConnectivityStatus.Active,
+            commercialModel: CommercialModel.Other,
+            organizationName: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME,
           },
           {
             tenantId: tenantId2,
             status: PlatformRegistrationConnectivityStatus.Active,
+            commercialModel: CommercialModel.Other,
+            organizationName: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME,
           },
         ])
       );
@@ -830,8 +1242,110 @@ describe('registration connectivity app', () => {
 
       expect(result.statuses).toHaveLength(1);
       expect(result.statuses).toEqual([
-        { tenantId, status: PlatformRegistrationConnectivityStatus.NotFound },
+        {
+          tenantId,
+          status: PlatformRegistrationConnectivityStatus.NotFound,
+          commercialModel: null,
+          organizationName: null,
+        },
       ]);
+    });
+
+    it('should load the organizations of every refreshed tenant in a single query', async () => {
+      // Given
+      const platformId = uuidv4();
+      const tenantIds = [uuidv4(), uuidv4(), uuidv4()];
+      const tokens = await Promise.all(
+        tenantIds.map((tenantId) => registerOpenaevTenant(platformId, tenantId))
+      );
+      const ownerOrganizationsSpy = vi.spyOn(
+        RegistrationDomain,
+        'loadPlatformOwnerOrganizationsByServiceInstanceIds'
+      );
+
+      // When
+      const result = await refreshAllTenants(
+        platformId,
+        tenantIds.map((tenantId, index) => ({
+          tenantId,
+          token: tokens[index]!,
+        }))
+      );
+
+      // Then
+      expect(ownerOrganizationsSpy).toHaveBeenCalledTimes(1);
+      expect(ownerOrganizationsSpy.mock.calls[0]![0]).toHaveLength(3);
+      expect(result.statuses.map((s) => s.organizationName)).toEqual([
+        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME,
+        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME,
+        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME,
+      ]);
+    });
+
+    it('should keep the tenant statuses without organization names when the organization lookup fails', async () => {
+      // Given
+      const platformId = uuidv4();
+      const tenantId = uuidv4();
+      const token = await registerOpenaevTenant(platformId, tenantId);
+      vi.spyOn(
+        RegistrationDomain,
+        'loadPlatformOwnerOrganizationsByServiceInstanceIds'
+      ).mockRejectedValue(new Error('database unavailable'));
+      vi.spyOn(logApp, 'error').mockImplementation(() => logApp);
+
+      // When
+      const result = await refreshAllTenants(platformId, [{ tenantId, token }]);
+
+      // Then
+      expect(result.statuses).toEqual([
+        {
+          tenantId,
+          status: PlatformRegistrationConnectivityStatus.Active,
+          commercialModel: CommercialModel.Other,
+          organizationName: null,
+        },
+      ]);
+    });
+
+    it('should return the stored commercial model of each refreshed tenant', async () => {
+      // Given
+      const platformId = uuidv4();
+      const saasTenantId = uuidv4();
+      const otherTenantId = uuidv4();
+      const saasToken = await registerOpenaevTenant(platformId, saasTenantId);
+      const otherToken = await registerOpenaevTenant(platformId, otherTenantId);
+      const saasConfig = await loadTenantConfiguration(
+        platformId,
+        saasTenantId
+      );
+      await PlatformConfigurationDomain.updateConfiguration(
+        saasConfig!.service_instance_id,
+        { commercial_model: CommercialModel.Saas }
+      );
+
+      // When
+      const result = await refreshAllTenants(platformId, [
+        { tenantId: saasTenantId, token: saasToken },
+        { tenantId: otherTenantId, token: otherToken },
+      ]);
+
+      // Then
+      expect(result.statuses).toEqual(
+        expect.arrayContaining([
+          {
+            tenantId: saasTenantId,
+            status: PlatformRegistrationConnectivityStatus.Active,
+            commercialModel: CommercialModel.Saas,
+            organizationName: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME,
+          },
+          {
+            tenantId: otherTenantId,
+            status: PlatformRegistrationConnectivityStatus.Active,
+            commercialModel: CommercialModel.Other,
+            organizationName: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME,
+          },
+        ])
+      );
     });
 
     it('should return empty statuses when no tenants are provided', async () => {
@@ -852,7 +1366,7 @@ describe('registration connectivity app', () => {
       const platformId = uuidv4();
       const tenantId = uuidv4();
 
-      const token = await RegistrationApp.registerPlatform({
+      const { token } = await RegistrationApp.registerPlatform({
         organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         platform: {
           id: platformId,
@@ -894,10 +1408,17 @@ describe('registration connectivity app', () => {
       expect(result.statuses).toHaveLength(2);
       expect(result.statuses).toEqual(
         expect.arrayContaining([
-          { tenantId, status: PlatformRegistrationConnectivityStatus.Active },
+          {
+            tenantId,
+            status: PlatformRegistrationConnectivityStatus.Active,
+            commercialModel: CommercialModel.Other,
+            organizationName: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME,
+          },
           {
             tenantId: failingTenantId,
             status: PlatformRegistrationConnectivityStatus.NotFound,
+            commercialModel: null,
+            organizationName: null,
           },
         ])
       );
@@ -908,7 +1429,7 @@ describe('registration connectivity app', () => {
       const tenantId1 = uuidv4();
       const tenantId2 = uuidv4();
 
-      const token1 = await RegistrationApp.registerPlatform({
+      const { token: token1 } = await RegistrationApp.registerPlatform({
         organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         platform: {
           id: platformId,
@@ -958,6 +1479,8 @@ describe('registration connectivity app', () => {
       expect(result.statuses[0]).toEqual({
         tenantId: tenantId1,
         status: PlatformRegistrationConnectivityStatus.Active,
+        commercialModel: CommercialModel.Other,
+        organizationName: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME,
       });
 
       const staleConfig =
@@ -1004,6 +1527,86 @@ describe('registration connectivity app', () => {
       // Then
       const config = await loadTenantConfiguration(platformId, omittedTenantId);
       expect(config?.status).toBe(PlatformConfigurationStatus.Active);
+    });
+
+    it('should deactivate nothing when the only submitted tenant is unregistered', async () => {
+      // Given
+      const platformId = uuidv4();
+      const unregisteredTenantId = uuidv4();
+      const omittedTenantId = uuidv4();
+      const unregisteredToken = await registerOpenaevTenant(
+        platformId,
+        unregisteredTenantId
+      );
+      await registerOpenaevTenant(platformId, omittedTenantId);
+      const unregistered = await loadTenantConfiguration(
+        platformId,
+        unregisteredTenantId
+      );
+      await PlatformConfigurationDomain.updateConfiguration(
+        unregistered!.service_instance_id,
+        { status: PlatformConfigurationStatus.Inactive }
+      );
+      await ageLastConnectivityCheck(platformId, omittedTenantId, 4);
+
+      // When
+      const result = await refreshAllTenants(platformId, [
+        { tenantId: unregisteredTenantId, token: unregisteredToken },
+      ]);
+
+      // Then
+      expect(result.statuses).toEqual([
+        {
+          tenantId: unregisteredTenantId,
+          status: PlatformRegistrationConnectivityStatus.Inactive,
+          commercialModel: CommercialModel.Other,
+          organizationName: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME,
+        },
+      ]);
+      const omitted = await loadTenantConfiguration(
+        platformId,
+        omittedTenantId
+      );
+      expect(omitted?.status).toBe(PlatformConfigurationStatus.Active);
+    });
+
+    it('should deactivate an omitted tenant when an unregistered tenant is submitted with an active one', async () => {
+      // Given the platform still sends the token of a tenant unregistered on the Hub
+      const platformId = uuidv4();
+      const unregisteredTenantId = uuidv4();
+      const activeTenantId = uuidv4();
+      const omittedTenantId = uuidv4();
+      const unregisteredToken = await registerOpenaevTenant(
+        platformId,
+        unregisteredTenantId
+      );
+      const activeToken = await registerOpenaevTenant(
+        platformId,
+        activeTenantId
+      );
+      await registerOpenaevTenant(platformId, omittedTenantId);
+      const unregistered = await loadTenantConfiguration(
+        platformId,
+        unregisteredTenantId
+      );
+      await PlatformConfigurationDomain.updateConfiguration(
+        unregistered!.service_instance_id,
+        { status: PlatformConfigurationStatus.Inactive }
+      );
+      await ageLastConnectivityCheck(platformId, omittedTenantId, 4);
+
+      // When
+      await refreshAllTenants(platformId, [
+        { tenantId: unregisteredTenantId, token: unregisteredToken },
+        { tenantId: activeTenantId, token: activeToken },
+      ]);
+
+      // Then
+      const omitted = await loadTenantConfiguration(
+        platformId,
+        omittedTenantId
+      );
+      expect(omitted?.status).toBe(PlatformConfigurationStatus.Inactive);
     });
 
     it('should keep an omitted tenant active when its instance refreshed it within the silence threshold', async () => {
@@ -1058,6 +1661,8 @@ describe('registration connectivity app', () => {
           {
             tenantId: omittedTenantId,
             status: PlatformRegistrationConnectivityStatus.Inactive,
+            commercialModel: CommercialModel.Other,
+            organizationName: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME,
           },
         ])
       );
@@ -1082,7 +1687,7 @@ describe('registration connectivity app', () => {
       ];
       const tenantsWithTokens = [];
       for (const tenant of tenants) {
-        const token = await RegistrationApp.registerPlatform({
+        const { token } = await RegistrationApp.registerPlatform({
           organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
           platform: {
             id: platformId,
@@ -1166,7 +1771,7 @@ describe('registration connectivity app', () => {
       registeredVersion: string
     ) => {
       const platformId = uuidv4();
-      const token = await RegistrationApp.registerPlatform({
+      const { token } = await RegistrationApp.registerPlatform({
         organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         platform: {
           id: platformId,

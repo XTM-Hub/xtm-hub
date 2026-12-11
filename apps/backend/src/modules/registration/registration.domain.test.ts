@@ -24,6 +24,7 @@ import {
 import { requestContext } from '../../context/request.context';
 import DeploymentRequest from '../../model/kanel/public/DeploymentRequest';
 import { OrganizationId } from '../../model/kanel/public/Organization';
+import PlatformConfiguration from '../../model/kanel/public/PlatformConfiguration';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { SubscriptionId } from '../../model/kanel/public/Subscription';
 import { PortalContext } from '../../model/portal-context';
@@ -155,8 +156,19 @@ describe('registration domain', () => {
     };
     const serviceInstanceId = uuidv4() as ServiceInstanceId;
     const targetOrganizationId = uuidv4() as OrganizationId;
+    const buildRegistration = (
+      fields: Partial<PlatformConfiguration> = {}
+    ): PlatformConfiguration =>
+      ({
+        service_instance_id: serviceInstanceId,
+        platform_id: configuration.platform_id,
+        status: PlatformConfigurationStatus.Active,
+        unregistered_at: null,
+        ...fields,
+      }) as PlatformConfiguration;
 
     let assertUserIsAllowedOnOrganizationSpy: MockInstance;
+    let loadRegistrationSpy: MockInstance;
     let loadSubscriptionBySpy: MockInstance;
     let loadOrganizationsByUserSpy: MockInstance;
     let transferSubscriptionToOrganizationSpy: MockInstance;
@@ -167,6 +179,14 @@ describe('registration domain', () => {
         securityGuard,
         'assertUserIsAllowedOnOrganization'
       );
+
+      // Its status and its unregistration marker come from the registration row
+      loadRegistrationSpy = vi
+        .spyOn(
+          PlatformConfigurationDomain,
+          'loadConfigurationByServiceInstance'
+        )
+        .mockResolvedValue(buildRegistration());
 
       loadSubscriptionBySpy = vi.spyOn(
         SubscriptionDomain,
@@ -201,6 +221,19 @@ describe('registration domain', () => {
       });
 
       await expect(call).rejects.toThrow('ERROR');
+    });
+
+    it('should throw an error when the registration does not exist', async () => {
+      assertUserIsAllowedOnOrganizationSpy.mockResolvedValue({});
+      loadRegistrationSpy.mockResolvedValue(undefined);
+
+      const call = RegistrationDomain.refreshExistingPlatform({
+        configuration,
+        serviceInstanceId,
+        targetOrganizationId,
+      });
+
+      await expect(call).rejects.toThrow(ErrorCode.PlatformNotRegistered);
     });
 
     it('should throw an error when subscription is not found', async () => {
@@ -415,6 +448,141 @@ describe('registration domain', () => {
     );
   });
 
+  describe('loadRegisteredPlatformByPlatformId', () => {
+    // PlatformConfiguration.tenant_id is a uuid column
+    const firstTenantId = uuidv4();
+    const secondTenantId = uuidv4();
+    const unknownTenantId = uuidv4();
+
+    const registerOpenaevPlatform = (tenantId?: string) =>
+      RegistrationDomain.registerNewPlatform({
+        organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        serviceDefinitionId: SERVICES.DEFINITIONS.OPENAEV_REGISTRATION.ID,
+        configuration: {
+          registerer_id:
+            TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.ID,
+          platform_id: platformId,
+          ...(tenantId ? { tenant_id: tenantId } : {}),
+          platform_url: platformUrl,
+          platform_title: 'My OpenAEV platform',
+          platform_contract: platformContract,
+          platform_version: '2.4.0',
+          token: uuidv4(),
+          last_connectivity_check: new Date(),
+        },
+        platformIdentifier: PlatformIdentifier.Openaev,
+      });
+
+    beforeEach(() => {
+      requestContext.set(requestContextRegistererUserSecondOrga);
+    });
+
+    afterEach(async () => {
+      await PlatformConfigurationDomain.deleteConfigurationBy({});
+      await ServiceInstanceDomain.deleteServiceInstanceBy({});
+    });
+
+    it('should return the registration of the requested tenant', async () => {
+      // Given
+      await registerOpenaevPlatform(firstTenantId);
+      const tenantServiceInstanceId =
+        await registerOpenaevPlatform(secondTenantId);
+
+      // When
+      const platform =
+        await RegistrationDomain.loadRegisteredPlatformByPlatformId({
+          platformIdentifier: PlatformIdentifier.Openaev,
+          platformId,
+          tenantId: secondTenantId,
+        });
+
+      // Then
+      expect(platform?.id).toBe(tenantServiceInstanceId);
+    });
+
+    it('should return only the tenant-less registration when no tenant is given', async () => {
+      // Given
+      await registerOpenaevPlatform(firstTenantId);
+      const legacyServiceInstanceId = await registerOpenaevPlatform();
+
+      // When
+      const platform =
+        await RegistrationDomain.loadRegisteredPlatformByPlatformId({
+          platformIdentifier: PlatformIdentifier.Openaev,
+          platformId,
+          tenantId: null,
+        });
+
+      // Then
+      expect(platform?.id).toBe(legacyServiceInstanceId);
+    });
+
+    it.each`
+      description                                         | platformIdentifier            | tenantId
+      ${'the tenant has no registration'}                 | ${PlatformIdentifier.Openaev} | ${unknownTenantId}
+      ${'the platform is registered for another product'} | ${PlatformIdentifier.Opencti} | ${firstTenantId}
+    `(
+      'should return nothing when $description',
+      async ({
+        platformIdentifier,
+        tenantId,
+      }: {
+        platformIdentifier: PlatformIdentifier;
+        tenantId: string;
+      }) => {
+        // Given
+        await registerOpenaevPlatform(firstTenantId);
+
+        // When
+        const platform =
+          await RegistrationDomain.loadRegisteredPlatformByPlatformId({
+            platformIdentifier,
+            platformId,
+            tenantId,
+          });
+
+        // Then
+        expect(platform).toBeUndefined();
+      }
+    );
+
+    it('should return nothing when the registration is inactive', async () => {
+      // Given
+      const serviceInstanceId = await registerOpenaevPlatform(firstTenantId);
+      await PlatformConfigurationDomain.updateConfiguration(serviceInstanceId, {
+        status: PlatformConfigurationStatus.Inactive,
+      });
+
+      // When
+      const platform =
+        await RegistrationDomain.loadRegisteredPlatformByPlatformId({
+          platformIdentifier: PlatformIdentifier.Openaev,
+          platformId,
+          tenantId: firstTenantId,
+        });
+
+      // Then
+      expect(platform).toBeUndefined();
+    });
+
+    it('should return nothing when the platform is outside the selected organization', async () => {
+      // Given
+      await registerOpenaevPlatform(firstTenantId);
+      requestContext.set(requestContextSimpleUserFiligran2);
+
+      // When
+      const platform =
+        await RegistrationDomain.loadRegisteredPlatformByPlatformId({
+          platformIdentifier: PlatformIdentifier.Openaev,
+          platformId,
+          tenantId: firstTenantId,
+        });
+
+      // Then
+      expect(platform).toBeUndefined();
+    });
+  });
+
   describe('loadRegisteredPlatformsByServiceInstanceIds', () => {
     const openAEVPlatformId = uuidv4();
     const openAEVPlatformTitle = 'My OpenAEV platform';
@@ -602,6 +770,9 @@ describe('registration domain', () => {
     });
 
     afterEach(async () => {
+      await TestHelper.saasManagerInstance.delete([
+        nonSaasRegistration.platformId,
+      ]);
       for (const { serviceInstanceId } of registrations) {
         await TestHelper.subscription.delete({
           service_instance_id: serviceInstanceId,
@@ -653,6 +824,47 @@ describe('registration domain', () => {
       const platforms =
         await RegistrationDomain.loadSaasRegisteredPlatformsByPlatformIds([
           platformId,
+        ]);
+
+      // Then
+      expect(platforms).toEqual([]);
+    });
+
+    it('should return a registration stored as OTHER, as SAAS, when the SaaS Manager pushed its platform as PROD', async () => {
+      // Given
+      await TestHelper.saasManagerInstance.create({
+        id: nonSaasRegistration.platformId,
+        data: { commercial_model: 'PROD' },
+      });
+
+      // When
+      const platforms =
+        await RegistrationDomain.loadSaasRegisteredPlatformsByPlatformIds([
+          nonSaasRegistration.platformId,
+        ]);
+
+      // Then
+      expect(
+        platforms.map(({ id, commercial_model }) => ({ id, commercial_model }))
+      ).toEqual([
+        {
+          id: nonSaasRegistration.serviceInstanceId,
+          commercial_model: CommercialModel.Saas,
+        },
+      ]);
+    });
+
+    it('should not return a registration stored as OTHER when the SaaS Manager pushed its platform as another model than PROD', async () => {
+      // Given
+      await TestHelper.saasManagerInstance.create({
+        id: nonSaasRegistration.platformId,
+        data: { commercial_model: 'DEV' },
+      });
+
+      // When
+      const platforms =
+        await RegistrationDomain.loadSaasRegisteredPlatformsByPlatformIds([
+          nonSaasRegistration.platformId,
         ]);
 
       // Then
@@ -807,6 +1019,64 @@ describe('registration domain', () => {
 
       // Then
       expect(result).toHaveLength(0);
+    });
+
+    describe('with a release track', () => {
+      const LTS_VERSION = '7.260309.0-lts.8';
+      const LTS_VERSION_WITHOUT_PATCH = '7.260309.0-lts';
+      const createdServiceInstanceIds: ServiceInstanceId[] = [];
+
+      const createOpenCTIPlatform = async (platformVersion: string | null) => {
+        const serviceInstance = await TestHelper.serviceInstance.create({
+          service_definition_id: serviceDefinitionId,
+        });
+        createdServiceInstanceIds.push(serviceInstance.id);
+        await TestHelper.platformConfiguration.create({
+          service_instance_id: serviceInstance.id,
+          platform_version: platformVersion,
+        });
+      };
+
+      beforeEach(async () => {
+        await createOpenCTIPlatform(LTS_VERSION);
+        await createOpenCTIPlatform(LTS_VERSION_WITHOUT_PATCH);
+        await createOpenCTIPlatform(null);
+      });
+
+      afterEach(async () => {
+        for (const id of createdServiceInstanceIds) {
+          await TestHelper.platformConfiguration.delete({
+            service_instance_id: id,
+          });
+          await TestHelper.serviceInstance.delete({ id });
+        }
+        createdServiceInstanceIds.length = 0;
+      });
+
+      it.each<[string, boolean | undefined, (string | null)[]]>([
+        ['the LTS track', true, [LTS_VERSION_WITHOUT_PATCH, LTS_VERSION]],
+        ['the non-LTS track', false, [platformOpenCTI]],
+        [
+          'any track',
+          undefined,
+          [platformOpenCTI, LTS_VERSION_WITHOUT_PATCH, LTS_VERSION, null],
+        ],
+      ])(
+        'should only return the platforms of %s, a platform without a version being on no track',
+        async (_description, isLts, expectedVersions) => {
+          // When
+          const result =
+            await RegistrationDomain.loadAllActiveRegisteredPlatformsByPlatformIdentifier(
+              PlatformIdentifier.Opencti,
+              { isLts }
+            );
+
+          // Then
+          expect(
+            result.map((platform) => platform.platform_version).sort()
+          ).toEqual(expectedVersions);
+        }
+      );
     });
   });
 

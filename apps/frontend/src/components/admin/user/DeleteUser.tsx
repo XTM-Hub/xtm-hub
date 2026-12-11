@@ -1,15 +1,15 @@
 import { getDeletionBlockedReasonKey } from '@/components/admin/user/delete-user.utils';
+import { UsersListUser } from '@/components/admin/user/user-list.types';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DialogInformative } from '@/components/ui/Dialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useTranslate } from '@/hooks/use-translate';
 import { portalGraphqlClient } from '@/lib/graphql-client';
-import { UserList_fragment$data } from '@generated/UserList_fragment.graphql';
 import { useUserDeleteMutation } from '@graphql/generated';
 import React, { useState } from 'react';
 
 interface DeleteUserProps {
-  user: UserList_fragment$data;
+  user: UsersListUser;
   onUserDeleted: () => void;
   open: boolean;
   setOpen: (open: boolean) => void;
@@ -60,6 +60,7 @@ export const DeleteUser = ({
 
   return blockedReasonKey ? (
     <DialogInformative
+      analyticsId="admin_user_deletion_notice_close"
       isOpen={true}
       onClose={() => {
         setBlockedReasonKey(null);
@@ -71,8 +72,10 @@ export const DeleteUser = ({
     </DialogInformative>
   ) : (
     <ConfirmDialog
+      confirmAnalyticsId="admin_user_deletion_confirm"
       confirmLabel={t('Utils.Delete')}
       destructive
+      maskInClarity
       title={t('UserActions.DeleteUser')}
       open={open}
       onOpenChange={setOpen}

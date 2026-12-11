@@ -4,40 +4,54 @@ import {
   BreadcrumbNav,
   BreadcrumbNavLink,
 } from '@/components/ui/BreadcrumbNav';
+import { NewTabHint } from '@/components/ui/NewTabHint';
+import { useBuildCompatibilityTranslationKey } from '@/hooks/use-build-compatibility-translation-key';
 import { useDocumentCounter } from '@/hooks/use-document-counter';
+import { useRegisteredPlatforms } from '@/hooks/use-registered-platforms';
 import { useTranslate } from '@/hooks/use-translate';
 
 import { PlatformMetadataMapping } from '@/components/registration/PlatformIdentifierMapping';
 import { ServiceManageSheet } from '@/components/service/components/ServiceManageSheet';
 import { ShareableResourceConnectorPrivateDetails } from '@/components/service/document/connector/ShareableResourceConnectorPrivateDetails';
+import { DeployableResourceViewTracker } from '@/components/service/document/DeployableResourceViewTracker';
 import OneClickDeploy from '@/components/service/document/one-click-deploy/OneClickDeploy';
+import { ResourceViewTracker } from '@/components/service/document/ResourceViewTracker';
 import ShareableResourceDescription from '@/components/service/document/ShareableResourceDescription';
+import { ShareableResourceIncompatibleWarning } from '@/components/service/document/ShareableResourceIncompatibleWarning';
 import ShareableResourceCarousel from '@/components/service/document/ui/ShareableResourceCarouselView';
 import BadgeOverflowCounter, {
   BadgeOverflow,
 } from '@/components/ui/BadgeOverflowCounter';
 import { DisabledActionTooltip } from '@/components/ui/DisabledActionTooltip';
 import { ShareLinkButton } from '@/components/ui/share-link/ShareLinkButton';
+import {
+  analyticsResource,
+  toAnalyticsResourceData,
+} from '@/lib/analytics/analytics.context';
+import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { cn } from '@/lib/utils';
 import { filterDocumentImages, findDocumentLogo } from '@/utils/documents';
 import { getResourcePageFiligranWebsiteUtm } from '@/utils/filigran-website-utm';
 import { getPlatformIdentifier } from '@/utils/platform';
-import { Button } from '@filigran/design-system';
+import { ConnectorFields } from '@/utils/shareable-resources/shareable-resources.types';
+import { Alert, Button } from '@filigran/design-system';
 import {
-  InfoIcon,
   LogoFiligranIcon,
   MotionPlayIcon,
   ThreatActorGroupIcon,
 } from '@filigran/icon';
-import { documentItem_fragment$data } from '@generated/documentItem_fragment.graphql';
-import { serviceInstance_fragment$data } from '@generated/serviceInstance_fragment.graphql';
+import {
+  DocumentItemFragment,
+  PlatformIdentifier,
+  ServiceInstanceItemFragment,
+} from '@graphql/generated';
 import Image from 'next/image';
 import Link from 'next/link';
 
 // Component interface
 interface ShareableResourceConnectorSlugProps {
-  documentData: documentItem_fragment$data;
-  serviceInstance: serviceInstance_fragment$data;
+  documentData: DocumentItemFragment & ConnectorFields;
+  serviceInstance: ServiceInstanceItemFragment;
   breadcrumbValue: BreadcrumbNavLink[];
   shareUrl: string;
 }
@@ -57,15 +71,39 @@ const ShareableResourceConnectorSlug = ({
     ? `${documentData.source_code}/__metadata__/connector_manifest.json`
     : '';
 
+  const { platforms } = useRegisteredPlatforms(PlatformIdentifier.Opencti, {
+    onlyActive: true,
+  });
+  const { platformToBeUpdated, incompatiblePlatformsCount } =
+    useBuildCompatibilityTranslationKey({
+      platforms,
+      requiredProductVersion: documentData.minimum_deployable_version,
+    });
+
   const { count: shareNumber, increment: incrementShareNumber } =
     useDocumentCounter(documentData.id, documentData.share_number);
 
   const carouselImages = filterDocumentImages(documentData);
   const logo = findDocumentLogo(documentData);
 
+  const resource = toAnalyticsResourceData(documentData);
+
   return (
-    <>
+    <div
+      className="contents"
+      {...analyticsResource(resource)}>
       <BreadcrumbNav value={breadcrumbValue} />
+      {canClickOnDeployButton ? (
+        <DeployableResourceViewTracker
+          resource={documentData}
+          requiredProductVersion={documentData.minimum_deployable_version}
+        />
+      ) : (
+        <ResourceViewTracker
+          resource={documentData}
+          deployEligibility="Resource not deployable"
+        />
+      )}
       <div className="flex gap-2 flex-col md:flex-row">
         {!!logo && (
           <div className="w-24 shrink-0 rounded overflow-hidden">
@@ -74,7 +112,9 @@ const ShareableResourceConnectorSlug = ({
               width={96}
               height={96}
               loading="lazy"
-              alt={`${documentData.name} logo`}
+              alt={t('Accessibility.LogoAlt', {
+                name: documentData.name ?? '',
+              })}
               className="w-full h-full object-contain rounded"
             />
           </div>
@@ -111,6 +151,7 @@ const ShareableResourceConnectorSlug = ({
 
             <div className="ml-auto flex gap-2">
               <ShareLinkButton
+                analyticsId="resource_share"
                 documentId={documentData.id}
                 onShare={incrementShareNumber}
                 url={shareUrl}
@@ -150,20 +191,38 @@ const ShareableResourceConnectorSlug = ({
       </div>
       <ShareableResourceCarousel
         serviceInstance={serviceInstance}
+        resource={resource}
         images={carouselImages}
         className="mt-4"
       />
       {documentData.verified && (
-        <div className="border border-solid border-alert-info rounded flex items-center gap-1 p-2 text-sm mt-4">
-          <InfoIcon className="shrink-0 h-4 w-4 mr-1 text-icon-info" />
-          {t('Service.Connectors.ImproveIntegrationPrefix')}
-          <Link
-            href={manifest_url}
-            target="_blank"
-            className="underline">
-            {t('Service.Connectors.GithubRepositoryLink')}
-          </Link>
-        </div>
+        <Alert
+          severity="info"
+          className="mt-4"
+          title={
+            <>
+              {t('Service.Connectors.ImproveIntegrationPrefix')}{' '}
+              <Link
+                {...analyticsId('resource_repository_open')}
+                href={manifest_url}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="underline">
+                {t('Service.Connectors.GithubRepositoryLink')}
+                <NewTabHint />
+              </Link>
+            </>
+          }
+        />
+      )}
+      {incompatiblePlatformsCount > 0 && documentData.manager_supported && (
+        <ShareableResourceIncompatibleWarning
+          className="mt-4"
+          message={t('Service.Connectors.Incompatible', {
+            count: incompatiblePlatformsCount,
+            platformToBeUpdated,
+          })}
+        />
       )}
       <div className="flex flex-col-reverse lg:flex-row w-full mt-4 gap-6">
         <ShareableResourceDescription
@@ -174,6 +233,7 @@ const ShareableResourceConnectorSlug = ({
           }
         />
         <ShareableResourceConnectorPrivateDetails
+          incompatiblePlatformsCount={incompatiblePlatformsCount}
           connectorDetails={{
             ...documentData,
             name: documentData.name ?? '',
@@ -184,7 +244,7 @@ const ShareableResourceConnectorSlug = ({
           )}
         />
       </div>
-    </>
+    </div>
   );
 };
 

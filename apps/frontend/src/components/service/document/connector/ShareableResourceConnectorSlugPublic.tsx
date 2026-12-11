@@ -6,26 +6,32 @@ import BadgeOverflowCounter, {
   BadgeOverflow,
 } from '@/components/ui/BadgeOverflowCounter';
 import { getTranslate } from '@/hooks/get-translate';
+import {
+  analyticsResource,
+  toAnalyticsResourceData,
+} from '@/lib/analytics/analytics.context';
 import { cn } from '@/lib/utils';
 import { filterDocumentImages, findDocumentLogo } from '@/utils/documents';
 import { getResourcePageFiligranWebsiteUtm } from '@/utils/filigran-website-utm';
 import {
   ConnectorFields,
-  PublicDocumentDetailsData,
+  PublicDocumentByServiceSlugItem,
 } from '@/utils/shareable-resources/shareable-resources.types';
+import { Paper } from '@filigran/design-system';
 import {
   LogoFiligranIcon,
   MotionPlayIcon,
   ThreatActorGroupIcon,
 } from '@filigran/icon';
-import { serviceInstance_fragment$data } from '@generated/serviceInstance_fragment.graphql';
-import { SeoServiceInstanceItemFragment } from '@graphql/generated';
+import {
+  SeoServiceInstanceItemFragment,
+  ServiceInstanceItemFragment,
+} from '@graphql/generated';
 import Image from 'next/image';
 
 interface ShareableResourceConnectorSlugPublicProps {
-  documentData: PublicDocumentDetailsData & ConnectorFields;
-  serviceInstance:
-    SeoServiceInstanceItemFragment | serviceInstance_fragment$data;
+  documentData: PublicDocumentByServiceSlugItem & ConnectorFields;
+  serviceInstance: SeoServiceInstanceItemFragment | ServiceInstanceItemFragment;
   pageUrl: string;
 }
 
@@ -38,14 +44,20 @@ const ShareableResourceConnectorSlugPublic = async ({
   const logo = findDocumentLogo(documentData);
   const carouselImages = filterDocumentImages(documentData);
 
+  const resource = toAnalyticsResourceData(documentData);
+
   return (
-    <>
+    <div
+      className="contents"
+      {...analyticsResource(resource)}>
       <div className="flex gap-2 pb-4 flex-col md:flex-row">
         {!!logo && (
           <div className="w-24 shrink-0 rounded overflow-hidden">
             <Image
               src={`/document/images/${serviceInstance.id}/${logo.id}`}
-              alt={`${documentData.name} logo`}
+              alt={t('Accessibility.LogoAlt', {
+                name: documentData.name ?? '',
+              })}
               width={96}
               height={96}
               loading="lazy"
@@ -58,7 +70,10 @@ const ShareableResourceConnectorSlugPublic = async ({
             <h1 className="whitespace-nowrap">{documentData.name}</h1>
             {documentData.manager_supported && (
               <div className="flex items-center gap-2 py-1 px-4 font-semibold bg-feedback-success-secondary-transparency-30 text-feedback-success-primary rounded">
-                <MotionPlayIcon className="h-5 w-5 shrink-0 mr-1" />
+                <MotionPlayIcon
+                  aria-hidden={true}
+                  className="h-5 w-5 shrink-0 mr-1"
+                />
                 {t('Utils.AutomaticDeploy')}
               </div>
             )}
@@ -71,12 +86,18 @@ const ShareableResourceConnectorSlugPublic = async ({
               )}>
               {documentData.verified ? (
                 <>
-                  <LogoFiligranIcon className="h-5 w-5 shrink-0 mr-1 text-icon-default" />
+                  <LogoFiligranIcon
+                    aria-hidden={true}
+                    className="h-5 w-5 shrink-0 mr-1 text-icon-default"
+                  />
                   {t('Service.ShareableResources.Details.SupportedByFiligran')}
                 </>
               ) : (
                 <>
-                  <ThreatActorGroupIcon className="h-5 w-5 shrink-0 mr-1 text-feedback-neutral-primary" />
+                  <ThreatActorGroupIcon
+                    aria-hidden={true}
+                    className="h-5 w-5 shrink-0 mr-1 text-feedback-neutral-primary"
+                  />
                   {t('Service.ShareableResources.Details.SupportedByCommunity')}
                 </>
               )}
@@ -84,7 +105,6 @@ const ShareableResourceConnectorSlugPublic = async ({
 
             <PublicResourceActions
               documentData={documentData}
-              serviceInstance={serviceInstance}
               pageUrl={pageUrl}
               shareTooltipText="Service.OpenctiIntegrations.Actions.Share"
             />
@@ -101,26 +121,31 @@ const ShareableResourceConnectorSlugPublic = async ({
 
       <ShareableResourceCarousel
         serviceInstance={serviceInstance}
+        resource={resource}
         images={carouselImages}
       />
 
       <div className="flex flex-col-reverse lg:flex-row w-full mt-4 gap-6">
         <div className="flex-[3_3_0%] min-w-0">
-          <h2 className="py-2 title-xs uppercase truncate text-default-secondary">
-            {t('PublicResourcePage.Overview')}
-          </h2>
-          <section className="rounded layer-1 bg-elevation-default overflow-x-auto">
-            <p className="p-4 content-base">
-              {documentData?.short_description}
-            </p>
-            <ResourceMarkdownRenderer
-              source={documentData?.description ?? ''}
-              className="p-4"
-              filigranWebsiteUtm={getResourcePageFiligranWebsiteUtm(
-                serviceInstance.service_definition?.identifier
-              )}
-            />
-          </section>
+          <Paper
+            as="section"
+            padding={16}
+            className="overflow-x-auto"
+            title={
+              <h2 className="[font:inherit] tracking-[inherit]">
+                {t('PublicResourcePage.Overview')}
+              </h2>
+            }>
+            <div className="flex flex-col gap-8">
+              <p className="content-base">{documentData?.short_description}</p>
+              <ResourceMarkdownRenderer
+                source={documentData?.description ?? ''}
+                filigranWebsiteUtm={getResourcePageFiligranWebsiteUtm(
+                  serviceInstance.service_definition?.identifier
+                )}
+              />
+            </div>
+          </Paper>
         </div>
         <ShareableResourceConnectorDetails
           connectorDetails={{ ...documentData, name: documentData.name ?? '' }}
@@ -129,7 +154,7 @@ const ShareableResourceConnectorSlugPublic = async ({
           )}
         />
       </div>
-    </>
+    </div>
   );
 };
 

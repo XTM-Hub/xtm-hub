@@ -1,6 +1,7 @@
 import testRender from '@/utils/test/test-render';
 import { screen, waitFor, within } from '@testing-library/react';
-import { describe, expect, it, vi } from 'vitest';
+import { useFormContext } from 'react-hook-form';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 import { AutoForm } from './AutoForm';
 import type { AutoFormInputComponentProps } from './types';
@@ -11,7 +12,7 @@ const PUBLISHED_LABEL = 'Published';
 const COUNT_LABEL = 'Count';
 const LICENSE_LABEL = 'License';
 const NOTIFY_LABEL = 'Notify';
-const ADDRESS_TRIGGER = 'Address';
+const ADDRESS_KEY = 'address';
 const CITY_LABEL = 'City';
 const SUBMIT_LABEL = 'Submit';
 const SAVE_LABEL = 'Save';
@@ -24,12 +25,22 @@ const TAGS = ['threat', 'intel'];
 const REQUIRED_STAR = '*';
 const FORM_CLASS = 'mt-4';
 
+// Lists the keys the form holds, to check that every field of the schema has one
+const FormKeys = () => {
+  const { getValues } = useFormContext();
+  return <output>{Object.keys(getValues()).sort().join(',')}</output>;
+};
+
 const stringsSchema = z.object({
   name: z.string(),
   firstName: z.string().optional(),
 });
 
 describe('AutoForm', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('should draw a textbox per string named by its label, or by the beautified key without one', () => {
     // Given / When
     testRender(
@@ -107,6 +118,22 @@ describe('AutoForm', () => {
     // Then
     expect(screen.getByRole('textbox', { name: NAME_LABEL })).toHaveValue(
       NAME_VALUE
+    );
+  });
+
+  it('should keep a key for every field of the schema when values leave some out', async () => {
+    // Given / When
+    testRender(
+      <AutoForm
+        formSchema={stringsSchema}
+        values={{ name: NAME_VALUE }}>
+        <FormKeys />
+      </AutoForm>
+    );
+
+    // Then
+    await waitFor(() =>
+      expect(screen.getByRole('status')).toHaveTextContent('firstName,name')
     );
   });
 
@@ -249,21 +276,62 @@ describe('AutoForm', () => {
     ).toBeInTheDocument();
   });
 
-  it('should show the fields of a nested object once its accordion trigger is clicked', async () => {
+  it('should render a nested object only through a component fieldType', async () => {
     // Given
     const formSchema = z.object({
       address: z.object({ city: z.string().optional() }),
     });
-    const { user } = testRender(<AutoForm formSchema={formSchema} />);
+    const AddressField = ({ field }: AutoFormInputComponentProps) => (
+      <p>{`${field.name}: custom`}</p>
+    );
+
+    // When
+    testRender(
+      <AutoForm
+        formSchema={formSchema}
+        fieldConfig={{ address: { fieldType: AddressField } }}
+      />
+    );
+
+    // Then
+    expect(await screen.findByText(`${ADDRESS_KEY}: custom`)).toBeVisible();
     expect(
       screen.queryByRole('textbox', { name: CITY_LABEL })
     ).not.toBeInTheDocument();
+  });
+
+  it('should not default an object field to an array', async () => {
+    // Given
+    const formSchema = z.object({
+      address: z.object({ city: z.string().optional() }),
+    });
+    const AddressField = ({ fieldProps }: AutoFormInputComponentProps) => (
+      <p>{`isArray: ${Array.isArray(fieldProps.value)}`}</p>
+    );
 
     // When
-    await user.click(screen.getByRole('button', { name: ADDRESS_TRIGGER }));
+    testRender(
+      <AutoForm
+        formSchema={formSchema}
+        fieldConfig={{ address: { fieldType: AddressField } }}
+      />
+    );
 
     // Then
-    expect(screen.getByRole('textbox', { name: CITY_LABEL })).toBeVisible();
+    expect(await screen.findByText('isArray: false')).toBeVisible();
+  });
+
+  it('should throw for a nested object without a component fieldType', () => {
+    // Given
+    const formSchema = z.object({
+      address: z.object({ city: z.string().optional() }),
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    // When / Then
+    expect(() => testRender(<AutoForm formSchema={formSchema} />)).toThrow(
+      /object field "address" has no built-in renderer/
+    );
   });
 
   it('should add the className to the form', () => {

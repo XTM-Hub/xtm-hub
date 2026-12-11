@@ -1,6 +1,5 @@
 import cors from 'cors';
 import { Express, Request } from 'express';
-import rateLimit from 'express-rate-limit';
 import { Readable } from 'stream';
 import { requestContext } from '../../../context/request.context';
 import { DocumentId } from '../../../model/kanel/public/Document';
@@ -9,9 +8,14 @@ import { DocumentDomain } from '../../../modules/document/domain/document.domain
 import { OrganizationDomain } from '../../../modules/organization-management/organization/organization.domain';
 import { UserDomain } from '../../../modules/organization-management/user/user-domain/user.domain';
 import {
-  extractPlatformToken,
-  validateActivePlatformToken,
-} from '../../../modules/security-management/token/platform-token.util';
+  authenticatePlatform,
+  handlePlatformAuthentication,
+  hasPlatformAssertion,
+  PlatformAuthenticationErrorCode,
+  PlatformAuthenticationHandlers,
+  PlatformAuthenticationOutcome,
+} from '../../../modules/security-management/token/platform-authentication.util';
+import { extractPlatformToken } from '../../../modules/security-management/token/platform-token.util';
 import { ServiceInstanceDomain } from '../../../modules/service/instance/service-instance.domain';
 import { TelemetryApp } from '../../../modules/telemetry/telemetry.app';
 import { TelemetryHelper } from '../../../modules/telemetry/telemetry.helper';
@@ -19,13 +23,12 @@ import { MinIOClient } from '../../../thirdparty/minio/client';
 import { logApp } from '../../../utils/app-logger.util';
 import { ErrorCode } from '../../../utils/error/error.code';
 import { NotFoundError } from '../../../utils/error/error.util';
+import {
+  documentDownloadIpRateLimiter,
+  documentDownloadUserRateLimiter,
+  USER_PLATFORM_TOKEN_HEADER,
+} from '../../../utils/rate-limit.util';
 import { extractId } from '../../../utils/utils';
-const documentDownloadRateLimiter = rateLimit({
-  windowMs: 180 * 1000, // 3 minutes
-  max: 10, // max 10 request per minute per IP
-  standardHeaders: true,
-  legacyHeaders: false,
-});
 
 const loadUser = async (
   req: Request
@@ -38,7 +41,7 @@ const loadUser = async (
     return { user: userLoadFromCookie };
   }
 
-  const user_platform_token = req.header('XTM-Hub-User-Platform-Token');
+  const user_platform_token = req.header(USER_PLATFORM_TOKEN_HEADER);
   if (!user_platform_token) {
     return { user: null };
   }
@@ -52,13 +55,52 @@ const loadUser = async (
   };
 };
 
+type PlatformRefusal = { code?: PlatformAuthenticationErrorCode };
+
+// Anything but an authenticated registration refuses the download. Only an explicit refusal carries a code.
+const REFUSAL_OF_OUTCOME: PlatformAuthenticationHandlers<
+  PlatformRefusal | undefined,
+  'registration'
+> = {
+  [PlatformAuthenticationOutcome.MISSING]: () => ({}),
+  [PlatformAuthenticationOutcome.REFUSED]: ({ code }) => ({ code }),
+  [PlatformAuthenticationOutcome.REJECTED]: () => ({}),
+  [PlatformAuthenticationOutcome.AUTHENTICATED]: () => undefined,
+};
+
+/**
+ * Checks the platform that downloads for its user, if any. An assertion must be signed for this very path (htu), so
+ * an assertion for one document opens no other. Without one, the platform token is checked only when present, to keep
+ * old OpenCTI versions compatible. Returns the refusal, or undefined when the download may go on.
+ */
+const checkPlatformOfRequest = async (
+  req: Request,
+  isLoadedFromUserPlatformToken: boolean | undefined
+): Promise<PlatformRefusal | undefined> => {
+  if (
+    !hasPlatformAssertion(req) &&
+    (!isLoadedFromUserPlatformToken || !extractPlatformToken(req))
+  ) {
+    return undefined;
+  }
+  return handlePlatformAuthentication(
+    await authenticatePlatform(req, {
+      credential: 'registration',
+      acceptedStatusesOnly: true,
+      htu: req.path,
+    }),
+    REFUSAL_OF_OUTCOME
+  );
+};
+
 export const documentDownloadEndpoint = (app: Express) => {
   app
     .options(`/document/get/:serviceInstanceId/:filename`, cors())
     .get(
       `/document/get/:serviceInstanceId/:filename`,
       cors(),
-      documentDownloadRateLimiter,
+      documentDownloadIpRateLimiter,
+      documentDownloadUserRateLimiter,
       async (req: Request, res) => {
         const { attach } = req.query;
         const { user, isLoadedFromUserPlatformToken } = await loadUser(req);
@@ -68,16 +110,15 @@ export const documentDownloadEndpoint = (app: Express) => {
         }
 
         requestContext.update({ user });
-        const token = extractPlatformToken(req);
-        // check only if token is present to keep old OpenCTI versions compatibility
-        if (isLoadedFromUserPlatformToken && token) {
-          const isPlatformTokenValid = await validateActivePlatformToken(req);
-
-          if (!isPlatformTokenValid) {
-            return res
-              .status(403)
-              .json({ message: 'platform registration is not valid' });
-          }
+        const refusal = await checkPlatformOfRequest(
+          req,
+          isLoadedFromUserPlatformToken
+        );
+        if (refusal) {
+          return res.status(403).json({
+            message: 'platform registration is not valid',
+            ...(refusal.code && { code: refusal.code }),
+          });
         }
 
         const filename = Array.isArray(req.params.filename)

@@ -1,17 +1,23 @@
 import { EpicItemDetailed } from '@/components/epic/epic-item/EpicItemDetailed';
 import { DEFAULT_EPIC_SLACK_LINK } from '@/components/epic/epic-slack-links';
 import testRender from '@/utils/test/test-render';
-import { epic_fragment$data } from '@generated/epic_fragment.graphql';
-import { EditionType, EpicType, FiligranProduct } from '@graphql/generated';
+import {
+  EditionType,
+  EpicFieldsFragment,
+  EpicType,
+  FiligranProduct,
+  Timeline,
+} from '@graphql/generated';
+import { mockEpic } from '@graphql/mocks';
 import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 describe('EpicItemDetailed', () => {
   const epic = (
     slackLink: string | null,
-    overrides: Partial<epic_fragment$data> = {}
+    overrides: Partial<EpicFieldsFragment> = {}
   ) =>
-    ({
+    mockEpic({
       id: 'epic-1',
       title: 'Roadmap epic',
       epic_type: EpicType.Other,
@@ -24,9 +30,9 @@ describe('EpicItemDetailed', () => {
       proposed_solution: 'the solution',
       expected_value: 'the value',
       active: true,
-      timeline: 'now',
+      timeline: Timeline.Now,
       ...overrides,
-    }) as epic_fragment$data;
+    });
 
   const defaultProps = {
     epic: epic(null),
@@ -36,15 +42,17 @@ describe('EpicItemDetailed', () => {
     vi.clearAllMocks();
   });
 
-  it('renders title, short description, markdown description and footer', () => {
+  it('renders the markdown description and the footer', () => {
     // When
     testRender(<EpicItemDetailed {...defaultProps} />);
 
     // Then
-    const heading = screen.getByRole('heading', { level: 2 });
-    expect(heading).toHaveTextContent(defaultProps.epic.title);
-    expect(screen.getByText('short description')).toBeInTheDocument();
     expect(screen.getByText('description')).toBeInTheDocument();
+    expect(
+      screen.getByRole('link', {
+        name: 'Epic.JoinCommunity Accessibility.OpensInNewTab',
+      })
+    ).toBeInTheDocument();
   });
 
   it('renders the problem, solution and value sections as markdown', () => {
@@ -112,7 +120,7 @@ describe('EpicItemDetailed', () => {
 
       // Then
       const communityLink = screen.getByRole('link', {
-        name: 'Epic.JoinCommunity',
+        name: 'Epic.JoinCommunity Accessibility.OpensInNewTab',
       });
 
       expect(communityLink).toHaveAttribute('href', expectedLink);

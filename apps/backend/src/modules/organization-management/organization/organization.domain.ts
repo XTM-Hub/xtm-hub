@@ -12,6 +12,7 @@ import Organization, {
 } from '../../../model/kanel/public/Organization';
 import { ServiceInstanceId } from '../../../model/kanel/public/ServiceInstance';
 import User, { UserId } from '../../../model/kanel/public/User';
+import { restrictOrganizationToProfessionalSpace } from '../../../security/restriction/organization';
 import {
   getErrorMessage,
   getErrorStringProperty,
@@ -32,7 +33,11 @@ export const OrganizationDomain = {
     return db<Organization[]>('Organization')
       .where(function () {
         domains.forEach((domain) => {
-          this.orWhereRaw('? = ANY("domains")', [domain]);
+          // Case-insensitive on both sides: a domain is stored as it was typed
+          this.orWhereRaw(
+            'EXISTS (SELECT 1 FROM unnest("domains") AS "stored_domain" WHERE lower("stored_domain") = ?)',
+            [domain.toLowerCase()]
+          );
         });
       })
       .select('*');
@@ -114,6 +119,16 @@ export const OrganizationDomain = {
     return db<Organization>('Organization')
       .where(conditions)
       .select('*')
+      .first();
+  },
+
+  loadFirstProfessionalOrganizationBy: async (
+    conditions: OrganizationMutator
+  ): Promise<Organization | undefined> => {
+    return db<Organization>('Organization')
+      .where(conditions)
+      .tap(restrictOrganizationToProfessionalSpace)
+      .select('Organization.*')
       .first();
   },
 

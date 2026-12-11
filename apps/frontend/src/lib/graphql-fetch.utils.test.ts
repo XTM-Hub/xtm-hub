@@ -1,8 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildCookieHeader,
+  extractClientAddress,
   extractOperationName,
   extractOperationType,
+  findOperationName,
   GraphqlRequestError,
   prepareUri,
   resolveActiveCacheConfig,
@@ -223,6 +225,25 @@ describe('extractOperationType', () => {
   });
 });
 
+describe('findOperationName', () => {
+  it.each`
+    query                                        | expected
+    ${'subscription MySubscription { field }'}   | ${'MySubscription'}
+    ${'subscription { field }'}                  | ${undefined}
+    ${'{ field }'}                               | ${undefined}
+    ${'# comment\nsubscription Named { field }'} | ${undefined}
+  `(
+    'should return $expected as the name of "$query"',
+    ({ query, expected }) => {
+      // Given / When
+      const operationName = findOperationName(query);
+
+      // Then
+      expect(operationName).toBe(expected);
+    }
+  );
+});
+
 describe('extractOperationName', () => {
   it.each`
     query                        | expected
@@ -281,4 +302,30 @@ describe('resolveActiveCacheConfig', () => {
     };
     expect(resolveActiveCacheConfig(options)).toEqual(options);
   });
+});
+
+describe('extractClientAddress', () => {
+  it.each`
+    forwardedFor                     | expected
+    ${'198.51.100.20'}               | ${'198.51.100.20'}
+    ${'203.0.113.7, 198.51.100.20'}  | ${'198.51.100.20'}
+    ${'203.0.113.7,198.51.100.20 '}  | ${'198.51.100.20'}
+    ${'2001:db8::1'}                 | ${'2001:db8::1'}
+    ${'::ffff:198.51.100.20'}        | ${'::ffff:198.51.100.20'}
+    ${'198.51.100.20, unknown'}      | ${undefined}
+    ${'198.51.100.20\r\nX-Other: 1'} | ${undefined}
+    ${'x'.repeat(100)}               | ${undefined}
+    ${''}                            | ${undefined}
+    ${null}                          | ${undefined}
+    ${undefined}                     | ${undefined}
+  `(
+    'should answer $expected when X-Forwarded-For is $forwardedFor',
+    ({ forwardedFor, expected }) => {
+      // When
+      const address = extractClientAddress(forwardedFor);
+
+      // Then
+      expect(address).toBe(expected);
+    }
+  );
 });

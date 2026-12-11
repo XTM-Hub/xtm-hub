@@ -206,22 +206,10 @@ body[data-theme='Dark'] {
   }
 }
 
-::-webkit-scrollbar {
-  width: 0.4rem;
-}
-
-::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-::-webkit-scrollbar-thumb {
-  border-radius: 100vh;
-  border: 0.1rem solid var(--bg-elevation-default-layer-0);
-  background: var(--bg-elevation-default-layer-3);
-}
-
-::-webkit-scrollbar-corner {
-  background: transparent;
+@layer base {
+  * {
+    @apply scrollbar-thin-input;
+  }
 }
 
 /* Allow fullsize textArea in MD editor (https://github.com/uiwjs/react-md-editor/issues/625) */

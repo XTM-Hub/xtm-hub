@@ -12,9 +12,11 @@ import {
   FormItem,
   FormMessage,
 } from '@/components/ui/form';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import { SelectField } from '@/components/ui/SelectField';
 import { TranslatableEnumSelectField } from '@/components/ui/TranslatableEnumSelectField';
 import { useTranslate } from '@/hooks/use-translate';
+import { analyticsId } from '@/lib/analytics/analytics.ids';
 import {
   FiligranWebsiteUtmCampaign,
   withFiligranWebsiteUtm,
@@ -74,6 +76,7 @@ export const XtmPlatformTrialForm = ({
 
   const renderMssaLink = (chunks: ReactNode) => (
     <Link
+      {...analyticsId('trial_mssa_open')}
       target="_blank"
       rel="noopener noreferrer"
       className="underline text-filigran-brand-primary"
@@ -82,10 +85,12 @@ export const XtmPlatformTrialForm = ({
         content: 'trial_form_mssa',
       })}>
       {chunks}
+      <NewTabHint />
     </Link>
   );
   const renderAiTermsLink = (chunks: ReactNode) => (
     <Link
+      {...analyticsId('trial_ai_terms_open')}
       target="_blank"
       rel="noopener noreferrer"
       className="underline text-filigran-brand-primary"
@@ -94,6 +99,7 @@ export const XtmPlatformTrialForm = ({
         content: 'trial_form_ai_terms',
       })}>
       {chunks}
+      <NewTabHint />
     </Link>
   );
 
@@ -113,7 +119,7 @@ export const XtmPlatformTrialForm = ({
   });
 
   return (
-    <div className="flex w-full flex-col gap-6 rounded layer-2 bg-elevation-default p-6">
+    <div className="flex h-full w-full flex-col gap-6 layer-2 bg-elevation-default p-6">
       <div className="flex items-center gap-4">
         <span className="text-content-base text-default-secondary">
           {t('Service.Trials.Form.AssociatedEmail')}
@@ -130,6 +136,7 @@ export const XtmPlatformTrialForm = ({
             name="region"
             render={({ field, fieldState }) => (
               <SelectField
+                formField
                 label={t('Service.Trials.Form.Region')}
                 required
                 placeholder={t('Service.Trials.Form.RegionPlaceholder')}
@@ -223,6 +230,7 @@ export const XtmPlatformTrialForm = ({
 
           <div className="flex justify-end">
             <Button
+              {...analyticsId('trial_request_submit')}
               type="submit"
               loading={isSubmitting}>
               {t('Service.Trials.XtmPlatform.Page.Form.Submit')}

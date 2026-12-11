@@ -1,11 +1,12 @@
 import { type Knex } from 'knex';
 import { db, dbRaw, paginate } from '../../../../../knexfile';
 import {
-  Filter,
-  FilterKey,
   Organization,
   OrganizationCapability,
+  OrganizationMember,
+  OrganizationMemberConnection,
   PlatformIdentifier,
+  QueryOrganizationMembersArgs,
   QueryUsersArgs,
   ServiceGroupName,
   UserAccountStatus,
@@ -28,6 +29,16 @@ import {
   UserWithOrganizationsAndRole,
 } from '../../../../model/user';
 import { ADMIN_UUID, CAPABILITY_BYPASS } from '../../../../portal.const';
+import { ApiTokenReach } from '../../../../security/api-token-reach';
+import {
+  restrictCapabilityPortalToApiToken,
+  restrictOrganizationToApiToken,
+  restrictRolePortalToApiToken,
+} from '../../../../security/restriction/api-token';
+import {
+  restrictOrganizationToMembersReadable,
+  restrictOrganizationToProfessionalSpace,
+} from '../../../../security/restriction/organization';
 import { auth0Client } from '../../../../thirdparty/auth0/client';
 import { hubspotLoginHook } from '../../../../thirdparty/hubspot/hubspot';
 import { logApp } from '../../../../utils/app-logger.util';
@@ -53,9 +64,37 @@ export type LoadUserByFilter = (
   'Organization.id'?: OrganizationId;
 };
 
+// The users holding one of the capabilities in an organization, once per organization and capability held.
+const getUsersWithCapabilitiesInOrganizationsQuery = (
+  capabilities: OrganizationCapability[]
+) =>
+  db<User>('User')
+    .join('User_Organization', 'User_Organization.user_id', 'User.id')
+    .join(
+      'UserOrganization_Capability',
+      'UserOrganization_Capability.user_organization_id',
+      'User_Organization.id'
+    )
+    .whereIn('UserOrganization_Capability.name', capabilities);
+
+// The organizations where a user whose email the ILIKE pattern matches holds the capability, as a subquery.
+export const selectOrganizationIdsWithCapabilityUserEmailLike = (
+  capability: OrganizationCapability,
+  pattern: string
+): Knex.QueryBuilder =>
+  getUsersWithCapabilitiesInOrganizationsQuery([capability])
+    .whereILike('User.email', pattern)
+    .select('User_Organization.organization_id');
+
 export const UserDomain = {
   loadUsers: async (userIds: UserId[]): Promise<User[]> => {
     return db<User[]>('User').whereIn('id', userIds);
+  },
+
+  loadEmailsByIds: async (
+    userIds: UserId[]
+  ): Promise<Pick<User, 'id' | 'email'>[]> => {
+    return db<User>('User').whereIn('id', userIds).select('id', 'email');
   },
 
   insertUser: async (initializer: UserInitializer): Promise<User> => {
@@ -85,6 +124,7 @@ export const UserDomain = {
       )
       .leftJoin('User', 'User.id', 'User_Organization.user_id')
       .where('User.id', '=', id)
+      .tap(restrictOrganizationToApiToken(id))
       .groupBy('Organization.id')
       .select('Organization.*');
   },
@@ -107,9 +147,11 @@ export const UserDomain = {
       )
       .leftJoin('User', 'User.id', '=', 'user_RolePortal.user_id')
       .where('User.id', '=', id)
+      .tap(restrictCapabilityPortalToApiToken(id))
       .groupBy('CapabilityPortal.id')
       .select('CapabilityPortal.*');
-    if (id === ADMIN_UUID) {
+    // A token never carries BYPASS, the platform administrator's included
+    if (id === ADMIN_UUID && !ApiTokenReach.overUser(id)) {
       const capabilityIds = capabilities.map((c: CapabilityPortal) => c.id);
       if (!capabilityIds.includes(CAPABILITY_BYPASS.id)) {
         capabilities.push(CAPABILITY_BYPASS);
@@ -128,6 +170,7 @@ export const UserDomain = {
       )
       .leftJoin('User', 'User.id', '=', 'user_RolePortal.user_id')
       .where('User.id', '=', id)
+      .tap(restrictRolePortalToApiToken(id))
       .select('RolePortal.*');
   },
 
@@ -289,17 +332,8 @@ export const UserDomain = {
       return [];
     }
 
-    return db<User>('User')
-      .leftJoin('User_Organization', 'User_Organization.user_id', 'User.id')
-      .leftJoin(
-        'UserOrganization_Capability',
-        'UserOrganization_Capability.user_organization_id',
-        'User_Organization.id'
-      )
+    return getUsersWithCapabilitiesInOrganizationsQuery(capabilities)
       .where('User_Organization.organization_id', '=', organizationId)
-      .andWhere((qb) => {
-        qb.whereIn('UserOrganization_Capability.name', capabilities);
-      })
       .select('User.id', 'User.email', 'User.first_name', 'User.last_name')
       .distinct();
   },
@@ -312,21 +346,79 @@ export const UserDomain = {
       return [];
     }
 
-    return db<User>('User')
-      .join('User_Organization', 'User_Organization.user_id', 'User.id')
-      .join(
-        'UserOrganization_Capability',
-        'UserOrganization_Capability.user_organization_id',
-        'User_Organization.id'
-      )
+    return getUsersWithCapabilitiesInOrganizationsQuery([capability])
       .whereIn('User_Organization.organization_id', organizationIds)
-      .andWhere('UserOrganization_Capability.name', '=', capability)
       .select('User_Organization.organization_id', 'User.email')
-      .distinct();
+      .distinct()
+      .orderBy('User.email', 'asc');
+  },
+
+  // No status filter: an invited, expired, waiting or disabled user is still a member, a pending request is not
+  loadOrganizationMemberConnection: (
+    organizationId: OrganizationId,
+    {
+      first,
+      after,
+      searchTerm,
+    }: Omit<QueryOrganizationMembersArgs, 'organizationId'>
+  ) => {
+    const query = db<User>('User')
+      .innerJoin('User_Organization as memberUserOrganization', function () {
+        this.on('memberUserOrganization.user_id', '=', 'User.id').andOnVal(
+          'memberUserOrganization.organization_id',
+          '=',
+          organizationId
+        );
+      })
+      .innerJoin(
+        'Organization',
+        'Organization.id',
+        'memberUserOrganization.organization_id'
+      )
+      .leftJoin(
+        'UserOrganization_Capability as memberCapability',
+        'memberCapability.user_organization_id',
+        'memberUserOrganization.id'
+      )
+      .tap(restrictOrganizationToProfessionalSpace)
+      .tap(restrictOrganizationToMembersReadable);
+    if (searchTerm) {
+      // Grouped, so that an OR never escapes the organization filter or the restrictions
+      query.where((search) =>
+        search
+          .whereILike('User.email', `%${searchTerm}%`)
+          .orWhereILike('User.first_name', `%${searchTerm}%`)
+          .orWhereILike('User.last_name', `%${searchTerm}%`)
+      );
+    }
+    query
+      .select(
+        dbRaw(
+          `COALESCE(array_agg(DISTINCT ??.name) FILTER (WHERE ??.name IS NOT NULL), '{}') AS capabilities`,
+          ['memberCapability', 'memberCapability']
+        )
+      )
+      .groupBy('User.id')
+      // bool_or is NULL for a member without capability: COALESCE keeps them after the administrators
+      .orderByRaw(
+        'COALESCE(bool_or(??.name = ?), false) DESC, ??.email ASC, ??.id ASC',
+        [
+          'memberCapability',
+          OrganizationCapability.AdministrateOrganization,
+          'User',
+          'User',
+        ]
+      );
+    // searchTerm not passed to paginate: its applySearch would also match the country
+    return paginate<OrganizationMember, OrganizationMemberConnection>(
+      'User',
+      { first, after },
+      undefined,
+      query
+    );
   },
 
   loadUserConnection: (opts: QueryUsersArgs) => {
-    const { filters } = opts;
     const loadUserQuery = db<UserGenerated>('User');
 
     const userOrganizationCapabilityQuery = db<UserService>('User_Organization')
@@ -376,18 +468,7 @@ export const UserDomain = {
     }
     return paginate<UserGenerated, UserConnection>(
       'User',
-      {
-        ...opts,
-        filters: filters?.map(({ key, value }) => {
-          if (key === FilterKey.OrganizationId) {
-            return {
-              key: 'UserOrg.organization_id',
-              value,
-            } as unknown as Filter;
-          }
-          return { key, value };
-        }),
-      },
+      opts,
       undefined,
       loadUserQuery
     );

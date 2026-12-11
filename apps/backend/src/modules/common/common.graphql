@@ -50,3 +50,9 @@ input LogicalFilterInput {
 type Success {
   success: Boolean!
 }
+
+# How many items of a list a value of one of its filters keeps.
+type FacetBucket {
+  value: String!
+  count: Int!
+}

@@ -17,7 +17,7 @@ import { FiligranWebsiteUtm } from '@/utils/filigran-website-utm';
 import { platformIdentifierMappedByShareableResourceType } from '@/utils/services';
 import {
   isIntegrationItem,
-  PublicDocumentDetailsData,
+  PublicDocumentByServiceSlugItem,
   ShareableResourceType,
 } from '@/utils/shareable-resources/shareable-resources.types';
 import {
@@ -25,22 +25,25 @@ import {
   isResourceDownloadable,
 } from '@/utils/shareable-resources/utils/shareable-resources.client.utils';
 import { LogoFiligranIcon } from '@filigran/icon';
-import { documentItem_fragment$data } from '@generated/documentItem_fragment.graphql';
-import { DocumentMetadataKeyCode, IntegrationType } from '@graphql/generated';
+import {
+  DocumentItemFragment,
+  DocumentMetadataKeyCode,
+  IntegrationType,
+} from '@graphql/generated';
 
 interface ShareableResourceDetailsProps {
-  documentData: documentItem_fragment$data | PublicDocumentDetailsData;
+  documentData: DocumentItemFragment | PublicDocumentByServiceSlugItem;
   downloadNumber?: number | null;
   shareNumber?: number | null;
   filigranWebsiteUtm?: FiligranWebsiteUtm;
 }
 
 const CSV_FEED_DOCUMENTATION =
-  'https://docs.opencti.io/latest/usage/import/csv-feed/';
+  'https://filigran.io/docs/opencti/use/ingest/csv-feed/';
 const STREAM_DOCUMENTATION =
-  'https://docs.opencti.io/latest/usage/import/internal-streams/';
+  'https://filigran.io/docs/opencti/use/ingest/streams/';
 const TAXII_FEED_DOCUMENTATION =
-  'https://docs.opencti.io/latest/usage/import/taxii-feed/';
+  'https://filigran.io/docs/opencti/use/ingest/taxii-feed/';
 
 const DOCUMENTATION_URLS: Partial<Record<IntegrationType, string>> = {
   [IntegrationType.CsvFeed]: CSV_FEED_DOCUMENTATION,
@@ -76,7 +79,10 @@ const ShareableResourceDetails = ({
         <div>
           <ShareableResourceDetailItem label="Organization">
             <div className="mb-2 flex items-center gap-2">
-              <LogoFiligranIcon className="size-8" />
+              <LogoFiligranIcon
+                aria-hidden={true}
+                className="size-8"
+              />
               {/*By default, if the organization is undefined, we display Filigran*/}
 
               {`${documentData.uploader_organization?.name ?? 'Filigran'}`}

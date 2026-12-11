@@ -1,5 +1,8 @@
+import config from 'config';
+import { toGlobalId } from 'graphql-relay/node/node.js';
 import { FileUpload } from 'graphql-upload/processRequest.mjs';
 import { v4 as uuidv4 } from 'uuid';
+import type { MockInstance } from 'vitest';
 import {
   afterAll,
   afterEach,
@@ -13,6 +16,7 @@ import { TestHelper } from '../../../tests/helper/test.helper';
 import {
   requestContextSimpleUserFiligran2,
   SERVICES,
+  TEST_META_DESCRIPTIONS,
   TEST_ORGANIZATIONS,
   TEST_USE_CASES,
 } from '../../../tests/tests.const';
@@ -27,6 +31,7 @@ import {
   QueryPublicDocumentsArgs,
   ServiceDefinitionIdentifier,
 } from '../../__generated__/resolvers-types';
+import portalConfig from '../../config';
 import { databaseContext } from '../../context/database.context';
 import Document, { DocumentId } from '../../model/kanel/public/Document';
 import { OrganizationId } from '../../model/kanel/public/Organization';
@@ -34,10 +39,15 @@ import ServiceDefinition from '../../model/kanel/public/ServiceDefinition';
 import ServiceInstance, {
   ServiceInstanceId,
 } from '../../model/kanel/public/ServiceInstance';
+import { UserId } from '../../model/kanel/public/User';
 import { ADMIN_UUID } from '../../portal.const';
 import { MinIOClient } from '../../thirdparty/minio/client';
+import { PgBossProducer } from '../../thirdparty/pgboss/producer';
+import { TEAMS_NOTIFICATION_QUEUES } from '../../thirdparty/pgboss/teams-notification.jobs';
+import { logApp } from '../../utils/app-logger.util';
 import { ErrorCode } from '../../utils/error/error.code';
 import { NewsFeedApp } from '../news-feed/news-feed.app';
+import { UserDomain } from '../organization-management/user/user-domain/user.domain';
 import { RegistrationApp } from '../registration/registration.app';
 import { ServiceDefinitionDomain } from '../service/definition/service-definition.domain';
 import { OPENAEV_SCENARIO_DOCUMENT_TYPE } from '../shareable-resource/openaev/scenario/scenario.model';
@@ -71,6 +81,8 @@ import {
   DocumentMetadataKeys,
 } from './domain/document.metadata.domain';
 
+const UPDATED_META_DESCRIPTION = TEST_META_DESCRIPTIONS.UPDATED;
+
 describe('documentApp', () => {
   const minioFileMock = {
     minioName: 'minioFile',
@@ -93,13 +105,19 @@ describe('documentApp', () => {
 
   const documentData = {
     short_description: 'short_description',
+    meta_description: TEST_META_DESCRIPTIONS.DEFAULT,
     slug: 'slug',
     uploader_id: TEST_ORGANIZATIONS.FILIGRAN.USERS.SIMPLE2.ID,
     name: 'name',
     description: 'description',
-    status: DocumentStatus.Published,
+    status: DocumentStatus.Draft,
     use_cases: [],
     solution_categories: [],
+  };
+
+  const baseDocumentData = {
+    ...documentData,
+    status: DocumentStatus.Published,
   };
 
   const documentUpdateData = {
@@ -107,7 +125,7 @@ describe('documentApp', () => {
     uploader_id: documentData.uploader_id,
     name: documentData.name,
     description: documentData.description,
-    status: documentData.status,
+    status: DocumentStatus.Published,
   };
 
   const integrationMetadata = [
@@ -130,6 +148,7 @@ describe('documentApp', () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await TestHelper.document.delete({});
   });
 
@@ -138,6 +157,21 @@ describe('documentApp', () => {
   });
 
   describe('createDocument', () => {
+    it('should refuse an uploader who is not a member of the caller organization', async () => {
+      // When
+      const call = DocumentApp.createDocument({
+        input: {
+          ...documentData,
+          uploader_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
+        },
+        metadata: [],
+        serviceInstanceId: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+      });
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.ForbiddenAccess);
+    });
+
     it('should throw when metadata is missing', async () => {
       // When
       const call = DocumentApp.createDocument({
@@ -196,6 +230,7 @@ describe('documentApp', () => {
       // Given
       const input = {
         short_description: 'created short description',
+        meta_description: TEST_META_DESCRIPTIONS.DEFAULT,
         slug: `persisted-data-create-${uuidv4()}`,
         uploader_id: TEST_ORGANIZATIONS.FILIGRAN.USERS.SIMPLE2.ID,
         name: 'created name',
@@ -243,6 +278,26 @@ describe('documentApp', () => {
         status: input.status,
       });
       expect(licenseTypeFromDb).toBe(input.license_type);
+    });
+
+    it('should persist the trimmed meta description when creating a document', async () => {
+      // When
+      const result = await DocumentApp.createDocument({
+        input: {
+          ...documentData,
+          meta_description: `  ${documentData.meta_description}  `,
+        },
+        metadata: integrationMetadata,
+        serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+      });
+
+      // Then
+      const persistedDocument = await DocumentDomain.loadDocumentBy({
+        id: result.id,
+      });
+      expect(persistedDocument).toMatchObject({
+        meta_description: documentData.meta_description,
+      });
     });
 
     it('should link all provided solution categories when multiple are provided on create', async () => {
@@ -355,24 +410,44 @@ describe('documentApp', () => {
         service: TelemetryEventService.CUSTOM_DASHBOARDS_LIBRARY,
         resource_id: expect.any(String),
         resource_title: documentData.name,
-        status: 'published',
+        status: 'draft',
         service_type: undefined,
       });
     });
 
-    it('should delegate news feed synchronization to NewsFeedApp.upsertResourceNewsFeed on document creation', async () => {
+    it('should throw InvalidDocumentCreationStatus and write or upload nothing when the status is published', async () => {
+      // Given
+      const processUploadsSpy = vi.spyOn(
+        DocumentUploadsHelper,
+        'processUploads'
+      );
+      const slug = `published-creation-${uuidv4()}`;
+
+      // When
+      const call = DocumentApp.createDocument({
+        input: { ...documentData, slug, status: DocumentStatus.Published },
+        metadata: integrationMetadata,
+        serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        sourceDocument: mockUpload,
+      });
+
+      // Then
+      await expect(call).rejects.toThrow(
+        ErrorCode.InvalidDocumentCreationStatus
+      );
+      expect(processUploadsSpy).not.toHaveBeenCalled();
+      expect(await TestHelper.document.load({ slug })).toBeUndefined();
+    });
+
+    it('should not synchronize the news feed on document creation', async () => {
       // Given
       const upsertResourceNewsFeedSpy = vi
         .spyOn(NewsFeedApp, 'upsertResourceNewsFeed')
         .mockResolvedValue();
 
       // When
-      const result = await DocumentApp.createDocument({
-        input: {
-          ...documentData,
-          status: DocumentStatus.Published,
-          slug: 'news-feed-active-slug',
-        },
+      await DocumentApp.createDocument({
+        input: { ...documentData, slug: 'news-feed-creation-slug' },
         metadata: [
           { key: DocumentMetadataKeyCode.ProductVersion, value: '1.0.0' },
         ],
@@ -381,16 +456,7 @@ describe('documentApp', () => {
       });
 
       // Then
-      expect(upsertResourceNewsFeedSpy).toHaveBeenCalledOnce();
-      expect(upsertResourceNewsFeedSpy).toHaveBeenCalledWith({
-        documentBeforeUpdate: undefined,
-        updatedDocument: expect.objectContaining({
-          id: result!.id,
-          status: DocumentStatus.Published,
-        }),
-        serviceDefinitionIdentifier:
-          ServiceDefinitionIdentifier.OpenctiCustomDashboards,
-      });
+      expect(upsertResourceNewsFeedSpy).not.toHaveBeenCalled();
     });
   });
 
@@ -398,19 +464,84 @@ describe('documentApp', () => {
     let createdDocument: Document | undefined;
     beforeEach(async () => {
       await TestHelper.document.delete({});
-      createdDocument = await DocumentApp.createDocument({
-        input: documentData,
+      createdDocument = await TestHelper.document.createInStatus({
+        input: baseDocumentData,
         metadata: integrationMetadata,
         serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
       });
     });
+    it('should refuse a caller acting in another organization than the owner of the document', async () => {
+      // Given
+      await TestHelper.document.update(
+        { id: createdDocument!.id },
+        { uploader_organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID }
+      );
+
+      // When
+      const call = DocumentApp.updateDocument({
+        parentDocumentId: createdDocument!.id,
+        serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        metadata: integrationMetadata,
+        input: { short_description: 'tampered' },
+        existingImageIds: [],
+      });
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.ForbiddenAccess);
+    });
+
+    it('should keep the stored publisher when the input does not set one', async () => {
+      // Given
+      await TestHelper.document.update(
+        { id: createdDocument!.id },
+        {
+          uploader_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
+          uploader_organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
+        }
+      );
+
+      // When
+      await DocumentApp.updateDocument({
+        parentDocumentId: createdDocument!.id,
+        serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        metadata: integrationMetadata,
+        input: { short_description: 'edited' },
+        existingImageIds: [],
+      });
+
+      // Then
+      const persistedDocument = await DocumentDomain.loadDocumentBy({
+        id: createdDocument!.id,
+      });
+      expect(persistedDocument).toMatchObject({
+        uploader_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
+        uploader_organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
+      });
+    });
+
+    it('should refuse to attribute the document to an organization the caller does not belong to', async () => {
+      // When
+      const call = DocumentApp.updateDocument({
+        parentDocumentId: createdDocument!.id,
+        serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        metadata: integrationMetadata,
+        input: {
+          uploader_organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        },
+        existingImageIds: [],
+      });
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.ForbiddenAccess);
+    });
+
     it('should throw when metadata is missing', async () => {
       // When
       const call = DocumentApp.updateDocument({
         parentDocumentId: createdDocument!.id,
         serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
         metadata: [],
-        input: documentData,
+        input: baseDocumentData,
         existingImageIds: [],
       });
 
@@ -430,7 +561,7 @@ describe('documentApp', () => {
         parentDocumentId: createdDocument!.id,
         serviceInstanceId: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
         metadata: integrationMetadata,
-        input: documentData,
+        input: baseDocumentData,
         existingImageIds: [],
       });
 
@@ -447,7 +578,7 @@ describe('documentApp', () => {
         parentDocumentId: randomDocumentId,
         serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
         metadata: integrationMetadata,
-        input: documentData,
+        input: baseDocumentData,
         existingImageIds: [],
       });
 
@@ -461,7 +592,7 @@ describe('documentApp', () => {
         parentDocumentId: createdDocument!.id,
         serviceInstanceId: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
         metadata: integrationMetadata,
-        input: documentData,
+        input: baseDocumentData,
         existingImageIds: [],
       });
 
@@ -484,7 +615,7 @@ describe('documentApp', () => {
             value: 'https://changed.com',
           },
         ],
-        input: documentData,
+        input: baseDocumentData,
         existingImageIds: [],
       });
 
@@ -495,9 +626,29 @@ describe('documentApp', () => {
       });
     });
 
+    it('should persist the meta description when updating a document', async () => {
+      // When
+      await DocumentApp.updateDocument({
+        parentDocumentId: createdDocument!.id,
+        serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        metadata: integrationMetadata,
+        input: { meta_description: UPDATED_META_DESCRIPTION },
+        existingImageIds: [],
+      });
+
+      // Then
+      const persistedDocument = await DocumentDomain.loadDocumentBy({
+        id: createdDocument!.id,
+      });
+      expect(persistedDocument).toMatchObject({
+        meta_description: UPDATED_META_DESCRIPTION,
+      });
+    });
+
     it('should persist provided data and validate each field in it', async () => {
       // Given
-      const customDashboardDocument = await DocumentApp.createDocument({
+      vi.spyOn(PgBossProducer, 'send').mockResolvedValue('job-id');
+      const customDashboardDocument = await TestHelper.document.createInStatus({
         input: {
           ...documentData,
           slug: `persisted-data-update-${uuidv4()}`,
@@ -514,7 +665,7 @@ describe('documentApp', () => {
         uploader_id: TEST_ORGANIZATIONS.FILIGRAN.USERS.SIMPLE2.ID,
         name: 'updated name',
         description: 'updated description',
-        status: DocumentStatus.Draft,
+        status: DocumentStatus.InValidation,
         license_type: 'Commercial',
       };
 
@@ -577,7 +728,7 @@ describe('documentApp', () => {
         ],
         sourceDocument: mockUpload,
         existingImageIds: [],
-        input: documentData,
+        input: baseDocumentData,
       });
 
       // Then
@@ -596,7 +747,7 @@ describe('documentApp', () => {
         metadata: integrationMetadata,
         sourceDocument: mockUpload,
         existingImageIds: [],
-        input: documentData,
+        input: baseDocumentData,
       });
 
       // Then
@@ -615,7 +766,7 @@ describe('documentApp', () => {
         metadata: integrationMetadata,
         sourceDocument: mockUpload,
         existingImageIds: [],
-        input: documentData,
+        input: baseDocumentData,
         logo: mockUpload,
       });
 
@@ -690,8 +841,8 @@ describe('documentApp', () => {
           },
         ];
 
-        const createdDocument = await DocumentApp.createDocument({
-          input: { ...documentData, slug },
+        const createdDocument = await TestHelper.document.createInStatus({
+          input: { ...baseDocumentData, slug },
           metadata,
           serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
           sourceDocument: mockUpload,
@@ -748,8 +899,8 @@ describe('documentApp', () => {
         },
       ];
       const slug = 'connector-slug';
-      const createdDocument = await DocumentApp.createDocument({
-        input: { ...documentData, slug },
+      const createdDocument = await TestHelper.document.createInStatus({
+        input: { ...baseDocumentData, slug },
         metadata: connectorMetadata,
         serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
         sourceDocument: mockUpload,
@@ -797,8 +948,8 @@ describe('documentApp', () => {
     it('should preserve slug when updating a document', async () => {
       // Given
       const originalSlug = 'my-original-slug';
-      const documentWithSlug = await DocumentApp.createDocument({
-        input: { ...documentData, slug: originalSlug },
+      const documentWithSlug = await TestHelper.document.createInStatus({
+        input: { ...baseDocumentData, slug: originalSlug },
         metadata: integrationMetadata,
         serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
       });
@@ -971,8 +1122,8 @@ describe('documentApp', () => {
       ];
 
       const createDocumentWithStatus = (status: DocumentStatus, slug: string) =>
-        DocumentApp.createDocument({
-          input: { ...documentData, status, slug },
+        TestHelper.document.createInStatus({
+          input: { ...baseDocumentData, status, slug },
           metadata: METADATA,
           serviceInstanceId: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
           sourceDocument: mockUpload,
@@ -989,14 +1140,13 @@ describe('documentApp', () => {
 
       beforeEach(() => {
         vi.spyOn(NewsFeedApp, 'upsertResourceNewsFeed').mockResolvedValue();
+        vi.spyOn(PgBossProducer, 'send').mockResolvedValue('job-id');
       });
 
       it.each`
         from                           | to
         ${DocumentStatus.Draft}        | ${DocumentStatus.InValidation}
-        ${DocumentStatus.Draft}        | ${DocumentStatus.Published}
         ${DocumentStatus.InValidation} | ${DocumentStatus.Published}
-        ${DocumentStatus.Published}    | ${DocumentStatus.Draft}
       `(
         'should save the new status when the document goes from $from to $to',
         async ({ from, to }: { from: DocumentStatus; to: DocumentStatus }) => {
@@ -1019,7 +1169,9 @@ describe('documentApp', () => {
 
       it.each`
         from                           | to
+        ${DocumentStatus.Draft}        | ${DocumentStatus.Published}
         ${DocumentStatus.InValidation} | ${DocumentStatus.Draft}
+        ${DocumentStatus.Published}    | ${DocumentStatus.Draft}
         ${DocumentStatus.Published}    | ${DocumentStatus.InValidation}
       `(
         'should keep the status and throw when the document goes from $from to $to',
@@ -1045,17 +1197,208 @@ describe('documentApp', () => {
       );
     });
 
+    describe('teams notification', () => {
+      const METADATA = [
+        { key: DocumentMetadataKeyCode.ProductVersion, value: '1.0.0' },
+      ];
+      const AUTHOR = TEST_ORGANIZATIONS.FILIGRAN.USERS.SIMPLE2;
+      const OTHER_AUTHOR = TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS;
+
+      let sendSpy: MockInstance;
+      let customDashboardsLibrary: string;
+      let integrationsLibrary: string;
+
+      beforeAll(async () => {
+        const [customDashboards, integrations] = await Promise.all([
+          ServiceDefinitionDomain.loadServiceDefinitionByServiceInstance(
+            SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID
+          ),
+          ServiceDefinitionDomain.loadServiceDefinitionByServiceInstance(
+            SERVICES.INSTANCES.INTEGRATIONS.ID
+          ),
+        ]);
+        customDashboardsLibrary = customDashboards!.name;
+        integrationsLibrary = integrations!.name;
+      });
+
+      const teamsNotificationCalls = () =>
+        sendSpy.mock.calls.filter(
+          ([queueName]) => queueName === TEAMS_NOTIFICATION_QUEUES.SEND
+        );
+
+      const createDashboard = (status: DocumentStatus, slug: string) =>
+        TestHelper.document.createInStatus({
+          input: { ...baseDocumentData, status, slug },
+          metadata: METADATA,
+          serviceInstanceId: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+          sourceDocument: mockUpload,
+        });
+
+      const updateDashboard = (
+        id: DocumentId,
+        input: { status: DocumentStatus; uploader_id?: UserId }
+      ) =>
+        DocumentApp.updateDocument({
+          parentDocumentId: id,
+          serviceInstanceId: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+          metadata: METADATA,
+          input,
+          existingImageIds: [],
+        });
+
+      beforeEach(() => {
+        vi.spyOn(NewsFeedApp, 'upsertResourceNewsFeed').mockResolvedValue();
+        sendSpy = vi.spyOn(PgBossProducer, 'send').mockResolvedValue('job-id');
+      });
+
+      it('should enqueue one teams notification with the resource payload when a document is created in validation', async () => {
+        // Given
+        const input = {
+          ...baseDocumentData,
+          status: DocumentStatus.InValidation,
+          slug: 'teams-notification-create',
+        };
+
+        // When
+        const document = await DocumentApp.createDocument({
+          input,
+          metadata: METADATA,
+          serviceInstanceId: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+          sourceDocument: mockUpload,
+        });
+
+        // Then
+        expect(teamsNotificationCalls()).toHaveLength(1);
+        expect(teamsNotificationCalls()[0]).toEqual([
+          TEAMS_NOTIFICATION_QUEUES.SEND,
+          {
+            event: 'resource_in_validation',
+            payload: {
+              library: customDashboardsLibrary,
+              resource: {
+                name: baseDocumentData.name,
+                type: null,
+                status: DocumentStatus.InValidation,
+                short_description: baseDocumentData.short_description,
+                link: `${config.get<string>('base_url_front')}/redirect/${ServiceDefinitionIdentifier.OpenctiCustomDashboards}?document_id=${toGlobalId('Document', document.id)}`,
+                author_email: AUTHOR.EMAIL,
+              },
+            },
+          },
+        ]);
+      });
+
+      it('should label the resource with its integration type when an integration is created in validation', async () => {
+        // When
+        await TestHelper.document.createInStatus({
+          input: {
+            ...baseDocumentData,
+            status: DocumentStatus.InValidation,
+            slug: 'teams-notification-integration',
+          },
+          metadata: integrationMetadata,
+          serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+          sourceDocument: mockUpload,
+        });
+
+        // Then
+        expect(teamsNotificationCalls()).toHaveLength(1);
+        expect(teamsNotificationCalls()[0][1]).toMatchObject({
+          event: 'resource_in_validation',
+          payload: {
+            library: integrationsLibrary,
+            resource: { type: 'Third party integration' },
+          },
+        });
+      });
+
+      it('should not enqueue any teams notification when a document is created as draft', async () => {
+        // When
+        await createDashboard(
+          DocumentStatus.Draft,
+          'teams-notification-create-draft'
+        );
+
+        // Then
+        expect(teamsNotificationCalls()).toHaveLength(0);
+      });
+
+      it('should send the email of the uploader saved by the update as author', async () => {
+        // Given
+        const document = await createDashboard(
+          DocumentStatus.Draft,
+          'teams-notification-author'
+        );
+
+        // When
+        await updateDashboard(document.id, {
+          status: DocumentStatus.InValidation,
+          uploader_id: OTHER_AUTHOR.ID,
+        });
+
+        // Then
+        expect(teamsNotificationCalls()[0][1]).toMatchObject({
+          payload: { resource: { author_email: OTHER_AUTHOR.EMAIL } },
+        });
+      });
+
+      it.each`
+        from                           | to                             | notifications
+        ${DocumentStatus.Draft}        | ${DocumentStatus.InValidation} | ${1}
+        ${DocumentStatus.InValidation} | ${DocumentStatus.InValidation} | ${0}
+        ${DocumentStatus.InValidation} | ${DocumentStatus.Published}    | ${0}
+      `(
+        'should enqueue $notifications teams notification when the document goes from $from to $to',
+        async ({
+          from,
+          to,
+          notifications,
+        }: {
+          from: DocumentStatus;
+          to: DocumentStatus;
+          notifications: number;
+        }) => {
+          // Given
+          const document = await createDashboard(
+            from,
+            `teams-notification-${from}-to-${to}`
+          );
+          sendSpy.mockClear();
+
+          // When
+          await updateDashboard(document.id, { status: to });
+
+          // Then
+          expect(teamsNotificationCalls()).toHaveLength(notifications);
+        }
+      );
+
+      it('should not save the document when the teams notification cannot be enqueued', async () => {
+        // Given
+        sendSpy.mockRejectedValue(new Error('enqueue failed'));
+        const slug = 'teams-notification-enqueue-failure';
+
+        // When
+        const creation = createDashboard(DocumentStatus.InValidation, slug);
+
+        // Then
+        await expect(creation).rejects.toThrow('enqueue failed');
+        expect(await TestHelper.document.load({ slug })).toBeUndefined();
+      });
+    });
+
     it('should delegate news feed synchronization to NewsFeedApp.upsertResourceNewsFeed', async () => {
       // Given
       const upsertResourceNewsFeedSpy = vi
         .spyOn(NewsFeedApp, 'upsertResourceNewsFeed')
         .mockResolvedValue();
+      vi.spyOn(PgBossProducer, 'send').mockResolvedValue('job-id');
 
-      const inactiveDoc = await DocumentApp.createDocument({
+      const unpublishedDoc = await TestHelper.document.createInStatus({
         input: {
-          ...documentData,
-          status: DocumentStatus.Draft,
-          slug: 'inactive-to-active',
+          ...baseDocumentData,
+          status: DocumentStatus.InValidation,
+          slug: 'in-validation-to-published',
         },
         metadata: [
           { key: DocumentMetadataKeyCode.ProductVersion, value: '1.0.0' },
@@ -1067,7 +1410,7 @@ describe('documentApp', () => {
 
       // When
       const updatedDocument = await DocumentApp.updateDocument({
-        parentDocumentId: inactiveDoc!.id,
+        parentDocumentId: unpublishedDoc!.id,
         serviceInstanceId: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
         metadata: [
           { key: DocumentMetadataKeyCode.ProductVersion, value: '1.0.0' },
@@ -1080,8 +1423,8 @@ describe('documentApp', () => {
       expect(upsertResourceNewsFeedSpy).toHaveBeenCalledOnce();
       expect(upsertResourceNewsFeedSpy).toHaveBeenCalledWith({
         documentBeforeUpdate: expect.objectContaining({
-          id: inactiveDoc!.id,
-          status: DocumentStatus.Draft,
+          id: unpublishedDoc!.id,
+          status: DocumentStatus.InValidation,
         }),
         updatedDocument: expect.objectContaining({
           id: updatedDocument.id,
@@ -1093,7 +1436,369 @@ describe('documentApp', () => {
     });
   });
 
+  describe('sendResourceNotPublishedReminder', () => {
+    const AUTHOR = TEST_ORGANIZATIONS.FILIGRAN.USERS.SIMPLE2;
+    const OTHER_AUTHOR = TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS;
+
+    let originalFlag: boolean;
+    let sendSpy: MockInstance;
+
+    const linkOf = (identifier: string, id: DocumentId) =>
+      `${config.get<string>('base_url_front')}/redirect/${identifier}?document_id=${toGlobalId('Document', id)}`;
+
+    const createNotPublished = async ({
+      name,
+      status,
+      serviceInstanceId,
+      type,
+      uploaderId,
+      shortDescription,
+      createdAt,
+      integrationType,
+    }: {
+      name: string;
+      status: DocumentStatus;
+      serviceInstanceId: ServiceInstanceId;
+      type: string;
+      uploaderId?: UserId;
+      shortDescription?: string;
+      createdAt: Date;
+      integrationType?: IntegrationType;
+    }) => {
+      const document = await TestHelper.document.create({
+        name,
+        status,
+        service_instance_id: serviceInstanceId,
+        type,
+        uploader_id: uploaderId,
+        short_description: shortDescription,
+        created_at: createdAt,
+      });
+      if (integrationType) {
+        await TestHelper.documentMetadata.create({
+          document_id: document.id,
+          key: DocumentMetadataKeyCode.IntegrationType,
+          value: integrationType,
+        });
+      }
+      return document;
+    };
+
+    beforeEach(async () => {
+      await TestHelper.document.delete({});
+      originalFlag =
+        portalConfig.enabled_teams_notifications
+          .resource_not_published_reminder;
+      portalConfig.enabled_teams_notifications.resource_not_published_reminder = true;
+      sendSpy = vi.spyOn(PgBossProducer, 'send').mockResolvedValue('job-id');
+    });
+
+    afterEach(async () => {
+      portalConfig.enabled_teams_notifications.resource_not_published_reminder =
+        originalFlag;
+      await TestHelper.documentMetadata.delete({});
+    });
+
+    it('should not enqueue anything when the reminder is disabled', async () => {
+      // Given a draft document and the reminder switched off
+      portalConfig.enabled_teams_notifications.resource_not_published_reminder = false;
+      await createNotPublished({
+        name: 'draft',
+        status: DocumentStatus.Draft,
+        serviceInstanceId: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+        type: OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE,
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+      });
+
+      // When
+      await DocumentApp.sendResourceNotPublishedReminder();
+
+      // Then
+      expect(sendSpy).not.toHaveBeenCalled();
+    });
+
+    it('should not enqueue anything when every document is published', async () => {
+      // Given only a published document
+      await createNotPublished({
+        name: 'published',
+        status: DocumentStatus.Published,
+        serviceInstanceId: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+        type: OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE,
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+      });
+
+      // When
+      await DocumentApp.sendResourceNotPublishedReminder();
+
+      // Then
+      expect(sendSpy).not.toHaveBeenCalled();
+    });
+
+    it('should enqueue one job per library listing its draft and in validation resources', async () => {
+      // Given two libraries holding drafts and resources in validation
+      const [integrationsDefinition, dashboardsDefinition] = await Promise.all([
+        ServiceDefinitionDomain.loadServiceDefinitionByServiceInstance(
+          SERVICES.INSTANCES.INTEGRATIONS.ID
+        ),
+        ServiceDefinitionDomain.loadServiceDefinitionByServiceInstance(
+          SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID
+        ),
+      ]);
+      const feedDraft = await createNotPublished({
+        name: 'Feed draft',
+        status: DocumentStatus.Draft,
+        serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        type: OPENCTI_INTEGRATION_DOCUMENT_TYPE,
+        uploaderId: AUTHOR.ID,
+        shortDescription: 'Feed description',
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+        integrationType: IntegrationType.CsvFeed,
+      });
+      const taxiiFeed = await createNotPublished({
+        name: 'TAXII feed in validation',
+        status: DocumentStatus.InValidation,
+        serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        type: OPENCTI_INTEGRATION_DOCUMENT_TYPE,
+        createdAt: new Date('2026-01-02T00:00:00Z'),
+        integrationType: IntegrationType.TaxiiFeed,
+      });
+      const dashboard = await createNotPublished({
+        name: 'Dashboard in validation',
+        status: DocumentStatus.InValidation,
+        serviceInstanceId: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+        type: OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE,
+        uploaderId: OTHER_AUTHOR.ID,
+        createdAt: new Date('2026-01-03T00:00:00Z'),
+      });
+
+      // When
+      await DocumentApp.sendResourceNotPublishedReminder();
+
+      // Then
+      expect(sendSpy).toHaveBeenCalledTimes(2);
+      expect(sendSpy).toHaveBeenCalledWith(TEAMS_NOTIFICATION_QUEUES.SEND, {
+        event: 'resource_not_published',
+        payload: {
+          library: integrationsDefinition!.name,
+          total_by_status: { draft: 1, in_validation: 1 },
+          resources: [
+            {
+              name: 'Feed draft',
+              type: 'CSV Feed',
+              status: 'draft',
+              short_description: 'Feed description',
+              link: linkOf(integrationsDefinition!.identifier, feedDraft.id),
+              author_email: AUTHOR.EMAIL,
+            },
+            {
+              name: 'TAXII feed in validation',
+              type: 'TAXII Feed',
+              status: 'in_validation',
+              short_description: null,
+              link: linkOf(integrationsDefinition!.identifier, taxiiFeed.id),
+              author_email: null,
+            },
+          ],
+        },
+      });
+      expect(sendSpy).toHaveBeenCalledWith(TEAMS_NOTIFICATION_QUEUES.SEND, {
+        event: 'resource_not_published',
+        payload: {
+          library: dashboardsDefinition!.name,
+          total_by_status: { draft: 0, in_validation: 1 },
+          resources: [
+            {
+              name: 'Dashboard in validation',
+              type: null,
+              status: 'in_validation',
+              short_description: null,
+              link: linkOf(dashboardsDefinition!.identifier, dashboard.id),
+              author_email: OTHER_AUTHOR.EMAIL,
+            },
+          ],
+        },
+      });
+    });
+
+    it('should send the real total of a status while listing only its 5 oldest resources', async () => {
+      // Given 7 drafts in one library
+      await Promise.all(
+        Array.from({ length: 7 }, (_, index) =>
+          createNotPublished({
+            name: `draft-${index}`,
+            status: DocumentStatus.Draft,
+            serviceInstanceId: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+            type: OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE,
+            createdAt: new Date(Date.UTC(2026, 0, index + 1)),
+          })
+        )
+      );
+
+      // When
+      await DocumentApp.sendResourceNotPublishedReminder();
+
+      // Then
+      expect(sendSpy).toHaveBeenCalledOnce();
+      expect(sendSpy.mock.calls[0]?.[1]).toMatchObject({
+        payload: {
+          total_by_status: { draft: 7, in_validation: 0 },
+          resources: [0, 1, 2, 3, 4].map((index) => ({
+            name: `draft-${index}`,
+          })),
+        },
+      });
+    });
+
+    it('should keep enqueuing the other libraries and fail at the end when one library cannot be enqueued', async () => {
+      // Given two libraries, the first send rejecting
+      const errorSpy = vi.spyOn(logApp, 'error').mockImplementation(() => {});
+      sendSpy
+        .mockRejectedValueOnce(new Error('queue unavailable'))
+        .mockResolvedValueOnce('job-id');
+      await createNotPublished({
+        name: 'integration draft',
+        status: DocumentStatus.Draft,
+        serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        type: OPENCTI_INTEGRATION_DOCUMENT_TYPE,
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+        integrationType: IntegrationType.CsvFeed,
+      });
+      await createNotPublished({
+        name: 'dashboard draft',
+        status: DocumentStatus.Draft,
+        serviceInstanceId: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+        type: OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE,
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+      });
+
+      // When
+      const reminder = DocumentApp.sendResourceNotPublishedReminder();
+
+      // Then
+      await expect(reminder).rejects.toThrow(
+        'Not published resources reminder failed for 1 of 2 libraries'
+      );
+      expect(sendSpy).toHaveBeenCalledTimes(2);
+      expect(errorSpy).toHaveBeenCalledWith(
+        'Unable to enqueue the not published resources reminder',
+        {
+          error: new Error('queue unavailable'),
+          serviceDefinitionId: expect.any(String),
+        }
+      );
+    });
+
+    it('should leave the author email empty when the uploader cannot be loaded', async () => {
+      // Given a document whose uploader is not returned by the user query
+      vi.spyOn(UserDomain, 'loadEmailsByIds').mockResolvedValue([]);
+      await createNotPublished({
+        name: 'orphan author',
+        status: DocumentStatus.Draft,
+        serviceInstanceId: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+        type: OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE,
+        uploaderId: AUTHOR.ID,
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+      });
+
+      // When
+      await DocumentApp.sendResourceNotPublishedReminder();
+
+      // Then
+      expect(sendSpy.mock.calls[0]?.[1]).toMatchObject({
+        payload: {
+          resources: [{ name: 'orphan author', author_email: null }],
+        },
+      });
+    });
+
+    it('should leave the type empty when an integration has a missing or unrecognized integration type', async () => {
+      // Given an integration without type metadata and one with an unknown type
+      await createNotPublished({
+        name: 'no type',
+        status: DocumentStatus.Draft,
+        serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        type: OPENCTI_INTEGRATION_DOCUMENT_TYPE,
+        createdAt: new Date('2026-01-01T00:00:00Z'),
+      });
+      const unknownType = await createNotPublished({
+        name: 'unknown type',
+        status: DocumentStatus.Draft,
+        serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        type: OPENCTI_INTEGRATION_DOCUMENT_TYPE,
+        createdAt: new Date('2026-01-02T00:00:00Z'),
+      });
+      await TestHelper.documentMetadata.create({
+        document_id: unknownType.id,
+        key: DocumentMetadataKeyCode.IntegrationType,
+        value: 'not_an_integration_type',
+      });
+
+      // When
+      await DocumentApp.sendResourceNotPublishedReminder();
+
+      // Then
+      expect(sendSpy.mock.calls[0]?.[1]).toMatchObject({
+        payload: {
+          resources: [
+            { name: 'no type', type: null },
+            { name: 'unknown type', type: null },
+          ],
+        },
+      });
+    });
+
+    it('should load the authors and the integration types in batches, not once per document', async () => {
+      // Given several documents of different authors
+      const loadEmailsSpy = vi.spyOn(UserDomain, 'loadEmailsByIds');
+      const integrationTypeSpy = vi.spyOn(
+        DocumentMetadataDomain,
+        'buildIntegrationTypeQuery'
+      );
+      await Promise.all(
+        [AUTHOR.ID, OTHER_AUTHOR.ID, AUTHOR.ID].map((uploaderId, index) =>
+          createNotPublished({
+            name: `batch-${index}`,
+            status: DocumentStatus.Draft,
+            serviceInstanceId: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+            type: OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE,
+            uploaderId,
+            createdAt: new Date('2026-01-01T00:00:00Z'),
+          })
+        )
+      );
+
+      // When
+      await DocumentApp.sendResourceNotPublishedReminder();
+
+      // Then
+      expect(loadEmailsSpy).toHaveBeenCalledTimes(1);
+      expect(loadEmailsSpy.mock.calls[0]?.[0]).toHaveLength(2);
+      expect(integrationTypeSpy).toHaveBeenCalledTimes(1);
+    });
+  });
+
   describe('deleteDocument', () => {
+    it('should refuse a caller acting in another organization than the owner of the document', async () => {
+      // Given
+      const document = await TestHelper.document.create({
+        name: 'document to keep',
+        service_instance_id: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+        uploader_organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+      });
+
+      // When
+      const call = DocumentApp.deleteDocument(
+        document.id,
+        SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID
+      );
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.ForbiddenAccess);
+      expect(
+        await DocumentDomain.loadDocumentBy({ id: document.id })
+      ).toBeDefined();
+    });
+
     it('should delegate the news feed item deletion to NewsFeedApp.deleteResourceNewsFeed', async () => {
       // Given
       const deleteResourceNewsFeedSpy = vi
@@ -1149,12 +1854,13 @@ describe('documentApp', () => {
   describe('loadDocument', () => {
     it('should return the document with elastic search counters', async () => {
       // Given
-      const document = await DocumentApp.createDocument({
+      const document = await TestHelper.document.createInStatus({
         input: {
           uploader_id: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.ID,
           name: 'myCustomDashboard',
           description: 'description',
           short_description: 'short_description',
+          meta_description: TEST_META_DESCRIPTIONS.DEFAULT,
           slug: 'slug',
           status: DocumentStatus.Published,
         },
@@ -1206,12 +1912,13 @@ describe('documentApp', () => {
 
     it('should return the document with elastic search counters', async () => {
       // Given
-      const document = await DocumentApp.createDocument({
+      const document = await TestHelper.document.createInStatus({
         input: {
           uploader_id: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.ID,
           name: 'myCustomDashboard',
           description: 'description',
           short_description: 'short_description',
+          meta_description: TEST_META_DESCRIPTIONS.DEFAULT,
           slug: 'slug',
           status: DocumentStatus.Published,
         },

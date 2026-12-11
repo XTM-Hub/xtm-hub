@@ -24,6 +24,7 @@ import {
   ServiceRestriction,
 } from '../../../__generated__/resolvers-types';
 import type { DocumentMetadataKey } from '../../../model/kanel/public/DocumentMetadata';
+import { PgBossProducer } from '../../../thirdparty/pgboss/producer';
 import {
   ManifestFragmentHelper,
   TAG_DECOUPLING,
@@ -65,10 +66,12 @@ import {
 } from '../../../portal.const';
 import { isFeatureEnabled } from '../../../utils/feature-flag.util';
 import { UserServiceCapabilityHelper } from '../../security-management/user-service-capability/user-service-capability.helper';
+import { ServiceDefinitionDomain } from '../../service/definition/service-definition.domain';
 import { objectSolutionCategoryDomain } from '../../solution-category/object-solution-category/object-solution-category.domain';
 import { solutionCategoryDomain } from '../../solution-category/solution-category.domain';
 import { DocumentListOptions } from '../document.model';
 import { DocumentUploadsHelper } from '../document.uploads.helper';
+import { DocumentChildrenDomain } from './document.children.domain';
 import { DocumentDomain } from './document.domain';
 
 // isFeatureEnabled is mocked (defaulting to disabled) so that tests are deterministic and
@@ -159,14 +162,20 @@ describe('document domain', () => {
     const PAGE_SIZE = 3;
     const DRAFT_NAME = 'm-draft';
     const IN_VALIDATION_NAME = 'n-in-validation';
-    const ACTIVE_NAMES = ['a-active', 'b-active', 'y-active', 'z-active'];
+    const PUBLISHED_NAMES = [
+      'a-published',
+      'b-published',
+      'y-published',
+      'z-published',
+    ];
 
     beforeEach(async () => {
+      vi.spyOn(PgBossProducer, 'send').mockResolvedValue('job-id');
       await TestHelper.document.delete({
         type: OPENCTI_INTEGRATION_DOCUMENT_TYPE,
       });
 
-      for (const name of [...ACTIVE_NAMES, DRAFT_NAME]) {
+      for (const name of [...PUBLISHED_NAMES, DRAFT_NAME]) {
         await TestHelper.document.createWholeDocument({
           name,
           slug: name,
@@ -220,8 +229,8 @@ describe('document domain', () => {
 
     it.each`
       orderMode            | expectedNames
-      ${OrderingMode.Asc}  | ${['m-draft', 'n-in-validation', 'a-active', 'b-active', 'y-active', 'z-active']}
-      ${OrderingMode.Desc} | ${['m-draft', 'n-in-validation', 'z-active', 'y-active', 'b-active', 'a-active']}
+      ${OrderingMode.Asc}  | ${['m-draft', 'n-in-validation', 'a-published', 'b-published', 'y-published', 'z-published']}
+      ${OrderingMode.Desc} | ${['m-draft', 'n-in-validation', 'z-published', 'y-published', 'b-published', 'a-published']}
     `(
       'should put the draft and in validation documents first, then follow the requested $orderMode order',
       async ({
@@ -245,15 +254,15 @@ describe('document domain', () => {
       expect(pages.flatMap(namesOf)).toEqual([
         DRAFT_NAME,
         IN_VALIDATION_NAME,
-        ...ACTIVE_NAMES,
+        ...PUBLISHED_NAMES,
       ]);
       pages.forEach((page) => expect(Number(page.totalCount)).toBe(6));
     });
 
     it.each`
-      description                                                         | options                    | expectedNames                                                                     | expectedTotal
-      ${'drops the draft and in validation documents when publishedOnly'} | ${{ publishedOnly: true }} | ${['a-active', 'b-active', 'y-active', 'z-active']}                               | ${4}
-      ${'keeps the draft and in validation documents otherwise'}          | ${{}}                      | ${['m-draft', 'n-in-validation', 'a-active', 'b-active', 'y-active', 'z-active']} | ${6}
+      description                                                         | options                    | expectedNames                                                                                 | expectedTotal
+      ${'drops the draft and in validation documents when publishedOnly'} | ${{ publishedOnly: true }} | ${['a-published', 'b-published', 'y-published', 'z-published']}                               | ${4}
+      ${'keeps the draft and in validation documents otherwise'}          | ${{}}                      | ${['m-draft', 'n-in-validation', 'a-published', 'b-published', 'y-published', 'z-published']} | ${6}
     `(
       'should $description',
       async ({
@@ -273,9 +282,9 @@ describe('document domain', () => {
     );
 
     it.each`
-      description                                                                           | serviceCapabilities            | expectedNames                                                                     | expectedTotal
-      ${'hide the draft and in validation documents from a user without upload capability'} | ${[]}                          | ${['a-active', 'b-active', 'y-active', 'z-active']}                               | ${4}
-      ${'return the draft and in validation documents to a user with upload capability'}    | ${[ServiceRestriction.Upload]} | ${['m-draft', 'n-in-validation', 'a-active', 'b-active', 'y-active', 'z-active']} | ${6}
+      description                                                                           | serviceCapabilities            | expectedNames                                                                                 | expectedTotal
+      ${'hide the draft and in validation documents from a user without upload capability'} | ${[]}                          | ${['a-published', 'b-published', 'y-published', 'z-published']}                               | ${4}
+      ${'return the draft and in validation documents to a user with upload capability'}    | ${[ServiceRestriction.Upload]} | ${['m-draft', 'n-in-validation', 'a-published', 'b-published', 'y-published', 'z-published']} | ${6}
     `(
       'should $description',
       async ({
@@ -1007,7 +1016,7 @@ describe('document domain', () => {
 
     let parentDoc: Document;
     let childDoc: Document;
-    let inactiveDoc: Document;
+    let unpublishedDoc: Document;
     let inValidationDoc: Document;
     let otherServiceDoc: Document;
 
@@ -1043,10 +1052,10 @@ describe('document domain', () => {
         child_document_id: childDoc.id,
       });
 
-      inactiveDoc = await TestHelper.document.create({
-        name: 'Inactive SEO Doc',
+      unpublishedDoc = await TestHelper.document.create({
+        name: 'Unpublished SEO Doc',
         type: OPENCTI_INTEGRATION_DOCUMENT_TYPE,
-        slug: 'inactive-seo',
+        slug: 'unpublished-seo',
         uploader_id: ADMIN_UUID,
         uploader_organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
         service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID,
@@ -1086,7 +1095,7 @@ describe('document domain', () => {
       });
     });
 
-    it('should return only active parent documents for the given service slug and type', async () => {
+    it('should return only published parent documents for the given service slug and type', async () => {
       const docs = await DocumentDomain.loadSeoDocumentsByServiceSlug(
         OPENCTI_INTEGRATION_DOCUMENT_TYPE,
         TEST_SERVICE_SLUG
@@ -1114,14 +1123,14 @@ describe('document domain', () => {
       expect(docs.map((d: Document) => d.id)).not.toContain(inValidationDoc.id);
     });
 
-    it('should not return child, inactive, or other-service documents', async () => {
+    it('should not return child, unpublished, or other-service documents', async () => {
       const docs = await DocumentDomain.loadSeoDocumentsByServiceSlug(
         OPENCTI_INTEGRATION_DOCUMENT_TYPE,
         TEST_SERVICE_SLUG
       );
       const ids = docs.map((d: Document) => d.id);
       expect(ids).not.toContain(childDoc.id);
-      expect(ids).not.toContain(inactiveDoc.id);
+      expect(ids).not.toContain(unpublishedDoc.id);
       expect(ids).not.toContain(otherServiceDoc.id);
     });
 
@@ -1174,7 +1183,7 @@ describe('document domain', () => {
 
     let parentDoc: Document;
     let childDoc: Document;
-    let inactiveDoc: Document;
+    let unpublishedDoc: Document;
     let inValidationDoc: Document;
     let otherServiceDoc: Document;
 
@@ -1210,10 +1219,10 @@ describe('document domain', () => {
         child_document_id: childDoc.id,
       });
 
-      inactiveDoc = await TestHelper.document.create({
-        name: 'Inactive SEO Doc',
+      unpublishedDoc = await TestHelper.document.create({
+        name: 'Unpublished SEO Doc',
         type: OPENCTI_INTEGRATION_DOCUMENT_TYPE,
-        slug: 'inactive-seo',
+        slug: 'unpublished-seo',
         uploader_id: ADMIN_UUID,
         uploader_organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
         service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID,
@@ -1247,7 +1256,7 @@ describe('document domain', () => {
       });
     });
 
-    it('should return only slug/created_at/updated_at of active parent documents', async () => {
+    it('should return only slug/created_at/updated_at of published parent documents', async () => {
       const docs = await DocumentDomain.loadSeoDocumentSlugsByServiceSlug(
         OPENCTI_INTEGRATION_DOCUMENT_TYPE,
         TEST_SERVICE_SLUG
@@ -1280,14 +1289,14 @@ describe('document domain', () => {
       expect(docs.map(({ slug }) => slug)).not.toContain(inValidationDoc.slug);
     });
 
-    it('should not return child, inactive, or other-service documents', async () => {
+    it('should not return child, unpublished, or other-service documents', async () => {
       const docs = await DocumentDomain.loadSeoDocumentSlugsByServiceSlug(
         OPENCTI_INTEGRATION_DOCUMENT_TYPE,
         TEST_SERVICE_SLUG
       );
       const slugs = docs.map((d) => d.slug);
       expect(slugs).not.toContain(childDoc.slug);
-      expect(slugs).not.toContain(inactiveDoc.slug);
+      expect(slugs).not.toContain(unpublishedDoc.slug);
       expect(slugs).not.toContain(otherServiceDoc.slug);
     });
 
@@ -1520,7 +1529,7 @@ describe('document domain', () => {
       await TestHelper.document.delete({});
     });
 
-    it('should return active documents sorted by creation date newest first', async () => {
+    it('should return published documents sorted by creation date newest first', async () => {
       // Given
       const olderDoc = await TestHelper.document.create({
         name: 'Older document',
@@ -1551,21 +1560,21 @@ describe('document domain', () => {
       expect(result[1]?.id).toBe(olderDoc.id);
     });
 
-    it('should exclude inactive documents', async () => {
+    it('should exclude unpublished documents', async () => {
       // Given
-      const activeDoc = await TestHelper.document.create({
-        name: 'Active document',
+      const publishedDoc = await TestHelper.document.create({
+        name: 'Published document',
         type: OPENCTI_INTEGRATION_DOCUMENT_TYPE,
-        slug: 'active-document',
+        slug: 'published-document',
         uploader_id: ADMIN_UUID,
         uploader_organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
         service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID,
         status: DocumentStatus.Published,
       });
       await TestHelper.document.create({
-        name: 'Inactive document',
+        name: 'Draft document',
         type: OPENCTI_INTEGRATION_DOCUMENT_TYPE,
-        slug: 'inactive-document',
+        slug: 'draft-document',
         uploader_id: ADMIN_UUID,
         uploader_organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
         service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID,
@@ -1577,7 +1586,7 @@ describe('document domain', () => {
 
       // Then
       expect(result).toHaveLength(1);
-      expect(result[0]?.id).toBe(activeDoc.id);
+      expect(result[0]?.id).toBe(publishedDoc.id);
     });
 
     it('should not return in validation documents when loading the newest documents', async () => {
@@ -2550,6 +2559,12 @@ describe('document domain', () => {
       await TestHelper.document.delete({});
     });
 
+    afterEach(async () => {
+      await TestHelper.subscription.delete({
+        service_instance_id: privateServiceInstanceId,
+      });
+    });
+
     afterAll(async () => {
       requestContext.set(undefined);
       await TestHelper.subscription.delete({});
@@ -2820,5 +2835,217 @@ describe('document domain', () => {
         }
       }
     );
+  });
+
+  describe('loadNotPublishedForReminder', () => {
+    const LIMIT_PER_STATUS = 5;
+    const FIRST_CREATION = new Date('2026-01-01T00:00:00Z').getTime();
+    const ONE_DAY = 24 * 60 * 60 * 1000;
+
+    const createDocuments = (
+      serviceInstanceId: ServiceInstanceId,
+      status: DocumentStatus,
+      count: number
+    ) =>
+      Promise.all(
+        Array.from({ length: count }, (_, index) =>
+          TestHelper.document.create({
+            name: `${serviceInstanceId}-${status}-${index}`,
+            status,
+            service_instance_id: serviceInstanceId,
+            created_at: new Date(FIRST_CREATION + index * ONE_DAY),
+          })
+        )
+      );
+
+    beforeEach(async () => {
+      await TestHelper.document.delete({});
+    });
+
+    afterEach(async () => {
+      await TestHelper.document.delete({});
+    });
+
+    it('should keep the oldest 5 documents of each status for a library', async () => {
+      // Given 7 drafts and 6 documents in validation in the integrations library
+      const instanceId = SERVICES.INSTANCES.INTEGRATIONS.ID;
+      await createDocuments(instanceId, DocumentStatus.Draft, 7);
+      await createDocuments(instanceId, DocumentStatus.InValidation, 6);
+
+      // When
+      const result =
+        await DocumentDomain.loadNotPublishedForReminder(LIMIT_PER_STATUS);
+
+      // Then
+      const names = (status: DocumentStatus) =>
+        result
+          .filter(({ document }) => document.status === status)
+          .map(({ document }) => document.name);
+      expect(names(DocumentStatus.Draft)).toEqual(
+        [0, 1, 2, 3, 4].map(
+          (index) => `${instanceId}-${DocumentStatus.Draft}-${index}`
+        )
+      );
+      expect(names(DocumentStatus.InValidation)).toEqual(
+        [0, 1, 2, 3, 4].map(
+          (index) => `${instanceId}-${DocumentStatus.InValidation}-${index}`
+        )
+      );
+      expect(result).toHaveLength(10);
+      const totals = (status: DocumentStatus) => [
+        ...new Set(
+          result
+            .filter(({ document }) => document.status === status)
+            .map(({ statusTotal }) => statusTotal)
+        ),
+      ];
+      expect(totals(DocumentStatus.Draft)).toEqual([7]);
+      expect(totals(DocumentStatus.InValidation)).toEqual([6]);
+    });
+
+    it('should ignore published documents and group the documents by library with its definition', async () => {
+      // Given not published documents in two libraries and a published one
+      const integrations = SERVICES.INSTANCES.INTEGRATIONS.ID;
+      const dashboards = SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID;
+      await createDocuments(integrations, DocumentStatus.Draft, 2);
+      await createDocuments(integrations, DocumentStatus.Published, 1);
+      await createDocuments(dashboards, DocumentStatus.InValidation, 3);
+      await createDocuments(dashboards, DocumentStatus.Draft, 1);
+      const [integrationsDefinition, dashboardsDefinition] = await Promise.all([
+        ServiceDefinitionDomain.loadServiceDefinitionByServiceInstance(
+          integrations
+        ),
+        ServiceDefinitionDomain.loadServiceDefinitionByServiceInstance(
+          dashboards
+        ),
+      ]);
+
+      // When
+      const result =
+        await DocumentDomain.loadNotPublishedForReminder(LIMIT_PER_STATUS);
+
+      // Then
+      expect(result).toHaveLength(6);
+      expect(result.map(({ document }) => document.status)).not.toContain(
+        DocumentStatus.Published
+      );
+      const libraryIds = result.map(
+        ({ serviceDefinition }) => serviceDefinition.id
+      );
+      expect(new Set(libraryIds).size).toBe(2);
+      expect(
+        libraryIds.filter((id, index) => id !== libraryIds[index - 1])
+      ).toHaveLength(2);
+      expect(result).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            document: expect.objectContaining({
+              service_instance_id: integrations,
+              status: DocumentStatus.Draft,
+            }),
+            serviceDefinition: {
+              id: integrationsDefinition!.id,
+              name: integrationsDefinition!.name,
+              identifier: integrationsDefinition!.identifier,
+            },
+            statusTotal: 2,
+          }),
+          expect.objectContaining({
+            document: expect.objectContaining({
+              service_instance_id: dashboards,
+              status: DocumentStatus.InValidation,
+            }),
+            serviceDefinition: {
+              id: dashboardsDefinition!.id,
+              name: dashboardsDefinition!.name,
+              identifier: dashboardsDefinition!.identifier,
+            },
+            statusTotal: 3,
+          }),
+          expect.objectContaining({
+            document: expect.objectContaining({
+              service_instance_id: dashboards,
+              status: DocumentStatus.Draft,
+            }),
+            serviceDefinition: {
+              id: dashboardsDefinition!.id,
+              name: dashboardsDefinition!.name,
+              identifier: dashboardsDefinition!.identifier,
+            },
+            statusTotal: 1,
+          }),
+        ])
+      );
+    });
+
+    it('should list drafts before documents in validation even when the latter are older', async () => {
+      // Given documents in validation created before the drafts
+      const instanceId = SERVICES.INSTANCES.INTEGRATIONS.ID;
+      const inValidation = await createDocuments(
+        instanceId,
+        DocumentStatus.InValidation,
+        2
+      );
+      const drafts = await createDocuments(instanceId, DocumentStatus.Draft, 2);
+      const olderThanDrafts = new Date(FIRST_CREATION - 10 * ONE_DAY);
+      await Promise.all(
+        inValidation.map(({ id }) =>
+          TestHelper.document.update({ id }, { created_at: olderThanDrafts })
+        )
+      );
+
+      // When
+      const result =
+        await DocumentDomain.loadNotPublishedForReminder(LIMIT_PER_STATUS);
+
+      // Then
+      expect(result.map(({ document }) => document.status)).toEqual([
+        DocumentStatus.Draft,
+        DocumentStatus.Draft,
+        DocumentStatus.InValidation,
+        DocumentStatus.InValidation,
+      ]);
+      expect(result.slice(0, 2).map(({ document }) => document.id)).toEqual(
+        drafts.map(({ id }) => id)
+      );
+    });
+
+    it('should ignore the child documents of a resource', async () => {
+      // Given a draft resource with a draft image child
+      const instanceId = SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID;
+      const [parent, child] = await createDocuments(
+        instanceId,
+        DocumentStatus.Draft,
+        2
+      );
+      await DocumentChildrenDomain.insertChildRelationship({
+        parentDocumentId: parent.id,
+        childDocumentId: child.id,
+      });
+
+      // When
+      const result =
+        await DocumentDomain.loadNotPublishedForReminder(LIMIT_PER_STATUS);
+
+      // Then
+      expect(result.map(({ document }) => document.id)).toEqual([parent.id]);
+      expect(result[0]?.statusTotal).toBe(1);
+    });
+
+    it('should return nothing when every document is published', async () => {
+      // Given only a published document
+      await createDocuments(
+        SERVICES.INSTANCES.INTEGRATIONS.ID,
+        DocumentStatus.Published,
+        1
+      );
+
+      // When
+      const result =
+        await DocumentDomain.loadNotPublishedForReminder(LIMIT_PER_STATUS);
+
+      // Then
+      expect(result).toEqual([]);
+    });
   });
 });

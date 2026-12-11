@@ -3,6 +3,7 @@
 import { Skeleton } from '@/components/ui/skeleton';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useTranslate } from '@/hooks/use-translate';
+import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { computePeriodProgress, useDateFormatter } from '@/utils/date';
 import {
   Icon,
@@ -53,7 +54,7 @@ export const RegistrationMetadata = ({
       : null;
 
   return (
-    <section className="flex justify-between p-6">
+    <section className="flex justify-between">
       <ul className="text-sm flex flex-col gap-4">
         <li className="flex items-center">
           <span>
@@ -73,6 +74,7 @@ export const RegistrationMetadata = ({
               <Tooltip delayDuration={50}>
                 <TooltipTrigger asChild>
                   <IconButton
+                    {...analyticsId('platform_hostname_copy')}
                     priority="tertiary"
                     size="sm"
                     className="ml-1"
@@ -144,7 +146,7 @@ const RegistrationMetadataSkeleton = () => {
   return (
     <section
       aria-busy="true"
-      className="flex justify-between p-6">
+      className="flex justify-between">
       <ul className="text-sm flex flex-col gap-4">
         {[
           'Register.Metrics.Metadata.Hostname',

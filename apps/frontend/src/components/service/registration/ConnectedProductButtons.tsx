@@ -4,21 +4,23 @@ import { translateServiceDefinitionIdentifier } from '@/components/registration/
 import { PlatformUpdateSheet } from '@/components/service/components/PlatformUpdateSheet';
 import { UnregisterButton } from '@/components/service/registration/UnregisterButton';
 import { TrialsManageUsersDialog } from '@/components/service/trial-instances/manage-users/TrialsManageUsersDialog';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import { useTranslate } from '@/hooks/use-translate';
+import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { Button } from '@filigran/design-system';
-import { registeredPlatformByServiceInstanceId_fragment$data } from '@generated/registeredPlatformByServiceInstanceId_fragment.graphql';
 import {
   DeploymentRequestHubStatus,
   OrganizationCapability,
   PlatformContract,
   PortalCapability,
+  RegisteredPlatformDetailsFragment,
 } from '@graphql/generated';
 import Link from 'next/link';
 import { useSearchParams } from 'next/navigation';
 import { useContext, useState } from 'react';
 
 interface ConnectedProductButtonsProps {
-  platform: registeredPlatformByServiceInstanceId_fragment$data;
+  platform: RegisteredPlatformDetailsFragment;
 }
 
 export const ConnectedProductButtons = ({
@@ -66,10 +68,12 @@ export const ConnectedProductButtons = ({
         {displayAccessPlatformButton && (
           <Button asChild>
             <Link
+              {...analyticsId('platform_instance_open')}
               target="_blank"
               rel="noopener noreferrer"
               href={platform.url}>
               {t('Register.Details.Access')} {displayedIdentifier}
+              <NewTabHint />
             </Link>
           </Button>
         )}
@@ -91,6 +95,7 @@ export const ConnectedProductButtons = ({
           )}
         {displayUpdatePlatform && (
           <Button
+            {...analyticsId('platform_name_edit')}
             priority="secondary"
             onClick={() => setOpenPlatformSheet(true)}>
             {t('Platform.Update')}

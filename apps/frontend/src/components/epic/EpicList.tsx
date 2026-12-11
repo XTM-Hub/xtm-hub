@@ -16,6 +16,7 @@ import useServiceCapability, {
   useServiceCapabilityWithSubscriptionId,
 } from '@/hooks/use-service-capability';
 import { useTranslate } from '@/hooks/use-translate';
+import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { cn } from '@/lib/utils';
 import { APP_PATH } from '@/utils/path/constant';
 import {
@@ -25,11 +26,11 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@filigran/design-system';
-import { epic_fragment$data } from '@generated/epic_fragment.graphql';
-import { serviceInstance_fragment$data } from '@generated/serviceInstance_fragment.graphql';
 import {
+  EpicFieldsFragment,
   OrganizationCapability,
   SeoServiceInstanceItemFragment,
+  ServiceInstanceItemFragment,
   ServiceRestriction,
   Timeline,
 } from '@graphql/generated';
@@ -37,17 +38,16 @@ import Link from 'next/link';
 import { useCallback, useContext, useMemo, useState } from 'react';
 
 interface EpicListProps {
-  epics: epic_fragment$data[];
-  serviceInstance:
-    serviceInstance_fragment$data | SeoServiceInstanceItemFragment;
+  epics: EpicFieldsFragment[];
+  serviceInstance: ServiceInstanceItemFragment | SeoServiceInstanceItemFragment;
   selectedProducts?: EpicFilterType;
   onFilterChange: (filter: EpicFilterType) => void;
   onSearch: (searchTerm: string) => void;
 }
 
 const isServiceInstanceWithCapabilities = (
-  instance: serviceInstance_fragment$data | SeoServiceInstanceItemFragment
-): instance is serviceInstance_fragment$data => 'capabilities' in instance;
+  instance: ServiceInstanceItemFragment | SeoServiceInstanceItemFragment
+): instance is ServiceInstanceItemFragment => 'capabilities' in instance;
 
 export const EpicList = ({
   epics,
@@ -120,13 +120,12 @@ export const EpicList = ({
   const renderEpicItems = useCallback(
     (epicsList: typeof epics) =>
       epicsList.map((epic) => (
-        <div key={epic.id}>
-          <EpicItem
-            epic={epic}
-            userCanUpdate={userCanUpdate}
-            userCanDelete={userCanDelete}
-          />
-        </div>
+        <EpicItem
+          key={epic.id}
+          epic={epic}
+          userCanUpdate={userCanUpdate}
+          userCanDelete={userCanDelete}
+        />
       )),
     [userCanUpdate, userCanDelete]
   );
@@ -149,6 +148,7 @@ export const EpicList = ({
               asChild
               priority="secondary">
               <Link
+                {...analyticsId('subscription_access_open')}
                 href={`/${APP_PATH}/manage/service/${serviceInstance.id}/subscription/${subscriptionId}`}>
                 {t('Service.Capabilities.ManageAccessName')}
               </Link>
@@ -200,13 +200,13 @@ export const EpicList = ({
               <TooltipProvider>
                 <Tooltip>
                   <TooltipTrigger asChild>
-                    <p
+                    <h2
                       className={cn(
-                        `m-2 inline-block font-semibold`,
+                        `m-2 inline-block content-base font-semibold`,
                         timelineMetadata.textClass
                       )}>
                       {t(`Epic.Timeline.${timeline.title.toLowerCase()}`)}
-                    </p>
+                    </h2>
                   </TooltipTrigger>
                   <TooltipContent
                     side="bottom"

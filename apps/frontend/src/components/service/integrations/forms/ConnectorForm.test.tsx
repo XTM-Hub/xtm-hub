@@ -1,6 +1,7 @@
 import {
   buildIntegrationDocument,
   defineDeletedImagesTest,
+  defineMetaDescriptionEditionTests,
   DELETED_IMAGE,
   DOCUMENT_DESCRIPTION,
   DOCUMENT_NAME,
@@ -21,14 +22,19 @@ import {
   ConnectorForm,
   ConnectorFormValues,
 } from '@/components/service/integrations/forms/ConnectorForm';
-import { documentItem_fragment$data } from '@generated/documentItem_fragment.graphql';
-import { IntegrationType, LicenseType } from '@graphql/generated';
+import { DocumentOverrides } from '@/utils/test/document-overrides';
+import {
+  DocumentStatus,
+  IntegrationType,
+  LicenseType,
+} from '@graphql/generated';
 import { screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('@graphql/generated', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@graphql/generated')>()),
   useUseCasesListQuery: vi.fn(),
+  useUsersQuery: vi.fn(),
   useSolutionCategoriesListQuery: vi.fn(() => ({ data: undefined })),
 }));
 
@@ -44,8 +50,9 @@ const SOURCE_CODE = 'https://github.com/OpenCTI-Platform/connectors';
 const MINIMUM_DEPLOYABLE_VERSION = '6.2.0';
 const UPPERCASE_LTS_MINIMUM_DEPLOYABLE_VERSION = '6.0.0-LTS.1';
 
-const buildConnector = (overrides: Partial<documentItem_fragment$data> = {}) =>
+const buildConnector = (overrides: DocumentOverrides = {}) =>
   buildIntegrationDocument({
+    __typename: 'Connector',
     container_image: CONTAINER_IMAGE,
     source_code: SOURCE_CODE,
     verified: true,
@@ -94,10 +101,10 @@ describe('ConnectorForm', () => {
         use_cases: [USE_CASE.id],
         solution_categories: [SOLUTION_CATEGORY.id],
         license_type: LicenseType.Commercial,
-        active: true,
         verified: 'true',
         manager_supported: 'true',
         playbook_supported: 'false',
+        status: DocumentStatus.Published,
         logo: [],
         images: [DELETED_IMAGE, KEPT_IMAGE],
       } satisfies ExpectedValues)
@@ -262,6 +269,12 @@ describe('ConnectorForm', () => {
   );
 
   defineDeletedImagesTest({
+    Form: ConnectorForm,
+    resourceName: ServiceFormResource.CONNECTOR,
+    buildEditedDocument: buildConnector,
+  });
+
+  defineMetaDescriptionEditionTests({
     Form: ConnectorForm,
     resourceName: ServiceFormResource.CONNECTOR,
     buildEditedDocument: buildConnector,

@@ -1,23 +1,18 @@
 import { getAuthenticatedGraphqlClient } from '@/lib/graphql-client';
 import { redirectToSignupOnUnauthenticated } from '@/lib/server-unauthenticated-redirect';
-import serverPortalApiFetch from '@/relay/server-portal-api-fetch';
-import { SettingsResponse } from '@/utils/settings.service';
-import SettingsQuery, { settingsQuery } from '@generated/settingsQuery.graphql';
+import { fetchServerSettings } from '@/utils/settings.service';
 import {
   OrderingMode,
+  PlatformIdentifier,
   ServiceInstanceFilterKey,
   ServiceInstanceOrdering,
   usePlatformAssociatedOrganizationQuery,
+  useRegisteredPlatformRedirectTargetQuery,
   useServiceInstancesListQuery,
 } from '@graphql/generated';
 
-export const loadBaseUrlFront = async () => {
-  const settingsResponse = (await serverPortalApiFetch<
-    typeof SettingsQuery,
-    settingsQuery
-  >(SettingsQuery)) as SettingsResponse;
-  return settingsResponse.data.settings.base_url_front;
-};
+export const loadBaseUrlFront = async () =>
+  (await fetchServerSettings()).base_url_front;
 
 export const loadPlatformOrganizationId = async (
   platformId?: string | null,
@@ -61,4 +56,20 @@ export const loadServiceInstances = async (identifier: string) => {
   return data.serviceInstances.edges
     .map((edge) => edge.node)
     .filter((node) => node != null);
+};
+
+// Registration of one platform tenant in the selected organization, or null when the user cannot see it.
+export const loadRegisteredPlatformRedirectTarget = async (
+  identifier: PlatformIdentifier,
+  platformId: string,
+  tenantId: string | null
+) => {
+  const data = await redirectToSignupOnUnauthenticated(async () => {
+    const client = await getAuthenticatedGraphqlClient();
+    return useRegisteredPlatformRedirectTargetQuery.fetcher(client, {
+      input: { identifier, platformId, tenantId },
+    })();
+  });
+
+  return data.registeredPlatformByPlatformId;
 };

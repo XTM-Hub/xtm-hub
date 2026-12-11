@@ -3,6 +3,10 @@ import {
   type ConsentRegistry,
 } from '@/components/cookie-consent/cookie-consent.types';
 import {
+  CLARITY_CONSENT_SERVICE_ID,
+  GA_CONSENT_SERVICE_ID,
+} from '@/lib/analytics/analytics.consts';
+import {
   FiligranWebsiteUtmCampaign,
   withFiligranWebsiteUtm,
 } from '@/utils/filigran-website-utm';
@@ -24,7 +28,9 @@ export const CONSENT_CATEGORIES: readonly ConsentCategory[] = [
 
 export const CONSENT_COOKIE_NAME = 'xtmhub_consent';
 
-export const CONSENT_VERSION = 1;
+export const EMBED_SEGMENT = '(embed)';
+
+export const CONSENT_VERSION = 2;
 
 export const CONSENT_MAX_AGE_DAYS = 180;
 
@@ -52,7 +58,7 @@ export const CONSENT_REGISTRY: ConsentRegistry = {
     required: false,
     services: [
       {
-        id: 'google-analytics',
+        id: GA_CONSENT_SERVICE_ID,
         name: 'Google Analytics (GA4)',
         cookies: [
           '_ga',
@@ -63,6 +69,12 @@ export const CONSENT_REGISTRY: ConsentRegistry = {
           '_gcl_au',
           '_gac_*',
         ],
+        readMoreUrl: COOKIE_CONSENT_PRIVACY_POLICY_URL,
+      },
+      {
+        id: CLARITY_CONSENT_SERVICE_ID,
+        name: 'Microsoft Clarity',
+        cookies: ['_clck', '_clsk', 'CLID', 'ANONCID', 'MR', 'MUID', 'SM'],
         readMoreUrl: COOKIE_CONSENT_PRIVACY_POLICY_URL,
       },
     ],

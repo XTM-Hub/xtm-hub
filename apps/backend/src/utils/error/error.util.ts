@@ -42,7 +42,7 @@ export const ForbiddenAccess = (
   data?: Record<string, unknown>,
   logLevel: ErrorLogLevel = 'error'
 ): CustomApolloError => {
-  return errorUtil(
+  const error = errorUtil(
     ErrorType.ForbiddenAccess,
     message || 'You are not allowed to do this.',
     {
@@ -53,6 +53,8 @@ export const ForbiddenAccess = (
     undefined,
     logLevel
   );
+  error.extensions = { code: ErrorType.ForbiddenAccess };
+  return error;
 };
 
 export const UnauthenticatedAccess = (
@@ -79,7 +81,7 @@ export const BadRequestError: ErrorBuilder = (
   information?: ErrorInformation,
   data?: Record<string, unknown>
 ): CustomApolloError => {
-  return errorUtil(
+  const error = errorUtil(
     ErrorType.BadRequest,
     message || 'Request is invalid',
     {
@@ -89,6 +91,8 @@ export const BadRequestError: ErrorBuilder = (
     },
     information
   );
+  error.extensions = { code: ErrorType.BadRequest };
+  return error;
 };
 
 export const UnknownError: ErrorBuilder = (

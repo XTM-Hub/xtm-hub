@@ -1,0 +1,96 @@
+# An instance SaaS Manager pushes to the Hub, which serves its SaaS platform pages from this copy.
+input SaasManagerInstanceInput {
+  # The row of SaaS Manager's instance list, stored and served as is: data.id is the id of the instance, data.plan the
+  # name of its plan, which the list shows and orders on.
+  data: JSON!
+  index: SaasManagerInstanceIndexInput!
+  # The metrics of the instance detail, keyed by the number of days asked ("7", "32", "95", "187"). Absent, the
+  # metrics already stored are kept.
+  metrics: JSON
+}
+
+# What the instance list filters, searches and orders on that its row does not carry, named as SaaS Manager sends it.
+input SaasManagerInstanceIndexInput {
+  customer_name: String!
+  customer_techname: String
+  # Ignored: the list orders on the name of the plan, data.plan. Accepted until SaaS Manager stops sending it.
+  plan_code: String @deprecated(reason: "Ignored, the list orders on data.plan")
+  # __in_service_family__, __unprovisionned_family__, __disabled_family__ or __removed_family__: the list shows only
+  # the instances in service.
+  status_family: String
+  upgrade_group: String
+}
+
+type SaasManagerSyncResult {
+  # The instances written.
+  applied: Int!
+  # The valid instances not written: the Hub stores a copy generated later, or the call sends it again further on.
+  skipped: Int!
+  # The instances deleted.
+  removed: Int!
+}
+
+type Mutation {
+  # Writes each instance, unless the Hub stores a copy generated after generatedAt. A call carries at most 1000
+  # instances and fits in the 7 MB request body, which instances with their metrics fill long before: a larger
+  # snapshot is pushed in several calls with the same generatedAt. The call is refused as a whole, and none of its
+  # instances written, for an invalid instance, an invalid generatedAt, more than 1000 instances, or a failure: the
+  # Hub keeps the copies it stores, and the snapshot is not purged.
+  upsertSaasManagerInstances(
+    generatedAt: Date!
+    instances: [SaasManagerInstanceInput!]!
+  ): SaasManagerSyncResult!
+  # Deletes the instances generated before the given date: after a full snapshot, those SaaS Manager no longer has.
+  # Called last, with the generatedAt of the snapshot, once every call of it has succeeded: called earlier, it deletes
+  # the instances the remaining calls have not written yet; called after a failed call, those that call would have
+  # kept.
+  purgeSaasManagerInstances(before: Date!): SaasManagerSyncResult!
+}
+
+# How many platforms in service each value of a filter of saasManagerPlatforms keeps, as its enum value. Each facet
+# applies the search and the other filters, never its own, so that checking a value leaves the counts of the others.
+# A value no platform has is left out; the values come in no particular order.
+type SaasManagerInstanceFacets {
+  # The platforms of a product the Hub does not know are not counted.
+  products: [FacetBucket!]!
+  # Whatever the case of the plan; the plans not named as a size are not counted.
+  plans: [FacetBucket!]!
+  # Each contract end counts the platforms of its own end dates, so they overlap: under_90_days counts the ones
+  # under_30_days does. With contractEndRange, custom counts the platforms ending within its days. The platforms
+  # without an end date are not counted.
+  contract_ends: [FacetBucket!]!
+  hub_connections: [FacetBucket!]!
+  # The issues overlap: a platform with several counts in each. A platform without any measure is not counted.
+  health: [FacetBucket!]!
+}
+
+# The tiles above the board: one predicate each over the platforms in service.
+enum SaasPlatformQuickFilter {
+  # A health issue, or a contract ending in under 90 days or ended.
+  needs_attention
+  # A contract ending in under 90 days, or ended.
+  renewals_under_90_days
+  # The database or the file storage above 80 %.
+  storage_over_80_percent
+  # The availability below the SLA target.
+  sla_below_target
+  # No active registration of a Hub organization, as hubConnections not_connected.
+  not_connected_to_hub
+}
+
+type Query {
+  # The facets of saasManagerPlatforms, filtered as it is, quickFilter included.
+  saasManagerPlatformFacets(
+    searchTerm: String
+    products: [SaasProduct!]
+    plans: [SaasPlatformPlan!]
+    contractEnds: [SaasPlatformContractEnd!]
+    contractEndRange: SaasPlatformContractEndRangeInput
+    hubConnections: [SaasPlatformHubConnection!]
+    health: [SaasPlatformHealth!]
+    quickFilter: SaasPlatformQuickFilter
+  ): SaasManagerInstanceFacets!
+  # How many platforms in service each quick filter keeps, as its enum value, whatever the search and the filters: it
+  # takes none. A quick filter no platform matches is left out; the values come in no particular order.
+  saasManagerPlatformQuickFilterCounts: [FacetBucket!]!
+}

@@ -17,6 +17,7 @@ import {
 } from '../../../tests/tests.const';
 import {
   DocumentStatus,
+  FiligranProduct,
   IntegrationType,
   NewsFeedItemMetadataKey,
   NewsFeedItemType,
@@ -32,6 +33,7 @@ import { ObjectUseCaseObjectId } from '../../model/kanel/public/ObjectUseCase';
 import { OrganizationId } from '../../model/kanel/public/Organization';
 import PlatformConfigurationModel from '../../model/kanel/public/PlatformConfiguration';
 import { ProvisionedNewsFeedItemPlatformId } from '../../model/kanel/public/ProvisionedNewsFeedItem';
+import { ServiceDefinitionId } from '../../model/kanel/public/ServiceDefinition';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { BlogApiClient } from '../../thirdparty/blog-api/client';
 import {
@@ -42,11 +44,14 @@ import type { BlogFeedItem } from '../../thirdparty/blog-api/schema';
 import { logApp } from '../../utils/app-logger.util';
 import { ErrorCode } from '../../utils/error/error.code';
 import { RequiredPlatformVersions } from '../../utils/required-platform-version';
+import { PlatformConfigurationDomain } from '../registration/platform-configuration/platform-configuration.domain';
+import { RegistrationDomain } from '../registration/registration.domain';
 import { objectUseCaseDomain } from '../use-case/object-use-case/object-use-case.domain';
 import { useCaseDomain } from '../use-case/use-case.domain';
 import { NewsFeedApp } from './news-feed.app';
 import { NewsFeedDomain } from './news-feed.domain';
 import { NewsFeedHelper } from './news-feed.helper';
+import { BlogpostProduct, blogpostProductMapping } from './news-feed.model';
 
 vi.mock('config', async (importOriginal) => {
   const mod = await importOriginal<{ default: typeof config }>();
@@ -60,6 +65,22 @@ vi.mock('config', async (importOriginal) => {
 
 const mockConfigGet = vi.mocked(config.get);
 
+const loadConsumeInput = async (platformId: string, token: string) => {
+  const registration =
+    await PlatformConfigurationDomain.loadResolvedConfigurationByPlatformAndToken(
+      {
+        platform_id: platformId,
+        token,
+      }
+    );
+  expect(registration).toBeDefined();
+  return { registration: registration! };
+};
+
+const GITHUB_RELEASE_VERSION = '7.261201.0';
+const GITHUB_RELEASE_TITLE = `OpenCTI ${GITHUB_RELEASE_VERSION}`;
+const OPENAEV_VERSION = '3.261104.0';
+
 describe('newsFeedApp', () => {
   const createdServiceInstanceIds: ServiceInstanceId[] = [];
 
@@ -70,13 +91,14 @@ describe('newsFeedApp', () => {
     });
   };
 
-  const createOpenCTIPlatformForOrganization = async (
+  const createPlatformForOrganization = async (
+    serviceDefinitionId: ServiceDefinitionId,
     platformId: string,
     organizationId: OrganizationId,
     configOverrides: Partial<PlatformConfigurationModel> = {}
   ) => {
     const serviceInstance = await TestHelper.serviceInstance.create({
-      service_definition_id: SERVICES.DEFINITIONS.OPENCTI_REGISTRATION.ID,
+      service_definition_id: serviceDefinitionId,
     });
     createdServiceInstanceIds.push(serviceInstance.id);
     await TestHelper.platformConfiguration.create({
@@ -91,6 +113,30 @@ describe('newsFeedApp', () => {
     });
     return serviceInstance;
   };
+
+  const createOpenCTIPlatformForOrganization = (
+    platformId: string,
+    organizationId: OrganizationId,
+    configOverrides: Partial<PlatformConfigurationModel> = {}
+  ) =>
+    createPlatformForOrganization(
+      SERVICES.DEFINITIONS.OPENCTI_REGISTRATION.ID,
+      platformId,
+      organizationId,
+      configOverrides
+    );
+
+  const createOpenAEVPlatformForOrganization = (
+    platformId: string,
+    organizationId: OrganizationId,
+    configOverrides: Partial<PlatformConfigurationModel> = {}
+  ) =>
+    createPlatformForOrganization(
+      SERVICES.DEFINITIONS.OPENAEV_REGISTRATION.ID,
+      platformId,
+      organizationId,
+      configOverrides
+    );
 
   const subscribeToPlaybooks = async () => {
     await TestHelper.subscription.create({
@@ -138,38 +184,10 @@ describe('newsFeedApp', () => {
       });
     });
 
-    it('should throw when platformId is null', async () => {
-      await expect(
-        NewsFeedApp.consumeProvisionedNewsFeedItems({
-          platformId: null,
-          token,
-        })
-      ).rejects.toThrow(ErrorCode.InvalidPlatformId);
-    });
-
-    it('should throw when token is null', async () => {
-      await expect(
-        NewsFeedApp.consumeProvisionedNewsFeedItems({
-          platformId,
-          token: null,
-        })
-      ).rejects.toThrow(ErrorCode.InvalidPlatformId);
-    });
-
-    it('should throw when no service configuration matches platformId and token', async () => {
-      await expect(
-        NewsFeedApp.consumeProvisionedNewsFeedItems({
-          platformId: uuidv4(),
-          token: uuidv4(),
-        })
-      ).rejects.toThrow(ErrorCode.PlatformNotRegistered);
-    });
-
     it('should return empty news feed items and available types when nothing is provisioned', async () => {
-      const result = await NewsFeedApp.consumeProvisionedNewsFeedItems({
-        platformId,
-        token,
-      });
+      const result = await NewsFeedApp.consumeProvisionedNewsFeedItems(
+        await loadConsumeInput(platformId, token)
+      );
 
       expect(result.news_feed_items).toHaveLength(0);
       expect(result.available_news_feed_types).toContain(
@@ -196,10 +214,9 @@ describe('newsFeedApp', () => {
       await NewsFeedDomain.provisionNewsFeedItem(item.id, [platformId]);
       await NewsFeedDomain.provisionNewsFeedItem(item2.id, [platformId]);
 
-      const result = await NewsFeedApp.consumeProvisionedNewsFeedItems({
-        platformId,
-        token,
-      });
+      const result = await NewsFeedApp.consumeProvisionedNewsFeedItems(
+        await loadConsumeInput(platformId, token)
+      );
 
       expect(result.news_feed_items).toHaveLength(2);
       expect(result.news_feed_items.map((i) => i.title)).toEqual(
@@ -220,10 +237,9 @@ describe('newsFeedApp', () => {
       });
       await NewsFeedDomain.provisionNewsFeedItem(item.id, [platformId]);
 
-      const result = await NewsFeedApp.consumeProvisionedNewsFeedItems({
-        platformId,
-        token,
-      });
+      const result = await NewsFeedApp.consumeProvisionedNewsFeedItems(
+        await loadConsumeInput(platformId, token)
+      );
 
       expect(result.news_feed_items).toHaveLength(1);
       expect(result.news_feed_items[0]).toMatchObject({
@@ -257,10 +273,9 @@ describe('newsFeedApp', () => {
         platformId,
       ]);
 
-      const result = await NewsFeedApp.consumeProvisionedNewsFeedItems({
-        platformId,
-        token,
-      });
+      const result = await NewsFeedApp.consumeProvisionedNewsFeedItems(
+        await loadConsumeInput(platformId, token)
+      );
 
       expect(result.news_feed_items).toHaveLength(1);
       expect(result.news_feed_items[0]?.title).toBe(
@@ -274,10 +289,9 @@ describe('newsFeedApp', () => {
     });
 
     it('should return available_news_feed_types for the OpenCTI platform', async () => {
-      const result = await NewsFeedApp.consumeProvisionedNewsFeedItems({
-        platformId,
-        token,
-      });
+      const result = await NewsFeedApp.consumeProvisionedNewsFeedItems(
+        await loadConsumeInput(platformId, token)
+      );
 
       expect(result.available_news_feed_types).toEqual(
         expect.arrayContaining([
@@ -299,27 +313,61 @@ describe('newsFeedApp', () => {
         await cleanupCreatedServiceInstances();
       });
 
-      it('should not list BLOG_POST for a supported version while the gate is disabled', async () => {
-        // Given
-        const gatedPlatformId = uuidv4();
-        const gatedToken = uuidv4();
-        await createOpenCTIPlatformForOrganization(
-          gatedPlatformId,
-          TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
-          { token: gatedToken, platform_version: '99.0.0' }
-        );
+      it.each`
+        description                 | version         | expected
+        ${'below the shipped gate'} | ${'7.261105.0'} | ${false}
+        ${'at the shipped gate'}    | ${'7.261106.0'} | ${true}
+      `(
+        'should list BLOG_POST with the shipped gate only when the OpenCTI version is $description ($version): $expected',
+        async ({ version, expected }) => {
+          // Given the shipped required version, left untouched
+          const gatedPlatformId = uuidv4();
+          const gatedToken = uuidv4();
+          await createOpenCTIPlatformForOrganization(
+            gatedPlatformId,
+            TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+            { token: gatedToken, platform_version: version }
+          );
 
-        // When
-        const result = await NewsFeedApp.consumeProvisionedNewsFeedItems({
-          platformId: gatedPlatformId,
-          token: gatedToken,
-        });
+          // When
+          const result = await NewsFeedApp.consumeProvisionedNewsFeedItems(
+            await loadConsumeInput(gatedPlatformId, gatedToken)
+          );
 
-        // Then
-        expect(result.available_news_feed_types).not.toContain(
-          NewsFeedItemType.BlogPost
-        );
-      });
+          // Then
+          expect(
+            result.available_news_feed_types.includes(NewsFeedItemType.BlogPost)
+          ).toBe(expected);
+        }
+      );
+
+      it.each`
+        description                 | version         | expected
+        ${'below the shipped gate'} | ${'3.261209.0'} | ${false}
+        ${'at the shipped gate'}    | ${'3.261210.0'} | ${true}
+      `(
+        'should list BLOG_POST with the shipped gate only when the OpenAEV version is $description ($version): $expected',
+        async ({ version, expected }) => {
+          // Given the shipped required version, left untouched
+          const gatedPlatformId = uuidv4();
+          const gatedToken = uuidv4();
+          await createOpenAEVPlatformForOrganization(
+            gatedPlatformId,
+            TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+            { token: gatedToken, platform_version: version }
+          );
+
+          // When
+          const result = await NewsFeedApp.consumeProvisionedNewsFeedItems(
+            await loadConsumeInput(gatedPlatformId, gatedToken)
+          );
+
+          // Then
+          expect(
+            result.available_news_feed_types.includes(NewsFeedItemType.BlogPost)
+          ).toBe(expected);
+        }
+      );
 
       it.each`
         description  | version                      | expected
@@ -346,10 +394,9 @@ describe('newsFeedApp', () => {
           );
 
           // When
-          const result = await NewsFeedApp.consumeProvisionedNewsFeedItems({
-            platformId: gatedPlatformId,
-            token: gatedToken,
-          });
+          const result = await NewsFeedApp.consumeProvisionedNewsFeedItems(
+            await loadConsumeInput(gatedPlatformId, gatedToken)
+          );
 
           // Then
           expect(
@@ -375,10 +422,9 @@ describe('newsFeedApp', () => {
         });
         await NewsFeedDomain.provisionNewsFeedItem(item.id, [platformId]);
 
-        const result = await NewsFeedApp.consumeProvisionedNewsFeedItems({
-          platformId,
-          token,
-        });
+        const result = await NewsFeedApp.consumeProvisionedNewsFeedItems(
+          await loadConsumeInput(platformId, token)
+        );
 
         expect(result.news_feed_items).toHaveLength(1);
         expect(result.news_feed_items[0]?.metadata).toEqual(
@@ -422,10 +468,9 @@ describe('newsFeedApp', () => {
       });
       await NewsFeedDomain.provisionNewsFeedItem(item.id, [platformId]);
 
-      const result = await NewsFeedApp.consumeProvisionedNewsFeedItems({
-        platformId,
-        token,
-      });
+      const result = await NewsFeedApp.consumeProvisionedNewsFeedItems(
+        await loadConsumeInput(platformId, token)
+      );
 
       expect(result.news_feed_items[0]?.metadata.map((m) => m.key)).toEqual([
         NewsFeedItemMetadataKey.UrlPath,
@@ -466,10 +511,9 @@ describe('newsFeedApp', () => {
       });
       await NewsFeedDomain.provisionNewsFeedItem(item.id, [platformId]);
 
-      const result = await NewsFeedApp.consumeProvisionedNewsFeedItems({
-        platformId,
-        token,
-      });
+      const result = await NewsFeedApp.consumeProvisionedNewsFeedItems(
+        await loadConsumeInput(platformId, token)
+      );
 
       expect(result.news_feed_items).toHaveLength(1);
       expect(result.news_feed_items[0]?.metadata).toHaveLength(
@@ -479,6 +523,75 @@ describe('newsFeedApp', () => {
         expect.arrayContaining(
           displayMetadata.map((metadata) => expect.objectContaining(metadata))
         )
+      );
+    });
+
+    it('should give the GitHub release url_path without utm parameters while the blog post one keeps them', async () => {
+      // Given
+      const githubReleaseItem =
+        await NewsFeedDomain.createGithubReleaseNewsFeedItem({
+          platformIdentifier: PlatformIdentifier.Opencti,
+          title: GITHUB_RELEASE_TITLE,
+          productVersion: GITHUB_RELEASE_VERSION,
+        });
+      const blogpostItem = await TestHelper.newsFeed.createItem({
+        type: NewsFeedItemType.BlogPost,
+        title: 'Blog post',
+      });
+      await TestHelper.newsFeed.createMetadata({
+        news_feed_item_id: blogpostItem.id,
+        key: NewsFeedItemMetadataKey.UrlPath,
+        value: `redirect/news-feed/${blogpostItem.id}`,
+      });
+      await NewsFeedDomain.provisionNewsFeedItem(githubReleaseItem.id, [
+        platformId,
+      ]);
+      await NewsFeedDomain.provisionNewsFeedItem(blogpostItem.id, [platformId]);
+
+      // When
+      const result = await NewsFeedApp.consumeProvisionedNewsFeedItems(
+        await loadConsumeInput(platformId, token)
+      );
+
+      // Then
+      const urlPathByTitle = Object.fromEntries(
+        result.news_feed_items.map((item) => [
+          item.title,
+          item.metadata.find((m) => m.key === NewsFeedItemMetadataKey.UrlPath)
+            ?.value,
+        ])
+      );
+      expect(urlPathByTitle).toEqual({
+        [GITHUB_RELEASE_TITLE]: `redirect/news-feed/${githubReleaseItem.id}`,
+        'Blog post': `redirect/news-feed/${blogpostItem.id}?utm_source=opencti&utm_medium=newsfeed&utm_campaign=blog_posts&utm_content=blog_posts`,
+      });
+    });
+
+    it('should return the product_version metadata of a GitHub release item', async () => {
+      // Given
+      const githubReleaseItem =
+        await NewsFeedDomain.createGithubReleaseNewsFeedItem({
+          platformIdentifier: PlatformIdentifier.Opencti,
+          title: GITHUB_RELEASE_TITLE,
+          productVersion: GITHUB_RELEASE_VERSION,
+        });
+      await NewsFeedDomain.provisionNewsFeedItem(githubReleaseItem.id, [
+        platformId,
+      ]);
+
+      // When
+      const result = await NewsFeedApp.consumeProvisionedNewsFeedItems(
+        await loadConsumeInput(platformId, token)
+      );
+
+      // Then
+      expect(result.news_feed_items[0]?.metadata).toEqual(
+        expect.arrayContaining([
+          {
+            key: NewsFeedItemMetadataKey.ProductVersion,
+            value: GITHUB_RELEASE_VERSION,
+          },
+        ])
       );
     });
 
@@ -498,10 +611,9 @@ describe('newsFeedApp', () => {
         });
         await NewsFeedDomain.provisionNewsFeedItem(item.id, [platformId]);
 
-        const result = await NewsFeedApp.consumeProvisionedNewsFeedItems({
-          platformId,
-          token,
-        });
+        const result = await NewsFeedApp.consumeProvisionedNewsFeedItems(
+          await loadConsumeInput(platformId, token)
+        );
 
         const urlPath = result.news_feed_items[0]?.metadata.find(
           (m) => m.key === NewsFeedItemMetadataKey.UrlPath
@@ -1171,7 +1283,10 @@ describe('newsFeedApp', () => {
 
         // When
         await NewsFeedApp.upsertResourceNewsFeed({
-          documentBeforeUpdate: undefined,
+          documentBeforeUpdate: {
+            ...document,
+            status: DocumentStatus.InValidation,
+          },
           updatedDocument: { ...document, status: DocumentStatus.Published },
           serviceDefinitionIdentifier:
             ServiceDefinitionIdentifier.OpenctiIntegrations,
@@ -1179,42 +1294,6 @@ describe('newsFeedApp', () => {
 
         // Then
         expect(createResourceNewsFeedItemSpy).not.toHaveBeenCalled();
-        expect(updateResourceNewsFeedItemSpy).not.toHaveBeenCalled();
-      });
-
-      it('should create a news feed item when document is created as published', async () => {
-        // Given
-        vi.spyOn(NewsFeedHelper, 'getNewsFeedConfiguration').mockReturnValue({
-          newsFeedType: NewsFeedItemType.ResourceCustomDashboard,
-          platformIdentifier: PlatformIdentifier.Opencti,
-        });
-        const createResourceNewsFeedItemSpy = vi
-          .spyOn(NewsFeedApp, 'createResourceNewsFeedItem')
-          .mockResolvedValue();
-        const updateResourceNewsFeedItemSpy = vi
-          .spyOn(NewsFeedApp, 'updateResourceNewsFeedItem')
-          .mockResolvedValue();
-
-        const updatedDocument = {
-          ...document,
-          status: DocumentStatus.Published,
-        };
-
-        // When
-        await NewsFeedApp.upsertResourceNewsFeed({
-          documentBeforeUpdate: undefined,
-          updatedDocument,
-          serviceDefinitionIdentifier:
-            ServiceDefinitionIdentifier.OpenctiCustomDashboards,
-        });
-
-        // Then
-        expect(createResourceNewsFeedItemSpy).toHaveBeenCalledOnce();
-        expect(createResourceNewsFeedItemSpy).toHaveBeenCalledWith({
-          document: updatedDocument,
-          serviceDefinitionIdentifier:
-            ServiceDefinitionIdentifier.OpenctiCustomDashboards,
-        });
         expect(updateResourceNewsFeedItemSpy).not.toHaveBeenCalled();
       });
 
@@ -1257,7 +1336,7 @@ describe('newsFeedApp', () => {
         expect(createResourceNewsFeedItemSpy).not.toHaveBeenCalled();
       });
 
-      it('should do nothing when updated document stays inactive', async () => {
+      it('should do nothing when updated document stays a draft', async () => {
         // Given
         vi.spyOn(NewsFeedHelper, 'getNewsFeedConfiguration').mockReturnValue({
           newsFeedType: NewsFeedItemType.ResourceCustomDashboard,
@@ -1287,40 +1366,7 @@ describe('newsFeedApp', () => {
         expect(deleteResourceNewsFeedSpy).not.toHaveBeenCalled();
       });
 
-      it('should delete the news feed item when the document is unpublished', async () => {
-        // Given
-        vi.spyOn(NewsFeedHelper, 'getNewsFeedConfiguration').mockReturnValue({
-          newsFeedType: NewsFeedItemType.ResourceScenario,
-          platformIdentifier: PlatformIdentifier.Openaev,
-        });
-        const updateResourceNewsFeedItemSpy = vi
-          .spyOn(NewsFeedApp, 'updateResourceNewsFeedItem')
-          .mockResolvedValue();
-        const deleteResourceNewsFeedSpy = vi
-          .spyOn(NewsFeedApp, 'deleteResourceNewsFeed')
-          .mockResolvedValue();
-
-        // When
-        await NewsFeedApp.upsertResourceNewsFeed({
-          documentBeforeUpdate: {
-            ...document,
-            status: DocumentStatus.Published,
-          },
-          updatedDocument: { ...document, status: DocumentStatus.Draft },
-          serviceDefinitionIdentifier:
-            ServiceDefinitionIdentifier.OpenaevScenarios,
-        });
-
-        // Then
-        expect(deleteResourceNewsFeedSpy).toHaveBeenCalledOnce();
-        expect(deleteResourceNewsFeedSpy).toHaveBeenCalledWith({
-          documentId: document.id,
-        });
-        expect(updateResourceNewsFeedItemSpy).not.toHaveBeenCalled();
-      });
-
       it.each([
-        [undefined, DocumentStatus.InValidation],
         [DocumentStatus.Draft, DocumentStatus.InValidation],
         [DocumentStatus.InValidation, DocumentStatus.InValidation],
       ])(
@@ -1343,7 +1389,7 @@ describe('newsFeedApp', () => {
 
           // When
           await NewsFeedApp.upsertResourceNewsFeed({
-            documentBeforeUpdate: statusBeforeUpdate && {
+            documentBeforeUpdate: {
               ...document,
               status: statusBeforeUpdate,
             },
@@ -1409,7 +1455,10 @@ describe('newsFeedApp', () => {
 
         // When
         await NewsFeedApp.upsertResourceNewsFeed({
-          documentBeforeUpdate: undefined,
+          documentBeforeUpdate: {
+            ...document,
+            status: DocumentStatus.InValidation,
+          },
           updatedDocument: { ...document, status: DocumentStatus.Published },
           serviceDefinitionIdentifier:
             ServiceDefinitionIdentifier.OpenctiCustomDashboards,
@@ -1421,7 +1470,7 @@ describe('newsFeedApp', () => {
           {
             error,
             documentId: document.id,
-            source: 'creation',
+            source: 'update',
           }
         );
       });
@@ -1720,20 +1769,24 @@ describe('newsFeedApp', () => {
     const BLOG_POST_SLUG = 'threat-report-2026';
     const BLOG_POST_URL = `${config.get<string>('blog_api.base_url')}/blog/${BLOG_POST_SLUG}`;
     const PLATFORM_ID = '9b0c7a3e-1111-4a9e-8d6f-0d4f5a7c9e10';
+    const UNMAPPED_PRODUCT_VERSION = '1.0.0';
 
     const createBlogPostItem = async ({
       slug,
       isDeleted = false,
       type = NewsFeedItemType.BlogPost,
+      platformIdentifier = PlatformIdentifier.Opencti,
     }: {
       slug?: string;
       isDeleted?: boolean;
       type?: NewsFeedItemType;
+      platformIdentifier?: PlatformIdentifier;
     } = {}) => {
       const item = await TestHelper.newsFeed.createItem({
         type,
         title: 'Blog post',
         is_deleted: isDeleted,
+        platform_identifier: platformIdentifier,
       });
       if (slug !== undefined) {
         await TestHelper.newsFeed.createMetadata({
@@ -1749,9 +1802,93 @@ describe('newsFeedApp', () => {
       await TestHelper.newsFeed.deleteItem();
     });
 
-    it('should resolve the blog destination of a blog post item', async () => {
+    it.each([PlatformIdentifier.Opencti, PlatformIdentifier.Openaev])(
+      'should resolve the blog destination of a blog post item of %s, with the product of the item',
+      async (platformIdentifier) => {
+        // Given
+        const item = await createBlogPostItem({
+          slug: BLOG_POST_SLUG,
+          platformIdentifier,
+        });
+
+        // When
+        const result = await NewsFeedApp.resolveExternalRedirect({
+          newsFeedItemId: item.id,
+          query: {},
+        });
+
+        // Then
+        expect(result).toEqual({
+          newsFeedItemId: item.id,
+          newsFeedItemType: NewsFeedItemType.BlogPost,
+          platformIdentifier,
+          host: new URL(config.get<string>('blog_api.base_url')).hostname,
+          url: BLOG_POST_URL,
+        });
+      }
+    );
+
+    it('should resolve the GitHub release tag of a GitHub release item without forwarding the utm parameters', async () => {
       // Given
-      const item = await createBlogPostItem({ slug: BLOG_POST_SLUG });
+      const item = await NewsFeedDomain.createGithubReleaseNewsFeedItem({
+        platformIdentifier: PlatformIdentifier.Opencti,
+        title: GITHUB_RELEASE_TITLE,
+        productVersion: GITHUB_RELEASE_VERSION,
+      });
+
+      // When
+      const result = await NewsFeedApp.resolveExternalRedirect({
+        newsFeedItemId: item.id,
+        query: { utm_source: 'opencti', utm_medium: 'newsfeed' },
+      });
+
+      // Then
+      expect(result).toEqual({
+        newsFeedItemId: item.id,
+        newsFeedItemType: NewsFeedItemType.GithubRelease,
+        platformIdentifier: PlatformIdentifier.Opencti,
+        host: 'github.com',
+        url: `https://github.com/OpenCTI-Platform/opencti/releases/tag/${GITHUB_RELEASE_VERSION}`,
+      });
+    });
+
+    it('should resolve the OpenAEV GitHub release tag of an OpenAEV release item, with the product of the item for telemetry', async () => {
+      // Given
+      const item = await NewsFeedDomain.createGithubReleaseNewsFeedItem({
+        platformIdentifier: PlatformIdentifier.Openaev,
+        title: `OpenAEV ${OPENAEV_VERSION}`,
+        productVersion: OPENAEV_VERSION,
+      });
+
+      // When
+      const result = await NewsFeedApp.resolveExternalRedirect({
+        newsFeedItemId: item.id,
+        query: { utm_source: 'openaev', utm_medium: 'newsfeed' },
+      });
+
+      // Then
+      expect(result).toEqual({
+        newsFeedItemId: item.id,
+        newsFeedItemType: NewsFeedItemType.GithubRelease,
+        platformIdentifier: PlatformIdentifier.Openaev,
+        host: 'github.com',
+        url: `https://github.com/OpenAEV-Platform/openaev/releases/tag/${OPENAEV_VERSION}`,
+      });
+    });
+
+    it('should not resolve a GitHub release item of a platform identifier without GitHub repository', async () => {
+      // Given
+      const item = await TestHelper.newsFeed.createItem({
+        type: NewsFeedItemType.GithubRelease,
+        platform_identifier: PlatformIdentifier.Xtmone,
+        title: `XTM One ${UNMAPPED_PRODUCT_VERSION}`,
+        key: UNMAPPED_PRODUCT_VERSION,
+      });
+      await TestHelper.newsFeed.createMetadata({
+        news_feed_item_id: item.id,
+        key: NewsFeedItemMetadataKey.ProductVersion,
+        value: UNMAPPED_PRODUCT_VERSION,
+      });
 
       // When
       const result = await NewsFeedApp.resolveExternalRedirect({
@@ -1760,12 +1897,7 @@ describe('newsFeedApp', () => {
       });
 
       // Then
-      expect(result).toEqual({
-        newsFeedItemId: item.id,
-        newsFeedItemType: NewsFeedItemType.BlogPost,
-        host: new URL(config.get<string>('blog_api.base_url')).hostname,
-        url: BLOG_POST_URL,
-      });
+      expect(result).toBeUndefined();
     });
 
     it('should forward the utm parameters only, never platform_id nor any other parameter', async () => {
@@ -1843,6 +1975,692 @@ describe('newsFeedApp', () => {
     });
   });
 
+  describe('createGithubReleaseNewsFeedItem', () => {
+    const GITHUB_RELEASE_REQUIRED_VERSION = '7.261201.0';
+    const GITHUB_RELEASE_LTS_REQUIRED_VERSION = '7.260309.0-lts.8';
+    const LTS_RELEASE_VERSION = '7.260309.0-lts.9';
+    const NON_LTS_RELEASE_VERSION = '7.261202.0';
+    const NOW = new Date('2026-11-18T10:00:00.000Z');
+
+    // Saved once and restored in afterEach, so that a failing test cannot leak the override
+    const originalGithubReleaseSupport =
+      RequiredPlatformVersions.NewsFeedGithubReleaseSupport;
+    const originalGithubReleaseLtsSupport =
+      RequiredPlatformVersions.NewsFeedGithubReleaseLtsSupport;
+    const setRequiredGithubReleaseVersions = ({
+      nonLts,
+      lts,
+      openaev = null,
+      openaevLts = null,
+    }: {
+      nonLts: string | null;
+      lts: string | null;
+      openaev?: string | null;
+      openaevLts?: string | null;
+    }) => {
+      RequiredPlatformVersions.NewsFeedGithubReleaseSupport = {
+        [PlatformIdentifier.Opencti]: nonLts,
+        [PlatformIdentifier.Openaev]: openaev,
+        [PlatformIdentifier.Xtmone]: null,
+      };
+      RequiredPlatformVersions.NewsFeedGithubReleaseLtsSupport = {
+        [PlatformIdentifier.Opencti]: lts,
+        [PlatformIdentifier.Openaev]: openaevLts,
+        [PlatformIdentifier.Xtmone]: null,
+      };
+    };
+
+    const createPlatformWithVersion = async (
+      platformVersion: string | null
+    ): Promise<string> => {
+      const platformId = uuidv4();
+      await createOpenCTIPlatformForOrganization(
+        platformId,
+        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        { platform_version: platformVersion }
+      );
+      return platformId;
+    };
+
+    const createOpenAEVPlatformWithVersion = async (
+      platformVersion: string | null
+    ): Promise<string> => {
+      const platformId = uuidv4();
+      await createOpenAEVPlatformForOrganization(
+        platformId,
+        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        { platform_version: platformVersion }
+      );
+      return platformId;
+    };
+
+    const loadGithubReleaseItems = () =>
+      TestHelper.newsFeed.loadItems({ type: NewsFeedItemType.GithubRelease });
+
+    const loadProvisionedPlatformIds = async (
+      newsFeedItemId: NewsFeedItemId
+    ): Promise<string[]> =>
+      (
+        await TestHelper.newsFeed.loadProvisioned({
+          news_feed_item_id: newsFeedItemId,
+        })
+      ).map(({ platform_id }) => platform_id);
+
+    beforeEach(() => {
+      setRequiredGithubReleaseVersions({
+        nonLts: GITHUB_RELEASE_REQUIRED_VERSION,
+        lts: GITHUB_RELEASE_LTS_REQUIRED_VERSION,
+      });
+    });
+
+    afterEach(async () => {
+      vi.useRealTimers();
+      RequiredPlatformVersions.NewsFeedGithubReleaseSupport =
+        originalGithubReleaseSupport;
+      RequiredPlatformVersions.NewsFeedGithubReleaseLtsSupport =
+        originalGithubReleaseLtsSupport;
+      await TestHelper.newsFeed.deleteItem();
+      await cleanupCreatedServiceInstances();
+    });
+
+    it('should create the OpenCTI release item with its version and redirect url_path when the version has no item yet', async () => {
+      // Given
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(NOW);
+
+      // When
+      await NewsFeedApp.createGithubReleaseNewsFeedItem({
+        product: PlatformIdentifier.Opencti,
+        version: NON_LTS_RELEASE_VERSION,
+      });
+
+      // Then
+      const [item] = await loadGithubReleaseItems();
+      expect(item).toMatchObject({
+        type: NewsFeedItemType.GithubRelease,
+        platform_identifier: PlatformIdentifier.Opencti,
+        key: NON_LTS_RELEASE_VERSION,
+        title: `OpenCTI ${NON_LTS_RELEASE_VERSION}`,
+        tags: [],
+        creation_date: NOW,
+        is_deleted: false,
+      });
+      const metadata = await TestHelper.newsFeed.loadMetadata({
+        news_feed_item_id: item?.id,
+      });
+      expect(
+        Object.fromEntries(metadata.map(({ key, value }) => [key, value]))
+      ).toEqual({
+        [NewsFeedItemMetadataKey.UrlPath]: `redirect/news-feed/${item?.id}`,
+        [NewsFeedItemMetadataKey.ProductVersion]: NON_LTS_RELEASE_VERSION,
+      });
+    });
+
+    it('should use the release date, not the call time, as the creation date of the item', async () => {
+      // Given
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(NOW);
+      const releasedAt = new Date('2026-11-17T09:30:41.123Z');
+
+      // When
+      await NewsFeedApp.createGithubReleaseNewsFeedItem({
+        product: PlatformIdentifier.Opencti,
+        version: NON_LTS_RELEASE_VERSION,
+        releasedAt,
+      });
+
+      // Then
+      const [item] = await loadGithubReleaseItems();
+      expect(item).toMatchObject({
+        key: NON_LTS_RELEASE_VERSION,
+        creation_date: releasedAt,
+      });
+    });
+
+    it('should store the release date given with an offset as the matching instant', async () => {
+      // When
+      await NewsFeedApp.createGithubReleaseNewsFeedItem({
+        product: PlatformIdentifier.Opencti,
+        version: NON_LTS_RELEASE_VERSION,
+        releasedAt: new Date('2026-11-17T11:30:00+02:00'),
+      });
+
+      // Then
+      const [item] = await loadGithubReleaseItems();
+      expect(item?.creation_date.toISOString()).toBe(
+        '2026-11-17T09:30:00.000Z'
+      );
+    });
+
+    it('should not update the creation date of an existing item when the version is sent again with a release date', async () => {
+      // Given
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(NOW);
+      await NewsFeedApp.createGithubReleaseNewsFeedItem({
+        product: PlatformIdentifier.Opencti,
+        version: NON_LTS_RELEASE_VERSION,
+      });
+
+      // When
+      await NewsFeedApp.createGithubReleaseNewsFeedItem({
+        product: PlatformIdentifier.Opencti,
+        version: NON_LTS_RELEASE_VERSION,
+        releasedAt: new Date('2026-11-17T09:30:00.000Z'),
+      });
+
+      // Then
+      const items = await loadGithubReleaseItems();
+      expect(items).toHaveLength(1);
+      expect(items[0]).toMatchObject({ creation_date: NOW });
+    });
+
+    it('should neither duplicate the item nor provision it again when the version is sent twice', async () => {
+      // Given
+      await createPlatformWithVersion(GITHUB_RELEASE_REQUIRED_VERSION);
+      await NewsFeedApp.createGithubReleaseNewsFeedItem({
+        product: PlatformIdentifier.Opencti,
+        version: NON_LTS_RELEASE_VERSION,
+      });
+      const [firstItem] = await loadGithubReleaseItems();
+      // The platform consumed the first provisioning
+      await TestHelper.newsFeed.deleteProvisioned({
+        news_feed_item_id: firstItem?.id,
+      });
+
+      // When
+      await NewsFeedApp.createGithubReleaseNewsFeedItem({
+        product: PlatformIdentifier.Opencti,
+        version: NON_LTS_RELEASE_VERSION,
+      });
+
+      // Then
+      const items = await loadGithubReleaseItems();
+      expect(items.map(({ id }) => id)).toEqual([firstItem?.id]);
+      expect(
+        await TestHelper.newsFeed.loadProvisioned({
+          news_feed_item_id: firstItem?.id,
+        })
+      ).toEqual([]);
+    });
+
+    it('should neither create the item again nor restore it when the item of the version was deleted', async () => {
+      // Given
+      await NewsFeedApp.createGithubReleaseNewsFeedItem({
+        product: PlatformIdentifier.Opencti,
+        version: NON_LTS_RELEASE_VERSION,
+      });
+      const [deletedItem] = await loadGithubReleaseItems();
+      await NewsFeedApp.deleteNewsFeedItem({
+        newsFeedItemId: deletedItem!.id,
+      });
+
+      // When
+      await NewsFeedApp.createGithubReleaseNewsFeedItem({
+        product: PlatformIdentifier.Opencti,
+        version: NON_LTS_RELEASE_VERSION,
+      });
+
+      // Then
+      const items = await loadGithubReleaseItems();
+      expect(items).toHaveLength(1);
+      expect(items[0]).toMatchObject({
+        id: deletedItem?.id,
+        is_deleted: true,
+      });
+    });
+
+    const consumeAs = async (platformId: string) => {
+      const platformConfiguration = await TestHelper.platformConfiguration.load(
+        { platform_id: platformId }
+      );
+      return NewsFeedApp.consumeProvisionedNewsFeedItems(
+        await loadConsumeInput(platformId, platformConfiguration!.token)
+      );
+    };
+
+    it('should give the deletion of a consumed release to its platform after a change of release track', async () => {
+      // Given
+      const platformId = await createPlatformWithVersion(
+        GITHUB_RELEASE_REQUIRED_VERSION
+      );
+      await NewsFeedApp.createGithubReleaseNewsFeedItem({
+        product: PlatformIdentifier.Opencti,
+        version: NON_LTS_RELEASE_VERSION,
+      });
+      const [consumedItem] = (await consumeAs(platformId)).news_feed_items;
+      await TestHelper.platformConfiguration.update(
+        { platform_id: platformId },
+        { platform_version: GITHUB_RELEASE_LTS_REQUIRED_VERSION }
+      );
+
+      // When
+      await NewsFeedApp.deleteNewsFeedItem({
+        newsFeedItemId: consumedItem!.id,
+      });
+
+      // Then
+      expect((await consumeAs(platformId)).news_feed_items).toEqual([
+        expect.objectContaining({ id: consumedItem!.id, is_deleted: true }),
+      ]);
+    });
+
+    it.each([
+      [
+        'its deletion was consumed by every platform',
+        async (platformId: string, newsFeedItemId: NewsFeedItemId) => {
+          await NewsFeedApp.deleteNewsFeedItem({ newsFeedItemId });
+          await consumeAs(platformId);
+        },
+      ],
+      [
+        'the expired items were cleaned',
+        async () => {
+          await NewsFeedDomain.deleteNewsFeedItemsOlderThan(
+            new Date(Date.now() + 60_000)
+          );
+        },
+      ],
+    ])(
+      'should keep the item of the version and create nothing when the version is sent again once %s',
+      async (_description, cleanUp) => {
+        // Given
+        const platformId = await createPlatformWithVersion(
+          GITHUB_RELEASE_REQUIRED_VERSION
+        );
+        await NewsFeedApp.createGithubReleaseNewsFeedItem({
+          product: PlatformIdentifier.Opencti,
+          version: NON_LTS_RELEASE_VERSION,
+        });
+        const [item] = (await consumeAs(platformId)).news_feed_items;
+        await cleanUp(platformId, item!.id);
+
+        // When
+        await NewsFeedApp.createGithubReleaseNewsFeedItem({
+          product: PlatformIdentifier.Opencti,
+          version: NON_LTS_RELEASE_VERSION,
+        });
+
+        // Then
+        const items = await loadGithubReleaseItems();
+        expect(items.map(({ id }) => id)).toEqual([item!.id]);
+        expect(await loadProvisionedPlatformIds(item!.id)).toEqual([]);
+      }
+    );
+
+    it.each([
+      ['an LTS', LTS_RELEASE_VERSION, 'lts'],
+      ['a non-LTS', NON_LTS_RELEASE_VERSION, 'nonLts'],
+    ])(
+      'should only provision the platforms of the release track when %s version is released',
+      async (_description, releaseVersion, expectedTrack) => {
+        // Given
+        const platformIdByTrack: Record<string, string> = {
+          lts: await createPlatformWithVersion(
+            GITHUB_RELEASE_LTS_REQUIRED_VERSION
+          ),
+          nonLts: await createPlatformWithVersion(
+            GITHUB_RELEASE_REQUIRED_VERSION
+          ),
+        };
+
+        // When
+        await NewsFeedApp.createGithubReleaseNewsFeedItem({
+          product: PlatformIdentifier.Opencti,
+          version: releaseVersion,
+        });
+
+        // Then
+        const [item] = await loadGithubReleaseItems();
+        expect(await loadProvisionedPlatformIds(item!.id)).toEqual([
+          platformIdByTrack[expectedTrack],
+        ]);
+      }
+    );
+
+    it.each([
+      [
+        'an LTS platform below the LTS gate',
+        {
+          nonLts: GITHUB_RELEASE_REQUIRED_VERSION,
+          lts: GITHUB_RELEASE_LTS_REQUIRED_VERSION,
+        },
+        '7.260309.0-lts.7',
+        LTS_RELEASE_VERSION,
+        false,
+      ],
+      [
+        'an LTS platform at the LTS gate while the non-LTS gate is null',
+        { nonLts: null, lts: GITHUB_RELEASE_LTS_REQUIRED_VERSION },
+        GITHUB_RELEASE_LTS_REQUIRED_VERSION,
+        LTS_RELEASE_VERSION,
+        true,
+      ],
+    ])(
+      'should apply the gate of the release track for %s',
+      async (
+        _description,
+        requiredVersions,
+        platformVersion,
+        releaseVersion,
+        expectedProvisioned
+      ) => {
+        // Given
+        setRequiredGithubReleaseVersions(requiredVersions);
+        const platformId = await createPlatformWithVersion(platformVersion);
+
+        // When
+        await NewsFeedApp.createGithubReleaseNewsFeedItem({
+          product: PlatformIdentifier.Opencti,
+          version: releaseVersion,
+        });
+
+        // Then
+        const [item] = await loadGithubReleaseItems();
+        expect(
+          (await loadProvisionedPlatformIds(item!.id)).includes(platformId)
+        ).toBe(expectedProvisioned);
+      }
+    );
+
+    it('should provision a non-LTS release only to the platforms at the shipped non-LTS gate when the shipped gates are used', async () => {
+      // Given
+      RequiredPlatformVersions.NewsFeedGithubReleaseSupport =
+        originalGithubReleaseSupport;
+      RequiredPlatformVersions.NewsFeedGithubReleaseLtsSupport =
+        originalGithubReleaseLtsSupport;
+      await createPlatformWithVersion('7.261203.0');
+      const platformAtGateId = await createPlatformWithVersion('7.261204.0');
+      await createPlatformWithVersion('99.0.0-lts.1');
+
+      // When
+      await NewsFeedApp.createGithubReleaseNewsFeedItem({
+        product: PlatformIdentifier.Opencti,
+        version: NON_LTS_RELEASE_VERSION,
+      });
+
+      // Then
+      const [item] = await loadGithubReleaseItems();
+      expect(await loadProvisionedPlatformIds(item!.id)).toEqual([
+        platformAtGateId,
+      ]);
+    });
+
+    it('should create an LTS release but provision no platform when the shipped LTS gate is null', async () => {
+      // Given
+      RequiredPlatformVersions.NewsFeedGithubReleaseSupport =
+        originalGithubReleaseSupport;
+      RequiredPlatformVersions.NewsFeedGithubReleaseLtsSupport =
+        originalGithubReleaseLtsSupport;
+      await createPlatformWithVersion('7.261204.0');
+      await createPlatformWithVersion('99.0.0-lts.1');
+
+      // When
+      await NewsFeedApp.createGithubReleaseNewsFeedItem({
+        product: PlatformIdentifier.Opencti,
+        version: LTS_RELEASE_VERSION,
+      });
+
+      // Then
+      const [item] = await loadGithubReleaseItems();
+      expect(await loadProvisionedPlatformIds(item!.id)).toEqual([]);
+    });
+
+    it('should leave no item of the version when the provisioning fails', async () => {
+      // Given
+      await createPlatformWithVersion(GITHUB_RELEASE_REQUIRED_VERSION);
+      vi.spyOn(
+        RegistrationDomain,
+        'loadAllActiveRegisteredPlatformsByPlatformIdentifier'
+      ).mockRejectedValueOnce(new Error('provisioning-failed'));
+
+      // When
+      const creation = NewsFeedApp.createGithubReleaseNewsFeedItem({
+        product: PlatformIdentifier.Opencti,
+        version: NON_LTS_RELEASE_VERSION,
+      });
+
+      // Then
+      await expect(creation).rejects.toThrow('provisioning-failed');
+      expect(await loadGithubReleaseItems()).toEqual([]);
+    });
+
+    it('should create and provision the item when the version is sent again after a failed provisioning', async () => {
+      // Given
+      const platformId = await createPlatformWithVersion(
+        GITHUB_RELEASE_REQUIRED_VERSION
+      );
+      vi.spyOn(
+        RegistrationDomain,
+        'loadAllActiveRegisteredPlatformsByPlatformIdentifier'
+      ).mockRejectedValueOnce(new Error('provisioning-failed'));
+      await expect(
+        NewsFeedApp.createGithubReleaseNewsFeedItem({
+          product: PlatformIdentifier.Opencti,
+          version: NON_LTS_RELEASE_VERSION,
+        })
+      ).rejects.toThrow('provisioning-failed');
+
+      // When
+      await NewsFeedApp.createGithubReleaseNewsFeedItem({
+        product: PlatformIdentifier.Opencti,
+        version: NON_LTS_RELEASE_VERSION,
+      });
+
+      // Then
+      const items = await loadGithubReleaseItems();
+      expect(items).toHaveLength(1);
+      expect(await loadProvisionedPlatformIds(items[0]!.id)).toEqual([
+        platformId,
+      ]);
+    });
+
+    it('should create nothing when the product has no GitHub release mapping', async () => {
+      // Given
+      await createPlatformWithVersion(GITHUB_RELEASE_REQUIRED_VERSION);
+
+      // When
+      await NewsFeedApp.createGithubReleaseNewsFeedItem({
+        product: PlatformIdentifier.Xtmone,
+        version: NON_LTS_RELEASE_VERSION,
+      });
+
+      // Then
+      expect(await loadGithubReleaseItems()).toEqual([]);
+    });
+
+    describe('with an openaev release', () => {
+      const OPENAEV_LTS_VERSION = '3.260309.0-lts.9';
+      const OPENAEV_LTS_REQUIRED_VERSION = '3.260309.0-lts.8';
+
+      beforeEach(() => {
+        setRequiredGithubReleaseVersions({
+          nonLts: GITHUB_RELEASE_REQUIRED_VERSION,
+          lts: GITHUB_RELEASE_LTS_REQUIRED_VERSION,
+          openaev: OPENAEV_VERSION,
+        });
+      });
+
+      it('should create the OpenAEV release item with its version and redirect url_path, provisioned to OpenAEV platforms only', async () => {
+        // Given
+        const openaevPlatformId =
+          await createOpenAEVPlatformWithVersion(OPENAEV_VERSION);
+        await createPlatformWithVersion(GITHUB_RELEASE_REQUIRED_VERSION);
+
+        // When
+        await NewsFeedApp.createGithubReleaseNewsFeedItem({
+          product: PlatformIdentifier.Openaev,
+          version: OPENAEV_VERSION,
+        });
+
+        // Then
+        const items = await loadGithubReleaseItems();
+        expect(items).toHaveLength(1);
+        const [item] = items;
+        expect(item).toMatchObject({
+          type: NewsFeedItemType.GithubRelease,
+          platform_identifier: PlatformIdentifier.Openaev,
+          key: OPENAEV_VERSION,
+          title: `OpenAEV ${OPENAEV_VERSION}`,
+          tags: [],
+          is_deleted: false,
+        });
+        const metadata = await TestHelper.newsFeed.loadMetadata({
+          news_feed_item_id: item?.id,
+        });
+        expect(
+          Object.fromEntries(metadata.map(({ key, value }) => [key, value]))
+        ).toEqual({
+          [NewsFeedItemMetadataKey.UrlPath]: `redirect/news-feed/${item?.id}`,
+          [NewsFeedItemMetadataKey.ProductVersion]: OPENAEV_VERSION,
+        });
+        expect(await loadProvisionedPlatformIds(item!.id)).toEqual([
+          openaevPlatformId,
+        ]);
+      });
+
+      it('should not provision an OpenAEV platform with an OpenCTI release', async () => {
+        // Given
+        await createOpenAEVPlatformWithVersion(OPENAEV_VERSION);
+        const openctiPlatformId = await createPlatformWithVersion(
+          GITHUB_RELEASE_REQUIRED_VERSION
+        );
+
+        // When
+        await NewsFeedApp.createGithubReleaseNewsFeedItem({
+          product: PlatformIdentifier.Opencti,
+          version: NON_LTS_RELEASE_VERSION,
+        });
+
+        // Then
+        const [item] = await loadGithubReleaseItems();
+        expect(await loadProvisionedPlatformIds(item!.id)).toEqual([
+          openctiPlatformId,
+        ]);
+      });
+
+      it('should create one item per product when the same version is released for OpenCTI and OpenAEV', async () => {
+        // Given
+        const releasedProducts = [
+          PlatformIdentifier.Opencti,
+          PlatformIdentifier.Openaev,
+        ];
+
+        // When
+        for (const product of releasedProducts) {
+          await NewsFeedApp.createGithubReleaseNewsFeedItem({
+            product,
+            version: OPENAEV_VERSION,
+          });
+        }
+
+        // Then
+        const items = await loadGithubReleaseItems();
+        expect(items).toHaveLength(2);
+        expect(
+          items.map(({ platform_identifier, key, title }) => ({
+            platform_identifier,
+            key,
+            title,
+          }))
+        ).toEqual(
+          expect.arrayContaining([
+            {
+              platform_identifier: PlatformIdentifier.Opencti,
+              key: OPENAEV_VERSION,
+              title: `OpenCTI ${OPENAEV_VERSION}`,
+            },
+            {
+              platform_identifier: PlatformIdentifier.Openaev,
+              key: OPENAEV_VERSION,
+              title: `OpenAEV ${OPENAEV_VERSION}`,
+            },
+          ])
+        );
+      });
+
+      it('should neither duplicate the OpenAEV item nor restore it when the version is sent again', async () => {
+        // Given
+        await NewsFeedApp.createGithubReleaseNewsFeedItem({
+          product: PlatformIdentifier.Openaev,
+          version: OPENAEV_VERSION,
+        });
+        const [deletedItem] = await loadGithubReleaseItems();
+        await NewsFeedApp.deleteNewsFeedItem({
+          newsFeedItemId: deletedItem!.id,
+        });
+
+        // When
+        await NewsFeedApp.createGithubReleaseNewsFeedItem({
+          product: PlatformIdentifier.Openaev,
+          version: OPENAEV_VERSION,
+        });
+
+        // Then
+        const items = await loadGithubReleaseItems();
+        expect(items).toHaveLength(1);
+        expect(items[0]).toMatchObject({
+          id: deletedItem?.id,
+          is_deleted: true,
+        });
+      });
+
+      it('should provision only the OpenAEV platforms of the LTS track that pass the LTS gate when an openaev lts version is released', async () => {
+        // Given
+        setRequiredGithubReleaseVersions({
+          nonLts: GITHUB_RELEASE_REQUIRED_VERSION,
+          lts: GITHUB_RELEASE_LTS_REQUIRED_VERSION,
+          openaev: OPENAEV_VERSION,
+          openaevLts: OPENAEV_LTS_REQUIRED_VERSION,
+        });
+        const ltsPlatformId = await createOpenAEVPlatformWithVersion(
+          OPENAEV_LTS_REQUIRED_VERSION
+        );
+        await createOpenAEVPlatformWithVersion('3.260309.0-lts.7');
+        await createOpenAEVPlatformWithVersion(OPENAEV_VERSION);
+
+        // When
+        await NewsFeedApp.createGithubReleaseNewsFeedItem({
+          product: PlatformIdentifier.Openaev,
+          version: OPENAEV_LTS_VERSION,
+        });
+
+        // Then
+        const [item] = await loadGithubReleaseItems();
+        expect(item).toMatchObject({
+          platform_identifier: PlatformIdentifier.Openaev,
+          key: OPENAEV_LTS_VERSION,
+        });
+        expect(await loadProvisionedPlatformIds(item!.id)).toEqual([
+          ltsPlatformId,
+        ]);
+      });
+
+      it('should create the item but provision no platform when the OpenAEV required version is null', async () => {
+        // Given
+        setRequiredGithubReleaseVersions({
+          nonLts: GITHUB_RELEASE_REQUIRED_VERSION,
+          lts: GITHUB_RELEASE_LTS_REQUIRED_VERSION,
+          openaev: null,
+        });
+        await createOpenAEVPlatformWithVersion('99.0.0');
+
+        // When
+        await NewsFeedApp.createGithubReleaseNewsFeedItem({
+          product: PlatformIdentifier.Openaev,
+          version: OPENAEV_VERSION,
+        });
+
+        // Then
+        const [item] = await loadGithubReleaseItems();
+        expect(item).toMatchObject({
+          platform_identifier: PlatformIdentifier.Openaev,
+          key: OPENAEV_VERSION,
+        });
+        expect(await loadProvisionedPlatformIds(item!.id)).toEqual([]);
+      });
+    });
+  });
+
   describe('syncBlogposts', () => {
     const SUPPORTED_VERSION = '7.260529.0';
     const ABOVE_VERSION = '7.260601.0';
@@ -1876,13 +2694,23 @@ describe('newsFeedApp', () => {
     const buildFeed = (...numbers: number[]): BlogFeedItem[] =>
       numbers.map((number) => buildPost(number));
 
+    const NO_CHANGE = {
+      created: 0,
+      updated: 0,
+      dropped: 0,
+      provisionedPlatforms: 0,
+    };
+
     // Saved once and restored in afterEach, so that a failing test cannot leak the override
     const originalBlogpostSupport =
       RequiredPlatformVersions.NewsFeedBlogpostSupport;
-    const setRequiredBlogpostVersion = (requiredVersion: string | null) => {
+    const setRequiredBlogpostVersion = (
+      requiredVersion: string | null,
+      openaevRequiredVersion: string | null = null
+    ) => {
       RequiredPlatformVersions.NewsFeedBlogpostSupport = {
         [PlatformIdentifier.Opencti]: requiredVersion,
-        [PlatformIdentifier.Openaev]: null,
+        [PlatformIdentifier.Openaev]: openaevRequiredVersion,
         [PlatformIdentifier.Xtmone]: null,
       };
     };
@@ -1891,8 +2719,22 @@ describe('newsFeedApp', () => {
     let provisionSpy:
       MockInstance<typeof NewsFeedDomain.provisionNewsFeedItem> | undefined;
 
-    const mockFeed = (posts: BlogFeedItem[]) =>
-      fetchBlogFeedSpy.mockResolvedValue(posts);
+    // What the blog API answers for each product: the posts, or the error that it fails with. A product that is not
+    // given has an empty feed.
+    type ProductFeed = BlogFeedItem[] | Error;
+    const mockFeeds = ({
+      opencti = [],
+      openaev = [],
+    }: Partial<Record<BlogpostProduct, ProductFeed>>) =>
+      fetchBlogFeedSpy.mockImplementation(async ({ product }) => {
+        const feed = product === FiligranProduct.Openaev ? openaev : opencti;
+        if (feed instanceof Error) {
+          throw feed;
+        }
+        return feed;
+      });
+    // The posts of OpenCTI, the feed of OpenAEV being empty
+    const mockFeed = (posts: BlogFeedItem[]) => mockFeeds({ opencti: posts });
 
     const loadBlogpostItem = async (slug: string) => {
       const [slugMetadata] = await TestHelper.newsFeed.loadMetadata({
@@ -1950,7 +2792,7 @@ describe('newsFeedApp', () => {
       await cleanupCreatedServiceInstances();
     });
 
-    it('should ask the blog API for the newest posts of the mapped product', async () => {
+    it('should ask the blog API for the newest posts of each mapped product', async () => {
       // Given
       mockFeed([]);
 
@@ -1958,9 +2800,13 @@ describe('newsFeedApp', () => {
       await NewsFeedApp.syncBlogposts();
 
       // Then
-      expect(fetchBlogFeedSpy).toHaveBeenCalledTimes(1);
+      expect(fetchBlogFeedSpy).toHaveBeenCalledTimes(2);
       expect(fetchBlogFeedSpy).toHaveBeenCalledWith({
         product: 'opencti',
+        limit: 6,
+      });
+      expect(fetchBlogFeedSpy).toHaveBeenCalledWith({
+        product: 'openaev',
         limit: 6,
       });
     });
@@ -1978,6 +2824,15 @@ describe('newsFeedApp', () => {
         updated: 0,
         dropped: 0,
         provisionedPlatforms: 0,
+        products: {
+          opencti: {
+            created: 3,
+            updated: 0,
+            dropped: 0,
+            provisionedPlatforms: 0,
+          },
+          openaev: NO_CHANGE,
+        },
       });
       expect(await TestHelper.newsFeed.loadItems()).toHaveLength(3);
       const firstPost = buildPost(1);
@@ -2246,12 +3101,30 @@ describe('newsFeedApp', () => {
         updated: 0,
         dropped: 0,
         provisionedPlatforms: 2,
+        products: {
+          opencti: {
+            created: 6,
+            updated: 0,
+            dropped: 0,
+            provisionedPlatforms: 2,
+          },
+          openaev: NO_CHANGE,
+        },
       });
       expect(secondResult).toEqual({
         created: 0,
         updated: 6,
         dropped: 0,
         provisionedPlatforms: 2,
+        products: {
+          opencti: {
+            created: 0,
+            updated: 6,
+            dropped: 0,
+            provisionedPlatforms: 2,
+          },
+          openaev: NO_CHANGE,
+        },
       });
       expect(await loadBlogpostState()).toEqual(stateAfterFirstCall);
     });
@@ -2316,6 +3189,15 @@ describe('newsFeedApp', () => {
         updated: 0,
         dropped: 0,
         provisionedPlatforms: 0,
+        products: {
+          opencti: {
+            created: 2,
+            updated: 0,
+            dropped: 0,
+            provisionedPlatforms: 0,
+          },
+          openaev: NO_CHANGE,
+        },
       });
       expect(await TestHelper.newsFeed.loadProvisioned({})).toHaveLength(0);
     });
@@ -2413,15 +3295,16 @@ describe('newsFeedApp', () => {
         platform_identifier: PlatformIdentifier.Opencti,
         title: 'A dashboard',
       });
-      const openAevBlogpostItem = await TestHelper.newsFeed.createItem({
+      const otherProductBlogpostItem = await TestHelper.newsFeed.createItem({
         type: NewsFeedItemType.BlogPost,
-        platform_identifier: PlatformIdentifier.Openaev,
-        title: 'An OpenAEV blogpost',
+        platform_identifier: PlatformIdentifier.Xtmone,
+        title: 'An XTM One blogpost',
+        key: 'xtmone-blog-post',
       });
       await TestHelper.newsFeed.createMetadata({
-        news_feed_item_id: openAevBlogpostItem.id,
+        news_feed_item_id: otherProductBlogpostItem.id,
         key: NewsFeedItemMetadataKey.BlogPostSlug,
-        value: 'openaev-blog-post',
+        value: 'xtmone-blog-post',
       });
       mockFeed(buildFeed(1));
 
@@ -2434,8 +3317,10 @@ describe('newsFeedApp', () => {
         await TestHelper.newsFeed.loadFirstItem({ id: dashboardItem.id })
       ).toMatchObject({ title: 'A dashboard', is_deleted: false });
       expect(
-        await TestHelper.newsFeed.loadFirstItem({ id: openAevBlogpostItem.id })
-      ).toMatchObject({ title: 'An OpenAEV blogpost', is_deleted: false });
+        await TestHelper.newsFeed.loadFirstItem({
+          id: otherProductBlogpostItem.id,
+        })
+      ).toMatchObject({ title: 'An XTM One blogpost', is_deleted: false });
       expect(
         await TestHelper.newsFeed.loadProvisioned({
           platform_id: openAevPlatformId,
@@ -2458,7 +3343,11 @@ describe('newsFeedApp', () => {
       const sync = NewsFeedApp.syncBlogposts();
 
       // Then
-      await expect(sync).rejects.toThrow(ErrorCode.NewsFeedBlogpostEmptyFeed);
+      await expect(sync).rejects.toThrow(ErrorCode.NewsFeedBlogpostSyncFailed);
+      await expect(sync).rejects.toHaveProperty(
+        'cause.message',
+        ErrorCode.NewsFeedBlogpostEmptyFeed
+      );
       expect(await loadBlogpostState()).toEqual(stateBefore);
     });
 
@@ -2485,6 +3374,15 @@ describe('newsFeedApp', () => {
         updated: 0,
         dropped: 0,
         provisionedPlatforms: 0,
+        products: {
+          opencti: {
+            created: 0,
+            updated: 0,
+            dropped: 0,
+            provisionedPlatforms: 0,
+          },
+          openaev: NO_CHANGE,
+        },
       });
       expect(
         await TestHelper.newsFeed.loadFirstItem({ id: droppedItem.id })
@@ -2504,7 +3402,11 @@ describe('newsFeedApp', () => {
       const sync = NewsFeedApp.syncBlogposts();
 
       // Then
-      await expect(sync).rejects.toThrow('Blog API unreachable');
+      await expect(sync).rejects.toThrow(ErrorCode.NewsFeedBlogpostSyncFailed);
+      await expect(sync).rejects.toHaveProperty(
+        'cause.message',
+        'Blog API unreachable'
+      );
       expect(await loadBlogpostState()).toEqual(stateBefore);
     });
 
@@ -2527,7 +3429,7 @@ describe('newsFeedApp', () => {
       const sync = NewsFeedApp.syncBlogposts();
 
       // Then
-      await expect(sync).rejects.toThrow();
+      await expect(sync).rejects.toThrow(ErrorCode.NewsFeedBlogpostSyncFailed);
       expect(await loadBlogpostItem('blog-post-3')).toBeUndefined();
       expect(await loadBlogpostState()).toEqual(stateBefore);
     });
@@ -2560,9 +3462,496 @@ describe('newsFeedApp', () => {
       const sync = NewsFeedApp.syncBlogposts();
 
       // Then
-      await expect(sync).rejects.toThrow('provisioning failed');
+      await expect(sync).rejects.toThrow(ErrorCode.NewsFeedBlogpostSyncFailed);
+      await expect(sync).rejects.toHaveProperty(
+        'cause.message',
+        'provisioning failed'
+      );
       expect(await loadBlogpostItem('blog-post-0')).toBeUndefined();
       expect(await loadBlogpostState()).toEqual(stateBefore);
+    });
+
+    describe('several products', () => {
+      const OPENCTI = FiligranProduct.Opencti as BlogpostProduct;
+      const OPENAEV = FiligranProduct.Openaev as BlogpostProduct;
+      const BOTH_PRODUCTS = [FiligranProduct.Opencti, FiligranProduct.Openaev];
+      const buildSharedPost = (number: number) =>
+        buildPost(number, { products: BOTH_PRODUCTS });
+      const buildOpenAevPost = (number: number) =>
+        buildPost(number, { products: [FiligranProduct.Openaev] });
+
+      const loadItemOfProduct = (product: BlogpostProduct, slug: string) =>
+        TestHelper.newsFeed.loadFirstItem({
+          platform_identifier: blogpostProductMapping[product],
+          type: NewsFeedItemType.BlogPost,
+          key: slug,
+        });
+
+      const loadKeysOfProduct = async (product: BlogpostProduct) =>
+        (
+          await TestHelper.newsFeed.loadItems({
+            platform_identifier: blogpostProductMapping[product],
+            type: NewsFeedItemType.BlogPost,
+          })
+        )
+          .map(({ key }) => key)
+          .sort();
+
+      const loadProvisionedItemIds = async (platformId: string) =>
+        (await TestHelper.newsFeed.loadProvisioned({ platform_id: platformId }))
+          .map(({ news_feed_item_id }) => news_feed_item_id)
+          .sort();
+
+      it('should give two items to a post tagged for both products, one for each of them', async () => {
+        // Given
+        const sharedPost = buildSharedPost(1);
+        mockFeeds({ opencti: [sharedPost], openaev: [sharedPost] });
+
+        // When
+        const result = await NewsFeedApp.syncBlogposts();
+
+        // Then
+        const openCtiItem = await loadItemOfProduct(OPENCTI, sharedPost.slug);
+        const openAevItem = await loadItemOfProduct(OPENAEV, sharedPost.slug);
+        expect(openCtiItem).toMatchObject({
+          platform_identifier: PlatformIdentifier.Opencti,
+          type: NewsFeedItemType.BlogPost,
+          key: 'blog-post-1',
+          title: 'Blog post 1',
+        });
+        expect(openAevItem).toMatchObject({
+          platform_identifier: PlatformIdentifier.Openaev,
+          type: NewsFeedItemType.BlogPost,
+          key: 'blog-post-1',
+          title: 'Blog post 1',
+        });
+        expect(openAevItem!.id).not.toBe(openCtiItem!.id);
+        expect(await loadMetadataValues(openAevItem!.id)).toMatchObject({
+          [NewsFeedItemMetadataKey.UrlPath]:
+            NewsFeedHelper.buildRedirectUrlPath(openAevItem!.id),
+          [NewsFeedItemMetadataKey.BlogPostSlug]: 'blog-post-1',
+        });
+        expect(result.created).toBe(2);
+      });
+
+      it.each([
+        [
+          'an OpenCTI post never reaches OpenAEV',
+          { opencti: [buildPost(1)], openaev: [] },
+          { opencti: ['blog-post-1'], openaev: [] },
+        ],
+        [
+          'an OpenAEV post never reaches OpenCTI',
+          { opencti: [], openaev: [buildOpenAevPost(2)] },
+          { opencti: [], openaev: ['blog-post-2'] },
+        ],
+        [
+          'each product only keeps the posts of its own feed',
+          { opencti: [buildPost(1)], openaev: [buildOpenAevPost(2)] },
+          { opencti: ['blog-post-1'], openaev: ['blog-post-2'] },
+        ],
+      ])(
+        'should make sure %s',
+        async (_description, feeds, expectedKeysByProduct) => {
+          // Given
+          mockFeeds(feeds);
+
+          // When
+          await NewsFeedApp.syncBlogposts();
+
+          // Then
+          expect({
+            opencti: await loadKeysOfProduct(OPENCTI),
+            openaev: await loadKeysOfProduct(OPENAEV),
+          }).toEqual(expectedKeysByProduct);
+        }
+      );
+
+      it('should answer the totals and the counts of each product', async () => {
+        // Given
+        mockFeeds({
+          opencti: buildFeed(1, 2, 3),
+          openaev: [buildOpenAevPost(4), buildOpenAevPost(5)],
+        });
+        await NewsFeedApp.syncBlogposts();
+        mockFeeds({
+          opencti: buildFeed(1, 2),
+          openaev: [
+            buildOpenAevPost(4),
+            buildOpenAevPost(5),
+            buildOpenAevPost(6),
+          ],
+        });
+
+        // When
+        const result = await NewsFeedApp.syncBlogposts();
+
+        // Then
+        expect(result).toEqual({
+          created: 1,
+          updated: 4,
+          dropped: 1,
+          provisionedPlatforms: 0,
+          products: {
+            opencti: {
+              created: 0,
+              updated: 2,
+              dropped: 1,
+              provisionedPlatforms: 0,
+            },
+            openaev: {
+              created: 1,
+              updated: 2,
+              dropped: 0,
+              provisionedPlatforms: 0,
+            },
+          },
+        });
+      });
+
+      it('should drop a post for one product only when it leaves the feed of that product', async () => {
+        // Given
+        const sharedPost = buildSharedPost(1);
+        mockFeeds({ opencti: [sharedPost], openaev: [sharedPost] });
+        await NewsFeedApp.syncBlogposts();
+        mockFeeds({ opencti: [buildPost(2)], openaev: [sharedPost] });
+
+        // When
+        const result = await NewsFeedApp.syncBlogposts();
+
+        // Then
+        expect(await loadItemOfProduct(OPENCTI, sharedPost.slug)).toMatchObject(
+          { is_deleted: true }
+        );
+        expect(await loadItemOfProduct(OPENAEV, sharedPost.slug)).toMatchObject(
+          { is_deleted: false }
+        );
+        expect(result.products).toMatchObject({
+          opencti: { created: 1, dropped: 1 },
+          openaev: { created: 0, updated: 1, dropped: 0 },
+        });
+      });
+
+      it('should provision the items of a product to its own platforms only', async () => {
+        // Given
+        setRequiredBlogpostVersion(SUPPORTED_VERSION, SUPPORTED_VERSION);
+        const openCtiPlatformId = uuidv4();
+        const openAevPlatformId = uuidv4();
+        await createOpenCTIPlatformForOrganization(
+          openCtiPlatformId,
+          TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID
+        );
+        await createOpenAEVPlatformForOrganization(
+          openAevPlatformId,
+          TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID
+        );
+        mockFeeds({
+          opencti: buildFeed(1, 2),
+          openaev: [buildOpenAevPost(3)],
+        });
+
+        // When
+        const result = await NewsFeedApp.syncBlogposts();
+
+        // Then
+        const openCtiItems = await TestHelper.newsFeed.loadItems({
+          platform_identifier: PlatformIdentifier.Opencti,
+          type: NewsFeedItemType.BlogPost,
+        });
+        const openAevItems = await TestHelper.newsFeed.loadItems({
+          platform_identifier: PlatformIdentifier.Openaev,
+          type: NewsFeedItemType.BlogPost,
+        });
+        expect(openCtiItems).toHaveLength(2);
+        expect(openAevItems).toHaveLength(1);
+        expect(await loadProvisionedItemIds(openCtiPlatformId)).toEqual(
+          openCtiItems.map(({ id }) => id).sort()
+        );
+        expect(await loadProvisionedItemIds(openAevPlatformId)).toEqual(
+          openAevItems.map(({ id }) => id).sort()
+        );
+        expect(result).toMatchObject({
+          provisionedPlatforms: 2,
+          products: {
+            opencti: { provisionedPlatforms: 1 },
+            openaev: { provisionedPlatforms: 1 },
+          },
+        });
+      });
+
+      it('should give an OpenAEV platform that consumes the news feed the items of OpenAEV only', async () => {
+        // Given
+        setRequiredBlogpostVersion(SUPPORTED_VERSION, SUPPORTED_VERSION);
+        const openAevPlatformId = uuidv4();
+        await createOpenCTIPlatformForOrganization(
+          uuidv4(),
+          TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID
+        );
+        await createOpenAEVPlatformForOrganization(
+          openAevPlatformId,
+          TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID
+        );
+        const { token } = (await TestHelper.platformConfiguration.load({
+          platform_id: openAevPlatformId,
+        }))!;
+        mockFeeds({
+          opencti: buildFeed(1),
+          openaev: [buildOpenAevPost(2)],
+        });
+        await NewsFeedApp.syncBlogposts();
+
+        // When
+        const result = await NewsFeedApp.consumeProvisionedNewsFeedItems(
+          await loadConsumeInput(openAevPlatformId, token)
+        );
+
+        // Then
+        expect(result.available_news_feed_types).toContain(
+          NewsFeedItemType.BlogPost
+        );
+        expect(result.news_feed_items).toMatchObject([
+          {
+            title: 'Blog post 2',
+            type: NewsFeedItemType.BlogPost,
+            metadata: expect.arrayContaining([
+              {
+                key: NewsFeedItemMetadataKey.UrlPath,
+                value: expect.stringMatching(
+                  /utm_source=openaev&utm_medium=newsfeed&utm_campaign=blog_posts/
+                ),
+              },
+            ]),
+          },
+        ]);
+      });
+
+      it.each([
+        [
+          'the blog API of OpenAEV fails',
+          OPENAEV,
+          OPENCTI,
+          (healthyFeed: BlogFeedItem[]) => ({
+            opencti: healthyFeed,
+            openaev: new BlogApiError(
+              BlogApiErrorCode.Unreachable,
+              'Blog API unreachable'
+            ),
+          }),
+        ],
+        [
+          'the blog API of OpenCTI fails',
+          OPENCTI,
+          OPENAEV,
+          (healthyFeed: BlogFeedItem[]) => ({
+            opencti: new BlogApiError(
+              BlogApiErrorCode.Timeout,
+              'Blog API timed out'
+            ),
+            openaev: healthyFeed,
+          }),
+        ],
+        [
+          'the feed of OpenAEV holds an invalid item',
+          OPENAEV,
+          OPENCTI,
+          (healthyFeed: BlogFeedItem[]) => ({
+            opencti: healthyFeed,
+            openaev: new BlogApiError(
+              BlogApiErrorCode.InvalidItem,
+              'Blog API item post-614 is invalid',
+              { postId: 'post-614' }
+            ),
+          }),
+        ],
+        [
+          'the feed of OpenAEV is empty while it holds active items',
+          OPENAEV,
+          OPENCTI,
+          (healthyFeed: BlogFeedItem[]) => ({
+            opencti: healthyFeed,
+            openaev: [],
+          }),
+        ],
+        [
+          'the feed of OpenCTI is empty while it holds active items',
+          OPENCTI,
+          OPENAEV,
+          (healthyFeed: BlogFeedItem[]) => ({
+            opencti: [],
+            openaev: healthyFeed,
+          }),
+        ],
+      ])(
+        'should keep the other product applied and report the failure when %s',
+        async (_description, failingProduct, healthyProduct, buildFeeds) => {
+          // Given
+          mockFeeds({
+            opencti: [buildSharedPost(1), buildSharedPost(2)],
+            openaev: [buildSharedPost(1), buildSharedPost(2)],
+          });
+          await NewsFeedApp.syncBlogposts();
+          const failingItemsBefore = await TestHelper.newsFeed.loadItems({
+            platform_identifier: blogpostProductMapping[failingProduct],
+          });
+          // The healthy product gets a new post and drops the post 2
+          mockFeeds(buildFeeds([buildSharedPost(0), buildSharedPost(1)]));
+          const logError = vi
+            .spyOn(logApp, 'error')
+            .mockImplementation(() => logApp);
+
+          // When
+          const sync = NewsFeedApp.syncBlogposts();
+
+          // Then
+          await expect(sync).rejects.toThrow(
+            ErrorCode.NewsFeedBlogpostSyncFailed
+          );
+          expect(
+            await loadItemOfProduct(healthyProduct, 'blog-post-0')
+          ).toMatchObject({ is_deleted: false });
+          expect(
+            await loadItemOfProduct(healthyProduct, 'blog-post-2')
+          ).toMatchObject({ is_deleted: true });
+          expect(
+            await TestHelper.newsFeed.loadItems({
+              platform_identifier: blogpostProductMapping[failingProduct],
+            })
+          ).toEqual(failingItemsBefore);
+          expect(logError).toHaveBeenCalledWith(
+            'Unable to synchronize the blog posts of a product',
+            expect.objectContaining({ product: failingProduct })
+          );
+        }
+      );
+
+      it('should accept an empty feed when the product only holds active items without key', async () => {
+        // Given
+        const itemWithoutKey = await TestHelper.newsFeed.createItem({
+          type: NewsFeedItemType.BlogPost,
+          platform_identifier: PlatformIdentifier.Openaev,
+          title: 'A blog post without key',
+        });
+        mockFeeds({ opencti: [], openaev: [] });
+
+        // When
+        const result = await NewsFeedApp.syncBlogposts();
+
+        // Then
+        expect(result).toMatchObject({
+          created: 0,
+          dropped: 0,
+          products: { openaev: { created: 0, dropped: 0 } },
+        });
+        expect(
+          await TestHelper.newsFeed.loadFirstItem({ id: itemWithoutKey.id })
+        ).toMatchObject({ is_deleted: false, key: null });
+      });
+
+      it('should log the post id of the invalid item with the failing product', async () => {
+        // Given
+        mockFeeds({
+          opencti: buildFeed(1),
+          openaev: new BlogApiError(
+            BlogApiErrorCode.InvalidItem,
+            'Blog API item post-614 is invalid',
+            { postId: 'post-614' }
+          ),
+        });
+        const logError = vi
+          .spyOn(logApp, 'error')
+          .mockImplementation(() => logApp);
+
+        // When
+        const sync = NewsFeedApp.syncBlogposts();
+
+        // Then
+        await expect(sync).rejects.toThrow(
+          ErrorCode.NewsFeedBlogpostSyncFailed
+        );
+        expect(logError).toHaveBeenCalledWith(
+          'Unable to synchronize the blog posts of a product',
+          expect.objectContaining({ product: 'openaev', postId: 'post-614' })
+        );
+      });
+
+      it('should throw the sync failure with the first failure as cause, and name the failing products in the logs', async () => {
+        // Given
+        const failure = new Error('blog down');
+        mockFeeds({
+          opencti: buildFeed(1),
+          openaev: failure,
+        });
+        const logError = vi
+          .spyOn(logApp, 'error')
+          .mockImplementation(() => logApp);
+        const logWarn = vi
+          .spyOn(logApp, 'warn')
+          .mockImplementation(() => logApp);
+
+        // When
+        const sync = NewsFeedApp.syncBlogposts();
+
+        // Then
+        await expect(sync).rejects.toThrow(
+          ErrorCode.NewsFeedBlogpostSyncFailed
+        );
+        await expect(sync).rejects.toHaveProperty('cause', failure);
+        expect(logError).toHaveBeenCalledWith(
+          'Unable to synchronize the blog posts of a product',
+          expect.objectContaining({ product: 'openaev', error: failure })
+        );
+        expect(logWarn).toHaveBeenCalledWith(
+          'Synchronized the blog posts of some products only',
+          expect.objectContaining({ failedProducts: ['openaev'] })
+        );
+      });
+
+      it('should roll back only the product whose provisioning fails', async () => {
+        // Given
+        setRequiredBlogpostVersion(SUPPORTED_VERSION, SUPPORTED_VERSION);
+        await createOpenCTIPlatformForOrganization(
+          uuidv4(),
+          TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID
+        );
+        await createOpenAEVPlatformForOrganization(
+          uuidv4(),
+          TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID
+        );
+        mockFeeds({
+          opencti: buildFeed(1),
+          openaev: [buildOpenAevPost(2)],
+        });
+        // The items of OpenAEV fail to be provisioned, the ones of OpenCTI are provisioned for real
+        const provisionNewsFeedItem = NewsFeedDomain.provisionNewsFeedItem;
+        provisionSpy = vi
+          .spyOn(NewsFeedDomain, 'provisionNewsFeedItem')
+          .mockImplementation(async (newsFeedItemId, platformIds) => {
+            const item = await TestHelper.newsFeed.loadFirstItem({
+              id: newsFeedItemId,
+            });
+            if (item?.platform_identifier === PlatformIdentifier.Openaev) {
+              throw new Error('provisioning failed');
+            }
+            await provisionNewsFeedItem(newsFeedItemId, platformIds);
+          });
+        vi.spyOn(logApp, 'error').mockImplementation(() => logApp);
+
+        // When
+        const sync = NewsFeedApp.syncBlogposts();
+
+        // Then
+        await expect(sync).rejects.toThrow(
+          ErrorCode.NewsFeedBlogpostSyncFailed
+        );
+        await expect(sync).rejects.toHaveProperty(
+          'cause.message',
+          'provisioning failed'
+        );
+        expect(await loadItemOfProduct(OPENCTI, 'blog-post-1')).toMatchObject({
+          is_deleted: false,
+        });
+        expect(await loadItemOfProduct(OPENAEV, 'blog-post-2')).toBeUndefined();
+      });
     });
   });
 
@@ -2586,14 +3975,17 @@ describe('newsFeedApp', () => {
     };
 
     // The blogpost number 1 is the newest one
-    const createBlogposts = async (count: number) => {
+    const createBlogposts = async (
+      count: number,
+      platformIdentifier: PlatformIdentifier = PlatformIdentifier.Opencti
+    ) => {
       const blogposts = [];
       for (let number = 1; number <= count; number++) {
         blogposts.push(
           await TestHelper.newsFeed.createItem({
             title: `Blogpost ${number}`,
             type: NewsFeedItemType.BlogPost,
-            platform_identifier: PlatformIdentifier.Opencti,
+            platform_identifier: platformIdentifier,
             creation_date: new Date(Date.now() - number * 24 * 60 * 60 * 1000),
           })
         );
@@ -2661,15 +4053,42 @@ describe('newsFeedApp', () => {
         }
       );
 
-      it('should not provision anything while the gate is disabled', async () => {
-        // Given
+      it('should provision the blogposts of an OpenCTI already on the shipped gate version, and nothing below it', async () => {
+        // Given the shipped required version, left untouched
+        const blogposts = await createBlogposts(2);
+        const previousVersionPlatformId = uuidv4();
+        const releaseVersionPlatformId = uuidv4();
+
+        // When
+        await NewsFeedApp.backfillBlogpostsForPlatform({
+          platformId: previousVersionPlatformId,
+          platformIdentifier: PlatformIdentifier.Opencti,
+          platformVersion: '7.261105.0',
+        });
+        await NewsFeedApp.backfillBlogpostsForPlatform({
+          platformId: releaseVersionPlatformId,
+          platformIdentifier: PlatformIdentifier.Opencti,
+          platformVersion: '7.261106.0',
+        });
+
+        // Then
+        expect(await loadProvisionedItemIds(previousVersionPlatformId)).toEqual(
+          []
+        );
+        expect(await loadProvisionedItemIds(releaseVersionPlatformId)).toEqual(
+          blogposts.map(({ id }) => id).sort()
+        );
+      });
+
+      it('should not provision anything to an OpenAEV platform, whose gate is disabled', async () => {
+        // Given the shipped required version, left untouched
         await createBlogposts(2);
         const platformId = uuidv4();
 
         // When
         await NewsFeedApp.backfillBlogpostsForPlatform({
           platformId,
-          platformIdentifier: PlatformIdentifier.Opencti,
+          platformIdentifier: PlatformIdentifier.Openaev,
           platformVersion: '99.0.0',
         });
 
@@ -2680,14 +4099,61 @@ describe('newsFeedApp', () => {
       it('should not provision anything to a platform of a product without blogposts', async () => {
         // Given
         enableBlogpostGate();
+        RequiredPlatformVersions.NewsFeedBlogpostSupport = {
+          ...RequiredPlatformVersions.NewsFeedBlogpostSupport,
+          [PlatformIdentifier.Xtmone]: BLOGPOST_REQUIRED_VERSION,
+        };
         await createBlogposts(2);
         const platformId = uuidv4();
 
         // When
         await NewsFeedApp.backfillBlogpostsForPlatform({
           platformId,
-          platformIdentifier: PlatformIdentifier.Openaev,
+          platformIdentifier: PlatformIdentifier.Xtmone,
           platformVersion: ABOVE_VERSION,
+        });
+
+        // Then
+        expect(await loadProvisionedItemIds(platformId)).toEqual([]);
+      });
+
+      it.each([
+        [PlatformIdentifier.Opencti, PlatformIdentifier.Openaev],
+        [PlatformIdentifier.Openaev, PlatformIdentifier.Opencti],
+      ])(
+        'should provision the blogposts of %s to its platform and not the ones of %s',
+        async (platformIdentifier, otherPlatformIdentifier) => {
+          // Given
+          enableBlogpostGate();
+          const ownBlogposts = await createBlogposts(2, platformIdentifier);
+          await createBlogposts(3, otherPlatformIdentifier);
+          const platformId = uuidv4();
+
+          // When
+          await NewsFeedApp.backfillBlogpostsForPlatform({
+            platformId,
+            platformIdentifier,
+            platformVersion: ABOVE_VERSION,
+          });
+
+          // Then
+          expect(await loadProvisionedItemIds(platformId)).toEqual(
+            ownBlogposts.map(({ id }) => id).sort()
+          );
+        }
+      );
+
+      it('should not provision the blogposts of OpenAEV to a platform below its required version', async () => {
+        // Given
+        enableBlogpostGate();
+        await createBlogposts(2, PlatformIdentifier.Openaev);
+        const platformId = uuidv4();
+
+        // When
+        await NewsFeedApp.backfillBlogpostsForPlatform({
+          platformId,
+          platformIdentifier: PlatformIdentifier.Openaev,
+          platformVersion: BELOW_VERSION,
         });
 
         // Then
@@ -2783,6 +4249,35 @@ describe('newsFeedApp', () => {
           );
         }
       );
+
+      it('should backfill the blogposts of OpenAEV when the platform of OpenAEV reaches its required version', async () => {
+        // Given
+        enableBlogpostGate();
+        const openAevBlogposts = await createBlogposts(
+          2,
+          PlatformIdentifier.Openaev
+        );
+        await createBlogposts(2, PlatformIdentifier.Opencti);
+        const platformId = uuidv4();
+        const serviceInstance = await createOpenAEVPlatformForOrganization(
+          platformId,
+          TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+          { platform_version: ABOVE_VERSION }
+        );
+
+        // When
+        await NewsFeedApp.backfillBlogpostsOnVersionChange({
+          serviceInstanceId: serviceInstance.id,
+          platformId,
+          previousVersion: BELOW_VERSION,
+          newVersion: ABOVE_VERSION,
+        });
+
+        // Then
+        expect(await loadProvisionedItemIds(platformId)).toEqual(
+          openAevBlogposts.map(({ id }) => id).sort()
+        );
+      });
 
       it('should use the platform identifier given by the caller instead of resolving it', async () => {
         // Given

@@ -4,6 +4,9 @@ import {
 } from '@/components/admin/user/AutocompleteOrganization';
 import { CapabilityDescription } from '@/components/admin/user/CapabilityDescription';
 import { userEditAdminFormSchema } from '@/components/admin/user/forms/user-form.schema';
+import { useRefreshUsersList } from '@/components/admin/user/use-refresh-users-list';
+import { UsersListUser } from '@/components/admin/user/user-list.types';
+import { SettingsContext } from '@/components/settings/EnvPortalContext';
 import { CapabilityMultiSelect } from '@/components/ui/capability/MultiSelect';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { Form, FormField } from '@/components/ui/form';
@@ -12,28 +15,21 @@ import { SheetFooter } from '@/components/ui/sheet';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useTranslate } from '@/hooks/use-translate';
+import { analyticsId } from '@/lib/analytics/analytics.ids';
+import { portalGraphqlClient } from '@/lib/graphql-client';
 import { cn, isEmpty } from '@/lib/utils';
 import { Button, IconButton, Input } from '@filigran/design-system';
 import { DeleteIcon } from '@filigran/icon';
-import { UserList_fragment$data } from '@generated/UserList_fragment.graphql';
+import { useUserAdminEditMutation } from '@graphql/generated';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useContext, useState } from 'react';
 import { useFieldArray, useForm } from 'react-hook-form';
-import { graphql, useMutation } from 'react-relay';
 import { z } from 'zod';
 
 interface AdminUserUpdateFormProps {
-  user: UserList_fragment$data;
+  user: UsersListUser;
   callback: () => void;
 }
-
-export const AdminUserUpdateFormMutation = graphql`
-  mutation AdminUserUpdateFormMutation($id: ID!, $input: AdminEditUserInput!) {
-    adminEditUser(id: $id, input: $input) {
-      ...UserList_fragment
-    }
-  }
-`;
 
 export const AdminUserUpdateForm = ({
   user,
@@ -41,6 +37,10 @@ export const AdminUserUpdateForm = ({
 }: AdminUserUpdateFormProps) => {
   const t = useTranslate();
   const { handleCloseSheet, setIsDirty } = useDialogContext();
+  const { settings } = useContext(SettingsContext);
+
+  // Matches the API, which accepts a password in development only.
+  const isDevelopmentEnvSetting = settings?.environment === 'development';
 
   const [userOrganization, setUserOrganization] = useState<
     UserOrganizationFormProps[]
@@ -70,6 +70,7 @@ export const AdminUserUpdateForm = ({
     defaultValues: {
       first_name: user.first_name ?? '',
       last_name: user.last_name ?? '',
+      password: '',
       organization_capabilities: (user.organization_capabilities ?? [])
         .filter((org) => !org.organization.personal_space)
         .map((o) => ({
@@ -87,17 +88,16 @@ export const AdminUserUpdateForm = ({
   // Some issue with addUser, the formState isDirty without any modification, so for now we check if dirtyFields get any key
   setIsDirty(!isEmpty(form.formState.dirtyFields));
 
-  const [updateUserMutation] = useMutation(AdminUserUpdateFormMutation);
-
-  const updateUser = (values: z.infer<typeof userEditAdminFormSchema>) => {
-    updateUserMutation({
-      variables: {
-        input: {
-          ...values,
-        },
-        id: user.id,
-      },
-      onCompleted: () => {
+  const refreshUsersList = useRefreshUsersList();
+  // One mutation for the update and the status change, as before: both report
+  // the same way.
+  const { mutate: updateUserMutation } = useUserAdminEditMutation<Error>(
+    portalGraphqlClient,
+    {
+      // On the hook, not on mutate: the outcome is handled even if
+      // the form is gone by then.
+      onSuccess: () => {
+        refreshUsersList();
         showSnackbar({
           severity: 'success',
           title: t('Utils.Success'),
@@ -111,31 +111,39 @@ export const AdminUserUpdateForm = ({
           title: t('Utils.Error'),
           description: t(`Error.Server.${error.message}`),
         });
+      },
+    }
+  );
+
+  // The API handles a null field like a field left out, so an unset field is sent as null.
+  const updateUser = ({
+    password,
+    ...values
+  }: z.infer<typeof userEditAdminFormSchema>) => {
+    updateUserMutation({
+      id: user.id,
+      input: {
+        first_name: values.first_name ?? null,
+        last_name: values.last_name ?? null,
+        organization_capabilities: values.organization_capabilities,
+        // An empty password keeps the current one.
+        password: password || null,
+        disabled: null,
+        email: null,
       },
     });
   };
 
-  const disableUser = (values: { disabled: boolean }) => {
-    const input = values;
+  const disableUser = ({ disabled }: { disabled: boolean }) => {
     updateUserMutation({
-      variables: {
-        input,
-        id: user.id,
-      },
-      onCompleted: () => {
-        showSnackbar({
-          severity: 'success',
-          title: t('Utils.Success'),
-          description: t('UserActions.UserUpdated', { email: user.email }),
-        });
-        callback();
-      },
-      onError: (error) => {
-        showSnackbar({
-          severity: 'error',
-          title: t('Utils.Error'),
-          description: t(`Error.Server.${error.message}`),
-        });
+      id: user.id,
+      input: {
+        disabled,
+        first_name: null,
+        last_name: null,
+        organization_capabilities: null,
+        password: null,
+        email: null,
       },
     });
   };
@@ -172,6 +180,24 @@ export const AdminUserUpdateForm = ({
             />
           )}
         />
+        {isDevelopmentEnvSetting && (
+          <FormField
+            control={form.control}
+            name="password"
+            render={({ field, fieldState }) => (
+              <Input
+                label={t('UserForm.Password')}
+                type="password"
+                // Keeps the browser from filling in the administrator's own saved password.
+                autoComplete="new-password"
+                placeholder={t('UserForm.Password')}
+                helperText={t('UserForm.PasswordHelper')}
+                error={fieldState.error?.message}
+                {...field}
+              />
+            )}
+          />
+        )}
         <CapabilityDescription />
         <div className="flex items-center gap-3">
           <Label>{t('UserForm.Organizations')}</Label>
@@ -212,6 +238,7 @@ export const AdminUserUpdateForm = ({
                       <IconButton
                         type="button"
                         priority="tertiary"
+                        {...analyticsId('admin_user_organization_remove')}
                         aria-label={t('MenuActions.Remove')}
                         icon={<DeleteIcon className="h-4 w-4" />}
                         onClick={() => remove(index)}
@@ -228,18 +255,21 @@ export const AdminUserUpdateForm = ({
           {user.disabled ? (
             <Button
               priority="secondary"
+              {...analyticsId('admin_user_status_toggle')}
               onClick={() => disableUser({ disabled: false })}>
               {t('UserActions.Enable')}
             </Button>
           ) : (
             <ConfirmDialog
+              confirmAnalyticsId="admin_user_deactivation_confirm"
               title={t('MenuActions.Disable')}
               confirmLabel={t('MenuActions.Disable')}
               destructive
               trigger={
                 <Button
                   variant="destructive"
-                  priority="secondary">
+                  priority="secondary"
+                  {...analyticsId('admin_user_status_toggle')}>
                   {t('UserActions.Disable')}
                 </Button>
               }
@@ -253,12 +283,14 @@ export const AdminUserUpdateForm = ({
             <Button
               priority="secondary"
               type="button"
+              {...analyticsId('admin_form_cancel')}
               onClick={(e) => handleCloseSheet(e)}>
               {t('Utils.Cancel')}
             </Button>
             <Button
               disabled={!form.formState.isValid}
-              type="submit">
+              type="submit"
+              {...analyticsId('admin_user_submit')}>
               {t('Utils.Validate')}
             </Button>
           </div>

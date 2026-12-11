@@ -5,15 +5,14 @@ import { ShareableResourceDetailsLink } from '@/components/service/document/Shar
 import { ShareableResourceBasicInformation } from '@/components/service/document/ui/ShareableResourceBasicInformation';
 import { ShareableResourceDetailItem } from '@/components/service/document/ui/ShareableResourceDetailItem';
 import { useTranslate } from '@/hooks/use-translate';
+import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { roundToNearest } from '@/lib/utils';
 import {
   FiligranWebsiteUtm,
   withFiligranWebsiteUtm,
 } from '@/utils/filigran-website-utm';
-import { Button } from '@filigran/design-system';
-import { LogoGitIcon, OpenInNewIcon } from '@filigran/icon';
+import { Link } from '@filigran/design-system';
 import { PlatformIdentifier } from '@graphql/generated';
-import Link from 'next/link';
 import * as React from 'react';
 
 export interface ShareableResourceConnectorDetailsProps {
@@ -36,7 +35,7 @@ export interface ShareableResourceConnectorDetailsProps {
 }
 
 const CONNECTOR_DOCUMENTATION =
-  'https://docs.opencti.io/latest/usage/import/external-connectors/';
+  'https://filigran.io/docs/opencti/use/ingest/connectors/';
 export const ShareableResourceConnectorDetails = ({
   connectorDetails,
   compatibilityItem,
@@ -50,41 +49,38 @@ export const ShareableResourceConnectorDetails = ({
       {connectorDetails.source_code && (
         <ShareableResourceDetailItem
           label={t('Service.Connectors.IntegrationDocumentationAndCode')}>
-          <Button
-            className="p-0 underline"
-            priority="tertiary"
-            asChild>
-            <Link
-              href={connectorDetails.source_code}
-              target="_blank">
-              <LogoGitIcon className="h-4 w-4 mr-2" />
-              {connectorDetails.name}
-            </Link>
-          </Button>
+          <Link
+            {...analyticsId('resource_source_code_open')}
+            size="compact"
+            external
+            externalLabel={t(
+              'Service.ShareableResources.Details.OpensInNewTab'
+            )}
+            href={connectorDetails.source_code}>
+            {connectorDetails.name}
+          </Link>
         </ShareableResourceDetailItem>
       )}
       {connectorDetails.subscription_link && (
         <ShareableResourceDetailItem
           label={t('Service.Connectors.VisitVendor')}>
-          <Button
-            className="p-0 uppercase underline"
-            priority="tertiary"
-            asChild>
-            <Link
-              href={
-                filigranWebsiteUtm
-                  ? withFiligranWebsiteUtm(
-                      connectorDetails.subscription_link,
-                      filigranWebsiteUtm
-                    )
-                  : connectorDetails.subscription_link
-              }
-              rel="noopener noreferrer"
-              target="_blank">
-              <OpenInNewIcon className="h-4 w-4 mr-2" />
-              {t('Service.Connectors.VendorContact')}
-            </Link>
-          </Button>
+          <Link
+            {...analyticsId('resource_vendor_open')}
+            size="compact"
+            external
+            externalLabel={t(
+              'Service.ShareableResources.Details.OpensInNewTab'
+            )}
+            href={
+              filigranWebsiteUtm
+                ? withFiligranWebsiteUtm(
+                    connectorDetails.subscription_link,
+                    filigranWebsiteUtm
+                  )
+                : connectorDetails.subscription_link
+            }>
+            {t('Service.Connectors.VendorContact')}
+          </Link>
         </ShareableResourceDetailItem>
       )}
       {connectorDetails.integration_type && (

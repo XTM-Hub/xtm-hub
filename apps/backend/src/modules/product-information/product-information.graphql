@@ -121,27 +121,81 @@ enum SaasPlatformContractStatus {
   ended
 }
 
-# A page of the platforms, as the SaaS Manager pages them.
-type SaasPlatformPage {
-  totalCount: Int!
-  # The platforms the SaaS Manager cannot tell apart, without an id, are left out.
-  platforms: [SaasPlatform!]!
+type SaasPlatformEdge {
+  cursor: String!
+  node: SaasPlatform!
 }
 
-# The fields the SaaS Manager can order the platforms by, named as it expects them: it silently ignores any other.
-# The customer is a relation, ordered by its name.
+type SaasPlatformConnection {
+  totalCount: Int!
+  edges: [SaasPlatformEdge!]!
+  pageInfo: PageInfo!
+}
+
+# Each as the board shows it: the plan by size (S, M, L, XL), the plans not named as a size after them; the organization
+# of the registered_platform shown; the database, file storage and availability measures health_issues rates. A
+# platform without the value comes last, in either direction.
 enum SaasPlatformOrdering {
-  customer__name
+  customer_name
+  organization
   product
   plan
   end_date
+  database
+  file_storage
+  availability
 }
 
-# The products the SaaS Manager can filter the platforms on, named by its codes.
+# The products the platforms can be filtered on, named by the codes of the SaaS Manager.
 enum SaasProduct {
   OCTI
   OAEV
   ONE
+}
+
+# The plans named as a size, the platforms can be filtered on whatever the case of their plan.
+enum SaasPlatformPlan {
+  S
+  M
+  L
+  XL
+}
+
+# How soon the contract of a platform ends, counted in started days from now to the instant of its end date, as
+# contract_status: each under_N_days keeps the contracts not ended with less than N days left, ended the ones
+# contract_status shows as ended. A platform without an end date has none of them.
+enum SaasPlatformContractEnd {
+  under_30_days
+  under_60_days
+  under_90_days
+  ended
+}
+
+# The health of a platform as health_issues shows it: each issue of SaasPlatformHealthIssue, or healthy for a platform
+# measured without any issue. A platform the SaaS Manager has no measure of has none of them.
+enum SaasPlatformHealth {
+  availability
+  database
+  file_storage
+  healthy
+}
+
+# Whether the board links a platform to its metrics: connected when the Hub knows an active SaaS registration of it that
+# is not an XTM One one, which has no metrics page.
+enum SaasPlatformHubConnection {
+  connected
+  not_connected
+}
+
+# The UTC days of the end date, both whole: from the midnight UTC that starts from, up to the one that ends to. Each
+# bound is the UTC day of the Date sent, a day (YYYY-MM-DD) or a date with its offset. A platform without an end date is
+# never in it. Refused with INVALID_SAAS_PLATFORM_CONTRACT_END_RANGE without any bound, with a bound that is not a
+# date, or with from after to.
+input SaasPlatformContractEndRangeInput {
+  # On this day or after it; null, from the first one.
+  from: Date
+  # Up to this day; null, the contracts ending after it included.
+  to: Date
 }
 
 input RegisteredSaasPlatformDataInput {
@@ -152,16 +206,32 @@ input RegisteredSaasPlatformDataInput {
 type Query {
   registeredSaasPlatformData(
     input: RegisteredSaasPlatformDataInput!
-  ): SaasPlatformData @auth(portalCapa: [BYPASS, READ_SAAS_METRICS])
-  # The platforms the SaaS Manager knows, paged, searched, filtered and ordered by it; null when it cannot be reached.
+  ): SaasPlatformData
+    @auth(
+      portalCapa: [BYPASS, READ_SAAS_METRICS]
+      orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_PLATFORM_REGISTRATION]
+    )
+  # The platforms in service the SaaS Manager pushed.
   saasManagerPlatforms(
-    # From 1.
-    page: Int!
-    # At most 500.
-    pageSize: Int!
+    first: Int!
+    after: ID
     orderBy: SaasPlatformOrdering!
     orderMode: OrderingMode!
     searchTerm: String
-    product: SaasProduct
-  ): SaasPlatformPage @auth(portalCapa: [BYPASS, READ_SAAS_METRICS])
+    # The platforms of any of the products; null or empty, every platform, the ones of an unknown product included.
+    products: [SaasProduct!]
+    # The platforms of any of the plans; null or empty, every plan, the ones not named as a size included.
+    plans: [SaasPlatformPlan!]
+    # The platforms with any of the contract ends; null or empty, every platform, the ones without an end date included.
+    contractEnds: [SaasPlatformContractEnd!]
+    # The platforms ending within these days, as one more value of contractEnds.
+    contractEndRange: SaasPlatformContractEndRangeInput
+    # The platforms of any of the connections; null, empty or both, every platform.
+    hubConnections: [SaasPlatformHubConnection!]
+    # The platforms of any of the healths, a platform with several issues matching each; null or empty, every platform,
+    # the ones without any measure included.
+    health: [SaasPlatformHealth!]
+    # The platforms the quick filter keeps, with the search and the filters; null, every platform.
+    quickFilter: SaasPlatformQuickFilter
+  ): SaasPlatformConnection! @auth(portalCapa: [BYPASS, READ_SAAS_METRICS])
 }

@@ -180,10 +180,10 @@ describe('PrivateNavigation component — open={true}', () => {
 
     expect(
       container.querySelectorAll('div[data-orientation="horizontal"]')
-    ).toHaveLength(1);
+    ).toHaveLength(2);
   });
 
-  it('renders Users and Settings after Slack with a dedicated separator when user is authorized', async () => {
+  it('renders My team and Settings after Slack with a dedicated separator', async () => {
     const user = userEvent.setup();
 
     const { container } = testRender(<PrivateNavigation open={true} />, {
@@ -195,9 +195,11 @@ describe('PrivateNavigation component — open={true}', () => {
       },
     });
 
-    const slackLink = screen.getByRole('link', { name: 'Slack' });
+    const slackLink = screen.getByRole('link', {
+      name: 'Slack Accessibility.OpensInNewTab',
+    });
     const usersLink = screen.getByRole('link', {
-      name: 'Users',
+      name: 'MyTeam',
     });
 
     expect(
@@ -211,8 +213,46 @@ describe('PrivateNavigation component — open={true}', () => {
 
     await expandSection(user, 'Settings');
 
-    expect(screen.getByText('Parameter')).toBeInTheDocument();
+    expect(screen.getByText('Parameters')).toBeInTheDocument();
     expect(screen.getByText('Security')).toBeInTheDocument();
+  });
+
+  it('renders each settings group title above its links', async () => {
+    const user = userEvent.setup();
+    testRender(<PrivateNavigation open={true} />, {
+      me: { capabilities: [{ name: PortalCapability.Bypass } as never] },
+    });
+
+    await expandSection(user, 'Settings');
+
+    const accessLinks = screen.getByRole('list', { name: 'SettingsAccess' });
+    const managementLinks = screen.getByRole('list', {
+      name: 'SettingsManagement',
+    });
+    expect(screen.getByText('SettingsAccess')).toBeInTheDocument();
+    expect(
+      within(accessLinks).getByRole('link', { name: 'Security' })
+    ).toHaveAttribute('href', `/${APP_PATH}/admin/user`);
+    expect(
+      within(managementLinks).getByRole('link', { name: 'Trials' })
+    ).toHaveAttribute('href', `/${APP_PATH}/admin/manage-trials`);
+  });
+
+  it('renders only the Management group to a user who can read trials', async () => {
+    const user = userEvent.setup();
+    testRender(<PrivateNavigation open={true} />, {
+      me: { capabilities: [{ name: PortalCapability.ReadTrials } as never] },
+    });
+
+    await expandSection(user, 'Settings');
+
+    expect(
+      within(
+        screen.getByRole('list', { name: 'SettingsManagement' })
+      ).getByRole('link', { name: 'Trials' })
+    ).toBeInTheDocument();
+    expect(screen.queryByText('SettingsAccess')).not.toBeInTheDocument();
+    expect(screen.queryByText('SettingsCommunity')).not.toBeInTheDocument();
   });
 
   it('renders XTM Platform as a link, not as an accordion trigger', () => {
@@ -253,7 +293,9 @@ describe('PrivateNavigation component — open={true}', () => {
 
     await expandSection(user, 'OpenCTI');
 
-    const liveDemoLink = screen.getByRole('link', { name: 'LiveDemo' });
+    const liveDemoLink = screen.getByRole('link', {
+      name: 'LiveDemo Accessibility.OpensInNewTab',
+    });
     expect(liveDemoLink).toHaveAttribute('target', '_blank');
     expect(liveDemoLink).toHaveAttribute('rel', 'noopener noreferrer');
   });
@@ -344,13 +386,13 @@ describe('PrivateNavigation component — open={false}', () => {
     await user.hover(settingsButton);
 
     await waitFor(() => {
-      expect(screen.getByText('Parameter')).toBeInTheDocument();
+      expect(screen.getByText('Parameters')).toBeInTheDocument();
     });
 
     await user.unhover(settingsButton);
 
     await waitFor(() => {
-      expect(screen.queryByText('Parameter')).not.toBeInTheDocument();
+      expect(screen.queryByText('Parameters')).not.toBeInTheDocument();
     });
   });
 
@@ -444,6 +486,7 @@ describe('PrivateNavigation hook behavior', () => {
     expect(myProductLink?.subLinks?.[0]).toEqual({
       label: 'OpenCTI Alpha Platform',
       href: '/app/service/opencti_registration/service-instance-opencti-alpha',
+      analyticsId: 'nav_connected_platform_open',
       tooltip: 'https://opencti.example.com',
     });
   });

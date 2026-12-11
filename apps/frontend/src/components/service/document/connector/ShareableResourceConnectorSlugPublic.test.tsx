@@ -1,7 +1,7 @@
 import ShareableResourceConnectorSlugPublic from '@/components/service/document/connector/ShareableResourceConnectorSlugPublic';
 import {
   ConnectorFields,
-  PublicDocumentDetailsData,
+  PublicDocumentByServiceSlugItem,
   ServiceSlug,
 } from '@/utils/shareable-resources/shareable-resources.types';
 import testRender from '@/utils/test/test-render';
@@ -20,7 +20,7 @@ const SUPPORTED_BY_COMMUNITY =
 
 const buildConnector = (
   overrides: Partial<ConnectorFields> = {}
-): PublicDocumentDetailsData & ConnectorFields =>
+): PublicDocumentByServiceSlugItem & ConnectorFields =>
   ({
     __typename: 'Connector',
     id: 'connector-1',
@@ -31,7 +31,7 @@ const buildConnector = (
     children_documents: [],
     use_cases: [],
     ...overrides,
-  }) as unknown as PublicDocumentDetailsData & ConnectorFields;
+  }) as unknown as PublicDocumentByServiceSlugItem & ConnectorFields;
 
 const SERVICE_INSTANCE = mockSeoServiceInstance({
   id: 'service-instance-1',
@@ -71,4 +71,51 @@ describe('ShareableResourceConnectorSlugPublic', () => {
       expect(screen.getByText(label)).toBeInTheDocument();
     }
   );
+
+  it.each([
+    { verified: true, label: SUPPORTED_BY_FILIGRAN },
+    { verified: false, label: SUPPORTED_BY_COMMUNITY },
+    { verified: false, label: 'Utils.AutomaticDeploy', managerSupported: true },
+  ])(
+    'should hide the decorative icon of the "$label" badge from assistive technology',
+    async ({ verified, label, managerSupported = false }) => {
+      // Given
+      const documentData = buildConnector({
+        verified,
+        manager_supported: managerSupported,
+      });
+
+      // When
+      await renderConnector(documentData);
+
+      // Then
+      expect(screen.getByText(label).querySelector('svg')).toHaveAttribute(
+        'aria-hidden',
+        'true'
+      );
+    }
+  );
+
+  it('should render the Overview on the design system Paper surface, with its title above it', async () => {
+    // Given
+    const documentData = buildConnector({
+      short_description: 'A short description',
+    } as Partial<ConnectorFields>);
+
+    // When
+    await renderConnector(documentData);
+
+    // Then
+    const title = screen.getByRole('heading', {
+      level: 2,
+      name: 'PublicResourcePage.Overview',
+    });
+    const surface = screen.getByText('A short description').closest('section');
+    // The surface carries the design system radius, padding and overflow
+    // classes. These pin the design system's class names on purpose, as jsdom
+    // does no layout: a rename in the design system needs this test updated.
+    expect(surface).toHaveClass('rounded-sm', 'p-4', 'overflow-x-auto');
+    expect(surface).not.toContainElement(title);
+    expect(surface?.parentElement).toContainElement(title);
+  });
 });

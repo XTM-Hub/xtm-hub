@@ -3,15 +3,22 @@ import { once } from 'node:events';
 import type { Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  contextAdminSecondOrga,
+  TEST_ORGANIZATIONS,
+} from '../../tests/tests.const';
 import { requestContext } from '../context/request.context';
 import { parseTrustProxy } from '../utils/config-validation.util';
-import { requestContextMiddleware } from './request-context.middleware';
+import {
+  buildRequestContext,
+  requestContextMiddleware,
+} from './request-context.middleware';
 
 const CLIENT_IP = '198.51.100.20';
 const FORGED_IP = '203.0.113.7';
 const LOOPBACK_IP = '127.0.0.1';
 
-const startServer = async (trustProxy: number | false) => {
+const startServer = async (trustProxy: number | false | string[]) => {
   const app = express();
   app.set('trust proxy', trustProxy);
   app.use((req, _res, next) => {
@@ -52,6 +59,25 @@ describe('requestContextMiddleware', () => {
 
     // Then
     expect(next).toHaveReturnedWith(expect.objectContaining({ ip: CLIENT_IP }));
+  });
+
+  it('should run a session request as the session user, without the reach of an API token', () => {
+    // Given
+    const req = {
+      ip: CLIENT_IP,
+      headers: {},
+      session: { user: contextAdminSecondOrga.user },
+    } as unknown as Request;
+
+    // When
+    const context = buildRequestContext(req);
+
+    // Then
+    expect(context).toMatchObject({
+      user: contextAdminSecondOrga.user,
+      organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+    });
+    expect(context).not.toHaveProperty('apiToken');
   });
 
   describe('behind one trusted proxy', () => {
@@ -100,6 +126,73 @@ describe('requestContextMiddleware', () => {
 
       // Then
       expect(ips).toEqual({ contextIp: LOOPBACK_IP, reqIp: LOOPBACK_IP });
+    });
+  });
+
+  describe('behind internal proxies', () => {
+    let server: Server | undefined;
+    let url: string;
+    const INGRESS_IP = '10.0.3.4';
+
+    beforeEach(async () => {
+      ({ server, url } = await startServer(parseTrustProxy('internal')));
+    });
+
+    afterEach(async () => {
+      await new Promise((resolve) => server?.close(resolve));
+    });
+
+    it.each([
+      [
+        'the client alone, as the frontend server rendering sends it',
+        CLIENT_IP,
+      ],
+      [
+        'the client followed by the ingress, as the frontend rewrite adds it',
+        `${CLIENT_IP}, ${INGRESS_IP}`,
+      ],
+      [
+        'a forged leftmost entry before the client and the ingress',
+        `${FORGED_IP}, ${CLIENT_IP}, ${INGRESS_IP}`,
+      ],
+      [
+        'the client followed by an ingress in the carrier-grade NAT range',
+        `${CLIENT_IP}, 100.64.3.4`,
+      ],
+    ])(
+      'should resolve the client when X-Forwarded-For holds %s',
+      async (_description, forwardedFor) => {
+        // Given
+        // forwardedFor comes from the dataset
+
+        // When
+        const ips = await getIps(url, forwardedFor);
+
+        // Then
+        expect(ips).toEqual({ contextIp: CLIENT_IP, reqIp: CLIENT_IP });
+      }
+    );
+
+    it('should fall back to the socket peer when X-Forwarded-For is absent', async () => {
+      // Given
+      const forwardedFor = undefined;
+
+      // When
+      const ips = await getIps(url, forwardedFor);
+
+      // Then
+      expect(ips).toEqual({ contextIp: LOOPBACK_IP, reqIp: LOOPBACK_IP });
+    });
+
+    it('should read the entry a caller on a private address wrote, as that caller is itself taken for a proxy', async () => {
+      // Given a client whose own address is internal, which has put another address to its left
+      const forwardedFor = `${FORGED_IP}, 10.1.2.3, ${INGRESS_IP}`;
+
+      // When
+      const ips = await getIps(url, forwardedFor);
+
+      // Then the address is client-asserted: the documented limit of the internal mode
+      expect(ips).toEqual({ contextIp: FORGED_IP, reqIp: FORGED_IP });
     });
   });
 

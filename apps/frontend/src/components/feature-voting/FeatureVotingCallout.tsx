@@ -3,6 +3,7 @@
 import { getFeatureVotingTheme } from '@/components/feature-voting/feature-voting-theme';
 import usePublicPath from '@/hooks/use-public-path';
 import { useTranslate } from '@/hooks/use-translate';
+import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import {
   APP_PATH,
@@ -64,7 +65,10 @@ export const FeatureVotingCallout = ({
       className={`mx-2 mt-2 mb-4 flex flex-wrap items-center justify-between gap-3 rounded border p-3 ${theme.containerClassName}`}
       style={theme.containerStyle}>
       <div className="flex items-start gap-3">
-        <CampaignIcon className="mt-1 size-5 shrink-0" />
+        <CampaignIcon
+          aria-hidden={true}
+          className="mt-1 size-5 shrink-0"
+        />
         <div className="flex flex-col gap-1">
           <p className={theme.titleClassName}>
             {t('FeatureVoting.CalloutTitle')}
@@ -78,7 +82,11 @@ export const FeatureVotingCallout = ({
         asChild
         variant="highlight"
         priority="secondary">
-        <Link href={href}>{t('FeatureVoting.CalloutButton')}</Link>
+        <Link
+          {...analyticsId('roadmap_feature_voting_open')}
+          href={href}>
+          {t('FeatureVoting.CalloutButton')}
+        </Link>
       </Button>
     </div>
   );

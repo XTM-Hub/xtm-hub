@@ -1,15 +1,27 @@
 import { USER_LIST_ORGANIZATION_FILTER_KEY } from '@/utils/filters-storage.utils';
 import { isValueInEnum } from '@/utils/is-value-in-enum';
-import { OrderingMode } from '@generated/UserListQuery.graphql';
-import { UserOrdering } from '@graphql/generated';
+import { OrderingMode, UserOrdering } from '@graphql/generated';
 import { useLocalStorage, useSessionStorage } from 'usehooks-ts';
 
-export const useUserListLocalstorage = () => {
-  const [count, setCount, removeCount] = useLocalStorage('countUserList', 50);
+export const USER_LIST_MY_TEAM_STORAGE_SCOPE = 'my_team';
+const DEFAULT_PAGE_SIZE = 50;
+
+export const useUserListLocalstorage = (
+  scope?: typeof USER_LIST_MY_TEAM_STORAGE_SCOPE
+) => {
+  const suffix = scope ? `_${scope}` : '';
+  const pageSizeKey = `countUserList${suffix}`;
+  const [count, setCount, removeCount] = useLocalStorage(
+    pageSizeKey,
+    DEFAULT_PAGE_SIZE
+  );
   const [orderMode, setOrderMode, removeOrderMode] =
-    useLocalStorage<OrderingMode>('orderModeUserList', 'asc');
+    useLocalStorage<OrderingMode>(
+      `orderModeUserList${suffix}`,
+      OrderingMode.Asc
+    );
   const [orderBy, setOrderBy, removeOrderBy] = useLocalStorage<UserOrdering>(
-    'orderByUserList',
+    `orderByUserList${suffix}`,
     UserOrdering.Email
   );
 
@@ -17,15 +29,15 @@ export const useUserListLocalstorage = () => {
     setOrderBy(UserOrdering.Email);
   }
   const [pageSize, setPageSize, removePageSize] = useLocalStorage(
-    'countUserList',
-    50
+    pageSizeKey,
+    DEFAULT_PAGE_SIZE
   );
   const [columnOrder, setColumnOrder, removeColumnOrder] = useLocalStorage<
     string[]
-  >('columnOrderingUserList', []);
+  >(`columnOrderingUserList${suffix}`, []);
 
   const [columnVisibility, setColumnVisibility, removeColumnVisibility] =
-    useLocalStorage('columnVisibilityUserList', {});
+    useLocalStorage(`columnVisibilityUserList${suffix}`, {});
 
   const [organizationFilter, setOrganizationFilter, removeOrganizationFilter] =
     useSessionStorage<string | undefined>(

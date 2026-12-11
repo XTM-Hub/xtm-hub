@@ -1,131 +1,132 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TestHelper } from '../../../tests/helper/test.helper';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   contextSimpleUserFiligran2,
+  contextSystemToken,
   GRAPHQL_RESOLVE_INFO,
 } from '../../../tests/tests.const';
 import { PlatformIdentifier } from '../../__generated__/resolvers-types';
-import { ManifestFragmentHelper } from '../shareable-resource/manifest-fragment/manifest-fragment.helper';
-import { ManifestApp } from '../shareable-resource/manifest/manifest.app';
+import type ProductVersion from '../../model/kanel/public/ProductVersion';
+import type { ProductVersionId } from '../../model/kanel/public/ProductVersion';
+import {
+  BadRequestErrorCode,
+  UnknownErrorCode,
+} from '../../utils/error/error.code';
+import { BadRequestError } from '../../utils/error/error.util';
+import { ManageProductVersionApp } from './manage-product-version.app';
 import resolvers from './manage-product-version.resolver';
 
+const OPENCTI_LTS_VERSION = '7.260309.0-lts.8';
+const RELEASED_AT = '2026-11-18T10:00:00Z';
+const SEARCH_TERM = '7.0';
+const REGISTERED_VERSIONS: ProductVersion[] = [
+  {
+    id: 'a1b2c3d4-0000-4000-8000-000000000001' as ProductVersionId,
+    product: PlatformIdentifier.Opencti,
+    version: '7.0.0',
+    version_padded: '000007.000000.000000',
+    created_at: new Date('2026-11-18T10:00:00.000Z'),
+  },
+];
+
 describe('manageProductVersionResolver', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   describe('mutation.newProductVersion', () => {
-    // The migrations pre-register the OpenCTI 6.x and 7.x versions.
-    beforeEach(async () => {
-      await TestHelper.productVersion.delete({});
-    });
-
-    afterEach(async () => {
-      vi.restoreAllMocks();
-      await TestHelper.productVersion.delete({});
-    });
-
-    it('should request manifest generation and register the product version when the version is valid', async () => {
-      const requestManifestGenerationSpy = vi
-        .spyOn(ManifestApp, 'requestManifestGeneration')
+    it('should forward the release date as sent to the app when it is provided', async () => {
+      // Given
+      const handleNewProductVersionSpy = vi
+        .spyOn(ManageProductVersionApp, 'handleNewProductVersion')
         .mockResolvedValue(undefined);
 
+      // When
       const result = await resolvers.Mutation!.newProductVersion!(
         {},
-        { product: PlatformIdentifier.Opencti, version: '6.4.0' },
-        contextSimpleUserFiligran2,
+        {
+          product: PlatformIdentifier.Opencti,
+          version: OPENCTI_LTS_VERSION,
+          releasedAt: RELEASED_AT,
+        },
+        contextSystemToken,
         GRAPHQL_RESOLVE_INFO
       );
 
-      expect(requestManifestGenerationSpy).toHaveBeenCalledWith({
-        product: PlatformIdentifier.Opencti,
-        version: '6.4.0',
-        type: 'connector',
-      });
-      const rows = await TestHelper.productVersion.loadAll({
-        product: PlatformIdentifier.Opencti,
-        version: '6.4.0',
-      });
-      expect(rows).toHaveLength(1);
+      // Then
       expect(result).toEqual({ success: true });
+      expect(handleNewProductVersionSpy).toHaveBeenCalledWith({
+        product: PlatformIdentifier.Opencti,
+        version: OPENCTI_LTS_VERSION,
+        releasedAt: RELEASED_AT,
+      });
     });
 
-    it('should not register the product version when manifest generation fails', async () => {
-      vi.spyOn(ManifestApp, 'requestManifestGeneration').mockRejectedValue(
-        new Error('invalid version')
+    it('should reject with the error code of the app when the app throws a bad request error', async () => {
+      // Given
+      vi.spyOn(
+        ManageProductVersionApp,
+        'handleNewProductVersion'
+      ).mockRejectedValue(
+        BadRequestError(BadRequestErrorCode.InvalidPlatformVersion, {
+          detail: 'Invalid version format',
+        })
       );
 
-      await expect(
-        resolvers.Mutation!.newProductVersion!(
-          {},
-          { product: PlatformIdentifier.Opencti, version: 'not-a-version' },
-          contextSimpleUserFiligran2,
-          GRAPHQL_RESOLVE_INFO
-        )
-      ).rejects.toThrow('invalid version');
+      // When
+      const call = resolvers.Mutation!.newProductVersion!(
+        {},
+        { product: PlatformIdentifier.Opencti, version: 'not-a-version' },
+        contextSystemToken,
+        GRAPHQL_RESOLVE_INFO
+      );
 
-      const rows = await TestHelper.productVersion.loadAll({
-        product: PlatformIdentifier.Opencti,
-      });
-      expect(rows).toHaveLength(0);
+      // Then
+      await expect(call).rejects.toThrow(
+        BadRequestErrorCode.InvalidPlatformVersion
+      );
+    });
+
+    it('should reject with the unknown error code when the app throws an unexpected error', async () => {
+      // Given
+      vi.spyOn(
+        ManageProductVersionApp,
+        'handleNewProductVersion'
+      ).mockRejectedValue(new Error('boom'));
+
+      // When
+      const call = resolvers.Mutation!.newProductVersion!(
+        {},
+        { product: PlatformIdentifier.Opencti, version: OPENCTI_LTS_VERSION },
+        contextSystemToken,
+        GRAPHQL_RESOLVE_INFO
+      );
+
+      // Then
+      await expect(call).rejects.toThrow(UnknownErrorCode.UnknownError);
     });
   });
 
   describe('query.registeredProductVersions', () => {
-    // The migrations pre-register the OpenCTI 6.x and 7.x versions.
-    beforeEach(async () => {
-      await TestHelper.productVersion.delete({});
-    });
+    it('should forward the product and the search term to the app and return its result', async () => {
+      // Given
+      const loadRegisteredProductVersionsSpy = vi
+        .spyOn(ManageProductVersionApp, 'loadRegisteredProductVersions')
+        .mockResolvedValue(REGISTERED_VERSIONS);
 
-    afterEach(async () => {
-      await TestHelper.productVersion.delete({});
-    });
-
-    it('should return the registered versions for the requested product', async () => {
-      await TestHelper.productVersion.create({
-        product: PlatformIdentifier.Opencti,
-        version: '6.4.0',
-        version_padded:
-          ManifestFragmentHelper.validateAndFormatManifestVersion('6.4.0'),
-      });
-      await TestHelper.productVersion.create({
-        product: PlatformIdentifier.Openaev,
-        version: '1.0.0',
-        version_padded:
-          ManifestFragmentHelper.validateAndFormatManifestVersion('1.0.0'),
-      });
-
+      // When
       const result = await resolvers.Query!.registeredProductVersions!(
         {},
-        { product: PlatformIdentifier.Opencti },
+        { product: PlatformIdentifier.Opencti, search: SEARCH_TERM },
         contextSimpleUserFiligran2,
         GRAPHQL_RESOLVE_INFO
       );
 
-      expect(result).toHaveLength(1);
-      expect((result as { version: string }[])[0]!.version).toBe('6.4.0');
-    });
-
-    it('should forward the search term to only return matching versions', async () => {
-      await TestHelper.productVersion.create({
-        product: PlatformIdentifier.Opencti,
-        version: '6.4.0',
-        version_padded:
-          ManifestFragmentHelper.validateAndFormatManifestVersion('6.4.0'),
-      });
-      await TestHelper.productVersion.create({
-        product: PlatformIdentifier.Opencti,
-        version: '7.0.0',
-        version_padded:
-          ManifestFragmentHelper.validateAndFormatManifestVersion('7.0.0'),
-      });
-
-      const result = await resolvers.Query!.registeredProductVersions!(
-        {},
-        { product: PlatformIdentifier.Opencti, search: '7.0' },
-        contextSimpleUserFiligran2,
-        GRAPHQL_RESOLVE_INFO
+      // Then
+      expect(loadRegisteredProductVersionsSpy).toHaveBeenCalledWith(
+        PlatformIdentifier.Opencti,
+        SEARCH_TERM
       );
-
-      expect(
-        (result as { version: string }[]).map((row) => row.version)
-      ).toEqual(['7.0.0']);
+      expect(result).toEqual(REGISTERED_VERSIONS);
     });
   });
 });

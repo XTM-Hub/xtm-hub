@@ -1,5 +1,5 @@
 ARG APP_VERSION=0.0.0-dev
-FROM node:24.22.2-alpine3.24 AS base
+FROM node:24.22.3-alpine3.24 AS base
 
 # Install dependencies only when needed
 FROM base AS deps
@@ -32,7 +32,5 @@ COPY --from=deps /app/node_modules ./node_modules
 WORKDIR /app/apps/frontend
 RUN corepack enable && \
     echo "NEXT_PUBLIC_APP_VERSION=${APP_VERSION}" > .env.local
-
-RUN yarn relay
 
 CMD ["yarn", "test:ci"]

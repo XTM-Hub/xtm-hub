@@ -2,8 +2,8 @@ import ServiceList from '@/components/service/components/ServiceList';
 import { ServiceListDisplayMode } from '@/components/service/components/header/ServiceListHeader';
 import { ServiceListStorageKey } from '@/utils/filters-storage.utils';
 import testRender from '@/utils/test/test-render';
-import { documentItem_fragment$data } from '@generated/documentItem_fragment.graphql';
 import {
+  DocumentItemFragment,
   DocumentOrdering,
   IntegrationType,
   OrderingMode,
@@ -108,18 +108,18 @@ describe('ServiceList', () => {
     });
   });
 
-  it('renders hero and draft section for updatable services', () => {
-    const active = [
+  it('renders hero and the draft, in validation and published sections for updatable services', () => {
+    const published = [
       {
-        id: 'active-1',
-        slug: 'active-doc',
-        name: 'Active document',
+        id: 'published-1',
+        slug: 'published-doc',
+        name: 'Published document',
         type: 'opencti_integration',
         integration_type: IntegrationType.CsvFeed,
         short_description: 'Active description',
         use_cases: [],
       },
-    ] as Partial<documentItem_fragment$data>[];
+    ] as Partial<DocumentItemFragment>[];
     const draft = [
       {
         id: 'draft-1',
@@ -129,12 +129,24 @@ describe('ServiceList', () => {
         short_description: 'Draft description',
         use_cases: [],
       },
-    ] as Partial<documentItem_fragment$data>[];
+    ] as Partial<DocumentItemFragment>[];
+
+    const inValidation = [
+      {
+        id: 'in-validation-1',
+        slug: 'in-validation-doc',
+        name: 'In validation document',
+        type: 'opencti_integration',
+        short_description: 'In validation description',
+        use_cases: [],
+      },
+    ] as Partial<DocumentItemFragment>[];
 
     testRender(
       <ServiceList
-        active={active}
+        published={published}
         draft={draft}
+        inValidation={inValidation}
         search=""
         onSearchChange={vi.fn()}
         additionalFilters={{}}
@@ -143,27 +155,35 @@ describe('ServiceList', () => {
 
     expect(screen.getByText('Service.LibraryHero.Eyebrow')).toBeInTheDocument();
     expect(screen.getByText('My Service')).toBeInTheDocument();
-    expect(
-      screen.getByText('Service.Connector.NonActive:')
-    ).toBeInTheDocument();
-    expect(screen.getByText('Service.Connector.Active:')).toBeInTheDocument();
+    const titles = [
+      'DocumentStatus.Draft:',
+      'DocumentStatus.InValidation:',
+      'DocumentStatus.Published:',
+    ].map((title) => screen.getByText(title));
+    titles.slice(1).forEach((title, index) => {
+      expect(
+        titles[index].compareDocumentPosition(title) &
+          Node.DOCUMENT_POSITION_FOLLOWING
+      ).toBeTruthy();
+    });
     expect(screen.getByText('Draft document')).toBeInTheDocument();
+    expect(screen.getByText('In validation document')).toBeInTheDocument();
     expect(testState.restore).toHaveBeenCalledOnce();
   });
 
-  it('does not render draft section when user cannot upload', () => {
+  it('does not render the draft and in validation sections when user cannot upload', () => {
     testState.useServiceCapability.mockReturnValue(false);
-    const active = [
+    const published = [
       {
-        id: 'active-1',
-        slug: 'active-doc',
-        name: 'Active document',
+        id: 'published-1',
+        slug: 'published-doc',
+        name: 'Published document',
         type: 'opencti_integration',
         integration_type: IntegrationType.CsvFeed,
         short_description: 'Active description',
         use_cases: [],
       },
-    ] as Partial<documentItem_fragment$data>[];
+    ] as Partial<DocumentItemFragment>[];
     const draft = [
       {
         id: 'draft-1',
@@ -173,26 +193,40 @@ describe('ServiceList', () => {
         short_description: 'Draft description',
         use_cases: [],
       },
-    ] as Partial<documentItem_fragment$data>[];
+    ] as Partial<DocumentItemFragment>[];
+
+    const inValidation = [
+      {
+        id: 'in-validation-1',
+        slug: 'in-validation-doc',
+        name: 'In validation document',
+        type: 'opencti_integration',
+        short_description: 'In validation description',
+        use_cases: [],
+      },
+    ] as Partial<DocumentItemFragment>[];
 
     testRender(
       <ServiceList
-        active={active}
+        published={published}
         draft={draft}
+        inValidation={inValidation}
         search=""
         onSearchChange={vi.fn()}
         additionalFilters={{}}
       />
     );
 
-    expect(screen.queryByText('Service.Connector.NonActive:')).toBeNull();
+    expect(screen.queryByText('DocumentStatus.Draft:')).toBeNull();
     expect(screen.queryByText('Draft document')).toBeNull();
+    expect(screen.queryByText('DocumentStatus.InValidation:')).toBeNull();
+    expect(screen.queryByText('In validation document')).toBeNull();
   });
 
-  it('should render every active resource in a single list when they have different types', () => {
-    const active = [
+  it('should render every published resource in a single list when they have different types', () => {
+    const published = [
       {
-        id: 'active-1',
+        id: 'published-1',
         slug: 'connector-doc',
         name: 'Connector document',
         type: 'opencti_integration',
@@ -201,19 +235,20 @@ describe('ServiceList', () => {
         use_cases: [],
       },
       {
-        id: 'active-2',
+        id: 'published-2',
         slug: 'dashboard-doc',
         name: 'Dashboard document',
         type: 'opencti_custom_dashboard',
         short_description: 'Dashboard description',
         use_cases: [],
       },
-    ] as Partial<documentItem_fragment$data>[];
+    ] as Partial<DocumentItemFragment>[];
 
     testRender(
       <ServiceList
-        active={active}
+        published={published}
         draft={[]}
+        inValidation={[]}
         search=""
         onSearchChange={vi.fn()}
         additionalFilters={{}}
@@ -226,10 +261,14 @@ describe('ServiceList', () => {
   });
 
   it('forwards display mode changes to local storage setter via header actions', async () => {
+    testState.useServiceListStorage.mockImplementation(() =>
+      buildStorageState(ServiceListDisplayMode.List)
+    );
     const { user } = testRender(
       <ServiceList
-        active={[]}
+        published={[]}
         draft={[]}
+        inValidation={[]}
         search=""
         onSearchChange={vi.fn()}
         additionalFilters={{}}
@@ -237,7 +276,7 @@ describe('ServiceList', () => {
     );
 
     await user.click(
-      screen.getByRole('button', { name: 'Service.List.ViewTab' })
+      screen.getByRole('radio', { name: 'Service.List.ViewTab' })
     );
 
     expect(testState.setDisplayMode).toHaveBeenCalledWith(
@@ -249,8 +288,9 @@ describe('ServiceList', () => {
     // Given
     const { user } = testRender(
       <ServiceList
-        active={[]}
+        published={[]}
         draft={[]}
+        inValidation={[]}
         search=""
         onSearchChange={vi.fn()}
         additionalFilters={{}}

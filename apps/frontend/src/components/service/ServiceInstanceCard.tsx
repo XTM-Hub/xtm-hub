@@ -1,7 +1,10 @@
 'use client';
 
 import { ResolvedServiceInstanceLink } from '@/components/service/service-instance-link.util';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import useScrollPosition from '@/hooks/use-scroll-position';
+import { useTranslate } from '@/hooks/use-translate';
+import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { cn } from '@/lib/utils';
 import { ArrowOutwardIcon, LogoFiligranIcon } from '@filigran/icon';
 import Image from 'next/image';
@@ -33,6 +36,7 @@ const ServiceInstanceCard = ({
   className,
   link,
 }: ServiceInstanceCardProps) => {
+  const t = useTranslate();
   const { reset } = useScrollPosition();
   const { href, target } = link;
   useEffect(() => {
@@ -64,7 +68,9 @@ const ServiceInstanceCard = ({
                 src={serviceInstance.illustrationDocumentUrl}
                 objectPosition="top"
                 objectFit="cover"
-                alt={`Illustration of ${serviceInstance.name}`}
+                alt={t('Accessibility.IllustrationAlt', {
+                  name: serviceInstance.name,
+                })}
               />
             )}
           </div>
@@ -75,6 +81,7 @@ const ServiceInstanceCard = ({
               <h2>{serviceInstance.name}</h2>
             ) : (
               <Link
+                {...analyticsId('resource_library_open')}
                 href={href}
                 prefetch={false}
                 target={target}
@@ -82,6 +89,7 @@ const ServiceInstanceCard = ({
                 className="focus-visible:outline-none after:cursor-pointer after:content-[' '] after:absolute after:inset-0 z-0 aria-disabled:opacity-60 aria-disabled:after:hidden aria-disabled:cursor-auto"
                 aria-disabled={serviceInstance.isLinkDisabled}>
                 <h2>{serviceInstance.name}</h2>
+                {target === '_blank' && <NewTabHint />}
               </Link>
             )}
 

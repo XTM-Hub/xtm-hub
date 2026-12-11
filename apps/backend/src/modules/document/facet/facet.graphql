@@ -1,8 +1,3 @@
-type FacetBucket {
-  value: String!
-  count: Int!
-}
-
 type Facet {
   integration_type: [FacetBucket!]!
   license_type: [FacetBucket!]!
@@ -19,8 +14,6 @@ input LoadDocumentFacetInput {
   searchTerm: String
   documentType: String
   logicalFilters: LogicalFilterInput
-  restrictToActiveDocuments: Boolean
-    @deprecated(reason: "Use restrictToPublishedDocuments")
   restrictToPublishedDocuments: Boolean
 }
 

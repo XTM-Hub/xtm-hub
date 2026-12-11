@@ -8,6 +8,8 @@ type RequiredPlatformVersionsConfig = {
   TenantIdRequired: Record<PlatformIdentifier, string | null>;
   NewsFeedSupport: Record<PlatformIdentifier, string | null>;
   NewsFeedBlogpostSupport: Record<PlatformIdentifier, string | null>;
+  NewsFeedGithubReleaseSupport: Record<PlatformIdentifier, string | null>;
+  NewsFeedGithubReleaseLtsSupport: Record<PlatformIdentifier, string | null>;
 };
 
 // A null value means the feature is disabled/not required for that identifier.
@@ -30,8 +32,20 @@ export const RequiredPlatformVersions: RequiredPlatformVersionsConfig = {
     [PlatformIdentifier.Openaev]: '1.0.0', // Placeholder until the first OpenAEV version that reads news feed items is released
     [PlatformIdentifier.Xtmone]: null,
   },
-  // Stays null until the first OpenCTI version that renders blogpost items is released, so the Hub ships dark.
+  // OpenCTI 7.261106.0 and OpenAEV 3.261210.0 are the first versions to render blogpost items. XTM One stays null
+  // (disabled) until it ships blogpost support.
   NewsFeedBlogpostSupport: {
+    [PlatformIdentifier.Opencti]: '7.261106.0',
+    [PlatformIdentifier.Openaev]: '3.261210.0',
+    [PlatformIdentifier.Xtmone]: null,
+  },
+  NewsFeedGithubReleaseSupport: {
+    [PlatformIdentifier.Opencti]: '7.261204.0',
+    // OpenAEV 3.261210.0 is the first version to render GitHub release items
+    [PlatformIdentifier.Openaev]: '3.261210.0',
+    [PlatformIdentifier.Xtmone]: null,
+  },
+  NewsFeedGithubReleaseLtsSupport: {
     [PlatformIdentifier.Opencti]: null,
     [PlatformIdentifier.Openaev]: null,
     [PlatformIdentifier.Xtmone]: null,

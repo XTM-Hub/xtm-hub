@@ -1,27 +1,23 @@
 import { AppPortalContext } from '@/components/me/AppPortalContext';
-import { SettingsPortalContext } from '@/components/settings/EnvPortalContext';
-import { meContext_fragment$data } from '@generated/meContext_fragment.graphql';
-import { settingsContext_fragment$data } from '@generated/settingsContext_fragment.graphql';
+import { PortalUser } from '@/components/me/portal-user.utils';
+import {
+  PortalSettings,
+  SettingsPortalContext,
+} from '@/components/settings/EnvPortalContext';
 import messages from '@messages/en.json';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, renderHook } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { NextIntlClientProvider } from 'next-intl';
 import { ReactNode } from 'react';
-import { RelayEnvironmentProvider } from 'react-relay/hooks';
-import { createMockEnvironment } from 'relay-test-utils';
-import { RelayMockEnvironment } from 'relay-test-utils/lib/RelayModernMockEnvironment';
 
 export interface ProvidersWrapperProps {
   children: ReactNode;
-  me?: meContext_fragment$data;
-  settings?: settingsContext_fragment$data;
-  relayConfig?: RelayMockEnvironment;
+  me?: PortalUser;
+  settings?: PortalSettings;
 }
 
-export const generateMockUser = (
-  me?: Partial<meContext_fragment$data> | null
-) => {
+export const generateMockUser = (me?: Partial<PortalUser> | null) => {
   return {
     id: 'mock_id',
     email: 'user@filigran.io',
@@ -31,7 +27,6 @@ export const generateMockUser = (
     picture: '',
     selected_organization_id: 'org-test-456',
     capabilities: [],
-    roles_portal: [],
     organizations: [
       {
         id: 'mock_id',
@@ -44,14 +39,11 @@ export const generateMockUser = (
         personal_space: false,
       },
     ],
-    ' $fragmentType': 'context_fragment',
     ...me,
-  } as meContext_fragment$data;
+  } as PortalUser;
 };
 
-export const generateSettings = (
-  settings?: Partial<settingsContext_fragment$data> | null
-) => {
+export const generateSettings = (settings?: Partial<PortalSettings> | null) => {
   return {
     platform_providers: [
       {
@@ -69,28 +61,25 @@ export const generateSettings = (
     base_url_front: 'http://localhost:3002',
     platform_feature_flags: ['*'],
     ...settings,
-  } as settingsContext_fragment$data;
+  } as PortalSettings;
 };
 export const ProvidersWrapper = ({
   children,
-  relayConfig,
   me,
   settings,
 }: ProvidersWrapperProps) => {
-  const relayEnv = relayConfig ?? createMockEnvironment();
   return (
-    <RelayEnvironmentProvider environment={relayEnv}>
-      <SettingsPortalContext settings={settings}>
-        <AppPortalContext me={me}>{children}</AppPortalContext>
-      </SettingsPortalContext>
-    </RelayEnvironmentProvider>
+    <SettingsPortalContext settings={settings}>
+      <AppPortalContext me={me}>{children}</AppPortalContext>
+    </SettingsPortalContext>
   );
 };
 
 interface TestRenderOptions {
-  relayConfig?: RelayMockEnvironment;
-  me?: Partial<meContext_fragment$data> | null;
-  settings?: Partial<settingsContext_fragment$data> | null;
+  /** The react-query client to render with, to seed or inspect its cache. */
+  queryClient?: QueryClient;
+  me?: Partial<PortalUser> | null;
+  settings?: Partial<PortalSettings> | null;
 }
 
 /**
@@ -125,12 +114,11 @@ const createTestQueryClient = () =>
   });
 
 export const TestWrapper = ({ options, children }: TestWrapperProps) => {
-  const { relayConfig, me, settings } = options ?? {};
+  const { me, settings, queryClient } = options ?? {};
 
   return (
-    <QueryClientProvider client={createTestQueryClient()}>
+    <QueryClientProvider client={queryClient ?? createTestQueryClient()}>
       <ProvidersWrapper
-        relayConfig={relayConfig}
         me={generateMockUser(me)}
         settings={generateSettings(settings)}>
         <NextIntlClientProvider

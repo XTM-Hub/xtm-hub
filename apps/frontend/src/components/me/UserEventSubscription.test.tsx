@@ -1,28 +1,45 @@
 import UserEventSubscription from '@/components/me/UserEventSubscription';
+import type { GraphqlSubscriptionOptions } from '@/hooks/use-graphql-subscription';
+import { USER_PROPERTIES_WAIT_MS } from '@/lib/analytics/analytics.consts';
 import { clearFiltersStorage } from '@/utils/filters-storage.utils';
 import testRender from '@/utils/test/test-render';
-import { userMeSubscription$data } from '@generated/userMeSubscription.graphql';
+import type { MeUserEventsSubscription } from '@graphql/generated';
+import { meKeys } from '@graphql/me/me.keys';
+import { mockUser } from '@graphql/mocks';
+import { QueryClient } from '@tanstack/react-query';
 import { act } from '@testing-library/react';
-import { GraphQLSubscriptionConfig } from 'relay-runtime';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+const DELETED_USER_ID = 'deleted-user-id';
+const CURRENT_HREF = '/app';
+const ACCOUNT_DELETED_HREF = '/?error=account-deleted';
+const EDITED_USER = mockUser({ id: 'user-1', first_name: 'Grace' });
 
 const testState = vi.hoisted(() => ({
   commitLogout: vi.fn(),
-  subscriptionConfig: undefined as
-    | GraphQLSubscriptionConfig<{
-        variables: object;
-        response: userMeSubscription$data;
-      }>
-    | undefined,
+  logoutOptions: undefined as { onSuccess: () => void } | undefined,
+  subscriptionOptions: undefined as
+    GraphqlSubscriptionOptions<MeUserEventsSubscription> | undefined,
 }));
 
-vi.mock('react-relay', async (importOriginal) => ({
-  ...(await importOriginal<typeof import('react-relay')>()),
-  useMutation: () => [testState.commitLogout, false],
-  useSubscription: (
-    config: NonNullable<(typeof testState)['subscriptionConfig']>
+vi.mock('@graphql/generated', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  useLogoutMutation: (
+    _client: unknown,
+    options: (typeof testState)['logoutOptions']
   ) => {
-    testState.subscriptionConfig = config;
+    testState.logoutOptions = options;
+    return { mutate: testState.commitLogout };
+  },
+}));
+
+vi.mock('@/hooks/use-graphql-subscription', () => ({
+  useGraphqlSubscription: (
+    _document: string,
+    _variables: object,
+    options: GraphqlSubscriptionOptions<MeUserEventsSubscription>
+  ) => {
+    testState.subscriptionOptions = options;
   },
 }));
 
@@ -30,20 +47,70 @@ vi.mock('@/utils/filters-storage.utils', () => ({
   clearFiltersStorage: vi.fn(),
 }));
 
+const receiveEvent = (MeUser: MeUserEventsSubscription['MeUser']) =>
+  act(() => {
+    testState.subscriptionOptions?.onNext({ MeUser });
+  });
+
+const receiveAccountDeletion = () =>
+  receiveEvent({ delete: { id: DELETED_USER_ID }, edit: null });
+
+const succeedLogout = () => testState.logoutOptions?.onSuccess();
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.useRealTimers();
+});
+
 describe('UserEventSubscription', () => {
   it('should clear the filters when the account is deleted even if the logout request fails', () => {
     // Given
     testRender(<UserEventSubscription />);
 
     // When
-    act(() => {
-      testState.subscriptionConfig?.onNext?.({
-        MeUser: { delete: 'deleted-user-id' },
-      } as unknown as userMeSubscription$data);
-    });
+    receiveAccountDeletion();
 
     // Then
     expect(testState.commitLogout).toHaveBeenCalledOnce();
     expect(clearFiltersStorage).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['stay', USER_PROPERTIES_WAIT_MS - 1, CURRENT_HREF],
+    ['leave', USER_PROPERTIES_WAIT_MS, ACCOUNT_DELETED_HREF],
+  ])(
+    'should %s %s ms after the account is deleted when the analytics user is still refreshing',
+    async (_outcome, elapsedMs, expectedHref) => {
+      // Given
+      vi.useFakeTimers();
+      const location = { href: CURRENT_HREF };
+      vi.stubGlobal('location', location);
+      vi.spyOn(QueryClient.prototype, 'invalidateQueries').mockReturnValue(
+        new Promise(() => undefined)
+      );
+      testRender(<UserEventSubscription />);
+      receiveAccountDeletion();
+      succeedLogout();
+
+      // When
+      await act(() => vi.advanceTimersByTimeAsync(elapsedMs));
+
+      // Then
+      expect(location.href).toBe(expectedHref);
+    }
+  );
+
+  it('should give the edited user to the user context when the account is edited', () => {
+    // Given
+    const queryClient = new QueryClient();
+    testRender(<UserEventSubscription />, { queryClient });
+
+    // When
+    receiveEvent({ delete: null, edit: EDITED_USER });
+
+    // Then
+    expect(queryClient.getQueryData(meKeys.detail())).toEqual({
+      me: EDITED_USER,
+    });
   });
 });

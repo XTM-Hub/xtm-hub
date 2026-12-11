@@ -2,6 +2,7 @@ import { mergeResolvers, mergeTypeDefs } from '@graphql-tools/merge';
 import { makeExecutableSchema } from '@graphql-tools/schema';
 import { glob } from 'glob';
 import fs from 'node:fs';
+import apiTokenResolver from '../modules/api-token/api-token.resolver';
 import contentTranslationResolver from '../modules/content-translation/content-translation.resolver';
 import competitorResolver from '../modules/deployment/competitor/competitor.resolver';
 import deploymentFeedbackResolver from '../modules/deployment/deployment-feedback/deployment-feedback.resolver';
@@ -18,6 +19,7 @@ import userResolver from '../modules/organization-management/user/user.resolver'
 import productInformationResolver from '../modules/product-information/product-information.resolver';
 import registrationResolver from '../modules/registration/registration.resolver';
 import rolePortalResolver from '../modules/role-portal/role-portal.resolver';
+import saasManagerInstanceResolver from '../modules/saas-manager-instance/saas-manager-instance.resolver';
 import serviceCapabilityResolver from '../modules/security-management/service-capability/service-capability.resolver';
 import subscriptionCapabilityResolver from '../modules/security-management/subscription-capability/subscription-capability.resolver';
 import userServiceCapabilityResolver from '../modules/security-management/user-service-capability/user-service-capability.resolver';
@@ -41,6 +43,7 @@ import userServiceResolver from '../modules/user-service/user-service.resolver';
 import xtmPlatformRoadmapResolver from '../modules/xtm-platform-roadmap/epic.resolver';
 import nodesResolver from '../nodes/nodes.resolver';
 import { authDirectiveTransformer } from '../security/directive-graphql/directive-auth';
+import { limitPageSizes } from './page-size-limit';
 
 const getGlobContent = async (pattern: string) => {
   const globFiles = await glob(pattern);
@@ -51,6 +54,7 @@ const typeDefFiles = await getGlobContent('src/**/*.graphql');
 const typeDefs = mergeTypeDefs(typeDefFiles);
 
 const resolvers = mergeResolvers([
+  apiTokenResolver,
   contentTranslationResolver,
   deploymentFeedbackResolver,
   seoServiceInstanceResolver,
@@ -89,6 +93,7 @@ const resolvers = mergeResolvers([
   manageProductVersionResolver,
   featureVotingResolver,
   rolePortalResolver,
+  saasManagerInstanceResolver,
 ]);
 
 const createSchema = () => {
@@ -97,7 +102,7 @@ const createSchema = () => {
     resolvers,
     inheritResolversFromInterfaces: true,
   });
-  return authDirectiveTransformer(graphQLSchema);
+  return limitPageSizes(authDirectiveTransformer(graphQLSchema));
 };
 
 export default createSchema;

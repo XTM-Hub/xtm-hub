@@ -45,6 +45,9 @@ integration testing) build on top of these.
 - Clear mocking policy: Mock only at boundaries (network, clock, UUID, storage); avoid mocking pure business logic. If a
   pure utility function (formatting, mapping, computation) produces the correct result when given proper test data,
   supply that real data instead of mocking the function.
+- **Mock the clock with fake timers, never by spying on `Date.now`.** Call `vi.useFakeTimers({ toFake: ['Date'] })` then
+  `vi.setSystemTime(...)`, so timers and promises stay real, and `vi.useRealTimers()` in `afterEach`. Fake more than
+  `Date` (plain `vi.useFakeTimers()`) only when the test drives timers itself (debounce, polling, `setTimeout`).
 - **Global infrastructure mocks live in `setup-vitest.ts` — never repeat them per test file.** Mocks for `next/image`,
   `next/navigation`, and other framework-level modules are already configured globally. Only add mocks in a test file
   for behavior that is specific to that test (e.g. hooks, service calls, data-fetching).
@@ -69,7 +72,6 @@ integration testing) build on top of these.
 Run focused checks scoped to the changed files after every change.
 
 - Backend (`apps/backend`): `yarn check-ts`, `yarn lint`, `yarn test`.
-- Frontend (`apps/frontend`): `yarn relay` (the Relay artifacts are gitignored, so it is needed before `check-ts` and
-  the tests on a fresh checkout and after a schema or Relay template change) and `yarn codegen` (after a schema change
-  or a `graphql/**/*.graphql` edit), then `yarn check-ts`, `yarn lint`, `yarn test`.
+- Frontend (`apps/frontend`): `yarn codegen` (after a schema change or a `graphql/**/*.graphql` edit), then
+  `yarn check-ts`, `yarn lint`, `yarn test`.
 - Report exactly what was executed and its outcome. Never claim a check passed without running it.

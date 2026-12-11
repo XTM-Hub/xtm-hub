@@ -1,31 +1,34 @@
 import { isDocumentPublished } from '@/utils/documents';
-import { useMemo } from 'react';
-import { readInlineData } from 'react-relay';
-import { GraphQLTaggedNode } from 'relay-runtime';
-import { KeyType } from 'relay-runtime/lib/store/FragmentTypes';
+import { DocumentStatus } from '@graphql/generated';
 
-export const splitPublishedAndOthers = <TDocument extends { status: string }>(
-  documents: TDocument[]
-): [TDocument[], TDocument[]] => [
-  documents.filter(({ status }) => isDocumentPublished(status)),
-  documents.filter(({ status }) => !isDocumentPublished(status)),
-];
-
-export function usePublishedAndDraftSplit<
-  TFragmentData extends { status: string },
-  TFragmentKey extends KeyType<TFragmentData>,
->(
-  edges: ReadonlyArray<{ readonly node: TFragmentKey }> | undefined,
-  fragment: GraphQLTaggedNode
-): [TFragmentData[], TFragmentData[]] {
-  return useMemo(
-    () =>
-      splitPublishedAndOthers(
-        (edges ?? []).map(
-          ({ node }) =>
-            readInlineData<TFragmentKey>(fragment, node) as TFragmentData
-        )
-      ),
-    [edges, fragment]
-  );
+export interface DocumentsByStatus<TDocument> {
+  draft: TDocument[];
+  inValidation: TDocument[];
+  published: TDocument[];
 }
+
+/**
+ * Splits documents by status, keeping their order. A status other than
+ * published or in validation counts as draft.
+ */
+export const splitDocumentsByStatus = <TDocument extends { status: string }>(
+  documents: readonly TDocument[]
+): DocumentsByStatus<TDocument> => {
+  const result: DocumentsByStatus<TDocument> = {
+    draft: [],
+    inValidation: [],
+    published: [],
+  };
+
+  for (const document of documents) {
+    if (isDocumentPublished(document.status)) {
+      result.published.push(document);
+    } else if (document.status === DocumentStatus.InValidation) {
+      result.inValidation.push(document);
+    } else {
+      result.draft.push(document);
+    }
+  }
+
+  return result;
+};

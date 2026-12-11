@@ -3,6 +3,7 @@ import { Form, FormField } from '@/components/ui/form';
 import { SheetFooter } from '@/components/ui/sheet';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { useTranslate } from '@/hooks/use-translate';
+import { analyticsId } from '@/lib/analytics/analytics.ids';
 import {
   Button,
   Combobox,
@@ -76,6 +77,20 @@ export const OrganizationForm = ({
     return true;
   };
 
+  const addDomain = (domain: string) => {
+    setValue('domains', [...form.getValues('domains'), domain], {
+      shouldDirty: true,
+    });
+    setDomainInput('');
+  };
+
+  const commitTypedDomain = () => {
+    const text = domainInput.trim();
+    if (text && validTagDomain(text)) {
+      addDomain(text);
+    }
+  };
+
   const handleDomainKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key !== 'Enter' && event.key !== ',') {
       return;
@@ -88,10 +103,7 @@ export const OrganizationForm = ({
     }
     if (event.key === ',') {
       event.preventDefault();
-      setValue('domains', [...form.getValues('domains'), text], {
-        shouldDirty: true,
-      });
-      setDomainInput('');
+      addDomain(text);
     }
   };
 
@@ -99,7 +111,13 @@ export const OrganizationForm = ({
     <Form {...form}>
       <form
         className="w-full space-y-6"
-        onSubmit={form.handleSubmit(onSubmit)}>
+        onSubmit={(event) => {
+          if (domainInput.trim()) {
+            event.preventDefault();
+            return;
+          }
+          return form.handleSubmit(onSubmit)(event);
+        }}>
         <FormField
           control={form.control}
           name="name"
@@ -135,7 +153,10 @@ export const OrganizationForm = ({
                 />
                 <ComboboxInput
                   ref={field.ref}
-                  onBlur={field.onBlur}
+                  onBlur={() => {
+                    field.onBlur();
+                    commitTypedDomain();
+                  }}
                   placeholder={t('OrganizationForm.DomainsPlaceholder')}
                   onKeyDown={handleDomainKeyDown}
                   aria-invalid={fieldState.error?.message ? true : undefined}
@@ -152,12 +173,14 @@ export const OrganizationForm = ({
 
         <SheetFooter className="pt-2">
           <Button
+            {...analyticsId('admin_form_cancel')}
             priority="secondary"
             type="button"
             onClick={(e) => handleCloseSheet(e)}>
             {t('Utils.Cancel')}
           </Button>
           <Button
+            {...analyticsId('admin_organization_form_submit')}
             disabled={!form.formState.isDirty || isSubmitting}
             type="submit">
             {t('Utils.Validate')}

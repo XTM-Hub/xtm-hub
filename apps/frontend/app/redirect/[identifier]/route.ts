@@ -2,6 +2,8 @@ import { PlatformIdentifier } from '@graphql/generated';
 import { NextRequest } from 'next/server';
 import { redirectToFreeTrial } from './free-trial';
 import { redirectToHandlePendingUser } from './handle-pending-user';
+import { redirectToPrivateCounterpart } from './private-counterpart';
+import { redirectToRegisteredPlatform } from './registered-platform';
 import { redirectToRegistration } from './registration';
 import { redirectToResource } from './resource';
 import { redirectToTransferPersoSpace } from './transfer-perso-space';
@@ -54,10 +56,16 @@ export async function GET(
         'unregister',
         PlatformIdentifier.Xtmone
       );
+    case 'opencti-registration':
+      return redirectToRegisteredPlatform(request, PlatformIdentifier.Opencti);
+    case 'openaev-registration':
+      return redirectToRegisteredPlatform(request, PlatformIdentifier.Openaev);
     case 'transfer-personal-space':
       return redirectToTransferPersoSpace(request);
     case 'handle-pending-user':
       return redirectToHandlePendingUser(request);
+    case 'private-counterpart':
+      return redirectToPrivateCounterpart(request);
     case 'free-trial':
     case 'create-free-trial':
     case 'create-openaev-free-trial':

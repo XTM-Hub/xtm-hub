@@ -2,11 +2,17 @@
 import { EpicItemCard } from '@/components/epic/epic-item/EpicItemCard';
 import { EpicItemDetailed } from '@/components/epic/epic-item/EpicItemDetailed';
 import { useDetailParam } from '@/hooks/use-detail-param';
-import { Dialog, DialogContent } from '@filigran/design-system';
-import { epic_fragment$data } from '@generated/epic_fragment.graphql';
+import { analyticsEpic } from '@/lib/analytics/analytics.context';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from '@filigran/design-system';
+import { EpicFieldsFragment } from '@graphql/generated';
 
 interface EpicItemProps {
-  epic: epic_fragment$data;
+  epic: EpicFieldsFragment;
   userCanUpdate: boolean;
   userCanDelete: boolean;
 }
@@ -19,7 +25,9 @@ export const EpicItem = ({
   const { isOpen, close } = useDetailParam('epicId', epic.id);
 
   return (
-    <li className="h-full">
+    <li
+      {...analyticsEpic(epic.title)}
+      className="h-full">
       <EpicItemCard
         epic={epic}
         userCanDelete={userCanDelete}
@@ -28,7 +36,15 @@ export const EpicItem = ({
       <Dialog
         open={isOpen}
         onOpenChange={(open) => !open && close()}>
-        <DialogContent size="lg">
+        <DialogContent
+          {...analyticsEpic(epic.title)}
+          size="lg">
+          <div className="flex flex-col gap-1">
+            <DialogTitle>{epic.title}</DialogTitle>
+            <DialogDescription className="text-default-secondary">
+              {epic.short_description}
+            </DialogDescription>
+          </div>
           <EpicItemDetailed epic={epic} />
         </DialogContent>
       </Dialog>

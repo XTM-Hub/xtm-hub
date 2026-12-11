@@ -1,5 +1,6 @@
 import { Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/baseFixtures';
+import { META_DESCRIPTION_SUMMARY } from '../../model/common';
 import { HomePage } from '../../model/home.pageModel';
 import IntegrationPage, {
   DEPLOYABLE_INTEGRATIONS,
@@ -40,6 +41,7 @@ const deployIntegration = async (
   await integrationPage.navigateToIntegrationsService();
   await integrationPage.addDeployableIntegration(kind, {
     name: `e2e deployable ${kind} integration`,
+    metaDescription: META_DESCRIPTION_SUMMARY,
     shortDescription,
     description: `A ${kind} integration deployed in a real OpenCTI`,
   });
@@ -54,14 +56,19 @@ test.describe('OpenCTI one-click deploy of each resource type', () => {
     await connectOpencti(page);
   });
 
-  // OpenCTI opens its import drawer prefilled from the file, and creates the feed when the user confirms.
-  for (const { kind, drawerTitle, deployedKind } of [
+  // OpenCTI opens its import drawer prefilled from the file, creates the feed when the user confirms, then opens
+  // the page of the new feed with the configuration of the file.
+  for (const { kind, drawerTitle, uri } of [
     {
       kind: 'taxii',
       drawerTitle: 'Import a Taxii Feed',
-      deployedKind: 'taxii',
+      uri: 'https://example.com/taxii2',
     },
-    { kind: 'rss', drawerTitle: 'Import an RSS Feed', deployedKind: 'rss' },
+    {
+      kind: 'rss',
+      drawerTitle: 'Import an RSS Feed',
+      uri: 'https://example.com/rss',
+    },
   ] as const) {
     test(`should deploy a ${kind} feed from XTM Hub`, async ({ page }) => {
       const openctiTab = await deployIntegration(page, kind);
@@ -77,9 +84,10 @@ test.describe('OpenCTI one-click deploy of each resource type', () => {
       await opencti.getCreateButton().click();
 
       await expect(openctiTab).toHaveURL(
-        new RegExp(`/dashboard/integrations/deployed\\?kind=${deployedKind}`)
+        new RegExp(`/dashboard/integrations/feeds/${kind}/[0-9a-f-]+$`)
       );
-      await expect(opencti.getText(feedName)).toBeVisible();
+      await expect(opencti.getPageTitle(feedName)).toBeVisible();
+      await expect(opencti.getText(uri)).toBeVisible();
     });
   }
 
@@ -111,10 +119,12 @@ test.describe('OpenCTI one-click deploy of each resource type', () => {
     await customViewPage.navigateToService();
     await customViewPage.addResource({
       name: 'e2e deployable custom view',
+      metaDescription: META_DESCRIPTION_SUMMARY,
       shortDescription,
       version: '1.0.0',
       description: 'A custom view deployed in a real OpenCTI',
       entityType: 'Intrusion Set',
+      publish: true,
     });
     await customViewPage.navigateToResource(shortDescription);
 
@@ -140,9 +150,11 @@ test.describe('OpenCTI one-click deploy of each resource type', () => {
     await playbookPage.navigateToService();
     await playbookPage.addResource({
       name: 'e2e playbook',
+      metaDescription: META_DESCRIPTION_SUMMARY,
       shortDescription,
       version: '1.0.0',
       description: 'A playbook XTM Hub cannot deploy in a Community Edition',
+      publish: true,
     });
     await playbookPage.navigateToResource(shortDescription);
 

@@ -10,6 +10,8 @@ To receive News Feed notifications in OpenCTI, you need:
 - OpenCTI **version 7.260527.0 or later**, which is the first version to support News Feed.
 - Content **published and active in one of the Hub libraries** you have access to: [Custom Dashboards](../libraries/custom-dashboards.md), [Playbooks](../libraries/opencti-playbooks.md), or [Custom Views](../libraries/opencti-custom-views.md).
 
+To also receive new OpenCTI releases, you need a **non-LTS** OpenCTI **version 7.261204.0 or later**, which is the first version to show them. LTS versions do not receive OpenCTI releases yet.
+
 Once connected, OpenCTI checks the Hub for new items **every hour**. News Feed items are only kept for a limited time: they are **automatically deleted after 6 months**, whether or not they were reviewed.
 
 ## In OpenCTI
@@ -32,6 +34,18 @@ Opening the notifications page automatically marks these items as read.
 
 ![News Feed notifications page](../assets/images/opencti-news-feed-notifications.png)
 
+### Last releases
+
+Each time a new OpenCTI version is released on GitHub, OpenCTI shows a toast notification and lists the release in the **Last releases** tab of the News Feed page:
+
+1. Click the megaphone icon in the top-right corner.
+2. Open the **Last releases** tab.
+3. Click the version, or the **Open the GitHub release** button, to read the release notes on GitHub. Click **See all releases** to open the list of every OpenCTI release.
+
+Opening the **Last releases** tab automatically marks the releases as read. You only receive the releases published after your OpenCTI product meets the requirements: earlier releases are not added afterwards.
+
+![News Feed last releases](../assets/images/opencti-news-feed-last-releases.png)
+
 ### Subscription preferences
 
 Each user can choose which News Feed types (custom dashboards, playbooks, custom views) they want to receive:
@@ -46,4 +60,4 @@ If you disable all feed types, you no longer receive News Feed notifications and
 
 ## Going further
 
-For the complete, up-to-date walkthrough of this feature from the OpenCTI side, see the official [XTM Hub News Feed documentation](https://docs.opencti.io/latest/usage/xtm-hub-news-feed/) on docs.opencti.io.
+For the complete, up-to-date walkthrough of this feature from the OpenCTI side, see the official [XTM Hub News Feed documentation](https://filigran.io/docs/opencti/configure/xtm-hub/news-feed/) in the XTM documentation.

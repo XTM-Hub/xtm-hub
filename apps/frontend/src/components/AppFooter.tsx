@@ -1,7 +1,9 @@
 'use client';
 
 import { CookieSettingsLink } from '@/components/cookie-consent/CookieSettingsLink';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import { useTranslate } from '@/hooks/use-translate';
+import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { cn } from '@/lib/utils';
 import {
   FiligranWebsiteUtmCampaign,
@@ -53,6 +55,7 @@ export const AppFooter = ({ className }: AppFooterProps) => {
       <div className="items-center justify-between flex flex-col md:flex-row w-full px-4 py-2 gap-4 text-center">
         <span className="text-content-compact-link">
           <Link
+            {...analyticsId('footer_copyright_open')}
             href={FOOTER_LINKS.copyright}
             target="_blank"
             rel="noopener noreferrer"
@@ -60,35 +63,42 @@ export const AppFooter = ({ className }: AppFooterProps) => {
             suppressHydrationWarning>
             {/* eslint-disable-next-line xtm-hub-i18n-rules/no-literal-string-in-jsx */}
             © {new Date().getFullYear()} Filigran.
+            <NewTabHint />
           </Link>{' '}
           {t('AllRightsReserved')}
         </span>
         <ul className="flex flex-col md:flex-row gap-4 text-content-compact-link">
           <li>
             <Link
+              {...analyticsId('footer_filigran_website_open')}
               target="_blank"
               rel="noopener noreferrer"
               href={FOOTER_LINKS.filigranWebsite}
               className="transition-opacity hover:opacity-70">
               {t('FiligranWebsite')}
+              <NewTabHint />
             </Link>
           </li>
           <li>
             <Link
+              {...analyticsId('footer_documentation_open')}
               target="_blank"
               rel="noopener noreferrer"
               href="https://docs.hub.filigran.io/latest/"
               className="transition-opacity hover:opacity-70">
               {t('Documentation')}
+              <NewTabHint />
             </Link>
           </li>
           <li>
             <Link
+              {...analyticsId('footer_privacy_policy_open')}
               target="_blank"
               rel="noopener noreferrer"
               href={FOOTER_LINKS.privacyPolicy}
               className="transition-opacity hover:opacity-70">
               {t('PrivacyPolicy')}
+              <NewTabHint />
             </Link>
           </li>
           <li>
@@ -96,20 +106,24 @@ export const AppFooter = ({ className }: AppFooterProps) => {
           </li>
           <li>
             <Link
+              {...analyticsId('footer_terms_of_service_open')}
               target="_blank"
               rel="noopener noreferrer"
               href={FOOTER_LINKS.termsOfService}
               className="transition-opacity hover:opacity-70">
               {t('TermsOfService')}
+              <NewTabHint />
             </Link>
           </li>
           <li>
             <Link
+              {...analyticsId('footer_licenses_open')}
               target="_blank"
               rel="noopener noreferrer"
               href={FOOTER_LINKS.licenses}
               className="transition-opacity hover:opacity-70">
               {t('Licenses')}
+              <NewTabHint />
             </Link>
           </li>
         </ul>

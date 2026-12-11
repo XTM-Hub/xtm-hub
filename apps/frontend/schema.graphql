@@ -6,6 +6,299 @@ directive @auth(portalCapa: [PortalCapability] = [], orgaCapa: [OrganizationCapa
 
 directive @service_capa(requires: [ServiceRestriction] = []) repeatable on OBJECT | FIELD_DEFINITION
 
+"""
+A Relay global ID for ApiToken, extracted to a branded ApiTokenId string
+"""
+scalar ApiTokenId
+
+"""
+What a personal API token may do. read: queries only. read_write: queries and mutations, without the organization
+administration and without any portal capability. admin: the user's organization and portal capabilities, BYPASS
+excepted. A token never exceeds its user's live rights.
+"""
+enum ApiTokenScope {
+  read
+  read_write
+  admin
+}
+
+type ApiToken implements Node {
+  id: ID!
+  name: String!
+
+  """The first characters of the token, to tell tokens apart"""
+  token_prefix: String!
+  scope: ApiTokenScope!
+  organization_id: ID!
+  organization_name: String!
+  user_email: String!
+  expires_at: Date!
+  last_used_at: Date
+  created_at: Date!
+  revoked_at: Date
+}
+
+"""The token is shown here once: only its hash is kept"""
+type CreatedApiToken {
+  token: String!
+  api_token: ApiToken!
+}
+
+"""The token that authenticates the current request"""
+type CurrentApiToken {
+  id: ID!
+  name: String!
+  scope: ApiTokenScope!
+  organization_id: ID!
+  organization_name: String!
+  expires_at: Date!
+  last_used_at: Date
+}
+
+input CreateApiTokenInput {
+  name: String!
+  scope: ApiTokenScope!
+  organization_id: OrganizationId!
+  expires_at: Date!
+}
+
+type Query {
+  """The current user's API tokens, revoked and expired ones included"""
+  apiTokens: [ApiToken!]!
+
+  """The API tokens of the selected organization, for its administrators"""
+  organizationApiTokens: [ApiToken!]!
+
+  """The token of the current request, null for a session"""
+  currentApiToken: CurrentApiToken
+  contentTranslations(locale: Locale, keys: [String!]): [ContentTranslationEntry!]!
+  contentTranslationDrafts(keys: [String!]): [ContentTranslationEntry!]!
+  competitors(first: Int!, after: ID, orderBy: CompetitorOrdering!, orderMode: OrderingMode!): CompetitorConnection!
+  deploymentRequests(first: Int!, after: ID, filters: [DeploymentRequestFilter!]): PlatformDeploymentRequestConnection!
+  deploymentRequestsAvailable: [DeploymentAvailability!]!
+  deploymentRequestsList(first: Int!, after: ID, filters: [DeploymentRequestFilter!], orderBy: DeploymentRequestOrdering!, orderMode: OrderingMode!, searchTerm: String, searchRegions: [DeploymentRequestPlatformRegion!]): DeploymentRequestConnection!
+  platformTrialStatus(organizationId: OrganizationId!): PlatformTrialStatus!
+  xtmPlatformBundle: DeploymentRequest
+  xtmonePlatformIntegrationStatus(serviceInstanceId: ServiceInstanceId!): XtmoneIntegrationStatus
+  serviceGroups(serviceInstanceId: ServiceInstanceId!): [ServiceGroup!]!
+  bundleUserServiceGroups(serviceInstanceId: ServiceInstanceId!): [BundleUserServiceGroup!]!
+  bundleProducts(serviceInstanceId: ServiceInstanceId!): [PlatformIdentifier!]!
+  publicDocuments(slug: String!, first: Int!, after: ID, orderBy: DocumentOrdering!, orderMode: OrderingMode!, searchTerm: String, logicalFilters: LogicalFilterInput, serviceInstanceId: ServiceInstanceId!): DocumentConnection!
+  publicDocumentsByServiceSlug(serviceInstanceSlug: String!): [Document!]!
+  publicDocumentSlugsByServiceSlug(serviceInstanceSlug: String!): [PublicDocumentSlugInfo!]!
+  publicDocumentBySlug(serviceInstanceId: ServiceInstanceId!, slug: String!): Document
+  documents(first: Int!, after: ID, orderBy: DocumentOrdering!, orderMode: OrderingMode!, searchTerm: String, logicalFilters: LogicalFilterInput, serviceInstanceId: ServiceInstanceId!, parentsOnly: Boolean): DocumentConnection!
+  document(documentId: DocumentId!, serviceInstanceId: ServiceInstanceId!): Document
+  mostDeployedDocuments(limit: Int!, platformIdentifiers: [PlatformIdentifier!]): [Document!]!
+  newestDocuments(limit: Int!, platformIdentifiers: [PlatformIdentifier!]): [Document!]!
+  lastDeployedOverview(limit: Int!, serviceInstanceId: ServiceInstanceId!): LastDeployedOverview!
+  documentFacets(input: LoadDocumentFacetInput!): Facet
+
+  """
+  The round currently collecting votes on a service instance, if any.
+  Publicly readable, like the roadmap the round belongs to.
+  """
+  currentVotingRound(service_instance_id: ServiceInstanceId!): VotingRound
+  votingRounds(service_instance_id: ServiceInstanceId): [VotingRound!]!
+  votingRound(id: VotingRoundId!): VotingRound
+  votingRoundResults(id: VotingRoundId!): VotingRoundResults!
+
+  """
+  Returns at most the 5 latest registered versions for the given product,
+  most recent first. When `search` is provided, only versions whose string
+  contains it (case-insensitive) are considered.
+  """
+  registeredProductVersions(product: PlatformIdentifier!, search: String): [RegisteredProductVersion!]!
+  newsFeedItems(first: Int!, after: ID): NewsFeedItemConnection!
+  organization(id: ID!): Organization
+  organizations(first: Int = 50, after: ID, orderBy: OrganizationOrdering!, orderMode: OrderingMode!, searchTerm: String): OrganizationConnection!
+  userOrganizations: [Organization!]!
+
+  """
+  The members of an organization, administrators first, then by email.
+  NOT_FOUND to a malformed id or a non-member without BYPASS or READ_ORGANIZATION_MEMBERS, else ORGANIZATION_NOT_FOUND.
+  """
+  organizationMembers(
+    organizationId: OrganizationId!
+
+    """
+    The page size, brought between 0 and 100. 0 returns no member but the totalCount.
+    """
+    first: Int!
+    after: ID
+
+    """Matches the email, the first name or the last name, ignoring case."""
+    searchTerm: String
+  ): OrganizationMemberConnection!
+  me: User
+  usersWithCapabilitiesInOrganization(input: UsersWithCapabilitiesInOrganizationInput!): [OrganizationMemberContact!]!
+  users(first: Int!, after: ID, orderBy: UserOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [Filter!]): UserConnection!
+  pendingUsers(first: Int!, after: ID, orderBy: UserOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [Filter!]): UserConnection!
+  registeredSaasPlatformData(input: RegisteredSaasPlatformDataInput!): SaasPlatformData
+  saasManagerPlatforms(first: Int!, after: ID, orderBy: SaasPlatformOrdering!, orderMode: OrderingMode!, searchTerm: String, products: [SaasProduct!], plans: [SaasPlatformPlan!], contractEnds: [SaasPlatformContractEnd!], contractEndRange: SaasPlatformContractEndRangeInput, hubConnections: [SaasPlatformHubConnection!], health: [SaasPlatformHealth!], quickFilter: SaasPlatformQuickFilter): SaasPlatformConnection!
+  openCTIPlatformRegistrationStatus(input: OpenCTIPlatformRegistrationStatusInput!): OpenCTIPlatformRegistrationStatusResponse! @deprecated(reason: "Use `refreshPlatformRegistrationConnectivityStatus` instead. This field is no longer used in the OpenCTI platform due to refactoring and the addition of a version value in the endpoint.")
+  isPlatformRegistered(input: IsPlatformRegisteredInput!): IsPlatformRegisteredResponse!
+  canUnregisterPlatform(input: CanUnregisterPlatformInput!): CanUnregisterResponse!
+  registeredPlatform(input: RegisteredPlatformInput!): RegisteredPlatform
+  registeredPlatformByPlatformId(input: RegisteredPlatformByPlatformIdInput!): RegisteredPlatform
+  registeredPlatforms(input: RegisteredPlatformsInput!): [RegisteredPlatform!]!
+  platformAssociatedOrganization(platformId: String!, tenantId: String): Organization
+
+  """
+  Every platform registration, whatever its organization. searchTerm matches the title, URL, ids, tenant, organization and registerer.
+  """
+  adminRegisteredPlatforms(
+    """Page size, at most 100: a larger value is clamped to 100."""
+    first: Int!
+    after: ID
+    orderBy: AdminRegisteredPlatformOrdering
+    orderMode: OrderingMode
+    searchTerm: String
+    filter: AdminRegisteredPlatformsFilter
+  ): AdminRegisteredPlatformConnection!
+  rolePortals: [RolePortal!]!
+  ssoGroupRolePortals: [SSOGroupRolePortal!]!
+  saasManagerPlatformFacets(searchTerm: String, products: [SaasProduct!], plans: [SaasPlatformPlan!], contractEnds: [SaasPlatformContractEnd!], contractEndRange: SaasPlatformContractEndRangeInput, hubConnections: [SaasPlatformHubConnection!], health: [SaasPlatformHealth!], quickFilter: SaasPlatformQuickFilter): SaasManagerInstanceFacets!
+  saasManagerPlatformQuickFilterCounts: [FacetBucket!]!
+  userServiceCapabilities(service_instance_id: ServiceInstanceId!): UserServiceCapabilitiesResponse!
+  seoServiceInstanceMetadata(service_instance_id: ServiceInstanceId!, language: Locale): [SeoServiceInstanceMetadata!]!
+  serviceInstances(first: Int!, after: ID, orderBy: ServiceInstanceOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [ServiceInstanceFilter!], includeInaccessible: Boolean): ServiceConnection!
+  serviceInstanceLinksByTags(tags: [ServiceInstanceTag!]!): [SeoServiceInstance!]!
+  serviceInstanceById(service_instance_id: ServiceInstanceId!): ServiceInstance
+  seoServiceInstances: [SeoServiceInstance!]!
+  seoServiceInstance(slug: String!): SeoServiceInstance!
+  settings: Settings!
+  updateOpenCTIManifest(tag: String!): Success!
+  solutionCategories(first: Int!, after: ID, orderBy: SolutionCategoryOrdering!, orderMode: OrderingMode!, searchTerm: String, product: FiligranProduct): SolutionCategoryConnection
+  subscriptionById(subscription_id: SubscriptionId): SubscriptionModel
+  subscriptions(first: Int!, after: ID, orderBy: SubscriptionOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [SubscriptionFilter!]): SubscriptionConnection!
+  useCases(first: Int!, after: ID, orderBy: UseCaseOrdering!, orderMode: OrderingMode!, searchTerm: String, documentType: String, product: FiligranProduct): UseCaseConnection
+  userServiceFromSubscription(first: Int!, after: ID, orderBy: UserServiceOrdering!, orderMode: OrderingMode!, subscription_id: SubscriptionId!): UserServiceConnection
+  epics(first: Int!, after: ID, orderBy: EpicOrdering!, orderMode: OrderingMode!, searchTerm: String): EpicConnection
+  countEpicsPerTimeline: [EpicCountPerTimeline!]!
+}
+
+type Mutation {
+  createApiToken(input: CreateApiTokenInput!): CreatedApiToken!
+
+  """The owner, or an administrator of the token's organization, revokes it"""
+  revokeApiToken(id: ApiTokenId!): ApiToken!
+  saveContentTranslationDraft(input: UpsertContentTranslationInput!): [ContentTranslationEntry!]!
+  publishContentTranslationDrafts: [ContentTranslationEntry!]!
+  discardContentTranslationDrafts: Int!
+  createCompetitor(input: CreateCompetitorInput!): Competitor!
+  updateCompetitor(input: UpdateCompetitorInput!): Competitor!
+  deleteCompetitor(id: CompetitorId!): Competitor!
+  giveDeploymentFeedback(input: GiveDeploymentFeedbackInput!): Success!
+  createDeploymentRequest(input: CreateDeploymentRequestInput!): DeploymentRequest!
+  updateDeploymentRequest(input: UpdateDeploymentRequestInput!): PlatformDeploymentRequest!
+  reorderDeploymentRequestInQueue(input: ReorderDeploymentRequestInQueueInput!): Success!
+  cancelDeploymentRequest(deploymentRequestId: DeploymentRequestId!, cancellationReason: String): DeploymentRequest
+  adminCancelDeploymentRequest(deploymentRequestId: DeploymentRequestId!): DeploymentRequest
+  updateDeploymentQuotaCapacity(input: UpdateDeploymentQuotaCapacityInput!): Success!
+  updateServiceGroups(input: UpdateServiceGroupsInput!): [ServiceGroup!]!
+  addUsersToBundleGroups(serviceInstanceId: ServiceInstanceId!, input: AddUsersToBundleGroupsInput!): [BundleUserServiceGroup!]!
+  removeUsersFromBundleGroups(serviceInstanceId: ServiceInstanceId!, userIds: [UserId!]!): [UserId!]!
+  updateBundleUserGroups(serviceInstanceId: ServiceInstanceId!, input: UpdateBundleUserGroupsInput!): [BundleUserServiceGroup!]!
+  createDocument(input: CreateDocumentInput!, metadata: [DocumentMetadata!]!, serviceInstanceId: ServiceInstanceId!, sourceDocument: Upload, logo: Upload, images: [Upload!]): Document!
+  updateDocument(documentId: DocumentId!, input: UpdateDocumentInput!, metadata: [DocumentMetadata!]!, serviceInstanceId: ServiceInstanceId!, sourceDocument: Upload, logo: Upload, images: [Upload!], existingImageIds: [DocumentId!]): Document!
+  deleteDocument(documentId: DocumentId!, service_instance_id: ServiceInstanceId!): Document!
+  incrementShareNumberDocument(documentId: DocumentId!): Document!
+  voteForFeature(feature_id: VotableFeatureId!): [VotableFeature!]!
+  createVotingRound(input: CreateVotingRoundInput!): VotingRound!
+  updateVotingRound(id: VotingRoundId!, input: UpdateVotingRoundInput!): VotingRound!
+  setVotingRoundStatus(id: VotingRoundId!, status: VotingRoundStatus!): [VotingRound!]!
+  deleteVotingRound(id: VotingRoundId!): VotingRound!
+  createVotableFeature(input: CreateVotableFeatureInput!, document: [Upload!]): VotableFeature!
+  updateVotableFeature(id: VotableFeatureId!, input: UpdateVotableFeatureInput!, document: [Upload!]): VotableFeature!
+  deleteVotableFeature(id: VotableFeatureId!): VotableFeature!
+  frontendErrorLog(message: String!, codeStack: String, componentStack: String): Boolean
+  newProductVersion(
+    product: PlatformIdentifier!
+    version: String!
+
+    """
+    Publication date of the release (the `published_at` of the GitHub release),
+    used as the creation date of its news feed item. An ISO 8601 date-time with
+    an explicit `Z` or `±hh:mm` offset, not more than 5 minutes ahead of the
+    Hub's clock. Defaults to the time of the call.
+    """
+    releasedAt: Date
+  ): Success!
+  consumeProvisionedNewsFeedItems: ConsumeProvisionedNewsFeedItemsResponse!
+  deleteNewsFeedItem(id: NewsFeedItemId!): Boolean!
+  addOrganization(input: OrganizationInput!): Organization
+  editOrganization(id: ID!, input: OrganizationInput!): Organization
+  deleteOrganization(id: ID!): Organization
+  adminAddUser(input: AdminAddUserInput!): User
+  adminEditUser(id: ID!, input: AdminEditUserInput!): User!
+  deleteUser(id: ID!): User!
+  addUser(input: AddUserInput!): User
+  editUserCapabilities(id: ID!, input: EditUserCapabilitiesInput!): User!
+  changeSelectedOrganization(organization_id: OrganizationId!): User
+  bulkRemovePendingUserFromOrganization(input: BulkPendingUserFromOrganizationInput!): Success
+  bulkAcceptPendingUserInOrganization(input: BulkPendingUserFromOrganizationInput!): Success
+  acceptPendingUserInOrganization(user_id: UserId!, organization_id: OrganizationId!): User
+  removePendingUserFromOrganization(user_id: UserId!, organization_id: OrganizationId!): User
+  removeUserFromOrganization(user_id: UserId!, organization_id: OrganizationId!): User
+  editMeUser(input: EditMeUserInput!): User!
+  uploadUserPicture(document: Upload!): User!
+  resetPassword: Success!
+  requestTransferPersonalSpace(new_email: String!): Success!
+  transferPersonalSpace(requestId: ID!): Success!
+  login(email: String!, password: String): User
+  logout: ID!
+  contactUs(message: String, platformId: ID, platformIdentifier: PlatformIdentifier, deploymentRequestType: DeploymentRequestDeploymentType): Success!
+  registerPlatform(input: RegisterPlatformInput!): RegistrationResponse!
+  unregisterPlatform(input: UnregisterPlatformInput!): Success!
+
+  """
+  Unregisters a platform without being a member of its organization. Does nothing on an inactive registration.
+  """
+  adminUnregisterPlatform(serviceInstanceId: ServiceInstanceId!): Success!
+  refreshUserPlatformToken: RefreshUserPlatformTokenResponse!
+  refreshPlatformRegistrationConnectivityStatus(input: RefreshPlatformRegistrationConnectivityStatusInput!): RefreshPlatformRegistrationConnectivityStatusResponse!
+  refreshPlatformRegistrationConnectivityStatusSingleTenant(input: RefreshPlatformRegistrationConnectivityStatusSingleTenantInput!): RefreshPlatformRegistrationConnectivityStatusResponse!
+  refreshPlatformRegistrationConnectivityStatusAllTenants(input: RefreshPlatformRegistrationConnectivityStatusAllTenantsInput!): RefreshPlatformRegistrationConnectivityStatusAllTenantsResponse!
+
+  """
+  Trades the platform token of a registration for the public key the platform proves it holds. Safe to repeat.
+  """
+  enrollPlatformKey(input: EnrollPlatformKeyInput!): EnrollPlatformKeyResponse!
+  autoRegisterPlatform(platform: PlatformInput @deprecated(reason: "Use input instead"), input: AutoRegisterPlatformInput): Success!
+  addSSOGroupRolePortal(input: AddSSOGroupRolePortalInput!): SSOGroupRolePortal!
+  updateSSOGroupRolePortal(ssoGroup: String!, rolePortal: String!, input: UpdateSSOGroupRolePortalInput!): SSOGroupRolePortal!
+  deleteSSOGroupRolePortal(input: DeleteSSOGroupRolePortalInput!): SSOGroupRolePortal!
+  addRolePortal(input: AddRolePortalInput!): RolePortal!
+  updateRolePortal(name: String!, input: UpdateRolePortalInput!): RolePortal!
+  deleteRolePortal(name: String!): RolePortal!
+  upsertSaasManagerInstances(generatedAt: Date!, instances: [SaasManagerInstanceInput!]!): SaasManagerSyncResult!
+  purgeSaasManagerInstances(before: Date!): SaasManagerSyncResult!
+  addSubscriptionCapability(input: AddSubscriptionCapabilityInput!): [SubscriptionModel!]!
+  addCapabilitiesToUserServices(input: UserServicesAddCapabilitiesInput!, service_instance_id: ServiceInstanceId!): [UserService]
+  editSeoServiceInstance(service_instance_id: ServiceInstanceId!, language: Locale!, input: EditSeoServiceInstanceInput!): SeoServiceInstanceMetadata!
+  addServicePicture(serviceInstanceId: ServiceInstanceId!, document: Upload, isLogo: Boolean!): ServiceInstance
+  updatePlatformServiceMetadata(input: UpdatePlatformServiceMetadataInput!): RegisteredPlatform
+  ingestManifestFragments(manifestFragments: [ManifestFragmentInput!]!): Success!
+  generateManifest(product: PlatformIdentifier!, version: String!, type: ManifestType!): Success!
+  addSolutionCategory(input: AddSolutionCategoryInput!): SolutionCategory!
+  editSolutionCategory(id: ID!, input: EditSolutionCategoryInput!): SolutionCategory!
+  deleteSolutionCategory(id: ID!): SolutionCategory!
+  createSubscriptions(input: CreateSubscriptionsInput!): [SubscriptionModel!]!
+  updateSubscription(subscription_id: SubscriptionId!, input: UpdateSubscriptionInput!): SubscriptionModel
+  deleteSubscriptions(subscription_ids: [SubscriptionId!]!): [SubscriptionModel!]!
+  sendTelemetryEvent: SendTelemetryMutation
+  addUseCase(input: AddUseCaseInput!): UseCase!
+  editUseCase(id: ID!, input: EditUseCaseInput!): UseCase!
+  deleteUseCase(id: ID!): UseCase!
+  addUserService(input: UserServiceAddInput!, service_instance_id: ServiceInstanceId!): [UserService]
+  editUserService(input: UserServiceEditInput!, service_instance_id: ServiceInstanceId!): UserService
+  deleteUserServices(input: UserServicesDeleteInput!, service_instance_id: ServiceInstanceId!): [UserService]
+  createEpic(input: CreateEpicInput!): Epic!
+  updateEpic(id: ID!, input: UpdateEpicInput!): Epic!
+  deleteEpic(id: ID!): Epic
+}
+
 scalar JSON
 
 scalar Date
@@ -61,6 +354,11 @@ type Success {
   success: Boolean!
 }
 
+type FacetBucket {
+  value: String!
+  count: Int!
+}
+
 type ContentTranslationEntry {
   key: String!
   locale: Locale!
@@ -77,175 +375,6 @@ input ContentTranslationValueInput {
 input UpsertContentTranslationInput {
   key: String!
   values: [ContentTranslationValueInput!]!
-}
-
-type Query {
-  contentTranslations(locale: Locale, keys: [String!]): [ContentTranslationEntry!]!
-  contentTranslationDrafts(keys: [String!]): [ContentTranslationEntry!]!
-  competitors(first: Int!, after: ID, orderBy: CompetitorOrdering!, orderMode: OrderingMode!): CompetitorConnection!
-  deploymentRequests(first: Int!, after: ID, filters: [DeploymentRequestFilter!]): PlatformDeploymentRequestConnection!
-  deploymentRequestsAvailable: [DeploymentAvailability!]!
-  deploymentRequestsList(first: Int!, after: ID, filters: [DeploymentRequestFilter!], orderBy: DeploymentRequestOrdering!, orderMode: OrderingMode!, searchTerm: String, searchRegions: [DeploymentRequestPlatformRegion!]): DeploymentRequestConnection!
-  platformTrialStatus(organizationId: OrganizationId!): PlatformTrialStatus!
-  xtmPlatformBundle: DeploymentRequest
-  xtmonePlatformIntegrationStatus(serviceInstanceId: ServiceInstanceId!): XtmoneIntegrationStatus
-  serviceGroups(serviceInstanceId: ServiceInstanceId!): [ServiceGroup!]!
-  bundleUserServiceGroups(serviceInstanceId: ServiceInstanceId!): [BundleUserServiceGroup!]!
-  bundleProducts(serviceInstanceId: ServiceInstanceId!): [PlatformIdentifier!]!
-  publicDocuments(slug: String!, first: Int!, after: ID, orderBy: DocumentOrdering!, orderMode: OrderingMode!, searchTerm: String, logicalFilters: LogicalFilterInput, serviceInstanceId: ServiceInstanceId!): DocumentConnection!
-  publicDocumentsByServiceSlug(serviceInstanceSlug: String!): [Document!]!
-  publicDocumentSlugsByServiceSlug(serviceInstanceSlug: String!): [PublicDocumentSlugInfo!]!
-  publicDocumentBySlug(serviceInstanceId: ServiceInstanceId!, slug: String!): Document
-  documents(first: Int!, after: ID, orderBy: DocumentOrdering!, orderMode: OrderingMode!, searchTerm: String, logicalFilters: LogicalFilterInput, serviceInstanceId: ServiceInstanceId!, parentsOnly: Boolean): DocumentConnection!
-  document(documentId: DocumentId!, serviceInstanceId: ServiceInstanceId!): Document
-  mostDeployedDocuments(limit: Int!, platformIdentifiers: [PlatformIdentifier!]): [Document!]!
-  newestDocuments(limit: Int!, platformIdentifiers: [PlatformIdentifier!]): [Document!]!
-  lastDeployedOverview(limit: Int!, serviceInstanceId: ServiceInstanceId!): LastDeployedOverview!
-  documentFacets(input: LoadDocumentFacetInput!): Facet
-
-  """
-  The round currently collecting votes on a service instance, if any.
-  Publicly readable, like the roadmap the round belongs to.
-  """
-  currentVotingRound(service_instance_id: ServiceInstanceId!): VotingRound
-  votingRounds(service_instance_id: ServiceInstanceId): [VotingRound!]!
-  votingRound(id: VotingRoundId!): VotingRound
-  votingRoundResults(id: VotingRoundId!): VotingRoundResults!
-
-  """
-  Returns at most the 5 latest registered versions for the given product,
-  most recent first. When `search` is provided, only versions whose string
-  contains it (case-insensitive) are considered.
-  """
-  registeredProductVersions(product: PlatformIdentifier!, search: String): [RegisteredProductVersion!]!
-  newsFeedItems(first: Int!, after: ID): NewsFeedItemConnection!
-  organization(id: ID!): Organization
-  organizations(first: Int = 50, after: ID, orderBy: OrganizationOrdering!, orderMode: OrderingMode!, searchTerm: String): OrganizationConnection!
-  userOrganizations: [Organization!]!
-  me: User
-  usersWithCapabilitiesInOrganization(input: UsersWithCapabilitiesInOrganizationInput!): [OrganizationMemberContact!]!
-  users(first: Int!, after: ID, orderBy: UserOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [Filter!]): UserConnection!
-  pendingUsers(first: Int!, after: ID, orderBy: UserOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [Filter!]): UserConnection!
-  registeredSaasPlatformData(input: RegisteredSaasPlatformDataInput!): SaasPlatformData
-  saasManagerPlatforms(page: Int!, pageSize: Int!, orderBy: SaasPlatformOrdering!, orderMode: OrderingMode!, searchTerm: String, product: SaasProduct): SaasPlatformPage
-  openCTIPlatformRegistrationStatus(input: OpenCTIPlatformRegistrationStatusInput!): OpenCTIPlatformRegistrationStatusResponse! @deprecated(reason: "Use `refreshPlatformRegistrationConnectivityStatus` instead. This field is no longer used in the OpenCTI platform due to refactoring and the addition of a version value in the endpoint.")
-  isPlatformRegistered(input: IsPlatformRegisteredInput!): IsPlatformRegisteredResponse!
-  canUnregisterPlatform(input: CanUnregisterPlatformInput!): CanUnregisterResponse!
-  registeredPlatform(input: RegisteredPlatformInput!): RegisteredPlatform
-  registeredPlatforms(input: RegisteredPlatformsInput!): [RegisteredPlatform!]!
-  platformAssociatedOrganization(platformId: String!, tenantId: String): Organization
-  rolePortals: [RolePortal!]!
-  ssoGroupRolePortals: [SSOGroupRolePortal!]!
-  userServiceCapabilities(service_instance_id: ServiceInstanceId!): UserServiceCapabilitiesResponse!
-  seoServiceInstanceMetadata(service_instance_id: ServiceInstanceId!, language: Locale): [SeoServiceInstanceMetadata!]!
-  serviceInstances(first: Int!, after: ID, orderBy: ServiceInstanceOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [ServiceInstanceFilter!], includeInaccessible: Boolean): ServiceConnection!
-  serviceInstanceLinksByTags(tags: [ServiceInstanceTag!]!): [SeoServiceInstance!]!
-  serviceInstanceById(service_instance_id: ServiceInstanceId!): ServiceInstance
-  seoServiceInstances: [SeoServiceInstance!]!
-  seoServiceInstance(slug: String!): SeoServiceInstance!
-  settings: Settings!
-  updateOpenCTIManifest(tag: String!): Success!
-  solutionCategories(first: Int!, after: ID, orderBy: SolutionCategoryOrdering!, orderMode: OrderingMode!, searchTerm: String, product: FiligranProduct): SolutionCategoryConnection
-  subscriptionById(subscription_id: SubscriptionId): SubscriptionModel
-  subscriptions(first: Int!, after: ID, orderBy: SubscriptionOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [SubscriptionFilter!]): SubscriptionConnection!
-  useCases(first: Int!, after: ID, orderBy: UseCaseOrdering!, orderMode: OrderingMode!, searchTerm: String, documentType: String, product: FiligranProduct): UseCaseConnection
-  userServiceFromSubscription(first: Int!, after: ID, orderBy: UserServiceOrdering!, orderMode: OrderingMode!, subscription_id: SubscriptionId!): UserServiceConnection
-  epics(first: Int!, after: ID, orderBy: EpicOrdering!, orderMode: OrderingMode!, searchTerm: String): EpicConnection
-  countEpicsPerTimeline: [EpicCountPerTimeline!]!
-}
-
-type Mutation {
-  saveContentTranslationDraft(input: UpsertContentTranslationInput!): [ContentTranslationEntry!]!
-  publishContentTranslationDrafts: [ContentTranslationEntry!]!
-  discardContentTranslationDrafts: Int!
-  createCompetitor(input: CreateCompetitorInput!): Competitor!
-  updateCompetitor(input: UpdateCompetitorInput!): Competitor!
-  deleteCompetitor(id: CompetitorId!): Competitor!
-  giveDeploymentFeedback(input: GiveDeploymentFeedbackInput!): Success!
-  createDeploymentRequest(input: CreateDeploymentRequestInput!): DeploymentRequest!
-  updateDeploymentRequest(input: UpdateDeploymentRequestInput!): PlatformDeploymentRequest!
-  reorderDeploymentRequestInQueue(input: ReorderDeploymentRequestInQueueInput!): Success!
-  cancelDeploymentRequest(deploymentRequestId: DeploymentRequestId!, cancellationReason: String): DeploymentRequest
-  adminCancelDeploymentRequest(deploymentRequestId: DeploymentRequestId!): DeploymentRequest
-  updateDeploymentQuotaCapacity(input: UpdateDeploymentQuotaCapacityInput!): Success!
-  updateServiceGroups(input: UpdateServiceGroupsInput!): [ServiceGroup!]!
-  addUsersToBundleGroups(serviceInstanceId: ServiceInstanceId!, input: AddUsersToBundleGroupsInput!): [BundleUserServiceGroup!]!
-  removeUsersFromBundleGroups(serviceInstanceId: ServiceInstanceId!, userIds: [UserId!]!): [UserId!]!
-  updateBundleUserGroups(serviceInstanceId: ServiceInstanceId!, input: UpdateBundleUserGroupsInput!): [BundleUserServiceGroup!]!
-  createDocument(input: CreateDocumentInput!, metadata: [DocumentMetadata!]!, serviceInstanceId: ServiceInstanceId!, sourceDocument: Upload, logo: Upload, images: [Upload!]): Document!
-  updateDocument(documentId: DocumentId!, input: UpdateDocumentInput!, metadata: [DocumentMetadata!]!, serviceInstanceId: ServiceInstanceId!, sourceDocument: Upload, logo: Upload, images: [Upload!], existingImageIds: [DocumentId!]): Document!
-  deleteDocument(documentId: DocumentId!, service_instance_id: ServiceInstanceId!, forceDelete: Boolean @deprecated(reason: "Ignored, documents are always deleted")): Document!
-  incrementShareNumberDocument(documentId: DocumentId!): Document!
-  voteForFeature(feature_id: VotableFeatureId!): [VotableFeature!]!
-  createVotingRound(input: CreateVotingRoundInput!): VotingRound!
-  updateVotingRound(id: VotingRoundId!, input: UpdateVotingRoundInput!): VotingRound!
-  setVotingRoundStatus(id: VotingRoundId!, status: VotingRoundStatus!): [VotingRound!]!
-  deleteVotingRound(id: VotingRoundId!): VotingRound!
-  createVotableFeature(input: CreateVotableFeatureInput!, document: [Upload!]): VotableFeature!
-  updateVotableFeature(id: VotableFeatureId!, input: UpdateVotableFeatureInput!, document: [Upload!]): VotableFeature!
-  deleteVotableFeature(id: VotableFeatureId!): VotableFeature!
-  frontendErrorLog(message: String!, codeStack: String, componentStack: String): Boolean
-  newProductVersion(product: PlatformIdentifier!, version: String!): Success!
-  consumeProvisionedNewsFeedItems: ConsumeProvisionedNewsFeedItemsResponse!
-  deleteNewsFeedItem(id: NewsFeedItemId!): Boolean!
-  addOrganization(input: OrganizationInput!): Organization
-  editOrganization(id: ID!, input: OrganizationInput!): Organization
-  deleteOrganization(id: ID!): Organization
-  adminAddUser(input: AdminAddUserInput!): User
-  adminEditUser(id: ID!, input: AdminEditUserInput!): User!
-  deleteUser(id: ID!): User!
-  addUser(input: AddUserInput!): User
-  editUserCapabilities(id: ID!, input: EditUserCapabilitiesInput!): User!
-  changeSelectedOrganization(organization_id: OrganizationId!): User
-  bulkRemovePendingUserFromOrganization(input: BulkPendingUserFromOrganizationInput!): Success
-  bulkAcceptPendingUserInOrganization(input: BulkPendingUserFromOrganizationInput!): Success
-  acceptPendingUserInOrganization(user_id: UserId!, organization_id: OrganizationId!): User
-  removePendingUserFromOrganization(user_id: UserId!, organization_id: OrganizationId!): User
-  removeUserFromOrganization(user_id: UserId!, organization_id: OrganizationId!): User
-  editMeUser(input: EditMeUserInput!): User!
-  uploadUserPicture(document: Upload!): User!
-  resetPassword: Success!
-  requestTransferPersonalSpace(new_email: String!): Success!
-  transferPersonalSpace(requestId: ID!): Success!
-  login(email: String!, password: String): User
-  logout: ID!
-  contactUs(message: String, platformId: ID, platformIdentifier: PlatformIdentifier, deploymentRequestType: DeploymentRequestDeploymentType): Success!
-  registerPlatform(input: RegisterPlatformInput!): RegistrationResponse!
-  unregisterPlatform(input: UnregisterPlatformInput!): Success!
-  refreshUserPlatformToken: RefreshUserPlatformTokenResponse!
-  refreshPlatformRegistrationConnectivityStatus(input: RefreshPlatformRegistrationConnectivityStatusInput!): RefreshPlatformRegistrationConnectivityStatusResponse!
-  refreshPlatformRegistrationConnectivityStatusSingleTenant(input: RefreshPlatformRegistrationConnectivityStatusSingleTenantInput!): RefreshPlatformRegistrationConnectivityStatusResponse!
-  refreshPlatformRegistrationConnectivityStatusAllTenants(input: RefreshPlatformRegistrationConnectivityStatusAllTenantsInput!): RefreshPlatformRegistrationConnectivityStatusAllTenantsResponse!
-  autoRegisterPlatform(platform: PlatformInput @deprecated(reason: "Use input instead"), input: AutoRegisterPlatformInput): Success!
-  addSSOGroupRolePortal(input: AddSSOGroupRolePortalInput!): SSOGroupRolePortal!
-  updateSSOGroupRolePortal(ssoGroup: String!, rolePortal: String!, input: UpdateSSOGroupRolePortalInput!): SSOGroupRolePortal!
-  deleteSSOGroupRolePortal(input: DeleteSSOGroupRolePortalInput!): SSOGroupRolePortal!
-  addRolePortal(input: AddRolePortalInput!): RolePortal!
-  updateRolePortal(name: String!, input: UpdateRolePortalInput!): RolePortal!
-  deleteRolePortal(name: String!): RolePortal!
-  addSubscriptionCapability(input: AddSubscriptionCapabilityInput!): [SubscriptionModel!]!
-  addCapabilitiesToUserServices(input: UserServicesAddCapabilitiesInput!, service_instance_id: ServiceInstanceId!): [UserService]
-  editSeoServiceInstance(service_instance_id: ServiceInstanceId!, language: Locale!, input: EditSeoServiceInstanceInput!): SeoServiceInstanceMetadata!
-  addServicePicture(serviceInstanceId: ServiceInstanceId!, document: Upload, isLogo: Boolean!): ServiceInstance
-  updatePlatformServiceMetadata(input: UpdatePlatformServiceMetadataInput!): RegisteredPlatform
-  ingestManifestFragments(manifestFragments: [ManifestFragmentInput!]!): Success!
-  generateManifest(product: PlatformIdentifier!, version: String!, type: ManifestType!): Success!
-  addSolutionCategory(input: AddSolutionCategoryInput!): SolutionCategory!
-  editSolutionCategory(id: ID!, input: EditSolutionCategoryInput!): SolutionCategory!
-  deleteSolutionCategory(id: ID!): SolutionCategory!
-  createSubscriptions(input: CreateSubscriptionsInput!): [SubscriptionModel!]!
-  updateSubscription(subscription_id: SubscriptionId!, input: UpdateSubscriptionInput!): SubscriptionModel
-  deleteSubscriptions(subscription_ids: [SubscriptionId!]!): [SubscriptionModel!]!
-  sendTelemetryEvent: SendTelemetryMutation
-  addUseCase(input: AddUseCaseInput!): UseCase!
-  editUseCase(id: ID!, input: EditUseCaseInput!): UseCase!
-  deleteUseCase(id: ID!): UseCase!
-  addUserService(input: UserServiceAddInput!, service_instance_id: ServiceInstanceId!): [UserService]
-  editUserService(input: UserServiceEditInput!, service_instance_id: ServiceInstanceId!): UserService
-  deleteUserServices(input: UserServicesDeleteInput!, service_instance_id: ServiceInstanceId!): [UserService]
-  createEpic(input: CreateEpicInput!): Epic!
-  updateEpic(id: ID!, input: UpdateEpicInput!): Epic!
-  deleteEpic(id: ID!): Epic
 }
 
 """
@@ -721,7 +850,6 @@ type ShareableResource {
   name: String
   description: String
   download_number: Int
-  active: Boolean @deprecated(reason: "Use status")
   status: DocumentStatus!
   source_type: DocumentSourceType!
   image_type: DocumentImageType
@@ -732,7 +860,6 @@ enum DocumentOrdering {
   description
   created_at
   updated_at
-  download_number
   name
 }
 
@@ -753,9 +880,9 @@ type DefaultDocument implements Node & Document {
   uploader_organization: Organization
   name: String
   short_description: String
+  meta_description: String
   description: String
   file_name: String
-  active: Boolean @deprecated(reason: "Use status")
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
@@ -777,9 +904,9 @@ interface Document implements Node {
   uploader_organization: Organization
   name: String
   short_description: String
+  meta_description: String
   description: String
   file_name: String
-  active: Boolean @deprecated(reason: "Use status")
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
@@ -803,6 +930,7 @@ input CreateDocumentInput {
   name: String!
   slug: String!
   short_description: String!
+  meta_description: String!
   description: String!
   status: DocumentStatus!
   use_cases: [UseCaseId!]!
@@ -815,6 +943,7 @@ input CreateDocumentInput {
 input UpdateDocumentInput {
   name: String
   short_description: String
+  meta_description: String
   description: String
   status: DocumentStatus
   use_cases: [UseCaseId!]
@@ -846,11 +975,6 @@ type LastDeployedOverview {
   resources: [DeployedResource!]!
 }
 
-type FacetBucket {
-  value: String!
-  count: Int!
-}
-
 type Facet {
   integration_type: [FacetBucket!]!
   license_type: [FacetBucket!]!
@@ -867,7 +991,6 @@ input LoadDocumentFacetInput {
   searchTerm: String
   documentType: String
   logicalFilters: LogicalFilterInput
-  restrictToActiveDocuments: Boolean @deprecated(reason: "Use restrictToPublishedDocuments")
   restrictToPublishedDocuments: Boolean
 }
 
@@ -994,6 +1117,7 @@ enum NewsFeedItemType {
   RESOURCE_INTEGRATION
   RESOURCE_SCENARIO
   BLOG_POST
+  GITHUB_RELEASE
 }
 
 enum NewsFeedUtmMedium {
@@ -1019,6 +1143,7 @@ enum NewsFeedItemMetadataKey {
   image_alt
   author_names
   read_minutes
+  product_version
 }
 
 type NewsFeedItemMetadata {
@@ -1082,6 +1207,12 @@ type Organization implements Node {
   personal_space: Boolean!
   capabilityUser: [Capability]
   administrator_emails: [String!]
+
+  """
+  Members of the organization, invited and disabled users included, pending requests excluded.
+  Nullable: a refused read answers null without failing the whole query.
+  """
+  members_count: Int
 }
 
 type OrganizationEdge {
@@ -1092,6 +1223,28 @@ type OrganizationEdge {
 type OrganizationConnection {
   totalCount: Int!
   edges: [OrganizationEdge!]!
+  pageInfo: PageInfo!
+}
+
+"""
+A member of an organization, whatever their status: invited, expired, waiting for validation or disabled.
+"""
+type OrganizationMember {
+  id: UserId!
+  email: String!
+  first_name: String
+  last_name: String
+  capabilities: [OrganizationCapability!]!
+}
+
+type OrganizationMemberEdge {
+  cursor: String!
+  node: OrganizationMember!
+}
+
+type OrganizationMemberConnection {
+  totalCount: Int!
+  edges: [OrganizationMemberEdge!]!
   pageInfo: PageInfo!
 }
 
@@ -1186,6 +1339,12 @@ input AdminEditUserInput {
   first_name: String
   last_name: String
   email: String
+
+  """
+  Sets the password of a local account. Platform administrators only, in development environments only.
+  An empty or null value leaves the password unchanged.
+  """
+  password: String
   organization_capabilities: [OrganizationCapabilitiesInput!]
 }
 
@@ -1248,7 +1407,6 @@ type Subscription {
   AdminUser: UserSubscription
   MeUser: MeUserSubscription
   UserPending(organizationId: ID!): UserPendingSubscription
-  ServiceInstance: ServiceInstanceSubscription
 }
 
 type SaasPlatformData {
@@ -1356,22 +1514,63 @@ enum SaasPlatformContractStatus {
   ended
 }
 
-type SaasPlatformPage {
+type SaasPlatformEdge {
+  cursor: String!
+  node: SaasPlatform!
+}
+
+type SaasPlatformConnection {
   totalCount: Int!
-  platforms: [SaasPlatform!]!
+  edges: [SaasPlatformEdge!]!
+  pageInfo: PageInfo!
 }
 
 enum SaasPlatformOrdering {
-  customer__name
+  customer_name
+  organization
   product
   plan
   end_date
+  database
+  file_storage
+  availability
 }
 
 enum SaasProduct {
   OCTI
   OAEV
   ONE
+}
+
+enum SaasPlatformPlan {
+  S
+  M
+  L
+  XL
+}
+
+enum SaasPlatformContractEnd {
+  under_30_days
+  under_60_days
+  under_90_days
+  ended
+}
+
+enum SaasPlatformHealth {
+  availability
+  database
+  file_storage
+  healthy
+}
+
+enum SaasPlatformHubConnection {
+  connected
+  not_connected
+}
+
+input SaasPlatformContractEndRangeInput {
+  from: Date
+  to: Date
 }
 
 input RegisteredSaasPlatformDataInput {
@@ -1454,6 +1653,7 @@ input CanUnregisterPlatformInput {
 
 type RegistrationResponse {
   token: String!
+  organizationName: String
 }
 
 enum PlatformRegistrationStatus {
@@ -1533,15 +1733,77 @@ input RefreshPlatformRegistrationConnectivityStatusAllTenantsInput {
 
 type RefreshPlatformRegistrationConnectivityStatusResponse {
   status: PlatformRegistrationConnectivityStatus!
+  commercialModel: CommercialModel
+  organizationName: String
 }
 
 type TenantStatus {
   tenantId: String!
   status: PlatformRegistrationConnectivityStatus!
+  commercialModel: CommercialModel
+  organizationName: String
 }
 
 type RefreshPlatformRegistrationConnectivityStatusAllTenantsResponse {
   statuses: [TenantStatus!]!
+}
+
+"""
+What a key enrollment answers, per registration: enrolled (the key is stored, by this call or an earlier one, so the
+platform may forget its token), conflict (the registration holds another key) or not_found (no active registration
+matches the token).
+"""
+enum PlatformKeyEnrollmentStatus {
+  enrolled
+  conflict
+  not_found
+}
+
+"""
+The public Ed25519 key of a platform, as a JWK (kty OKP, crv Ed25519). Never a private key.
+"""
+input PlatformPublicKeyInput {
+  kty: String!
+  crv: String!
+  x: String!
+  kid: String!
+  alg: String
+  use: String
+}
+
+"""
+The key of one OpenAEV tenant, with the token of its registration and a proof of possession: an assertion signed with
+that key, whose tenant_id is the tenant.
+"""
+input EnrollPlatformKeyTenantInput {
+  tenantId: String!
+  token: String!
+  publicKey: PlatformPublicKeyInput!
+  assertion: String!
+}
+
+"""
+Either publicKey (OpenCTI, XTM One: the key of the whole instance, sent with the platform token headers and an
+assertion signed with that key in the XTM-Hub-Platform-Assertion header), or tenants (OpenAEV: one key per tenant,
+each with its own token and proof). platformId defaults to the XTM-Hub-Platform-Id header.
+"""
+input EnrollPlatformKeyInput {
+  platformId: String
+  publicKey: PlatformPublicKeyInput
+  tenants: [EnrollPlatformKeyTenantInput!]
+}
+
+type TenantKeyEnrollment {
+  tenantId: String!
+  status: PlatformKeyEnrollmentStatus!
+}
+
+"""
+status answers an enrollment of publicKey, tenants an enrollment of tenants, in the order sent.
+"""
+type EnrollPlatformKeyResponse {
+  status: PlatformKeyEnrollmentStatus
+  tenants: [TenantKeyEnrollment!]
 }
 
 type RefreshUserPlatformTokenResponse {
@@ -1559,9 +1821,92 @@ input RegisteredPlatformInput {
   service_instance_id: ServiceInstanceId!
 }
 
+input RegisteredPlatformByPlatformIdInput {
+  identifier: PlatformIdentifier!
+  platformId: String!
+  tenantId: String
+}
+
 input AutoRegisterPlatformInput {
   platform: PlatformInput!
   existing_users_count: Int
+}
+
+"""
+How a registration authenticates to the Hub. More kinds are expected, so a client must accept a value it does not know.
+"""
+enum RegisteredPlatformCredentialKind {
+  token
+  none
+}
+
+"""
+The current credential of a registration. It says which credential exists, never its value.
+"""
+type RegisteredPlatformCredential {
+  kind: RegisteredPlatformCredentialKind!
+}
+
+type AdminRegisteredPlatformOrganization {
+  id: OrganizationId!
+  name: String!
+}
+
+type AdminRegisteredPlatformRegisterer {
+  id: UserId!
+  email: String!
+  first_name: String
+  last_name: String
+}
+
+type AdminRegisteredPlatform {
+  service_instance_id: ServiceInstanceId!
+  platform_id: String!
+  title: String!
+  url: String!
+  identifier: PlatformIdentifier!
+  version: String
+  contract: PlatformContract!
+  commercial_model: CommercialModel!
+  tenant_id: String
+  tenant_name: String
+  status: PlatformConfigurationStatus!
+  last_connectivity_check: Date
+
+  """
+  The organization owning the registration: the one of its newest subscription.
+  """
+  organization: AdminRegisteredPlatformOrganization
+  registerer: AdminRegisteredPlatformRegisterer
+  credential: RegisteredPlatformCredential!
+
+  """
+  A trial: its contract is trial, or a trial deployment request is linked to it. An admin cannot unregister it.
+  """
+  is_trial: Boolean!
+}
+
+type AdminRegisteredPlatformEdge {
+  cursor: String!
+  node: AdminRegisteredPlatform!
+}
+
+type AdminRegisteredPlatformConnection {
+  totalCount: Int!
+  edges: [AdminRegisteredPlatformEdge!]!
+  pageInfo: PageInfo!
+}
+
+enum AdminRegisteredPlatformOrdering {
+  title
+  last_connectivity_check
+  organization_name
+}
+
+input AdminRegisteredPlatformsFilter {
+  identifier: PlatformIdentifier
+  status: PlatformConfigurationStatus
+  organizationId: OrganizationId
 }
 
 type RolePortal implements Node {
@@ -1598,6 +1943,42 @@ input UpdateRolePortalInput {
 input DeleteSSOGroupRolePortalInput {
   ssoGroup: String!
   rolePortal: String!
+}
+
+input SaasManagerInstanceInput {
+  data: JSON!
+  index: SaasManagerInstanceIndexInput!
+  metrics: JSON
+}
+
+input SaasManagerInstanceIndexInput {
+  customer_name: String!
+  customer_techname: String
+  plan_code: String @deprecated(reason: "Ignored, the list orders on data.plan")
+  status_family: String
+  upgrade_group: String
+}
+
+type SaasManagerSyncResult {
+  applied: Int!
+  skipped: Int!
+  removed: Int!
+}
+
+type SaasManagerInstanceFacets {
+  products: [FacetBucket!]!
+  plans: [FacetBucket!]!
+  contract_ends: [FacetBucket!]!
+  hub_connections: [FacetBucket!]!
+  health: [FacetBucket!]!
+}
+
+enum SaasPlatformQuickFilter {
+  needs_attention
+  renewals_under_90_days
+  storage_over_80_percent
+  sla_below_target
+  not_connected_to_hub
 }
 
 """
@@ -1790,16 +2171,9 @@ type SubscribedServiceInstanceConfiguration {
   platform_contract: PlatformContract!
 }
 
-type ServiceInstanceSubscription {
-  add: ServiceInstance
-  edit: ServiceInstance
-  delete: ServiceInstance
-}
-
 enum FeatureFlag {
   DUMMY
   DECOUPLING_CONNECTORS
-  SAAS_METRICS
 }
 
 type PlatformProvider {
@@ -1808,7 +2182,15 @@ type PlatformProvider {
   provider: String!
 }
 
+"""
+What this Hub accepts, for API clients that detect a feature before using it
+"""
+enum SettingsCapability {
+  API_TOKENS
+}
+
 type Settings {
+  capabilities: [SettingsCapability!]!
   platform_feature_flags: [FeatureFlag!]!
   platform_providers: [PlatformProvider!]!
   base_url_front: String!
@@ -1852,9 +2234,9 @@ type OpenAEVScenario implements Document & Node {
   uploader_organization: Organization
   name: String!
   short_description: String
+  meta_description: String
   description: String
   file_name: String!
-  active: Boolean @deprecated(reason: "Use status")
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
@@ -1877,9 +2259,9 @@ type CustomDashboard implements Document & Node {
   uploader_organization: Organization
   name: String!
   short_description: String
+  meta_description: String
   description: String
   file_name: String!
-  active: Boolean @deprecated(reason: "Use status")
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
@@ -1902,9 +2284,9 @@ type CustomView implements Document & Node {
   uploader_organization: Organization
   name: String!
   short_description: String
+  meta_description: String
   description: String
   file_name: String!
-  active: Boolean @deprecated(reason: "Use status")
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
@@ -1937,9 +2319,9 @@ interface Integration implements Node & Document {
   uploader_organization: Organization
   name: String!
   short_description: String
+  meta_description: String
   description: String
   file_name: String
-  active: Boolean @deprecated(reason: "Use status")
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
@@ -1968,9 +2350,9 @@ type IntegrationHack implements Node & Document & Integration {
   uploader_organization: Organization
   name: String!
   short_description: String
+  meta_description: String
   description: String
   file_name: String
-  active: Boolean @deprecated(reason: "Use status")
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
@@ -1999,9 +2381,9 @@ type CsvFeed implements Node & Document & Integration {
   uploader_organization: Organization
   name: String!
   short_description: String
+  meta_description: String
   description: String
   file_name: String
-  active: Boolean @deprecated(reason: "Use status")
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
@@ -2031,9 +2413,9 @@ type Connector implements Node & Document & Integration {
   uploader_organization: Organization
   name: String!
   short_description: String
+  meta_description: String
   description: String
   file_name: String
-  active: Boolean @deprecated(reason: "Use status")
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
@@ -2071,9 +2453,9 @@ type TaxiiFeed implements Node & Document & Integration {
   uploader_organization: Organization
   name: String!
   short_description: String
+  meta_description: String
   description: String
   file_name: String
-  active: Boolean @deprecated(reason: "Use status")
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
@@ -2103,9 +2485,9 @@ type RssFeed implements Node & Document & Integration {
   uploader_organization: Organization
   name: String!
   short_description: String
+  meta_description: String
   description: String
   file_name: String
-  active: Boolean @deprecated(reason: "Use status")
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
@@ -2135,9 +2517,9 @@ type Stream implements Node & Document & Integration {
   uploader_organization: Organization
   name: String!
   short_description: String
+  meta_description: String
   description: String
   file_name: String
-  active: Boolean @deprecated(reason: "Use status")
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
@@ -2167,9 +2549,9 @@ type ThirdPartyIntegration implements Node & Document & Integration {
   uploader_organization: Organization
   name: String!
   short_description: String
+  meta_description: String
   description: String
   file_name: String
-  active: Boolean @deprecated(reason: "Use status")
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
@@ -2201,9 +2583,9 @@ type OpenCTIPlaybook implements Document & Node {
   uploader_organization: Organization
   name: String!
   short_description: String
+  meta_description: String
   description: String
   file_name: String!
-  active: Boolean @deprecated(reason: "Use status")
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
@@ -2308,7 +2690,6 @@ type SubscriptionConnection {
 }
 
 enum SubscriptionFilterKey {
-  organization_name
   organization_id
   service_instance_id
 }
@@ -2391,12 +2772,6 @@ enum UserServiceOrdering {
   first_name
   last_name
   email
-  service_name
-  service_provider
-  service_type
-  service_description
-  subscription_status
-  ordering
 }
 
 input UserServiceAddInput {
@@ -2543,7 +2918,9 @@ enum PortalCapability {
   MANAGE_CONNECTORS_INGESTIONS
   MANAGE_MANIFEST_INGESTIONS
   GENERATE_MANIFEST
+  MANAGE_SAAS_MANAGER_INSTANCES
   READ_SAAS_METRICS
+  READ_ORGANIZATION_MEMBERS
 }
 
 enum OrganizationCapability {

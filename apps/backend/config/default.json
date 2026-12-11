@@ -1,6 +1,6 @@
 {
   "environment": "development",
-  "enabled_features": ["SAAS_METRICS"],
+  "enabled_features": [],
   "port": 4001,
   "admin": {
     "email": "admin@filigran.io",
@@ -20,6 +20,9 @@
   "enabled_emails": {
     "pending_user_digest": false,
     "public_roadmap_monthly_reminder": false
+  },
+  "enabled_teams_notifications": {
+    "resource_not_published_reminder": false
   },
   "auth0": {
     "domain": "filigran.eu.auth0.com",
@@ -89,6 +92,8 @@
     "username": null,
     "password": null,
     "index_prefix": "",
+    "engine_client": "auto",
+    "request_timeout": 600000,
     "tls": {
       "ca_path": null,
       "reject_unauthorized": true
@@ -100,11 +105,8 @@
   "hubspot_use_queue_processing": true,
   "mail_use_queue_processing": true,
   "hubspot_webhook_url": "changeMe",
-  "saas_manager": {
-    "url": "https://saasmanager.staging.filigran.io",
-    "client_id": null,
-    "client_secret": null
-  },
+  "teams_notification_webhook_url": "",
+  "teams_notification_webhook_token": "",
   "registration": {
     "omitted_tenant_silence_hours": 3
   },

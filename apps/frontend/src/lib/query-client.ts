@@ -26,8 +26,21 @@ const redirectOnUnauthenticated = (
 };
 
 // Retrying cannot bring an expired session back, it only delays the redirect.
-const retryUnlessUnauthenticated = (failureCount: number, error: Error) =>
+export const retryUnlessUnauthenticated = (
+  failureCount: number,
+  error: unknown
+) =>
   !(error instanceof UnauthenticatedError) && failureCount < MAX_QUERY_RETRIES;
+
+/**
+ * `throwOnError` of a query whose failed first load reaches the nearest error
+ * boundary: a failed background refetch keeps the data
+ * already on screen instead.
+ */
+export const throwOnFirstLoadError = (
+  _error: unknown,
+  query: { state: { data: unknown } }
+): boolean => query.state.data === undefined;
 
 export const createQueryClient = () =>
   new QueryClient({

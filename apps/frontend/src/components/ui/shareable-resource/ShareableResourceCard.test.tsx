@@ -1,7 +1,6 @@
 import { useIsFeatureEnabled } from '@/hooks/use-is-feature-enabled';
 import testRender from '@/utils/test/test-render';
-import { documentItem_fragment$data } from '@generated/documentItem_fragment.graphql';
-import { IntegrationType } from '@graphql/generated';
+import { DocumentItemFragment, IntegrationType } from '@graphql/generated';
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import ShareableResourceCard from './ShareableResourceCard';
@@ -16,6 +15,39 @@ vi.mock('@/hooks/use-scroll-position', () => ({
 describe('ShareableResourceCard', () => {
   const serviceInstance = { id: 'service-id' };
 
+  it.each([
+    [undefined, false],
+    [true, true],
+  ])(
+    'should show the platform and library line only when showOverview is %s',
+    (showOverview, expected) => {
+      // Given / When
+      testRender(
+        <ShareableResourceCard
+          document={
+            {
+              id: 'doc-overview',
+              name: 'Overview connector',
+              type: 'opencti_integration',
+              short_description: 'A description',
+              integration_type: IntegrationType.Connector,
+              use_cases: [],
+            } as DocumentItemFragment
+          }
+          detailUrl="/details"
+          shareLinkUrl="/share"
+          serviceInstance={serviceInstance}
+          showOverview={showOverview}
+        />
+      );
+
+      // Then
+      expect(screen.queryByText('OpenCTI - Menu.Integrations') !== null).toBe(
+        expected
+      );
+    }
+  );
+
   it('renders connector card with document name and description', () => {
     vi.mocked(useIsFeatureEnabled).mockReturnValue(true);
 
@@ -29,7 +61,7 @@ describe('ShareableResourceCard', () => {
             short_description: 'A connector description',
             integration_type: IntegrationType.Connector,
             use_cases: [],
-          } as documentItem_fragment$data
+          } as DocumentItemFragment
         }
         detailUrl="/details"
         shareLinkUrl="/share"
@@ -52,7 +84,7 @@ describe('ShareableResourceCard', () => {
             type: 'opencti_integration',
             short_description: 'A third-party description',
             integration_type: IntegrationType.ThirdPartyIntegration,
-          } as documentItem_fragment$data
+          } as DocumentItemFragment
         }
         detailUrl="/details"
         shareLinkUrl="/share"

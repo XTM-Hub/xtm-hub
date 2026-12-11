@@ -1,11 +1,19 @@
 import { Page, Request } from '@playwright/test';
 import { expect } from '../../fixtures/baseFixtures';
 import { XtmHubRegistrationTab } from '../register.pageModel';
+import { withNewsFeedToastsDismissed } from './opencti-news-feed-toasts.util';
 
-// A real OpenCTI or OpenAEV instance, started by xtm-hub-dev/docker-compose-ci-{opencti,openaev}.yml.
-export interface XtmPlatform {
-  name: 'OpenCTI' | 'OpenAEV';
+// Any real platform the tests run against (OpenCTI, OpenAEV, XTM One), started by
+// xtm-hub-dev/docker-compose-ci-{opencti,openaev,xtmone}.yml.
+export interface RunningPlatform {
+  name: string;
   // Set by the CI compose override that starts the platform.
+  urlVariable: string;
+}
+
+// A real OpenCTI or OpenAEV instance, connected to XTM Hub from its Filigran Experience settings.
+export interface XtmPlatform extends RunningPlatform {
+  name: 'OpenCTI' | 'OpenAEV';
   urlVariable: 'OPENCTI_URL' | 'OPENAEV_URL';
   adminEmail: string;
   adminPassword: string;
@@ -13,6 +21,10 @@ export interface XtmPlatform {
   disconnectButtonName: string;
   connectedToast: string;
   disconnectedToast: string;
+  // On the Filigran Experience, only once XTM Hub answered a connectivity check with the SaaS commercial model.
+  seeMetricsLinkName: string;
+  // Of the platform's registration page in XTM Hub: /app/service/<identifier>/<service instance>.
+  registrationServiceIdentifier: string;
   // The call the Filigran Experience page makes to the platform when it opens, to check its connectivity with XTM Hub.
   isConnectivityCheckRequest: (request: Request) => boolean;
 }
@@ -26,6 +38,8 @@ export const OPENCTI: XtmPlatform = {
   disconnectButtonName: 'Disconnect from XTM Hub',
   connectedToast: 'Your OpenCTI product is successfully connected',
   disconnectedToast: 'Your OpenCTI product is successfully disconnected',
+  seeMetricsLinkName: 'See my OpenCTI metrics',
+  registrationServiceIdentifier: 'opencti_registration',
   isConnectivityCheckRequest: (request) =>
     request.method() === 'POST' &&
     request.url().endsWith('/graphql') &&
@@ -46,16 +60,18 @@ export const OPENAEV: XtmPlatform = {
   disconnectButtonName: 'Disconnect XTM Hub',
   connectedToast: 'Your OpenAEV platform is successfully connected',
   disconnectedToast: 'Your OpenAEV platform is successfully disconnected',
+  seeMetricsLinkName: 'See my OpenAEV metrics',
+  registrationServiceIdentifier: 'openaev_registration',
   isConnectivityCheckRequest: (request) =>
     request.method() === 'POST' &&
     request.url().endsWith('/xtmhub/refresh-connectivity'),
 };
 
-export const isPlatformRunning = (platform: XtmPlatform) =>
+export const isPlatformRunning = (platform: RunningPlatform) =>
   !!process.env[platform.urlVariable];
 
 // The platform's URL, as the browser of the tests reaches it.
-export const getPlatformUrl = (platform: XtmPlatform): string => {
+export const getPlatformUrl = (platform: RunningPlatform): string => {
   const url = process.env[platform.urlVariable];
   if (!url) {
     throw new Error(
@@ -81,7 +97,11 @@ export default class XtmPlatformPage {
     // OpenCTI shows its login form on any URL, so first wait for the form to go, then for the home page:
     // OpenAEV redirects there after login.
     await expect(this.page.getByLabel('Login')).toBeHidden();
-    await this.page.waitForURL(/\/(dashboard|admin)/);
+    // The sign-in runs a chain of redirects: an intermediate address can match the pattern and be
+    // left before it loads, which aborts a wait on its load. Poll the address, then wait for the
+    // page that stays to load.
+    await expect(this.page).toHaveURL(/\/(dashboard|admin)/);
+    await this.page.waitForLoadState('load');
   }
 
   async navigateToExperience() {
@@ -98,20 +118,36 @@ export default class XtmPlatformPage {
     return this.page.getByTestId('experience-xtm-hub-card');
   }
 
-  getConnectionStatus(status: 'Connected' | 'Not connected') {
-    return this.getXtmHubCard().getByText(status, { exact: true }).first();
+  getConnectedStatus() {
+    return this.getXtmHubCard().getByText('Connected', { exact: true }).first();
+  }
+
+  // Not every platform labels the "not connected" state (OpenCTI dropped its label), but each one offers to connect.
+  async expectNotConnected() {
+    await expect(
+      this.getXtmHubCard().getByRole('button', { name: 'Connect to XTM Hub' })
+    ).toBeVisible();
+    await expect(this.getConnectedStatus()).toBeHidden();
+    await expect(
+      this.getXtmHubCard().getByText('Connectivity lost', { exact: true })
+    ).toBeHidden();
   }
 
   // Starts the connection or disconnection process and returns the XTM Hub tab it opens.
   async openXtmHubTab(buttonName: string) {
-    await this.getXtmHubCard()
-      .getByRole('button', { name: buttonName })
-      .click();
+    // The News Feed toasts of OpenCTI can cover both buttons (OpenAEV has none, so the handler never fires there).
+    await withNewsFeedToastsDismissed(this.page, async () => {
+      await this.getXtmHubCard()
+        .getByRole('button', { name: buttonName })
+        .click();
+    });
     const xtmHubTabPromise = this.page.waitForEvent('popup');
-    await this.page
-      .getByRole('dialog')
-      .getByRole('button', { name: 'Continue', exact: true })
-      .click();
+    await withNewsFeedToastsDismissed(this.page, () =>
+      this.page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Continue', exact: true })
+        .click()
+    );
     const xtmHubTab = await xtmHubTabPromise;
     await xtmHubTab.waitForLoadState();
     return xtmHubTab;
@@ -125,10 +161,27 @@ export default class XtmPlatformPage {
   async connectToXtmHub(displayedName: string) {
     const xtmHubTab = new XtmHubRegistrationTab(await this.openConnectionTab());
     await xtmHubTab.connect(displayedName);
-    await expect(this.getConnectionStatus('Connected')).toBeVisible();
+    await expect(this.getConnectedStatus()).toBeVisible();
   }
 
   openDisconnectionTab() {
     return this.openXtmHubTab(this.platform.disconnectButtonName);
+  }
+
+  getSeeMetricsLink() {
+    return this.getXtmHubCard().getByRole('link', {
+      name: this.platform.seeMetricsLinkName,
+    });
+  }
+
+  // Opens the platform's page in XTM Hub from its SaaS metrics, in a new tab.
+  async openSeeMetricsTab() {
+    const xtmHubTabPromise = this.page.context().waitForEvent('page');
+    await withNewsFeedToastsDismissed(this.page, () =>
+      this.getSeeMetricsLink().click()
+    );
+    const xtmHubTab = await xtmHubTabPromise;
+    await xtmHubTab.waitForLoadState();
+    return xtmHubTab;
   }
 }

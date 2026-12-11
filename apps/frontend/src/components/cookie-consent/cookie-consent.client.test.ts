@@ -13,11 +13,13 @@ import { serializeConsent } from '@/components/cookie-consent/cookie-consent.uti
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const GA_SERVICE = 'google-analytics';
+const CLARITY_SERVICE = 'microsoft-clarity';
 const HUBSPOT_SERVICE = 'hubspot';
 const SECONDS_IN_DAY = 24 * 60 * 60;
 
 const allGranted: ServiceConsent = {
   [GA_SERVICE]: true,
+  [CLARITY_SERVICE]: true,
   [HUBSPOT_SERVICE]: true,
 };
 
@@ -89,6 +91,7 @@ describe('cookie-consent.client', () => {
       // Given
       const services: ServiceConsent = {
         [GA_SERVICE]: true,
+        [CLARITY_SERVICE]: false,
         [HUBSPOT_SERVICE]: false,
       };
 

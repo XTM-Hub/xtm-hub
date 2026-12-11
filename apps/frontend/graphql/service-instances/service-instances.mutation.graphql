@@ -14,3 +14,27 @@ mutation EditSeoServiceInstanceMetadata(
     meta_description
   }
 }
+
+mutation UpdatePlatformServiceMetadata(
+  $input: UpdatePlatformServiceMetadataInput!
+) {
+  updatePlatformServiceMetadata(input: $input) {
+    id
+    title
+  }
+}
+
+mutation AddServicePicture(
+  $serviceInstanceId: ServiceInstanceId!
+  $document: Upload
+  $isLogo: Boolean!
+) {
+  addServicePicture(
+    serviceInstanceId: $serviceInstanceId
+    document: $document
+    isLogo: $isLogo
+  ) {
+    id
+    name
+  }
+}

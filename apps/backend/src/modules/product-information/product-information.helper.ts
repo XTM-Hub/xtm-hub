@@ -1,39 +1,53 @@
 import {
   MetricType,
   SaasPlatform,
+  SaasPlatformConnection,
   SaasPlatformContractStatus,
   SaasPlatformDailySla,
   SaasPlatformData,
-  SaasPlatformHealthIssue,
   SaasPlatformMetadata,
   SaasPlatformMetricPoint,
   SaasPlatformMetrics,
   SaasPlatformMetricSeries,
   SaasPlatformMetricsPeriod,
   SaasPlatformMonthlySla,
+  SaasPlatformQuickFilter,
   SaasPlatformResolution,
   SaasPlatformSla,
-  SaasPlatformStorage,
-  SaasPlatformStorageUsage,
   SaasProduct,
 } from '../../__generated__/resolvers-types';
+import type {
+  default as SaasManagerInstance,
+  SaasManagerInstanceId,
+} from '../../model/kanel/public/SaasManagerInstance';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
-import {
-  SaasManagerClient,
-  type SaasManagerInstanceListRequest,
-} from '../../thirdparty/saasmanager/client';
 import { logApp } from '../../utils/app-logger.util';
 import {
-  percentToRatio,
   toFiniteNumber,
   toIsoDate,
   toUtcDayStart,
   toUtcMonthStart,
 } from '../../utils/format';
-import { isRecord } from '../../utils/typescript';
+import { isRecord, readNonEmptyString } from '../../utils/typescript';
+import {
+  SaasManagerInstanceDomain,
+  type SaasManagerInstancePagination,
+} from '../saas-manager-instance/saas-manager-instance.domain';
+import {
+  isSaasManagerInstanceStale,
+  parseSaasPlatformAvailability,
+  parseSaasPlatformListedStorage,
+  parseSaasPlatformStorage,
+  SAAS_PLATFORM_CONTRACT_ENDING_SOON_DAYS,
+  SAAS_PLATFORM_SLA_TARGET,
+  toSaasPlatformEndDateRanges,
+  toSaasPlatformQuickFilterCriteria,
+  toSaasProduct,
+  type SaasPlatformContractEndFilter,
+} from '../saas-manager-instance/saas-manager-instance.helper';
 
-// The SaaS Manager only takes some numbers of days back from now: each period asks for the smallest one that covers
-// its first SLA month from its midnight, at most 32, 95 and 187 days back, and shows only its own days.
+// The SaaS Manager pushes the metrics of some numbers of days back from now: each period reads the smallest one that
+// covers its first SLA month from its midnight, at most 32, 95 and 187 days back, and shows only its own days.
 const SAAS_PLATFORM_METRICS_PERIODS: Record<
   SaasPlatformMetricsPeriod,
   { days: number; includeMetrics: number; slaMonths: number }
@@ -56,27 +70,7 @@ const SAAS_PLATFORM_METRICS_PERIODS: Record<
   },
 };
 
-// The availability the contract commits to, as a ratio (1 is 100 %).
-const SAAS_PLATFORM_SLA_TARGET = 0.9998;
-
-// Rated on the availability as displayed, a percent with two decimals: 99.975 % shows as 99.98 % and meets the target.
-const SAAS_PLATFORM_SLA_RATIO_SCALE = 10_000;
-
-// Above this share of its capacity, in percent, a storage needs room soon.
-const SAAS_PLATFORM_STORAGE_USAGE_HIGH_PERCENT = 80;
-
-// Under this many days left, the renewal of the contract is due.
-const SAAS_PLATFORM_CONTRACT_ENDING_SOON_DAYS = 90;
-
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
-
-// An error body can be a whole HTML page from a gateway: the log keeps only its start.
-const MAX_LOGGED_BODY_LENGTH = 256;
-
-interface SaasPlatformsPage {
-  totalCount: number;
-  platforms: SaasPlatform[];
-}
 
 const METRIC_TYPES: ReadonlySet<string> = new Set(Object.values(MetricType));
 
@@ -90,30 +84,17 @@ const RESOLUTIONS: ReadonlySet<string> = new Set(
 const isResolution = (value: unknown): value is SaasPlatformResolution =>
   typeof value === 'string' && RESOLUTIONS.has(value);
 
-const SAAS_PRODUCTS: ReadonlySet<string> = new Set(Object.values(SaasProduct));
-
-const isSaasProduct = (value: unknown): value is SaasProduct =>
-  typeof value === 'string' && SAAS_PRODUCTS.has(value);
-
-const readString = (
-  body: Record<string, unknown>,
-  key: string
-): string | null => {
-  const value = body[key];
-  return typeof value === 'string' && value !== '' ? value : null;
-};
-
 const readMetadataDate = (
   body: Record<string, unknown>,
   key: 'start_date' | 'end_date'
 ): string | null => {
-  const value = readString(body, key);
+  const value = readNonEmptyString(body, key);
   if (value === null) {
     return null;
   }
   const date = toIsoDate(value);
   if (date === null) {
-    logApp.warn('The SaaS Manager returned an unparseable platform date', {
+    logApp.warn('The SaaS Manager pushed an unparseable platform date', {
       field: key,
     });
   }
@@ -158,7 +139,7 @@ const parseSaasPlatformMetrics = (
   const resolution = metrics.resolution;
   // GraphQL rejects a value outside the enum: without a known resolution, the points cannot be read.
   if (start === null || end === null || !isResolution(resolution)) {
-    logApp.warn('The SaaS Manager returned incomplete platform metrics');
+    logApp.warn('The SaaS Manager pushed incomplete platform metrics');
     return null;
   }
   return {
@@ -266,38 +247,14 @@ const parseSaasPlatformSla = (
   return { target: SAAS_PLATFORM_SLA_TARGET, months };
 };
 
-const parseStorageUsage = (usage: unknown): SaasPlatformStorageUsage | null => {
-  if (!isRecord(usage)) {
-    return null;
-  }
-  return {
-    percent: toFiniteNumber(usage.percent),
-    used: toFiniteNumber(usage.used),
-    limit: toFiniteNumber(usage.limit),
-  };
-};
-
-const parseSaasPlatformStorage = (
-  storage: unknown
-): SaasPlatformStorage | null => {
-  if (!isRecord(storage)) {
-    return null;
-  }
-  return {
-    es_used_size: parseStorageUsage(storage.es_used_size),
-    s3_used_size: parseStorageUsage(storage.s3_used_size),
-    postgres_used_size: parseStorageUsage(storage.postgres_used_size),
-  };
-};
-
 const parseSaasPlatformMetadata = (
   fields: Record<string, unknown>
 ): SaasPlatformMetadata => ({
-  hostname: readString(fields, 'hostname'),
-  plan: readString(fields, 'plan'),
+  hostname: readNonEmptyString(fields, 'hostname'),
+  plan: readNonEmptyString(fields, 'plan'),
   start_date: readMetadataDate(fields, 'start_date'),
   end_date: readMetadataDate(fields, 'end_date'),
-  region: readString(fields, 'region'),
+  region: readNonEmptyString(fields, 'region'),
 });
 
 const parseSaasPlatformData = (
@@ -317,55 +274,12 @@ const parseSaasPlatformData = (
   };
 };
 
-const isSlaMissed = (availability: number): boolean =>
-  Math.round(availability * SAAS_PLATFORM_SLA_RATIO_SCALE) <
-  Math.round(SAAS_PLATFORM_SLA_TARGET * SAAS_PLATFORM_SLA_RATIO_SCALE);
-
-// A platform with PostgreSQL stores its data there and only indexes it in Elasticsearch; one without stores it in Elasticsearch.
-const getDatabaseUsage = (
-  storage: SaasPlatformStorage | null
-): SaasPlatformStorageUsage | null =>
-  storage?.postgres_used_size ?? storage?.es_used_size ?? null;
-
-const isStorageUsageHigh = (percent: number): boolean =>
-  percent > SAAS_PLATFORM_STORAGE_USAGE_HIGH_PERCENT;
-
-// The issues the most severe first: a missed SLA already breaks the contract, a full storage only will.
-const parseSaasPlatformHealthIssues = (
-  availability: number | null,
-  storage: SaasPlatformStorage | null
-): SaasPlatformHealthIssue[] | null => {
-  const measures: {
-    issue: SaasPlatformHealthIssue;
-    value: number | null | undefined;
-    hasIssue: (value: number) => boolean;
-  }[] = [
-    {
-      issue: SaasPlatformHealthIssue.Availability,
-      value: availability,
-      hasIssue: isSlaMissed,
-    },
-    {
-      issue: SaasPlatformHealthIssue.Database,
-      value: getDatabaseUsage(storage)?.percent,
-      hasIssue: isStorageUsageHigh,
-    },
-    {
-      issue: SaasPlatformHealthIssue.FileStorage,
-      value: storage?.s3_used_size?.percent,
-      hasIssue: isStorageUsageHigh,
-    },
-  ];
-  // Without any measure, the platform cannot be told healthy.
-  if (measures.every(({ value }) => typeof value !== 'number')) {
-    return null;
-  }
-  return measures.flatMap(({ issue, value, hasIssue }) =>
-    typeof value === 'number' && hasIssue(value) ? [issue] : []
-  );
-};
-
-// Counted in started days, as the board shows them: a contract that ends in 89.5 days has 90 days left.
+/**
+ * Counted in started days, as the board shows them: a contract that ends in 89.5 days has 90 days left. The contract-end
+ * filter and facet keep the end dates of each contract end by the same count (toSaasPlatformEndDateRange of
+ * saas-manager-instance.helper.ts), compared to the end_at column, the end date read as Date.parse reads it here: a
+ * change of this count must be made there too.
+ */
 const parseSaasPlatformContractStatus = (
   endDate: string | null,
   now: Date
@@ -388,152 +302,131 @@ const parseSaasPlatformContractStatus = (
 const readSaasProduct = (
   platform: Record<string, unknown>
 ): SaasProduct | null => {
-  const product = readString(platform, 'product');
-  if (product === null) {
-    return null;
+  const product = readNonEmptyString(platform, 'product');
+  const code = toSaasProduct(product);
+  if (product !== null && code === null) {
+    logApp.warn('The SaaS Manager pushed an unknown product', { product });
   }
-  const code = product.toUpperCase();
-  if (isSaasProduct(code)) {
-    return code;
-  }
-  logApp.warn('The SaaS Manager returned an unknown product', { product });
-  return null;
+  return code;
 };
 
-// Null for a platform that cannot be read, left out of its page.
+/**
+ * Null for a platform that cannot be read, left out of its page. The customer is its name, which the list orders on:
+ * the row only carries its techname. The health issues are the ones the push stored, which the health filter and facet
+ * read too.
+ */
 const parseSaasPlatform = (
   platform: unknown,
+  {
+    customer_name,
+    health_issues,
+  }: Pick<SaasManagerInstance, 'customer_name' | 'health_issues'>,
   now: Date
 ): SaasPlatform | null => {
   if (!isRecord(platform)) {
     return null;
   }
   // Without an id, the platform cannot be told apart from the others.
-  const id = readString(platform, 'id');
+  const id = readNonEmptyString(platform, 'id');
   if (id === null) {
     return null;
-  }
-  // The SaaS Manager lists the availability as a percentage, the Hub serves it as a ratio, as for the SLA of a platform.
-  const slaPercent = toFiniteNumber(platform.sla_cmtd);
-  const availability = slaPercent === null ? null : percentToRatio(slaPercent);
-  const storage = parseSaasPlatformStorage(platform.storage);
-  for (const usage of [
-    storage?.es_used_size,
-    storage?.s3_used_size,
-    storage?.postgres_used_size,
-  ]) {
-    if (usage && (usage.limit ?? 0) <= 0) {
-      usage.percent = null;
-    }
   }
   const metadata = parseSaasPlatformMetadata(platform);
   return {
     id,
-    status: readString(platform, 'status'),
+    status: readNonEmptyString(platform, 'status'),
     product: readSaasProduct(platform),
-    customer: readString(platform, 'customer'),
-    commercial_model: readString(platform, 'commercial_model'),
-    sla_cmtd: availability,
+    customer: customer_name,
+    commercial_model: readNonEmptyString(platform, 'commercial_model'),
+    sla_cmtd: parseSaasPlatformAvailability(platform.sla_cmtd),
     metadata,
-    storage,
-    health_issues: parseSaasPlatformHealthIssues(availability, storage),
+    storage: parseSaasPlatformListedStorage(platform.storage),
+    health_issues,
     contract_status: parseSaasPlatformContractStatus(metadata.end_date, now),
   };
 };
 
+// The platforms list as GraphQL asks for it: the contract ends are read at the time of the page.
+export type SaasPlatformsPagination = Omit<
+  SaasManagerInstancePagination,
+  'endDateRanges' | 'quickFilter'
+> &
+  SaasPlatformContractEndFilter & {
+    quickFilter?: SaasPlatformQuickFilter | null;
+  };
+
 export const ProductInformationHelper = {
-  fetchSaasPlatformData: async (
+  loadSaasPlatformData: async (
     serviceInstanceId: ServiceInstanceId,
     platformId: string,
     metricsPeriod: SaasPlatformMetricsPeriod
   ): Promise<SaasPlatformData | null> => {
     const { days, includeMetrics, slaMonths } =
       SAAS_PLATFORM_METRICS_PERIODS[metricsPeriod];
-    const now = new Date();
-    const firstSlaMonth = toUtcMonthStart(now, 1 - slaMonths);
-    try {
-      const response = await SaasManagerClient.callInstanceApi({
-        platform_id: platformId,
-        include_metrics: includeMetrics,
-      });
-
-      if (response.status !== 200) {
-        logApp.error('Unable to load the platform data from the SaaS Manager', {
-          serviceInstanceId,
-          platformId,
-          status: response.status,
-          body: (await response.text()).slice(0, MAX_LOGGED_BODY_LENGTH),
-        });
-        return null;
-      }
-      return parseSaasPlatformData(
-        await response.json(),
-        now.getTime() - days * MS_PER_DAY,
-        {
-          firstMonth: firstSlaMonth,
-          now,
-        }
-      );
-    } catch (error) {
-      logApp.error('Unable to load the platform data from the SaaS Manager', {
+    const instance = await SaasManagerInstanceDomain.loadInstance(
+      platformId as SaasManagerInstanceId
+    );
+    if (!instance) {
+      logApp.warn('The SaaS Manager has not pushed the platform', {
         serviceInstanceId,
         platformId,
-        error,
       });
       return null;
     }
+    const now = new Date();
+    if (isSaasManagerInstanceStale(instance.generated_at, now)) {
+      logApp.error('The SaaS Manager has stopped pushing the platform', {
+        serviceInstanceId,
+        platformId,
+        generatedAt: instance.generated_at.toISOString(),
+      });
+    }
+    const metrics = isRecord(instance.metrics)
+      ? (instance.metrics[String(includeMetrics)] ?? null)
+      : null;
+    return parseSaasPlatformData(
+      { ...(isRecord(instance.data) ? instance.data : {}), metrics },
+      now.getTime() - days * MS_PER_DAY,
+      { firstMonth: toUtcMonthStart(now, 1 - slaMonths), now }
+    );
   },
 
-  fetchSaasPlatforms: async (
-    request: SaasManagerInstanceListRequest
-  ): Promise<SaasPlatformsPage | null> => {
-    try {
-      const response = await SaasManagerClient.callInstanceListApi(request);
-
-      if (response.status !== 200) {
-        logApp.error('Unable to load the platforms from the SaaS Manager', {
-          page: request.page,
-          status: response.status,
-        });
-        return null;
-      }
-      const body: unknown = await response.json();
-      // Without its list of results, the page cannot be told empty: it is as unreadable as a failed call.
-      if (!isRecord(body) || !Array.isArray(body.results)) {
-        logApp.error(
-          'The SaaS Manager returned an unreadable page of platforms',
-          {
-            page: request.page,
-          }
-        );
-        return null;
-      }
-      const now = new Date();
-      const platforms = body.results.flatMap((platform) => {
-        const parsed = parseSaasPlatform(platform, now);
-        return parsed ? [parsed] : [];
+  loadSaasPlatforms: async ({
+    contractEnds,
+    contractEndRange,
+    quickFilter,
+    ...pagination
+  }: SaasPlatformsPagination): Promise<SaasPlatformConnection> => {
+    // One now for the filter and the contract status, so that a platform kept as ended is shown ended.
+    const now = new Date();
+    const connection = await SaasManagerInstanceDomain.loadInServiceInstances({
+      ...pagination,
+      endDateRanges: toSaasPlatformEndDateRanges(
+        { contractEnds, contractEndRange },
+        now
+      ),
+      quickFilter: quickFilter
+        ? toSaasPlatformQuickFilterCriteria(quickFilter, now)
+        : undefined,
+    });
+    const staleGeneratedAts = connection.edges
+      .map(({ node }) => node.generated_at)
+      .filter((generatedAt) => isSaasManagerInstanceStale(generatedAt, now));
+    // Once per page, not per platform: a SaaS Manager that stops pushing leaves every platform stale.
+    if (staleGeneratedAts.length > 0) {
+      logApp.error('The SaaS Manager has stopped pushing listed platforms', {
+        stale: staleGeneratedAts.length,
+        oldestGeneratedAt: new Date(
+          Math.min(...staleGeneratedAts.map((date) => date.getTime()))
+        ).toISOString(),
       });
-      const totalCount = toFiniteNumber(body.count);
-      if (
-        totalCount === null ||
-        !Number.isInteger(totalCount) ||
-        totalCount < 0
-      ) {
-        logApp.error('The SaaS Manager returned an unreadable platform count', {
-          page: request.page,
-        });
-        return null;
-      }
-      return {
-        totalCount,
-        platforms,
-      };
-    } catch (error) {
-      logApp.error('Unable to load the platforms from the SaaS Manager', {
-        page: request.page,
-        error,
-      });
-      return null;
     }
+    return {
+      ...connection,
+      edges: connection.edges.flatMap(({ cursor, node }) => {
+        const platform = parseSaasPlatform(node.data, node, now);
+        return platform ? [{ cursor, node: platform }] : [];
+      }),
+    };
   },
 };

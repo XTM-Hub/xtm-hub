@@ -1,7 +1,16 @@
+import {
+  ANALYTICS_ID_ATTRIBUTE,
+  ANALYTICS_RESOURCE_ID_ATTRIBUTE,
+} from '@/lib/analytics/analytics.consts';
+import { analyticsResource } from '@/lib/analytics/analytics.context';
+import { type AnalyticsElementId } from '@/lib/analytics/analytics.ids';
+import { ShareableResourceType } from '@/utils/shareable-resources/shareable-resources.types';
 import testRender from '@/utils/test/test-render';
+import { DocumentStatus } from '@graphql/generated';
 import type {
   ColumnDef,
   PaginationState,
+  Row,
   SortingState,
   TableState,
   Updater,
@@ -47,6 +56,9 @@ const LOADING_ROW_COUNT = 30;
 const ROW_COUNT = 120;
 const PAGE_SIZE = 50;
 const NEW_PAGE_SIZE = 100;
+const DEFAULT_PAGE_SIZE_OPTIONS = [50, 100, 200, 300, 500];
+const RESTRICTED_PAGE_SIZE_OPTIONS = [50, 100];
+const PAGE_SIZE_ITEM_TEXT = /^\d+$/;
 const DISABLED_ROW_CLASS = 'opacity-50';
 const COLLAPSED_BAR_CLASS = 'h-0';
 const SEARCH_TEST_ID = 'search';
@@ -55,8 +67,10 @@ const SECOND_FILTER_TEST_ID = 'second-filter';
 const SWITCH_TEST_ID = 'switch';
 const ACTIONS_TEST_ID = 'actions';
 const SEARCH_TRACK_CLASSES = ['w-full', 'sm:w-65'];
+const WIDE_SEARCH_TRACK_CLASS = 'sm:w-90';
 const FILTER_CLASSES = ['*:w-full', 'sm:*:w-50'];
 const SPACING_CLASS = 'pt-2';
+const ROW_ANALYTICS_ID: AnalyticsElementId = 'resource_open';
 
 const DEFAULT_LABELS = {
   previousPage: 'Go to previous page',
@@ -133,6 +147,20 @@ const applyUpdater = <T,>(updater: Updater<T> | undefined, previous: T) =>
   typeof updater === 'function'
     ? (updater as (old: T) => T)(previous)
     : updater;
+
+const getRowAnalyticsResource = ({ original }: Row<Person>) =>
+  analyticsResource({
+    id: original.id,
+    name: original.name,
+    type: ShareableResourceType.OPENCTI_CUSTOM_DASHBOARD,
+    status: DocumentStatus.Published,
+  });
+
+const getRowAnalyticsId = () => ROW_ANALYTICS_ID;
+
+const ONLY_ALICE_SELECTABLE: DataTableProps<Person, unknown>['tableOptions'] = {
+  enableRowSelection: (row) => row.original.id !== BOB.id,
+};
 
 const getRowOf = (text: string) => screen.getByText(text).closest('tr')!;
 
@@ -241,9 +269,7 @@ describe('DataTable', () => {
       const onClickRow = vi.fn();
       const { user } = renderTable({
         onClickRow,
-        tableOptions: {
-          enableRowSelection: (row) => row.original.id !== BOB.id,
-        },
+        tableOptions: ONLY_ALICE_SELECTABLE,
       });
 
       // When
@@ -257,13 +283,51 @@ describe('DataTable', () => {
   it('should grey a row that cannot be selected', () => {
     // Given / When
     renderTable({
-      tableOptions: {
-        enableRowSelection: (row) => row.original.id !== BOB.id,
-      },
+      tableOptions: ONLY_ALICE_SELECTABLE,
     });
 
     // Then
     expect(getRowOf(BOB.name)).toHaveClass(DISABLED_ROW_CLASS);
+  });
+
+  it('should carry the ID returned by getRowAnalyticsId on a row when the row is clickable', () => {
+    // Given / When
+    renderTable({
+      onClickRow: vi.fn(),
+      getRowAnalyticsId,
+    });
+
+    // Then
+    expect(getRowOf(BOB.name)).toHaveAttribute(
+      ANALYTICS_ID_ATTRIBUTE,
+      ROW_ANALYTICS_ID
+    );
+  });
+
+  it('should carry no analytics ID on a row when the row cannot be selected', () => {
+    // Given / When
+    renderTable({
+      onClickRow: vi.fn(),
+      tableOptions: ONLY_ALICE_SELECTABLE,
+      getRowAnalyticsId,
+    });
+
+    // Then
+    expect(getRowOf(BOB.name)).not.toHaveAttribute(ANALYTICS_ID_ATTRIBUTE);
+  });
+
+  it('should spread the resource attributes of its own row when they are given', () => {
+    // Given / When
+    renderTable({
+      onClickRow: vi.fn(),
+      getRowAnalyticsResource,
+    });
+
+    // Then
+    expect(getRowOf(BOB.name)).toHaveAttribute(
+      ANALYTICS_RESOURCE_ID_ATTRIBUTE,
+      BOB.id
+    );
   });
 
   it('should render thirty skeleton rows when loading', () => {
@@ -550,6 +614,30 @@ describe('DataTable', () => {
         })
       ).toEqual({ pageIndex: 0, pageSize: NEW_PAGE_SIZE });
     });
+
+    it.each([
+      [undefined, DEFAULT_PAGE_SIZE_OPTIONS],
+      [RESTRICTED_PAGE_SIZE_OPTIONS, RESTRICTED_PAGE_SIZE_OPTIONS],
+    ])(
+      'should list exactly the sizes of the Rows per page sub-menu when pageSizeOptions is %j',
+      async (pageSizeOptions, expectedSizes) => {
+        // Given
+        const { user } = renderTable({ ...paginated(), pageSizeOptions });
+        await openTableMenu(user);
+
+        // When
+        await pickMenuItem(user, DEFAULT_LABELS.rowsPerPage);
+
+        // Then
+        await screen.findByRole('menuitem', { name: String(PAGE_SIZE) });
+        expect(
+          screen
+            .getAllByRole('menuitem')
+            .map((item) => item.textContent)
+            .filter((text) => PAGE_SIZE_ITEM_TEXT.test(text ?? ''))
+        ).toEqual(expectedSizes.map(String));
+      }
+    );
   });
 
   describe('column menu', () => {
@@ -692,6 +780,30 @@ describe('DataTable', () => {
         EMAIL_HEADER,
         ACTIONS_HEADER,
       ]);
+    });
+
+    it('should keep a right-pinned column in view while the table scrolls', () => {
+      // Given
+      const columns: ColumnDef<Person>[] = [
+        ...COLUMNS,
+        { id: ACTIONS_COLUMN_ID, header: ACTIONS_HEADER },
+      ];
+
+      // When
+      renderTable({
+        columns,
+        tableState: { columnPinning: { right: [ACTIONS_COLUMN_ID] } },
+      });
+
+      // Then
+      const pinned = document.querySelectorAll(
+        `[data-column-id="${ACTIONS_COLUMN_ID}"]`
+      );
+      expect(pinned.length).toBe(PEOPLE.length + 1);
+      pinned.forEach((cell) => expect(cell).toHaveClass('sticky', 'right-0'));
+      document
+        .querySelectorAll(`[data-column-id="${NAME_COLUMN_ID}"]`)
+        .forEach((cell) => expect(cell).not.toHaveClass('sticky'));
     });
 
     it.each([
@@ -840,6 +952,23 @@ describe('DataTableToolbar', () => {
 
     // Then
     expect(track).toHaveClass(...SEARCH_TRACK_CLASSES);
+  });
+
+  it('should widen the search track with searchClassName', () => {
+    // Given
+    testRender(
+      <DataTableToolbar
+        search={<input data-testid={SEARCH_TEST_ID} />}
+        searchClassName={WIDE_SEARCH_TRACK_CLASS}
+      />
+    );
+
+    // When
+    const track = screen.getByTestId(SEARCH_TEST_ID).parentElement;
+
+    // Then
+    expect(track).toHaveClass('w-full', WIDE_SEARCH_TRACK_CLASS);
+    expect(track).not.toHaveClass(SEARCH_TRACK_CLASSES[1]);
   });
 
   it('should size each filter to 200px', () => {

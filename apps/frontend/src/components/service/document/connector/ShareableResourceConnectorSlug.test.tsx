@@ -1,9 +1,17 @@
 import ShareableResourceConnectorSlug from '@/components/service/document/connector/ShareableResourceConnectorSlug';
+import {
+  RegisteredPlatformsListItem,
+  useRegisteredPlatforms,
+} from '@/hooks/use-registered-platforms';
+import { ConnectorFields } from '@/utils/shareable-resources/shareable-resources.types';
+import { readTrackedEvents, startAnalytics } from '@/utils/test/analytics';
 import { mswServer } from '@/utils/test/msw/server';
 import testRender from '@/utils/test/test-render';
-import { documentItem_fragment$data } from '@generated/documentItem_fragment.graphql';
-import { serviceInstance_fragment$data } from '@generated/serviceInstance_fragment.graphql';
-import { IncrementShareNumberDocumentMutation } from '@graphql/generated';
+import {
+  DocumentItemFragment,
+  IncrementShareNumberDocumentMutation,
+  ServiceInstanceItemFragment,
+} from '@graphql/generated';
 import { mockDefaultDocument } from '@graphql/mocks';
 import { screen, waitFor } from '@testing-library/react';
 import { graphql, HttpResponse } from 'msw';
@@ -16,9 +24,14 @@ vi.mock('@/components/service/components/ServiceContext', () => ({
   }),
 }));
 
-const SERVICE_INSTANCE = {
+const SERVICE_INSTANCE: ServiceInstanceItemFragment = {
   id: 'service-instance-1',
-} as unknown as serviceInstance_fragment$data;
+  name: 'Service',
+  description: null,
+  slug: null,
+  capabilities: [],
+  service_definition: null,
+};
 
 const buildConnector = (id: string, shareNumber: number) =>
   ({
@@ -30,9 +43,11 @@ const buildConnector = (id: string, shareNumber: number) =>
     verified: false,
     children_documents: [],
     use_cases: [],
-  }) as unknown as documentItem_fragment$data;
+  }) as unknown as ConnectorItem;
 
-const renderSlugElement = (documentData: documentItem_fragment$data) => (
+type ConnectorItem = DocumentItemFragment & ConnectorFields;
+
+const renderSlugElement = (documentData: ConnectorItem) => (
   <ShareableResourceConnectorSlug
     breadcrumbValue={[]}
     documentData={documentData}
@@ -131,4 +146,136 @@ describe('ShareableResourceConnectorSlug - Share count refresh', () => {
     // Then
     expect(getShareCount()).toHaveTextContent(/^1$/);
   });
+});
+
+describe('ShareableResourceConnectorSlug - Improve integration callout', () => {
+  const CALLOUT_TEXT = 'Service.Connectors.ImproveIntegrationPrefix';
+
+  it('should invite to improve a verified integration through its repository', () => {
+    // Given
+    const connector = {
+      ...buildConnector('connector-1', 0),
+      verified: true,
+      source_code: 'https://github.com/filigran/connector',
+    };
+
+    // When
+    testRender(renderSlugElement(connector));
+
+    // Then
+    expect(screen.getByRole('status')).toHaveTextContent(CALLOUT_TEXT);
+    expect(
+      screen.getByRole('link', {
+        name: 'Service.Connectors.GithubRepositoryLink Accessibility.OpensInNewTab',
+      })
+    ).toHaveAttribute(
+      'href',
+      'https://github.com/filigran/connector/__metadata__/connector_manifest.json'
+    );
+  });
+
+  it('should not show the callout for a community integration', () => {
+    // Given
+    const connector = { ...buildConnector('connector-1', 0), verified: false };
+
+    // When
+    testRender(renderSlugElement(connector));
+
+    // Then
+    expect(screen.queryByText(CALLOUT_TEXT, { exact: false })).toBeNull();
+  });
+});
+
+describe('ShareableResourceConnectorSlug - Incompatible platforms warning', () => {
+  const OUTDATED_PLATFORM = {
+    id: 'platform-id',
+    title: 'Production OpenCTI',
+    url: 'https://opencti.acme.com',
+    version: '6.4.0',
+    contract: 'EE',
+    ' $fragmentType': 'useRegisteredPlatformsFragment',
+  } as const;
+
+  const buildIncompatibleConnector = (managerSupported: boolean) => ({
+    ...buildConnector('connector-1', 0),
+    verified: true,
+    manager_supported: managerSupported,
+    minimum_deployable_version: '6.5.0',
+  });
+
+  beforeEach(() => {
+    vi.mocked(useRegisteredPlatforms).mockReturnValue({
+      platforms: [OUTDATED_PLATFORM],
+    });
+  });
+
+  it('should show the warning right under the improve integration callout', () => {
+    // Given
+    const connector = buildIncompatibleConnector(true);
+
+    // When
+    testRender(renderSlugElement(connector));
+
+    // Then
+    const infoAlert = screen.getByRole('status');
+    const warningAlert = screen.getByRole('alert');
+    expect(warningAlert).toHaveTextContent('Service.Connectors.Incompatible');
+    expect(infoAlert.nextElementSibling).toBe(warningAlert);
+  });
+
+  it('should not show the warning when the connector is not deployable by the manager', () => {
+    // Given
+    const connector = buildIncompatibleConnector(false);
+
+    // When
+    testRender(renderSlugElement(connector));
+
+    // Then
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+});
+
+describe('ShareableResourceConnectorSlug - Resource view', () => {
+  beforeEach(() => {
+    startAnalytics();
+    vi.mocked(useRegisteredPlatforms).mockReturnValue({
+      platforms: [
+        {
+          id: 'platform-id',
+          title: 'Production OpenCTI',
+          url: 'https://opencti.acme.com',
+          version: '6.4.0',
+          contract: 'EE',
+        } as RegisteredPlatformsListItem,
+      ],
+      isPending: false,
+    });
+  });
+
+  it.each([
+    ['Resource not deployable', 'the connector has no manager support', false],
+    [
+      'Platform version too old',
+      'the manager supported connector needs a newer platform',
+      true,
+    ],
+  ])(
+    'should send %s as the deploy eligibility when %s',
+    (expected, _context, managerSupported) => {
+      // Given
+      const connector = {
+        ...buildConnector('connector-1', 0),
+        manager_supported: managerSupported,
+        minimum_deployable_version: '6.5.0',
+      };
+
+      // When
+      testRender(renderSlugElement(connector));
+
+      // Then
+      expect(readTrackedEvents('view_item')).toEqual([
+        expect.objectContaining({ deploy_eligibility: expected }),
+      ]);
+    }
+  );
 });

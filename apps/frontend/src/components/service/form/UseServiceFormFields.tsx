@@ -13,8 +13,8 @@ import { FormItem } from '@/components/ui/form';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { useTranslate } from '@/hooks/use-translate';
 import { filterDocumentImages } from '@/utils/documents';
-import { documentItem_fragment$data } from '@generated/documentItem_fragment.graphql';
 import {
+  DocumentItemFragment,
   DocumentMetadataKeyCode,
   FiligranProduct,
   IntegrationType,
@@ -67,8 +67,8 @@ type AvailableFields =
   | 'entity_types'
   | 'images'
   | 'integration_type'
-  | 'active'
   | 'short_description'
+  | 'meta_description'
   | 'slug'
   | 'name'
   | 'vendor_url'
@@ -88,7 +88,7 @@ type AvailableFields =
 interface Props {
   documentType: DocumentType;
   platform: Platform;
-  document?: documentItem_fragment$data;
+  document?: DocumentItemFragment;
   disabledFields?: AvailableFields[];
 }
 
@@ -108,7 +108,7 @@ export const useServiceFormFields = ({
   );
 
   const [imagesToDelete, setImagesToDelete] = useState<string[]>([]);
-  const { setIsDirty } = useDialogContext();
+  const { setUploadsDirty } = useDialogContext();
   const integrationType = integrationTypeMappedByDocumentType[documentType];
   const t = useTranslate();
 
@@ -209,7 +209,7 @@ export const useServiceFormFields = ({
             setImages={setImages}
             imagesToDelete={imagesToDelete}
             setImagesToDelete={setImagesToDelete}
-            setIsDirty={setIsDirty}
+            setUploadsDirty={setUploadsDirty}
           />
         ),
       },
@@ -226,18 +226,11 @@ export const useServiceFormFields = ({
         ),
       },
       integration_type: { fieldType: () => <FormItem hidden={true} /> },
+      status: { fieldType: () => null },
       license_type: {
         label: t('Service.Form.LicenseTypeLabel'),
         inputProps: {
           disabled: disabledFields.includes('license_type'),
-        },
-      },
-      active: {
-        label: t('Service.Form.PublishedPlaceholder', {
-          documentType,
-        }),
-        inputProps: {
-          disabled: disabledFields.includes('active'),
         },
       },
       short_description: {
@@ -245,6 +238,14 @@ export const useServiceFormFields = ({
         inputProps: {
           placeholder: t('Service.Form.ShortDescriptionPlaceholder'),
           disabled: disabledFields.includes('short_description'),
+        },
+      },
+      meta_description: {
+        label: t('Service.Form.MetaDescriptionLabel'),
+        fieldType: 'textarea' as const,
+        inputProps: {
+          placeholder: t('Service.Form.MetaDescriptionPlaceholder'),
+          disabled: disabledFields.includes('meta_description'),
         },
       },
       slug: {
@@ -375,7 +376,7 @@ export const useServiceFormFields = ({
       setImages,
       imagesToDelete,
       setImagesToDelete,
-      setIsDirty,
+      setUploadsDirty,
       disabledFields,
     ]
   );

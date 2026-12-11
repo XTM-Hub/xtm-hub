@@ -3,11 +3,6 @@ import * as matchers from '@testing-library/jest-dom/matchers';
 import { cleanup } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest';
 
-import {
-  getClientEnvironment,
-  registerClientEnvironment,
-} from '@/relay/environment/registry';
-
 import '@testing-library/jest-dom';
 
 import { useIsFeatureEnabled } from '@/hooks/use-is-feature-enabled';
@@ -19,7 +14,7 @@ import {
   useSearchParams,
 } from 'next/navigation';
 
-vi.mock('@/components/error-frontend-log.graphql', () => ({
+vi.mock('@/lib/frontend-error-log', () => ({
   logFrontendError: vi.fn(),
 }));
 
@@ -31,9 +26,11 @@ vi.mock('@/hooks/use-is-feature-enabled', () => ({
   useIsFeatureEnabled: vi.fn(),
 }));
 
-vi.mock('next/image', async () => {
+vi.mock('next/image', async (importOriginal) => {
   const React = await import('react');
   return {
+    // getImageProps stays the real one: it only builds the props of an img.
+    ...(await importOriginal<typeof import('next/image')>()),
     __esModule: true,
     default: ({ src, alt }: { src: string; alt: string }) =>
       React.createElement('img', { src, alt }),
@@ -87,20 +84,21 @@ vi.mock('@/lib/query-client', async (importOriginal) => {
   };
 });
 
-const relayRegistryMocks = vi.hoisted(() => ({
-  getClientEnvironment: vi.fn(),
-  registerClientEnvironment: vi.fn(),
+// jsdom is a browser, so the real getSseClient would open a connection to the
+// test origin: hand every subscription a client that never emits.
+vi.mock('@/lib/sse-client', () => ({
+  getSseClient: () => ({
+    subscribe: () => () => {},
+    iterate: () => ({}),
+    dispose: () => {},
+  }),
 }));
 
-vi.mock('@/relay/environment/registry', () => relayRegistryMocks);
-
-let mockedClientEnvironment: ReturnType<typeof getClientEnvironment> = null;
-type RegisterClientEnvironment = Parameters<
-  typeof registerClientEnvironment
->[0];
-
 const setDefaultGlobalMocks = () => {
-  vi.mocked(useRegisteredPlatforms).mockReturnValue({ platforms: [] });
+  vi.mocked(useRegisteredPlatforms).mockReturnValue({
+    platforms: [],
+    isPending: false,
+  });
   vi.mocked(useIsFeatureEnabled).mockReturnValue(false);
   vi.mocked(usePathname).mockReturnValue('/mock');
   vi.mocked(useRouter).mockReturnValue({
@@ -115,22 +113,9 @@ const setDefaultGlobalMocks = () => {
   vi.mocked(useSearchParams).mockReturnValue(
     new URLSearchParams() as unknown as ReturnType<typeof useSearchParams>
   );
-  vi.mocked(registerClientEnvironment).mockImplementation(
-    (environment: RegisterClientEnvironment) => {
-      mockedClientEnvironment = environment;
-    }
-  );
-  vi.mocked(getClientEnvironment).mockImplementation(
-    () => mockedClientEnvironment
-  );
-  registerClientEnvironment(null);
 };
 
 setDefaultGlobalMocks();
-
-// relay-test-utils expects a global jest object internally.
-// @ts-expect-error
-global.jest = vi;
 
 class ResizeObserverMock {
   observe() {}

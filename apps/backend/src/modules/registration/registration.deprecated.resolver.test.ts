@@ -17,7 +17,7 @@ import { requestContext } from '../../context/request.context';
 import { PortalContext } from '../../model/portal-context';
 import { BadRequestErrorCode } from '../../utils/error/error.code';
 import { ErrorType } from '../../utils/error/error.type';
-import { PLATFORM_TOKEN_HEADER } from '../security-management/token/platform-token.util';
+import { PLATFORM_TOKEN_HEADER } from '../security-management/token/platform-headers.const';
 import { RegistrationApp } from './registration.app';
 import registrationResolver from './registration.resolver';
 
@@ -68,7 +68,7 @@ describe('registration query resolver', () => {
       }
 
       const platformId = uuidv4();
-      const token = await RegistrationApp.registerPlatform({
+      const { token } = await RegistrationApp.registerPlatform({
         organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         platform: {
           id: platformId,

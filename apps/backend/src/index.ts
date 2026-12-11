@@ -4,11 +4,7 @@ import cors from 'cors';
 import express from 'express';
 
 import config from 'config';
-import promBundle from 'express-prom-bundle';
-import expressSession, {
-  SessionData,
-  SessionOptions,
-} from 'express-session/index.js';
+import { SessionData } from 'express-session/index.js';
 import { createHandler } from 'graphql-sse/lib/use/express';
 import graphqlUploadExpress from 'graphql-upload/graphqlUploadExpress.mjs';
 import { printSchema } from 'graphql/utilities/index.js';
@@ -19,6 +15,11 @@ import portalConfig from './config';
 import { initCronJobs, stopCronJobs } from './crons';
 import { PortalContext } from './model/portal-context';
 import { UserLoadUserBy } from './model/user';
+import {
+  apiTokenMiddleware,
+  getApiTokenAuthentication,
+  refuseApiTokenMiddleware,
+} from './modules/api-token/api-token.auth';
 import { DeploymentRequestDataLoader } from './modules/deployment/deployment.dataloader';
 import { DocumentDataLoader } from './modules/document/document.dataloader';
 import { FeatureVotingDataLoader } from './modules/feature-voting/feature-voting.dataloader';
@@ -29,28 +30,39 @@ import { initAuthPlatform } from './modules/security-management/authentication/a
 import { ServiceInstanceDataLoader } from './modules/service/instance/service-instance.dataloader';
 import { SubscriptionDataLoader } from './modules/subscription/subscription.dataloader';
 import { TelemetrySnapshotApp } from './modules/telemetry/telemetry-snapshot.app';
-import {
-  sseActiveConnectionsGauge,
-  sseMessageCounter,
-  sseSubscriptionCounter,
-} from './server/apollo-plugins/metrics';
+import { sseOperationMetrics } from './server/apollo-plugins/metrics';
 import { createApolloServer } from './server/apollo-server';
 import {
   registerEndpoints,
   registerReadOnlySessionEndpoints,
 } from './server/endpoints';
+import {
+  withQueryLimitRules,
+  withSubscriptionOnlyRule,
+} from './server/graphql-query-limits';
 import createSchema from './server/graphql-schema';
+import { createHttpMetricsMiddleware } from './server/http-metrics.middleware';
 import platformInit, { minioInit } from './server/initialize';
 import { seedDevelopmentConnectors } from './server/initialize.helper';
 import { requestContextMiddleware } from './server/request-context.middleware';
 import { createSseSchemaDetailsOptions } from './server/schema-details';
-import { ReadOnlySessionStore } from './server/session/read-only-session.store';
+import { securityHeadersMiddleware } from './server/security-headers.middleware';
+import {
+  createSessionMiddlewares,
+  SESSION_MAX_AGE,
+} from './server/session/session.middleware';
 import { getSessionStoreInstance } from './session-store-manager';
 import { initShutdown, registerShutdownHook } from './shutdown';
+import { esDbClient } from './thirdparty/elasticsearch/client';
 import { runESMigrations } from './thirdparty/elasticsearch/migrate';
 import { PgBossApp } from './thirdparty/pgboss/pgboss';
 import { logApp } from './utils/app-logger.util';
 import { getErrorStringProperty } from './utils/error/error-guard.util';
+import {
+  apiTokenRateLimiter,
+  createGraphqlRateLimiters,
+  graphqlValidationErrorThrottleMiddleware,
+} from './utils/rate-limit.util';
 import {
   startSessionCleanup,
   stopSessionCleanup,
@@ -104,39 +116,21 @@ app.set('trust proxy', portalConfig.trust_proxy);
 logApp.info('[TRUST-PROXY] Express trust proxy set', {
   trustProxy: portalConfig.trust_proxy,
 });
-const SESSION_MAX_AGE = 24 * 60 * 60 * 1000; // 1 day
-const sessionStore = getSessionStoreInstance();
-const sessionOptions: SessionOptions = {
-  name: portalCookieName,
-  store: sessionStore,
-  secret: portalCookieSecret,
-  saveUninitialized: false,
-  proxy: true,
-  rolling: false,
-  resave: false,
-  cookie: {
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: portalConfig.environment !== 'development',
-    maxAge: SESSION_MAX_AGE,
-  },
-};
-const sessionMiddleware = expressSession(sessionOptions);
-// For the public routes that must not write to the session (no save, no touch): they only read an existing one
-const readOnlySessionMiddleware = expressSession({
-  ...sessionOptions,
-  store: new ReadOnlySessionStore(sessionStore),
-});
+const { sessionMiddleware, readOnlySessionMiddleware } =
+  createSessionMiddlewares({
+    name: portalCookieName,
+    secret: portalCookieSecret,
+    store: getSessionStoreInstance(),
+  });
+app.use(securityHeadersMiddleware);
 // Default express.json() limit (100kb) is too small for GraphQL mutations
 // carrying an inline base64 payload (e.g. a single connector logo ingested
 // via ingestManifestFragments - some logos alone are several MB), so it is
 // raised here for the whole API.
 app.use(express.json({ limit: '7mb' }));
 // Prometheus metrics. Before the session middleware, so that the routes registered before it are measured too
-const metricsMiddleware = promBundle({
-  customLabels: {
-    app: 'xtm-hub-api',
-  },
+const metricsMiddleware = createHttpMetricsMiddleware({
+  mountPaths: [PORTAL_GRAPHQL_PATH, PORTAL_WEBSOCKET_PATH],
 });
 app.use(metricsMiddleware);
 // Before the session middleware, which would renew the session of a logged in user on every request
@@ -271,6 +265,14 @@ if (
   fs.writeFileSync('../frontend/schema.graphql', printedSchema);
 }
 
+// CORS of the GraphQL endpoints before the API token middleware, which may answer 401 or 429 itself: a browser client
+// must be able to read those answers
+app.use(
+  [PORTAL_GRAPHQL_PATH, PORTAL_WEBSOCKET_PATH],
+  cors<cors.CorsRequest>(PORTAL_CORS_OPTIONS)
+);
+// Before the request context: a Bearer API token sets the user every later layer reads
+app.use(apiTokenMiddleware);
 app.use(requestContextMiddleware);
 
 const server = createApolloServer({
@@ -298,13 +300,13 @@ declare module 'express-session' {
 
 const middlewareExpress = expressMiddleware(server, {
   context: async ({ req, res }) => {
-    const { user } = req.session;
+    // A Bearer API token (apiTokenMiddleware) runs the request as its user, narrowed to the token's organization
+    // and scope; otherwise the session user
+    const user = getApiTokenAuthentication(req)?.user ?? req.session.user;
     // extract id, only done for request with id directly
     if (req?.body?.variables?.id) {
       req.body.variables.id = extractId(req.body.variables.id);
     }
-
-    // TODO Add build session from request authorization
 
     // user may be undefined for unauthenticated requests;
     // the @auth directive enforces authentication before any resolver accesses it.
@@ -333,6 +335,9 @@ const sseSchemaDetailsOptions = createSseSchemaDetailsOptions(
 const handler = createHandler({
   schema,
   ...sseSchemaDetailsOptions,
+  validate: withSubscriptionOnlyRule(
+    withQueryLimitRules(sseSchemaDetailsOptions.validate)
+  ),
   context: async (_req) => {
     const session = await new Promise((resolve) => {
       sessionMiddleware(_req.raw, {} as express.Response, () =>
@@ -342,43 +347,37 @@ const handler = createHandler({
     const { user } = session as SessionData;
     // if (!user) throw new GraphQLError("You must be logged in", { extensions: { code: 'UNAUTHENTICATED' } });
     // TODO Add build session from request authorization
-    return { user, req: _req };
+    // `req` is the Express request on both transports, as `PortalContext` declares: graphql-sse's own request has no
+    // `ip` and keeps the Express one in `raw`.
+    return { user, req: _req.raw };
   },
 
-  onComplete: async (_ctx, msg) => {
-    sseActiveConnectionsGauge.dec({
-      subscription: msg.context.res.req.body?.operationName ?? 'Unknown',
-    });
-  },
-  onSubscribe: async (_ctx, msg) => {
-    sseActiveConnectionsGauge.inc({
-      subscription: msg.operationName ?? 'Unknown',
-    });
-    sseSubscriptionCounter.inc({
-      subscription: msg.operationName ?? 'Unknown',
-    });
+  onOperation: (ctx, _req, args) => {
+    sseOperationMetrics.onOperation(ctx, args);
   },
   onNext: async (ctx, req, result) => {
-    sseMessageCounter.inc({
-      subscription: req.context.res.req.body?.operationName ?? 'Unknown',
-    });
+    sseOperationMetrics.onNext(ctx);
     return sseSchemaDetailsOptions.onNext?.(ctx, req, result);
+  },
+  onComplete: (ctx) => {
+    sseOperationMetrics.onComplete(ctx);
   },
 });
 
-app.use(
-  PORTAL_WEBSOCKET_PATH,
-  cors<cors.CorsRequest>(PORTAL_CORS_OPTIONS),
-  json(),
-  handler
-);
+const graphqlRateLimiters = createGraphqlRateLimiters();
 app.use(
   PORTAL_GRAPHQL_PATH,
   sessionMiddleware,
-  cors<cors.CorsRequest>(PORTAL_CORS_OPTIONS),
+  ...graphqlRateLimiters,
+  graphqlValidationErrorThrottleMiddleware,
   json(),
+  apiTokenRateLimiter,
   middlewareExpress
 );
+// An API token authenticates PORTAL_GRAPHQL_PATH only: every route mounted from here on refuses it. CORS of both
+// GraphQL endpoints is applied before the API token middleware, so a browser client can read the refusal
+app.use(refuseApiTokenMiddleware);
+app.use(PORTAL_WEBSOCKET_PATH, ...graphqlRateLimiters, json(), handler);
 
 // endregion
 
@@ -389,6 +388,7 @@ if (!process.env.VITEST_MODE || process.env.START_DEV_SERVER) {
   // Ensure migrate the schema
   await dbMigration.migrate();
 
+  await esDbClient.init();
   await runESMigrations();
 
   await platformInit();

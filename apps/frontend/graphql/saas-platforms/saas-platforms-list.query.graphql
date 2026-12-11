@@ -34,24 +34,92 @@ fragment SaasPlatformRow on SaasPlatform {
 }
 
 query SaasManagerPlatformsList(
-  $page: Int!
-  $pageSize: Int!
+  $first: Int!
+  $after: ID
   $orderBy: SaasPlatformOrdering!
   $orderMode: OrderingMode!
   $searchTerm: String
-  $product: SaasProduct
+  $products: [SaasProduct!]
+  $plans: [SaasPlatformPlan!]
+  $contractEnds: [SaasPlatformContractEnd!]
+  $contractEndRange: SaasPlatformContractEndRangeInput
+  $hubConnections: [SaasPlatformHubConnection!]
+  $health: [SaasPlatformHealth!]
+  $quickFilter: SaasPlatformQuickFilter
 ) {
   saasManagerPlatforms(
-    page: $page
-    pageSize: $pageSize
+    first: $first
+    after: $after
     orderBy: $orderBy
     orderMode: $orderMode
     searchTerm: $searchTerm
-    product: $product
+    products: $products
+    plans: $plans
+    contractEnds: $contractEnds
+    contractEndRange: $contractEndRange
+    hubConnections: $hubConnections
+    health: $health
+    quickFilter: $quickFilter
   ) {
     totalCount
-    platforms {
-      ...SaasPlatformRow
+    edges {
+      node {
+        ...SaasPlatformRow
+      }
     }
+  }
+}
+
+query SaasManagerPlatformFacets(
+  $searchTerm: String
+  $products: [SaasProduct!]
+  $plans: [SaasPlatformPlan!]
+  $contractEnds: [SaasPlatformContractEnd!]
+  $contractEndRange: SaasPlatformContractEndRangeInput
+  $hubConnections: [SaasPlatformHubConnection!]
+  $health: [SaasPlatformHealth!]
+  $quickFilter: SaasPlatformQuickFilter
+) {
+  saasManagerPlatformFacets(
+    searchTerm: $searchTerm
+    products: $products
+    plans: $plans
+    contractEnds: $contractEnds
+    contractEndRange: $contractEndRange
+    hubConnections: $hubConnections
+    health: $health
+    quickFilter: $quickFilter
+  ) {
+    products {
+      value
+      count
+    }
+    plans {
+      value
+      count
+    }
+    contract_ends {
+      value
+      count
+    }
+    hub_connections {
+      value
+      count
+    }
+    health {
+      value
+      count
+    }
+  }
+}
+
+fragment SaasPlatformQuickFilterCount on FacetBucket {
+  value
+  count
+}
+
+query SaasManagerPlatformQuickFilterCounts {
+  saasManagerPlatformQuickFilterCounts {
+    ...SaasPlatformQuickFilterCount
   }
 }

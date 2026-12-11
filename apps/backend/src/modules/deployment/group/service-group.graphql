@@ -57,52 +57,24 @@ input UpdateBundleUserGroupsInput {
 
 type Query {
   serviceGroups(serviceInstanceId: ServiceInstanceId!): [ServiceGroup!]!
-    @auth(
-      portalCapa: [BYPASS]
-      orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_PLATFORM_REGISTRATION]
-    )
   bundleUserServiceGroups(
     serviceInstanceId: ServiceInstanceId!
   ): [BundleUserServiceGroup!]!
-    @auth(
-      portalCapa: [BYPASS]
-      orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_PLATFORM_REGISTRATION]
-    )
   bundleProducts(serviceInstanceId: ServiceInstanceId!): [PlatformIdentifier!]!
-    @auth(
-      portalCapa: [BYPASS]
-      orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_PLATFORM_REGISTRATION]
-    )
 }
 
 type Mutation {
   updateServiceGroups(input: UpdateServiceGroupsInput!): [ServiceGroup!]!
-    @auth(
-      portalCapa: [BYPASS]
-      orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_PLATFORM_REGISTRATION]
-    )
   addUsersToBundleGroups(
     serviceInstanceId: ServiceInstanceId!
     input: AddUsersToBundleGroupsInput!
   ): [BundleUserServiceGroup!]!
-    @auth(
-      portalCapa: [BYPASS]
-      orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_PLATFORM_REGISTRATION]
-    )
   removeUsersFromBundleGroups(
     serviceInstanceId: ServiceInstanceId!
     userIds: [UserId!]!
   ): [UserId!]!
-    @auth(
-      portalCapa: [BYPASS]
-      orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_PLATFORM_REGISTRATION]
-    )
   updateBundleUserGroups(
     serviceInstanceId: ServiceInstanceId!
     input: UpdateBundleUserGroupsInput!
   ): [BundleUserServiceGroup!]!
-    @auth(
-      portalCapa: [BYPASS]
-      orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_PLATFORM_REGISTRATION]
-    )
 }

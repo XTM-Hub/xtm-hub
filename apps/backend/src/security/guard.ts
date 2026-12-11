@@ -17,20 +17,32 @@ import { UserServiceDomain } from '../modules/user-service/user-service.domain';
 import { logApp } from '../utils/app-logger.util';
 import { ErrorCode } from '../utils/error/error.code';
 import { BadRequestError, ForbiddenAccess } from '../utils/error/error.util';
+import { isValidEmail } from '../utils/verify-email.util';
 import { isUserAdminPlatform } from './access';
+import { ApiTokenReach } from './api-token-reach';
 
 export const securityGuard = {
-  assertUserIsInOrganization: async (
+  // An API token reaches its own organization only: another one is answered as if the user were not a member
+  isUserInOrganization: async (
     user: UserLoadUserBy,
     organizationId: OrganizationId
-  ) => {
+  ): Promise<boolean> => {
+    if (!ApiTokenReach.allowsOrganization(organizationId)) {
+      return false;
+    }
     const [userOrganization] =
       await UserOrganizationDomain.loadUserOrganization({
         user_id: user.id,
         organization_id: organizationId,
       });
+    return !!userOrganization;
+  },
 
-    if (!userOrganization) {
+  assertUserIsInOrganization: async (
+    user: UserLoadUserBy,
+    organizationId: OrganizationId
+  ) => {
+    if (!(await securityGuard.isUserInOrganization(user, organizationId))) {
       throw new Error(ErrorCode.UserIsNotInOrganization);
     }
   },
@@ -85,10 +97,19 @@ export const securityGuard = {
     organizationId?: OrganizationId
   ) => {
     const user = requestContext.requireUser();
+    const targetOrgId = organizationId || user.selected_organization_id;
+
+    // Before the platform administrator check: an API token stays in its organization, with its capabilities
+    const reachableCapabilities =
+      ApiTokenReach.narrowCapabilities(requiredCapabilities);
+    if (
+      (targetOrgId && !ApiTokenReach.allowsOrganization(targetOrgId)) ||
+      (requiredCapabilities.length > 0 && reachableCapabilities.length === 0)
+    ) {
+      throw ForbiddenAccess(ErrorCode.MissingCapabilityOnOrganization);
+    }
 
     if (isUserAdminPlatform(user)) return;
-
-    const targetOrgId = organizationId || user.selected_organization_id;
 
     if (!targetOrgId) {
       throw BadRequestError('Organization context required');
@@ -106,7 +127,7 @@ export const securityGuard = {
         'User_Organization.user_id': user.id,
         'User_Organization.organization_id': targetOrgId,
       })
-      .whereIn('UserOrganization_Capability.name', requiredCapabilities)
+      .whereIn('UserOrganization_Capability.name', reachableCapabilities)
       .first();
 
     if (!userCapabilities) {
@@ -121,8 +142,11 @@ export const securityGuard = {
   ) => {
     if (isUserAdminPlatform(user)) return;
 
-    const [organizationFromEmail] =
-      await OrganizationDomain.loadOrganizationsFromEmail(email);
+    // The lookup only reads the domain after the last "@" (sign-in relies on that), so the address itself is
+    // validated strictly first: a malformed address never belongs to an organization
+    const [organizationFromEmail] = isValidEmail(email)
+      ? await OrganizationDomain.loadOrganizationsFromEmail(email)
+      : [];
 
     if (organizationId !== organizationFromEmail?.id) {
       logApp.warn(

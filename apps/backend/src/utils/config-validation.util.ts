@@ -1,4 +1,10 @@
 import { z } from 'zod';
+import {
+  ENGINE_CLIENT_AUTO,
+  ENGINE_CLIENT_SETTINGS,
+  EngineClientSetting,
+  OPENSEARCH_NOT_SUPPORTED_MESSAGE,
+} from '../thirdparty/elasticsearch/engine-detection';
 import { logApp } from './app-logger.util';
 
 // Zod schema for DevUser organization
@@ -187,18 +193,40 @@ export const validateDevUserPartial = (
 };
 
 /**
- * Parses the Express `trust proxy` hop count. Only a non-negative integer is
- * accepted: Express reads `true` as "trust everything" and a raw string such
- * as "1" (node-config returns env vars as strings) as a list of trusted
- * addresses. 0 becomes `false` so express-rate-limit still flags an
- * unexpected X-Forwarded-For header.
+ * The `internal` trust mode: the proxies are trusted by address, the Express presets for the loopback, link-local and
+ * private ranges (10/8, 172.16/12, 192.168/16, fc00::/7) and the shared address space of carrier-grade NAT
+ * (100.64/10), which some clusters use for their pods. These are the ranges `isPrivateIp` of the rate limiters treats
+ * as inside the network: with one list the limiters never see a client where Express saw a proxy.
+ * `req.ip` is then the first address of X-Forwarded-For, read from the right, that is not one of them: the client,
+ * however many internal hops (ingress, frontend server, sidecar) sit in front of the API. A peer outside these ranges
+ * is not a proxy: its X-Forwarded-For is ignored.
+ *
+ * A caller that is itself inside these ranges (a VPN or on-premises user) is read as a proxy: the walk goes on to the
+ * left and `req.ip` is what that caller wrote there. Its address is client-asserted, not verified.
+ */
+export const TRUST_PROXY_INTERNAL = 'internal';
+export const INTERNAL_PROXY_ADDRESSES = [
+  'loopback',
+  'linklocal',
+  'uniquelocal',
+  '100.64.0.0/10',
+] as const;
+
+/**
+ * Parses the Express `trust proxy` setting: the keyword `internal`, or a non-negative integer hop count. Anything
+ * else is refused: Express reads `true` as "trust everything" and a raw string such as "1" (node-config returns env
+ * vars as strings) as a list of trusted addresses. 0 becomes `false` so express-rate-limit still flags an unexpected
+ * X-Forwarded-For header.
  *
  * An invalid value logs an error and falls back to `false` (trust no proxy)
  * instead of failing the boot. Behind the ingress, `false` makes `req.ip` the
  * front pod IP, so every user then shares one rate-limit key: the error log is
  * the signal to fix TRUST_PROXY.
  */
-export const parseTrustProxy = (value: unknown): number | false => {
+export const parseTrustProxy = (value: unknown): number | false | string[] => {
+  if (value === TRUST_PROXY_INTERNAL) {
+    return [...INTERNAL_PROXY_ADDRESSES];
+  }
   const hops =
     typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
   if (typeof hops !== 'number' || !Number.isSafeInteger(hops) || hops < 0) {
@@ -218,7 +246,8 @@ export const parseTrustProxy = (value: unknown): number | false => {
 export const resolveTrustProxy = (
   configured: unknown,
   localDev: boolean
-): number | false => (localDev ? false : parseTrustProxy(configured));
+): number | false | string[] =>
+  localDev ? false : parseTrustProxy(configured);
 
 // Elasticsearch index name rules: lowercase, no leading '-', '_', '+' or '.',
 // none of \ / * ? " < > | , # : or spaces. '_' is also refused, as it separates
@@ -248,6 +277,52 @@ export const parseEsIndexPrefix = (value: unknown): string => {
     );
   }
   return value;
+};
+
+/**
+ * Parses the Elasticsearch client setting (ELASTIC_ENGINE_CLIENT). Unset or
+ * empty means `auto`: the client is detected from the server at startup.
+ */
+export const parseEsEngineClient = (value: unknown): EngineClientSetting => {
+  if (value === undefined || value === null || value === '') {
+    return ENGINE_CLIENT_AUTO;
+  }
+  if (value === 'opensearch') {
+    throw new Error(OPENSEARCH_NOT_SUPPORTED_MESSAGE);
+  }
+  const setting = ENGINE_CLIENT_SETTINGS.find((allowed) => allowed === value);
+  if (!setting) {
+    throw new Error(
+      `[ELASTICSEARCH] Invalid elasticsearch.engine_client configuration (ELASTIC_ENGINE_CLIENT): expected one of ${ENGINE_CLIENT_SETTINGS.join(', ')}, got ${JSON.stringify(value)}`
+    );
+  }
+  return setting;
+};
+
+// The 8.x client's own default: the 9.x client has none and would wait forever
+export const ES_DEFAULT_REQUEST_TIMEOUT_MS = 600_000;
+
+/**
+ * Parses the Elasticsearch request timeout in milliseconds
+ * (ELASTIC_REQUEST_TIMEOUT), given to both client majors. Unset or empty means
+ * the 8.x client's default, 10 minutes.
+ */
+export const parseEsRequestTimeout = (value: unknown): number => {
+  if (value === undefined || value === null || value === '') {
+    return ES_DEFAULT_REQUEST_TIMEOUT_MS;
+  }
+  const timeout =
+    typeof value === 'string' && /^\d+$/.test(value) ? Number(value) : value;
+  if (
+    typeof timeout !== 'number' ||
+    !Number.isSafeInteger(timeout) ||
+    timeout <= 0
+  ) {
+    throw new Error(
+      `[ELASTICSEARCH] Invalid elasticsearch.request_timeout configuration (ELASTIC_REQUEST_TIMEOUT): expected a positive number of milliseconds, got ${JSON.stringify(value)}`
+    );
+  }
+  return timeout;
 };
 
 // Export schemas for potential reuse

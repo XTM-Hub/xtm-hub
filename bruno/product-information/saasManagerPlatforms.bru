@@ -16,23 +16,41 @@ headers {
 
 body:graphql {
   query SaasManagerPlatforms(
-    $page: Int!
-    $pageSize: Int!
+    $first: Int!
+    $after: ID
     $orderBy: SaasPlatformOrdering!
     $orderMode: OrderingMode!
     $searchTerm: String
-    $product: SaasProduct
+    $products: [SaasProduct!]
+    $plans: [SaasPlatformPlan!]
+    $contractEnds: [SaasPlatformContractEnd!]
+    $contractEndRange: SaasPlatformContractEndRangeInput
+    $hubConnections: [SaasPlatformHubConnection!]
+    $health: [SaasPlatformHealth!]
+    $quickFilter: SaasPlatformQuickFilter
   ) {
     saasManagerPlatforms(
-      page: $page
-      pageSize: $pageSize
+      first: $first
+      after: $after
       orderBy: $orderBy
       orderMode: $orderMode
       searchTerm: $searchTerm
-      product: $product
+      products: $products
+      plans: $plans
+      contractEnds: $contractEnds
+      contractEndRange: $contractEndRange
+      hubConnections: $hubConnections
+      health: $health
+      quickFilter: $quickFilter
     ) {
       totalCount
-      platforms {
+      pageInfo {
+        endCursor
+        hasNextPage
+      }
+      edges {
+        cursor
+        node {
         id
         status
         product
@@ -75,6 +93,7 @@ body:graphql {
             administrator_emails
           }
         }
+        }
       }
     }
   }
@@ -82,12 +101,18 @@ body:graphql {
 
 body:graphql:vars {
   {
-    "page": 1,
-    "pageSize": 25,
-    "orderBy": "customer__name",
+    "first": 25,
+    "after": null,
+    "orderBy": "customer_name",
     "orderMode": "asc",
     "searchTerm": null,
-    "product": null
+    "products": null,
+    "plans": null,
+    "contractEnds": null,
+    "contractEndRange": null,
+    "hubConnections": null,
+    "health": null,
+    "quickFilter": null
   }
 }
 
@@ -97,5 +122,5 @@ settings {
 }
 
 docs {
-  Lists the platforms the SaaS Manager knows, paged, searched, filtered on a product (OCTI, OAEV or ONE) and ordered by it. page counts from 1 and pageSize is at most 500, as the SaaS Manager pages them; a platform without an id is left out. sla_cmtd is a ratio (1 is 100 %). health_issues lists the measures past their limit, the most severe first: empty when the platform is healthy, null when the SaaS Manager has no measure of it. contract_status is ending_soon under 90 days before the end date, ended from it, null without one. registered_platform is the active SaaS registration of the platform in the Hub, null when the Hub does not know it. Needs the BYPASS or READ_SAAS_METRICS capability and the SAAS_METRICS feature flag.
+  Lists the platforms in service the SaaS Manager pushed to the Hub (upsertSaasManagerInstances), paged as the other lists (first, after), searched on the customer name, its technical name, and the name or an administrator email of the organization that owns the platform in the Hub, filtered on products (any of OCTI, OAEV, ONE), plans (any of S, M, L, XL, whatever the case of the plan) and contract ends (any of under_30_days, under_60_days, under_90_days: not ended with less than that many started days left; ended: from the end date on; a platform without an end date has none) or a custom range of end dates (contractEndRange: from and to, UTC days both included, at least one; from after to is refused with INVALID_SAAS_PLATFORM_CONTRACT_END_RANGE), which adds to contractEnds, and hub connections (any of connected: an active SaaS registration in the Hub that is not an XTM One one, the platforms the board links to their metrics; not_connected: the others), and health (any of availability, database, file_storage: the issues health_issues shows, a platform with several matching each; healthy: measured without any issue; a platform without any measure has none), each list null or empty to keep every platform; a platform must match every list given and the search, and ordered as the board shows it by customer_name, organization (the owner of the most recently seen SaaS registration, the one registered_platform shows), product, plan (by size: S, M, L, XL, then the other plans), end_date, database (PostgreSQL, else Elasticsearch), file_storage or availability, a platform without the value last in either direction. sla_cmtd is a ratio (1 is 100 %). health_issues lists the measures past their limit, the most severe first: empty when the platform is healthy, null when the SaaS Manager has no measure of it. contract_status is ending_soon under 90 days before the end date, ended from it, null without one. registered_platform is the active SaaS registration of the platform in the Hub, null when the Hub does not know it. Needs the BYPASS or READ_SAAS_METRICS capability. quickFilter (needs_attention: a health issue, a contract ending in under 90 days or ended; renewals_under_90_days: a contract ending in under 90 days or ended; storage_over_80_percent: database or file_storage issue; sla_below_target: availability issue; not_connected_to_hub: no active SaaS registration in the Hub, as hubConnections not_connected) adds to the search and the filters.
 }

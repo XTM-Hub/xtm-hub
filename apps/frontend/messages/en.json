@@ -7,6 +7,7 @@
     "Collapse": "Collapse",
     "CollapseSidebar": "Collapse sidebar",
     "MadeBy": "Made by",
+    "MadeByBrand": "Made by {brand}",
     "Title": "XTM Hub"
   },
   "Badge": {
@@ -14,11 +15,16 @@
     "Enabled": "Enabled",
     "Published": "Published"
   },
+  "DocumentStatus": {
+    "Draft": "Draft",
+    "InValidation": "In validation",
+    "Published": "Published"
+  },
   "CapabilityDescription": {
     "Capabilities": {
       "ADMINISTRATE_ORGANIZATION": "Grants every capability within the organization",
       "MANAGE_ACCESS": "Ability to invite other users to this organization",
-      "MANAGE_PLATFORM_REGISTRATION": "Ability to connect and disconnect products, and to start, cancel and manage trials",
+      "MANAGE_PLATFORM_REGISTRATION": "Ability to connect and disconnect products, and to start, cancel and manage trials. For SaaS customers, ability to see metrics of the product.",
       "MANAGE_SUBSCRIPTION": "Ability to manage and subscribe the organization to services"
     },
     "Description": "You can add specific capabilities to Filigran users",
@@ -27,36 +33,65 @@
   "CSMBoard": {
     "Customer": "Customer",
     "Organization": "Organization",
-    "Administrators": "Administrators",
     "Products": "Products",
     "ProductVersion": "Version: {version}",
-    "AllProducts": "All products",
     "Plan": "Plan",
+    "Plans": "Plans",
     "Health": "Health",
     "Healthy": "Healthy",
+    "Sla": "SLA",
     "HealthSla": "SLA {percent}",
     "HealthDatabase": "Database {percent}",
     "HealthFileStorage": "File storage {percent}",
     "Database": "Database",
     "FileStorage": "File storage",
     "Availability": "Availability",
-    "Version": "Version",
     "ContractEnd": "Contract end",
+    "ContractEndUnder30Days": "Under 30 days",
+    "ContractEndUnder60Days": "Under 60 days",
+    "ContractEndUnder90Days": "Under 90 days",
+    "ContractEndEnded": "Ended",
+    "ContractEndCustom": "Custom",
+    "ContractEndFrom": "From",
+    "ContractEndTo": "To",
+    "ContractEndRangeInvalid": "Pick a date on or after the From date.",
+    "HubConnection": "Hub connection",
     "EndsIn": "in {days} d",
     "ContractEnded": "Ended",
     "Link": "SaaS metrics",
     "AskCustomer": "Ask your customer to connect their product",
     "ViewMetrics": "View metrics",
     "SearchPlatform": "Search platform",
+    "SearchPlatformPlaceholder": "Customer, organization or admin email",
     "ClearSearch": "Clear search",
+    "QuickFilters": {
+      "Title": "Quick filters",
+      "CountUnavailable": "Count unavailable",
+      "NeedsAttention": {
+        "Label": "Needs attention",
+        "Hint": "Health issue or renewal soon"
+      },
+      "Renewals": {
+        "Label": "Renewals < 90 days",
+        "Hint": "Contract end under 90 days"
+      },
+      "Storage": {
+        "Label": "Storage over 80%",
+        "Hint": "Database or file storage"
+      },
+      "Sla": {
+        "Label": "SLA below 99.98%",
+        "Hint": "Availability this month"
+      },
+      "NotConnected": {
+        "Label": "Not connected to Hub",
+        "Hint": "No customer metrics page"
+      }
+    },
     "Tour": {
-      "GuidedTour": "Guided tour",
-      "Close": "Close the tour",
-      "PreviousStep": "Go to previous step",
-      "NextStep": "Go to next step",
-      "GoToStep": "Go to step {step}",
       "Table": "This board lists every SaaS platform from the SaaS Manager, with the data it reports.",
-      "Search": "Search for a platform by customer name.",
+      "Search": "Search for a platform by customer name, organization or organization admin email.",
+      "Filters": "Narrow the list down by product, plan, contract end, Hub connection or health, and combine the filters as you need.",
       "ProductFilter": "Show only the platforms of one product.",
       "HubColumns": "These columns fill in once the customer connects their product to XTM Hub. Click \"{viewMetrics}\" for more metrics on the platform.",
       "HoverDetails": "Hover over a cell in these columns for details: administrator emails, product version and exact contract end date.",
@@ -109,6 +144,14 @@
     "CE": "Community Edition",
     "EE": "Enterprise Edition",
     "TRIAL": "Free trial"
+  },
+  "PlatformStatuses": {
+    "active": "Active",
+    "inactive": "Inactive"
+  },
+  "CommercialModels": {
+    "SAAS": "SaaS",
+    "OTHER": "Other"
   },
   "XtmPlatformTrial": {
     "BundleInfo": {
@@ -346,6 +389,7 @@
       "ROLE_PORTAL_NOT_FOUND": "Role not found",
       "ROLE_PORTAL_ALREADY_EXISTS": "This role already exists",
       "ROLE_PORTAL_PROTECTED": "This role is used by the platform: it cannot be renamed or deleted, and ADMIN must keep BYPASS",
+      "SET_USER_PASSWORD_NOT_ALLOWED": "You are not allowed to set a user's password on this platform",
       "COMPETITOR_DOMAIN_ALREADY_EXISTS": "A competitor with the same domain already exists",
       "DEPLOYMENT_FEEDBACK_ALREADY_EXISTS": "Deployment feedback already exists",
       "COMPETITOR_NOT_FOUND": "Competitor not found",
@@ -388,6 +432,7 @@
       "EMAIL_OUTSIDE_ORGANIZATION_ERROR": "You cannot add a user whose email domain is outside your organization",
       "EPIC_CREATE_ERROR": "An error occurred while creating the epic.",
       "EPIC_UPDATE_ERROR": "An error occurred while updating the epic.",
+      "FORBIDDEN_ACCESS": "You are not allowed to perform this action",
       "FREE_TRIAL_ALREADY_EXISTS": "A free trial already exists for your organization",
       "GRANT_CAPABILITIES_ON_ORGANIZATION_FIRST": "You must grant capabilities on organization first",
       "HUBSPOT_ERROR": "An error occurred while contacting us",
@@ -396,19 +441,29 @@
       "INTEGRATION_TYPE_NOT_RECOGNIZED": "This type of integration is not recognized",
       "INVALID_ACTION_SIZE": "An unknown error occurred",
       "INVALID_CONTENT_TRANSLATION_KEY": "Invalid content key",
+      "INVALID_DOCUMENT_CREATION_STATUS": "A resource can only be created as a draft or in validation",
       "INVALID_DOCUMENT_STATUS_TRANSITION": "This status change is not allowed for this resource",
       "INVALID_EMAIL": "The email should be in valid format.",
+      "INVALID_IDENTIFIER": "The identifier is not valid.",
       "INVALID_IMAGE_URL": "The image URL is not valid",
+      "INVALID_INPUT": "The request contains an invalid value.",
       "INVALID_MANIFEST_VERSION_FORMAT": "The manifest version format is invalid",
       "INVALID_PLATFORM_CONFIGURATION": "Platform configuration is invalid",
       "INVALID_PLATFORM_ID": "An unknown error occurred",
       "INVALID_PLATFORM_IDENTIFIER": "Platform identifier is invalid",
       "INVALID_PLATFORM_VERSION": "Invalid platform version",
+      "INVALID_RELEASE_DATE": "Invalid release date",
+      "INVALID_SAAS_PLATFORM_CONTRACT_END_RANGE": "The contract end range is invalid: the start date must be on or before the end date.",
       "INVALID_SSO_GROUP_ROLE_PORTAL": "Invalid SSO group or role",
       "INVALID_ROLE_PORTAL": "Invalid role",
       "IS_PLATFORM_REGISTERED_UNKNOWN_ERROR": "An unknown error occurred during product connection",
       "LOAD_CAPABILITIES_ERROR": "An error occurred while loading capabilities",
       "LIST_FACET_ERROR": "An unknown error occurred while listing facets",
+      "META_DESCRIPTION_INVALID_DASH": "The meta-description must use plain hyphens (-), not long dashes (— or –)",
+      "META_DESCRIPTION_MATCHES_TITLE": "The generated meta-description must not start with the name of the resource",
+      "META_DESCRIPTION_REQUIRED": "The meta-description is required",
+      "META_DESCRIPTION_TOO_SHORT": "The generated meta-description, product and type included, must contain at least 120 characters",
+      "META_DESCRIPTION_TOO_LONG": "The generated meta-description, product and type included, must not exceed 160 characters",
       "MISSING_AUTO_REGISTER_PLATFORM_ARGUMENT": "Missing auto connection product argument",
       "MISSING_CAPABILITY_ON_ORGANIZATION": "Missing permissions",
       "MISSING_CAPABILITY_ON_SERVICE": "Missing permissions",
@@ -420,10 +475,10 @@
       "NEWS_FEED_ITEM_NOT_FOUND": "News feed item not found",
       "NO_ASYNC_CONTEXT_AVAILABLE": "An unknown error occurred",
       "NOT_ALLOWED_BY_DEPLOYMENT_STATUS": "An unknown error occurred",
+      "NOT_FOUND": "The requested resource was not found",
       "ORGANIZATION_NOT_FOUND": "Organization not found",
       "ORGANIZATION_SAME_DOMAIN_EXISTS": "An organization with the same domain already exists",
       "ORGANIZATION_SAME_NAME_EXISTS": "An organization with the same name already exists",
-      "ORGANIZATIONS_DOES_NOT_MATCH_SELECTED_ORGANIZATION": "You are not allowed to do this",
       "PENDING_USER_NOT_FOUND": "This user has no pending request to join the organization",
       "PLATFORM_CONFIGURATION_NOT_FOUND": "Platform configuration was not found",
       "PLATFORM_NOT_REGISTERED": "The platform is not connected",
@@ -449,7 +504,10 @@
       "TENANT_ID_MANDATORY": "Tenant id is mandatory",
       "TENANT_ID_NOT_SUPPORTED": "This platform does not support tenants",
       "TOO_MANY_EMAILS": "You can invite at most 50 emails at once",
+      "TOO_MANY_REQUESTS": "Too many requests. Please try again later.",
       "TRANSFER_ME_ERROR": "Error while requesting personal space transfer.",
+      "TRIAL_PLATFORM_CANNOT_BE_UNREGISTERED": "A trial platform cannot be unregistered",
+      "UNAUTHENTICATED": "You must be signed in to do this",
       "UNKNOWN_ERROR": "An unknown error occurred",
       "UNREGISTER_PLATFORM_UNKNOWN_ERROR": "An unknown error occurred during platform unregistration",
       "UPDATE_PLATFORM_SERVICE_METADATA_ERROR": "An error occurred while updating platform service metadata",
@@ -472,7 +530,10 @@
       "VOTABLE_FEATURE_PRODUCT_LOCKED": "This feature already collected votes, its product can no longer be changed",
       "VOTABLE_FEATURE_PRODUCT_NOT_VOTABLE": "This product is not open to voting",
       "COPY_FEATURES_FROM_ANOTHER_ROADMAP": "Features can only be copied from a round of the same roadmap",
-      "VOTABLE_FEATURE_MUTATION_ERROR": "An error occurred while saving the feature"
+      "VOTABLE_FEATURE_MUTATION_ERROR": "An error occurred while saving the feature",
+      "INVALID_API_TOKEN": "The token name or expiration date is not valid",
+      "NOT_ALLOWED_WITH_API_TOKEN": "This action is not allowed with an API token",
+      "READ_ONLY_API_TOKEN": "This API token can only read"
     },
     "SomethingWentWrong": "Something went wrong",
     "YouAreNotAuthorized": "You are not authorized to get this page."
@@ -705,26 +766,32 @@
     "AICatalog": "AI Catalog",
     "ComingSoon": "Coming soon",
     "MyProduct": "My product",
-    "MyProducts": "My products"
+    "MyProducts": "My products",
+    "MainNavigation": "Main navigation"
   },
   "MenuLinks": {
     "Home": "Home",
-    "UseCase": "Use Case",
-    "SolutionCategory": "Solution category",
-    "Organization": "Organization",
-    "Parameter": "Parameter",
     "Profile": "Profile",
     "Security": "Security",
-    "Service": "Service",
     "Settings": "Settings",
     "SettingsLabel": "Settings menu",
-    "Users": "Users",
-    "Competitor": "Competitor",
-    "NewsFeed": "News Feed",
+    "MyTeam": "My team",
+    "NewsFeed": "News feed",
     "VotingRound": "Feature voting",
     "Roles": "Roles",
-    "ManageTrials": "Manage trials",
-    "CSMBoard": "CSM board"
+    "CSMBoard": "CSM board",
+    "Parameters": "Parameters",
+    "Organization": "Organization",
+    "Competitors": "Competitors",
+    "Trials": "Trials",
+    "UseCases": "Use cases",
+    "SolutionCategories": "Solution categories",
+    "Services": "Services",
+    "SettingsAccess": "Access",
+    "SettingsCommunity": "Community",
+    "SettingsManagement": "Management",
+    "ServiceCatalog": "Service catalog",
+    "RegisteredPlatforms": "Registered platforms"
   },
   "NewsFeedAdminPage": {
     "Title": "Title",
@@ -801,6 +868,10 @@
     "SearchOrganizationWithEmail": "Search organization with email..."
   },
   "OrganizationForm": {
+    "Administrators": "Administrators",
+    "AdministratorsPopoverTitle": "Administrators ({count})",
+    "CopyAdministratorEmail": "Copy {email}",
+    "CopyAll": "Copy all",
     "CreateOrganization": "Create organization",
     "DeleteOrganization": "Delete organization",
     "Domains": "Domains",
@@ -812,8 +883,13 @@
       "DuplicateName": "An organization with this name already exists",
       "Name": "Organization name is required"
     },
+    "Members": "Members",
     "Name": "Name",
-    "SureDeleteOrganization": "Are you sure you want to delete this organization {organizationName}? This action can not be undone."
+    "NoAdministrator": "No administrator",
+    "OtherAdministrators": "+{count} more {count, plural, one {administrator} other {administrators}}",
+    "SeeMembers": "See members",
+    "SureDeleteOrganization": "Are you sure you want to delete this organization {organizationName}? This action can not be undone.",
+    "Total": "Total"
   },
   "OrganizationInServiceAction": {
     "AddOrganization": "Subscribe organization to the",
@@ -947,6 +1023,90 @@
     "xtmhub": "XTM Hub",
     "xtmone": "XTM One"
   },
+  "ApiTokens": {
+    "Column": {
+      "Expires": "Expires",
+      "LastUsed": "Last used",
+      "Name": "Name",
+      "Organization": "Organization",
+      "Scope": "Scope",
+      "Status": "Status"
+    },
+    "Create": {
+      "Description": "The token acts as you in the organization you choose, with the scope you choose.",
+      "Open": "Create token",
+      "Submit": "Create token",
+      "Title": "Create an API token"
+    },
+    "Created": {
+      "Copied": "Token copied",
+      "Copy": "Copy token",
+      "CopyFailed": "The token could not be copied: select it and copy it by hand.",
+      "Description": "This is the only time the token {name} is shown. Store it in a secret manager; if you lose it, revoke it and create a new one.",
+      "Done": "Done",
+      "Helper": "Send it in the Authorization header: Bearer followed by the token.",
+      "Title": "Copy your API token now",
+      "Token": "API token"
+    },
+    "Description": "Tokens let a script or an integration such as Filigran Copilot call the XTM Hub API as you, in one organization. A token never has more rights than you.",
+    "Empty": "No API token yet. Create one to connect a script or an integration.",
+    "Field": {
+      "Expiration": "Expiration",
+      "ExpiresOn": "Expires on {date}",
+      "Name": "Name",
+      "NameError": "Enter a name of 100 characters at most",
+      "NameHelper": "What uses this token, so you recognise it later.",
+      "NamePlaceholder": "Filigran Copilot",
+      "Organization": "Organization",
+      "OrganizationError": "Choose an organization",
+      "Scope": "Scope",
+      "ExpirationInfo": "After this date the API refuses the token and you create a new one. Example: 90 days for an integration. A shorter lifetime limits the damage of a leaked token.",
+      "InfoLabel": "About {field}",
+      "NameInfo": "A label for you only, the API never reads it. Example: Filigran Copilot. It cannot be changed later: revoke the token and create a new one.",
+      "OrganizationHelper": "The token cannot switch to another organization.",
+      "OrganizationInfo": "The token works in this organization only, with your rights there. Example: your company's organization. To reach another organization, create another token.",
+      "ScopeInfo": "How far the token can go, never beyond your own rights. Example: Read for a dashboard, Read and write for an integration that creates content."
+    },
+    "Lifetime": "{count, plural, one {# day} other {# days}}",
+    "NeverUsed": "Never used",
+    "PersonalSpace": "Personal space",
+    "Revoke": "Revoke",
+    "RevokeDialog": {
+      "Text": "Every script or integration using {name} loses access at once. This cannot be undone.",
+      "Title": "Revoke this API token?"
+    },
+    "RevokeNamed": "Revoke the token {name}",
+    "Revoked": "Token {name} revoked",
+    "Scope": {
+      "admin": "Admin",
+      "read": "Read",
+      "read_write": "Read and write"
+    },
+    "ScopeHelp": {
+      "admin": "Admin: your organization and platform administration rights, as you have them today. Give it only to a tool you trust.",
+      "read": "Read: queries only, without organization administration. Nothing can be changed.",
+      "read_write": "Read and write: queries and changes, without organization administration or platform administration."
+    },
+    "Status": {
+      "active": "Active",
+      "expired": "Expired",
+      "revoked": "Revoked"
+    },
+    "Title": "API tokens",
+    "ScopeOption": {
+      "admin": "Your administration rights too, as you have them.",
+      "read": "Queries only, without administration. Nothing can be changed.",
+      "read_write": "Queries and changes, without administration."
+    },
+    "Toolbar": {
+      "AllOrganizations": "All organizations",
+      "AllScopes": "All scopes",
+      "AllStatuses": "All statuses",
+      "NoMatch": "No token matches the search or the filters.",
+      "Search": "Search by name or prefix",
+      "Total": "{count, plural, one {# token} other {# tokens}}"
+    }
+  },
   "ProfilePage": {
     "Picture": "Picture",
     "Preferences": {
@@ -969,7 +1129,9 @@
       "TransferPersoSpace": "Transfer personal space",
       "Transfer": "Transfer",
       "TransferConfirmSentence": "Are you sure you want to transfer your personal space's subscriptions? While the new user has not confirmed by email, it won't be effective."
-    }
+    },
+    "AvatarAlt": "Avatar of {name}",
+    "AvatarAltWithoutName": "Avatar"
   },
   "Register": {
     "AnotherOrganization": {
@@ -1008,6 +1170,7 @@
         "NotConnected": "Connection lost",
         "NotConnectedDetails": "You should connect your product again."
       },
+      "OrganizationName": "Organization: {name}",
       "ProductName": "Product name",
       "Product": "Product",
       "ProductURL": "Product URL",
@@ -1024,6 +1187,14 @@
       "PlatformVersion": "Platform version"
     },
     "Metrics": {
+      "AccessRequest": {
+        "Title": "Ask for access to SaaS metrics",
+        "Description": "SaaS metrics show this platform's storage, availability and subscription. To see them, you need the \"Manage platform registration\" capability.",
+        "AdministratorList": "An organization administrator can grant it to you:",
+        "SeeDocumentation": "See documentation",
+        "EmailSubject": "Access to the SaaS metrics of {platform}",
+        "EmailBody": "Hello,\n\nCould you please grant me the \"Manage platform registration\" capability so that I can see the SaaS metrics of {platform}?\n\nThank you!"
+      },
       "Title": "Usage & health",
       "StorageTitle": "Storage consumption",
       "Unavailable": "The metrics are currently unavailable",
@@ -1076,8 +1247,24 @@
         "Approaching": "Approaching capacity",
         "Over": "Over capacity"
       },
+      "ByteSize": {
+        "Byte": "{value} B",
+        "Kibibyte": "{value} KiB",
+        "Mebibyte": "{value} MiB",
+        "Gibibyte": "{value} GiB",
+        "Tebibyte": "{value} TiB",
+        "Pebibyte": "{value} PiB"
+      },
       "MaxCapacity": "Max capacity",
-      "UsedOfLimit": "<highlight>{used}</highlight> <secondary>of {limit}</secondary>"
+      "UsedOfLimit": "<highlight>{used}</highlight> <secondary>of {limit}</secondary>",
+      "GuidedTourAvailability": "Guided tour only available to CSM",
+      "Tour": {
+        "Source": "These metrics come from the SaaS Manager. XTM Hub shows them as they are, without any processing.",
+        "Database": "This chart shows the {database} usage of the platform compared to what the customer's plan allows. It is not the Grafana dashboard: Grafana compares the raw usage to the disk size allocated to the platform, a safeguard that keeps the platform from crashing, so it can never go above 100%. Here, the usage is compared to what the customer pays for, and can go over 100%.",
+        "FileStorage": "This chart shows the S3 file storage usage of the platform compared to what the customer's plan allows. As for the database, it is not the Grafana dashboard: Grafana compares the raw usage to the disk size allocated to the platform, a safeguard that keeps the platform from crashing, so it can never go above 100%. Here, the usage is compared to what the customer pays for, and can go over 100%.",
+        "ChartAxes": "On each chart, the horizontal axis shows time and the vertical axis the storage used, in GiB. Change the period shown by clicking 30, 90 or 180 days at the top.",
+        "Sla": "This chart shows the SLA availability of the platform, day by day. Green bars are at or above the contractual rate ({target}), orange ones below it. Grey bars have no data, or no data yet."
+      }
     },
     "Error": {
       "Capability": {
@@ -1336,6 +1523,9 @@
       "LogoLabel": "Logo",
       "ManagerSupportedLabel": "Manager supported",
       "ManageAccessCapabilityLabel": "Manage access: The user can invite other users from his/her organization to this service",
+      "MetaDescriptionCurrentLength": "{error} (currently {length} characters)",
+      "MetaDescriptionLabel": "Meta-description",
+      "MetaDescriptionPlaceholder": "For SEO: the whole sentence needs 120 to 160 characters, with plain hyphens (-) only, no long dashes (— or –).",
       "MinimumDeployableVersionLabel": "{platform} deployable from hub version",
       "MinimumDeployableVersionPlaceholder": "1.0.0",
       "NameLabel": "Name",
@@ -1343,7 +1533,6 @@
       "PlaybookSupportedLabel": "Playbook supported",
       "ProductVersionLabel": "{platform} compatibility version",
       "ProductVersionPlaceholder": "1.0.0",
-      "PublishedPlaceholder": "Is the {documentType} published?",
       "LicenseTypeLabel": "License type",
       "Restore": "Restore",
       "SelectImage": "Select image(s)",
@@ -1364,7 +1553,11 @@
       "VendorUrlLabel": "Vendor link (url)",
       "VerifiedLabel": "Verified",
       "EntityTypesLabel": "Entity types",
-      "EntityTypesPlaceholder": "Add entity types"
+      "EntityTypesPlaceholder": "Add entity types",
+      "SaveAsDraft": "Save as draft",
+      "RequestValidation": "Request validation",
+      "Save": "Save",
+      "Publish": "Publish"
     },
     "OpenctiIntegrations": {
       "Actions": {
@@ -1400,6 +1593,7 @@
         },
         "Verified": {
           "Label": "Status",
+          "Description": "Filter applicable to connectors only",
           "Placeholder": "Status...",
           "Verified": "Supported by Filigran",
           "Unverified": "Supported by Community"
@@ -1421,10 +1615,8 @@
         "Share": "Share CSV Feed",
         "Updated": "The CSV {name} has been modified successfully"
       },
-      "Active": "Published",
       "AddService": "Add new CSV Feed",
       "DeleteService": "Delete the CSV Feed {name}",
-      "NonActive": "Draft",
       "SureDeleteService": "Are you sure you want to delete the CSV Feed {name}?",
       "UpdateService": "Update the CSV Feed {name}"
     },
@@ -1435,10 +1627,8 @@
         "Share": "Share RSS Feed",
         "Updated": "The RSS {name} has been modified successfully"
       },
-      "Active": "Published",
       "AddService": "Add new RSS Feed",
       "DeleteService": "Delete the RSS Feed {name}",
-      "NonActive": "Draft",
       "SureDeleteService": "Are you sure you want to delete the RSS Feed {name}?",
       "UpdateService": "Update the RSS Feed {name}"
     },
@@ -1449,10 +1639,8 @@
         "Share": "Share TAXII Feed",
         "Updated": "The TAXII {name} has been modified successfully"
       },
-      "Active": "Published",
       "AddService": "Add new TAXII Feed",
       "DeleteService": "Delete the TAXII Feed {name}",
-      "NonActive": "Draft",
       "SureDeleteService": "Are you sure you want to delete the TAXII Feed {name}?",
       "UpdateService": "Update the TAXII Feed {name}"
     },
@@ -1463,10 +1651,8 @@
         "Share": "Share Connector",
         "Updated": "The Connector {name} has been modified successfully"
       },
-      "Active": "Published",
       "AddService": "Add new Connector",
       "DeleteService": "Delete the Connector {name}",
-      "NonActive": "Draft",
       "SureDeleteService": "Are you sure you want to delete the Connector {name}?",
       "UpdateService": "Update the Connector {name}"
     },
@@ -1477,10 +1663,8 @@
         "Share": "Share Stream",
         "Updated": "The Stream {name} has been modified successfully"
       },
-      "Active": "Published",
       "AddService": "Add new Stream",
       "DeleteService": "Delete the Stream {name}",
-      "NonActive": "Draft",
       "SureDeleteService": "Are you sure you want to delete the Stream {name}?",
       "UpdateService": "Update the Stream {name}"
     },
@@ -1491,10 +1675,8 @@
         "Share": "Share Third Party Integration",
         "Updated": "The Third Party Integration {name} has been modified successfully"
       },
-      "Active": "Published",
       "AddService": "Add new Third Party Integration",
       "DeleteService": "Delete the Third Party Integration {name}",
-      "NonActive": "Draft",
       "SureDeleteService": "Are you sure you want to delete the Third Party Integration {name}?",
       "UpdateService": "Update the Third Party Integration {name}"
     },
@@ -1505,10 +1687,8 @@
         "Share": "Share Custom Dashboard",
         "Updated": "The custom dashboard {name} has been modified successfully"
       },
-      "Active": "Published",
       "AddService": "Add new dashboard",
       "DeleteService": "Delete the custom dashboard {name}",
-      "NonActive": "Draft",
       "SureDeleteService": "Are you sure you want to delete the dashboard {name}?",
       "UpdateService": "Update dashboard"
     },
@@ -1528,9 +1708,7 @@
       "AddService": "Add new scenario",
       "UpdateService": "Update the scenario {name}",
       "DeleteService": "Delete the scenario {name}",
-      "SureDeleteService": "Are you sure you want to delete the scenario {name}?",
-      "NonActive": "Draft",
-      "Active": "Published"
+      "SureDeleteService": "Are you sure you want to delete the scenario {name}?"
     },
     "OpenCTIPlaybook": {
       "Actions": {
@@ -1542,17 +1720,20 @@
       "AddService": "Add new playbook",
       "UpdateService": "Update the playbook {name}",
       "DeleteService": "Delete the playbook {name}",
-      "SureDeleteService": "Are you sure you want to delete the playbook {name}?",
-      "NonActive": "Draft",
-      "Active": "Published"
+      "SureDeleteService": "Are you sure you want to delete the playbook {name}?"
     },
     "Description": "Description",
     "GoTo": "Go to service page",
     "GoToAdminLabel": "Manage",
     "List": {
+      "LoadError": "The documents could not be loaded.",
+      "Retry": "Retry",
       "ViewTab": "Select tab view",
       "ViewList": "Select list view",
+      "DisplayMode": "Display mode",
+      "ClearAllFilters": "Clear all",
       "Filters": "Filters",
+      "FilterInformation": "About this filter",
       "Tab": {
         "Name": "Name",
         "Description": "Description",
@@ -1661,6 +1842,7 @@
         "Author": "Author",
         "BasicInformation": "Basic information",
         "OpenCTIDocumentation": "OpenCTI Documentation",
+        "OpensInNewTab": "(opens in a new tab)",
         "Downloads": "Downloads",
         "LastUpdatedAt": "Last updated at",
         "Overview": "Overview",
@@ -2044,9 +2226,7 @@
       "AddService": "Add new custom view",
       "UpdateService": "Update the custom view {name}",
       "DeleteService": "Delete the custom view {name}",
-      "SureDeleteService": "Are you sure you want to delete the custom view {name}?",
-      "NonActive": "Draft",
-      "Active": "Published"
+      "SureDeleteService": "Are you sure you want to delete the custom view {name}?"
     },
     "Bundle": {
       "ManageTrial": {
@@ -2276,6 +2456,7 @@
     "OrganizationsCapabilitiesPlaceholder": "Additional capabilities",
     "OrganizationsPlaceholder": "Select an organization",
     "Password": "Password",
+    "PasswordHelper": "Leave empty to keep the current password",
     "Picture": "Picture",
     "ResetPassword": {
       "Action": "Reset password",
@@ -2294,6 +2475,8 @@
     "InvitationStatus": "Invitation status",
     "LastLogin": "Last login",
     "LastName": "Last name",
+    "Member": "Member",
+    "Members": "Members",
     "NoUsers": "No users found",
     "Organizations": "Organizations",
     "ResendInvite": "Re-send Invite",
@@ -2301,14 +2484,12 @@
     "Roles": "Roles",
     "Status": "Status",
     "TabTitle": "Users",
-    "Title": "Users list",
     "UserForm": {
       "Email": "Email",
       "Password": "Password",
       "SelectOrganization": "Select an organization",
       "SelectRoles": "Select roles"
-    },
-    "Capability": "Capability"
+    }
   },
   "Utils": {
     "Cancel": "Cancel",
@@ -2545,5 +2726,64 @@
     "Title": "Welcome to XTM Hub",
     "Subtitle": "The unified entry point for the Filigran ecosystem.",
     "Instructions": "Use Edit Translations in the sidebar to turn edit mode on (BYPASS-capability users only), then click the outlined title or subtitle below. Saving creates a draft to publish from the edit mode banner."
+  },
+  "AdminRegisteredPlatforms": {
+    "Search": "Search by title, URL, organization, email or ID",
+    "ClearSearch": "Clear search",
+    "Columns": {
+      "Platform": "Platform",
+      "Product": "Product",
+      "Organization": "Organization",
+      "Tenant": "Tenant",
+      "Contract": "Contract",
+      "Status": "Status",
+      "LastConnectivityCheck": "Last connectivity check",
+      "Registerer": "Registered by",
+      "Credential": "Credential",
+      "Identifiers": "Identifiers"
+    },
+    "Identifiers": {
+      "ServiceInstance": "Service instance",
+      "Platform": "Platform",
+      "Tenant": "Tenant"
+    },
+    "Credential": {
+      "Kind": {
+        "token": "Token",
+        "none": "None"
+      },
+      "TokenStored": "Token stored",
+      "NoTokenStored": "No token stored"
+    },
+    "Filters": {
+      "Product": "Product",
+      "AllProducts": "All products",
+      "Status": "Status",
+      "AllStatuses": "All statuses"
+    },
+    "Unregister": "Unregister",
+    "UnregisterSuccess": "The platform \"{title}\" has been unregistered",
+    "UnregisterDialog": {
+      "Title": "Unregister the platform \"{title}\"?",
+      "Text": "The {product} platform \"{title}\" will be disconnected from the {organization} organization on XTM Hub. The administrators of the organization will be notified by email. To reconnect it, the platform has to go through the connection process again. The platform can no longer use its credential with XTM Hub, other than to learn that it is unregistered.",
+      "TextWithoutOrganization": "The {product} platform \"{title}\" will be disconnected from XTM Hub. It belongs to no organization, so nobody will be notified by email. To reconnect it, the platform has to go through the connection process again. The platform can no longer use its credential with XTM Hub, other than to learn that it is unregistered."
+    }
+  },
+  "Tour": {
+    "GuidedTour": "Guided tour",
+    "Close": "Close the tour",
+    "PreviousStep": "Go to previous step",
+    "NextStep": "Go to next step",
+    "GoToStep": "Go to step {step}"
+  },
+  "SkipLink": {
+    "Label": "Skip to main content"
+  },
+  "Accessibility": {
+    "LogoAlt": "{name} logo",
+    "IllustrationAlt": "Illustration of {name}",
+    "PictureAlt": "Picture of {name}",
+    "HomeLinkLabel": "XTM Hub by Filigran",
+    "OpensInNewTab": "(opens in a new tab)"
   }
 }

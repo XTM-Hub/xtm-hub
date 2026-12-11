@@ -52,10 +52,6 @@ import ProductVersion, {
   ProductVersionMutator,
 } from '../../src/model/kanel/public/ProductVersion';
 import { ServiceInstanceId } from '../../src/model/kanel/public/ServiceInstance';
-import Subscription, {
-  SubscriptionId,
-  SubscriptionMutator,
-} from '../../src/model/kanel/public/Subscription';
 import UseCase, {
   UseCaseInitializer,
   UseCaseMutator,
@@ -77,13 +73,21 @@ import {
   mockPlatformConfig,
   TestPlatformConfigurationHelper,
 } from './test-platform-configuration.helper';
+import { TestAccessMatrixHelper } from './test.access-matrix.helper';
+import { TestApiTokenHelper } from './test.api-token.helper';
 import { TestAuth0Helper } from './test.auth0.helper';
 import { TestContentTranslationHelper } from './test.content-translation.helper';
 import { TestDeploymentHelper } from './test.deployment.helper';
 import { TestDocumentHelper } from './test.document.helper';
+import { TestGuardFixturesHelper } from './test.guard-fixtures.helper';
 import { TestNewsfeedHelper } from './test.newsfeed.helper';
+import { TestPlatformAssertionHelper } from './test.platform-assertion.helper';
+import { TestPlatformCallerHelper } from './test.platform-caller.helper';
+import { TestSaasManagerInstanceHelper } from './test.saas-manager-instance.helper';
+import { TestServiceInstanceSceneHelper } from './test.service-instance-scene.helper';
 import { TestServiceHelper } from './test.service.helper';
 import { TestSessionHelper } from './test.session.helper';
+import { TestUserServiceSceneHelper } from './test.user-service-scene.helper';
 import { TestUserHelper } from './test.user.helper';
 
 export { seedDocuments } from './perf/test.document.perf.helper';
@@ -100,35 +104,21 @@ export const DEFAULT_ONE_CLICK_PLATFORM_ID =
 export const TestHelper = {
   ...TestDocumentHelper,
   ...TestServiceHelper,
+  ...TestServiceInstanceSceneHelper,
   ...TestPlatformConfigurationHelper,
+  ...TestPlatformCallerHelper,
+  ...TestPlatformAssertionHelper,
   ...TestUserHelper,
+  ...TestUserServiceSceneHelper,
   ...TestAuth0Helper,
   ...TestDeploymentHelper,
   ...TestNewsfeedHelper,
   ...TestContentTranslationHelper,
   ...TestSessionHelper,
-  subscription: {
-    create: async (data?: Partial<Subscription>): Promise<Subscription> => {
-      const [subscription] = await db<Subscription>('Subscription')
-        .insert({
-          id: uuidv4() as SubscriptionId,
-          ...data,
-        })
-        .returning('*');
-      return subscription!;
-    },
-    delete: async (field: SubscriptionMutator) => {
-      await db<Subscription>('Subscription').where(field).del();
-    },
-    load: async (
-      field: SubscriptionMutator
-    ): Promise<Subscription | undefined> => {
-      return db<Subscription>('Subscription').where(field).select('*').first();
-    },
-    loadAll: async (field: SubscriptionMutator): Promise<Subscription[]> => {
-      return db<Subscription[]>('Subscription').where(field).select('*');
-    },
-  },
+  ...TestAccessMatrixHelper,
+  ...TestApiTokenHelper,
+  ...TestGuardFixturesHelper,
+  ...TestSaasManagerInstanceHelper,
   organization: {
     create: async (
       data?: Partial<OrganizationInitializer>

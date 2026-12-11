@@ -46,11 +46,13 @@ describe('isValidMarketingToken', () => {
 
 describe('isValidSystemToken', () => {
   it.each`
-    description                            | token        | configuration   | expected
-    ${'the configured token'}              | ${'a-token'} | ${'configured'} | ${true}
-    ${'another token'}                     | ${'another'} | ${'configured'} | ${false}
-    ${'no token'}                          | ${undefined} | ${'configured'} | ${false}
-    ${'any token when none is configured'} | ${'a-token'} | ${'empty'}      | ${false}
+    description                             | token         | configuration   | expected
+    ${'the configured token'}               | ${'a-token'}  | ${'configured'} | ${true}
+    ${'another token'}                      | ${'another'}  | ${'configured'} | ${false}
+    ${'the configured token with a suffix'} | ${'a-tokenX'} | ${'configured'} | ${false}
+    ${'an empty token'}                     | ${''}         | ${'configured'} | ${false}
+    ${'no token'}                           | ${undefined}  | ${'configured'} | ${false}
+    ${'any token when none is configured'}  | ${'a-token'}  | ${'empty'}      | ${false}
   `(
     'should return $expected for $description',
     ({

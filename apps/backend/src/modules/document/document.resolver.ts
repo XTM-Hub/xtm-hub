@@ -1,12 +1,19 @@
 import {
-  DocumentStatus,
   IntegrationType,
+  MutationCreateDocumentArgs,
+  MutationDeleteDocumentArgs,
+  MutationResolvers,
+  MutationUpdateDocumentArgs,
   Resolvers,
   ServiceInstance as ServiceInstanceModel,
+  ServiceRestriction,
   ShareableResource,
   SubscriptionModel,
 } from '../../__generated__/resolvers-types';
 import { DocumentId } from '../../model/kanel/public/Document';
+import { Guarded } from '../../security/guarded/guarded.decorator';
+import { serviceGuard } from '../../security/guarded/guards/service.guard';
+import { fromArg } from '../../security/guarded/sources';
 import { logApp } from '../../utils/app-logger.util';
 import { toError } from '../../utils/error/error-guard.util';
 import { ErrorCode, UnknownErrorCode } from '../../utils/error/error.code';
@@ -14,117 +21,92 @@ import { mapToGraphQLError } from '../../utils/error/error.mapping';
 import { AlreadyExistsError } from '../../utils/error/error.util';
 import { createRelayIdScalar } from '../../utils/scalar.util';
 import { stripNulls } from '../../utils/typescript';
-import { OrganizationDomain } from '../organization-management/organization/organization.domain';
-import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
 import { OPENAEV_SCENARIO_DOCUMENT_TYPE } from '../shareable-resource/openaev/scenario/scenario.model';
 import { OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE } from '../shareable-resource/opencti/custom-dashboard/custom-dashboard.model';
 import { OPENCTI_CUSTOM_VIEW_DOCUMENT_TYPE } from '../shareable-resource/opencti/custom-view/custom-view.model';
 import { OPENCTI_INTEGRATION_DOCUMENT_TYPE } from '../shareable-resource/opencti/integration/integration.model';
 import { OPENCTI_PLAYBOOK_DOCUMENT_TYPE } from '../shareable-resource/opencti/playbook/playbook.model';
-import { TelemetryApp } from '../telemetry/telemetry.app';
-import { TelemetryHelper } from '../telemetry/telemetry.helper';
 import { DocumentApp } from './document.app';
 import { subscriptionByServiceInstanceLoaderKey } from './document.dataloader';
-import { DocumentHelper } from './document.helper';
-import { DocumentDomain } from './domain/document.domain';
 
-const isPublished = ({ status }: { status: DocumentStatus }) =>
-  status === DocumentStatus.Published;
+class DocumentMutations {
+  @Guarded(
+    serviceGuard<MutationCreateDocumentArgs>({
+      serviceInstance: fromArg('serviceInstanceId'),
+      capabilities: [ServiceRestriction.Upload],
+    })
+  )
+  static readonly createDocument: NonNullable<
+    MutationResolvers['createDocument']
+  > = async (_, input) => {
+    try {
+      return await DocumentApp.createDocument({
+        ...stripNulls(input),
+        serviceInstanceId: input.serviceInstanceId,
+      });
+    } catch (error) {
+      const normalizedError = toError(error);
+      if (normalizedError.message.includes('document_type_slug_unique')) {
+        throw AlreadyExistsError(ErrorCode.DocumentUniqueSlugError, {
+          detail: normalizedError,
+        });
+      }
+      throw mapToGraphQLError(error, UnknownErrorCode.DocumentCreateError);
+    }
+  };
+
+  @Guarded(
+    serviceGuard<MutationUpdateDocumentArgs>({
+      serviceInstance: fromArg('serviceInstanceId'),
+      capabilities: [ServiceRestriction.Upload],
+    })
+  )
+  static readonly updateDocument: NonNullable<
+    MutationResolvers['updateDocument']
+  > = async (_, input) => {
+    try {
+      return await DocumentApp.updateDocument({
+        ...stripNulls(input),
+        parentDocumentId: input.documentId,
+        serviceInstanceId: input.serviceInstanceId,
+        existingImageIds: input.existingImageIds ?? [],
+      });
+    } catch (error) {
+      const normalizedError = toError(error);
+      if (normalizedError.message.includes('document_type_slug_unique')) {
+        throw AlreadyExistsError(ErrorCode.DocumentUniqueSlugError, {
+          detail: normalizedError,
+        });
+      }
+      throw mapToGraphQLError(error, UnknownErrorCode.DocumentUpdateError);
+    }
+  };
+
+  @Guarded(
+    serviceGuard<MutationDeleteDocumentArgs>({
+      serviceInstance: fromArg('service_instance_id'),
+      capabilities: [ServiceRestriction.Delete],
+    })
+  )
+  static readonly deleteDocument: NonNullable<
+    MutationResolvers['deleteDocument']
+  > = async (_, { documentId, service_instance_id }) => {
+    try {
+      return await DocumentApp.deleteDocument(documentId, service_instance_id);
+    } catch (error) {
+      throw mapToGraphQLError(error, UnknownErrorCode.DeleteDocumentError);
+    }
+  };
+}
 
 const resolvers: Resolvers = {
   DocumentId: createRelayIdScalar<DocumentId>('Document'),
 
   Mutation: {
-    createDocument: async (_, input) => {
+    ...DocumentMutations,
+    incrementShareNumberDocument: async (_, { documentId }) => {
       try {
-        return await DocumentApp.createDocument({
-          ...stripNulls(input),
-          serviceInstanceId: input.serviceInstanceId,
-        });
-      } catch (error) {
-        const normalizedError = toError(error);
-        if (normalizedError.message.includes('document_type_slug_unique')) {
-          throw AlreadyExistsError(ErrorCode.DocumentUniqueSlugError, {
-            detail: normalizedError,
-          });
-        }
-        throw mapToGraphQLError(error, UnknownErrorCode.DocumentCreateError);
-      }
-    },
-    updateDocument: async (_, input) => {
-      try {
-        return await DocumentApp.updateDocument({
-          ...stripNulls(input),
-          parentDocumentId: input.documentId,
-          serviceInstanceId: input.serviceInstanceId,
-          existingImageIds: input.existingImageIds ?? [],
-        });
-      } catch (error) {
-        const normalizedError = toError(error);
-        if (normalizedError.message.includes('document_type_slug_unique')) {
-          throw AlreadyExistsError(ErrorCode.DocumentUniqueSlugError, {
-            detail: normalizedError,
-          });
-        }
-        throw mapToGraphQLError(error, UnknownErrorCode.DocumentUpdateError);
-      }
-    },
-    deleteDocument: async (_, { documentId, service_instance_id }) => {
-      try {
-        return await DocumentApp.deleteDocument(
-          documentId,
-          service_instance_id
-        );
-      } catch (error) {
-        throw mapToGraphQLError(error, UnknownErrorCode.DeleteDocumentError);
-      }
-    },
-    incrementShareNumberDocument: async (_, { documentId }, context) => {
-      try {
-        const document = await DocumentDomain.loadDocumentWithMetadataById(
-          documentId,
-          []
-        );
-        const documentWithCounters =
-          await DocumentHelper.updateDocumentWithCounters(document);
-        try {
-          if (!document.service_instance_id) {
-            throw new Error(ErrorCode.ServiceInstanceNotFound);
-          }
-          const serviceDefinition =
-            await ServiceInstanceDomain.loadServiceDefinitionByServiceInstance(
-              document.service_instance_id
-            );
-          if (!serviceDefinition) {
-            throw new Error(ErrorCode.ServiceDefinitionNotFound);
-          }
-
-          if (
-            TelemetryHelper.shouldSendEventForService(
-              serviceDefinition.identifier
-            )
-          ) {
-            const selectedOrga = context.user
-              ? await OrganizationDomain.loadOrganizationBy({
-                  id: context.user.selected_organization_id,
-                })
-              : undefined;
-
-            const shareEvent = await TelemetryHelper.buildShareEvent(
-              selectedOrga,
-              context.user?.id,
-              serviceDefinition.identifier,
-              document.id,
-              document.name ?? ''
-            );
-            await TelemetryApp.sendTelemetryEvent(shareEvent);
-          }
-        } catch (error) {
-          logApp.error('Unable to send telemetry event', {
-            error,
-          });
-        }
-        return documentWithCounters;
+        return await DocumentApp.shareDocument(documentId);
       } catch (error) {
         throw mapToGraphQLError(
           error,
@@ -133,11 +115,7 @@ const resolvers: Resolvers = {
       }
     },
   },
-  ShareableResource: {
-    active: isPublished,
-  },
   Document: {
-    active: isPublished,
     async __resolveType(document, context) {
       const TYPE_MAPPINGS = {
         [OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE]: 'CustomDashboard',

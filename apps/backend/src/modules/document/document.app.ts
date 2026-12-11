@@ -4,12 +4,14 @@ import {
   DocumentMetadataKeyCode,
   DocumentMetadata as DocumentMetadataResolverType,
   DocumentSourceType,
+  DocumentStatus,
   FiligranProduct,
   MutationUpdateDocumentArgs as MutationUpdateDocumentArgsResolverType,
   PlatformIdentifier,
   QueryDocumentsArgs,
   QueryPublicDocumentsArgs,
 } from '../../__generated__/resolvers-types';
+import portalConfig from '../../config';
 import { withTransaction } from '../../context/database.context';
 import { requestContext } from '../../context/request.context';
 import Document, {
@@ -18,15 +20,26 @@ import Document, {
 } from '../../model/kanel/public/Document';
 import { ObjectSolutionCategoryObjectId } from '../../model/kanel/public/ObjectSolutionCategory';
 import { ObjectUseCaseObjectId } from '../../model/kanel/public/ObjectUseCase';
+import { OrganizationId } from '../../model/kanel/public/Organization';
 import ServiceDefinition from '../../model/kanel/public/ServiceDefinition';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { SolutionCategoryId } from '../../model/kanel/public/SolutionCategory';
+import { PgBossProducer } from '../../thirdparty/pgboss/producer';
+import {
+  TEAMS_NOTIFICATION_QUEUES,
+  type TeamsNotificationJobData,
+} from '../../thirdparty/pgboss/teams-notification.jobs';
 import { logApp } from '../../utils/app-logger.util';
 import { ErrorCode, UnknownErrorCode } from '../../utils/error/error.code';
 import { ForbiddenAccess } from '../../utils/error/error.util';
+import { shareCountRateLimiter } from '../../utils/rate-limit.util';
 import { NewsFeedApp } from '../news-feed/news-feed.app';
+import { OrganizationDomain } from '../organization-management/organization/organization.domain';
+import { UserDomain } from '../organization-management/user/user-domain/user.domain';
 import { RegistrationApp } from '../registration/registration.app';
 import { ServiceDefinitionDomain } from '../service/definition/service-definition.domain';
+import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
+import { OPENCTI_INTEGRATION_DOCUMENT_TYPE } from '../shareable-resource/opencti/integration/integration.model';
 import { objectSolutionCategoryDomain } from '../solution-category/object-solution-category/object-solution-category.domain';
 import { solutionCategoryApp } from '../solution-category/solution-category.app';
 import { TelemetryApp } from '../telemetry/telemetry.app';
@@ -43,6 +56,10 @@ import {
   ServiceDefinitionIdentifiersByPlatformIdentifier,
 } from './document.helper';
 import { DocumentListOptions } from './document.model';
+import {
+  assertCanAttributeDocument,
+  assertOwnsDocument,
+} from './document.security';
 import { DocumentUploadsHelper, Upload } from './document.uploads.helper';
 import {
   DocumentChildrenDomain,
@@ -75,6 +92,40 @@ const setDocumentMetadataValue = (
 const toMinioNames = (images: ExternalImageFile[]): string[] =>
   images.flatMap(({ minio_name }) => (minio_name ? [minio_name] : []));
 
+const notifyInValidation = async (
+  document: DocumentModel,
+  serviceDefinition: ServiceDefinition
+) => {
+  const author = document.uploader_id
+    ? await UserDomain.loadSimpleUserBy({ id: document.uploader_id })
+    : undefined;
+  const integrationType =
+    document.type === OPENCTI_INTEGRATION_DOCUMENT_TYPE
+      ? await DocumentMetadataDomain.loadMetadataValueByKey(
+          document.id,
+          DocumentMetadataKeyCode.IntegrationType
+        )
+      : null;
+
+  await PgBossProducer.send<TeamsNotificationJobData<'resource_in_validation'>>(
+    TEAMS_NOTIFICATION_QUEUES.SEND,
+    {
+      event: 'resource_in_validation',
+      payload: DocumentHelper.buildInValidationPayload({
+        document,
+        serviceDefinition,
+        integrationType: DocumentHelper.toIntegrationType(
+          document.type,
+          integrationType
+        ),
+        authorEmail: author?.email ?? null,
+      }),
+    }
+  );
+};
+
+const NOT_PUBLISHED_REMINDER_LIMIT_PER_STATUS = 5;
+
 export const DocumentApp = {
   createDocument: async ({
     input,
@@ -91,6 +142,11 @@ export const DocumentApp = {
     logo?: Upload;
     images?: Upload[];
   }) => {
+    DocumentHelper.assertCreationStatus(input.status);
+    await assertCanAttributeDocument(requestContext.requireUser(), {
+      uploaderId: input.uploader_id,
+    });
+
     const serviceDefinition =
       await ServiceDefinitionDomain.loadServiceDefinitionByServiceInstance(
         serviceInstanceId
@@ -98,6 +154,13 @@ export const DocumentApp = {
     if (!serviceDefinition) {
       throw new Error(ErrorCode.ServiceDefinitionNotFound);
     }
+
+    const metaDescription = DocumentHelper.validateMetaDescription({
+      serviceDefinitionIdentifier:
+        serviceDefinition.identifier as ManageableServiceDefinitionIdentifier,
+      summary: input.meta_description,
+      name: input.name,
+    });
 
     const [sourceDocumentFile] = await DocumentUploadsHelper.processUploads(
       sourceDocument,
@@ -159,6 +222,7 @@ export const DocumentApp = {
     } = input;
     const documentData: DocumentData<Document> = {
       ...documentColumnInput,
+      meta_description: metaDescription,
       use_cases: input.use_cases ?? undefined,
       solution_categories: input.solution_categories ?? undefined,
       service_instance_id: serviceInstanceId,
@@ -226,6 +290,10 @@ export const DocumentApp = {
         );
       }
 
+      if (document.status === DocumentStatus.InValidation) {
+        await notifyInValidation(document, serviceDefinition);
+      }
+
       return document;
     });
 
@@ -239,12 +307,6 @@ export const DocumentApp = {
         documentId: createdDocument.id,
       });
     }
-
-    void NewsFeedApp.upsertResourceNewsFeed({
-      documentBeforeUpdate: undefined,
-      updatedDocument: createdDocument,
-      serviceDefinitionIdentifier: serviceDefinition.identifier,
-    });
 
     return createdDocument;
   },
@@ -268,6 +330,8 @@ export const DocumentApp = {
     images?: Upload[];
     input: MutationUpdateDocumentArgsResolverType['input'];
   }) => {
+    const user = requestContext.requireUser();
+
     const serviceDefinition =
       await ServiceDefinitionDomain.loadServiceDefinitionByServiceInstance(
         serviceInstanceId
@@ -287,6 +351,20 @@ export const DocumentApp = {
     if (documentBeforeUpdate.service_instance_id !== serviceInstanceId) {
       throw new Error(ErrorCode.DocumentNotFound);
     }
+
+    assertOwnsDocument(user, documentBeforeUpdate);
+    await assertCanAttributeDocument(user, {
+      uploaderId: input.uploader_id,
+      uploaderOrganizationId: input.uploader_organization_id,
+    });
+
+    const metaDescription = DocumentHelper.validateUpdatedMetaDescription({
+      serviceDefinitionIdentifier:
+        serviceDefinition.identifier as ManageableServiceDefinitionIdentifier,
+      summary: input.meta_description,
+      name: input.name,
+      storedDocument: documentBeforeUpdate,
+    });
 
     // Not atomic with the update below: two editors saving at once can skip
     // the rule. Accepted, editors are few and the status shows in the list.
@@ -366,9 +444,11 @@ export const DocumentApp = {
     );
 
     const updatedDocument = await withTransaction(async () => {
-      const user = requestContext.requireUser();
-      const uploader_organization_id = input.uploader_organization_id ?? null;
-      const uploader_id = input.uploader_id ?? user.id;
+      // Attribution not asked for keeps the stored publisher
+      const uploader_organization_id = (input.uploader_organization_id ??
+        documentBeforeUpdate.uploader_organization_id) as OrganizationId | null;
+      const uploader_id =
+        input.uploader_id ?? documentBeforeUpdate.uploader_id ?? user.id;
 
       const file = DocumentHelper.isDocumentFileRequired({
         documentType,
@@ -378,15 +458,21 @@ export const DocumentApp = {
         : undefined;
 
       // entity_types and license_type are persisted as metadata (see above), not as Document columns.
+      // meta_description is a column, but only its validated, trimmed value is written, and a
+      // missing or blank one keeps the stored value.
       const {
         entity_types: _entityTypes,
         license_type: _licenseType,
+        meta_description: _metaDescription,
         ...documentColumnData
       } = input;
       const doc = await DocumentDomain.updateDocument({
         parentDocumentId,
         document: {
-          data: documentColumnData,
+          data: {
+            ...documentColumnData,
+            ...(metaDescription ? { meta_description: metaDescription } : {}),
+          },
           file,
           type: documentType,
         },
@@ -467,6 +553,13 @@ export const DocumentApp = {
           [logoFile],
           DocumentImageType.Logo
         );
+      }
+
+      if (
+        documentBeforeUpdate.status !== DocumentStatus.InValidation &&
+        doc.status === DocumentStatus.InValidation
+      ) {
+        await notifyInValidation(doc, serviceDefinition);
       }
 
       return doc;
@@ -611,10 +704,74 @@ export const DocumentApp = {
     return doc;
   },
 
+  sendResourceNotPublishedReminder: async (): Promise<void> => {
+    if (
+      !portalConfig.enabled_teams_notifications.resource_not_published_reminder
+    ) {
+      logApp.info('Not published resources Teams reminder is disabled.');
+      return;
+    }
+
+    const notPublished = await DocumentDomain.loadNotPublishedForReminder(
+      NOT_PUBLISHED_REMINDER_LIMIT_PER_STATUS
+    );
+    if (!notPublished.length) {
+      return;
+    }
+
+    const authorIds = [
+      ...new Set(
+        notPublished.flatMap(({ document }) =>
+          document.uploader_id ? [document.uploader_id] : []
+        )
+      ),
+    ];
+    const [authors, integrationTypes] = await Promise.all([
+      UserDomain.loadEmailsByIds(authorIds),
+      DocumentMetadataDomain.buildIntegrationTypeQuery(
+        notPublished.map(({ document }) => document.id)
+      ),
+    ]);
+    const libraries = DocumentHelper.groupNotPublishedByLibrary({
+      notPublished,
+      authors,
+      integrationTypes,
+    });
+
+    let failed = 0;
+    for (const library of libraries) {
+      try {
+        await PgBossProducer.send<
+          TeamsNotificationJobData<'resource_not_published'>
+        >(TEAMS_NOTIFICATION_QUEUES.SEND, {
+          event: 'resource_not_published',
+          payload: DocumentHelper.buildNotPublishedPayload(library),
+        });
+      } catch (error) {
+        failed += 1;
+        logApp.error('Unable to enqueue the not published resources reminder', {
+          error,
+          serviceDefinitionId: library.serviceDefinition.id,
+        });
+      }
+    }
+
+    logApp.info('Not published resources Teams reminder enqueued', {
+      libraries: libraries.length,
+      failed,
+    });
+    if (failed > 0) {
+      throw new Error(
+        `Not published resources reminder failed for ${failed} of ${libraries.length} libraries`
+      );
+    }
+  },
+
   deleteDocument: async <T extends DocumentModel>(
     documentId: DocumentId,
     serviceInstanceId: ServiceInstanceId
   ): Promise<T> => {
+    const user = requestContext.requireUser();
     const documentFromDb = await DocumentDomain.loadDocumentBy({
       id: documentId,
       service_instance_id: serviceInstanceId,
@@ -623,6 +780,7 @@ export const DocumentApp = {
     if (!documentFromDb) {
       throw new Error('Document not found');
     }
+    assertOwnsDocument(user, documentFromDb);
 
     const childIds = await DocumentChildrenDomain.loadChildrenIds(documentId);
     // Get all minio_name before their deletion
@@ -878,6 +1036,59 @@ export const DocumentApp = {
       documentId,
       ALL_METADATA_KEYS
     );
+  },
+
+  /**
+   * Records a share of the document and returns it with its counters. The share counter is public and the mutation
+   * needs no session, so an address counts one share per document per hour: later calls return the document without
+   * counting. The address comes from the request context, which holds the Express `req.ip` on `/graphql-api` and
+   * `/graphql-sse` alike.
+   */
+  shareDocument: async (documentId: DocumentId) => {
+    const document = await DocumentDomain.loadDocumentWithMetadataById(
+      documentId,
+      []
+    );
+    const documentWithCounters =
+      await DocumentHelper.updateDocumentWithCounters(document);
+    const { user, ip } = requestContext.get() ?? {};
+    if (!(await shareCountRateLimiter.tryConsumeForIp(ip, documentId))) {
+      return documentWithCounters;
+    }
+    try {
+      if (!document.service_instance_id) {
+        throw new Error(ErrorCode.ServiceInstanceNotFound);
+      }
+      const serviceDefinition =
+        await ServiceInstanceDomain.loadServiceDefinitionByServiceInstance(
+          document.service_instance_id
+        );
+      if (!serviceDefinition) {
+        throw new Error(ErrorCode.ServiceDefinitionNotFound);
+      }
+      if (
+        TelemetryHelper.shouldSendEventForService(serviceDefinition.identifier)
+      ) {
+        const selectedOrga = user
+          ? await OrganizationDomain.loadOrganizationBy({
+              id: user.selected_organization_id,
+            })
+          : undefined;
+        const shareEvent = await TelemetryHelper.buildShareEvent(
+          selectedOrga,
+          user?.id,
+          serviceDefinition.identifier,
+          document.id,
+          document.name ?? ''
+        );
+        await TelemetryApp.sendTelemetryEvent(shareEvent);
+      }
+    } catch (error) {
+      logApp.error('Unable to send telemetry event', {
+        error,
+      });
+    }
+    return documentWithCounters;
   },
 };
 

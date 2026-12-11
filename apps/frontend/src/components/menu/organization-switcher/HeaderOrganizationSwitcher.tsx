@@ -3,7 +3,9 @@
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useMeOrganizations } from '@/hooks/use-me-organizations';
 import { useTranslate } from '@/hooks/use-translate';
+import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
+import { cn } from '@/lib/utils';
 import { APP_PATH } from '@/utils/path/constant';
 import {
   Select,
@@ -69,15 +71,21 @@ const HeaderOrganizationSwitcher = ({
   };
 
   return (
-    <div className="flex flex-row items-center gap-3 text-default-primary">
-      <span className="content-base whitespace-nowrap">
+    <div className="flex min-w-0 flex-row items-center gap-3 text-default-primary">
+      <span
+        className={cn(
+          'content-base whitespace-nowrap',
+          !fitContainer && 'max-md:hidden'
+        )}>
         {t('OrganizationSwitcher.Workspace')}
       </span>
-      <div className={fitContainer ? 'min-w-0 flex-1' : 'w-full sm:w-55'}>
+      <div
+        className={fitContainer ? 'min-w-0 flex-1' : 'w-full min-w-0 sm:w-55'}>
         <Select
           value={me.selected_organization_id}
           onValueChange={handleOnValueChange}>
           <SelectTrigger
+            {...analyticsId('organization_workspaces_open')}
             aria-label={t('OrganizationSwitcher.SelectOrganization')}
             className="w-full">
             <SelectValue />

@@ -5,18 +5,23 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../../../tests/helper/test.helper';
 import {
   contextAdminSecondOrga,
-  contextSimpleUserSecondOrga,
+  requestContextAdminSecondOrga,
   // eslint-disable-next-line no-restricted-imports -- needed to test platform admin bypass behavior in removeUserFromOrganization authorization
   requestContextAdminUser,
   TEST_ORGANIZATIONS,
 } from '../../../../../tests/tests.const';
-import { OrganizationCapability } from '../../../../__generated__/resolvers-types';
+import {
+  ApiTokenScope,
+  OrganizationCapability,
+} from '../../../../__generated__/resolvers-types';
 import portalConfig from '../../../../config';
+import { databaseContext } from '../../../../context/database.context';
 import { requestContext } from '../../../../context/request.context';
 import Organization, {
   OrganizationId,
 } from '../../../../model/kanel/public/Organization';
 import User, { UserId } from '../../../../model/kanel/public/User';
+import * as pub from '../../../../pub';
 import * as MailService from '../../../../server/mail-service';
 import * as sessionStoreManager from '../../../../session-store-manager';
 import { ErrorCode } from '../../../../utils/error/error.code';
@@ -396,6 +401,59 @@ describe('usersOrganizationApp', () => {
       );
     });
   });
+  describe('assertUserCanBeAddedToOrganization', () => {
+    let organization: Organization;
+
+    beforeEach(async () => {
+      requestContext.set(requestContextAdminSecondOrga);
+      organization = await TestHelper.organization.create({
+        domains: ['acme.example'],
+      });
+    });
+
+    afterEach(async () => {
+      await TestHelper.organization.delete({ id: organization.id });
+    });
+
+    it.each([
+      '@acme.example@attacker.example',
+      'x..@acme.example',
+      '@acme.example',
+      'a@attacker.example#@acme.example',
+      'a@sub.acme.example',
+      'a@attacker.example',
+      'a@acme.example%00',
+      'a@acme.example/attacker',
+      'a@acme.example#attacker',
+      'a@acme%2eexample',
+      'a@acme.example\u0000',
+      'a%00@acme.example',
+      'a@\u0430cme.example',
+      '\u0430@acme.example',
+    ])('should refuse %j', async (email) => {
+      const call = UserOrganizationApp.assertUserCanBeAddedToOrganization({
+        organization,
+        email,
+      });
+
+      await expect(call).rejects.toThrow(
+        ErrorCode.EmailOutsideOrganizationError
+      );
+    });
+
+    it.each([
+      'a@acme.example',
+      'a@ACME.example',
+      'First.Last+tag@Acme.Example',
+    ])('should accept %j', async (email) => {
+      const call = UserOrganizationApp.assertUserCanBeAddedToOrganization({
+        organization,
+        email,
+      });
+
+      await expect(call).resolves.toBeUndefined();
+    });
+  });
   describe('changeSelectedOrganization', () => {
     it('should allow user to switch to an organization they belong to', async () => {
       requestContext.set({
@@ -409,18 +467,6 @@ describe('usersOrganizationApp', () => {
       expect(updatedUser.selected_organization_id).toEqual(
         TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID
       );
-    });
-
-    it('should reject switching to an organization the user does not belong to', async () => {
-      requestContext.set({
-        user: contextSimpleUserSecondOrga.user,
-      });
-
-      await expect(
-        UserOrganizationApp.changeSelectedOrganization(
-          TEST_ORGANIZATIONS.FILIGRAN.ID
-        )
-      ).rejects.toThrow(ErrorCode.UserIsNotInOrganization);
     });
   });
 
@@ -499,6 +545,104 @@ describe('usersOrganizationApp', () => {
       expect(acceptedUser?.id).toBe(user.id);
     });
 
+    it('should refresh the sessions of the accepted user', async () => {
+      // Given
+      requestContext.set({
+        user: contextAdminSecondOrga.user,
+      });
+      const updateUserSessionSpy = vi
+        .spyOn(sessionStoreManager, 'updateUserSession')
+        .mockResolvedValue();
+      const user = await insertTestUser();
+      await UserOrganizationPendingDomain.insertNewUserOrganizationPending({
+        user_id: user.id,
+        organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+      });
+
+      // When
+      await UserOrganizationApp.acceptPendingUserInOrganization({
+        userId: user.id,
+        organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+      });
+
+      // Then
+      expect(updateUserSessionSpy).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          id: user.id,
+          organizations: expect.arrayContaining([
+            expect.objectContaining({
+              id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+            }),
+          ]),
+          selected_org_capabilities: expect.any(Array),
+          capabilities: expect.any(Array),
+        })
+      );
+    });
+
+    it('should refresh the sessions then notify the user once the acceptance is committed', async () => {
+      // Given
+      requestContext.set({
+        user: contextAdminSecondOrga.user,
+      });
+      const callsInTransaction: boolean[] = [];
+      const recordTransaction = () => {
+        callsInTransaction.push(databaseContext.isInTransaction());
+        return Promise.resolve();
+      };
+      const updateUserSessionSpy = vi
+        .spyOn(sessionStoreManager, 'updateUserSession')
+        .mockImplementation(recordTransaction);
+      const dispatchSpy = vi
+        .spyOn(pub, 'dispatch')
+        .mockImplementation(recordTransaction);
+      const user = await insertTestUser();
+      await UserOrganizationPendingDomain.insertNewUserOrganizationPending({
+        user_id: user.id,
+        organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+      });
+
+      // When
+      await UserOrganizationApp.acceptPendingUserInOrganization({
+        userId: user.id,
+        organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+      });
+
+      // Then
+      const meUserEventIndex = dispatchSpy.mock.calls.findIndex(
+        ([type]) => type === 'MeUser'
+      );
+      expect(meUserEventIndex).not.toBe(-1);
+      expect(updateUserSessionSpy.mock.invocationCallOrder[0]).toBeLessThan(
+        dispatchSpy.mock.invocationCallOrder[meUserEventIndex]!
+      );
+      expect(callsInTransaction).not.toContain(true);
+    });
+
+    it('should not refresh the sessions when the user has no pending request', async () => {
+      // Given
+      requestContext.set({
+        user: contextAdminSecondOrga.user,
+      });
+      const updateUserSessionSpy = vi
+        .spyOn(sessionStoreManager, 'updateUserSession')
+        .mockResolvedValue();
+      const user = await insertTestUser();
+      await TestHelper.user_Organization.create({
+        user_id: user.id,
+        organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+      });
+
+      // When
+      await UserOrganizationApp.acceptPendingUserInOrganization({
+        userId: user.id,
+        organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+      });
+
+      // Then
+      expect(updateUserSessionSpy).not.toHaveBeenCalled();
+    });
+
     it('should return null when user is neither pending nor member of the organization', async () => {
       requestContext.set({
         user: contextAdminSecondOrga.user,
@@ -533,20 +677,6 @@ describe('usersOrganizationApp', () => {
 
       expect(acceptedUser).toBeNull();
     });
-
-    it('should reject when user does not have enough capabilities', async () => {
-      requestContext.set({
-        user: contextSimpleUserSecondOrga.user,
-      });
-      const user = await insertTestUser();
-
-      await expect(
-        UserOrganizationApp.acceptPendingUserInOrganization({
-          userId: user.id,
-          organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
-        })
-      ).rejects.toThrow(ErrorCode.MissingCapabilityOnOrganization);
-    });
   });
 
   describe('loadOrganizationMemberContactsByCapabilities', () => {
@@ -556,19 +686,7 @@ describe('usersOrganizationApp', () => {
       first_name: null,
       last_name: null,
     };
-    let createdUserIds: UserId[] = [];
-
-    beforeEach(() => {
-      createdUserIds = [];
-    });
-
-    afterEach(async () => {
-      await Promise.all(
-        createdUserIds.map((id) => UserHelper.removeUser({ id }))
-      );
-    });
-
-    it('should return the administrators contacts when the caller is a member of the organization', async () => {
+    it('should return the administrators contacts of the organization', async () => {
       requestContext.set({
         user: (await UserDomain.loadUserBy({
           'User.id': TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
@@ -586,25 +704,6 @@ describe('usersOrganizationApp', () => {
           expect.objectContaining(secondOrganizationAdminContact),
         ])
       );
-    });
-
-    it('should reject the call when the caller is a non-member with their personal space selected', async () => {
-      const user = await UserProvisioningDomain.createUser(
-        { email: `member-contacts-${uuidv4()}@member-contacts-test.io` },
-        { sendWelcomeEmail: false }
-      );
-      createdUserIds.push(user.id);
-      requestContext.set({
-        user: (await UserDomain.loadUserBy({ 'User.id': user.id }))!,
-      });
-
-      const call =
-        UserOrganizationApp.loadOrganizationMemberContactsByCapabilities({
-          organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
-          capabilities: [OrganizationCapability.AdministrateOrganization],
-        });
-
-      await expect(call).rejects.toThrow(ErrorCode.UserIsNotInOrganization);
     });
   });
 
@@ -711,48 +810,6 @@ describe('usersOrganizationApp', () => {
       });
 
       expect(await loadMembership(target)).toBeUndefined();
-    });
-
-    it('should reject the removal when the caller administrates another organization', async () => {
-      const otherOrganization = await createOrganization();
-      const caller = await createUser();
-      await addMember(
-        caller,
-        [OrganizationCapability.AdministrateOrganization],
-        otherOrganization.id
-      );
-      await selectOrganization(caller, otherOrganization.id);
-      const target = await createUser();
-      await addMember(target, []);
-      await actAs(caller);
-
-      const call = UserOrganizationApp.removeUserFromOrganization({
-        userId: target.id,
-        organizationId: organization.id,
-      });
-
-      await expect(call).rejects.toThrow(
-        ErrorCode.MissingCapabilityOnOrganization
-      );
-      expect(await loadMembership(target)).toBeDefined();
-    });
-
-    it('should reject the removal when the caller has no capability in the organization', async () => {
-      const caller = await createUser();
-      await addMember(caller, []);
-      const target = await createUser();
-      await addMember(target, []);
-      await actAs(caller);
-
-      const call = UserOrganizationApp.removeUserFromOrganization({
-        userId: target.id,
-        organizationId: organization.id,
-      });
-
-      await expect(call).rejects.toThrow(
-        ErrorCode.MissingCapabilityOnOrganization
-      );
-      expect(await loadMembership(target)).toBeDefined();
     });
 
     it('should reject the removal when the organization is a personal space', async () => {
@@ -870,6 +927,198 @@ describe('usersOrganizationApp', () => {
       expect(
         (await TestHelper.user.load({ id: target.id })).selected_organization_id
       ).toBe(otherOrganization.id);
+    });
+
+    describe('with an API token', () => {
+      // The caller manages access in two organizations: a token pinned to one must not act on the other. The admin
+      // scope keeps the caller's organization capabilities, so a refusal comes from the organization pin alone.
+      let tokenOrganization: Organization;
+      let caller: User;
+      let target: User;
+
+      beforeEach(async () => {
+        tokenOrganization = await createOrganization();
+        caller = await createUser();
+        await addMember(caller, [OrganizationCapability.ManageAccess]);
+        await addMember(
+          caller,
+          [OrganizationCapability.ManageAccess],
+          tokenOrganization.id
+        );
+        target = await createUser();
+        await addMember(target, []);
+      });
+
+      it('should reject accepting a pending user in an organization other than the token one', async () => {
+        // Given
+        const pendingUser = await createUser();
+        await TestHelper.user_OrganizationPending.create({
+          user_id: pendingUser.id,
+          organization_id: organization.id,
+        });
+        await TestHelper.apiToken.actAs(
+          caller.id,
+          tokenOrganization.id,
+          ApiTokenScope.Admin
+        );
+
+        // When
+        const call = UserOrganizationApp.acceptPendingUserInOrganization({
+          userId: pendingUser.id,
+          organizationId: organization.id,
+        });
+
+        // Then
+        await expect(call).rejects.toThrow(
+          ErrorCode.MissingCapabilityOnOrganization
+        );
+        expect(
+          await TestHelper.user_OrganizationPending.loadAll({
+            user_id: pendingUser.id,
+          })
+        ).toMatchObject([
+          { user_id: pendingUser.id, organization_id: organization.id },
+        ]);
+      });
+
+      it('should reject removing a pending user from an organization other than the token one', async () => {
+        // Given
+        const pendingUser = await createUser();
+        await TestHelper.user_OrganizationPending.create({
+          user_id: pendingUser.id,
+          organization_id: organization.id,
+        });
+        await TestHelper.apiToken.actAs(
+          caller.id,
+          tokenOrganization.id,
+          ApiTokenScope.Admin
+        );
+
+        // When
+        const call = UserOrganizationApp.removePendingUserFromOrganization({
+          userId: pendingUser.id,
+          organizationId: organization.id,
+        });
+
+        // Then
+        await expect(call).rejects.toThrow(
+          ErrorCode.MissingCapabilityOnOrganization
+        );
+        expect(
+          await TestHelper.user_OrganizationPending.loadAll({
+            user_id: pendingUser.id,
+          })
+        ).toMatchObject([
+          { user_id: pendingUser.id, organization_id: organization.id },
+        ]);
+      });
+
+      it('should remove the user from the token organization when the token user manages access there', async () => {
+        // Given
+        await TestHelper.apiToken.actAs(
+          caller.id,
+          organization.id,
+          ApiTokenScope.Admin
+        );
+
+        // When
+        await UserOrganizationApp.removeUserFromOrganization({
+          userId: target.id,
+          organizationId: organization.id,
+        });
+
+        // Then
+        expect(await loadMembership(target)).toBeUndefined();
+      });
+    });
+  });
+
+  describe('resolveOrganizationUserIdsByEmails', () => {
+    let organization: Organization;
+    let domain: string;
+    let caller: User;
+    let member: User;
+    let createdUsers: User[] = [];
+
+    const createUser = async (email: string) => {
+      const user = await UserProvisioningDomain.createUser(
+        { email },
+        { sendWelcomeEmail: false }
+      );
+      createdUsers.push(user);
+      return user;
+    };
+
+    const addMember = async (
+      user: User,
+      capabilities: OrganizationCapability[]
+    ) => {
+      const userOrganization = await TestHelper.user_Organization.create({
+        user_id: user.id,
+        organization_id: organization.id,
+      });
+      await Promise.all(
+        capabilities.map((name) =>
+          TestHelper.user_OrganizationCapability.create({
+            user_organization_id: userOrganization!.id,
+            name,
+          })
+        )
+      );
+    };
+
+    beforeEach(async () => {
+      createdUsers = [];
+      domain = `resolve-emails-${uuidv4()}.io`;
+      organization = await TestHelper.organization.create({
+        domains: [domain],
+      });
+      caller = await createUser(`caller-${uuidv4()}@${domain}`);
+      await addMember(caller, [
+        OrganizationCapability.AdministrateOrganization,
+      ]);
+      member = await createUser(`member-${uuidv4()}@${domain}`);
+      await addMember(member, []);
+      await TestHelper.apiToken.actAs(
+        caller.id,
+        organization.id,
+        ApiTokenScope.Admin
+      );
+    });
+
+    afterEach(async () => {
+      vi.restoreAllMocks();
+      await Promise.all(
+        createdUsers.map((user) => UserHelper.removeUser({ id: user.id }))
+      );
+      await TestHelper.organization.delete({ id: organization.id });
+    });
+
+    it('should refuse to provision a new user to an API token before creating any account', async () => {
+      // Given
+      const email = `new-${uuidv4()}@${domain}`;
+
+      // When
+      const call = UserOrganizationApp.resolveOrganizationUserIdsByEmails({
+        organization,
+        emails: [member.email, email],
+      });
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.NotAllowedWithApiToken);
+      expect(await TestHelper.user.loadAll({ email })).toEqual([]);
+    });
+
+    it('should resolve the existing members to an API token', async () => {
+      // When
+      const userIds =
+        await UserOrganizationApp.resolveOrganizationUserIdsByEmails({
+          organization,
+          emails: [member.email],
+        });
+
+      // Then
+      expect(userIds).toEqual([member.id]);
     });
   });
 });

@@ -3,31 +3,26 @@ import { cn } from '@/lib/utils';
 import {
   isIntegrationItem,
   PublicDocumentData,
+  SHAREABLE_RESOURCE_LIBRARY_LABEL_KEYS,
   ShareableResourceType,
 } from '@/utils/shareable-resources/shareable-resources.types';
 import { Chip } from '@filigran/design-system';
-import { documentItem_fragment$data } from '@generated/documentItem_fragment.graphql';
+import { DocumentItemFragment } from '@graphql/generated';
 
 interface ShareableResourceTypeChipProps {
-  document: documentItem_fragment$data | PublicDocumentData;
+  document: DocumentItemFragment | PublicDocumentData;
   className?: string;
 }
 
-const RESOURCE_TYPE_LABEL_KEYS: Partial<Record<ShareableResourceType, string>> =
-  {
-    [ShareableResourceType.OPENAEV_SCENARIO]: 'Menu.Scenarios',
-    [ShareableResourceType.OPENCTI_CUSTOM_DASHBOARD]: 'Menu.CustomDashboards',
-    [ShareableResourceType.OPENCTI_CUSTOM_VIEW]: 'Menu.CustomViews',
-    [ShareableResourceType.OPENCTI_PLAYBOOK]: 'Menu.Playbooks',
-  };
-
 const getTypeLabelKey = (
-  document: documentItem_fragment$data | PublicDocumentData
+  document: DocumentItemFragment | PublicDocumentData
 ) => {
   if (isIntegrationItem(document)) {
     return `Service.OpenctiIntegrations.Type.${document.integration_type}`;
   }
-  return RESOURCE_TYPE_LABEL_KEYS[document.type as ShareableResourceType];
+  return SHAREABLE_RESOURCE_LIBRARY_LABEL_KEYS[
+    document.type as ShareableResourceType
+  ] as string | undefined;
 };
 
 export const ShareableResourceTypeChip = ({

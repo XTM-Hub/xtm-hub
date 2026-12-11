@@ -17,11 +17,14 @@ import {
   // eslint-disable-next-line no-restricted-imports
   requestContextAdminUser,
   requestContextRegistererUserSecondOrga,
+  requestContextSimpleUserFiligran2,
   requestContextSimpleUserSecondOrga,
+  requestContextSystemUserManageDeployment,
   SERVICES,
   TEST_ORGANIZATIONS,
 } from '../../../tests/tests.const';
 import {
+  AdminRegisteredPlatformOrdering,
   CommercialModel,
   DeploymentRequestActivitySector,
   DeploymentRequestDeploymentType,
@@ -31,12 +34,15 @@ import {
   DeploymentRequestPlatformState,
   DeploymentRequestUseCase,
   NewsFeedItemType,
+  OrderingMode,
+  OrganizationCapability,
   PlatformConfigurationStatus,
   PlatformContract,
   PlatformIdentifier,
   PlatformInput,
   PlatformRegistrationConnectivityStatus,
   PlatformRegistrationStatus,
+  RegisteredPlatformCredentialKind,
   ServiceDefinitionIdentifier,
   ServiceInstanceCreationStatus,
 } from '../../__generated__/resolvers-types';
@@ -44,14 +50,14 @@ import { requestContext } from '../../context/request.context';
 import DeploymentRequest, {
   DeploymentRequestId,
 } from '../../model/kanel/public/DeploymentRequest';
+import { OrganizationId } from '../../model/kanel/public/Organization';
 import PlatformConfiguration from '../../model/kanel/public/PlatformConfiguration';
 import ServiceInstance, {
   ServiceInstanceId,
 } from '../../model/kanel/public/ServiceInstance';
 import { SubscriptionId } from '../../model/kanel/public/Subscription';
-import { PgBossProducer } from '../../thirdparty/pgboss/producer';
-import { REGISTRATION_QUEUES } from '../../thirdparty/pgboss/registration.jobs';
-import { SaasManagerClient } from '../../thirdparty/saasmanager/client';
+import { UserId } from '../../model/kanel/public/User';
+import * as MailService from '../../server/mail-service';
 import { logApp } from '../../utils/app-logger.util';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
 
@@ -62,9 +68,12 @@ import {
   NotFoundErrorCode,
 } from '../../utils/error/error.code';
 import { RequiredPlatformVersions } from '../../utils/required-platform-version';
+import { DeploymentApp } from '../deployment/deployment.app';
 import { DeploymentRequestDomain } from '../deployment/deployment.domain';
 import { NewsFeedApp } from '../news-feed/news-feed.app';
 import { NewsFeedDomain } from '../news-feed/news-feed.domain';
+import { OrganizationDomain } from '../organization-management/organization/organization.domain';
+import { SaasManagerInstanceDomain } from '../saas-manager-instance/saas-manager-instance.domain';
 import { AuthHelper } from '../security-management/capability/auth.helper';
 import { SubscriptionDomain } from '../subscription/subscription.domain';
 import { TelemetryApp } from '../telemetry/telemetry.app';
@@ -76,7 +85,11 @@ import {
 import { TelemetryEventType } from '../telemetry/telemetry.types';
 import { PlatformConfigurationDomain } from './platform-configuration/platform-configuration.domain';
 import { RegistrationApp } from './registration.app';
-import { RegistrationDomain } from './registration.domain';
+import { RegistrationConnectivityApp } from './registration.connectivity.app';
+import {
+  ADMIN_REGISTERED_PLATFORMS_SEARCH_TERM_MAX_LENGTH,
+  RegistrationDomain,
+} from './registration.domain';
 import { OPENAEV_DEFAULT_TENANT_ID } from './registration.helper';
 
 const BLOGPOST_REQUIRED_VERSION = '7.260901.0';
@@ -286,6 +299,7 @@ describe('registration app', () => {
         organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         service_instance_id: serviceInstanceId,
       });
+      requestContext.set(requestContextSimpleUserSecondOrga);
 
       const result = await RegistrationApp.isPlatformRegistered({
         platformId,
@@ -320,6 +334,7 @@ describe('registration app', () => {
         organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         service_instance_id: serviceInstanceId,
       });
+      requestContext.set(requestContextSimpleUserSecondOrga);
 
       const result = await RegistrationApp.isPlatformRegistered({
         platformId,
@@ -331,6 +346,85 @@ describe('registration app', () => {
         TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID
       );
       expect(result.platformTitle).toBe(platformTitle);
+    });
+
+    it.each`
+      description                       | status                                  | expectedStatus
+      ${'registered'}                   | ${PlatformConfigurationStatus.Active}   | ${PlatformRegistrationStatus.Registered}
+      ${'registered then unregistered'} | ${PlatformConfigurationStatus.Inactive} | ${PlatformRegistrationStatus.Unregistered}
+    `(
+      'should return only the status of a platform $description by another organization',
+      async ({
+        status,
+        expectedStatus,
+      }: {
+        status: PlatformConfigurationStatus;
+        expectedStatus: PlatformRegistrationStatus;
+      }) => {
+        // Given — a platform owned by the second organization, asked by a user outside it
+        const platformId = uuidv4();
+        const serviceInstanceId = uuidv4() as ServiceInstanceId;
+        await TestHelper.serviceInstance.create({
+          id: serviceInstanceId,
+          name: 'test',
+        });
+        await TestHelper.platformConfiguration.create({
+          service_instance_id: serviceInstanceId,
+          platform_id: platformId,
+          platform_title: 'Platform title',
+          status,
+        });
+        await TestHelper.subscription.create({
+          id: uuidv4() as SubscriptionId,
+          organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+          service_instance_id: serviceInstanceId,
+        });
+        requestContext.set(requestContextSimpleUserFiligran2);
+
+        // When
+        const result = await RegistrationApp.isPlatformRegistered({
+          platformId,
+        });
+
+        // Then
+        expect(result.status).toBe(expectedStatus);
+        expect(result.organization).toBeUndefined();
+        expect(result.platformTitle).toBeUndefined();
+      }
+    );
+
+    it('should return the owner organization of a platform to a bypass user outside it', async () => {
+      // Given — a platform owned by the second organization, asked by a bypass user outside it
+      const platformId = uuidv4();
+      const serviceInstanceId = uuidv4() as ServiceInstanceId;
+      await TestHelper.serviceInstance.create({
+        id: serviceInstanceId,
+        name: 'test',
+      });
+      await TestHelper.platformConfiguration.create({
+        service_instance_id: serviceInstanceId,
+        platform_id: platformId,
+        platform_title: 'Platform title',
+        status: PlatformConfigurationStatus.Active,
+      });
+      await TestHelper.subscription.create({
+        id: uuidv4() as SubscriptionId,
+        organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        service_instance_id: serviceInstanceId,
+      });
+      requestContext.set(requestContextAdminUser);
+
+      // When
+      const result = await RegistrationApp.isPlatformRegistered({
+        platformId,
+      });
+
+      // Then
+      expect(result.status).toBe(PlatformRegistrationStatus.Registered);
+      expect(result.organization).toEqual({
+        id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+      });
+      expect(result.platformTitle).toBe('Platform title');
     });
 
     describe('with tenantId', () => {
@@ -473,13 +567,55 @@ describe('registration app', () => {
     it('return token when platform is registered', async () => {
       requestContext.set(requestContextRegistererUserSecondOrga);
 
-      const token = await RegistrationApp.registerPlatform({
+      const { token } = await RegistrationApp.registerPlatform({
         organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         platform,
         identifier: PlatformIdentifier.Opencti,
       });
 
       expect(token).toBeDefined();
+    });
+
+    it('should return the name of the organization the platform is registered in', async () => {
+      // Given
+      requestContext.set(requestContextRegistererUserSecondOrga);
+
+      // When
+      const { organizationName } = await RegistrationApp.registerPlatform({
+        organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        platform: { ...platform, id: uuidv4() },
+        identifier: PlatformIdentifier.Opencti,
+      });
+
+      // Then
+      expect(organizationName).toBe(
+        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME
+      );
+    });
+
+    it('should not register the platform when its organization cannot be loaded', async () => {
+      // Given
+      requestContext.set(requestContextRegistererUserSecondOrga);
+      const platformId = uuidv4();
+      const loadOrganizationSpy = vi
+        .spyOn(OrganizationDomain, 'loadOrganizationBy')
+        .mockRejectedValueOnce(new Error('database unavailable'));
+
+      // When
+      const call = RegistrationApp.registerPlatform({
+        organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        platform: { ...platform, id: platformId },
+        identifier: PlatformIdentifier.Opencti,
+      });
+
+      // Then
+      await expect(call).rejects.toThrow('database unavailable');
+      loadOrganizationSpy.mockRestore();
+      expect(
+        await PlatformConfigurationDomain.loadConfigurationByPlatform(
+          platformId
+        )
+      ).toBeUndefined();
     });
 
     describe('blogpost backfill', () => {
@@ -581,7 +717,7 @@ describe('registration app', () => {
         vi.spyOn(logApp, 'error').mockImplementation(() => logApp);
 
         // When
-        const token = await registerOpenCtiPlatform(
+        const { token } = await registerOpenCtiPlatform(
           platformId,
           BLOGPOST_REQUIRED_VERSION
         );
@@ -638,8 +774,7 @@ describe('registration app', () => {
 
       it('should register the platform without waiting for the SaaS Manager', async () => {
         // Given
-        vi.spyOn(PgBossProducer, 'send').mockResolvedValue(null);
-        const callSpy = vi.spyOn(SaasManagerClient, 'callInstanceApi');
+        const callSpy = vi.spyOn(SaasManagerInstanceDomain, 'loadInstance');
 
         // When
         const configuration = await registerNewPlatform();
@@ -647,38 +782,6 @@ describe('registration app', () => {
         // Then
         expect(callSpy).not.toHaveBeenCalled();
         expect(configuration?.commercial_model).toBe(CommercialModel.Other);
-      });
-
-      it('should enqueue the commercial model refresh of the registered platform', async () => {
-        // Given
-        const sendSpy = vi
-          .spyOn(PgBossProducer, 'send')
-          .mockResolvedValue(null);
-
-        // When
-        const configuration = await registerNewPlatform();
-
-        // Then
-        expect(sendSpy).toHaveBeenCalledWith(
-          REGISTRATION_QUEUES.COMMERCIAL_MODEL,
-          {
-            serviceInstanceId: configuration?.service_instance_id,
-            platformId: configuration?.platform_id,
-          }
-        );
-      });
-
-      it('should register the platform when the commercial model refresh cannot be enqueued', async () => {
-        // Given
-        vi.spyOn(PgBossProducer, 'send').mockRejectedValue(
-          new Error('PgBoss has not been started')
-        );
-
-        // When
-        const configuration = await registerNewPlatform();
-
-        // Then
-        expect(configuration).toBeDefined();
       });
     });
 
@@ -883,6 +986,37 @@ describe('registration app', () => {
         expect(config1?.service_instance_id).not.toBe(
           config2?.service_instance_id
         );
+      });
+
+      it('should give up the key of a registration that is registered again with a token', async () => {
+        // Given
+        const keyed = await TestHelper.keyedPlatformCaller.create();
+
+        // When
+        const { token } = await RegistrationApp.registerPlatform({
+          organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+          platform: {
+            id: keyed.platformId,
+            title: 'My OpenCTI platform',
+            url: 'http://example.com',
+            contract: PlatformContract.Ee,
+            version: '6.8.0',
+          },
+          identifier: PlatformIdentifier.Opencti,
+        });
+
+        // Then
+        const configuration =
+          await PlatformConfigurationDomain.loadConfigurationByPlatform(
+            keyed.platformId
+          );
+        await keyed.cleanup();
+        expect(configuration).toMatchObject({
+          token,
+          public_key: null,
+          public_key_id: null,
+          key_enrolled_at: null,
+        });
       });
 
       it('should re-register the same service instance when (platform_id, tenantId) already exists', async () => {
@@ -1345,98 +1479,929 @@ describe('registration app', () => {
     });
   });
 
-  describe('refreshCommercialModel', () => {
-    const createPlatform = async (commercialModel: CommercialModel) => {
-      const serviceInstanceId = uuidv4() as ServiceInstanceId;
-      const platformId = uuidv4();
-      await TestHelper.serviceInstance.create({
-        id: serviceInstanceId,
-        name: 'test',
-        service_definition_id: SERVICES.DEFINITIONS.OPENCTI_REGISTRATION.ID,
-      });
-      await TestHelper.platformConfiguration.create({
-        service_instance_id: serviceInstanceId,
-        platform_id: platformId,
-        status: PlatformConfigurationStatus.Active,
-        commercial_model: commercialModel,
-      });
-      return { serviceInstanceId, platformId };
-    };
+  describe('registerPlatform, taking over a platform of another organization', () => {
+    const OWNER_ORGANIZATION_ID = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID;
+    const NEW_OPENAEV_TENANT_NAME = 'Taken over tenant';
+    let platformId: string;
+    let ownerToken: string;
+    let serviceInstanceId: ServiceInstanceId;
+    let createdServiceInstanceIds: ServiceInstanceId[];
+    let createdOrganizationIds: OrganizationId[];
+    let createdUserIds: UserId[];
 
-    const refreshCommercialModel = async (
-      commercialModel: CommercialModel,
-      response: () => Promise<Response>
-    ) => {
-      const platform = await createPlatform(commercialModel);
-      vi.spyOn(SaasManagerClient, 'callInstanceApi').mockImplementation(
-        response
-      );
-      await RegistrationApp.refreshCommercialModel(platform);
-      return PlatformConfigurationDomain.loadConfigurationByPlatform(
-        platform.platformId
-      );
-    };
+    type Caller = Awaited<ReturnType<typeof createCallerOfAnotherOrganization>>;
 
-    it('should set the SaaS commercial model when the SaaS Manager returns PROD', async () => {
-      // When
-      const configuration = await refreshCommercialModel(
-        CommercialModel.Other,
-        async () =>
-          ({
-            ok: true,
-            status: 200,
-            json: async () => ({ commercial_model: 'PROD' }),
-          }) as Response
-      );
+    // A registered platform and the way to connect it, whatever product it belongs to
+    interface DeactivatedPlatform {
+      platform: PlatformInput;
+      identifier: PlatformIdentifier;
+      serviceInstanceId: ServiceInstanceId;
+      ownerOrganizationId: OrganizationId;
+    }
 
-      // Then
-      expect(configuration?.commercial_model).toBe(CommercialModel.Saas);
+    const buildPlatform = (): PlatformInput => ({
+      id: platformId,
+      title: 'My OpenCTI platform',
+      url: 'http://example.com',
+      contract: PlatformContract.Ee,
+      version: '6.8.0',
     });
 
-    it.each`
-      case                       | response
-      ${'the call fails'}        | ${() => Promise.reject(new Error('fetch failed'))}
-      ${'it returns 204'}        | ${async () => ({ ok: true, status: 204, json: async () => ({ commercial_model: 'TRIAL' }) }) as Response}
-      ${'it returns 401'}        | ${async () => ({ ok: false, status: 401 }) as Response}
-      ${'it returns 500'}        | ${async () => ({ ok: false, status: 500 }) as Response}
-      ${'the body is malformed'} | ${async () => ({ ok: true, status: 200, json: async () => Promise.reject(new SyntaxError('Unexpected token')) }) as Response}
-      ${'the model is missing'}  | ${async () => ({ ok: true, status: 200, json: async () => ({}) }) as Response}
-    `(
-      'should keep the SaaS commercial model when $case',
-      async ({ response }) => {
-        // When
-        const configuration = await refreshCommercialModel(
-          CommercialModel.Saas,
-          response
+    // A member of a new organization, which is not the owner one. It manages platform registrations in the
+    // capabilities of its own organization only, unless it is also a member of the owner organization.
+    const createCallerOfAnotherOrganization = async ({
+      capabilities,
+      extraOrganizations = 0,
+      ownerMembership,
+    }: {
+      capabilities: OrganizationCapability[];
+      extraOrganizations?: number;
+      ownerMembership?: {
+        organizationId: OrganizationId;
+        capabilities: OrganizationCapability[];
+      };
+    }) => {
+      const { id: organizationId, name: organizationName } =
+        await TestHelper.organization.create();
+      createdOrganizationIds.push(organizationId);
+      const { user, userOrganization } =
+        await TestHelper.user.insertInOrganization(organizationId);
+      createdUserIds.push(user.id);
+      for (const name of capabilities) {
+        await TestHelper.user_OrganizationCapability.create({
+          user_organization_id: userOrganization.id,
+          name,
+        });
+      }
+      for (let index = 0; index < extraOrganizations; index++) {
+        const { id: extraOrganizationId } =
+          await TestHelper.organization.create();
+        createdOrganizationIds.push(extraOrganizationId);
+        await TestHelper.user_Organization.create({
+          user_id: user.id,
+          organization_id: extraOrganizationId,
+        });
+      }
+      if (ownerMembership) {
+        const ownerUserOrganization = await TestHelper.user_Organization.create(
+          {
+            user_id: user.id,
+            organization_id: ownerMembership.organizationId,
+          }
+        );
+        for (const name of ownerMembership.capabilities) {
+          await TestHelper.user_OrganizationCapability.create({
+            user_organization_id: ownerUserOrganization!.id,
+            name,
+          });
+        }
+      }
+      const callerContext = {
+        user: {
+          ...requestContextRegistererUserSecondOrga.user,
+          id: user.id,
+          email: user.email,
+          selected_organization_id: organizationId,
+        },
+      };
+      return {
+        organizationId,
+        organizationName,
+        userId: user.id,
+        email: user.email,
+        callerContext,
+      };
+    };
+
+    const takeOver = (
+      caller: Caller,
+      {
+        platform = buildPlatform(),
+        identifier = PlatformIdentifier.Opencti,
+      }: { platform?: PlatformInput; identifier?: PlatformIdentifier } = {}
+    ) => {
+      requestContext.set(caller.callerContext);
+      return RegistrationApp.registerPlatform({
+        organizationId: caller.organizationId,
+        platform,
+        identifier,
+      });
+    };
+
+    const loadOwnerOrganizationId = async (id = serviceInstanceId) =>
+      (await TestHelper.subscription.load({ service_instance_id: id }))
+        ?.organization_id;
+
+    const loadRegistration = (id = serviceInstanceId) =>
+      TestHelper.platformConfiguration.load({ service_instance_id: id });
+
+    const unregisterAsOwnerOrganization = async () => {
+      requestContext.set(requestContextRegistererUserSecondOrga);
+      await RegistrationApp.unregisterPlatform({
+        platformId,
+        identifier: PlatformIdentifier.Opencti,
+      });
+    };
+
+    const unregisterAsPlatformAdmin = async () => {
+      await RegistrationApp.adminUnregisterPlatform(serviceInstanceId);
+    };
+
+    const unregistrations = [
+      {
+        name: 'the owner organization',
+        unregister: unregisterAsOwnerOrganization,
+      },
+      { name: 'a platform admin', unregister: unregisterAsPlatformAdmin },
+    ];
+
+    const registerOpenaevTenant = async (
+      openaevPlatformId: string,
+      tenantId: string
+    ) => {
+      requestContext.set(requestContextRegistererUserSecondOrga);
+      const { token } = await RegistrationApp.registerPlatform({
+        organizationId: OWNER_ORGANIZATION_ID,
+        platform: {
+          id: openaevPlatformId,
+          title: 'My OpenAEV platform',
+          url: `http://example.com/${tenantId}`,
+          contract: PlatformContract.Ee,
+          version: '2.4.0',
+          tenantId,
+          tenantName: `Tenant ${tenantId}`,
+        },
+        identifier: PlatformIdentifier.Openaev,
+      });
+      const registration =
+        await PlatformConfigurationDomain.loadConfigurationByPlatform(
+          openaevPlatformId,
+          { tenantId }
+        );
+      createdServiceInstanceIds.push(registration!.service_instance_id);
+      return { token, serviceInstanceId: registration!.service_instance_id };
+    };
+
+    // A connectivity check deactivates a tenant its platform stopped refreshing, through the real code path
+    const deactivateByConnectivityCheck =
+      async (): Promise<DeactivatedPlatform> => {
+        const openaevPlatformId = uuidv4();
+        const listedTenantId = uuidv4();
+        const omittedTenantId = uuidv4();
+        const listed = await registerOpenaevTenant(
+          openaevPlatformId,
+          listedTenantId
+        );
+        const omitted = await registerOpenaevTenant(
+          openaevPlatformId,
+          omittedTenantId
+        );
+        await PlatformConfigurationDomain.updateConfiguration(
+          omitted.serviceInstanceId,
+          {
+            last_connectivity_check: new Date(Date.now() - 4 * 60 * 60 * 1000),
+          }
         );
 
-        // Then
-        expect(configuration?.commercial_model).toBe(CommercialModel.Saas);
-      }
-    );
-
-    it.each`
-      case                               | response
-      ${'it returns a non PROD model'}   | ${async () => ({ ok: true, status: 200, json: async () => ({ commercial_model: 'TRIAL' }) }) as Response}
-      ${'it does not know the platform'} | ${async () => ({ ok: false, status: 404 }) as Response}
-    `(
-      'should switch to the other commercial model when $case',
-      async ({ response }) => {
-        // When
-        const configuration = await refreshCommercialModel(
-          CommercialModel.Saas,
-          response
+        await RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatusAllTenants(
+          {
+            platformId: openaevPlatformId,
+            platformVersion: '2.4.0',
+            platformIdentifier: PlatformIdentifier.Openaev,
+            tenants: [
+              {
+                tenantId: listedTenantId,
+                tenantName: `Tenant ${listedTenantId}`,
+                token: listed.token,
+                url: `http://example.com/${listedTenantId}`,
+              },
+            ],
+          }
         );
 
-        // Then
-        expect(configuration?.commercial_model).toBe(CommercialModel.Other);
+        return {
+          platform: {
+            id: openaevPlatformId,
+            title: 'My OpenAEV platform',
+            url: `http://example.com/${omittedTenantId}`,
+            contract: PlatformContract.Ee,
+            version: '2.4.0',
+            tenantId: omittedTenantId,
+            tenantName: NEW_OPENAEV_TENANT_NAME,
+          },
+          identifier: PlatformIdentifier.Openaev,
+          serviceInstanceId: omitted.serviceInstanceId,
+          ownerOrganizationId: OWNER_ORGANIZATION_ID,
+        };
+      };
+
+    // The platform reports its deployment removed, through the real code path
+    const deactivateByPlatformReportedRemoval =
+      async (): Promise<DeactivatedPlatform> => {
+        const removedPlatformId = uuidv4();
+        const deployment =
+          await TestHelper.deploymentRequest.createWithServiceInstanceAndSubscription(
+            {
+              hub_status: DeploymentRequestHubStatus.Pending,
+              target_state: DeploymentRequestPlatformState.Active,
+              actual_state: DeploymentRequestPlatformState.Provisioning,
+            }
+          );
+        createdServiceInstanceIds.push(deployment.service_instance_id);
+        await TestHelper.platformConfiguration.create({
+          service_instance_id: deployment.service_instance_id,
+          platform_id: removedPlatformId,
+          status: PlatformConfigurationStatus.Active,
+        });
+        requestContext.set(requestContextSystemUserManageDeployment);
+        await DeploymentApp.updateDeploymentRequest({
+          id: deployment.id as DeploymentRequestId,
+          actual_state: DeploymentRequestPlatformState.Removed,
+        });
+
+        return {
+          platform: { ...buildPlatform(), id: removedPlatformId },
+          identifier: PlatformIdentifier.Opencti,
+          serviceInstanceId: deployment.service_instance_id,
+          ownerOrganizationId: TEST_ORGANIZATIONS.FILIGRAN.ID,
+        };
+      };
+
+    beforeEach(async () => {
+      createdServiceInstanceIds = [];
+      createdOrganizationIds = [];
+      createdUserIds = [];
+      platformId = uuidv4();
+      vi.spyOn(MailService, 'sendMail').mockResolvedValue();
+      vi.spyOn(TelemetryApp, 'sendTelemetryEvent').mockResolvedValue();
+
+      // Given a platform registered by the owner organization
+      requestContext.set(requestContextRegistererUserSecondOrga);
+      ({ token: ownerToken } = await RegistrationApp.registerPlatform({
+        organizationId: OWNER_ORGANIZATION_ID,
+        platform: buildPlatform(),
+        identifier: PlatformIdentifier.Opencti,
+      }));
+      serviceInstanceId =
+        (await PlatformConfigurationDomain.loadConfigurationByPlatform(
+          platformId
+        ))!.service_instance_id;
+      createdServiceInstanceIds.push(serviceInstanceId);
+    });
+
+    afterEach(async () => {
+      for (const id of createdServiceInstanceIds) {
+        await DeploymentRequestDomain.deleteDeploymentRequestBy({
+          service_instance_id: id,
+        });
+        await TestHelper.subscription.delete({ service_instance_id: id });
+        await PlatformConfigurationDomain.deleteConfigurationBy({
+          service_instance_id: id,
+        });
+        await ServiceInstanceDomain.deleteServiceInstanceBy({ id });
       }
-    );
+      for (const id of createdUserIds) {
+        await TestHelper.user.delete({ id });
+      }
+      for (const id of createdOrganizationIds) {
+        await TestHelper.organization.delete({ id });
+      }
+    });
+
+    describe('when the registration was explicitly unregistered', () => {
+      it.each(unregistrations)(
+        'should mark the registration as unregistered when $name unregisters it',
+        async ({ unregister }) => {
+          // When
+          await unregister();
+
+          // Then
+          expect(await loadRegistration()).toMatchObject({
+            status: PlatformConfigurationStatus.Inactive,
+            unregistered_at: expect.any(Date),
+          });
+        }
+      );
+
+      it.each(unregistrations)(
+        'should let a user of another organization, who only manages platform registrations on it, take the platform over after $name unregistered it',
+        async ({ unregister }) => {
+          // Given
+          await unregister();
+          const caller = await createCallerOfAnotherOrganization({
+            capabilities: [OrganizationCapability.ManagePlatformRegistration],
+          });
+
+          // When
+          const { token, organizationName } = await takeOver(caller, {
+            platform: { ...buildPlatform(), title: 'Taken over' },
+          });
+
+          // Then
+          expect(token).not.toBe(ownerToken);
+          expect(organizationName).toBe(caller.organizationName);
+          expect(await loadOwnerOrganizationId()).toBe(caller.organizationId);
+          expect(await loadRegistration()).toMatchObject({
+            service_instance_id: serviceInstanceId,
+            status: PlatformConfigurationStatus.Active,
+            token,
+            registerer_id: caller.userId,
+            platform_title: 'Taken over',
+            unregistered_at: null,
+          });
+        }
+      );
+
+      it('should clear the unregistration when the owner organization connects the platform again', async () => {
+        // Given
+        await unregisterAsOwnerOrganization();
+        requestContext.set(requestContextRegistererUserSecondOrga);
+
+        // When
+        const { token } = await RegistrationApp.registerPlatform({
+          organizationId: OWNER_ORGANIZATION_ID,
+          platform: buildPlatform(),
+          identifier: PlatformIdentifier.Opencti,
+        });
+
+        // Then
+        expect(await loadOwnerOrganizationId()).toBe(OWNER_ORGANIZATION_ID);
+        expect(await loadRegistration()).toMatchObject({
+          status: PlatformConfigurationStatus.Active,
+          token,
+          unregistered_at: null,
+        });
+      });
+
+      it('should log who took the platform over from which organization, and when it had been unregistered', async () => {
+        // Given
+        await unregisterAsOwnerOrganization();
+        const unregisteredAt = (await loadRegistration())?.unregistered_at;
+        const caller = await createCallerOfAnotherOrganization({
+          capabilities: [OrganizationCapability.ManagePlatformRegistration],
+        });
+        const logSpy = vi
+          .spyOn(logApp, 'info')
+          .mockImplementation(() => logApp);
+
+        // When
+        await takeOver(caller);
+
+        // Then
+        expect(unregisteredAt).toEqual(expect.any(Date));
+        expect(logSpy).toHaveBeenCalledWith(
+          'Platform taken over by another organization',
+          {
+            serviceInstanceId,
+            previousOrganizationId: OWNER_ORGANIZATION_ID,
+            organizationId: caller.organizationId,
+            actorId: caller.userId,
+            previousUnregisteredAt: unregisteredAt,
+          }
+        );
+      });
+
+      it('should not log a takeover when the owner organization connects the platform again', async () => {
+        // Given
+        await unregisterAsOwnerOrganization();
+        requestContext.set(requestContextRegistererUserSecondOrga);
+        const logSpy = vi
+          .spyOn(logApp, 'info')
+          .mockImplementation(() => logApp);
+
+        // When
+        await RegistrationApp.registerPlatform({
+          organizationId: OWNER_ORGANIZATION_ID,
+          platform: buildPlatform(),
+          identifier: PlatformIdentifier.Opencti,
+        });
+
+        // Then
+        expect(logSpy).not.toHaveBeenCalledWith(
+          'Platform taken over by another organization',
+          expect.anything()
+        );
+      });
+
+      describe('a trial', () => {
+        const trials = [
+          {
+            name: 'a trial contract',
+            contract: PlatformContract.Trial,
+            deploymentType: undefined,
+          },
+          {
+            name: 'a trial deployment request, whatever its contract',
+            contract: PlatformContract.Ee,
+            deploymentType: DeploymentRequestDeploymentType.Trial,
+          },
+        ];
+
+        // A trial registered by the owner organization, then unregistered by it
+        const registerAndUnregisterTrial = async ({
+          contract,
+          deploymentType,
+        }: (typeof trials)[number]) => {
+          const trialPlatform: PlatformInput = {
+            ...buildPlatform(),
+            id: uuidv4(),
+            contract,
+          };
+          requestContext.set(requestContextRegistererUserSecondOrga);
+          const { token } = await RegistrationApp.registerPlatform({
+            organizationId: OWNER_ORGANIZATION_ID,
+            platform: trialPlatform,
+            identifier: PlatformIdentifier.Opencti,
+          });
+          const trialServiceInstanceId =
+            (await PlatformConfigurationDomain.loadConfigurationByPlatform(
+              trialPlatform.id
+            ))!.service_instance_id;
+          createdServiceInstanceIds.push(trialServiceInstanceId);
+          if (deploymentType) {
+            await TestHelper.deploymentRequest.create({
+              service_instance_id: trialServiceInstanceId,
+              organization_requester_id: OWNER_ORGANIZATION_ID,
+              user_requester_id:
+                TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.ID,
+              type: deploymentType,
+            });
+          }
+          await RegistrationApp.unregisterPlatform({
+            platformId: trialPlatform.id,
+            identifier: PlatformIdentifier.Opencti,
+          });
+          return { trialPlatform, trialServiceInstanceId, token };
+        };
+
+        it.each(trials)(
+          'should refuse another organization to take it over after it was unregistered: $name',
+          async (trial) => {
+            // Given
+            const { trialPlatform, trialServiceInstanceId, token } =
+              await registerAndUnregisterTrial(trial);
+            const caller = await createCallerOfAnotherOrganization({
+              capabilities: [OrganizationCapability.ManagePlatformRegistration],
+            });
+
+            // When
+            const call = takeOver(caller, { platform: trialPlatform });
+
+            // Then
+            await expect(call).rejects.toThrow(
+              ErrorCode.RegistrationOnAnotherOrganizationForbidden
+            );
+            expect(await loadOwnerOrganizationId(trialServiceInstanceId)).toBe(
+              OWNER_ORGANIZATION_ID
+            );
+            expect(
+              await loadRegistration(trialServiceInstanceId)
+            ).toMatchObject({
+              status: PlatformConfigurationStatus.Inactive,
+              token,
+              unregistered_at: expect.any(Date),
+            });
+          }
+        );
+
+        it.each(trials)(
+          'should let the owner organization connect it again after it was unregistered: $name',
+          async (trial) => {
+            // Given
+            const { trialPlatform, trialServiceInstanceId } =
+              await registerAndUnregisterTrial(trial);
+            requestContext.set(requestContextRegistererUserSecondOrga);
+
+            // When
+            const { token } = await RegistrationApp.registerPlatform({
+              organizationId: OWNER_ORGANIZATION_ID,
+              platform: trialPlatform,
+              identifier: PlatformIdentifier.Opencti,
+            });
+
+            // Then
+            expect(await loadOwnerOrganizationId(trialServiceInstanceId)).toBe(
+              OWNER_ORGANIZATION_ID
+            );
+            expect(
+              await loadRegistration(trialServiceInstanceId)
+            ).toMatchObject({
+              status: PlatformConfigurationStatus.Active,
+              token,
+              unregistered_at: null,
+            });
+          }
+        );
+      });
+
+      it('should keep the deployment request of a deployment by the Hub with its requester organization', async () => {
+        // Given a bundle deployed by the Hub, unregistered by a platform admin, with its deployment request
+        const trialPlatformId = uuidv4();
+        const deployment =
+          await TestHelper.deploymentRequest.createWithServiceInstanceAndSubscription(
+            {
+              type: DeploymentRequestDeploymentType.Bundle,
+              hub_status: DeploymentRequestHubStatus.Active,
+              target_state: DeploymentRequestPlatformState.Active,
+              actual_state: DeploymentRequestPlatformState.Active,
+            }
+          );
+        createdServiceInstanceIds.push(deployment.service_instance_id);
+        await TestHelper.platformConfiguration.create({
+          service_instance_id: deployment.service_instance_id,
+          platform_id: trialPlatformId,
+          status: PlatformConfigurationStatus.Active,
+        });
+        requestContext.set(requestContextAdminUser);
+        await RegistrationApp.unregisterPlatform({
+          platformId: trialPlatformId,
+          identifier: PlatformIdentifier.Opencti,
+        });
+        const caller = await createCallerOfAnotherOrganization({
+          capabilities: [OrganizationCapability.ManagePlatformRegistration],
+        });
+
+        // When
+        await takeOver(caller, {
+          platform: { ...buildPlatform(), id: trialPlatformId },
+        });
+
+        // Then the platform belongs to the new organization, the deployment request still to its requester
+        expect(
+          await loadOwnerOrganizationId(deployment.service_instance_id)
+        ).toBe(caller.organizationId);
+        expect(
+          await DeploymentRequestDomain.loadDeploymentRequestBy({
+            id: deployment.id,
+          })
+        ).toMatchObject({
+          organization_requester_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
+          user_requester_id: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.ID,
+          service_instance_id: deployment.service_instance_id,
+        });
+      });
+
+      it('should refuse a user of another organization who cannot manage platform registrations on it', async () => {
+        // Given
+        await unregisterAsOwnerOrganization();
+        const caller = await createCallerOfAnotherOrganization({
+          capabilities: [],
+        });
+
+        // When
+        const call = takeOver(caller);
+
+        // Then
+        await expect(call).rejects.toThrow(
+          ErrorCode.MissingCapabilityOnOrganization
+        );
+        expect(await loadOwnerOrganizationId()).toBe(OWNER_ORGANIZATION_ID);
+        expect(await loadRegistration()).toMatchObject({
+          status: PlatformConfigurationStatus.Inactive,
+          token: ownerToken,
+          unregistered_at: expect.any(Date),
+        });
+      });
+
+      it('should still refuse a user who belongs to more than 2 organizations', async () => {
+        // Given
+        await unregisterAsOwnerOrganization();
+        const caller = await createCallerOfAnotherOrganization({
+          capabilities: [OrganizationCapability.ManagePlatformRegistration],
+          extraOrganizations: 2,
+        });
+
+        // When
+        const call = takeOver(caller);
+
+        // Then
+        await expect(call).rejects.toThrow(
+          ErrorCode.RegistrationOnAnotherOrganizationForbidden
+        );
+        expect(await loadOwnerOrganizationId()).toBe(OWNER_ORGANIZATION_ID);
+        expect(await loadRegistration()).toMatchObject({
+          status: PlatformConfigurationStatus.Inactive,
+          token: ownerToken,
+          unregistered_at: expect.any(Date),
+        });
+      });
+    });
+
+    describe('auto registration of a platform deployed by the Hub, after an explicit unregistration', () => {
+      const HUB_OWNER_ORGANIZATION_ID = TEST_ORGANIZATIONS.FILIGRAN.ID;
+      let hubPlatformId: string;
+      let hubDeployment: DeploymentRequest;
+
+      const hubAutoRegisterPlatform: Omit<PlatformInput, 'id'> = {
+        title: 'Deployed by the Hub',
+        url: 'http://deployed-by-the-hub.example.com',
+        contract: PlatformContract.Ee,
+        version: '6.9.0',
+      };
+
+      const autoRegister = () =>
+        RegistrationApp.autoRegisterPlatform(
+          hubDeployment.platform_token as string,
+          { platform: { ...hubAutoRegisterPlatform, id: hubPlatformId } }
+        );
+
+      const loadHubRegistration = () =>
+        loadRegistration(hubDeployment.service_instance_id);
+
+      // A non trial platform the Hub deployed, registered, then unregistered by a platform admin
+      beforeEach(async () => {
+        hubPlatformId = uuidv4();
+        hubDeployment =
+          await TestHelper.deploymentRequest.createWithServiceInstanceAndSubscription(
+            {
+              type: DeploymentRequestDeploymentType.Bundle,
+              hub_status: DeploymentRequestHubStatus.Active,
+              target_state: DeploymentRequestPlatformState.Active,
+              actual_state: DeploymentRequestPlatformState.Active,
+            }
+          );
+        createdServiceInstanceIds.push(hubDeployment.service_instance_id);
+        await TestHelper.platformConfiguration.create({
+          service_instance_id: hubDeployment.service_instance_id,
+          platform_id: hubPlatformId,
+          status: PlatformConfigurationStatus.Active,
+        });
+        requestContext.set(requestContextAdminUser);
+        await RegistrationApp.unregisterPlatform({
+          platformId: hubPlatformId,
+          identifier: PlatformIdentifier.Opencti,
+        });
+      });
+
+      it('should ignore the deployment token of its former owner once another organization took it over', async () => {
+        // Given
+        const caller = await createCallerOfAnotherOrganization({
+          capabilities: [OrganizationCapability.ManagePlatformRegistration],
+        });
+        const { token: takeoverToken } = await takeOver(caller, {
+          platform: {
+            ...buildPlatform(),
+            id: hubPlatformId,
+            title: 'Taken over platform',
+            url: 'http://taken-over.example.com',
+          },
+        });
+        const logSpy = vi
+          .spyOn(logApp, 'info')
+          .mockImplementation(() => logApp);
+
+        // When
+        await autoRegister();
+
+        // Then
+        expect(
+          await loadOwnerOrganizationId(hubDeployment.service_instance_id)
+        ).toBe(caller.organizationId);
+        expect(await loadHubRegistration()).toMatchObject({
+          status: PlatformConfigurationStatus.Active,
+          token: takeoverToken,
+          platform_id: hubPlatformId,
+          platform_title: 'Taken over platform',
+          platform_url: 'http://taken-over.example.com',
+          platform_version: '6.8.0',
+          unregistered_at: null,
+        });
+        expect(logSpy).toHaveBeenCalledWith(
+          'Ignored the auto registration of a platform taken over by another organization',
+          {
+            serviceInstanceId: hubDeployment.service_instance_id,
+            platformId: hubPlatformId,
+            ownerOrganizationId: caller.organizationId,
+            requesterOrganizationId: HUB_OWNER_ORGANIZATION_ID,
+          }
+        );
+      });
+
+      it('should still auto register for the original owner once it connected the platform again', async () => {
+        // Given
+        requestContext.set(requestContextAdminUser);
+        const { token: reconnectionToken } =
+          await RegistrationApp.registerPlatform({
+            organizationId: HUB_OWNER_ORGANIZATION_ID,
+            platform: { ...buildPlatform(), id: hubPlatformId },
+            identifier: PlatformIdentifier.Opencti,
+          });
+        expect(await loadHubRegistration()).toMatchObject({
+          status: PlatformConfigurationStatus.Active,
+          token: reconnectionToken,
+          unregistered_at: null,
+        });
+        expect(
+          await loadOwnerOrganizationId(hubDeployment.service_instance_id)
+        ).toBe(HUB_OWNER_ORGANIZATION_ID);
+
+        // When
+        await autoRegister();
+
+        // Then
+        expect(
+          await loadOwnerOrganizationId(hubDeployment.service_instance_id)
+        ).toBe(HUB_OWNER_ORGANIZATION_ID);
+        expect(await loadHubRegistration()).toMatchObject({
+          status: PlatformConfigurationStatus.Active,
+          token: hubDeployment.platform_token,
+          platform_id: hubPlatformId,
+          platform_title: hubAutoRegisterPlatform.title,
+          platform_url: hubAutoRegisterPlatform.url,
+          platform_version: hubAutoRegisterPlatform.version,
+          unregistered_at: null,
+        });
+      });
+
+      it('should auto register again when the original owner reclaimed the platform after a takeover', async () => {
+        // Given the platform taken over by another organization, which unregisters it
+        const caller = await createCallerOfAnotherOrganization({
+          capabilities: [OrganizationCapability.ManagePlatformRegistration],
+        });
+        await takeOver(caller, {
+          platform: { ...buildPlatform(), id: hubPlatformId },
+        });
+        requestContext.set(caller.callerContext);
+        await RegistrationApp.unregisterPlatform({
+          platformId: hubPlatformId,
+          identifier: PlatformIdentifier.Opencti,
+        });
+        expect(
+          await loadOwnerOrganizationId(hubDeployment.service_instance_id)
+        ).toBe(caller.organizationId);
+
+        // and the original organization connecting it again
+        requestContext.set(requestContextAdminUser);
+        await RegistrationApp.registerPlatform({
+          organizationId: HUB_OWNER_ORGANIZATION_ID,
+          platform: { ...buildPlatform(), id: hubPlatformId },
+          identifier: PlatformIdentifier.Opencti,
+        });
+        expect(
+          await loadOwnerOrganizationId(hubDeployment.service_instance_id)
+        ).toBe(HUB_OWNER_ORGANIZATION_ID);
+
+        // When
+        await autoRegister();
+
+        // Then
+        expect(await loadHubRegistration()).toMatchObject({
+          status: PlatformConfigurationStatus.Active,
+          token: hubDeployment.platform_token,
+          platform_id: hubPlatformId,
+          platform_title: hubAutoRegisterPlatform.title,
+          platform_url: hubAutoRegisterPlatform.url,
+          platform_version: hubAutoRegisterPlatform.version,
+          unregistered_at: null,
+        });
+      });
+    });
+
+    describe('when the registration was deactivated without an explicit unregistration', () => {
+      const deactivations = [
+        {
+          name: 'a connectivity check deactivated it',
+          deactivate: deactivateByConnectivityCheck,
+        },
+        {
+          name: 'the platform reported it removed',
+          deactivate: deactivateByPlatformReportedRemoval,
+        },
+      ];
+      const callers = [
+        {
+          name: 'a user of another organization',
+          isOwnerMember: false,
+          expectedError: ErrorCode.UserIsNotInOrganization,
+        },
+        {
+          name: 'a member of the owner organization who cannot manage platform registrations on it',
+          isOwnerMember: true,
+          expectedError: ErrorCode.MissingCapabilityOnOrganization,
+        },
+      ];
+
+      describe.each(deactivations)('when $name', ({ deactivate }) => {
+        it.each(callers)(
+          'should refuse $name, who manages platform registrations on their own organization',
+          async ({ isOwnerMember, expectedError }) => {
+            // Given
+            const deactivated = await deactivate();
+            const registrationBefore = await loadRegistration(
+              deactivated.serviceInstanceId
+            );
+            expect(registrationBefore).toMatchObject({
+              status: PlatformConfigurationStatus.Inactive,
+              unregistered_at: null,
+            });
+            const caller = await createCallerOfAnotherOrganization({
+              capabilities: [OrganizationCapability.ManagePlatformRegistration],
+              ownerMembership: isOwnerMember
+                ? {
+                    organizationId: deactivated.ownerOrganizationId,
+                    capabilities: [],
+                  }
+                : undefined,
+            });
+
+            // When
+            const call = takeOver(caller, {
+              platform: deactivated.platform,
+              identifier: deactivated.identifier,
+            });
+
+            // Then
+            await expect(call).rejects.toThrow(expectedError);
+            expect(
+              await loadOwnerOrganizationId(deactivated.serviceInstanceId)
+            ).toBe(deactivated.ownerOrganizationId);
+            expect(
+              await loadRegistration(deactivated.serviceInstanceId)
+            ).toEqual(registrationBefore);
+          }
+        );
+      });
+    });
+
+    describe('when the registration is still active', () => {
+      it('should refuse a user of another organization who does not manage the owner organization', async () => {
+        // Given
+        const caller = await createCallerOfAnotherOrganization({
+          capabilities: [OrganizationCapability.ManagePlatformRegistration],
+        });
+
+        // When
+        const call = takeOver(caller);
+
+        // Then
+        await expect(call).rejects.toThrow(ErrorCode.UserIsNotInOrganization);
+        expect(await loadOwnerOrganizationId()).toBe(OWNER_ORGANIZATION_ID);
+        expect(await loadRegistration()).toMatchObject({
+          status: PlatformConfigurationStatus.Active,
+          token: ownerToken,
+          unregistered_at: null,
+        });
+      });
+
+      it('should refuse a user who cannot manage platform registrations on the organization they connect it to', async () => {
+        // Given a member of the owner organization who manages its registrations, but not those of their own
+        const caller = await createCallerOfAnotherOrganization({
+          capabilities: [],
+          ownerMembership: {
+            organizationId: OWNER_ORGANIZATION_ID,
+            capabilities: [OrganizationCapability.ManagePlatformRegistration],
+          },
+        });
+
+        // When
+        const call = takeOver(caller);
+
+        // Then
+        await expect(call).rejects.toThrow(
+          ErrorCode.MissingCapabilityOnOrganization
+        );
+        expect(await loadOwnerOrganizationId()).toBe(OWNER_ORGANIZATION_ID);
+        expect(await loadRegistration()).toMatchObject({
+          status: PlatformConfigurationStatus.Active,
+          token: ownerToken,
+        });
+      });
+
+      it('should still let a user who manages platform registrations on both organizations move it', async () => {
+        // Given
+        const caller = await createCallerOfAnotherOrganization({
+          capabilities: [OrganizationCapability.ManagePlatformRegistration],
+          ownerMembership: {
+            organizationId: OWNER_ORGANIZATION_ID,
+            capabilities: [OrganizationCapability.ManagePlatformRegistration],
+          },
+        });
+
+        // When
+        const { token } = await takeOver(caller);
+
+        // Then
+        expect(await loadOwnerOrganizationId()).toBe(caller.organizationId);
+        expect(await loadRegistration()).toMatchObject({
+          status: PlatformConfigurationStatus.Active,
+          token,
+          registerer_id: caller.userId,
+          unregistered_at: null,
+        });
+      });
+    });
   });
 
   describe('loadRegisteredPlatform', () => {
+    let pushedInstanceIds: string[] = [];
+
     beforeEach(() => {
       requestContext.set(requestContextRegistererUserSecondOrga);
+    });
+
+    afterEach(async () => {
+      await TestHelper.saasManagerInstance.delete(pushedInstanceIds);
+      pushedInstanceIds = [];
     });
 
     it.each([CommercialModel.Saas, CommercialModel.Other])(
@@ -1466,6 +2431,54 @@ describe('registration app', () => {
 
         // Then
         expect(platform?.commercial_model).toBe(commercialModel);
+      }
+    );
+
+    it.each([
+      [
+        'SAAS when the SaaS Manager pushed it as PROD',
+        'PROD',
+        CommercialModel.Saas,
+      ],
+      [
+        'OTHER when the SaaS Manager pushed it as another model',
+        'DEV',
+        CommercialModel.Other,
+      ],
+    ])(
+      'should return a platform stored as OTHER as %s',
+      async (_, pushedCommercialModel, expectedCommercialModel) => {
+        // Given
+        const platformId = uuidv4();
+        const serviceInstanceId = await RegistrationDomain.registerNewPlatform({
+          organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+          serviceDefinitionId: SERVICES.DEFINITIONS.OPENCTI_REGISTRATION.ID,
+          configuration: {
+            registerer_id:
+              TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.ID,
+            platform_id: platformId,
+            platform_url: 'http://example.com',
+            platform_title: 'My OpenCTI platform',
+            platform_contract: PlatformContract.Ee,
+            platform_version: '6.7.17',
+            token: uuidv4(),
+            commercial_model: CommercialModel.Other,
+          },
+          platformIdentifier: PlatformIdentifier.Opencti,
+        });
+        pushedInstanceIds.push(
+          await TestHelper.saasManagerInstance.create({
+            id: platformId,
+            data: { commercial_model: pushedCommercialModel },
+          })
+        );
+
+        // When
+        const platform =
+          await RegistrationApp.loadRegisteredPlatform(serviceInstanceId);
+
+        // Then
+        expect(platform?.commercial_model).toBe(expectedCommercialModel);
       }
     );
 
@@ -1500,6 +2513,125 @@ describe('registration app', () => {
         expect(platform?.version).toBe(expectedVersion);
       }
     );
+  });
+
+  describe('loadRegisteredPlatformByPlatformId', () => {
+    let platformId: string;
+
+    beforeEach(async () => {
+      // Given an OpenAEV platform registered before it used tenants
+      requestContext.set(requestContextRegistererUserSecondOrga);
+      platformId = uuidv4();
+      await RegistrationDomain.registerNewPlatform({
+        organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        serviceDefinitionId: SERVICES.DEFINITIONS.OPENAEV_REGISTRATION.ID,
+        configuration: {
+          registerer_id:
+            TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.ID,
+          platform_id: platformId,
+          platform_url: 'http://example.com',
+          platform_title: 'My OpenAEV platform',
+          platform_contract: PlatformContract.Ee,
+          platform_version: '2.3.9',
+          token: uuidv4(),
+        },
+        platformIdentifier: PlatformIdentifier.Openaev,
+      });
+    });
+
+    it('should return the legacy registration to the default tenant', async () => {
+      // When
+      const platform = await RegistrationApp.loadRegisteredPlatformByPlatformId(
+        {
+          identifier: PlatformIdentifier.Openaev,
+          platformId,
+          tenantId: OPENAEV_DEFAULT_TENANT_ID,
+        }
+      );
+
+      // Then
+      expect(platform).toMatchObject({
+        platform_id: platformId,
+        tenant_id: null,
+      });
+    });
+
+    // Without the check, PostgreSQL rejects the value of a uuid column
+    it.each`
+      description          | platformId      | tenantId
+      ${'the platform id'} | ${'not-a-uuid'} | ${null}
+      ${'the tenant id'}   | ${uuidv4()}     | ${'not-a-uuid'}
+    `(
+      'should return nothing when $description is not a UUID',
+      async ({
+        platformId,
+        tenantId,
+      }: {
+        platformId: string;
+        tenantId: string | null;
+      }) => {
+        // When
+        const platform =
+          await RegistrationApp.loadRegisteredPlatformByPlatformId({
+            identifier: PlatformIdentifier.Openaev,
+            platformId,
+            tenantId,
+          });
+
+        // Then
+        expect(platform).toBeNull();
+      }
+    );
+
+    it('should not return the legacy registration to another tenant', async () => {
+      // When
+      const platform = await RegistrationApp.loadRegisteredPlatformByPlatformId(
+        {
+          identifier: PlatformIdentifier.Openaev,
+          platformId,
+          tenantId: uuidv4(),
+        }
+      );
+
+      // Then
+      expect(platform).toBeNull();
+    });
+
+    it('should return the registration of an OpenCTI platform, which has no tenant', async () => {
+      // Given
+      const openctiPlatformId = uuidv4();
+      await RegistrationDomain.registerNewPlatform({
+        organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        serviceDefinitionId: SERVICES.DEFINITIONS.OPENCTI_REGISTRATION.ID,
+        configuration: {
+          registerer_id:
+            TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.ID,
+          platform_id: openctiPlatformId,
+          platform_url: 'http://example.com',
+          platform_title: 'My OpenCTI platform',
+          platform_contract: PlatformContract.Ee,
+          platform_version: '7.260527.0',
+          token: uuidv4(),
+        },
+        platformIdentifier: PlatformIdentifier.Opencti,
+      });
+
+      // When
+      const platform = await RegistrationApp.loadRegisteredPlatformByPlatformId(
+        {
+          identifier: PlatformIdentifier.Opencti,
+          platformId: openctiPlatformId,
+          tenantId: null,
+        }
+      );
+
+      // Then
+      expect(platform).toMatchObject({
+        identifier: ServiceDefinitionIdentifier.OpenctiRegistration,
+        platform_id: openctiPlatformId,
+        tenant_id: null,
+      });
+    });
   });
 
   describe('unregisterPlatform', () => {
@@ -1553,6 +2685,44 @@ describe('registration app', () => {
 
       await expect(call).rejects.toThrow(
         ErrorCode.MissingCapabilityOnOrganization
+      );
+    });
+
+    it.each([
+      {
+        name: 'a member of the owner organization who manages platform registrations',
+        context: requestContextRegistererUserSecondOrga,
+      },
+      {
+        name: 'an administrator of the owner organization',
+        context: requestContextAdminSecondOrga,
+      },
+      {
+        name: 'a platform admin outside the owner organization',
+        context: requestContextAdminUser,
+      },
+    ])('should let $name unregister the platform', async ({ context }) => {
+      // Given a platform registered in SECOND ORGA
+      await RegistrationApp.registerPlatform({
+        organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        platform,
+        identifier: PlatformIdentifier.Opencti,
+      });
+      requestContext.set(context);
+
+      // When
+      await RegistrationApp.unregisterPlatform({
+        platformId,
+        identifier: PlatformIdentifier.Opencti,
+      });
+
+      // Then
+      const platformConfiguration =
+        await PlatformConfigurationDomain.loadConfigurationByPlatform(
+          platformId
+        );
+      expect(platformConfiguration?.status).toBe(
+        PlatformConfigurationStatus.Inactive
       );
     });
 
@@ -1841,7 +3011,7 @@ describe('registration app', () => {
     it('should allow user to register when he has the required capabilities', async () => {
       const organizationId = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID;
       isUserAllowedOnOrganizationSpy.mockReturnValue(
-        Promise.resolve({ isAllowed: true })
+        Promise.resolve({ isAllowed: true, isInOrganization: true })
       );
       loadResolvedConfigurationByPlatformSpy.mockReturnValue(
         Promise.resolve(buildResolved())
@@ -1879,6 +3049,31 @@ describe('registration app', () => {
 
       expect(result.isAllowed).toBeFalsy();
       expect(result.isInOrganization).toBeFalsy();
+      expect(result.organizationId).toBeNull();
+      expect(result.organizationName).toBeNull();
+    });
+
+    it('should return the owner organization to a member without the required capabilities', async () => {
+      // Given — a member of the owner organization who cannot manage platform registrations
+      const organizationId = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID;
+      loadResolvedConfigurationByPlatformSpy.mockReturnValue(
+        Promise.resolve(buildResolved())
+      );
+      loadSubscriptionBySpy.mockReturnValue(
+        Promise.resolve({ organization_id: organizationId })
+      );
+      isUserAllowedOnOrganizationSpy.mockReturnValue(
+        Promise.resolve({ isAllowed: false, isInOrganization: true })
+      );
+
+      // When
+      const result = await RegistrationApp.canUnregisterPlatform({
+        platformId,
+      });
+
+      // Then
+      expect(result.isAllowed).toBeFalsy();
+      expect(result.isInOrganization).toBeTruthy();
       expect(result.organizationId).toBe(organizationId);
       expect(result.organizationName).toBeNull();
     });
@@ -1901,7 +3096,7 @@ describe('registration app', () => {
 
     it('should return active when platform is registered', async () => {
       const platformId = uuidv4();
-      const token = await RegistrationApp.registerPlatform({
+      const { token } = await RegistrationApp.registerPlatform({
         organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         platform: {
           id: platformId,
@@ -1923,7 +3118,7 @@ describe('registration app', () => {
 
     it('should return inactive when platform is unregistered', async () => {
       const platformId = uuidv4();
-      const token = await RegistrationApp.registerPlatform({
+      const { token } = await RegistrationApp.registerPlatform({
         organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         platform: {
           id: platformId,
@@ -2088,6 +3283,7 @@ describe('registration app', () => {
         token: deploymentRequest.platform_token,
         service_instance_id: deploymentRequest.service_instance_id,
         status: PlatformConfigurationStatus.Active,
+        unregistered_at: null,
       });
     });
     it("should successfully register the provided platform if it's already registered", async () => {
@@ -2128,6 +3324,91 @@ describe('registration app', () => {
         token: deploymentRequest.platform_token,
         service_instance_id: deploymentRequest.service_instance_id,
         status: PlatformConfigurationStatus.Active,
+      });
+    });
+
+    describe('when the platform was unregistered', () => {
+      const newPlatformConfiguration = {
+        id: uuidv4(),
+        title: 'My New OpenCTI platform',
+        url: 'http://example2.com',
+        contract: PlatformContract.Ee,
+        version: '2.0.0',
+      };
+      let backfillSpy: MockInstance;
+
+      beforeEach(async () => {
+        await RegistrationApp.autoRegisterPlatform(
+          deploymentRequest.platform_token as string,
+          { platform: platformConfiguration }
+        );
+        await PlatformConfigurationDomain.deactivateConfiguration(
+          deploymentRequest.service_instance_id,
+          { explicit: true }
+        );
+        await ServiceInstanceDomain.updateServiceInstance(
+          deploymentRequest.service_instance_id,
+          { creation_status: ServiceInstanceCreationStatus.Pending }
+        );
+        backfillSpy = vi.spyOn(NewsFeedApp, 'backfillBlogpostsForPlatform');
+      });
+
+      it('should change nothing, send no telemetry and backfill no news', async () => {
+        // Given
+        const telemetrySpy = vi
+          .spyOn(TelemetryApp, 'sendTelemetryEvent')
+          .mockResolvedValue();
+        const unregistered =
+          await PlatformConfigurationDomain.loadConfigurationByPlatform(
+            platformConfiguration.id
+          );
+        expect(unregistered?.unregistered_at).toEqual(expect.any(Date));
+
+        // When
+        await RegistrationApp.autoRegisterPlatform(
+          deploymentRequest.platform_token as string,
+          { platform: newPlatformConfiguration }
+        );
+
+        // Then
+        const configuration =
+          await PlatformConfigurationDomain.loadConfigurationByPlatform(
+            platformConfiguration.id
+          );
+        expect(configuration).toMatchObject({
+          platform_id: platformConfiguration.id,
+          platform_title: platformConfiguration.title,
+          platform_url: platformConfiguration.url,
+          platform_version: platformConfiguration.version,
+          platform_contract: platformConfiguration.contract,
+          status: PlatformConfigurationStatus.Inactive,
+          unregistered_at: unregistered?.unregistered_at,
+          service_instance_id: deploymentRequest.service_instance_id,
+        });
+        expect(
+          await PlatformConfigurationDomain.loadConfigurationByPlatform(
+            newPlatformConfiguration.id
+          )
+        ).toBeUndefined();
+        const serviceInstance =
+          await ServiceInstanceDomain.loadServiceInstanceBy({
+            id: deploymentRequest.service_instance_id,
+          });
+        expect(serviceInstance.creation_status).toBe(
+          ServiceInstanceCreationStatus.Pending
+        );
+        expect(telemetrySpy).not.toHaveBeenCalled();
+        expect(backfillSpy).not.toHaveBeenCalled();
+      });
+
+      it('should still refuse an unknown token', async () => {
+        const call = RegistrationApp.autoRegisterPlatform(uuidv4(), {
+          platform: newPlatformConfiguration,
+        });
+
+        await expect(call).rejects.toThrow(
+          NotFoundErrorCode.DeploymentRequestNotFound
+        );
       });
     });
 
@@ -2406,6 +3687,739 @@ describe('registration app', () => {
           []
         );
       });
+    });
+  });
+});
+
+// A registration of the second organization, which the platform admin is not a member of
+const createAdminFixture = async ({
+  title,
+  identifier = PlatformIdentifier.Opencti,
+  status = PlatformConfigurationStatus.Active,
+  tenantName = null,
+  creationStatus,
+  contract,
+}: {
+  title: string;
+  identifier?: PlatformIdentifier;
+  status?: PlatformConfigurationStatus;
+  tenantName?: string | null;
+  creationStatus?: ServiceInstanceCreationStatus;
+  contract?: PlatformContract;
+}): Promise<PlatformConfiguration> => {
+  const serviceInstance = await TestHelper.serviceInstance.create({
+    ...(creationStatus ? { creation_status: creationStatus } : {}),
+    service_definition_id:
+      identifier === PlatformIdentifier.Openaev
+        ? SERVICES.DEFINITIONS.OPENAEV_REGISTRATION.ID
+        : SERVICES.DEFINITIONS.OPENCTI_REGISTRATION.ID,
+  });
+  await TestHelper.subscription.create({
+    organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+    service_instance_id: serviceInstance.id,
+    start_date: new Date(),
+  });
+  return TestHelper.platformConfiguration.create({
+    service_instance_id: serviceInstance.id,
+    platform_title: title,
+    status,
+    tenant_id: tenantName ? uuidv4() : null,
+    tenant_name: tenantName,
+    ...(contract ? { platform_contract: contract } : {}),
+  });
+};
+
+const loadAdminTitles = async (
+  args: Partial<
+    Parameters<typeof RegistrationApp.loadAdminRegisteredPlatforms>[0]
+  >
+) => {
+  const connection = await RegistrationApp.loadAdminRegisteredPlatforms({
+    first: 50,
+    orderBy: AdminRegisteredPlatformOrdering.Title,
+    orderMode: OrderingMode.Asc,
+    ...args,
+  });
+  return connection.edges.map(({ node }) => node.title);
+};
+
+describe('registration app, platform admin', () => {
+  beforeEach(() => {
+    requestContext.set(requestContextAdminUser);
+  });
+
+  describe('loadAdminRegisteredPlatforms', () => {
+    let marker: string;
+
+    beforeEach(() => {
+      marker = uuidv4();
+    });
+
+    it('should return the registrations of every organization with their owner and registerer', async () => {
+      const configuration = await createAdminFixture({ title: `${marker} A` });
+
+      const connection = await RegistrationApp.loadAdminRegisteredPlatforms({
+        first: 10,
+        searchTerm: marker,
+      });
+
+      expect(connection.totalCount).toBe(1);
+      expect(connection.edges[0]?.node).toEqual({
+        service_instance_id: configuration.service_instance_id,
+        platform_id: configuration.platform_id,
+        title: `${marker} A`,
+        url: configuration.platform_url,
+        identifier: PlatformIdentifier.Opencti,
+        version: configuration.platform_version,
+        contract: configuration.platform_contract,
+        commercial_model: configuration.commercial_model,
+        tenant_id: null,
+        tenant_name: null,
+        status: PlatformConfigurationStatus.Active,
+        last_connectivity_check: configuration.last_connectivity_check,
+        organization: {
+          id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+          name: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME,
+        },
+        registerer: {
+          id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.ID,
+          email: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.EMAIL,
+          first_name:
+            TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.FIRST_NAME,
+          last_name:
+            TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.LAST_NAME,
+        },
+        credential: {
+          kind: RegisteredPlatformCredentialKind.Token,
+        },
+        is_trial: false,
+      });
+    });
+
+    it('should never return the token value', async () => {
+      const configuration = await createAdminFixture({ title: `${marker} A` });
+
+      const connection = await RegistrationApp.loadAdminRegisteredPlatforms({
+        first: 10,
+        searchTerm: marker,
+      });
+
+      expect(JSON.stringify(connection)).not.toContain(configuration.token);
+    });
+
+    it.each([
+      {
+        name: 'product',
+        filter: { identifier: PlatformIdentifier.Openaev },
+        expected: ['OpenAEV inactive'],
+      },
+      {
+        name: 'status',
+        filter: { status: PlatformConfigurationStatus.Active },
+        expected: ['OpenCTI active'],
+      },
+      {
+        name: 'organization',
+        filter: { organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID },
+        expected: ['OpenAEV inactive', 'OpenCTI active'],
+      },
+      {
+        name: 'another organization',
+        filter: { organizationId: TEST_ORGANIZATIONS.FILIGRAN.ID },
+        expected: [],
+      },
+    ])('should filter on $name', async ({ filter, expected }) => {
+      // Given
+      await createAdminFixture({ title: `${marker} OpenCTI active` });
+      await createAdminFixture({
+        title: `${marker} OpenAEV inactive`,
+        identifier: PlatformIdentifier.Openaev,
+        status: PlatformConfigurationStatus.Inactive,
+      });
+
+      // When
+      const titles = await loadAdminTitles({ searchTerm: marker, filter });
+
+      // Then
+      expect(titles).toEqual(expected.map((title) => `${marker} ${title}`));
+    });
+
+    it('should search the tenant name', async () => {
+      await createAdminFixture({
+        title: 'Tenanted platform',
+        identifier: PlatformIdentifier.Openaev,
+        tenantName: `tenant ${marker}`,
+      });
+
+      const titles = await loadAdminTitles({ searchTerm: `TENANT ${marker}` });
+
+      expect(titles).toEqual(['Tenanted platform']);
+    });
+
+    it('should take the LIKE wildcards of the search term literally', async () => {
+      await createAdminFixture({ title: `${marker} A` });
+
+      const titles = await loadAdminTitles({ searchTerm: `${marker}%` });
+
+      expect(titles).toEqual([]);
+    });
+
+    it('should not return the registration of a disabled service instance', async () => {
+      // Given
+      await createAdminFixture({
+        title: `${marker} Disabled`,
+        creationStatus: ServiceInstanceCreationStatus.Disabled,
+      });
+      await createAdminFixture({ title: `${marker} Enabled` });
+
+      // When
+      const titles = await loadAdminTitles({ searchTerm: marker });
+
+      // Then
+      expect(titles).toEqual([`${marker} Enabled`]);
+    });
+
+    it('should cap the length of the search term', async () => {
+      // Given a title the first characters of the term match, and the characters past the cap do not
+      const title = marker.padEnd(
+        ADMIN_REGISTERED_PLATFORMS_SEARCH_TERM_MAX_LENGTH,
+        'x'
+      );
+      await createAdminFixture({ title });
+
+      // When
+      const titles = await loadAdminTitles({
+        searchTerm: `${title}${'b'.repeat(500)}`,
+      });
+
+      // Then
+      expect(titles).toEqual([title]);
+    });
+
+    it('should paginate', async () => {
+      await createAdminFixture({ title: `${marker} A` });
+      await createAdminFixture({ title: `${marker} B` });
+      await createAdminFixture({ title: `${marker} C` });
+
+      const firstPage = await RegistrationApp.loadAdminRegisteredPlatforms({
+        first: 2,
+        searchTerm: marker,
+        orderBy: AdminRegisteredPlatformOrdering.Title,
+        orderMode: OrderingMode.Asc,
+      });
+      const secondPage = await RegistrationApp.loadAdminRegisteredPlatforms({
+        first: 2,
+        after: firstPage.pageInfo.endCursor,
+        searchTerm: marker,
+        orderBy: AdminRegisteredPlatformOrdering.Title,
+        orderMode: OrderingMode.Asc,
+      });
+
+      expect(firstPage.totalCount).toBe(3);
+      expect(firstPage.edges.map(({ node }) => node.title)).toEqual([
+        `${marker} A`,
+        `${marker} B`,
+      ]);
+      expect(firstPage.pageInfo).toEqual({
+        startCursor: btoa('1'),
+        endCursor: btoa('2'),
+        hasNextPage: true,
+        hasPreviousPage: false,
+      });
+      expect(secondPage.edges.map(({ node }) => node.title)).toEqual([
+        `${marker} C`,
+      ]);
+      expect(secondPage.pageInfo).toEqual({
+        startCursor: btoa('3'),
+        endCursor: btoa('3'),
+        hasNextPage: false,
+        hasPreviousPage: true,
+      });
+    });
+
+    it('should return at least one registration when the page size is not positive', async () => {
+      await createAdminFixture({ title: `${marker} A` });
+      await createAdminFixture({ title: `${marker} B` });
+
+      const page = await RegistrationApp.loadAdminRegisteredPlatforms({
+        first: 0,
+        searchTerm: marker,
+        orderBy: AdminRegisteredPlatformOrdering.Title,
+        orderMode: OrderingMode.Asc,
+      });
+
+      expect(page.totalCount).toBe(2);
+      expect(page.edges.map(({ node }) => node.title)).toEqual([`${marker} A`]);
+      expect(page.pageInfo.hasNextPage).toBe(true);
+    });
+
+    it('should return an empty page past the last registration', async () => {
+      await createAdminFixture({ title: `${marker} A` });
+
+      const page = await RegistrationApp.loadAdminRegisteredPlatforms({
+        first: 10,
+        after: btoa('5'),
+        searchTerm: marker,
+      });
+
+      expect(page).toMatchObject({
+        totalCount: 1,
+        edges: [],
+        pageInfo: {
+          startCursor: null,
+          endCursor: null,
+          hasNextPage: false,
+          hasPreviousPage: true,
+        },
+      });
+    });
+
+    it('should report no next page when the last page is exactly full', async () => {
+      await createAdminFixture({ title: `${marker} A` });
+      await createAdminFixture({ title: `${marker} B` });
+
+      const page = await RegistrationApp.loadAdminRegisteredPlatforms({
+        first: 2,
+        searchTerm: marker,
+      });
+
+      expect(page.edges).toHaveLength(2);
+      expect(page.pageInfo.hasNextPage).toBe(false);
+    });
+
+    it('should start from the first page when the cursor is unreadable', async () => {
+      await createAdminFixture({ title: `${marker} A` });
+
+      const titles = await loadAdminTitles({
+        searchTerm: marker,
+        after: 'not a cursor',
+      });
+
+      expect(titles).toEqual([`${marker} A`]);
+    });
+  });
+
+  describe('adminUnregisterPlatform', () => {
+    afterEach(() => {
+      vi.useRealTimers();
+    });
+
+    // The row the admin list shows for a service instance.
+    const loadListedPlatform = async (serviceInstanceId: ServiceInstanceId) =>
+      (
+        await RegistrationApp.loadAdminRegisteredPlatforms({
+          first: 1,
+          searchTerm: serviceInstanceId,
+        })
+      ).edges[0]?.node;
+
+    it('should set the status to inactive, tell the organization admins and send telemetry', async () => {
+      // Given
+      const configuration = await createAdminFixture({
+        title: 'To unregister',
+      });
+      const sendMailSpy = vi.spyOn(MailService, 'sendMail').mockResolvedValue();
+      const telemetrySpy = vi
+        .spyOn(TelemetryApp, 'sendTelemetryEvent')
+        .mockResolvedValue();
+      const logSpy = vi.spyOn(logApp, 'info');
+
+      // When
+      await RegistrationApp.adminUnregisterPlatform(
+        configuration.service_instance_id
+      );
+
+      // Then
+      const stored = await TestHelper.platformConfiguration.load({
+        service_instance_id: configuration.service_instance_id,
+      });
+      expect(stored?.status).toBe(PlatformConfigurationStatus.Inactive);
+      expect(sendMailSpy).toHaveBeenCalledWith({
+        to: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA.EMAIL,
+        template: 'platform_unregistered',
+        params: expect.objectContaining({
+          platformIdentifier: PlatformIdentifier.Opencti,
+        }),
+      });
+      expect(telemetrySpy).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          event_type: TelemetryEventType.UNREGISTER,
+          organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+          user_id: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.ID,
+          platform_id: configuration.platform_id,
+        })
+      );
+      expect(logSpy).toHaveBeenCalledWith(
+        'Platform unregistered by a platform admin',
+        expect.objectContaining({
+          adminId: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.ID,
+          serviceInstanceId: configuration.service_instance_id,
+          organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        })
+      );
+    });
+
+    it('should unregister, mail the other admins and send telemetry when a mail fails', async () => {
+      // Given
+      const configuration = await createAdminFixture({
+        title: 'Mail failure',
+      });
+      const sendMailSpy = vi
+        .spyOn(MailService, 'sendMail')
+        .mockImplementation(async ({ to }) => {
+          if (
+            to === TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA.EMAIL
+          ) {
+            throw new Error('SMTP down');
+          }
+        });
+      const telemetrySpy = vi
+        .spyOn(TelemetryApp, 'sendTelemetryEvent')
+        .mockResolvedValue();
+      const errorSpy = vi.spyOn(logApp, 'error');
+
+      // When
+      await RegistrationApp.adminUnregisterPlatform(
+        configuration.service_instance_id
+      );
+
+      // Then
+      const stored = await TestHelper.platformConfiguration.load({
+        service_instance_id: configuration.service_instance_id,
+      });
+      expect(stored?.status).toBe(PlatformConfigurationStatus.Inactive);
+      const recipients = sendMailSpy.mock.calls.map(([mail]) => mail.to);
+      expect(recipients).toContain(
+        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA.EMAIL
+      );
+      expect(recipients.length).toBeGreaterThan(1);
+      expect(errorSpy).toHaveBeenCalledExactlyOnceWith(
+        'Unable to send the platform unregistered mail',
+        expect.objectContaining({
+          userId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA.ID,
+          serviceInstanceId: configuration.service_instance_id,
+        })
+      );
+      expect(telemetrySpy).toHaveBeenCalledOnce();
+    });
+
+    it('should unregister on behalf of the owner the list shows when the platform has several subscriptions', async () => {
+      // Given an older subscription of another organization, created first
+      const serviceInstance = await TestHelper.serviceInstance.create({
+        service_definition_id: SERVICES.DEFINITIONS.OPENCTI_REGISTRATION.ID,
+      });
+      await TestHelper.subscription.create({
+        organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
+        service_instance_id: serviceInstance.id,
+        start_date: new Date('2024-01-01'),
+      });
+      await TestHelper.subscription.create({
+        organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        service_instance_id: serviceInstance.id,
+        start_date: new Date(),
+      });
+      const configuration = await TestHelper.platformConfiguration.create({
+        service_instance_id: serviceInstance.id,
+        platform_title: 'Several subscriptions',
+      });
+      vi.spyOn(MailService, 'sendMail').mockResolvedValue();
+      const telemetrySpy = vi
+        .spyOn(TelemetryApp, 'sendTelemetryEvent')
+        .mockResolvedValue();
+      const listed = await loadListedPlatform(
+        configuration.service_instance_id
+      );
+
+      // When
+      await RegistrationApp.adminUnregisterPlatform(
+        configuration.service_instance_id
+      );
+
+      // Then
+      expect(listed?.organization?.id).toBe(
+        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID
+      );
+      expect(telemetrySpy).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        })
+      );
+    });
+
+    it('should unregister a platform without owner organization, mail nobody and send no telemetry', async () => {
+      // Given the list shows a registration with no subscription, without its organization
+      const serviceInstance = await TestHelper.serviceInstance.create({
+        service_definition_id: SERVICES.DEFINITIONS.OPENCTI_REGISTRATION.ID,
+      });
+      const configuration = await TestHelper.platformConfiguration.create({
+        service_instance_id: serviceInstance.id,
+        platform_title: 'Without owner',
+      });
+      const sendMailSpy = vi.spyOn(MailService, 'sendMail').mockResolvedValue();
+      const telemetrySpy = vi
+        .spyOn(TelemetryApp, 'sendTelemetryEvent')
+        .mockResolvedValue();
+      const listed = await loadListedPlatform(
+        configuration.service_instance_id
+      );
+
+      // When
+      await RegistrationApp.adminUnregisterPlatform(
+        configuration.service_instance_id
+      );
+
+      // Then
+      expect(listed?.organization).toBeNull();
+      const stored = await TestHelper.platformConfiguration.load({
+        service_instance_id: configuration.service_instance_id,
+      });
+      expect(stored?.status).toBe(PlatformConfigurationStatus.Inactive);
+      expect(sendMailSpy).not.toHaveBeenCalled();
+      expect(telemetrySpy).not.toHaveBeenCalled();
+    });
+
+    it('should refuse a registration the admin list hides, and leave it active', async () => {
+      // Given a registration of a disabled service instance
+      const configuration = await createAdminFixture({
+        title: 'Disabled instance',
+        creationStatus: ServiceInstanceCreationStatus.Disabled,
+      });
+      const sendMailSpy = vi.spyOn(MailService, 'sendMail').mockResolvedValue();
+
+      // When
+      const call = RegistrationApp.adminUnregisterPlatform(
+        configuration.service_instance_id
+      );
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.PlatformNotRegistered);
+      const stored = await TestHelper.platformConfiguration.load({
+        service_instance_id: configuration.service_instance_id,
+      });
+      expect(stored?.status).toBe(PlatformConfigurationStatus.Active);
+      expect(sendMailSpy).not.toHaveBeenCalled();
+    });
+
+    it('should do nothing on an inactive registration', async () => {
+      // Given
+      const configuration = await createAdminFixture({
+        title: 'Already unregistered',
+        status: PlatformConfigurationStatus.Inactive,
+      });
+      const sendMailSpy = vi.spyOn(MailService, 'sendMail').mockResolvedValue();
+      const telemetrySpy = vi
+        .spyOn(TelemetryApp, 'sendTelemetryEvent')
+        .mockResolvedValue();
+
+      // When
+      await RegistrationApp.adminUnregisterPlatform(
+        configuration.service_instance_id
+      );
+
+      // Then
+      const stored = await TestHelper.platformConfiguration.load({
+        service_instance_id: configuration.service_instance_id,
+      });
+      expect(stored?.status).toBe(PlatformConfigurationStatus.Inactive);
+      expect(sendMailSpy).not.toHaveBeenCalled();
+      expect(telemetrySpy).not.toHaveBeenCalled();
+    });
+
+    describe('trial', () => {
+      afterEach(async () => {
+        await TestHelper.deploymentRequest.delete({
+          user_requester_id:
+            TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.ID,
+        });
+      });
+
+      it.each([
+        {
+          name: 'a trial contract',
+          contract: PlatformContract.Trial,
+          deploymentType: undefined,
+          expected: true,
+        },
+        {
+          name: 'an EE contract linked to a trial deployment request',
+          contract: PlatformContract.Ee,
+          deploymentType: DeploymentRequestDeploymentType.Trial,
+          expected: true,
+        },
+        {
+          name: 'an EE contract linked to a bundle deployment request',
+          contract: PlatformContract.Ee,
+          deploymentType: DeploymentRequestDeploymentType.Bundle,
+          expected: false,
+        },
+      ])(
+        'should flag $name as a trial in the admin list: $expected',
+        async ({ contract, deploymentType, expected }) => {
+          // Given
+          const title = `Trial flag ${uuidv4()}`;
+          const configuration = await createAdminFixture({ title, contract });
+          if (deploymentType) {
+            await TestHelper.deploymentRequest.create({
+              service_instance_id: configuration.service_instance_id,
+              organization_requester_id:
+                TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+              user_requester_id:
+                TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.ID,
+              type: deploymentType,
+            });
+          }
+
+          // When
+          const connection = await RegistrationApp.loadAdminRegisteredPlatforms(
+            { first: 10, searchTerm: title }
+          );
+
+          // Then the list flags exactly the registrations the unregister refuses
+          expect(connection.edges.map(({ node }) => node.is_trial)).toEqual([
+            expected,
+          ]);
+        }
+      );
+
+      it('should refuse to unregister a registration whose contract is a trial', async () => {
+        // Given
+        const configuration = await createAdminFixture({
+          title: 'Trial contract',
+          contract: PlatformContract.Trial,
+        });
+        const sendMailSpy = vi
+          .spyOn(MailService, 'sendMail')
+          .mockResolvedValue();
+        const telemetrySpy = vi
+          .spyOn(TelemetryApp, 'sendTelemetryEvent')
+          .mockResolvedValue();
+
+        // When
+        const call = RegistrationApp.adminUnregisterPlatform(
+          configuration.service_instance_id
+        );
+
+        // Then
+        await expect(call).rejects.toThrow(
+          ForbiddenErrorCode.TrialPlatformCannotBeUnregistered
+        );
+        const stored = await TestHelper.platformConfiguration.load({
+          service_instance_id: configuration.service_instance_id,
+        });
+        expect(stored).toMatchObject({
+          status: PlatformConfigurationStatus.Active,
+          platform_contract: PlatformContract.Trial,
+        });
+        expect(sendMailSpy).not.toHaveBeenCalled();
+        expect(telemetrySpy).not.toHaveBeenCalled();
+      });
+
+      it('should refuse to unregister a registration linked to a trial deployment request, whatever its contract', async () => {
+        // Given
+        const configuration = await createAdminFixture({
+          title: 'Trial deployment request',
+          contract: PlatformContract.Ee,
+        });
+        await TestHelper.deploymentRequest.create({
+          service_instance_id: configuration.service_instance_id,
+          organization_requester_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+          user_requester_id:
+            TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.ID,
+          type: DeploymentRequestDeploymentType.Trial,
+        });
+        const sendMailSpy = vi
+          .spyOn(MailService, 'sendMail')
+          .mockResolvedValue();
+        const telemetrySpy = vi
+          .spyOn(TelemetryApp, 'sendTelemetryEvent')
+          .mockResolvedValue();
+
+        // When
+        const call = RegistrationApp.adminUnregisterPlatform(
+          configuration.service_instance_id
+        );
+
+        // Then
+        await expect(call).rejects.toThrow(
+          ForbiddenErrorCode.TrialPlatformCannotBeUnregistered
+        );
+        const stored = await TestHelper.platformConfiguration.load({
+          service_instance_id: configuration.service_instance_id,
+        });
+        expect(stored).toMatchObject({
+          status: PlatformConfigurationStatus.Active,
+          platform_contract: PlatformContract.Ee,
+        });
+        expect(sendMailSpy).not.toHaveBeenCalled();
+        expect(telemetrySpy).not.toHaveBeenCalled();
+      });
+
+      it('should unregister a non trial registration linked to a non trial deployment request', async () => {
+        // Given
+        const configuration = await createAdminFixture({
+          title: 'Bundle deployment request',
+          contract: PlatformContract.Ee,
+        });
+        await TestHelper.deploymentRequest.create({
+          service_instance_id: configuration.service_instance_id,
+          organization_requester_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+          user_requester_id:
+            TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.ID,
+          type: DeploymentRequestDeploymentType.Bundle,
+        });
+        vi.spyOn(MailService, 'sendMail').mockResolvedValue();
+        const telemetrySpy = vi
+          .spyOn(TelemetryApp, 'sendTelemetryEvent')
+          .mockResolvedValue();
+
+        // When
+        await RegistrationApp.adminUnregisterPlatform(
+          configuration.service_instance_id
+        );
+
+        // Then
+        const stored = await TestHelper.platformConfiguration.load({
+          service_instance_id: configuration.service_instance_id,
+        });
+        expect(stored?.status).toBe(PlatformConfigurationStatus.Inactive);
+        expect(telemetrySpy).toHaveBeenCalledOnce();
+      });
+
+      it('should do nothing on an inactive trial registration', async () => {
+        // Given
+        const configuration = await createAdminFixture({
+          title: 'Inactive trial',
+          status: PlatformConfigurationStatus.Inactive,
+          contract: PlatformContract.Trial,
+        });
+        const sendMailSpy = vi
+          .spyOn(MailService, 'sendMail')
+          .mockResolvedValue();
+        const telemetrySpy = vi
+          .spyOn(TelemetryApp, 'sendTelemetryEvent')
+          .mockResolvedValue();
+
+        // When
+        await RegistrationApp.adminUnregisterPlatform(
+          configuration.service_instance_id
+        );
+
+        // Then
+        const stored = await TestHelper.platformConfiguration.load({
+          service_instance_id: configuration.service_instance_id,
+        });
+        expect(stored?.status).toBe(PlatformConfigurationStatus.Inactive);
+        expect(sendMailSpy).not.toHaveBeenCalled();
+        expect(telemetrySpy).not.toHaveBeenCalled();
+      });
+    });
+
+    it('should throw when the service instance has no registration', async () => {
+      const call = RegistrationApp.adminUnregisterPlatform(
+        uuidv4() as ServiceInstanceId
+      );
+
+      await expect(call).rejects.toThrow(ErrorCode.PlatformNotRegistered);
     });
   });
 });

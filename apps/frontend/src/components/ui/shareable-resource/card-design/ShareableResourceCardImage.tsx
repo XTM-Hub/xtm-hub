@@ -1,27 +1,29 @@
 import { getEntityTypes } from '@/components/service/document/ui/ShareableResourceEntityTypes';
+import { useTranslate } from '@/hooks/use-translate';
 import { findDocumentLogo } from '@/utils/documents';
 import { EntityTypeOrFiligranLogo } from '@/utils/shareable-resources/entity-type';
 import { PublicDocumentData } from '@/utils/shareable-resources/shareable-resources.types';
 import { getDocumentEntityTypes } from '@/utils/shareable-resources/utils/shareable-resources.client.utils';
-import { documentItem_fragment$data } from '@generated/documentItem_fragment.graphql';
+import { DocumentItemFragment } from '@graphql/generated';
 import Image from 'next/image';
 
 interface ShareableResourceCardImageProps {
-  document: documentItem_fragment$data | PublicDocumentData;
+  document: DocumentItemFragment | PublicDocumentData;
   serviceInstanceId: string;
 }
 export const ShareableResourceCardImage = ({
   document,
   serviceInstanceId,
 }: ShareableResourceCardImageProps) => {
+  const t = useTranslate();
   const logo = findDocumentLogo(document);
 
   return (
     <div className="flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-sm bg-elevation-highlight">
-      {logo ? (
+      {logo && serviceInstanceId ? (
         <Image
           src={`/document/images/${serviceInstanceId}/${logo.id}`}
-          alt={`${document.name} logo`}
+          alt={t('Accessibility.LogoAlt', { name: document.name ?? '' })}
           width={48}
           height={48}
           loading="lazy"

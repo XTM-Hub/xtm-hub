@@ -60,7 +60,12 @@ export const useShareableResourceMapping = (
 
   const entityTypeFilter = {
     title: t('GenericActions.FilterEntityTypesLabel'),
-    node: <ServiceListFilterEntityType facetCounts={facetCounts?.entityType} />,
+    node: (
+      <ServiceListFilterEntityType
+        type={typeFeed[slug]}
+        facetCounts={facetCounts?.entityType}
+      />
+    ),
   };
 
   const filtersMap: Record<ServiceSlug, ServiceListFilterMap> = {
@@ -91,6 +96,9 @@ export const useShareableResourceMapping = (
       },
       [ServiceListFilterKey.Verified]: {
         title: t('Service.OpenctiIntegrations.Filter.Verified.Label'),
+        description: t(
+          'Service.OpenctiIntegrations.Filter.Verified.Description'
+        ),
         node: <IntegrationVerifiedFilter facetCounts={facetCounts?.verified} />,
       },
 

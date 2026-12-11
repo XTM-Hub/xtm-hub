@@ -1,4 +1,5 @@
 import { Locator, Page } from '@playwright/test';
+import { withNewsFeedToastsDismissed } from './opencti-news-feed-toasts.util';
 
 // Screens of a real OpenCTI reached from, or leading to, XTM Hub.
 export default class OpenctiPage {
@@ -13,6 +14,11 @@ export default class OpenctiPage {
 
   getText(text: string) {
     return this.page.getByText(text, { exact: true });
+  }
+
+  // The title of a page also holds its status, such as "Stopped" on a feed page.
+  getPageTitle(name: string) {
+    return this.page.getByRole('heading', { level: 1, name });
   }
 
   getNameField() {
@@ -43,7 +49,8 @@ export default class OpenctiPage {
   // Clicks a link to XTM Hub and returns the new tab OpenCTI opens for it.
   async openXtmHubTab(link: Locator) {
     const xtmHubTabPromise = this.page.context().waitForEvent('page');
-    await link.click();
+    // The News Feed toasts of OpenCTI can cover the link.
+    await withNewsFeedToastsDismissed(this.page, () => link.click());
     const xtmHubTab = await xtmHubTabPromise;
     await xtmHubTab.waitForLoadState();
     return xtmHubTab;

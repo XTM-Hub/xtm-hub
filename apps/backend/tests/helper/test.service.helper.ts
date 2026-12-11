@@ -31,6 +31,10 @@ import ServiceLink, {
   ServiceLinkId,
   ServiceLinkMutator,
 } from '../../src/model/kanel/public/ServiceLink';
+import Subscription, {
+  SubscriptionId,
+  SubscriptionMutator,
+} from '../../src/model/kanel/public/Subscription';
 import SubscriptionCapability, {
   SubscriptionCapabilityId,
   SubscriptionCapabilityInitializer,
@@ -40,6 +44,14 @@ import { SERVICES } from '../tests.const';
 
 export const TestServiceHelper = {
   serviceDefinition: {
+    build: (overrides: Partial<ServiceDefinition> = {}): ServiceDefinition => ({
+      id: 'service-definition-1' as ServiceDefinitionId,
+      name: 'OpenCTI Integrations Library',
+      description: null,
+      public: null,
+      identifier: ServiceDefinitionIdentifier.OpenctiIntegrations,
+      ...overrides,
+    }),
     load: async (
       field: ServiceDefinitionMutator
     ): Promise<ServiceDefinition | undefined> => {
@@ -207,6 +219,28 @@ export const TestServiceHelper = {
     },
     delete: async (field: ServiceGroupUserMutator) => {
       await db<ServiceGroupUser>('ServiceGroup_User').where(field).del();
+    },
+  },
+  subscription: {
+    create: async (data?: Partial<Subscription>): Promise<Subscription> => {
+      const [subscription] = await db<Subscription>('Subscription')
+        .insert({
+          id: uuidv4() as SubscriptionId,
+          ...data,
+        })
+        .returning('*');
+      return subscription!;
+    },
+    delete: async (field: SubscriptionMutator) => {
+      await db<Subscription>('Subscription').where(field).del();
+    },
+    load: async (
+      field: SubscriptionMutator
+    ): Promise<Subscription | undefined> => {
+      return db<Subscription>('Subscription').where(field).select('*').first();
+    },
+    loadAll: async (field: SubscriptionMutator): Promise<Subscription[]> => {
+      return db<Subscription[]>('Subscription').where(field).select('*');
     },
   },
   subscriptionCapability: {

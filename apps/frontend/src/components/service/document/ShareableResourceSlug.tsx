@@ -5,9 +5,16 @@ import {
   BreadcrumbNavLink,
 } from '@/components/ui/BreadcrumbNav';
 import { useTranslate } from '@/hooks/use-translate';
+import {
+  analyticsResource,
+  toAnalyticsResourceData,
+} from '@/lib/analytics/analytics.context';
+import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { DownloadIcon } from '@filigran/icon';
 
+import { DeployableResourceViewTracker } from '@/components/service/document/DeployableResourceViewTracker';
 import OneClickDeploy from '@/components/service/document/one-click-deploy/OneClickDeploy';
+import { ResourceViewTracker } from '@/components/service/document/ResourceViewTracker';
 import ShareableResourceDetails from '@/components/service/document/ShareableResouceDetails';
 import ShareableResourceDescription from '@/components/service/document/ShareableResourceDescription';
 import ShareableResourceCarousel from '@/components/service/document/ui/ShareableResourceCarouselView';
@@ -21,9 +28,10 @@ import useDecodedParams from '@/hooks/use-decoded-params';
 import { useDocumentCounter } from '@/hooks/use-document-counter';
 import { filterDocumentImages, findDocumentLogo } from '@/utils/documents';
 import { getResourcePageFiligranWebsiteUtm } from '@/utils/filigran-website-utm';
-import { PUBLIC_CYBERSECURITY_SOLUTIONS_PATH } from '@/utils/path/constant';
+import { publicResourcePath } from '@/utils/path/public-resource-path';
 import { EntityTypeOrFiligranLogo } from '@/utils/shareable-resources/entity-type';
 import {
+  getDocumentEntityTypes,
   isResourceDeployable,
   isResourceDownloadable,
 } from '@/utils/shareable-resources/utils/shareable-resources.client.utils';
@@ -35,14 +43,16 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@filigran/design-system';
-import { documentItem_fragment$data } from '@generated/documentItem_fragment.graphql';
-import { serviceInstance_fragment$data } from '@generated/serviceInstance_fragment.graphql';
+import {
+  DocumentItemFragment,
+  ServiceInstanceItemFragment,
+} from '@graphql/generated';
 import Image from 'next/image';
 
 // Component interface
 interface ShareableResourceSlugProps {
-  documentData: documentItem_fragment$data;
-  serviceInstance: serviceInstance_fragment$data;
+  documentData: DocumentItemFragment;
+  serviceInstance: ServiceInstanceItemFragment;
   breadcrumbValue: BreadcrumbNavLink[];
   children?: ReactNode;
   updateActions?: ReactNode;
@@ -79,15 +89,29 @@ const ShareableResourceSlug = ({
     return findDocumentLogo(documentData);
   }, [documentData]);
 
+  const resource = toAnalyticsResourceData(documentData);
+
   return (
-    <>
+    <div
+      className="contents"
+      {...analyticsResource(resource)}>
       <BreadcrumbNav value={breadcrumbValue} />
+      {shouldShowOneClickDeployComponent ? (
+        <DeployableResourceViewTracker resource={documentData} />
+      ) : (
+        <ResourceViewTracker
+          resource={documentData}
+          deployEligibility="Resource not deployable"
+        />
+      )}
       <div className="flex gap-2 pb-4 flex-col md:flex-row">
         {logo ? (
           <div className="w-24 shrink-0 rounded overflow-hidden">
             <Image
               src={`/document/images/${serviceInstance.id}/${logo.id}`}
-              alt={`${documentData.name} logo`}
+              alt={t('Accessibility.LogoAlt', {
+                name: documentData.name ?? '',
+              })}
               width={96}
               height={96}
               loading="lazy"
@@ -97,7 +121,9 @@ const ShareableResourceSlug = ({
         ) : (
           <div className="w-24 p-3 shrink-0 flex items-center justify-center">
             <EntityTypeOrFiligranLogo
-              entityTypes={getEntityTypes(documentData)}
+              entityTypes={getEntityTypes({
+                entity_types: getDocumentEntityTypes(documentData),
+              })}
             />
           </div>
         )}
@@ -106,9 +132,10 @@ const ShareableResourceSlug = ({
             <h1 className="whitespace-nowrap mb-2">{documentData.name}</h1>
             <div className="flex gap-2 ml-auto">
               <ShareLinkButton
+                analyticsId="resource_share"
                 documentId={documentData.id}
                 onShare={incrementShareNumber}
-                url={`${settings!.base_url_front}/${PUBLIC_CYBERSECURITY_SOLUTIONS_PATH}/${documentData?.service_instance?.slug}/${documentData?.slug}`}
+                url={`${settings!.base_url_front}/${publicResourcePath(serviceInstance.slug!, documentData.slug!)}`}
               />
               {shouldShowOneClickDeployComponent ? (
                 <>
@@ -127,6 +154,7 @@ const ShareableResourceSlug = ({
                             )}
                             icon={<DownloadIcon className="h-4 w-4" />}>
                             <a
+                              {...analyticsId('resource_download')}
                               href={downloadUrl}
                               onClick={incrementDownloadNumber}
                             />
@@ -146,6 +174,7 @@ const ShareableResourceSlug = ({
                   {isResourceDownloadable(documentData) && (
                     <Button asChild>
                       <a
+                        {...analyticsId('resource_download')}
                         href={downloadUrl}
                         onClick={incrementDownloadNumber}>
                         {t('Utils.Download')}
@@ -169,6 +198,7 @@ const ShareableResourceSlug = ({
       </div>
       <ShareableResourceCarousel
         serviceInstance={serviceInstance}
+        resource={resource}
         images={carouselImages}
       />
       {children}
@@ -191,7 +221,7 @@ const ShareableResourceSlug = ({
           />
         )}
       </div>
-    </>
+    </div>
   );
 };
 

@@ -1,11 +1,9 @@
 import { GraphQLFieldResolver } from 'graphql';
 import { PortalCapability } from '../../../__generated__/resolvers-types';
 import { requestContext } from '../../../context/request.context';
-import { CapabilityPortalId } from '../../../model/kanel/public/CapabilityPortal';
 import { PortalContext } from '../../../model/portal-context';
-import { UserLoadUserBy } from '../../../model/user';
-import { SYSTEM_USER_CONTEXT } from '../../../portal.const';
 import { ForbiddenAccess } from '../../../utils/error/error.util';
+import { buildScopedSystemUser } from '../../machine-user';
 import {
   isValidSystemToken,
   SYSTEM_TOKEN_HEADER,
@@ -31,22 +29,6 @@ type ResolverFn = GraphQLFieldResolver<
   PortalContext,
   Record<string, ResolverArgumentValue>
 >;
-
-const buildScopedSystemUser = (
-  requiredCapabilities: PortalCapability[] = []
-): UserLoadUserBy => {
-  const scopedPortalCapabilities = requiredCapabilities.map((name) => ({
-    id: `system-token-${name}` as CapabilityPortalId,
-    name,
-  }));
-
-  return {
-    ...SYSTEM_USER_CONTEXT.user,
-    capabilities: scopedPortalCapabilities,
-    selected_org_capabilities: [],
-    organization_capabilities: [],
-  } as UserLoadUserBy;
-};
 
 export const extractSystemToken = (context: PortalContext): string | null => {
   return (context.req?.headers?.[SYSTEM_TOKEN_HEADER] as string) || null;

@@ -2,13 +2,14 @@
 
 import { invalidatePrivateNavigationQueries } from '@/components/menu/navigation/private/private-navigation-query-invalidation';
 import { SelectWithEditableField } from '@/components/service/registration/SelectWithEditableField';
-import { syncCancelledDeploymentRequestToRelayStore } from '@/components/service/trial-instances/cancelled-deployment-request-relay-store';
 import { AutoForm } from '@/components/ui/auto-form';
 import { useFormField } from '@/components/ui/form';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useTranslate } from '@/hooks/use-translate';
+import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import {
+  Alert,
   Button,
   Dialog,
   DialogBody,
@@ -17,13 +18,12 @@ import {
   DialogFooter,
   DialogTitle,
 } from '@filigran/design-system';
-import { WarningIcon } from '@filigran/icon';
 import { xtmPlatformBundleKeys } from '@graphql/deployment/deployment.keys';
 import { useTrialsCancelDeploymentRequestMutation } from '@graphql/generated';
+import { registrationKeys } from '@graphql/registration/registration.keys';
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
 import { ControllerRenderProps, FieldValues } from 'react-hook-form';
-import { useRelayEnvironment } from 'react-relay';
 import { z } from 'zod';
 
 const buildBundleCancelSchema = (requiredMessage: string) =>
@@ -106,7 +106,6 @@ export const BundleCancelSheet = ({
     [t]
   );
   const queryClient = useQueryClient();
-  const relayEnvironment = useRelayEnvironment();
   const [selectedCancellationReason, setSelectedCancellationReason] =
     useState('');
   // A new fieldType on each render would remount the field and drop the focus
@@ -123,11 +122,7 @@ export const BundleCancelSheet = ({
 
   const { mutate: cancelDeploymentRequest, isPending } =
     useTrialsCancelDeploymentRequestMutation(portalGraphqlClient, {
-      onSuccess: (response) => {
-        syncCancelledDeploymentRequestToRelayStore(
-          relayEnvironment,
-          response.cancelDeploymentRequest
-        );
+      onSuccess: () => {
         showSnackbar({
           severity: 'success',
           title: t('Utils.Success'),
@@ -138,6 +133,9 @@ export const BundleCancelSheet = ({
         invalidatePrivateNavigationQueries(queryClient);
         queryClient.invalidateQueries({
           queryKey: xtmPlatformBundleKeys.all(),
+        });
+        queryClient.invalidateQueries({
+          queryKey: registrationKeys.allByServiceInstance(),
         });
         setOpen(false);
       },
@@ -187,20 +185,23 @@ export const BundleCancelSheet = ({
                 fieldType: cancellationReasonFieldType,
               },
             }}>
-            <div className="mt-4 flex items-center gap-1 rounded border border-solid border-alert-error p-2">
-              <WarningIcon className="size-4 shrink-0 text-icon-error" />
-              <div className="content-compact text-default-primary">
-                <span>{t('XtmPlatformTrial.CancelDialog.Warning')}</span>
-              </div>
-            </div>
+            <Alert
+              severity="warning"
+              className="mt-4"
+              // The dialog content is a layer-2 surface.
+              elevation={1}
+              title={t('XtmPlatformTrial.CancelDialog.Warning')}
+            />
             <DialogFooter>
               <Button
+                {...analyticsId('trial_cancellation_close')}
                 priority="secondary"
                 type="button"
                 onClick={() => setOpen(false)}>
                 {t('Utils.Cancel')}
               </Button>
               <Button
+                {...analyticsId('trial_cancellation_confirm')}
                 variant="destructive"
                 disabled={!selectedCancellationReason.trim()}
                 loading={isPending}

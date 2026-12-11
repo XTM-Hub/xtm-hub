@@ -17,6 +17,7 @@ import UserOrganization, {
 import UserOrganizationPending from '../../../../model/kanel/public/UserOrganizationPending';
 import { securityGuard } from '../../../../security/guard';
 import {
+  ErrorCode,
   ForbiddenErrorCode,
   NotFoundErrorCode,
   UnknownErrorCode,
@@ -26,6 +27,7 @@ import {
   UnknownError,
 } from '../../../../utils/error/error.util';
 import { isEmpty } from '../../../../utils/utils';
+import { isValidEmail } from '../../../../utils/verify-email.util';
 import { UserOrganizationCapabilityDomain } from '../../../security-management/user-organization-capability/user-organization-capability.domain';
 import { SubscriptionDomain } from '../../../subscription/subscription.domain';
 import { OrganizationDomain } from '../../organization/organization.domain';
@@ -202,23 +204,6 @@ export const UserOrganizationDomain = {
       .delete('*');
   },
 
-  areAllUsersInOrganization: async (
-    userIds: UserId[],
-    organizationId: OrganizationId
-  ): Promise<boolean> => {
-    if (userIds.length === 0) {
-      return true;
-    }
-    const rows: UserOrganization[] = await db<UserOrganization>(
-      'User_Organization'
-    )
-      .whereIn('user_id', userIds)
-      .andWhere('organization_id', organizationId);
-    return (
-      new Set(rows.map((row) => row.user_id)).size === new Set(userIds).size
-    );
-  },
-
   countUsersInOrganization: async (
     organization_id: OrganizationId
   ): Promise<number> => {
@@ -227,6 +212,29 @@ export const UserOrganizationDomain = {
       .count<[{ count: string }]>('user_id as count')
       .first();
     return Number(result?.count ?? 0);
+  },
+
+  // Memberships of several organizations in one query, invited and disabled
+  // users included. Pending requests live in User_Organization_Pending, and a
+  // (user, organization) pair is unique, so COUNT(*) counts members. An
+  // organization without member has no row.
+  countUsersInOrganizations: async (
+    organizationIds: OrganizationId[]
+  ): Promise<{ organization_id: OrganizationId; count: number }[]> => {
+    if (!organizationIds.length) {
+      return [];
+    }
+    const rows = await db<UserOrganization>('User_Organization')
+      .whereIn('organization_id', organizationIds)
+      .groupBy('organization_id')
+      .select('organization_id')
+      .count<{ organization_id: OrganizationId; count: string }[]>(
+        '* as count'
+      );
+    return rows.map(({ organization_id, count }) => ({
+      organization_id,
+      count: Number(count),
+    }));
   },
 
   // Locks the organization's membership rows for the lifetime of the current
@@ -304,6 +312,10 @@ export const UserOrganizationDomain = {
       );
     if (!subscription) {
       throw NotFoundError(NotFoundErrorCode.SubscriptionNotFound);
+    }
+    // The lookup reads the domain after the last "@" only: a malformed address is refused first
+    if (!isValidEmail(user.email)) {
+      throw new Error(ErrorCode.InvalidEmail);
     }
     const [organization] = await OrganizationDomain.loadOrganizationsFromEmail(
       user.email

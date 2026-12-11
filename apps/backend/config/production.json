@@ -11,13 +11,13 @@
     "pending_user_digest": true,
     "public_roadmap_monthly_reminder": true
   },
+  "enabled_teams_notifications": {
+    "resource_not_published_reminder": true
+  },
   "auth0_sync": {
     "enabled": true
   },
   "base_url_front": "https://hub.filigran.io",
-  "saas_manager": {
-    "url": "https://saasmanager.filigran.io"
-  },
   "blog_api": {
     "base_url": "https://filigran.io"
   }

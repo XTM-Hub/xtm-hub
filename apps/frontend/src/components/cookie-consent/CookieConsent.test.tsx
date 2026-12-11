@@ -103,7 +103,11 @@ describe('CookieConsent', () => {
         initialConsent={{
           version: CONSENT_VERSION,
           timestamp: NOW.toISOString(),
-          services: { 'google-analytics': true, hubspot: true },
+          services: {
+            'google-analytics': true,
+            'microsoft-clarity': true,
+            hubspot: true,
+          },
         }}>
         <CookieConsent />
         <CookieSettingsLink />
@@ -122,6 +126,7 @@ describe('CookieConsent', () => {
     // Then
     expect(readClientConsent()?.services).toEqual({
       'google-analytics': true,
+      'microsoft-clarity': true,
       hubspot: false,
     });
     expect(document.cookie).not.toContain(HUBSPOT_COOKIE);

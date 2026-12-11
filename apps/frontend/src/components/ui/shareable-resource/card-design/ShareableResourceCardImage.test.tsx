@@ -1,5 +1,5 @@
 import testRender from '@/utils/test/test-render';
-import { documentItem_fragment$data } from '@generated/documentItem_fragment.graphql';
+import { DocumentItemFragment } from '@graphql/generated';
 import { screen } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 import { ShareableResourceCardImage } from './ShareableResourceCardImage';
@@ -24,12 +24,12 @@ describe('ShareableResourceCardImage', () => {
 
     testRender(
       <ShareableResourceCardImage
-        document={{ name: 'My resource' } as documentItem_fragment$data}
+        document={{ name: 'My resource' } as DocumentItemFragment}
         serviceInstanceId="service-1"
       />
     );
 
-    expect(screen.getByAltText('My resource logo')).toHaveAttribute(
+    expect(screen.getByAltText('Accessibility.LogoAlt')).toHaveAttribute(
       'src',
       '/document/images/service-1/logo-1'
     );
@@ -40,11 +40,25 @@ describe('ShareableResourceCardImage', () => {
 
     testRender(
       <ShareableResourceCardImage
-        document={{ name: 'My resource' } as documentItem_fragment$data}
+        document={{ name: 'My resource' } as DocumentItemFragment}
         serviceInstanceId="service-1"
       />
     );
 
     expect(screen.getByTestId('fallback-logo')).toBeInTheDocument();
+  });
+
+  it('renders filigran fallback icon when the service instance id is empty', () => {
+    findDocumentLogoMock.mockReturnValue({ id: 'logo-1' });
+
+    testRender(
+      <ShareableResourceCardImage
+        document={{ name: 'My resource' } as DocumentItemFragment}
+        serviceInstanceId=""
+      />
+    );
+
+    expect(screen.getByTestId('fallback-logo')).toBeInTheDocument();
+    expect(screen.queryByAltText('My resource logo')).not.toBeInTheDocument();
   });
 });

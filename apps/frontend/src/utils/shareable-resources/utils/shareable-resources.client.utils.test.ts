@@ -1,19 +1,13 @@
-import {
-  ServiceSlug,
-  ShareableResourceType,
-} from '@/utils/shareable-resources/shareable-resources.types';
-import { documentItem_fragment$data } from '@generated/documentItem_fragment.graphql';
+import { ShareableResourceType } from '@/utils/shareable-resources/shareable-resources.types';
+import { DocumentItemFragment, IntegrationType } from '@graphql/generated';
 import { describe, expect, it } from 'vitest';
-import {
-  getServiceInfo,
-  isResourceDeployable,
-} from './shareable-resources.client.utils';
+import { isResourceDeployable } from './shareable-resources.client.utils';
 
 type DeployableCase = {
   expected: boolean;
   type: ShareableResourceType;
-  status: documentItem_fragment$data['status'];
-  integrationType?: documentItem_fragment$data['integration_type'];
+  status: DocumentItemFragment['status'];
+  integrationType?: IntegrationType;
   typename?: string;
 };
 
@@ -22,14 +16,14 @@ const buildDocumentData = ({
   status,
   integrationType,
   typename = 'Document',
-}: Omit<DeployableCase, 'expected'>): documentItem_fragment$data =>
+}: Omit<DeployableCase, 'expected'>): DocumentItemFragment =>
   ({
     __typename: typename,
     id: 'doc-1',
     type,
     status,
     integration_type: integrationType,
-  }) as documentItem_fragment$data;
+  }) as DocumentItemFragment;
 
 describe('isResourceDeployable', () => {
   it.each<DeployableCase>([
@@ -72,56 +66,56 @@ describe('isResourceDeployable', () => {
       expected: true,
       type: ShareableResourceType.OPENCTI_INTEGRATION,
       status: 'published',
-      integrationType: 'csv_feed',
+      integrationType: IntegrationType.CsvFeed,
     },
     {
       expected: true,
       type: ShareableResourceType.OPENCTI_INTEGRATION,
       status: 'published',
-      integrationType: 'taxii_feed',
+      integrationType: IntegrationType.TaxiiFeed,
     },
     {
       expected: true,
       type: ShareableResourceType.OPENCTI_INTEGRATION,
       status: 'published',
-      integrationType: 'rss_feed',
+      integrationType: IntegrationType.RssFeed,
     },
     {
       expected: true,
       type: ShareableResourceType.OPENCTI_INTEGRATION,
       status: 'published',
-      integrationType: 'stream',
+      integrationType: IntegrationType.Stream,
     },
     {
       expected: false,
       type: ShareableResourceType.OPENCTI_INTEGRATION,
       status: 'published',
-      integrationType: 'third_party_integration',
+      integrationType: IntegrationType.ThirdPartyIntegration,
     },
     {
       expected: false,
       type: ShareableResourceType.OPENCTI_INTEGRATION,
       status: 'published',
-      integrationType: 'connector',
+      integrationType: IntegrationType.Connector,
     },
     {
       expected: false,
       type: ShareableResourceType.OPENCTI_INTEGRATION,
       status: 'draft',
-      integrationType: 'csv_feed',
+      integrationType: IntegrationType.CsvFeed,
     },
     {
       expected: true,
       type: ShareableResourceType.OPENCTI_INTEGRATION,
       status: 'published',
-      integrationType: 'connector',
+      integrationType: IntegrationType.Connector,
       typename: 'Connector',
     },
     {
       expected: false,
       type: ShareableResourceType.OPENCTI_INTEGRATION,
       status: 'draft',
-      integrationType: 'connector',
+      integrationType: IntegrationType.Connector,
       typename: 'Connector',
     },
   ])(
@@ -142,36 +136,4 @@ describe('isResourceDeployable', () => {
       expect(result).toBe(expected);
     }
   );
-});
-
-describe('getServiceInfo', () => {
-  it('returns undefined when the service slug has no known config', () => {
-    const result = getServiceInfo(
-      { id: 'service-1', slug: 'unknown-slug' as ServiceSlug },
-      'doc-1'
-    );
-
-    expect(result).toBeUndefined();
-  });
-
-  it('percent-encodes the service instance and document ids in the redirect link', () => {
-    // Relay global IDs are base64 and can contain `+`, `/` and `=`; an
-    // unescaped `+` in a query value would be read back as a space.
-    const serviceInstanceId = 'U2VydmljZUluc3RhbmNlOnh4eHg/+/+PT0=';
-    const documentId = 'RG9jdW1lbnQ6eHh4eD8rLytQVDA=';
-
-    const result = getServiceInfo(
-      { id: serviceInstanceId, slug: ServiceSlug.OPEN_CTI_INTEGRATIONS },
-      documentId
-    );
-
-    const expectedLink = `/redirect/opencti_integrations?service_instance_id=${encodeURIComponent(serviceInstanceId)}&document_id=${encodeURIComponent(documentId)}`;
-    expect(result?.link).toBe(expectedLink);
-
-    // The encoded ids must round-trip unchanged through a query string parser.
-    const query = result!.link.split('?')[1];
-    const params = new URLSearchParams(query);
-    expect(params.get('service_instance_id')).toBe(serviceInstanceId);
-    expect(params.get('document_id')).toBe(documentId);
-  });
 });

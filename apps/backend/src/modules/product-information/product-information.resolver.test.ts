@@ -1,3 +1,4 @@
+import { ApolloServer } from '@apollo/server';
 import { v4 as uuidv4 } from 'uuid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -15,28 +16,23 @@ import {
   PlatformContract,
   PlatformIdentifier,
   RegisteredPlatform,
+  SaasPlatformConnection,
   SaasPlatformData,
   SaasPlatformMetricsPeriod,
   SaasPlatformOrdering,
-  SaasPlatformPage,
   SaasPlatformResolvers,
   SaasProduct,
 } from '../../__generated__/resolvers-types';
 import { requestContext } from '../../context/request.context';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { PortalContext } from '../../model/portal-context';
-import { SaasManagerClient } from '../../thirdparty/saasmanager/client';
-import { isFeatureEnabled } from '../../utils/feature-flag.util';
+import createSchema from '../../server/graphql-schema';
 import { PlatformConfigurationDomain } from '../registration/platform-configuration/platform-configuration.domain';
 import { RegistrationDomain } from '../registration/registration.domain';
+import { SaasManagerInstanceDomain } from '../saas-manager-instance/saas-manager-instance.domain';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
 import { ProductInformationApp } from './product-information.app';
 import productInformationResolver from './product-information.resolver';
-
-// isFeatureEnabled is mocked so that tests are deterministic and independent of the local `enabled_features` config.
-vi.mock('../../utils/feature-flag.util', () => ({
-  isFeatureEnabled: vi.fn(),
-}));
 
 describe('query.registeredSaasPlatformData', () => {
   it('should pass the service_instance_id to productInformationApp and return its data', async () => {
@@ -118,10 +114,9 @@ describe('query.registeredSaasPlatformData', () => {
     let serviceInstanceId: ServiceInstanceId;
 
     beforeEach(async () => {
-      // The days asked to the SaaS Manager depend on the current date.
+      // The metrics window read depends on the current date.
       vi.useFakeTimers({ toFake: ['Date'] });
       vi.setSystemTime('2026-10-27T09:00:00.000Z');
-      vi.mocked(isFeatureEnabled).mockReturnValue(true);
       requestContext.set(requestContextRegistererUserSecondOrga);
       platformId = uuidv4();
       serviceInstanceId = await RegistrationDomain.registerNewPlatform({
@@ -153,11 +148,11 @@ describe('query.registeredSaasPlatformData', () => {
     });
 
     const spySaasManager = () =>
-      vi.spyOn(SaasManagerClient, 'callInstanceApi').mockResolvedValue({
-        ok: true,
-        status: 200,
-        json: async () => metadata,
-      } as Response);
+      vi.spyOn(SaasManagerInstanceDomain, 'loadInstance').mockResolvedValue({
+        data: metadata,
+        metrics: null,
+        generated_at: new Date(),
+      });
 
     it('should return the data of a platform of the user organization', async () => {
       // Given
@@ -179,13 +174,10 @@ describe('query.registeredSaasPlatformData', () => {
 
       // Then
       expect(result).toMatchObject({ metadata });
-      expect(callSpy).toHaveBeenCalledExactlyOnceWith({
-        platform_id: platformId,
-        include_metrics: 95,
-      });
+      expect(callSpy).toHaveBeenCalledExactlyOnceWith(platformId);
     });
 
-    it('should return null without asking the SaaS Manager when the platform belongs to another organization', async () => {
+    it('should return null without reading the pushed platform when the platform belongs to another organization', async () => {
       // Given
       const callSpy = spySaasManager();
       requestContext.set(requestContextSimpleUserFiligran2);
@@ -209,12 +201,82 @@ describe('query.registeredSaasPlatformData', () => {
       expect(callSpy).not.toHaveBeenCalled();
     });
   });
+
+  describe('through the schema', () => {
+    const REGISTERED_SAAS_PLATFORM_DATA_QUERY = `
+      query ($input: RegisteredSaasPlatformDataInput!) {
+        registeredSaasPlatformData(input: $input) {
+          metadata { hostname }
+        }
+      }
+    `;
+    const HOSTNAME = 'my-platform.example.com';
+
+    const server = new ApolloServer<Partial<PortalContext>>({
+      schema: createSchema(),
+    });
+
+    const executeQuery = async (contextValue: Partial<PortalContext>) => {
+      const response = await server.executeOperation(
+        {
+          query: REGISTERED_SAAS_PLATFORM_DATA_QUERY,
+          variables: {
+            input: {
+              service_instance_id: uuidv4(),
+              metrics_period: SaasPlatformMetricsPeriod.Last_90Days,
+            },
+          },
+        },
+        { contextValue }
+      );
+      if (response.body.kind !== 'single') {
+        throw new Error('Expected a single GraphQL response');
+      }
+      return response.body.singleResult;
+    };
+
+    beforeEach(() => {
+      vi.spyOn(
+        ProductInformationApp,
+        'loadRegisteredSaasPlatformData'
+      ).mockResolvedValue({ metadata: { hostname: HOSTNAME } });
+    });
+
+    it('should return the data to a user without the BYPASS or READ_SAAS_METRICS capability', async () => {
+      // Given a user who holds neither capability; the secure resolver loads its capabilities onto the user
+      const contextValue = {
+        ...contextRegistererUserSecondOrga,
+        user: { ...contextRegistererUserSecondOrga.user },
+      };
+
+      // When
+      const result = await executeQuery(contextValue);
+
+      // Then
+      expect(result.errors).toBeUndefined();
+      expect(result.data).toEqual({
+        registeredSaasPlatformData: { metadata: { hostname: HOSTNAME } },
+      });
+    });
+
+    it('should refuse an unauthenticated user', async () => {
+      // Given / When
+      const result = await executeQuery({});
+
+      // Then
+      expect(result.errors).toHaveLength(1);
+      expect(result.data).toEqual({ registeredSaasPlatformData: null });
+      expect(
+        ProductInformationApp.loadRegisteredSaasPlatformData
+      ).not.toHaveBeenCalled();
+    });
+  });
 });
 
 describe('query.saasManagerPlatforms', () => {
   const args = {
-    page: 2,
-    pageSize: 25,
+    first: 25,
+    after: btoa('25'),
     orderBy: SaasPlatformOrdering.CustomerName,
     orderMode: OrderingMode.Asc,
     searchTerm: 'filigran',
@@ -222,14 +284,18 @@ describe('query.saasManagerPlatforms', () => {
 
   it('should pass the pagination args to productInformationApp and return its page', async () => {
     // Given
-    const expectedPage: SaasPlatformPage = {
+    const expectedPage: SaasPlatformConnection = {
       totalCount: 26,
-      platforms: [
+      pageInfo: { hasNextPage: true, hasPreviousPage: false },
+      edges: [
         {
-          id: uuidv4(),
-          status: 'active',
-          product: SaasProduct.Octi,
-          metadata: { hostname: 'my-platform.example.com' },
+          cursor: btoa('26'),
+          node: {
+            id: uuidv4(),
+            status: 'active',
+            product: SaasProduct.Octi,
+            metadata: { hostname: 'my-platform.example.com' },
+          },
         },
       ],
     };
@@ -249,26 +315,6 @@ describe('query.saasManagerPlatforms', () => {
     // Then
     expect(loadSpy).toHaveBeenCalledExactlyOnceWith(args);
     expect(result).toEqual(expectedPage);
-  });
-
-  it('should return null when productInformationApp cannot load the platforms', async () => {
-    // Given
-    vi.spyOn(
-      ProductInformationApp,
-      'loadSaasManagerPlatforms'
-    ).mockResolvedValue(null);
-
-    // When
-    const result = await productInformationResolver.Query!
-      .saasManagerPlatforms!(
-      {},
-      args,
-      contextSimpleUserFiligran2,
-      GRAPHQL_RESOLVE_INFO
-    );
-
-    // Then
-    expect(result).toBeNull();
   });
 });
 
