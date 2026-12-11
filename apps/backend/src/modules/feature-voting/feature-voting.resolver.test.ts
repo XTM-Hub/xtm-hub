@@ -2,6 +2,8 @@ import { v4 as uuidv4 } from 'uuid';
 import { describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
+  // eslint-disable-next-line no-restricted-imports
+  contextBypassUser,
   contextSimpleUserFiligran2,
   GRAPHQL_RESOLVE_INFO,
 } from '../../../tests/tests.const';
@@ -63,7 +65,7 @@ describe('votingRounds GraphQL query', () => {
     const result = await featureVotingResolver.Query!.votingRounds!(
       {},
       { service_instance_id: FIXTURE_SERVICE_INSTANCE_ID },
-      contextSimpleUserFiligran2,
+      contextBypassUser,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -91,7 +93,7 @@ describe('votingRoundResults GraphQL query', () => {
     const result = await featureVotingResolver.Query!.votingRoundResults!(
       {},
       { id: FIXTURE_ROUND_ID },
-      contextSimpleUserFiligran2,
+      contextBypassUser,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -137,7 +139,7 @@ describe('voting round admin GraphQL mutations', () => {
     const result = await featureVotingResolver.Mutation!.createVotingRound!(
       {},
       { input },
-      contextSimpleUserFiligran2,
+      contextBypassUser,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -159,7 +161,7 @@ describe('voting round admin GraphQL mutations', () => {
     const result = await featureVotingResolver.Mutation!.setVotingRoundStatus!(
       {},
       { id: FIXTURE_ROUND_ID, status: VotingRoundStatus.Open },
-      contextSimpleUserFiligran2,
+      contextBypassUser,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -180,7 +182,7 @@ describe('voting round admin GraphQL mutations', () => {
     const result = await featureVotingResolver.Mutation!.deleteVotingRound!(
       {},
       { id: FIXTURE_ROUND_ID },
-      contextSimpleUserFiligran2,
+      contextBypassUser,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -211,7 +213,7 @@ describe('votable feature admin GraphQL mutations', () => {
     const result = await featureVotingResolver.Mutation!.createVotableFeature!(
       {},
       { input },
-      contextSimpleUserFiligran2,
+      contextBypassUser,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -239,7 +241,7 @@ describe('votable feature admin GraphQL mutations', () => {
     const result = await featureVotingResolver.Mutation!.updateVotableFeature!(
       {},
       { id: featureId, input },
-      contextSimpleUserFiligran2,
+      contextBypassUser,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -264,7 +266,7 @@ describe('votable feature admin GraphQL mutations', () => {
     const result = await featureVotingResolver.Mutation!.deleteVotableFeature!(
       {},
       { id: featureId },
-      contextSimpleUserFiligran2,
+      contextBypassUser,
       GRAPHQL_RESOLVE_INFO
     );
 
