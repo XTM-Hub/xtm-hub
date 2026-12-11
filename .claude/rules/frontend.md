@@ -70,7 +70,7 @@ what it lacks, is in [`design-system.md`](design-system.md).
 - Icons: the design system's `<Icon name>` in new code; `@filigran/icon` remains in existing code until it migrates
 - Styling: TailwindCSS 4, themed by `@filigran/design-system/tokens/theme.css`, imported in `styles/globals.css`
 - Forms: `react-hook-form` + `zod` (v4)
-- Markdown: `@uiw/react-md-editor`
+- Markdown: form fields use the design system `MarkdownField` with `MarkdownRenderer` as `renderPreview`; the parser stays `@uiw/react-md-editor`
 
 ### Tightening an AutoForm schema
 

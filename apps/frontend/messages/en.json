@@ -2581,6 +2581,31 @@
       "RemoveFile": "Remove {fileName}",
       "Trigger": "Select your file"
     },
+    "MarkdownField": {
+      "AddImages": "Paste, drop, or click to add images",
+      "AskAi": "Ask AI",
+      "Bold": "Bold",
+      "Code": "Code",
+      "DropImages": "Release to upload images",
+      "Heading": "Heading",
+      "Image": "Add an image",
+      "Italic": "Italic",
+      "LimitExceeded": "You have exceeded the character limit",
+      "LimitWarning": "You are approaching the character limit",
+      "Link": "Link",
+      "List": "List",
+      "ListCheck": "Checklist",
+      "ListOrdered": "Numbered list",
+      "More": "More formatting",
+      "Preview": "Preview",
+      "Quote": "Quote",
+      "Strikethrough": "Strikethrough",
+      "Toolbar": "Formatting",
+      "Uploading": "Uploading image",
+      "UrlPlaceholder": "url",
+      "ViewMode": "Display mode",
+      "Write": "Write"
+    },
     "SearchField": {
       "Clear": "Clear search"
     }
