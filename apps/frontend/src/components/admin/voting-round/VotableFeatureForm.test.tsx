@@ -158,6 +158,147 @@ describe('VotableFeatureForm', () => {
     });
   });
 
+  describe('description field', () => {
+    const DESCRIPTION_ERROR = 'VotingRound.Feature.Error.Description';
+    const getDescription = () =>
+      screen.getByRole('textbox', { name: 'VotingRound.Feature.Description' });
+
+    it('should load the markdown of an edited feature into the field', () => {
+      // Given / When
+      testRender(
+        <VotableFeatureForm
+          feature={buildFeature()}
+          serviceInstanceId="instance-1"
+          onClose={vi.fn()}
+          handleDelete={vi.fn()}
+          handleSubmit={vi.fn()}
+        />
+      );
+
+      // Then
+      expect(getDescription()).toHaveValue('Long **markdown** description');
+    });
+
+    it('should submit the typed description', async () => {
+      // Given
+      const handleSubmit = vi.fn();
+      const { user } = testRender(
+        <VotableFeatureForm
+          feature={{ ...buildFeature(), description: '' }}
+          serviceInstanceId="instance-1"
+          onClose={vi.fn()}
+          handleDelete={vi.fn()}
+          handleSubmit={handleSubmit}
+        />
+      );
+
+      // When
+      await user.type(getDescription(), 'A new description');
+      await user.click(screen.getByRole('button', { name: 'Utils.Validate' }));
+
+      // Then
+      await waitFor(() =>
+        expect(handleSubmit).toHaveBeenCalledWith(
+          expect.objectContaining({ description: 'A new description' }),
+          expect.anything()
+        )
+      );
+    });
+
+    it.each([
+      ['empty', ''],
+      ['one character long', 'a'],
+    ])(
+      'should block the submit and show the error when the description is %s',
+      async (_context, description) => {
+        // Given
+        const handleSubmit = vi.fn();
+        const { user } = testRender(
+          <VotableFeatureForm
+            feature={{ ...buildFeature(), description: 'Valid description' }}
+            serviceInstanceId="instance-1"
+            onClose={vi.fn()}
+            handleDelete={vi.fn()}
+            handleSubmit={handleSubmit}
+          />
+        );
+
+        // When
+        await user.clear(getDescription());
+        if (description) {
+          await user.type(getDescription(), description);
+        }
+        await user.click(
+          screen.getByRole('button', { name: 'Utils.Validate' })
+        );
+
+        // Then
+        expect(await screen.findByText(DESCRIPTION_ERROR)).toBeInTheDocument();
+        expect(getDescription()).toBeInvalid();
+        expect(handleSubmit).not.toHaveBeenCalled();
+      }
+    );
+
+    it('should keep the error visible when the invalid description is submitted from the preview', async () => {
+      // Given
+      const { user } = testRender(
+        <VotableFeatureForm
+          feature={{ ...buildFeature(), description: 'Valid description' }}
+          serviceInstanceId="instance-1"
+          onClose={vi.fn()}
+          handleDelete={vi.fn()}
+          handleSubmit={vi.fn()}
+        />
+      );
+      await user.clear(getDescription());
+      await user.click(
+        screen.getByRole('radio', {
+          name: 'DesignSystem.MarkdownField.Preview',
+        })
+      );
+
+      // When
+      await user.click(screen.getByRole('button', { name: 'Utils.Validate' }));
+
+      // Then
+      expect(await screen.findByText(DESCRIPTION_ERROR)).toBeInTheDocument();
+    });
+
+    it('should preview the markdown with the Hub renderer and keep the value when going back to write', async () => {
+      // Given
+      const { user } = testRender(
+        <VotableFeatureForm
+          feature={{ ...buildFeature(), description: '# Title\n\n**x**' }}
+          serviceInstanceId="instance-1"
+          onClose={vi.fn()}
+          handleDelete={vi.fn()}
+          handleSubmit={vi.fn()}
+        />
+      );
+
+      // When
+      await user.click(
+        screen.getByRole('radio', {
+          name: 'DesignSystem.MarkdownField.Preview',
+        })
+      );
+
+      // Then
+      expect(
+        screen.getByRole('heading', { level: 1, name: 'Title' })
+      ).toBeInTheDocument();
+      expect(screen.getByText('x').tagName).toBe('STRONG');
+
+      // When
+      await user.click(
+        screen.getByRole('radio', { name: 'DesignSystem.MarkdownField.Write' })
+      );
+
+      // Then
+      expect(getDescription()).toHaveValue('# Title\n\n**x**');
+    });
+  });
+
   describe('actions', () => {
     it('should prefill the edited feature values', () => {
       testRender(

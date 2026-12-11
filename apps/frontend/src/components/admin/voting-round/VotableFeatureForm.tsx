@@ -9,7 +9,7 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import MarkdownInput from '@/components/ui/MarkdownInput';
+import { MarkdownRenderer } from '@/components/ui/markdown-renderer/MarkdownRenderer';
 import { SelectField } from '@/components/ui/SelectField';
 import { SheetFooter } from '@/components/ui/sheet';
 import { useTranslate } from '@/hooks/use-translate';
@@ -19,11 +19,13 @@ import {
   getFileSelectLabels,
   toFileSelectValue,
 } from '@/utils/design-system/file-select';
+import { getMarkdownFieldLabels } from '@/utils/design-system/markdown-field';
 import {
   Button,
   FileSelect,
   IconButton,
   Input,
+  MarkdownField,
   Switch,
 } from '@filigran/design-system';
 import { DeleteIcon } from '@filigran/icon';
@@ -166,18 +168,25 @@ const VotableFeatureForm = ({
         <FormField
           control={form.control}
           name="description"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t('VotingRound.Feature.Description')}</FormLabel>
-              <FormControl>
-                <MarkdownInput
-                  value={field.value}
-                  onChange={(value) => field.onChange(value ?? '')}
-                  placeholder={t('VotingRound.Feature.DescriptionPlaceholder')}
+          render={({ field, fieldState }) => (
+            <MarkdownField
+              name={field.name}
+              ref={field.ref}
+              label={t('VotingRound.Feature.Description')}
+              placeholder={t('VotingRound.Feature.DescriptionPlaceholder')}
+              rows={6}
+              value={field.value}
+              onValueChange={field.onChange}
+              onBlur={field.onBlur}
+              error={fieldState.error?.message}
+              labels={getMarkdownFieldLabels(t)}
+              renderPreview={(source) => (
+                <MarkdownRenderer
+                  source={source}
+                  linkAnalyticsId="roadmap_description_link_open"
                 />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
+              )}
+            />
           )}
         />
         <FormField
