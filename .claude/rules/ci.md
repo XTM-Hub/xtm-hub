@@ -13,8 +13,8 @@ paths:
 
 ## Main pipeline
 
-`.github/workflows/dockerbuild-ci.yml` runs on `workflow_dispatch`, `merge_group`, pushes to `main` and `v*` tags
-(filtered to `apps/**`, `.github/actions/**`, the workflow file, the `xtm-hub-dev/docker-compose-ci*.yml` files,
+`.github/workflows/dockerbuild-ci.yml` runs on `workflow_dispatch`, `merge_group`, pushes to `main` and release tags
+(`X.Y.Z`; filtered to `apps/**`, `.github/actions/**`, the workflow file, the `xtm-hub-dev/docker-compose-ci*.yml` files,
 `package.json`, `yarn.lock`), and pull requests targeting `main` or
 `issue/*`.
 
@@ -171,13 +171,13 @@ flowchart TD
   F --> T[Tests accepted<br/>Ready to Merge · person]
   A --> M[Merged<br/>Ready to Deploy · Adjusted ETA · CI]
   T --> M
-  M --> X[vX.Y.Z release succeeds<br/>Done · Prod date · CI]
+  M --> X[X.Y.Z release succeeds<br/>Done · Prod date · CI]
 ```
 
 | Step | Workflow | What it does |
 | --- | --- | --- |
 | Pull request, review, label, CI/CD result | `pr-issue-automation.yml` | Calls the action `.github/actions/project-dates` with the `start`, `ready` and `merge` events, sets the Feature env field and redeploys the feature environment when `skip-feature-env` is removed |
-| Checks and images | `dockerbuild-ci.yml` | Lints, tests and builds, deploys the feature environment of a pull request, and on a `vX.Y.Z` tag builds and deploys the release |
+| Checks and images | `dockerbuild-ci.yml` | Lints, tests and builds, deploys the feature environment of a pull request, and on an `X.Y.Z` tag builds and deploys the release |
 | Release | `release-project-sync.yml` | Runs after "Run XTM Hub CI/CD" and calls the action with the `release` event |
 
 Who sets each Status:
@@ -223,7 +223,7 @@ steps are gone from `pr-issue-automation.yml`, which only calls the action:
 | `start`: a pull request that is not closed (opened, edited, ready for review, converted to draft) | `pr-issue-automation.yml` | Development for a draft, Code review otherwise. A task in Product Testing or Ready to Merge keeps its status | Dev start date, written only when empty |
 | `ready`: a review, a label or a CI/CD run, once the pull request is approved, its checks passed and it has `skip-feature-env` | `pr-issue-automation.yml` | Ready to Merge | None |
 | `merge`: the pull request is merged | `pr-issue-automation.yml` | Ready to Deploy | Adjusted ETA, on the day of the merge. Overwritten on every merge, so the latest merge wins (the last pull request of a task, or a pull request reopened and merged again) |
-| `release`: "Run XTM Hub CI/CD" succeeded for a `vX.Y.Z` tag | `release-project-sync.yml` | Done, for the tasks in Ready to Deploy of the pull requests merged since the previous tag | Prod date, on the day that run ended, written only when empty. It means the pipeline succeeded, not that the deployment is confirmed: the AWX job is not awaited |
+| `release`: "Run XTM Hub CI/CD" succeeded for an `X.Y.Z` tag | `release-project-sync.yml` | Done, for the tasks in Ready to Deploy of the pull requests merged since the previous tag | Prod date, on the day that run ended, written only when empty. It means the pipeline succeeded, not that the deployment is confirmed: the AWX job is not awaited |
 
 What changed:
 

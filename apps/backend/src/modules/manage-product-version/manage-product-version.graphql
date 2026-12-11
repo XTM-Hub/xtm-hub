@@ -1,5 +1,5 @@
 type RegisteredProductVersion {
-  product: PlatformIdentifier!
+  product: FiligranProduct!
   version: String!
   created_at: Date!
 }
@@ -18,7 +18,7 @@ type Query {
 
 type Mutation {
   newProductVersion(
-    product: PlatformIdentifier!
+    product: FiligranProduct!
     version: String!
     """
     Publication date of the release (the `published_at` of the GitHub release),

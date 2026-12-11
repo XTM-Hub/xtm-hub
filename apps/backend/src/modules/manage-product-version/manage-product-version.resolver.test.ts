@@ -4,7 +4,10 @@ import {
   contextSystemToken,
   GRAPHQL_RESOLVE_INFO,
 } from '../../../tests/tests.const';
-import { PlatformIdentifier } from '../../__generated__/resolvers-types';
+import {
+  FiligranProduct,
+  PlatformIdentifier,
+} from '../../__generated__/resolvers-types';
 import type ProductVersion from '../../model/kanel/public/ProductVersion';
 import type { ProductVersionId } from '../../model/kanel/public/ProductVersion';
 import {
@@ -21,7 +24,7 @@ const SEARCH_TERM = '7.0';
 const REGISTERED_VERSIONS: ProductVersion[] = [
   {
     id: 'a1b2c3d4-0000-4000-8000-000000000001' as ProductVersionId,
-    product: PlatformIdentifier.Opencti,
+    product: FiligranProduct.Opencti,
     version: '7.0.0',
     version_padded: '000007.000000.000000',
     created_at: new Date('2026-11-18T10:00:00.000Z'),
@@ -44,7 +47,7 @@ describe('manageProductVersionResolver', () => {
       const result = await resolvers.Mutation!.newProductVersion!(
         {},
         {
-          product: PlatformIdentifier.Opencti,
+          product: FiligranProduct.Opencti,
           version: OPENCTI_LTS_VERSION,
           releasedAt: RELEASED_AT,
         },
@@ -55,7 +58,7 @@ describe('manageProductVersionResolver', () => {
       // Then
       expect(result).toEqual({ success: true });
       expect(handleNewProductVersionSpy).toHaveBeenCalledWith({
-        product: PlatformIdentifier.Opencti,
+        product: FiligranProduct.Opencti,
         version: OPENCTI_LTS_VERSION,
         releasedAt: RELEASED_AT,
       });
@@ -75,7 +78,7 @@ describe('manageProductVersionResolver', () => {
       // When
       const call = resolvers.Mutation!.newProductVersion!(
         {},
-        { product: PlatformIdentifier.Opencti, version: 'not-a-version' },
+        { product: FiligranProduct.Opencti, version: 'not-a-version' },
         contextSystemToken,
         GRAPHQL_RESOLVE_INFO
       );
@@ -96,7 +99,7 @@ describe('manageProductVersionResolver', () => {
       // When
       const call = resolvers.Mutation!.newProductVersion!(
         {},
-        { product: PlatformIdentifier.Opencti, version: OPENCTI_LTS_VERSION },
+        { product: FiligranProduct.Opencti, version: OPENCTI_LTS_VERSION },
         contextSystemToken,
         GRAPHQL_RESOLVE_INFO
       );

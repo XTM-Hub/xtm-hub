@@ -1,9 +1,11 @@
 import { z } from 'zod';
 import {
+  FiligranProduct,
   ManifestType,
   PlatformIdentifier,
 } from '../../__generated__/resolvers-types';
 import type ProductVersion from '../../model/kanel/public/ProductVersion';
+import { isProduct } from '../../server/endpoints/shared/product.util';
 import { logApp } from '../../utils/app-logger.util';
 import { BadRequestErrorCode } from '../../utils/error/error.code';
 import { BadRequestError } from '../../utils/error/error.util';
@@ -52,7 +54,7 @@ export const ManageProductVersionApp = {
     version,
     releasedAt,
   }: {
-    product: PlatformIdentifier;
+    product: FiligranProduct;
     version: string;
     releasedAt?: unknown;
   }): Promise<void> => {
@@ -65,13 +67,16 @@ export const ManageProductVersionApp = {
       });
     }
 
-    // OpenAEV is news feed only; LTS would pollute the libraries' version filter
-    if (product !== PlatformIdentifier.Openaev && !isLtsVersion(version)) {
-      await ManifestApp.requestManifestGeneration({
-        product,
-        version,
-        type: ManifestType.Connector,
-      });
+    // LTS would pollute the libraries' version filter
+    if (!isLtsVersion(version)) {
+      // Only OpenCTI has manifests
+      if (product === FiligranProduct.Opencti) {
+        await ManifestApp.requestManifestGeneration({
+          product: PlatformIdentifier.Opencti,
+          version,
+          type: ManifestType.Connector,
+        });
+      }
 
       await ManageProductVersionApp.registerProductVersion({
         product,
@@ -79,24 +84,27 @@ export const ManageProductVersionApp = {
       });
     }
 
-    void NewsFeedApp.createGithubReleaseNewsFeedItem({
-      product,
-      version,
-      releasedAt: releaseDate,
-    }).catch((error) =>
-      logApp.error('Unable to create the GitHub release news feed item', {
-        error,
+    // Narrows to PlatformIdentifier; the news feed ignores products without a GitHub repository mapping
+    if (isProduct(product)) {
+      void NewsFeedApp.createGithubReleaseNewsFeedItem({
         product,
         version,
-      })
-    );
+        releasedAt: releaseDate,
+      }).catch((error) =>
+        logApp.error('Unable to create the GitHub release news feed item', {
+          error,
+          product,
+          version,
+        })
+      );
+    }
   },
 
   registerProductVersion: async ({
     product,
     version,
   }: {
-    product: PlatformIdentifier;
+    product: FiligranProduct;
     version: string;
   }): Promise<void> => {
     await ManageProductVersionDomain.registerProductVersion({

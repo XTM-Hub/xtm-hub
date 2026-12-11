@@ -8,7 +8,10 @@ import {
   vi,
 } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
-import { PlatformIdentifier } from '../../__generated__/resolvers-types';
+import {
+  FiligranProduct,
+  PlatformIdentifier,
+} from '../../__generated__/resolvers-types';
 import { logApp } from '../../utils/app-logger.util';
 import { BadRequestErrorCode } from '../../utils/error/error.code';
 import { NewsFeedApp } from '../news-feed/news-feed.app';
@@ -18,6 +21,7 @@ import { ManageProductVersionApp } from './manage-product-version.app';
 
 const OPENAEV_VERSION = '3.261104.0';
 const OPENAEV_LTS_VERSION = '3.260309.0-lts.8';
+const XTM_VERSION = '3.261209.0';
 const OPENCTI_VERSION = '6.4.0';
 const OPENCTI_LTS_VERSION = '7.260309.0-lts.8';
 const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
@@ -25,16 +29,21 @@ const FROZEN_NOW = new Date('2026-11-18T10:00:00.000Z').getTime();
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
 
 describe('manageProductVersionApp', () => {
-  describe('handleNewProductVersion for OpenAEV', () => {
+  describe('handleNewProductVersion for products other than OpenCTI', () => {
     let createGithubReleaseNewsFeedItemSpy: MockInstance<
       typeof NewsFeedApp.createGithubReleaseNewsFeedItem
     >;
+    let requestManifestGenerationSpy: MockInstance<
+      typeof ManifestApp.requestManifestGeneration
+    >;
 
-    // The migrations pre-register the OpenCTI 6.x and 7.x versions.
     beforeEach(async () => {
       await TestHelper.productVersion.delete({});
       createGithubReleaseNewsFeedItemSpy = vi
         .spyOn(NewsFeedApp, 'createGithubReleaseNewsFeedItem')
+        .mockResolvedValue(undefined);
+      requestManifestGenerationSpy = vi
+        .spyOn(ManifestApp, 'requestManifestGeneration')
         .mockResolvedValue(undefined);
     });
 
@@ -44,52 +53,101 @@ describe('manageProductVersionApp', () => {
     });
 
     it.each([
-      ['a non-LTS', OPENAEV_VERSION],
-      ['an LTS', OPENAEV_LTS_VERSION],
+      ['OpenAEV', FiligranProduct.Openaev],
+      ['XTM One', FiligranProduct.Xtmone],
+      ['XTM Hub', FiligranProduct.Xtmhub],
+      ['OpenCRQ', FiligranProduct.Opencrq],
     ])(
-      'should only create the news feed item, with no manifest nor registration, when the version is %s',
-      async (_description, version) => {
-        // Given
-        const requestManifestGenerationSpy = vi.spyOn(
-          ManifestApp,
-          'requestManifestGeneration'
-        );
-        const registerProductVersionSpy = vi.spyOn(
-          ManageProductVersionApp,
-          'registerProductVersion'
-        );
-
+      'should register a %s non-LTS version and request no manifest',
+      async (_description, product) => {
         // When
         await ManageProductVersionApp.handleNewProductVersion({
-          product: PlatformIdentifier.Openaev,
-          version,
+          product,
+          version: XTM_VERSION,
         });
 
         // Then
         expect(requestManifestGenerationSpy).not.toHaveBeenCalled();
-        expect(registerProductVersionSpy).not.toHaveBeenCalled();
         expect(
-          await TestHelper.productVersion.loadAll({
-            product: PlatformIdentifier.Openaev,
-          })
-        ).toEqual([]);
-        expect(createGithubReleaseNewsFeedItemSpy).toHaveBeenCalledWith({
-          product: PlatformIdentifier.Openaev,
-          version,
-        });
+          await TestHelper.productVersion.loadAll({ product })
+        ).toMatchObject([{ product, version: XTM_VERSION }]);
       }
     );
 
-    it('should reject an invalid version and create nothing', async () => {
-      // Given
-      const requestManifestGenerationSpy = vi.spyOn(
-        ManifestApp,
-        'requestManifestGeneration'
-      );
+    it('should create the news feed item of an OpenAEV version', async () => {
+      // When
+      await ManageProductVersionApp.handleNewProductVersion({
+        product: FiligranProduct.Openaev,
+        version: OPENAEV_VERSION,
+      });
 
+      // Then
+      expect(createGithubReleaseNewsFeedItemSpy).toHaveBeenCalledWith({
+        product: PlatformIdentifier.Openaev,
+        version: OPENAEV_VERSION,
+      });
+    });
+
+    it('should not register an OpenAEV LTS version but create the news feed item', async () => {
+      // When
+      await ManageProductVersionApp.handleNewProductVersion({
+        product: FiligranProduct.Openaev,
+        version: OPENAEV_LTS_VERSION,
+      });
+
+      // Then
+      expect(requestManifestGenerationSpy).not.toHaveBeenCalled();
+      expect(
+        await TestHelper.productVersion.loadAll({
+          product: FiligranProduct.Openaev,
+        })
+      ).toEqual([]);
+      expect(createGithubReleaseNewsFeedItemSpy).toHaveBeenCalledWith({
+        product: PlatformIdentifier.Openaev,
+        version: OPENAEV_LTS_VERSION,
+      });
+    });
+
+    it.each([
+      ['XTM Hub', FiligranProduct.Xtmhub],
+      ['OpenCRQ', FiligranProduct.Opencrq],
+    ])(
+      'should create no news feed item for a %s version',
+      async (_description, product) => {
+        // When
+        await ManageProductVersionApp.handleNewProductVersion({
+          product,
+          version: XTM_VERSION,
+        });
+
+        // Then
+        expect(createGithubReleaseNewsFeedItemSpy).not.toHaveBeenCalled();
+      }
+    );
+
+    it('should store a version once when it is sent twice', async () => {
+      // When
+      await ManageProductVersionApp.handleNewProductVersion({
+        product: FiligranProduct.Xtmhub,
+        version: XTM_VERSION,
+      });
+      await ManageProductVersionApp.handleNewProductVersion({
+        product: FiligranProduct.Xtmhub,
+        version: XTM_VERSION,
+      });
+
+      // Then
+      expect(
+        await TestHelper.productVersion.loadAll({
+          product: FiligranProduct.Xtmhub,
+        })
+      ).toHaveLength(1);
+    });
+
+    it('should reject an invalid version and create nothing', async () => {
       // When
       const call = ManageProductVersionApp.handleNewProductVersion({
-        product: PlatformIdentifier.Openaev,
+        product: FiligranProduct.Xtmhub,
         version: 'not-a-version',
       });
 
@@ -97,11 +155,10 @@ describe('manageProductVersionApp', () => {
       await expect(call).rejects.toThrow(
         BadRequestErrorCode.InvalidPlatformVersion
       );
-      expect(requestManifestGenerationSpy).not.toHaveBeenCalled();
       expect(createGithubReleaseNewsFeedItemSpy).not.toHaveBeenCalled();
       expect(
         await TestHelper.productVersion.loadAll({
-          product: PlatformIdentifier.Openaev,
+          product: FiligranProduct.Xtmhub,
         })
       ).toEqual([]);
     });
@@ -137,7 +194,7 @@ describe('manageProductVersionApp', () => {
       expect(createGithubReleaseNewsFeedItemSpy).not.toHaveBeenCalled();
       expect(
         await TestHelper.productVersion.loadAll({
-          product: PlatformIdentifier.Opencti,
+          product: FiligranProduct.Opencti,
         })
       ).toEqual([]);
     };
@@ -145,7 +202,7 @@ describe('manageProductVersionApp', () => {
     it('should request manifest generation and register the product version when the version is valid', async () => {
       // When
       await ManageProductVersionApp.handleNewProductVersion({
-        product: PlatformIdentifier.Opencti,
+        product: FiligranProduct.Opencti,
         version: OPENCTI_VERSION,
       });
 
@@ -156,7 +213,7 @@ describe('manageProductVersionApp', () => {
         type: 'connector',
       });
       const rows = await TestHelper.productVersion.loadAll({
-        product: PlatformIdentifier.Opencti,
+        product: FiligranProduct.Opencti,
         version: OPENCTI_VERSION,
       });
       expect(rows).toHaveLength(1);
@@ -174,14 +231,14 @@ describe('manageProductVersionApp', () => {
 
       // When
       const call = ManageProductVersionApp.handleNewProductVersion({
-        product: PlatformIdentifier.Opencti,
+        product: FiligranProduct.Opencti,
         version: OPENCTI_VERSION,
       });
 
       // Then
       await expect(call).rejects.toThrow('manifest generation failed');
       const rows = await TestHelper.productVersion.loadAll({
-        product: PlatformIdentifier.Opencti,
+        product: FiligranProduct.Opencti,
       });
       expect(rows).toHaveLength(0);
     });
@@ -189,7 +246,7 @@ describe('manageProductVersionApp', () => {
     it('should neither request a manifest nor register the version but create the news feed item when the version is LTS', async () => {
       // When
       await ManageProductVersionApp.handleNewProductVersion({
-        product: PlatformIdentifier.Opencti,
+        product: FiligranProduct.Opencti,
         version: OPENCTI_LTS_VERSION,
       });
 
@@ -197,7 +254,7 @@ describe('manageProductVersionApp', () => {
       expect(requestManifestGenerationSpy).not.toHaveBeenCalled();
       expect(
         await TestHelper.productVersion.loadAll({
-          product: PlatformIdentifier.Opencti,
+          product: FiligranProduct.Opencti,
         })
       ).toEqual([]);
       expect(createGithubReleaseNewsFeedItemSpy).toHaveBeenCalledWith({
@@ -217,7 +274,7 @@ describe('manageProductVersionApp', () => {
       async (_description, version) => {
         // When
         const call = ManageProductVersionApp.handleNewProductVersion({
-          product: PlatformIdentifier.Opencti,
+          product: FiligranProduct.Opencti,
           version,
         });
 
@@ -237,7 +294,7 @@ describe('manageProductVersionApp', () => {
 
       // When
       await ManageProductVersionApp.handleNewProductVersion({
-        product: PlatformIdentifier.Opencti,
+        product: FiligranProduct.Opencti,
         version: OPENCTI_LTS_VERSION,
       });
 
@@ -262,7 +319,7 @@ describe('manageProductVersionApp', () => {
       async (_description, version) => {
         // When
         await ManageProductVersionApp.handleNewProductVersion({
-          product: PlatformIdentifier.Opencti,
+          product: FiligranProduct.Opencti,
           version,
           releasedAt: '2026-11-18T10:00:00Z',
         });
@@ -299,7 +356,7 @@ describe('manageProductVersionApp', () => {
       async (_description, releasedAt, expectedInstant) => {
         // When
         await ManageProductVersionApp.handleNewProductVersion({
-          product: PlatformIdentifier.Opencti,
+          product: FiligranProduct.Opencti,
           version: OPENCTI_LTS_VERSION,
           releasedAt,
         });
@@ -321,7 +378,7 @@ describe('manageProductVersionApp', () => {
       async (_description, releasedAt) => {
         // When
         await ManageProductVersionApp.handleNewProductVersion({
-          product: PlatformIdentifier.Opencti,
+          product: FiligranProduct.Opencti,
           version: OPENCTI_LTS_VERSION,
           releasedAt,
         });
@@ -347,7 +404,7 @@ describe('manageProductVersionApp', () => {
 
         // When
         await ManageProductVersionApp.handleNewProductVersion({
-          product: PlatformIdentifier.Opencti,
+          product: FiligranProduct.Opencti,
           version: OPENCTI_LTS_VERSION,
           releasedAt: releasedAt.toISOString(),
         });
@@ -368,7 +425,7 @@ describe('manageProductVersionApp', () => {
 
       // When
       const call = ManageProductVersionApp.handleNewProductVersion({
-        product: PlatformIdentifier.Opencti,
+        product: FiligranProduct.Opencti,
         version: OPENCTI_VERSION,
         releasedAt: new Date(FROZEN_NOW + MAX_CLOCK_SKEW_MS + 1).toISOString(),
       });
@@ -383,7 +440,7 @@ describe('manageProductVersionApp', () => {
     it('should reject the release date and create nothing when it is a day ahead of the clock', async () => {
       // When
       const call = ManageProductVersionApp.handleNewProductVersion({
-        product: PlatformIdentifier.Opencti,
+        product: FiligranProduct.Opencti,
         version: OPENCTI_VERSION,
         releasedAt: new Date(Date.now() + ONE_DAY_MS).toISOString(),
       });
@@ -412,7 +469,7 @@ describe('manageProductVersionApp', () => {
       async (_description, releasedAt) => {
         // When
         const call = ManageProductVersionApp.handleNewProductVersion({
-          product: PlatformIdentifier.Opencti,
+          product: FiligranProduct.Opencti,
           version: OPENCTI_VERSION,
           releasedAt,
         });
@@ -438,12 +495,12 @@ describe('manageProductVersionApp', () => {
 
     it('should compute and store the padded version before inserting', async () => {
       await ManageProductVersionApp.registerProductVersion({
-        product: PlatformIdentifier.Opencti,
+        product: FiligranProduct.Opencti,
         version: '6.4.0',
       });
 
       const rows = await TestHelper.productVersion.loadAll({
-        product: PlatformIdentifier.Opencti,
+        product: FiligranProduct.Opencti,
         version: '6.4.0',
       });
       expect(rows).toHaveLength(1);
@@ -454,16 +511,16 @@ describe('manageProductVersionApp', () => {
 
     it('should not create a duplicate row when the same product/version is registered twice', async () => {
       await ManageProductVersionApp.registerProductVersion({
-        product: PlatformIdentifier.Opencti,
+        product: FiligranProduct.Opencti,
         version: '6.4.0',
       });
       await ManageProductVersionApp.registerProductVersion({
-        product: PlatformIdentifier.Opencti,
+        product: FiligranProduct.Opencti,
         version: '6.4.0',
       });
 
       const rows = await TestHelper.productVersion.loadAll({
-        product: PlatformIdentifier.Opencti,
+        product: FiligranProduct.Opencti,
         version: '6.4.0',
       });
       expect(rows).toHaveLength(1);
@@ -482,13 +539,13 @@ describe('manageProductVersionApp', () => {
 
     it('should only return versions matching the requested product', async () => {
       await TestHelper.productVersion.create({
-        product: PlatformIdentifier.Opencti,
+        product: FiligranProduct.Opencti,
         version: '6.4.0',
         version_padded:
           ManifestFragmentHelper.validateAndFormatManifestVersion('6.4.0'),
       });
       await TestHelper.productVersion.create({
-        product: PlatformIdentifier.Openaev,
+        product: FiligranProduct.Openaev,
         version: '1.0.0',
         version_padded:
           ManifestFragmentHelper.validateAndFormatManifestVersion('1.0.0'),
@@ -500,18 +557,18 @@ describe('manageProductVersionApp', () => {
         );
 
       expect(result).toHaveLength(1);
-      expect(result[0]!.product).toBe(PlatformIdentifier.Opencti);
+      expect(result[0]!.product).toBe(FiligranProduct.Opencti);
     });
 
     it('should only return versions matching the search term', async () => {
       await TestHelper.productVersion.create({
-        product: PlatformIdentifier.Opencti,
+        product: FiligranProduct.Opencti,
         version: '6.4.0',
         version_padded:
           ManifestFragmentHelper.validateAndFormatManifestVersion('6.4.0'),
       });
       await TestHelper.productVersion.create({
-        product: PlatformIdentifier.Opencti,
+        product: FiligranProduct.Opencti,
         version: '7.0.0',
         version_padded:
           ManifestFragmentHelper.validateAndFormatManifestVersion('7.0.0'),
@@ -536,7 +593,7 @@ describe('manageProductVersionApp', () => {
         '6.6.0',
       ]) {
         await TestHelper.productVersion.create({
-          product: PlatformIdentifier.Opencti,
+          product: FiligranProduct.Opencti,
           version,
           version_padded:
             ManifestFragmentHelper.validateAndFormatManifestVersion(version),

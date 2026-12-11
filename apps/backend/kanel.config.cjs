@@ -86,7 +86,7 @@ const COLUMN_ENUM_MAP = {
     locale: 'Locale',
   },
   ProductVersion: {
-    product: 'PlatformIdentifier',
+    product: 'FiligranProduct',
   },
   SaasManagerInstance: {
     health_issues: 'SaasPlatformHealthIssue',

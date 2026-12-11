@@ -1,5 +1,8 @@
 import { db } from '../../../knexfile';
-import type { PlatformIdentifier } from '../../__generated__/resolvers-types';
+import type {
+  FiligranProduct,
+  PlatformIdentifier,
+} from '../../__generated__/resolvers-types';
 import type ProductVersion from '../../model/kanel/public/ProductVersion';
 import type { ProductVersionInitializer } from '../../model/kanel/public/ProductVersion';
 
@@ -21,12 +24,12 @@ export const ManageProductVersionDomain = {
   },
 
   loadRegisteredProductVersions: async (
-    product: PlatformIdentifier,
+    product: FiligranProduct | PlatformIdentifier,
     options: LoadRegisteredProductVersionsOptions = {}
   ): Promise<ProductVersion[]> => {
     const { search, limit } = options;
     return db<ProductVersion>('ProductVersion')
-      .where({ product })
+      .where('product', product)
       .modify((queryBuilder) => {
         if (search) {
           queryBuilder.whereILike('version', `%${search}%`);

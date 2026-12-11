@@ -1,19 +1,19 @@
 import { describe, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
-import { PlatformIdentifier } from '../../__generated__/resolvers-types';
+import { FiligranProduct } from '../../__generated__/resolvers-types';
 import { NewsFeedApp } from '../news-feed/news-feed.app';
 import { ManifestApp } from '../shareable-resource/manifest/manifest.app';
 import { ManageProductVersionApp } from './manage-product-version.app';
 
 // No migration seeds this product and version
-const PRODUCT = PlatformIdentifier.Openaev;
+const PRODUCT = FiligranProduct.Openaev;
 const VERSION = '9.9.9';
 const deleteTestVersion = () =>
   TestHelper.productVersion.delete({ product: PRODUCT, version: VERSION });
 
 describe('newProductVersion mutation', () => {
   TestHelper.expectAccessMatrix({
-    operation: `mutation ($product: PlatformIdentifier!, $version: String!) {
+    operation: `mutation ($product: FiligranProduct!, $version: String!) {
       newProductVersion(product: $product, version: $version) { success }
     }`,
     // Mocked: it would create a news feed item, and it is the one step every product goes through
