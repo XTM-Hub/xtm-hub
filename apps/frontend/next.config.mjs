@@ -9,6 +9,7 @@ const isProductionOrStaging =
  * @type {import('next').NextConfig}
  */
 const nextConfig = {
+  poweredByHeader: false,
   redirects: async () => {
     return [
       // Redirect browser navigation only; keep GraphQL API requests untouched.
