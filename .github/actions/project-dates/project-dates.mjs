@@ -1,5 +1,5 @@
 // Keeps the project items of the issues a pull request or a release carries up to date: Status and dates.
-//   node project-dates.mjs --event start|merge|ready --issues 12,34 [--pr-number 5 --pr-url ... --pr-author ... --pr-draft true]
+//   node project-dates.mjs --event start|merge|ready --issues 12,xtm-hub-private#34 [--pr-number 5 --pr-url ... --pr-author ... --pr-draft true]
 //   node project-dates.mjs --event release --tag v3.261126.0 --previous-tag v3.261124.0
 // `ready` reads the pull request (reviews, checks, labels) and moves the tasks to Ready to Merge when it is ready.
 // `--event-date` is the ISO timestamp the written date comes from (the merge, the release run), now when absent.
@@ -9,9 +9,11 @@ import {
   ALERTS,
   EVENTS,
   FIELDS,
+  PRIVATE_REPOSITORY,
   buildAlert,
   dayOf,
-  extractIssueNumbers,
+  extractIssueRefs,
+  parseIssueRef,
   planUpdate,
   readyToMerge,
   requiredFields,
@@ -170,7 +172,7 @@ async function loadProject() {
   return { id: project.id, fields };
 }
 
-async function loadItem(issueNumber) {
+async function loadItem(issueRepo, issueNumber) {
   const data = await graphql(
     `query($owner: String!, $repo: String!, $number: Int!) {
       repository(owner: $owner, name: $repo) {
@@ -193,7 +195,7 @@ async function loadItem(issueNumber) {
         }
       }
     }`,
-    { owner, repo, number: issueNumber },
+    { owner, repo: issueRepo, number: issueNumber },
   );
   const issue = data.repository.issue;
   const projectItem = issue?.projectItems.nodes.find((node) => node.project.number === projectNumber);
@@ -219,7 +221,7 @@ async function writeField(project, itemId, field, value) {
   );
 }
 
-/** Issue numbers of the pull requests merged between two release tags. */
+/** Issue references (see extractIssueRefs) of the pull requests merged between two release tags. */
 async function issuesOfRelease(tag, previousTag) {
   const shas = [];
   for (let page = 1; ; page++) {
@@ -236,15 +238,30 @@ async function issuesOfRelease(tag, previousTag) {
     }
   }
   console.log(`${tag}: ${shas.length} commit(s), ${pullRequests.size} merged pull request(s) since ${previousTag}`);
-  return [...new Set([...pullRequests.values()].flatMap((pr) => extractIssueNumbers(pr)))];
+  return [...new Set([...pullRequests.values()].flatMap((pr) => extractIssueRefs(pr)))];
 }
 
+/** "#12" or "xtm-hub-private#12", for the logs and the alerts. */
+const labelOf = (ref) => (String(ref).includes('#') ? String(ref) : `#${ref}`);
+
 /** Tasks as alert entries; the title and url are known only for the tasks that were read. */
-const taskRefs = (numbers) => numbers.map((number) => ({ number }));
+function taskRefs(refs) {
+  return refs.map((ref) => {
+    try {
+      const { repository: name, number } = parseIssueRef(ref);
+      return { number, repository: `${owner}/${name || repo}` };
+    } catch {
+      return { number: ref, repository: null };
+    }
+  });
+}
 
 async function main() {
   const day = dayOf(args['event-date']);
-  let issueNumbers = args.issues.split(',').filter(Boolean);
+  let issueRefs = args.issues
+    .split(',')
+    .map((ref) => ref.trim())
+    .filter(Boolean);
   if (args.event === 'ready') {
     if (!prNumber) throw new Error('--pr-number is required for the ready event');
     const { pullRequest, reviews, checkRuns } = await loadPullRequestState(prNumber);
@@ -258,9 +275,9 @@ async function main() {
       alert(ALERTS.previousTagMissing, `No release tag before ${args.tag || 'this release'}, no Prod date written`);
       return;
     }
-    issueNumbers = await issuesOfRelease(args.tag, args['previous-tag']);
+    issueRefs = await issuesOfRelease(args.tag, args['previous-tag']);
   }
-  if (issueNumbers.length === 0) {
+  if (issueRefs.length === 0) {
     console.log('No issue to update');
     return;
   }
@@ -272,8 +289,8 @@ async function main() {
   if (missingFields.length > 0) {
     alert(
       ALERTS.fieldNotFound,
-      `Project field(s) not found: ${missingFields.map((name) => `"${name}"`).join(', ')}. Nothing written for ${issueNumbers.map((n) => `#${n}`).join(', ')}`,
-      taskRefs(issueNumbers),
+      `Project field(s) not found: ${missingFields.map((name) => `"${name}"`).join(', ')}. Nothing written for ${issueRefs.map(labelOf).join(', ')}`,
+      taskRefs(issueRefs),
     );
     return;
   }
@@ -281,36 +298,56 @@ async function main() {
   const targetName = targetStatus(args.event, { draft });
   const targetOption = statusField.options?.find((option) => option.name.toLowerCase() === targetName.toLowerCase());
   if (!targetOption) {
-    alert(ALERTS.statusNotFound, `Status "${targetName}" not found, nothing written for ${issueNumbers.map((n) => `#${n}`).join(', ')}`, taskRefs(issueNumbers));
+    alert(ALERTS.statusNotFound, `Status "${targetName}" not found, nothing written for ${issueRefs.map(labelOf).join(', ')}`, taskRefs(issueRefs));
     return;
   }
 
-  for (const issueNumber of issueNumbers) {
+  for (const ref of issueRefs) {
+    const task = labelOf(ref);
+    let issueRepository = repository;
     try {
-      const item = await loadItem(parseInt(issueNumber, 10));
+      const parsed = parseIssueRef(ref);
+      const issueRepo = parsed.repository || repo;
+      issueRepository = `${owner}/${issueRepo}`;
+      // Only the two repositories of the project: a reference to any other one is never followed.
+      if (issueRepo !== repo && issueRepo !== PRIVATE_REPOSITORY) {
+        console.log(`${task}: ${issueRepository} is not tracked by this action, skipping`);
+        continue;
+      }
+      const item = await loadItem(issueRepo, parsed.number);
       if (!item) {
-        console.log(`#${issueNumber} is not in project #${projectNumber}, skipping`);
+        console.log(`${task} is not in project #${projectNumber}, skipping`);
         continue;
       }
 
       const plan = planUpdate(args.event, item, day, { draft });
       if (plan.skipped) {
-        console.log(`#${issueNumber} skipped: ${plan.skipped}`);
+        console.log(`${task} skipped: ${plan.skipped}`);
         continue;
       }
 
       for (const { field: name, date } of plan.set) {
-        console.log(`#${issueNumber}: ${name} = ${date}`);
+        console.log(`${task}: ${name} = ${date}`);
         if (!dryRun) await writeField(project, item.id, project.fields.get(name), { date });
       }
       if (plan.status) {
-        console.log(`#${issueNumber}: ${FIELDS.status} ${item.status || 'empty'} -> ${plan.status}`);
+        console.log(`${task}: ${FIELDS.status} ${item.status || 'empty'} -> ${plan.status}`);
         if (!dryRun) await writeField(project, item.id, statusField, { singleSelectOptionId: targetOption.id });
       }
     } catch (error) {
-      // A "#123" in a pull request can be a pull request or an issue of another repository.
-      if (/Could not resolve to an Issue/.test(error.message)) console.log(`#${issueNumber} is not an issue of ${repository}, skipping`);
-      else alert(ALERTS.updateFailed, `#${issueNumber} not updated: ${error.message}`, taskRefs([issueNumber]));
+      if (/Could not resolve to an Issue/.test(error.message)) {
+        // A "#123" in a pull request can be a pull request rather than an issue.
+        console.log(`${task} is not an issue of ${issueRepository}, skipping`);
+      } else if (/Could not resolve to a Repository/.test(error.message)) {
+        // The token does not see the repository: the project GitHub App is not installed on it, or without Issues read.
+        alert(
+          ALERTS.updateFailed,
+          `${task} not updated: the token cannot read ${issueRepository} (is the project GitHub App installed on it, with Issues read?)`,
+          taskRefs([ref]),
+        );
+      } else {
+        alert(ALERTS.updateFailed, `${task} not updated: ${error.message}`, taskRefs([ref]));
+      }
     }
   }
 }

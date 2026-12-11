@@ -148,16 +148,17 @@ jobs:
 
             console.log(`Processing PR #${prNumber}: ${pullRequest.title}`);
 
-            // One parser for every step and for the project dates action: it ignores the Release notes section
-            const { extractIssueNumbers } = await import(`${process.env.GITHUB_WORKSPACE}/.github/actions/project-dates/project-dates-lib.mjs`);
-            const uniqueIssues = extractIssueNumbers({ title: pullRequest.title, body: pullRequest.body });
+            // One parser for every step and for the project dates action: it ignores the Release notes section, and
+            // answers 12 for an issue of this repository, xtm-hub-private#12 for one of XTM-Hub/xtm-hub-private
+            const { extractIssueRefs } = await import(`${process.env.GITHUB_WORKSPACE}/.github/actions/project-dates/project-dates-lib.mjs`);
+            const uniqueIssues = extractIssueRefs({ title: pullRequest.title, body: pullRequest.body });
 
             // Output
             core.setOutput('issue_numbers', uniqueIssues.join(','));
             core.setOutput('pr_number', prNumber.toString());
 
             if (uniqueIssues.length > 0) {
-              console.log(`Found ${uniqueIssues.length} issue(s): #${uniqueIssues.join(', #')}`);
+              console.log(`Found ${uniqueIssues.length} issue(s): ${uniqueIssues.join(', ')}`);
             } else {
               console.log('No issue references found in PR');
             }
@@ -194,6 +195,7 @@ jobs:
         with:
           github-token: ${{ steps.app-token.outputs.token }}
           script: |
+            const { parseIssueRef } = await import(`${process.env.GITHUB_WORKSPACE}/.github/actions/project-dates/project-dates-lib.mjs`);
             const issueNumbers = "${{ steps.extract_issues.outputs.issue_numbers }}".split(',').filter(num => num);
             const prNumber = "${{ steps.extract_issues.outputs.pr_number }}";
             const featureEnvUrl = `https://dev-pr-${prNumber}.hub.staging.filigran.io/`;
@@ -246,8 +248,9 @@ jobs:
                   }
                 `, {
                   owner: context.repo.owner,
-                  repo: context.repo.repo,
-                  issueNumber: parseInt(issueNumber)
+                  // 12 is an issue of this repository, xtm-hub-private#12 one of XTM-Hub/xtm-hub-private
+                  repo: parseIssueRef(issueNumber).repository || context.repo.repo,
+                  issueNumber: parseIssueRef(issueNumber).number
                 });
                 if (!issueData.repository.issue) {
                   console.log(`Issue #${issueNumber} not found`);

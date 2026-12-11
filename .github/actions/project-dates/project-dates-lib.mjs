@@ -36,11 +36,33 @@ export const ALERTS = {
 };
 export const ALERT_TYPES = Object.values(ALERTS);
 
+// The other repository of the project. A pull request of xtm-hub refers to its issues with XTM-Hub/xtm-hub-private#12,
+// xtm-hub-private#12, the private#12 shorthand or the issue URL. A bare #12 is always an issue of xtm-hub.
+export const PRIVATE_REPOSITORY = 'xtm-hub-private';
+
+// References to an issue of xtm-hub: #12 when no name comes before it (private#12 or other/repo#12 are not), the full
+// form XTM-Hub/xtm-hub#12 and the issue URL.
+const LOCAL_REFERENCES = [/(?<![\w/&-])#(\d+)/g, /(?<![\w-])(?:XTM-Hub\/)?xtm-hub#(\d+)/gi, /github\.com\/XTM-Hub\/xtm-hub\/issues\/(\d+)/gi];
+// References to an issue of xtm-hub-private: "private#" also matches xtm-hub-private# and XTM-Hub/xtm-hub-private#.
+const PRIVATE_REFERENCES = [/\bprivate#(\d+)/gi, /github\.com\/XTM-Hub\/xtm-hub-private\/issues\/(\d+)/gi];
+
+/** An issue reference as the action passes it around: "12" for xtm-hub, "xtm-hub-private#12" for the private repository. */
+export function formatIssueRef(repository, number) {
+  return repository ? `${repository}#${number}` : String(number);
+}
+
+/** The repository (null: the repository running the action) and the number of an issue reference. */
+export function parseIssueRef(ref) {
+  const match = String(ref).trim().match(/^(?:([\w.-]+)#)?(\d+)$/);
+  if (!match) throw new Error(`Invalid issue reference "${ref}"`);
+  return { repository: match[1] || null, number: parseInt(match[2], 10) };
+}
+
 /**
- * Issue numbers a pull request refers to, ignoring everything under its "Release notes" heading: the section
- * ends at the next heading of the same level or a higher one, so its own subsections stay excluded.
+ * Issue references a pull request makes (see formatIssueRef), ignoring everything under its "Release notes" heading:
+ * the section ends at the next heading of the same level or a higher one, so its own subsections stay excluded.
  */
-export function extractIssueNumbers({ title = '', body = '' }) {
+export function extractIssueRefs({ title = '', body = '' }) {
   let releaseNotesLevel = 0; // 0 outside the section, else the level (number of #) of its heading
   const kept = [];
   for (const line of (body || '').split('\n')) {
@@ -53,11 +75,16 @@ export function extractIssueNumbers({ title = '', body = '' }) {
     if (!releaseNotesLevel) kept.push(line);
   }
 
-  const numbers = new Set();
+  const refs = new Set();
   for (const text of [kept.join('\n'), title || '']) {
-    for (const match of text.matchAll(/#(\d+)/g)) numbers.add(match[1]);
+    for (const pattern of LOCAL_REFERENCES) {
+      for (const match of text.matchAll(pattern)) refs.add(formatIssueRef(null, match[1]));
+    }
+    for (const pattern of PRIVATE_REFERENCES) {
+      for (const match of text.matchAll(pattern)) refs.add(formatIssueRef(PRIVATE_REPOSITORY, match[1]));
+    }
   }
-  return [...numbers];
+  return [...refs];
 }
 
 /** The UTC day (YYYY-MM-DD) of an ISO timestamp, or of now when there is none. */
@@ -172,8 +199,14 @@ export function buildAlert({ type, message, issues = [], event, repository, runU
     run_url: runUrl || null,
     pull_request: pullRequest,
     release,
-    // Always the same shape, whatever the alert: title and url are null when the task was not read.
-    issues: issues.map((issue) => ({ number: String(issue.number), title: issue.title ?? null, url: issue.url ?? null })),
+    // Always the same shape, whatever the alert: title and url are null when the task was not read. repository
+    // (owner/name) tells an issue of xtm-hub from one of xtm-hub-private with the same number.
+    issues: issues.map((issue) => ({
+      number: String(issue.number),
+      repository: issue.repository ?? null,
+      title: issue.title ?? null,
+      url: issue.url ?? null,
+    })),
     message,
   };
 }
