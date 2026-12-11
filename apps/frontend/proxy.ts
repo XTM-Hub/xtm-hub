@@ -1,5 +1,8 @@
 import { defaultLocale, publicLocales } from '@/i18n/config';
-import { hideRewriteTarget, manageRequest } from '@/utils/middleware/graphql-request.util';
+import {
+  hideRewriteTarget,
+  manageRequest,
+} from '@/utils/middleware/graphql-request.util';
 import { PUBLIC_CYBERSECURITY_SOLUTIONS_PATH } from '@/utils/path/constant';
 import createMiddleware from 'next-intl/middleware';
 import { NextFetchEvent, NextRequest, NextResponse } from 'next/server';
