@@ -36,6 +36,7 @@ import {
   registerEndpoints,
   registerReadOnlySessionEndpoints,
 } from './server/endpoints';
+import { errorHandlerMiddleware } from './server/error-handler.middleware';
 import {
   withQueryLimitRules,
   withSubscriptionOnlyRule,
@@ -46,7 +47,6 @@ import platformInit, { minioInit } from './server/initialize';
 import { seedDevelopmentConnectors } from './server/initialize.helper';
 import { requestContextMiddleware } from './server/request-context.middleware';
 import { createSseSchemaDetailsOptions } from './server/schema-details';
-import { errorHandlerMiddleware } from './server/error-handler.middleware';
 import { securityHeadersMiddleware } from './server/security-headers.middleware';
 import {
   createSessionMiddlewares,

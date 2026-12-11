@@ -18,6 +18,10 @@ describe('errorHandlerMiddleware', () => {
     app.post('/boom', () => {
       throw new Error('secret internal detail');
     });
+    app.post('/partial', (_req, res) => {
+      res.write('partial');
+      throw new Error('late failure');
+    });
     app.use(errorHandlerMiddleware);
     server = app.listen(0, LOOPBACK_IP);
     await once(server, 'listening');
@@ -49,5 +53,16 @@ describe('errorHandlerMiddleware', () => {
     const res = await post('{}');
     expect(res.status).toBe(500);
     expect(await res.text()).not.toContain('secret internal detail');
+  });
+
+  it('leaves the response to Express when it has already started', async () => {
+    const res = await fetch(`${baseUrl}/partial`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: '{}',
+    }).catch(() => undefined);
+    // The connection is cut: the client never gets a JSON error body appended to the partial response
+    const body = await res?.text().catch(() => '');
+    expect(body).not.toContain('Internal server error');
   });
 });

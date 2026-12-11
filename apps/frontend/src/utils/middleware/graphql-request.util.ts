@@ -62,3 +62,9 @@ export const manageRequest = async (request: NextRequest) => {
   }
   return undefined;
 };
+
+// Next.js adds x-middleware-rewrite to a rewrite: it would give the internal backend address to the client
+export const hideRewriteTarget = (response: NextResponse) => {
+  response.headers.delete('x-middleware-rewrite');
+  return response;
+};

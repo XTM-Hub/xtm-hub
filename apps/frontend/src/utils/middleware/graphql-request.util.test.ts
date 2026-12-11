@@ -1,6 +1,10 @@
 import { NextRequest } from 'next/server';
 import { describe, expect, it } from 'vitest';
-import { manageRequest, SERVER_HTTP_API } from './graphql-request.util';
+import {
+  hideRewriteTarget,
+  manageRequest,
+  SERVER_HTTP_API,
+} from './graphql-request.util';
 
 const BASE_URL = 'http://localhost:3002';
 const ITEM_ID = '0b7f7d2e-4c1a-4b8e-9a53-6f1f3c2d1e00';
@@ -139,5 +143,19 @@ describe('manageRequest backend proxy', () => {
 
     // Then
     expect(response).toBeUndefined();
+  });
+});
+
+describe('hideRewriteTarget', () => {
+  it('should remove the header carrying the internal backend address', async () => {
+    // Given a rewrite to the API
+    const response = await manage('/graphql-api');
+    expect(response?.headers.get('x-middleware-rewrite')).not.toBeNull();
+
+    // When
+    const result = hideRewriteTarget(response!);
+
+    // Then
+    expect(result.headers.get('x-middleware-rewrite')).toBeNull();
   });
 });
