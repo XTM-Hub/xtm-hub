@@ -36,11 +36,71 @@ export const ALERTS = {
 };
 export const ALERT_TYPES = Object.values(ALERTS);
 
+// The other repository of the project. A pull request of xtm-hub refers to its issues with XTM-Hub/xtm-hub-private#12,
+// xtm-hub-private#12, the private#12 shorthand or the issue URL. A bare #12 is always an issue of xtm-hub.
+export const PRIVATE_REPOSITORY = 'xtm-hub-private';
+
+// References to an issue of xtm-hub: #12 when no name comes before it (private#12 or other/repo#12 are not), the full
+// form XTM-Hub/xtm-hub#12 and the issue URL.
+const LOCAL_REFERENCES = [/(?<![\w/&-])#(\d+)/g, /(?<![\w-])(?:XTM-Hub\/)?xtm-hub#(\d+)/gi, /github\.com\/XTM-Hub\/xtm-hub\/issues\/(\d+)/gi];
+// References to an issue of xtm-hub-private: "private#" also matches xtm-hub-private# and XTM-Hub/xtm-hub-private#.
+const PRIVATE_REFERENCES = [/\bprivate#(\d+)/gi, /github\.com\/XTM-Hub\/xtm-hub-private\/issues\/(\d+)/gi];
+
+/** An issue reference as the action passes it around: "12" for xtm-hub, "xtm-hub-private#12" for the private repository. */
+export function formatIssueRef(repository, number) {
+  return repository ? `${repository}#${number}` : String(number);
+}
+
+/** The repository (null: the repository running the action) and the number of an issue reference. */
+export function parseIssueRef(ref) {
+  const match = String(ref).trim().match(/^(?:([\w.-]+)#)?(\d+)$/);
+  if (!match) throw new Error(`Invalid issue reference "${ref}"`);
+  return { repository: match[1] || null, number: parseInt(match[2], 10) };
+}
+
+/** Whether an issue reference (see formatIssueRef) is an issue of xtm-hub-private. */
+export function isPrivateRef(ref) {
+  return parseIssueRef(ref).repository === PRIVATE_REPOSITORY;
+}
+
+// Roles (role_name of the collaborator permission API) of a pull request author who can write to xtm-hub. Only they
+// can make CI touch an issue of xtm-hub-private: a pull request from anyone else keeps its xtm-hub references only.
+const WRITE_ROLES = ['admin', 'maintain', 'write'];
+
+/** Whether a repository role lets its holder write to the repository. */
+export function canWrite(roleName) {
+  return WRITE_ROLES.includes(String(roleName ?? '').toLowerCase());
+}
+
+/** The issue reference (see formatIssueRef) a pull request title ends with, "(#12)" or "(private#12)", or null. */
+export function titleIssueRef(title) {
+  const match = String(title ?? '').match(/\((private)?#(\d+)\)$/);
+  return match ? formatIssueRef(match[1] ? PRIVATE_REPOSITORY : null, match[2]) : null;
+}
+
 /**
- * Issue numbers a pull request refers to, ignoring everything under its "Release notes" heading: the section
- * ends at the next heading of the same level or a higher one, so its own subsections stay excluded.
+ * Why the issue a pull request title names cannot be the one the pull request works on, or null when it can. `issue`
+ * is the REST issue (null when it does not exist): a closed issue is usually a forgotten "private" prefix, or a typo.
  */
-export function extractIssueNumbers({ title = '', body = '' }) {
+export function titleIssueProblem(ref, issue) {
+  const { repository, number } = parseIssueRef(ref);
+  const label = `${repository || 'xtm-hub'}#${number}`;
+  const otherForm = repository
+    ? `, or write (#${number}) if you meant an issue of xtm-hub`
+    : `, or write (private#${number}) if you meant XTM-Hub/${PRIVATE_REPOSITORY}#${number}`;
+  if (!issue) return `The title names ${label}, which does not exist${otherForm}.`;
+  if (issue.pull_request) return `The title names ${label}, which is a pull request, not an issue.`;
+  if (issue.state === 'closed') {
+    return `The title names ${label}, which is closed: reopen it if this pull request still works on it${otherForm}. Then run this check again.`;
+  }
+  return null;
+}
+
+/**
+ * Issue references a pull request makes (see formatIssueRef), ignoring everything under its "Release notes" heading:
+ * the section ends at the next heading of the same level or a higher one, so its own subsections stay excluded.
+ */
+export function extractIssueRefs({ title = '', body = '' }) {
   let releaseNotesLevel = 0; // 0 outside the section, else the level (number of #) of its heading
   const kept = [];
   for (const line of (body || '').split('\n')) {
@@ -53,11 +113,16 @@ export function extractIssueNumbers({ title = '', body = '' }) {
     if (!releaseNotesLevel) kept.push(line);
   }
 
-  const numbers = new Set();
+  const refs = new Set();
   for (const text of [kept.join('\n'), title || '']) {
-    for (const match of text.matchAll(/#(\d+)/g)) numbers.add(match[1]);
+    for (const pattern of LOCAL_REFERENCES) {
+      for (const match of text.matchAll(pattern)) refs.add(formatIssueRef(null, match[1]));
+    }
+    for (const pattern of PRIVATE_REFERENCES) {
+      for (const match of text.matchAll(pattern)) refs.add(formatIssueRef(PRIVATE_REPOSITORY, match[1]));
+    }
   }
-  return [...numbers];
+  return [...refs];
 }
 
 /** The UTC day (YYYY-MM-DD) of an ISO timestamp, or of now when there is none. */
@@ -172,8 +237,14 @@ export function buildAlert({ type, message, issues = [], event, repository, runU
     run_url: runUrl || null,
     pull_request: pullRequest,
     release,
-    // Always the same shape, whatever the alert: title and url are null when the task was not read.
-    issues: issues.map((issue) => ({ number: String(issue.number), title: issue.title ?? null, url: issue.url ?? null })),
+    // Always the same shape, whatever the alert: title and url are null when the task was not read. repository
+    // (owner/name) tells an issue of xtm-hub from one of xtm-hub-private with the same number.
+    issues: issues.map((issue) => ({
+      number: String(issue.number),
+      repository: issue.repository ?? null,
+      title: issue.title ?? null,
+      url: issue.url ?? null,
+    })),
     message,
   };
 }

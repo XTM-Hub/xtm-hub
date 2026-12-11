@@ -152,14 +152,17 @@ be installed explicitly.
 
 ## Other workflows
 
-`pr-conventions.yml` enforces the commit/PR title convention, `check-dependencies.yml` guards the dependency policy,
+`pr-conventions.yml` enforces the commit/PR title convention and checks that the issue the title names is open (see
+[Issue references](#issue-references)), `check-dependencies.yml` guards the dependency policy,
 `copilot-setup-steps.yml` preinstalls the toolchain for the Copilot coding agent, and `auto-delete-feature-env.yml` /
 `delete-feature-branch.yml` handle cleanup.
 
 ## Task lifecycle: the global workflow
 
-A task of the XTM Hub project (organization project 1) is an issue. From its first pull request to production, four
-workflows move its Status and write its dates; a person does the rest.
+A task of the XTM Hub project (organization project 1) is an issue of `XTM-Hub/xtm-hub` or of
+`XTM-Hub/xtm-hub-private`. From its first pull request to production, four workflows move its Status and write its
+dates; a person does the rest. A pull request names its tasks in its title and body, see
+[Issue references](#issue-references).
 
 ```mermaid
 flowchart TD
@@ -239,6 +242,104 @@ What changed:
   target the same tasks, and everything under a "Release notes" heading, subsections included, is ignored.
 - The only project request left in `pr-issue-automation.yml` is the step that sets the Feature env field.
 
+### Issue references
+
+`extractIssueRefs` (`project-dates-lib.mjs`) reads the title and the body of a pull request, everything under a
+"Release notes" heading excluded, subsections included. It returns `12` for an issue of xtm-hub and
+`xtm-hub-private#12` for one of xtm-hub-private:
+
+| Written in the pull request | Issue |
+| --- | --- |
+| `#12`, `XTM-Hub/xtm-hub#12`, `xtm-hub#12`, `https://github.com/XTM-Hub/xtm-hub/issues/12` | xtm-hub#12 |
+| `private#12`, `xtm-hub-private#12`, `XTM-Hub/xtm-hub-private#12`, `https://github.com/XTM-Hub/xtm-hub-private/issues/12` | xtm-hub-private#12 |
+| `other/repo#12`, `name#12` | None: a `#12` after a name is not an issue of xtm-hub |
+
+A bare `#12` is always xtm-hub#12, as on GitHub: a pull request for a private issue writes `(private#12)` in its title.
+Two checks keep a wrong reference from touching the wrong task:
+
+- **The issue of the title must be open.** After the title format, `pr-conventions.yml` reads the issue the title ends
+  with and fails when it is closed, does not exist or is a pull request: a closed issue is usually a forgotten
+  `private` prefix (xtm-hub-private#151 written `#151` reaches the closed xtm-hub#151). The error says to reopen the
+  issue or to switch prefix, then to run the check again: reopening an issue does not rerun it. Only the title is
+  checked, a body may cite closed issues on purpose. The issue is read with the project app token: pull requests come
+  from branches of this repository, a pull request from a fork gets no secret and fails this check.
+- **Only an author who can write to xtm-hub touches a private issue.** When the references include a private issue,
+  the "Extract issue numbers" step of `pr-issue-automation.yml` reads the author's role on xtm-hub
+  (`getCollaboratorPermissionLevel`). Below `admin`, `maintain` or `write`, it drops the private references, keeps the
+  xtm-hub ones, and logs it without naming the issues: the logs of this repository are public, and
+  `pull_request_target` runs with the app token for a pull request from a fork too.
+
+The project GitHub App (`FILIGRANHQ_PROJECT_APP_ID`) must be installed on xtm-hub-private with Issues read. Its token
+is created with `owner:` only, so it covers every repository of the installation. The workflows assume it: they have
+no fallback for a token that cannot read xtm-hub-private. The action follows xtm-hub and xtm-hub-private only.
+
+### The flow in detail
+
+The title check, on every pull request event that can change the title or the issue:
+
+```mermaid
+flowchart TD
+  A["pull_request: opened, edited, reopened,<br/>ready_for_review, synchronize<br/>(not Renovate, Dependabot, Snyk)"] --> B{"Title is<br/>type(scope): description (#N)<br/>or (private#N)?"}
+  B -- no --> F1[Fail: title convention]
+  B -- yes --> D["Read the issue<br/>with the app token"]
+  D --> H{"Issue missing,<br/>a pull request or closed?"}
+  H -- yes --> F2["Fail: reopen it or switch<br/>#N / private#N, rerun"]
+  H -- no --> P[Pass]
+```
+
+`pr-issue-automation.yml`, from the event to the steps that call the action:
+
+```mermaid
+flowchart TD
+  E1["pull_request: opened, edited, ready_for_review,<br/>converted_to_draft, closed"] --> X
+  E2[pull_request_review: submitted] --> X
+  E3["pull_request_target: labeled, unlabeled"] --> X
+  E4["workflow_run: Run XTM Hub CI/CD completed<br/>(open pull request of a branch of this repository)"] --> X
+  E1 -. opened .-> O["Assign the author,<br/>Filigran Team label for an org member"]
+  X["Extract issue numbers:<br/>title + body, without Release notes"] --> Q{"A private reference?"}
+  Q -- no --> R[References]
+  Q -- yes --> W{"Author role on xtm-hub:<br/>admin, maintain or write?"}
+  W -- yes --> R
+  W -- no --> D["Drop the private references,<br/>keep the xtm-hub ones"] --> R
+  R --> S{Event}
+  S -- "pull_request, not closed" --> START[action: start]
+  S -- "pull_request, merged" --> MERGE[action: merge]
+  S -- "review, label,<br/>CI/CD succeeded" --> READY[action: ready]
+  S -- "CI/CD succeeded or<br/>skip-feature-env removed,<br/>no skip-feature-env label" --> FE["Feature env field =<br/>dev-pr-N URL on each task"]
+  S -- "skip-feature-env removed" --> DEP[Redeploy the feature environment]
+  REL["release-project-sync.yml:<br/>CI/CD succeeded on a vX.Y.Z tag"] --> RELA["action: release,<br/>issues of the pull requests merged<br/>since the previous tag"]
+```
+
+The action, for one event:
+
+```mermaid
+flowchart TD
+  A[Event] --> RD{"ready: approved, checks passed,<br/>skip-feature-env?"}
+  RD -- no --> STOP[Nothing to do]
+  A --> RT{"release: previous tag?"}
+  RT -- no --> AL1[Alert previous_tag_missing]
+  RD -- yes --> P
+  RT -- yes --> P
+  A -- "start, merge" --> P{"Every field the event needs<br/>and the target Status exist?"}
+  P -- no --> AL2["Alert project_field_not_found<br/>or status_not_found, nothing written"]
+  P -- yes --> T["For each task:<br/>xtm-hub or xtm-hub-private only"]
+  T --> I{"Issue in the project?"}
+  I -- "no, or not an issue" --> SK[Skip]
+  I -- "API error" --> AL3[Alert update_failed]
+  I -- yes --> FR{"Done, Cancelled, Archived<br/>(ready: also Ready to Merge)?"}
+  FR -- yes --> SK
+  FR -- no --> EV{Event}
+  EV -- start --> ST["Dev start date if empty;<br/>Development (draft) or Code review,<br/>except Product Testing, Ready to Merge"]
+  EV -- merge --> MG["Adjusted ETA = merge day,<br/>Ready to Deploy"]
+  EV -- ready --> RM[Ready to Merge]
+  EV -- release --> RL{"Ready to Deploy?"}
+  RL -- no --> SK
+  RL -- yes --> DN["Prod date if empty, Done"]
+```
+
+Every alert goes to n8n (see [Alerts](#alerts)); a crash of the script sends `script_failed`. The "Shipped in vX"
+comment, the close, and the security advisory of a released issue are n8n's, on the deployment webhook.
+
 Dates are UTC days. They come from the event itself (`event-date` input: the merge, the end of the release run), not
 from the clock of the run, so rerunning a workflow the next day writes the same date.
 
@@ -248,8 +349,9 @@ Every alert of the action is a POST of one JSON body to the n8n webhook of the `
 the one the deployment notifications use. n8n decides what happens next (Teams included): CI only reports. The body
 has `source`, `type`, `severity`, `event` (`start`, `merge`, `ready` or `release`), `repository`, `occurred_at`,
 `run_url`, `pull_request` (number, url, author) or `release` (tag, previous_tag), `issues` and a ready to display
-`message`. `issues` always holds `{ number, title, url }` objects, `title` and `url` being null for a task that was not
-read. The `type` is one of `project_field_not_found`, `status_not_found`, `update_failed`, `previous_tag_missing` and
+`message`. `issues` always holds `{ number, repository, title, url }` objects: `repository` (`XTM-Hub/xtm-hub` or
+`XTM-Hub/xtm-hub-private`) tells two issues with the same number apart, `title` and `url` are null for a task that was
+not read. The `type` is one of `project_field_not_found`, `status_not_found`, `update_failed`, `previous_tag_missing` and
 `script_failed`: they report a problem of the project or of the run, never a task without a Planned ETA. Alerts also
 show as workflow annotations. They are skipped when the secret is empty, as on a pull request from a fork. The request
 has a 10 second deadline and never carries the GitHub token, and an alert, like the action itself
@@ -258,7 +360,10 @@ has a 10 second deadline and never carries the GitHub token, and an alert, like 
 ### Maintaining the action
 
 A pull request of this repository runs its own copy of the action, so a change to it runs on its own pull request; a
-pull request from a fork runs the default branch copy.
+pull request from a fork runs the default branch copy. `pr-issue-automation.yml` (`extractIssueRefs`, `isPrivateRef`,
+`canWrite`, `parseIssueRef`) and `pr-conventions.yml` (`titleIssueRef`, `titleIssueProblem`, `isPrivateRef`, `parseIssueRef`) import
+`project-dates-lib.mjs`: keep those exports when changing it, `pr-issue-automation.yml` runs them from the default
+branch for a pull request from a fork.
 
 The rules live in `.github/actions/project-dates/project-dates-lib.mjs`, covered by `project-dates.test.mjs` (Node's
 built-in runner, run by the `backend` leg of `run-lint`). Run it with

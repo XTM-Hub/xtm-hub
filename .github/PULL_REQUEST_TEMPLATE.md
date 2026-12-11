@@ -7,6 +7,7 @@
 > Provide step-by-step instructions to test your changes. Include screenshots of your local testing results.
 
 ## Related issues
+> `#N` is an issue of xtm-hub, `private#N` an issue of xtm-hub-private (`#N` alone never reaches xtm-hub-private).
 
 - Related to #issueNumber
 

@@ -5,7 +5,10 @@ description: >
   date when it is empty; `merge` moves them to Ready to Deploy and sets Adjusted ETA
   (the latest merge wins); `ready` moves them to Ready to Merge when the pull request is approved, its checks passed and
   it skips the feature environment; `release` sets Prod date and moves the tasks in Ready to Deploy to Done.
-  Needs a token able to write the organization project (the project GitHub App token) and read the pull request, and a
+  A task is an issue of this repository (#12) or of XTM-Hub/xtm-hub-private (private#12, xtm-hub-private#12, the full
+  form or the issue URL in the pull request).
+  Needs a token able to write the organization project (the project GitHub App token), read the pull request and the
+  issues of xtm-hub-private, and a
   checkout of `.github/actions/project-dates`. The project is read from `ORGANIZATION` and `PROJECT_NUMBER` of the
   calling workflow, defaulting to the organization of the repository and project 1.
 inputs:
@@ -16,7 +19,7 @@ inputs:
     description: 'Token allowed to write the organization project.'
     required: true
   issues:
-    description: 'Comma separated issue numbers (start, merge and ready).'
+    description: 'Comma separated issue references (start, merge and ready): 12 for this repository, xtm-hub-private#12 for XTM-Hub/xtm-hub-private.'
     required: false
     default: ''
   pr-number:

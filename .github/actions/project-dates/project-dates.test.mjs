@@ -4,35 +4,108 @@ import {
   ALERTS,
   ALERT_TYPES,
   FIELDS,
+  PRIVATE_REPOSITORY,
   STATUS,
   buildAlert,
+  canWrite,
   dayOf,
-  extractIssueNumbers,
+  extractIssueRefs,
+  isPrivateRef,
+  parseIssueRef,
   planUpdate,
   readyToMerge,
   requiredFields,
   targetStatus,
+  titleIssueProblem,
+  titleIssueRef,
 } from './project-dates-lib.mjs';
 
 const day = '2026-11-26';
 
-test('extractIssueNumbers reads the title and the body but not the release notes', () => {
+test('extractIssueRefs reads the title and the body but not the release notes', () => {
   const body = 'Related #12\n\n## Release notes\nFixes #99 for users\n\n## Other\nSee #13';
-  assert.deepEqual(extractIssueNumbers({ title: 'feat: dates (#14)', body }).sort(), ['12', '13', '14']);
-  assert.deepEqual(extractIssueNumbers({}), []);
+  assert.deepEqual(extractIssueRefs({ title: 'feat: dates (#14)', body }).sort(), ['12', '13', '14']);
+  assert.deepEqual(extractIssueRefs({}), []);
 });
 
-test('extractIssueNumbers keeps ignoring the subsections of the release notes', () => {
+test('extractIssueRefs keeps ignoring the subsections of the release notes', () => {
   const body = '#12\n\n## Release notes\n### Fixes\nFixes #99\n#### Details\n#98\n## Other\nSee #13';
-  assert.deepEqual(extractIssueNumbers({ body }).sort(), ['12', '13']);
+  assert.deepEqual(extractIssueRefs({ body }).sort(), ['12', '13']);
 });
 
-test('extractIssueNumbers resumes at a heading of the same or a higher level', () => {
-  assert.deepEqual(extractIssueNumbers({ body: '### Release notes\n#99\n### Context\n#12' }), ['12']);
-  assert.deepEqual(extractIssueNumbers({ body: '### Release notes\n#99\n## Context\n#12' }), ['12']);
-  assert.deepEqual(extractIssueNumbers({ body: '## Release notes\n#99' }), []);
+test('extractIssueRefs resumes at a heading of the same or a higher level', () => {
+  assert.deepEqual(extractIssueRefs({ body: '### Release notes\n#99\n### Context\n#12' }), ['12']);
+  assert.deepEqual(extractIssueRefs({ body: '### Release notes\n#99\n## Context\n#12' }), ['12']);
+  assert.deepEqual(extractIssueRefs({ body: '## Release notes\n#99' }), []);
   // "#12 title" at the start of a line is a reference, not a heading
-  assert.deepEqual(extractIssueNumbers({ body: '## Release notes\n#99\n## Related\n#12 is the issue' }), ['12']);
+  assert.deepEqual(extractIssueRefs({ body: '## Release notes\n#99\n## Related\n#12 is the issue' }), ['12']);
+});
+
+test('extractIssueRefs reads every form of reference to an issue of xtm-hub-private', () => {
+  const body = 'Closes XTM-Hub/xtm-hub-private#151\nSee private#152, xtm-hub-private#153 and https://github.com/XTM-Hub/xtm-hub-private/issues/154\nRelated #12';
+  assert.deepEqual(
+    extractIssueRefs({ title: 'fix: headers (private#155)', body }).sort(),
+    ['12', ...[151, 152, 153, 154, 155].map((n) => `${PRIVATE_REPOSITORY}#${n}`)].sort(),
+  );
+});
+
+test('extractIssueRefs never reads a private reference as an issue of xtm-hub', () => {
+  assert.deepEqual(extractIssueRefs({ body: 'Fixes private#151' }), ['xtm-hub-private#151']);
+  assert.deepEqual(extractIssueRefs({ body: 'Fixes XTM-Hub/xtm-hub-private#151' }), ['xtm-hub-private#151']);
+  assert.deepEqual(extractIssueRefs({ title: 'fix: x (PRIVATE#151)' }), ['xtm-hub-private#151']);
+});
+
+test('extractIssueRefs reads the full forms of xtm-hub and ignores the other repositories', () => {
+  const body = 'XTM-Hub/xtm-hub#12, xtm-hub#14 and https://github.com/XTM-Hub/xtm-hub/issues/13\nOpenCTI-Platform/opencti#99, FiligranHQ/other#98';
+  assert.deepEqual(extractIssueRefs({ body }).sort(), ['12', '13', '14']);
+});
+
+test('extractIssueRefs ignores the private references of the release notes too', () => {
+  assert.deepEqual(extractIssueRefs({ body: 'private#1\n## Release notes\nFixes private#99' }), ['xtm-hub-private#1']);
+});
+
+test('parseIssueRef reads both forms of reference and rejects anything else', () => {
+  assert.deepEqual(parseIssueRef('12'), { repository: null, number: 12 });
+  assert.deepEqual(parseIssueRef(' xtm-hub-private#151 '), { repository: 'xtm-hub-private', number: 151 });
+  assert.throws(() => parseIssueRef('abc'), /Invalid issue reference/);
+  assert.throws(() => parseIssueRef('#12'), /Invalid issue reference/);
+});
+
+test('isPrivateRef tells the issues of xtm-hub-private from the ones of xtm-hub', () => {
+  assert.equal(isPrivateRef('xtm-hub-private#151'), true);
+  assert.equal(isPrivateRef('151'), false);
+});
+
+test('canWrite accepts the roles that can write to the repository only', () => {
+  for (const role of ['admin', 'maintain', 'write', 'Write']) assert.equal(canWrite(role), true, role);
+  for (const role of ['triage', 'read', 'none', '', null, undefined]) assert.equal(canWrite(role), false, String(role));
+});
+
+test('titleIssueRef reads the issue a title ends with, in both forms', () => {
+  assert.equal(titleIssueRef('fix(ci): x (#4651)'), '4651');
+  assert.equal(titleIssueRef('fix(security): headers (private#170)'), 'xtm-hub-private#170');
+  assert.equal(titleIssueRef('fix: x (#12) and more'), null);
+  assert.equal(titleIssueRef(''), null);
+  assert.equal(titleIssueRef(undefined), null);
+});
+
+test('titleIssueProblem accepts an open issue only', () => {
+  assert.equal(titleIssueProblem('151', { state: 'open' }), null);
+  assert.equal(titleIssueProblem('xtm-hub-private#151', { state: 'open' }), null);
+});
+
+test('titleIssueProblem rejects a closed issue and points at the other repository', () => {
+  const local = titleIssueProblem('151', { state: 'closed' });
+  assert.match(local, /xtm-hub#151, which is closed: reopen it/);
+  assert.match(local, /\(private#151\) if you meant XTM-Hub\/xtm-hub-private#151/);
+  const remote = titleIssueProblem('xtm-hub-private#151', { state: 'closed' });
+  assert.match(remote, /xtm-hub-private#151, which is closed/);
+  assert.match(remote, /\(#151\) if you meant an issue of xtm-hub/);
+});
+
+test('titleIssueProblem rejects a missing issue and a pull request', () => {
+  assert.match(titleIssueProblem('99999', null), /xtm-hub#99999, which does not exist/);
+  assert.match(titleIssueProblem('4652', { state: 'open', pull_request: {} }), /is a pull request, not an issue/);
 });
 
 test('start writes the Dev start date and moves a draft to Development', () => {
@@ -186,7 +259,7 @@ test('buildAlert carries everything n8n needs to handle the alert', () => {
   const body = buildAlert({
     type: ALERTS.updateFailed,
     message: '#12 not updated: GitHub answered 502.',
-    issues: [{ number: '12', title: 'Add dates', url: 'https://example.test/12' }],
+    issues: [{ number: '12', repository: 'XTM-Hub/xtm-hub', title: 'Add dates', url: 'https://example.test/12' }],
     event: 'start',
     repository: 'XTM-Hub/xtm-hub',
     runUrl: 'https://example.test/run/1',
@@ -203,7 +276,7 @@ test('buildAlert carries everything n8n needs to handle the alert', () => {
     run_url: 'https://example.test/run/1',
     pull_request: { number: '5', url: 'https://example.test/pr/5', author: 'dev' },
     release: null,
-    issues: [{ number: '12', title: 'Add dates', url: 'https://example.test/12' }],
+    issues: [{ number: '12', repository: 'XTM-Hub/xtm-hub', title: 'Add dates', url: 'https://example.test/12' }],
     message: '#12 not updated: GitHub answered 502.',
   });
 });
@@ -215,7 +288,7 @@ test('buildAlert leaves optional context empty and rejects an unknown type', () 
   assert.deepEqual(body.issues, []);
   // an issue known by its number only has the same shape as a task that was read
   const bare = buildAlert({ type: 'update_failed', message: 'x', issues: [{ number: 7 }], event: 'merge', repository: 'r' });
-  assert.deepEqual(bare.issues, [{ number: '7', title: null, url: null }]);
+  assert.deepEqual(bare.issues, [{ number: '7', repository: null, title: null, url: null }]);
   assert.throws(() => buildAlert({ type: 'other', message: 'x' }), /Unknown alert type/);
   assert.deepEqual(ALERT_TYPES.sort(), Object.values(ALERTS).sort());
 });
