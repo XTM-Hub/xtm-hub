@@ -9,6 +9,7 @@ import { UsersListUser } from '@/components/admin/user/user-list.types';
 import { SettingsContext } from '@/components/settings/EnvPortalContext';
 import { CapabilityMultiSelect } from '@/components/ui/capability/MultiSelect';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { DrawerForm } from '@/components/ui/DrawerForm';
 import { Form, FormField } from '@/components/ui/form';
 import { Label } from '@/components/ui/label';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
@@ -19,7 +20,6 @@ import { portalGraphqlClient } from '@/lib/graphql-client';
 import { cn, isEmpty } from '@/lib/utils';
 import {
   Button,
-  DrawerBody,
   DrawerFooter,
   IconButton,
   Input,
@@ -158,149 +158,147 @@ export const AdminUserUpdateForm = ({
   };
   return (
     <Form {...form}>
-      <DrawerBody asChild>
-        <form onSubmit={form.handleSubmit(onSubmit)}>
-          <FormField
-            control={form.control}
-            name="first_name"
-            render={({ field, fieldState }) => (
-              <Input
-                label={t('UserForm.FirstName')}
-                placeholder={t('UserForm.FirstName')}
-                error={fieldState.error?.message}
-                {...field}
-              />
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="last_name"
-            render={({ field, fieldState }) => (
-              <Input
-                label={t('UserForm.LastName')}
-                placeholder={t('UserForm.LastName')}
-                error={fieldState.error?.message}
-                {...field}
-              />
-            )}
-          />
-          {isDevelopmentEnvSetting && (
-            <FormField
-              control={form.control}
-              name="password"
-              render={({ field, fieldState }) => (
-                <Input
-                  label={t('UserForm.Password')}
-                  type="password"
-                  // Keeps the browser from filling in the administrator's own saved password.
-                  autoComplete="new-password"
-                  placeholder={t('UserForm.Password')}
-                  helperText={t('UserForm.PasswordHelper')}
-                  error={fieldState.error?.message}
-                  {...field}
-                />
-              )}
+      <DrawerForm onSubmit={form.handleSubmit(onSubmit)}>
+        <FormField
+          control={form.control}
+          name="first_name"
+          render={({ field, fieldState }) => (
+            <Input
+              label={t('UserForm.FirstName')}
+              placeholder={t('UserForm.FirstName')}
+              error={fieldState.error?.message}
+              {...field}
             />
           )}
-          <CapabilityDescription />
-          <div className="flex items-center gap-3">
-            <Label>{t('UserForm.Organizations')}</Label>
-            <AutocompleteOrganization
-              selectedOrganizationCapabilities={form.getValues(
-                'organization_capabilities'
-              )}
-              onValueChange={onChangeAutocompleteOrganizationValue}
+        />
+        <FormField
+          control={form.control}
+          name="last_name"
+          render={({ field, fieldState }) => (
+            <Input
+              label={t('UserForm.LastName')}
+              placeholder={t('UserForm.LastName')}
+              error={fieldState.error?.message}
+              {...field}
             />
-          </div>
-
-          <div
-            className={cn(
-              'px-4 py-3 space-y-2',
-              fields.length > 0 && 'layer-1 border bg-elevation-default rounded'
-            )}>
-            {fields.map((field, index) => {
-              return (
-                <FormField
-                  control={form.control}
-                  key={`organization_capabilities.${index}.capabilities`}
-                  name={`organization_capabilities.${index}.capabilities`}
-                  render={({ field: formField, fieldState }) => {
-                    const organizationName = userOrganization.find(
-                      ({ id }) => id === field.organization_id
-                    )?.name;
-                    return (
-                      <div className="grid gap-3 items-center grid-cols-[1fr_4fr_3rem]">
-                        <Label>{organizationName}</Label>
-                        <CapabilityMultiSelect
-                          accessibleName={organizationName}
-                          value={formField.value}
-                          onChange={formField.onChange}
-                          error={fieldState.error?.message}
-                          // The box is layer 1, where a layer-1 panel paints the input colour.
-                          contentClassName="layer-0"
-                        />
-                        <IconButton
-                          type="button"
-                          priority="tertiary"
-                          {...analyticsId('admin_user_organization_remove')}
-                          aria-label={t('MenuActions.Remove')}
-                          icon={<DeleteIcon className="h-4 w-4" />}
-                          onClick={() => remove(index)}
-                        />
-                      </div>
-                    );
-                  }}
-                />
-              );
-            })}
-          </div>
-
-          <DrawerFooter>
-            {user.disabled ? (
-              <Button
-                className="mr-auto"
-                priority="secondary"
-                {...analyticsId('admin_user_status_toggle')}
-                onClick={() => disableUser({ disabled: false })}>
-                {t('UserActions.Enable')}
-              </Button>
-            ) : (
-              <ConfirmDialog
-                confirmAnalyticsId="admin_user_deactivation_confirm"
-                title={t('MenuActions.Disable')}
-                confirmLabel={t('MenuActions.Disable')}
-                destructive
-                trigger={
-                  <Button
-                    className="mr-auto"
-                    variant="destructive"
-                    priority="secondary"
-                    {...analyticsId('admin_user_status_toggle')}>
-                    {t('UserActions.Disable')}
-                  </Button>
-                }
-                onConfirm={() => disableUser({ disabled: true })}>
-                {t('DisableUserDialog.TextDisableThisUser', {
-                  email: user.email,
-                })}
-              </ConfirmDialog>
+          )}
+        />
+        {isDevelopmentEnvSetting && (
+          <FormField
+            control={form.control}
+            name="password"
+            render={({ field, fieldState }) => (
+              <Input
+                label={t('UserForm.Password')}
+                type="password"
+                // Keeps the browser from filling in the administrator's own saved password.
+                autoComplete="new-password"
+                placeholder={t('UserForm.Password')}
+                helperText={t('UserForm.PasswordHelper')}
+                error={fieldState.error?.message}
+                {...field}
+              />
             )}
+          />
+        )}
+        <CapabilityDescription />
+        <div className="flex items-center gap-3">
+          <Label>{t('UserForm.Organizations')}</Label>
+          <AutocompleteOrganization
+            selectedOrganizationCapabilities={form.getValues(
+              'organization_capabilities'
+            )}
+            onValueChange={onChangeAutocompleteOrganizationValue}
+          />
+        </div>
+
+        <div
+          className={cn(
+            'px-4 py-3 space-y-2',
+            fields.length > 0 && 'layer-1 border bg-elevation-default rounded'
+          )}>
+          {fields.map((field, index) => {
+            return (
+              <FormField
+                control={form.control}
+                key={`organization_capabilities.${index}.capabilities`}
+                name={`organization_capabilities.${index}.capabilities`}
+                render={({ field: formField, fieldState }) => {
+                  const organizationName = userOrganization.find(
+                    ({ id }) => id === field.organization_id
+                  )?.name;
+                  return (
+                    <div className="grid gap-3 items-center grid-cols-[1fr_4fr_3rem]">
+                      <Label>{organizationName}</Label>
+                      <CapabilityMultiSelect
+                        accessibleName={organizationName}
+                        value={formField.value}
+                        onChange={formField.onChange}
+                        error={fieldState.error?.message}
+                        // The box is layer 1, where a layer-1 panel paints the input colour.
+                        contentClassName="layer-0"
+                      />
+                      <IconButton
+                        type="button"
+                        priority="tertiary"
+                        {...analyticsId('admin_user_organization_remove')}
+                        aria-label={t('MenuActions.Remove')}
+                        icon={<DeleteIcon className="h-4 w-4" />}
+                        onClick={() => remove(index)}
+                      />
+                    </div>
+                  );
+                }}
+              />
+            );
+          })}
+        </div>
+
+        <DrawerFooter>
+          {user.disabled ? (
             <Button
+              className="mr-auto"
               priority="secondary"
-              type="button"
-              {...analyticsId('admin_form_cancel')}
-              onClick={(e) => handleCloseSheet(e)}>
-              {t('Utils.Cancel')}
+              {...analyticsId('admin_user_status_toggle')}
+              onClick={() => disableUser({ disabled: false })}>
+              {t('UserActions.Enable')}
             </Button>
-            <Button
-              disabled={!form.formState.isValid}
-              type="submit"
-              {...analyticsId('admin_user_submit')}>
-              {t('Utils.Validate')}
-            </Button>
-          </DrawerFooter>
-        </form>
-      </DrawerBody>
+          ) : (
+            <ConfirmDialog
+              confirmAnalyticsId="admin_user_deactivation_confirm"
+              title={t('MenuActions.Disable')}
+              confirmLabel={t('MenuActions.Disable')}
+              destructive
+              trigger={
+                <Button
+                  className="mr-auto"
+                  variant="destructive"
+                  priority="secondary"
+                  {...analyticsId('admin_user_status_toggle')}>
+                  {t('UserActions.Disable')}
+                </Button>
+              }
+              onConfirm={() => disableUser({ disabled: true })}>
+              {t('DisableUserDialog.TextDisableThisUser', {
+                email: user.email,
+              })}
+            </ConfirmDialog>
+          )}
+          <Button
+            priority="secondary"
+            type="button"
+            {...analyticsId('admin_form_cancel')}
+            onClick={(e) => handleCloseSheet(e)}>
+            {t('Utils.Cancel')}
+          </Button>
+          <Button
+            disabled={!form.formState.isValid}
+            type="submit"
+            {...analyticsId('admin_user_submit')}>
+            {t('Utils.Validate')}
+          </Button>
+        </DrawerFooter>
+      </DrawerForm>
     </Form>
   );
 };

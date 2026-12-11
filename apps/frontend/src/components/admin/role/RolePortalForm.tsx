@@ -4,7 +4,6 @@ import { AutoForm } from '@/components/ui/auto-form';
 import { useFormField } from '@/components/ui/form';
 import { useTranslate } from '@/hooks/use-translate';
 import { toComboboxOptionIds } from '@/utils/design-system/combobox';
-import { DrawerBody } from '@filigran/design-system';
 import { PortalCapability } from '@graphql/generated';
 import { useMemo } from 'react';
 import { ControllerRenderProps, FieldValues } from 'react-hook-form';
@@ -68,29 +67,27 @@ const RolePortalForm = ({
   const formSchema = useMemo(() => buildRolePortalFormSchema(t), [t]);
 
   return (
-    <DrawerBody asChild>
-      <AutoForm
-        className="space-y-0"
-        formSchema={formSchema}
-        values={rolePortal}
-        onSubmit={(values) => handleSubmit(values)}
-        fieldConfig={{
-          name: {
-            label: t('RoleListPage.Role'),
-            inputProps: { placeholder: t('RoleListPage.Role') },
-          },
-          capabilities: {
-            fieldType: CapabilitiesField,
-          },
-        }}>
-        {({ isDirty }) => (
-          <RoleSheetFormFooter
-            isDirty={isDirty}
-            submitAnalyticsId="admin_role_submit"
-          />
-        )}
-      </AutoForm>
-    </DrawerBody>
+    <AutoForm
+      drawer
+      formSchema={formSchema}
+      values={rolePortal}
+      onSubmit={(values) => handleSubmit(values)}
+      fieldConfig={{
+        name: {
+          label: t('RoleListPage.Role'),
+          inputProps: { placeholder: t('RoleListPage.Role') },
+        },
+        capabilities: {
+          fieldType: CapabilitiesField,
+        },
+      }}>
+      {({ isDirty }) => (
+        <RoleSheetFormFooter
+          isDirty={isDirty}
+          submitAnalyticsId="admin_role_submit"
+        />
+      )}
+    </AutoForm>
   );
 };
 

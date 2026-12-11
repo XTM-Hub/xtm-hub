@@ -18,7 +18,6 @@ import {
   transformToFileList,
 } from '@/utils/documents';
 import { ShareableResourceType } from '@/utils/shareable-resources/shareable-resources.types';
-import { DrawerBody } from '@filigran/design-system';
 import {
   DocumentImageType,
   DocumentItemFragment,
@@ -143,43 +142,41 @@ export const OpenaevScenarioForm = ({
   const documentField = useDocumentFileField(SCENARIO_DOCUMENT_FILE, document);
 
   return (
-    <DrawerBody asChild>
-      <AutoForm
-        className="space-y-0"
-        onSubmit={(values, _methods) => {
-          onSubmit(values as OpenAEVScenarioFormValues);
-        }}
-        onValuesChange={(values, form) => {
-          if (isCreation && values.name !== undefined) {
-            const generatedSlug = slugify(values.name, {
-              lower: true,
-              strict: true,
-            });
-            const currentSlug = form.getValues('slug');
-            if (currentSlug !== generatedSlug) {
-              form.setValue('slug', generatedSlug, { shouldDirty: false });
-            }
+    <AutoForm
+      drawer
+      onSubmit={(values, _methods) => {
+        onSubmit(values as OpenAEVScenarioFormValues);
+      }}
+      onValuesChange={(values, form) => {
+        if (isCreation && values.name !== undefined) {
+          const generatedSlug = slugify(values.name, {
+            lower: true,
+            strict: true,
+          });
+          const currentSlug = form.getValues('slug');
+          if (currentSlug !== generatedSlug) {
+            form.setValue('slug', generatedSlug, { shouldDirty: false });
           }
-        }}
-        values={values}
-        formSchema={formSchema}
-        fieldConfig={{
-          description,
-          use_cases,
-          uploader_id,
-          uploader_organization_id,
-          document: documentField,
-          logo,
-          images: imagesField,
-          status,
-          meta_description,
-          short_description,
-          slug,
-          name,
-          product_version,
-        }}>
-        <ServiceFormSheetFooter status={document?.status} />
-      </AutoForm>
-    </DrawerBody>
+        }
+      }}
+      values={values}
+      formSchema={formSchema}
+      fieldConfig={{
+        description,
+        use_cases,
+        uploader_id,
+        uploader_organization_id,
+        document: documentField,
+        logo,
+        images: imagesField,
+        status,
+        meta_description,
+        short_description,
+        slug,
+        name,
+        product_version,
+      }}>
+      <ServiceFormSheetFooter status={document?.status} />
+    </AutoForm>
   );
 };

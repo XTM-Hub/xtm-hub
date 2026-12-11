@@ -1,5 +1,6 @@
 import { trialsRegionKey } from '@/components/trials/trials.const';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { DrawerForm } from '@/components/ui/DrawerForm';
 import { Form, FormField } from '@/components/ui/form';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
@@ -7,12 +8,7 @@ import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import { isEmpty } from '@/lib/utils';
-import {
-  Button,
-  DrawerBody,
-  DrawerFooter,
-  Input,
-} from '@filigran/design-system';
+import { Button, DrawerFooter, Input } from '@filigran/design-system';
 import { trialsQuotasKeys } from '@graphql/deployment/deployment.keys';
 import {
   DeploymentRequestPlatformRegion,
@@ -91,74 +87,70 @@ export const TrialsTabQuotasPlatformUpdateForm = ({
   return (
     <>
       <Form {...form}>
-        <DrawerBody asChild>
-          <form onSubmit={form.handleSubmit(onSubmit)}>
-            <FormField
-              control={form.control}
-              name="newCapacity"
-              render={({ field }) => (
-                <Input
-                  label={t('TrialsDashboard.UpdateQuotasForm.NewCapacityLabel')}
-                  {...field}
-                  value={
-                    Number.isFinite(field.value) ? String(field.value) : ''
-                  }
-                  placeholder={t(
-                    'TrialsDashboard.UpdateQuotasForm.NewCapacityLabel'
-                  )}
-                  type="number"
-                  min={0}
-                  onChange={(event) =>
-                    field.onChange(Number.parseInt(event.target.value, 10))
-                  }
-                />
-              )}
-            />
+        <DrawerForm onSubmit={form.handleSubmit(onSubmit)}>
+          <FormField
+            control={form.control}
+            name="newCapacity"
+            render={({ field }) => (
+              <Input
+                label={t('TrialsDashboard.UpdateQuotasForm.NewCapacityLabel')}
+                {...field}
+                value={Number.isFinite(field.value) ? String(field.value) : ''}
+                placeholder={t(
+                  'TrialsDashboard.UpdateQuotasForm.NewCapacityLabel'
+                )}
+                type="number"
+                min={0}
+                onChange={(event) =>
+                  field.onChange(Number.parseInt(event.target.value, 10))
+                }
+              />
+            )}
+          />
 
-            <DrawerFooter>
-              <Button
-                priority="secondary"
-                type="button"
-                {...analyticsId('admin_form_cancel')}
-                onClick={(e) => handleCloseSheet(e)}>
-                {t('Utils.Cancel')}
-              </Button>
-              <ConfirmDialog
-                confirmAnalyticsId="admin_trial_quota_confirm"
-                title={t(
-                  'TrialsDashboard.UpdateQuotasForm.AlertDialog.ConfirmTitle',
+          <DrawerFooter>
+            <Button
+              priority="secondary"
+              type="button"
+              {...analyticsId('admin_form_cancel')}
+              onClick={(e) => handleCloseSheet(e)}>
+              {t('Utils.Cancel')}
+            </Button>
+            <ConfirmDialog
+              confirmAnalyticsId="admin_trial_quota_confirm"
+              title={t(
+                'TrialsDashboard.UpdateQuotasForm.AlertDialog.ConfirmTitle',
+                {
+                  region: translatedRegion,
+                }
+              )}
+              confirmLabel={t('Utils.Validate')}
+              trigger={
+                <Button
+                  disabled={!form.formState.isValid}
+                  type="submit"
+                  {...analyticsId('admin_trial_quota_submit')}>
+                  {t('Utils.Validate')}
+                </Button>
+              }
+              onConfirm={() => updateQuota()}>
+              <p>
+                {t(
+                  'TrialsDashboard.UpdateQuotasForm.AlertDialog.ConfirmDescription',
                   {
                     region: translatedRegion,
+                    oldCapacity: quota.capacity,
+                    newCapacity: values?.newCapacity ?? 0,
                   }
                 )}
-                confirmLabel={t('Utils.Validate')}
-                trigger={
-                  <Button
-                    disabled={!form.formState.isValid}
-                    type="submit"
-                    {...analyticsId('admin_trial_quota_submit')}>
-                    {t('Utils.Validate')}
-                  </Button>
-                }
-                onConfirm={() => updateQuota()}>
-                <p>
-                  {t(
-                    'TrialsDashboard.UpdateQuotasForm.AlertDialog.ConfirmDescription',
-                    {
-                      region: translatedRegion,
-                      oldCapacity: quota.capacity,
-                      newCapacity: values?.newCapacity ?? 0,
-                    }
-                  )}
-                  <br />
-                  {t(
-                    'TrialsDashboard.UpdateQuotasForm.AlertDialog.ConfirmSentence'
-                  )}
-                </p>
-              </ConfirmDialog>
-            </DrawerFooter>
-          </form>
-        </DrawerBody>
+                <br />
+                {t(
+                  'TrialsDashboard.UpdateQuotasForm.AlertDialog.ConfirmSentence'
+                )}
+              </p>
+            </ConfirmDialog>
+          </DrawerFooter>
+        </DrawerForm>
       </Form>
     </>
   );

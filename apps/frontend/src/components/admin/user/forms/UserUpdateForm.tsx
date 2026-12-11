@@ -5,6 +5,7 @@ import { useRefreshUsersList } from '@/components/admin/user/use-refresh-users-l
 import { UsersListUser } from '@/components/admin/user/user-list.types';
 import { PortalContext } from '@/components/me/AppPortalContext';
 import { CapabilityMultiSelect } from '@/components/ui/capability/MultiSelect';
+import { DrawerForm } from '@/components/ui/DrawerForm';
 import { Form, FormField } from '@/components/ui/form';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
@@ -13,7 +14,7 @@ import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import { isEmpty } from '@/lib/utils';
-import { Button, DrawerBody, DrawerFooter } from '@filigran/design-system';
+import { Button, DrawerFooter } from '@filigran/design-system';
 import {
   EditUserCapabilitiesInput,
   useUserCapabilitiesEditMutation,
@@ -86,42 +87,40 @@ export const UserUpdateForm = ({ user, callback }: UserUpdateFormProps) => {
   };
   return (
     <Form {...form}>
-      <DrawerBody asChild>
-        <form onSubmit={form.handleSubmit(onSubmit)}>
-          <CapabilityDescription />
-          <FormField
-            control={form.control}
-            name="capabilities"
-            render={({ field, fieldState }) => (
-              <CapabilityMultiSelect
-                label={t('UserForm.OrganizationCapabilities')}
-                value={field.value}
-                onChange={field.onChange}
-                error={fieldState.error?.message}
-              />
-            )}
-          />
+      <DrawerForm onSubmit={form.handleSubmit(onSubmit)}>
+        <CapabilityDescription />
+        <FormField
+          control={form.control}
+          name="capabilities"
+          render={({ field, fieldState }) => (
+            <CapabilityMultiSelect
+              label={t('UserForm.OrganizationCapabilities')}
+              value={field.value}
+              onChange={field.onChange}
+              error={fieldState.error?.message}
+            />
+          )}
+        />
 
-          <DrawerFooter>
-            <div className="mr-auto">
-              <RemoveUserFromOrga user={user} />
-            </div>
-            <Button
-              priority="secondary"
-              type="button"
-              {...analyticsId('organization_form_cancel')}
-              onClick={(e) => handleCloseSheet(e)}>
-              {t('Utils.Cancel')}
-            </Button>
-            <Button
-              disabled={!form.formState.isValid}
-              type="submit"
-              {...analyticsId('organization_member_submit')}>
-              {t('Utils.Validate')}
-            </Button>
-          </DrawerFooter>
-        </form>
-      </DrawerBody>
+        <DrawerFooter>
+          <div className="mr-auto">
+            <RemoveUserFromOrga user={user} />
+          </div>
+          <Button
+            priority="secondary"
+            type="button"
+            {...analyticsId('organization_form_cancel')}
+            onClick={(e) => handleCloseSheet(e)}>
+            {t('Utils.Cancel')}
+          </Button>
+          <Button
+            disabled={!form.formState.isValid}
+            type="submit"
+            {...analyticsId('organization_member_submit')}>
+            {t('Utils.Validate')}
+          </Button>
+        </DrawerFooter>
+      </DrawerForm>
     </Form>
   );
 };

@@ -1,7 +1,6 @@
 import testRender from '@/utils/test/test-render';
-import { DrawerBody } from '@filigran/design-system';
 import { screen, waitFor, within } from '@testing-library/react';
-import { createRef, useEffect } from 'react';
+import { useEffect } from 'react';
 import { useFormContext } from 'react-hook-form';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
@@ -26,7 +25,6 @@ const TAGS_KEY = 'tags';
 const TAGS = ['threat', 'intel'];
 const REQUIRED_STAR = '*';
 const FORM_CLASS = 'mt-4';
-const FORM_ID = 'auto-form';
 
 // Lists the keys the form holds, to check that every field of the schema has one
 const FormKeys = () => {
@@ -353,7 +351,7 @@ describe('AutoForm', () => {
     ).toHaveClass(FORM_CLASS);
   });
 
-  it('should render the form as the root element', () => {
+  it('should keep the form inside a full-width wrapper by default', () => {
     // Given / When
     const { container } = testRender(
       <AutoForm
@@ -363,45 +361,27 @@ describe('AutoForm', () => {
     );
 
     // Then
-    expect(container.firstElementChild?.tagName).toBe('FORM');
+    expect(container.firstElementChild?.tagName).toBe('DIV');
+    expect(container.firstElementChild).toHaveClass('w-full');
   });
 
-  it('should forward the ref and the form attributes to the form', () => {
-    // Given
-    const ref = createRef<HTMLFormElement>();
-
-    // When
-    testRender(
+  it('should be the body of the panel, with no wrapper nor spacing of its own, as a drawer form', () => {
+    // Given / When
+    const { container } = testRender(
       <AutoForm
-        ref={ref}
-        id={FORM_ID}
+        drawer
         formSchema={stringsSchema}
         fieldConfig={{ name: { label: NAME_LABEL } }}
       />
     );
 
     // Then
-    expect(ref.current).toBe(
-      screen.getByRole('textbox', { name: NAME_LABEL }).closest('form')
-    );
-    expect(ref.current).toHaveAttribute('id', FORM_ID);
-  });
-
-  it('should be the element a DrawerBody renders as when it is its child', () => {
-    // Given / When
-    testRender(
-      <DrawerBody asChild>
-        <AutoForm
-          formSchema={stringsSchema}
-          fieldConfig={{ name: { label: NAME_LABEL } }}
-        />
-      </DrawerBody>
-    );
-
-    // Then
-    expect(
-      screen.getByRole('textbox', { name: NAME_LABEL }).closest('form')
-    ).toHaveClass('overflow-y-auto');
+    const form = screen
+      .getByRole('textbox', { name: NAME_LABEL })
+      .closest('form');
+    expect(container.firstElementChild).toBe(form);
+    expect(form).toHaveClass('overflow-y-auto');
+    expect(form).not.toHaveClass('space-y-5');
   });
 
   it('should not report the form dirty when a field of a form without values is set to the value it holds', async () => {

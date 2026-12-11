@@ -18,7 +18,6 @@ import {
   ShareableResourceType,
 } from '@/utils/shareable-resources/shareable-resources.types';
 import { semanticVersionRegex, validLtsVersionRegex } from '@/utils/versioning';
-import { DrawerBody } from '@filigran/design-system';
 import {
   DocumentImageType,
   DocumentItemFragment,
@@ -200,50 +199,48 @@ export const ConnectorForm = ({
 
   return (
     <>
-      <DrawerBody asChild>
-        <AutoForm
-          className="space-y-0"
-          onSubmit={(values, _methods) => {
-            onSubmit(values as ConnectorFormValues);
-          }}
-          values={values}
-          formSchema={formSchema}
-          fieldConfig={{
-            description,
-            use_cases,
-            solution_categories,
-            license_type: {
-              ...license_type,
-              fieldType: 'radio',
-            },
-            uploader_id,
-            uploader_organization_id,
-            meta_description,
-            short_description,
-            slug,
-            name,
-            integration_type,
-            datasheet_url,
-            blogpost_url,
-            product_version,
-            minimum_deployable_version: connector?.manager_supported
-              ? minimum_deployable_version
-              : { fieldType: () => <FormItem hidden={true} /> },
-            demo_url,
-            container_image,
-            source_code,
-            verified,
-            manager_supported,
-            playbook_supported,
-            subscription_link,
-            logo,
-            images: imagesField,
-            status,
-            document: { fieldType: () => <FormItem hidden={true} /> },
-          }}>
-          <ServiceFormSheetFooter status={document?.status} />
-        </AutoForm>
-      </DrawerBody>
+      <AutoForm
+        drawer
+        onSubmit={(values, _methods) => {
+          onSubmit(values as ConnectorFormValues);
+        }}
+        values={values}
+        formSchema={formSchema}
+        fieldConfig={{
+          description,
+          use_cases,
+          solution_categories,
+          license_type: {
+            ...license_type,
+            fieldType: 'radio',
+          },
+          uploader_id,
+          uploader_organization_id,
+          meta_description,
+          short_description,
+          slug,
+          name,
+          integration_type,
+          datasheet_url,
+          blogpost_url,
+          product_version,
+          minimum_deployable_version: connector?.manager_supported
+            ? minimum_deployable_version
+            : { fieldType: () => <FormItem hidden={true} /> },
+          demo_url,
+          container_image,
+          source_code,
+          verified,
+          manager_supported,
+          playbook_supported,
+          subscription_link,
+          logo,
+          images: imagesField,
+          status,
+          document: { fieldType: () => <FormItem hidden={true} /> },
+        }}>
+        <ServiceFormSheetFooter status={document?.status} />
+      </AutoForm>
     </>
   );
 };

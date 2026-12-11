@@ -1,6 +1,7 @@
 import { useUserListLocalstorage } from '@/components/admin/user/user-list-localstorage';
 import Loader from '@/components/Loader';
 import { AppCombobox } from '@/components/ui/AppCombobox';
+import { DrawerForm } from '@/components/ui/DrawerForm';
 import { Form, FormField } from '@/components/ui/form';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useKeepSelectedOptions } from '@/hooks/use-keep-selected-options';
@@ -9,7 +10,7 @@ import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import { throwOnFirstLoadError } from '@/lib/query-client';
 import { toComboboxOptionIds } from '@/utils/design-system/combobox';
-import { Button, DrawerBody, DrawerFooter } from '@filigran/design-system';
+import { Button, DrawerFooter } from '@filigran/design-system';
 import {
   FilterKey,
   type ServiceGroupsQuery,
@@ -250,27 +251,25 @@ const TrialsManageUsersFormContent = ({
 
   return (
     <Form {...form}>
-      <DrawerBody asChild>
-        <form onSubmit={form.handleSubmit(onSubmit)}>
-          {groupFields}
-          <DrawerFooter>
-            <Button
-              {...analyticsId('trial_users_cancel')}
-              priority="secondary"
-              type="button"
-              onClick={onCancel}>
-              {t('Utils.Cancel')}
-            </Button>
-            <Button
-              {...analyticsId('trial_users_submit')}
-              disabled={!form.formState.isDirty}
-              loading={isInFlight}
-              type="submit">
-              {t('Utils.Validate')}
-            </Button>
-          </DrawerFooter>
-        </form>
-      </DrawerBody>
+      <DrawerForm onSubmit={form.handleSubmit(onSubmit)}>
+        {groupFields}
+        <DrawerFooter>
+          <Button
+            {...analyticsId('trial_users_cancel')}
+            priority="secondary"
+            type="button"
+            onClick={onCancel}>
+            {t('Utils.Cancel')}
+          </Button>
+          <Button
+            {...analyticsId('trial_users_submit')}
+            disabled={!form.formState.isDirty}
+            loading={isInFlight}
+            type="submit">
+            {t('Utils.Validate')}
+          </Button>
+        </DrawerFooter>
+      </DrawerForm>
     </Form>
   );
 };

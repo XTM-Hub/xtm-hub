@@ -1,5 +1,6 @@
 import { AppCombobox } from '@/components/ui/AppCombobox';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { DrawerForm } from '@/components/ui/DrawerForm';
 import { Form, FormField } from '@/components/ui/form';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
@@ -7,7 +8,6 @@ import { toComboboxOptionIds } from '@/utils/design-system/combobox';
 import {
   Button,
   ColorPicker,
-  DrawerBody,
   DrawerFooter,
   Input,
 } from '@filigran/design-system';
@@ -68,88 +68,86 @@ const UseCaseForm = ({
 
   return (
     <Form {...form}>
-      <DrawerBody asChild>
-        <form onSubmit={form.handleSubmit(handleSubmit)}>
-          <FormField
-            control={form.control}
-            name="name"
-            render={({ field }) => (
-              <Input
-                label={t('UseCaseForm.Name')}
-                placeholder={t('UseCaseForm.Name')}
-                {...field}
-              />
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="product"
-            render={({ field, fieldState }) => (
-              <AppCombobox
-                formField
-                multiple
-                label={t('UseCaseForm.Product')}
-                placeholder={t('UseCaseForm.Product')}
-                error={fieldState.error?.message}
-                options={productTagOptionIds.ids}
-                value={field.value ?? []}
-                onValueChange={field.onChange}
-                getOptionLabel={productTagOptionIds.getOptionLabel}
-              />
-            )}
-          />
-          <FormField
-            control={form.control}
-            name="color"
-            render={({ field: { value, onChange } }) => (
-              <ColorPicker
-                label={t('UseCaseForm.Color')}
-                placeholder={t('UseCaseForm.Color')}
-                maxLength={7}
-                value={value ?? ''}
-                onValueChange={onChange}
-              />
-            )}
-          />
+      <DrawerForm onSubmit={form.handleSubmit(handleSubmit)}>
+        <FormField
+          control={form.control}
+          name="name"
+          render={({ field }) => (
+            <Input
+              label={t('UseCaseForm.Name')}
+              placeholder={t('UseCaseForm.Name')}
+              {...field}
+            />
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="product"
+          render={({ field, fieldState }) => (
+            <AppCombobox
+              formField
+              multiple
+              label={t('UseCaseForm.Product')}
+              placeholder={t('UseCaseForm.Product')}
+              error={fieldState.error?.message}
+              options={productTagOptionIds.ids}
+              value={field.value ?? []}
+              onValueChange={field.onChange}
+              getOptionLabel={productTagOptionIds.getOptionLabel}
+            />
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="color"
+          render={({ field: { value, onChange } }) => (
+            <ColorPicker
+              label={t('UseCaseForm.Color')}
+              placeholder={t('UseCaseForm.Color')}
+              maxLength={7}
+              value={value ?? ''}
+              onValueChange={onChange}
+            />
+          )}
+        />
 
-          <DrawerFooter>
-            {useCase && (
-              <ConfirmDialog
-                confirmAnalyticsId="admin_use_case_deletion_confirm"
-                title={t('MenuActions.Delete')}
-                confirmLabel={t('MenuActions.Delete')}
-                destructive
-                trigger={
-                  <Button
-                    className="mr-auto"
-                    variant="destructive"
-                    priority="secondary"
-                    {...analyticsId('admin_use_case_delete')}>
-                    {t('MenuActions.Delete')}
-                  </Button>
-                }
-                onConfirm={() => handleDelete!()}>
-                {t('DeleteUseCaseDialog.TextDeleteUseCase', {
-                  name: useCase.name,
-                })}
-              </ConfirmDialog>
-            )}
-            <Button
-              priority="secondary"
-              type="button"
-              {...analyticsId('admin_form_cancel')}
-              onClick={onClose}>
-              {t('Utils.Cancel')}
-            </Button>
-            <Button
-              disabled={!form.formState.isDirty}
-              type="submit"
-              {...analyticsId('admin_use_case_submit')}>
-              {t('Utils.Validate')}
-            </Button>
-          </DrawerFooter>
-        </form>
-      </DrawerBody>
+        <DrawerFooter>
+          {useCase && (
+            <ConfirmDialog
+              confirmAnalyticsId="admin_use_case_deletion_confirm"
+              title={t('MenuActions.Delete')}
+              confirmLabel={t('MenuActions.Delete')}
+              destructive
+              trigger={
+                <Button
+                  className="mr-auto"
+                  variant="destructive"
+                  priority="secondary"
+                  {...analyticsId('admin_use_case_delete')}>
+                  {t('MenuActions.Delete')}
+                </Button>
+              }
+              onConfirm={() => handleDelete!()}>
+              {t('DeleteUseCaseDialog.TextDeleteUseCase', {
+                name: useCase.name,
+              })}
+            </ConfirmDialog>
+          )}
+          <Button
+            priority="secondary"
+            type="button"
+            {...analyticsId('admin_form_cancel')}
+            onClick={onClose}>
+            {t('Utils.Cancel')}
+          </Button>
+          <Button
+            disabled={!form.formState.isDirty}
+            type="submit"
+            {...analyticsId('admin_use_case_submit')}>
+            {t('Utils.Validate')}
+          </Button>
+        </DrawerFooter>
+      </DrawerForm>
     </Form>
   );
 };

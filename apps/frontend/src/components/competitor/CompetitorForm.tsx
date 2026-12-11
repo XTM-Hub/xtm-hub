@@ -7,7 +7,7 @@ import { SelectField } from '@/components/ui/SelectField';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
-import { Button, DrawerBody, DrawerFooter } from '@filigran/design-system';
+import { Button, DrawerFooter } from '@filigran/design-system';
 import { CompetitorRowFragment, CompetitorTier } from '@graphql/generated';
 import { useEffect } from 'react';
 import { ControllerRenderProps, FieldValues } from 'react-hook-form';
@@ -103,46 +103,44 @@ const CompetitorForm = ({
   const t = useTranslate();
   const isCreation = competitor === undefined;
   return (
-    <DrawerBody asChild>
-      <AutoForm
-        className="space-y-0"
-        formSchema={competitorFormSchema}
-        values={{
-          name: competitor?.name ?? '',
-          domain: competitor?.domain ?? '',
-          tier: competitor?.tier ?? CompetitorTier.Tier1,
-        }}
-        onSubmit={(values) => handleSubmit(values)}
-        fieldConfig={{
-          name: {
-            label: t('CompetitorForm.Name'),
-            inputProps: {
-              placeholder: t('CompetitorForm.Name'),
-            },
+    <AutoForm
+      drawer
+      formSchema={competitorFormSchema}
+      values={{
+        name: competitor?.name ?? '',
+        domain: competitor?.domain ?? '',
+        tier: competitor?.tier ?? CompetitorTier.Tier1,
+      }}
+      onSubmit={(values) => handleSubmit(values)}
+      fieldConfig={{
+        name: {
+          label: t('CompetitorForm.Name'),
+          inputProps: {
+            placeholder: t('CompetitorForm.Name'),
           },
-          domain: {
-            label: t('CompetitorForm.Domain'),
-            inputProps: {
-              placeholder: t('CompetitorForm.Domain'),
-            },
+        },
+        domain: {
+          label: t('CompetitorForm.Domain'),
+          inputProps: {
+            placeholder: t('CompetitorForm.Domain'),
           },
-          tier: {
-            fieldType: ({ field }) => (
-              <TierField
-                field={field}
-                defaultTier={competitor?.tier ?? CompetitorTier.Tier1}
-              />
-            ),
-          },
-        }}>
-        {({ isDirty }) => (
-          <CompetitorFormFooter
-            isDirty={isDirty}
-            isCreation={isCreation}
-          />
-        )}
-      </AutoForm>
-    </DrawerBody>
+        },
+        tier: {
+          fieldType: ({ field }) => (
+            <TierField
+              field={field}
+              defaultTier={competitor?.tier ?? CompetitorTier.Tier1}
+            />
+          ),
+        },
+      }}>
+      {({ isDirty }) => (
+        <CompetitorFormFooter
+          isDirty={isDirty}
+          isCreation={isCreation}
+        />
+      )}
+    </AutoForm>
   );
 };
 
