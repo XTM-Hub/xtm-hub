@@ -15,6 +15,7 @@ import {
   PAGE_SIZE_LITERAL_RULE,
   QUERY_LIMIT_RULES,
   SUBSCRIPTION_ONLY_RULE,
+  UNPAGINATED_PUBLIC_LIST_COST,
   withQueryLimitRules,
   withSubscriptionOnlyRule,
 } from './graphql-query-limits';
@@ -383,54 +384,71 @@ describe('unpaginated public lists', () => {
     type Item { id: ID! }
     type Query {
       publicDocumentsByServiceSlug(serviceInstanceSlug: String!): [Item!]!
+      publicDocumentSlugsByServiceSlug(serviceInstanceSlug: String!): [Item!]!
       otherList: [Item!]!
     }
   `);
+  // The limits the API ships with
   const validateList = (query: string) =>
     validate(listSchema, parse(query), [
       ...specifiedRules,
-      createQueryLimitsRule({
-        maxDepth: 10,
-        maxAliases: 1000,
-        maxCost: MAX_PAGE_SIZE * 3,
-      }),
+      ...QUERY_LIMIT_RULES,
     ]).map((error) => error.message);
+  const repeat = (count: number, field: string, selection: string) =>
+    `{ ${Array.from({ length: count }, (_, i) => `a${i}: ${field} ${selection}`).join(' ')} }`;
+  const LISTS = [
+    'publicDocumentsByServiceSlug(serviceInstanceSlug: "a")',
+    'publicDocumentSlugsByServiceSlug(serviceInstanceSlug: "a")',
+  ];
+  const MAX_READS = MAX_QUERY_COST / UNPAGINATED_PUBLIC_LIST_COST;
 
-  it('should accept one read of the list', () => {
+  it.each(LISTS)('should accept one read of %s', (field) => {
     // When
-    const errors = validateList(
-      '{ publicDocumentsByServiceSlug(serviceInstanceSlug: "a") { id } }'
-    );
+    const errors = validateList(`{ ${field} { id } }`);
 
     // Then
     expect(errors).toEqual([]);
   });
 
-  it('should refuse the list repeated under aliases', () => {
-    // Given
-    const query = `{ ${Array.from(
-      { length: 5 },
-      (_, i) =>
-        `a${i}: publicDocumentsByServiceSlug(serviceInstanceSlug: "a") { id }`
-    ).join(' ')} }`;
-
+  it.each(LISTS)('should accept %s read as often as allowed', (field) => {
     // When
-    const errors = validateList(query);
+    const errors = validateList(repeat(MAX_READS, field, '{ id }'));
 
     // Then
-    expect(errors).toHaveLength(1);
-    expect(errors[0]).toMatch(/^Query cost \d+ exceeds the limit of 1500$/);
+    expect(errors).toEqual([]);
   });
 
-  it('should keep counting any other unpaginated list as one', () => {
-    // Given
-    const query = `{ ${Array.from(
-      { length: 5 },
-      (_, i) => `a${i}: otherList { id }`
-    ).join(' ')} }`;
+  it.each(LISTS)(
+    'should refuse %s read once more than allowed, selecting a field',
+    (field) => {
+      // When
+      const errors = validateList(repeat(MAX_READS + 1, field, '{ id }'));
 
+      // Then
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toMatch(
+        new RegExp(`^Query cost \\d+ exceeds the limit of ${MAX_QUERY_COST}$`)
+      );
+    }
+  );
+
+  it.each(LISTS)(
+    'should refuse %s read once more than allowed, selecting only __typename',
+    (field) => {
+      // When
+      const errors = validateList(
+        repeat(MAX_READS + 1, field, '{ __typename }')
+      );
+
+      // Then
+      expect(errors).toHaveLength(1);
+      expect(errors[0]).toMatch(/^Query cost \d+ exceeds the limit of /);
+    }
+  );
+
+  it('should keep counting any other unpaginated list as one', () => {
     // When
-    const errors = validateList(query);
+    const errors = validateList(repeat(10, 'otherList', '{ id }'));
 
     // Then
     expect(errors).toEqual([]);

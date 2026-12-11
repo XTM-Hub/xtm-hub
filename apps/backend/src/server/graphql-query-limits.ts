@@ -34,13 +34,15 @@ interface QueryCost {
   cost: number;
 }
 
-// Unpaginated lists an anonymous caller can read, each one a database read of every row of a service: counted at
-// MAX_PAGE_SIZE instead of 1, so repeating one under aliases is measured for what it makes the API read. Named
-// `Type.field`; every other unpaginated list still counts 1 (see pageSizeOf).
+// Unpaginated lists an anonymous caller can read, each one a database read of every row of a service. Named
+// `Type.field`; every other unpaginated list counts as any field (see pageSizeOf).
 export const UNPAGINATED_PUBLIC_LISTS: ReadonlySet<string> = new Set([
   'Query.publicDocumentsByServiceSlug',
   'Query.publicDocumentSlugsByServiceSlug',
 ]);
+// What one read of those lists costs at least, whatever is selected in it (nothing at all, or only __typename, still
+// loads every row). A fifth of MAX_QUERY_COST: one read is served, and a sixth one in the same operation is refused.
+export const UNPAGINATED_PUBLIC_LIST_COST = MAX_QUERY_COST / 5;
 
 const NO_COST: QueryCost = { depth: 0, aliases: 0, cost: 0 };
 
@@ -79,8 +81,7 @@ const namedTypeOf = (type: unknown): MeasuredType | undefined => {
  */
 const pageSizeOf = (
   field: FieldNode,
-  definition: MeasuredField | undefined,
-  parentTypeName?: string
+  definition: MeasuredField | undefined
 ): number => {
   const pageSizeArguments = (definition?.args ?? [])
     .filter(
@@ -93,9 +94,7 @@ const pageSizeOf = (
     );
   const [mainPageSize] = pageSizeArguments;
   if (!mainPageSize) {
-    return UNPAGINATED_PUBLIC_LISTS.has(`${parentTypeName}.${field.name.value}`)
-      ? MAX_PAGE_SIZE
-      : 1;
+    return 1;
   }
   const setSizes = pageSizeArguments.flatMap(({ name }) => {
     const value = field.arguments?.find(
@@ -172,8 +171,12 @@ const createCostMeasurer = (context: ValidationContext) => {
           : NO_COST;
         depth = Math.max(depth, child.depth + 1);
         aliases += child.aliases;
-        cost +=
-          1 + pageSizeOf(selection, definition, parentType?.name) * child.cost;
+        const fieldCost = 1 + pageSizeOf(selection, definition) * child.cost;
+        cost += UNPAGINATED_PUBLIC_LISTS.has(
+          `${parentType?.name}.${selection.name.value}`
+        )
+          ? Math.max(fieldCost, UNPAGINATED_PUBLIC_LIST_COST)
+          : fieldCost;
       } else {
         const child =
           selection.kind === Kind.INLINE_FRAGMENT
