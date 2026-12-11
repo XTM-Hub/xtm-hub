@@ -100,7 +100,10 @@ enum PlatformRegistrationConnectivityStatus {
 
 input RefreshPlatformRegistrationConnectivityStatusInput {
   platformId: String!
-  token: String!
+  token: String
+    @deprecated(
+      reason: "Sign the call with the XTM-Hub-Platform-Assertion header instead. A platform that enrolled its key has no token."
+    )
   platformVersion: String!
   platformIdentifier: PlatformIdentifier
   platformContract: PlatformContract
@@ -108,7 +111,10 @@ input RefreshPlatformRegistrationConnectivityStatusInput {
 
 input RefreshPlatformRegistrationConnectivityStatusSingleTenantInput {
   platformId: String!
-  token: String!
+  token: String
+    @deprecated(
+      reason: "Sign the call with the XTM-Hub-Platform-Assertion header instead. A platform that enrolled its key has no token."
+    )
   platformVersion: String!
   url: String!
   tenantId: String!
@@ -120,7 +126,10 @@ input RefreshPlatformRegistrationConnectivityStatusSingleTenantInput {
 input TenantDetails {
   tenantId: String!
   tenantName: String!
-  token: String!
+  token: String
+    @deprecated(
+      reason: "Sign the call with the XTM-Hub-Platform-Assertion header instead. A platform that enrolled its key has no token."
+    )
   url: String!
 }
 

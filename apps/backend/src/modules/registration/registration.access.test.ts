@@ -7,8 +7,11 @@ import {
   PlatformConfigurationStatus,
   PlatformIdentifier,
   PlatformKeyEnrollmentStatus,
+  PlatformRegistrationConnectivityStatus,
 } from '../../__generated__/resolvers-types';
+import { UnauthenticatedErrorCode } from '../../utils/error/error.code';
 import { RegistrationApp } from './registration.app';
+import { RegistrationConnectivityApp } from './registration.connectivity.app';
 import { RegistrationDomain } from './registration.domain';
 import { RegistrationEnrollKeyApp } from './registration.enroll-key.app';
 
@@ -159,6 +162,201 @@ describe('enrollPlatformKey mutation', () => {
           await TestHelper.platformAssertionJti.deleteAll(key.signedJtis);
           await caller.cleanup();
         },
+      };
+    },
+  });
+});
+
+// An OpenAEV instance with two tenants: one still on its token, one that enrolled its key. The platform personas call
+// as this instance: the token of the first tenant, an assertion signed with the key of the second.
+const createOpenaevInstance = async () => {
+  const platformId = uuidv4();
+  const tokenTenant = await TestHelper.platformCaller.create({
+    serviceDefinitionId: SERVICES.DEFINITIONS.OPENAEV_REGISTRATION.ID,
+    platformConfiguration: {
+      platform_id: platformId,
+      tenant_id: uuidv4(),
+      tenant_name: 'Token tenant',
+    },
+  });
+  const keyedTenant = await TestHelper.keyedPlatformCaller.create({
+    serviceDefinitionId: SERVICES.DEFINITIONS.OPENAEV_REGISTRATION.ID,
+    platformConfiguration: {
+      platform_id: platformId,
+      tenant_id: uuidv4(),
+      tenant_name: 'Keyed tenant',
+    },
+  });
+  return {
+    platformId,
+    tokenTenant,
+    keyedTenant,
+    platform: {
+      credentials: { platformId, token: tokenTenant.token },
+      assertion: keyedTenant,
+    },
+    cleanup: async () => {
+      await keyedTenant.cleanup();
+      await tokenTenant.cleanup();
+    },
+  };
+};
+
+// Public: a token in the input or a signed call, never a session. A signature the Hub cannot read is refused before
+// the refresh runs.
+const REFRESH_ACCESS = {
+  ...TestHelper.expectedAccess.PUBLIC,
+  'platform.refusedAssertion':
+    UnauthenticatedErrorCode.PlatformAssertionInvalid,
+};
+
+describe('refreshPlatformRegistrationConnectivityStatus mutation', () => {
+  TestHelper.expectAccessMatrix({
+    operation: `mutation ($input: RefreshPlatformRegistrationConnectivityStatusInput!) {
+      refreshPlatformRegistrationConnectivityStatus(input: $input) { status }
+    }`,
+    guarded: () =>
+      vi.spyOn(
+        RegistrationConnectivityApp,
+        'refreshPlatformRegistrationConnectivityStatus'
+      ),
+    expected: REFRESH_ACCESS,
+    prepare: async () => {
+      const { platformId, tokenTenant, platform, cleanup } =
+        await createOpenaevInstance();
+      return {
+        variables: {
+          input: {
+            platformId,
+            token: tokenTenant.token,
+            platformVersion: '7.260529.0',
+          },
+        },
+        expectedData: {
+          refreshPlatformRegistrationConnectivityStatus: {
+            status: PlatformRegistrationConnectivityStatus.Active,
+          },
+        },
+        platform,
+        cleanup,
+      };
+    },
+  });
+});
+
+describe('refreshPlatformRegistrationConnectivityStatusSingleTenant mutation', () => {
+  TestHelper.expectAccessMatrix({
+    operation: `mutation ($input: RefreshPlatformRegistrationConnectivityStatusSingleTenantInput!) {
+      refreshPlatformRegistrationConnectivityStatusSingleTenant(input: $input) { status }
+    }`,
+    guarded: () =>
+      vi.spyOn(
+        RegistrationConnectivityApp,
+        'refreshPlatformRegistrationConnectivityStatusSingleTenant'
+      ),
+    // The assertion is signed with the key of the other tenant: one tenant's key never refreshes another
+    expected: {
+      ...REFRESH_ACCESS,
+      'platform.assertion': UnauthenticatedErrorCode.PlatformAssertionInvalid,
+    },
+    prepare: async () => {
+      const { platformId, tokenTenant, platform, cleanup } =
+        await createOpenaevInstance();
+      return {
+        variables: {
+          input: {
+            platformId,
+            token: tokenTenant.token,
+            platformVersion: '7.260529.0',
+            url: 'http://example.com',
+            tenantId: tokenTenant.platformConfiguration.tenant_id,
+            tenantName: 'Token tenant',
+            platformIdentifier: PlatformIdentifier.Openaev,
+          },
+        },
+        expectedData: {
+          refreshPlatformRegistrationConnectivityStatusSingleTenant: {
+            status: PlatformRegistrationConnectivityStatus.Active,
+          },
+        },
+        platform,
+        cleanup,
+      };
+    },
+  });
+});
+
+describe('refreshPlatformRegistrationConnectivityStatusAllTenants mutation', () => {
+  TestHelper.expectAccessMatrix({
+    operation: `mutation ($input: RefreshPlatformRegistrationConnectivityStatusAllTenantsInput!) {
+      refreshPlatformRegistrationConnectivityStatusAllTenants(input: $input) { statuses { tenantId status } }
+    }`,
+    guarded: () =>
+      vi.spyOn(
+        RegistrationConnectivityApp,
+        'refreshPlatformRegistrationConnectivityStatusAllTenants'
+      ),
+    expected: REFRESH_ACCESS,
+    prepare: async () => {
+      const { platformId, tokenTenant, keyedTenant, platform, cleanup } =
+        await createOpenaevInstance();
+      const tokenTenantId = tokenTenant.platformConfiguration.tenant_id;
+      const keyedTenantId = keyedTenant.platformConfiguration.tenant_id;
+      return {
+        variables: {
+          input: {
+            platformId,
+            platformVersion: '7.260529.0',
+            platformIdentifier: PlatformIdentifier.Openaev,
+            tenants: [
+              {
+                tenantId: tokenTenantId,
+                tenantName: 'Token tenant',
+                token: tokenTenant.token,
+                url: 'http://example.com',
+              },
+              {
+                tenantId: keyedTenantId,
+                tenantName: 'Keyed tenant',
+                url: 'http://example.com',
+              },
+            ],
+          },
+        },
+        // Without a signature, the tenant that sends no token is not found
+        expectedData: {
+          refreshPlatformRegistrationConnectivityStatusAllTenants: {
+            statuses: [
+              {
+                tenantId: tokenTenantId,
+                status: PlatformRegistrationConnectivityStatus.Active,
+              },
+              {
+                tenantId: keyedTenantId,
+                status: PlatformRegistrationConnectivityStatus.NotFound,
+              },
+            ],
+          },
+        },
+        // A signed call speaks for every tenant of the instance
+        expectedDataByPersona: {
+          'platform.assertion': {
+            refreshPlatformRegistrationConnectivityStatusAllTenants: {
+              statuses: [
+                {
+                  tenantId: tokenTenantId,
+                  status: PlatformRegistrationConnectivityStatus.Active,
+                },
+                {
+                  tenantId: keyedTenantId,
+                  status: PlatformRegistrationConnectivityStatus.Active,
+                },
+              ],
+            },
+          },
+        },
+        platform,
+        cleanup,
       };
     },
   });

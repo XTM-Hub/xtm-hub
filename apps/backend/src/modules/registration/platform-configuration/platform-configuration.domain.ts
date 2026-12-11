@@ -284,6 +284,23 @@ export const PlatformConfigurationDomain = {
     return row !== undefined;
   },
 
+  // Whether the active registration of this tenant of the platform (the whole instance for a null tenant) has enrolled
+  // a key: a token another tenant enrolled says nothing about this one.
+  hasActiveEnrolledKeyForTenant: async (
+    platform_id: string,
+    tenant_id: string | null
+  ): Promise<boolean> => {
+    if (!arePlatformAndTenantUuids({ platform_id, tenant_id })) {
+      return false;
+    }
+    const qb = db<PlatformConfiguration>('PlatformConfiguration')
+      .where('platform_id', '=', platform_id)
+      .where('status', '=', PlatformConfigurationStatus.Active)
+      .whereNotNull('public_key_id');
+    const row = await whereTenant(qb, tenant_id).first('service_instance_id');
+    return row !== undefined;
+  },
+
   // A registration holds a key or a token, not both: a platform registered again with a token (a downgraded product)
   // gives its key up.
   clearEnrolledKey: async (

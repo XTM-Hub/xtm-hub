@@ -131,8 +131,10 @@ const REJECTED_AUTHENTICATION: PlatformAuthentication = {
 export type PlatformAuthenticationOptions<
   Credential extends PlatformCredential = PlatformCredential,
 > = {
-  // The platform id the operation itself names: an assertion must have been issued by that platform.
-  input?: { platformId?: string | null };
+  // The platform id the operation itself names: an assertion must have been issued by that platform. With a token,
+  // the platform id and token the operation's input carries are judged instead of the headers: only the refresh
+  // mutations of the registration send them, one pair per tenant, until every platform signs its calls.
+  input?: { platformId?: string | null; token?: string | null };
   // Only this credential authenticates the call: a platform of the other kind is rejected.
   credential?: Credential;
   // Only an `Active` registration, or a deployment request in a hub status `PLATFORM_ACCEPTED_HUB_STATUSES` lists.
@@ -144,6 +146,8 @@ export type PlatformAuthenticationOptions<
   // The path the assertion must be signed for (its htu claim), for a request that reads one resource. Without it, an
   // assertion that carries an htu is refused.
   htu?: string;
+  // An accepted token is logged at debug level: for a call made once per tenant on every run, such as the refresh.
+  quietTokenSuccess?: boolean;
 };
 
 // The refusals this file decides, next to the verifier's own reasons. Logged, never returned to the caller.
@@ -535,10 +539,20 @@ const authenticateWithAssertion = async (
 // reconnect. A registration of another OpenAEV tenant still on its token keeps working, since its token matches.
 const authenticateWithToken = async (
   req: HeadersOf,
-  { activeOnly, allowUnboundTrial }: PlatformAuthenticationOptions
+  {
+    input,
+    activeOnly,
+    allowUnboundTrial,
+    credential,
+    quietTokenSuccess,
+  }: PlatformAuthenticationOptions
 ): Promise<PlatformAuthentication> => {
-  const token = readHeaderValue(req, PLATFORM_TOKEN_HEADER);
-  const platformId = readHeaderValue(req, PLATFORM_ID_HEADER);
+  // Never mixed: the pair comes from the input when it carries a token, else from the headers.
+  const inputToken = inputValue(input?.token);
+  const token = inputToken ?? readHeaderValue(req, PLATFORM_TOKEN_HEADER);
+  const platformId = inputToken
+    ? inputValue(input?.platformId)
+    : readHeaderValue(req, PLATFORM_ID_HEADER);
   if (!token || !platformId) {
     return MISSING_AUTHENTICATION;
   }
@@ -548,6 +562,9 @@ const authenticateWithToken = async (
     token,
     activeOnly,
     allowUnboundTrial,
+    // Only the refresh sends a token in its input, and it takes a registration only: its token is never a trial's.
+    // The other callers keep the trial lookup, so a trial token on them stays rejected, not refused.
+    credential: inputToken ? credential : undefined,
   });
   if (!match) {
     if (!(await PlatformConfigurationDomain.hasActiveEnrolledKey(platformId))) {
@@ -562,7 +579,7 @@ const authenticateWithToken = async (
     return refusedAuthentication(PlatformAuthenticationMethod.TOKEN, code);
   }
 
-  logApp.info('Platform authenticated', {
+  (quietTokenSuccess ? logApp.debug : logApp.info)('Platform authenticated', {
     method: PlatformAuthenticationMethod.TOKEN,
     platformId: match.platformId,
     credential: match.credential,

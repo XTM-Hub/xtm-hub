@@ -7,16 +7,30 @@ import {
   RefreshPlatformRegistrationConnectivityStatusAllTenantsInput,
   RefreshPlatformRegistrationConnectivityStatusInput,
   RefreshPlatformRegistrationConnectivityStatusSingleTenantInput,
+  TenantDetails,
   TenantStatus,
 } from '../../__generated__/resolvers-types';
 import portalConfig from '../../config';
 import PlatformConfiguration from '../../model/kanel/public/PlatformConfiguration';
 import { logApp } from '../../utils/app-logger.util';
-import { BadRequestErrorCode, ErrorCode } from '../../utils/error/error.code';
+import {
+  BadRequestErrorCode,
+  ErrorCode,
+  UnauthenticatedErrorCode,
+} from '../../utils/error/error.code';
 import { RequiredPlatformVersions } from '../../utils/required-platform-version';
 import { isUuid } from '../../utils/uuid.util';
 import { doesVersionSatisfy, isValidVersion } from '../../utils/versioning';
 import { NewsFeedApp } from '../news-feed/news-feed.app';
+import {
+  authenticatePlatform,
+  buildPlatformAuthenticationError,
+  handlePlatformAuthentication,
+  hasPlatformAssertion,
+  PlatformAuthenticationErrorCode,
+  PlatformAuthenticationMethod,
+} from '../security-management/token/platform-authentication.util';
+import { HeadersOf } from '../security-management/token/platform-token.util';
 import {
   PlatformConfigurationDomain,
   PlatformUrlSchema,
@@ -46,6 +60,163 @@ interface RefreshResult extends ConnectivityStatus {
   // Organization the platform is registered in; null when no registration matches the platform id and token.
   organizationName: string | null;
 }
+
+// What vouches for the registration a refresh speaks for: the token of the input, looked up as a platform always did,
+// or a signed call, whose registration is already known.
+type RefreshCredential =
+  | { method: PlatformAuthenticationMethod.TOKEN; token: string | undefined }
+  | {
+      method: PlatformAuthenticationMethod.ASSERTION;
+      platformConfiguration: PlatformConfiguration;
+    };
+
+// A signed refresh speaks only for the registration whose key signed it.
+export interface SignedRefresh {
+  platformConfiguration: PlatformConfiguration;
+}
+
+const refuseAssertion = (): never => {
+  throw buildPlatformAuthenticationError(
+    UnauthenticatedErrorCode.PlatformAssertionInvalid
+  );
+};
+
+// A request with an assertion is judged on it alone: a refused one is thrown with its own code, never retried as a
+// token. Undefined when the request carries no assertion: the input token then vouches for the call, as it always did.
+// A signed call speaks for the tenant whose key signed it, so that tenant must be one the call names: the key of one
+// tenant never refreshes another, nor a call that leaves it out. The version is checked before the assertion, whose
+// identifier is consumed once: a call refused for its version can be sent again with the same assertion.
+const authenticateSignedRefresh = async (
+  req: HeadersOf,
+  {
+    platformId,
+    platformVersion,
+    tenantIds,
+  }: { platformId: string; platformVersion: string; tenantIds?: string[] }
+): Promise<SignedRefresh | undefined> => {
+  if (!hasPlatformAssertion(req)) {
+    return undefined;
+  }
+  if (!isValidVersion(platformVersion)) {
+    throw new Error(ErrorCode.InvalidPlatformVersion);
+  }
+  const signed = await verifySignedRefresh(req, platformId);
+  const signerTenantId = signed.platformConfiguration.tenant_id;
+  if (
+    tenantIds !== undefined &&
+    (signerTenantId === null || !tenantIds.includes(signerTenantId))
+  ) {
+    refuseAssertion();
+  }
+  return signed;
+};
+
+const verifySignedRefresh = async (
+  req: HeadersOf,
+  platformId: string
+): Promise<SignedRefresh> => {
+  const authentication = await authenticatePlatform(req, {
+    input: { platformId },
+    credential: 'registration',
+  });
+  // The request carries an assertion and no token is passed, so authentication can only be refused or succeed by the
+  // assertion: the other outcomes are refused all the same, in case that ever changes.
+  return handlePlatformAuthentication<SignedRefresh>(authentication, {
+    missing: refuseAssertion,
+    rejected: refuseAssertion,
+    refused: ({ code }) => {
+      throw buildPlatformAuthenticationError(code);
+    },
+    authenticated: (authenticated) =>
+      authenticated.method === PlatformAuthenticationMethod.ASSERTION
+        ? {
+            platformConfiguration:
+              authenticated.match.registration.platformConfiguration,
+          }
+        : refuseAssertion(),
+  });
+};
+
+// The registration the platform id and token of the input name, whatever its status, through the one platform
+// authentication. A token refused because the registration it names enrolled a key is thrown with its own code, so the
+// platform knows to sign. For a tenant, only that tenant's key counts: a token that matches nothing on a tenant still on
+// its token answers not found, as before, even when another tenant of the instance enrolled a key.
+// Like every platform call, the registration must have a subscribed organization: one without answers not found.
+const loadRegistrationByToken = async ({
+  platform_id,
+  token,
+  tenant_id,
+}: {
+  platform_id: string;
+  token: string | undefined;
+  tenant_id?: string;
+}): Promise<PlatformConfiguration | undefined> => {
+  if (!token) {
+    return undefined;
+  }
+  const authentication = await authenticatePlatform(
+    {},
+    {
+      input: { platformId: platform_id, token },
+      credential: 'registration',
+      // An all-tenants refresh runs this once per tenant: one info line per call is enough.
+      quietTokenSuccess: true,
+    }
+  );
+  const platformConfiguration = handlePlatformAuthentication<
+    PlatformConfiguration | PlatformAuthenticationErrorCode | undefined,
+    'registration'
+  >(authentication, {
+    missing: () => undefined,
+    rejected: () => undefined,
+    refused: ({ code }) => code,
+    authenticated: ({ match }) => match.registration.platformConfiguration,
+  });
+  if (typeof platformConfiguration === 'string') {
+    const isRefusedForThisTenant =
+      tenant_id === undefined ||
+      (await PlatformConfigurationDomain.hasActiveEnrolledKeyForTenant(
+        platform_id,
+        tenant_id
+      ));
+    if (isRefusedForThisTenant) {
+      throw buildPlatformAuthenticationError(platformConfiguration);
+    }
+    return undefined;
+  }
+  if (tenant_id && platformConfiguration?.tenant_id !== tenant_id) {
+    return undefined;
+  }
+  return platformConfiguration;
+};
+
+const signedCredential = (signed: SignedRefresh): RefreshCredential => ({
+  method: PlatformAuthenticationMethod.ASSERTION,
+  platformConfiguration: signed.platformConfiguration,
+});
+
+const tokenCredential = (
+  token: string | null | undefined
+): RefreshCredential => ({
+  method: PlatformAuthenticationMethod.TOKEN,
+  token: token ?? undefined,
+});
+
+// A signed call names its registration by the signature, an unsigned one by the token of its input.
+const toRefreshCredential = (
+  signed: SignedRefresh | undefined,
+  token: string | null | undefined
+): RefreshCredential =>
+  signed ? signedCredential(signed) : tokenCredential(token);
+
+// A signed refresh speaks only for the tenant whose key signed it: any other tenant is still named by its own token.
+const toTenantRefreshCredential = (
+  signed: SignedRefresh | undefined,
+  tenant: TenantDetails
+): RefreshCredential =>
+  signed && signed.platformConfiguration.tenant_id === tenant.tenantId
+    ? signedCredential(signed)
+    : tokenCredential(tenant.token);
 
 const isValidPlatformUrl = (url: string): boolean =>
   PlatformUrlSchema.safeParse(url).success;
@@ -260,9 +431,39 @@ const saveConfig = async ({
   );
 };
 
+const loadRefreshedRegistration = async ({
+  credential,
+  platform_id,
+  tenant_id,
+  tenant_name,
+}: {
+  credential: RefreshCredential;
+  platform_id: string;
+  tenant_id?: string;
+  tenant_name?: string;
+}): Promise<PlatformConfiguration | null> => {
+  if (credential.method === PlatformAuthenticationMethod.ASSERTION) {
+    return credential.platformConfiguration;
+  }
+  const { token } = credential;
+  const platformConfiguration = await loadRegistrationByToken({
+    platform_id,
+    token,
+    tenant_id,
+  });
+  if (platformConfiguration) {
+    return platformConfiguration;
+  }
+  // The legacy tenant upgrade stays on the token: a platform that signs already names its tenant.
+  if (token && tenant_id && tenant_name) {
+    return handleTenantUpgrade({ platform_id, token, tenant_id, tenant_name });
+  }
+  return null;
+};
+
 const refreshConnectivityStatus = async ({
   platform_id,
-  token,
+  credential,
   platform_version,
   url,
   tenant_id,
@@ -271,7 +472,7 @@ const refreshConnectivityStatus = async ({
   platform_contract,
 }: {
   platform_id: string;
-  token: string;
+  credential: RefreshCredential;
   platform_version: string;
   url?: string;
   tenant_id?: string;
@@ -291,23 +492,12 @@ const refreshConnectivityStatus = async ({
     throw new Error(BadRequestErrorCode.TenantIdMandatory);
   }
 
-  let platformConfiguration: PlatformConfiguration | null | undefined =
-    await PlatformConfigurationDomain.loadConfigurationByPlatformAndToken({
-      platform_id,
-      token,
-      tenant_id,
-    });
-
-  const canAttemptTenantUpgrade =
-    !platformConfiguration && tenant_id && tenant_name;
-  if (canAttemptTenantUpgrade) {
-    platformConfiguration = await handleTenantUpgrade({
-      platform_id,
-      token,
-      tenant_id,
-      tenant_name,
-    });
-  }
+  const platformConfiguration = await loadRefreshedRegistration({
+    credential,
+    platform_id,
+    tenant_id,
+    tenant_name,
+  });
 
   if (!platformConfiguration) {
     return {
@@ -353,9 +543,51 @@ const refreshConnectivityStatus = async ({
   };
 };
 
+const buildTenantStatuses = async (
+  input: RefreshPlatformRegistrationConnectivityStatusAllTenantsInput,
+  results: PromiseSettledResult<RefreshOutcome>[]
+): Promise<TenantStatus[]> => {
+  const organizationNames = await loadOwnerOrganizationNames(
+    input.platformId,
+    results.flatMap((result) =>
+      result.status === 'fulfilled' && result.value.serviceInstanceId
+        ? [result.value.serviceInstanceId]
+        : []
+    )
+  );
+  return results.map((result, index) => {
+    // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+    const tenant = input.tenants[index]!;
+    if (result.status === 'fulfilled') {
+      return {
+        tenantId: tenant.tenantId,
+        status: result.value.status,
+        commercialModel: result.value.commercialModel,
+        organizationName: findOrganizationName(
+          organizationNames,
+          result.value.serviceInstanceId
+        ),
+      };
+    }
+    logApp.error(
+      `Failed to refresh connectivity status for tenant ${tenant.tenantId}`,
+      { error: result.reason }
+    );
+    return {
+      tenantId: tenant.tenantId,
+      status: PlatformRegistrationConnectivityStatus.Inactive,
+      commercialModel: null,
+      organizationName: null,
+    };
+  });
+};
+
 export const RegistrationConnectivityApp = {
+  authenticateSignedRefresh,
+
   refreshPlatformRegistrationConnectivityStatus: async (
-    input: RefreshPlatformRegistrationConnectivityStatusInput
+    input: RefreshPlatformRegistrationConnectivityStatusInput,
+    signed?: SignedRefresh
   ): Promise<RefreshResult> =>
     withOwnerOrganizationName(
       input.platformId,
@@ -363,13 +595,14 @@ export const RegistrationConnectivityApp = {
         platform_identifier: input.platformIdentifier ?? undefined,
         platform_version: input.platformVersion,
         platform_id: input.platformId,
-        token: input.token,
+        credential: toRefreshCredential(signed, input.token),
         platform_contract: input.platformContract ?? undefined,
       })
     ),
 
   refreshPlatformRegistrationConnectivityStatusSingleTenant: async (
-    input: RefreshPlatformRegistrationConnectivityStatusSingleTenantInput
+    input: RefreshPlatformRegistrationConnectivityStatusSingleTenantInput,
+    signed?: SignedRefresh
   ): Promise<RefreshResult> =>
     withOwnerOrganizationName(
       input.platformId,
@@ -377,7 +610,7 @@ export const RegistrationConnectivityApp = {
         platform_identifier: input.platformIdentifier,
         platform_version: input.platformVersion,
         platform_id: input.platformId,
-        token: input.token,
+        credential: toRefreshCredential(signed, input.token),
         url: input.url,
         tenant_id: input.tenantId,
         tenant_name: input.tenantName,
@@ -386,7 +619,8 @@ export const RegistrationConnectivityApp = {
     ),
 
   refreshPlatformRegistrationConnectivityStatusAllTenants: async (
-    input: RefreshPlatformRegistrationConnectivityStatusAllTenantsInput
+    input: RefreshPlatformRegistrationConnectivityStatusAllTenantsInput,
+    signed?: SignedRefresh
   ): Promise<{ statuses: TenantStatus[] }> => {
     const results = await Promise.allSettled(
       input.tenants.map((tenant) =>
@@ -394,7 +628,7 @@ export const RegistrationConnectivityApp = {
           platform_identifier: input.platformIdentifier,
           platform_version: input.platformVersion,
           platform_id: input.platformId,
-          token: tenant.token,
+          credential: toTenantRefreshCredential(signed, tenant),
           url: tenant.url,
           tenant_id: tenant.tenantId,
           tenant_name: tenant.tenantName,
@@ -402,39 +636,12 @@ export const RegistrationConnectivityApp = {
         })
       )
     );
-    const organizationNames = await loadOwnerOrganizationNames(
-      input.platformId,
-      results.flatMap((result) =>
-        result.status === 'fulfilled' && result.value.serviceInstanceId
-          ? [result.value.serviceInstanceId]
-          : []
-      )
-    );
-    const statuses = results.map((result, index) => {
-      // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
-      const tenant = input.tenants[index]!;
-      if (result.status === 'fulfilled') {
-        return {
-          tenantId: tenant.tenantId,
-          status: result.value.status,
-          commercialModel: result.value.commercialModel,
-          organizationName: findOrganizationName(
-            organizationNames,
-            result.value.serviceInstanceId
-          ),
-        };
-      }
-      logApp.error(
-        `Failed to refresh connectivity status for tenant ${tenant.tenantId}`,
-        { error: result.reason }
-      );
-      return {
-        tenantId: tenant.tenantId,
-        status: PlatformRegistrationConnectivityStatus.Inactive,
-        commercialModel: null,
-        organizationName: null,
-      };
-    });
+    const statuses = await buildTenantStatuses(input, results);
+
+    // A signed call speaks for its own tenant only: it never unregisters another one.
+    if (signed) {
+      return { statuses };
+    }
 
     // A tenant token speaks only for its tenant: deactivating the tenants a call omits needs every submitted token to
     // match a registration, and only reaches tenants their own instance has stopped refreshing. The platform keeps

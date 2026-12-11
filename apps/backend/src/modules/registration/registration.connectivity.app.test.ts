@@ -25,7 +25,11 @@ import {
 } from '../../__generated__/resolvers-types';
 import { requestContext } from '../../context/request.context';
 import { logApp } from '../../utils/app-logger.util';
-import { BadRequestErrorCode, ErrorCode } from '../../utils/error/error.code';
+import {
+  BadRequestErrorCode,
+  ErrorCode,
+  UnauthenticatedErrorCode,
+} from '../../utils/error/error.code';
 import { RequiredPlatformVersions } from '../../utils/required-platform-version';
 import { NewsFeedApp } from '../news-feed/news-feed.app';
 import { NewsFeedDomain } from '../news-feed/news-feed.domain';
@@ -33,6 +37,7 @@ import { PlatformConfigurationDomain } from './platform-configuration/platform-c
 import { RegistrationApp } from './registration.app';
 import { RegistrationConnectivityApp } from './registration.connectivity.app';
 import { RegistrationDomain } from './registration.domain';
+import { RegistrationEnrollKeyApp } from './registration.enroll-key.app';
 
 const HOUR_IN_MS = 60 * 60 * 1000;
 
@@ -1945,6 +1950,437 @@ describe('registration connectivity app', () => {
         platform_version: ABOVE_VERSION,
       });
       expect(await loadProvisionedItemIds(platformId)).toEqual([]);
+    });
+  });
+
+  describe('signed refresh', () => {
+    const keys: Awaited<ReturnType<typeof TestHelper.platformKey.create>>[] =
+      [];
+
+    afterEach(async () => {
+      vi.restoreAllMocks();
+      await TestHelper.platformAssertionJti.deleteAll(
+        keys.flatMap(({ signedJtis }) => signedJtis)
+      );
+      keys.length = 0;
+    });
+
+    // What the resolver hands the app for a request signed with this assertion.
+    const authenticate = (
+      assertion: string,
+      scope: Parameters<
+        typeof RegistrationConnectivityApp.authenticateSignedRefresh
+      >[1]
+    ) =>
+      RegistrationConnectivityApp.authenticateSignedRefresh(
+        { headers: TestHelper.keyedPlatformCaller.assertionHeaders(assertion) },
+        scope
+      );
+
+    const createKey = async (
+      options: Parameters<typeof TestHelper.platformKey.create>[0]
+    ) => {
+      const key = await TestHelper.platformKey.create(options);
+      keys.push(key);
+      return key;
+    };
+
+    // Registers an OpenAEV tenant with a token, then trades the token for a key as the platform does.
+    const registerKeyedOpenaevTenant = async (
+      platformId: string,
+      tenantId: string
+    ) => {
+      const token = await registerOpenaevTenant(platformId, tenantId);
+      const key = await createKey({
+        platformId,
+        tenantId,
+        identifier: PlatformIdentifier.Openaev,
+      });
+      await RegistrationEnrollKeyApp.enrollPlatformKey({
+        input: {
+          platformId,
+          tenants: [
+            {
+              tenantId,
+              token,
+              publicKey: key.publicJwk,
+              assertion: await key.sign(),
+            },
+          ],
+        },
+        credentials: {},
+      });
+      return { token, key };
+    };
+
+    const refreshSignedTenant = async (
+      key: Awaited<ReturnType<typeof createKey>>,
+      platformId: string,
+      tenantId: string,
+      assertion?: string
+    ) =>
+      RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatusSingleTenant(
+        {
+          platformId,
+          platformVersion: '2.5.0',
+          url: `http://example.com/${tenantId}/new`,
+          tenantId,
+          tenantName: `Tenant ${tenantId} renamed`,
+          platformIdentifier: PlatformIdentifier.Openaev,
+        },
+        await authenticate(assertion ?? (await key.sign()), {
+          platformId,
+          platformVersion: '2.5.0',
+          tenantIds: [tenantId],
+        })
+      );
+
+    const refreshSignedInstance = async (
+      key: Awaited<ReturnType<typeof createKey>>,
+      platformId: string,
+      tenants: { tenantId: string; token?: string }[]
+    ) =>
+      RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatusAllTenants(
+        {
+          platformId,
+          platformVersion: '2.5.0',
+          platformIdentifier: PlatformIdentifier.Openaev,
+          tenants: tenants.map(({ tenantId, token }) => ({
+            tenantId,
+            tenantName: `Tenant ${tenantId}`,
+            url: `http://example.com/${tenantId}`,
+            token,
+          })),
+        },
+        await authenticate(await key.sign(), {
+          platformId,
+          platformVersion: '2.5.0',
+          tenantIds: tenants.map(({ tenantId }) => tenantId),
+        })
+      );
+
+    it('should refresh the registration of a platform that enrolled its key, which has no token any more', async () => {
+      // Given
+      const platformId = uuidv4();
+      const token = (
+        await RegistrationApp.registerPlatform({
+          organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+          platform: {
+            id: platformId,
+            url: 'http://example.com',
+            contract: PlatformContract.Ee,
+            title: 'Fake title',
+            version: '6.0.0',
+          },
+          identifier: PlatformIdentifier.Opencti,
+        })
+      ).token;
+      const key = await createKey({ platformId });
+      await RegistrationEnrollKeyApp.enrollPlatformKey({
+        input: { publicKey: key.publicJwk },
+        credentials: { platformId, token, assertion: await key.sign() },
+      });
+
+      // When
+      const result =
+        await RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatus(
+          {
+            platformId,
+            platformVersion: '6.1.0',
+            platformIdentifier: PlatformIdentifier.Opencti,
+          },
+          await authenticate(await key.sign(), {
+            platformId,
+            platformVersion: '6.1.0',
+          })
+        );
+
+      // Then
+      expect(result).toEqual({
+        status: PlatformRegistrationConnectivityStatus.Active,
+        commercialModel: CommercialModel.Other,
+        organizationName: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.NAME,
+      });
+      expect(
+        await PlatformConfigurationDomain.loadConfigurationByPlatform(
+          platformId
+        )
+      ).toMatchObject({ token: null, platform_version: '6.1.0' });
+    });
+
+    it('should refuse the token a platform traded for its key, so it knows to sign', async () => {
+      // Given
+      const platformId = uuidv4();
+      const tenantId = uuidv4();
+      const { token } = await registerKeyedOpenaevTenant(platformId, tenantId);
+
+      // When
+      const call =
+        RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatusSingleTenant(
+          {
+            platformId,
+            token,
+            platformVersion: '2.5.0',
+            url: 'http://example.com',
+            tenantId,
+            tenantName: 'Tenant',
+            platformIdentifier: PlatformIdentifier.Openaev,
+          }
+        );
+
+      // Then
+      await expect(call).rejects.toThrow(
+        UnauthenticatedErrorCode.PlatformTokenRefused
+      );
+    });
+
+    it('should refresh the tenant whose key signed a single-tenant refresh', async () => {
+      // Given
+      const platformId = uuidv4();
+      const tenantId = uuidv4();
+      const { key } = await registerKeyedOpenaevTenant(platformId, tenantId);
+
+      // When
+      const result = await refreshSignedTenant(key, platformId, tenantId);
+
+      // Then
+      expect(result.status).toBe(PlatformRegistrationConnectivityStatus.Active);
+      expect(await loadTenantConfiguration(platformId, tenantId)).toMatchObject(
+        {
+          platform_version: '2.5.0',
+          platform_url: `http://example.com/${tenantId}/new`,
+          tenant_name: `Tenant ${tenantId} renamed`,
+        }
+      );
+    });
+
+    it('should refuse a single-tenant refresh signed with the key of another tenant', async () => {
+      // Given
+      const platformId = uuidv4();
+      const tenantId = uuidv4();
+      const otherTenantId = uuidv4();
+      const { key } = await registerKeyedOpenaevTenant(platformId, tenantId);
+      await registerOpenaevTenant(platformId, otherTenantId);
+
+      // When
+      const call = refreshSignedTenant(key, platformId, otherTenantId);
+
+      // Then
+      await expect(call).rejects.toThrow(
+        UnauthenticatedErrorCode.PlatformAssertionInvalid
+      );
+      expect(
+        await loadTenantConfiguration(platformId, otherTenantId)
+      ).toMatchObject({ platform_version: '2.4.0' });
+    });
+
+    it('should refuse a replayed signed refresh', async () => {
+      // Given
+      const platformId = uuidv4();
+      const tenantId = uuidv4();
+      const { key } = await registerKeyedOpenaevTenant(platformId, tenantId);
+      const assertion = await key.sign();
+      await refreshSignedTenant(key, platformId, tenantId, assertion);
+
+      // When
+      const call = refreshSignedTenant(key, platformId, tenantId, assertion);
+
+      // Then
+      await expect(call).rejects.toThrow(
+        UnauthenticatedErrorCode.PlatformAssertionInvalid
+      );
+    });
+
+    it('should refresh the signing tenant through a one-entry signed all-tenants refresh', async () => {
+      // Given
+      const platformId = uuidv4();
+      const tenantId = uuidv4();
+      const { key } = await registerKeyedOpenaevTenant(platformId, tenantId);
+
+      // When
+      const result = await refreshSignedInstance(key, platformId, [
+        { tenantId },
+      ]);
+
+      // Then
+      expect(result.statuses).toEqual([
+        expect.objectContaining({
+          tenantId,
+          status: PlatformRegistrationConnectivityStatus.Active,
+        }),
+      ]);
+      expect(await loadTenantConfiguration(platformId, tenantId)).toMatchObject(
+        { platform_version: '2.5.0' }
+      );
+    });
+
+    it('should refresh only the signing tenant through the signature, every other listed tenant through its own token', async () => {
+      // Given
+      const platformId = uuidv4();
+      const signerTenantId = uuidv4();
+      const tokenTenantId = uuidv4();
+      const tokenlessTenantId = uuidv4();
+      const { key } = await registerKeyedOpenaevTenant(
+        platformId,
+        signerTenantId
+      );
+      const token = await registerOpenaevTenant(platformId, tokenTenantId);
+      await registerOpenaevTenant(platformId, tokenlessTenantId);
+
+      // When
+      const result = await refreshSignedInstance(key, platformId, [
+        { tenantId: signerTenantId },
+        { tenantId: tokenTenantId, token },
+        { tenantId: tokenlessTenantId },
+      ]);
+
+      // Then
+      expect(result.statuses).toEqual([
+        expect.objectContaining({
+          tenantId: signerTenantId,
+          status: PlatformRegistrationConnectivityStatus.Active,
+        }),
+        expect.objectContaining({
+          tenantId: tokenTenantId,
+          status: PlatformRegistrationConnectivityStatus.Active,
+        }),
+        expect.objectContaining({
+          tenantId: tokenlessTenantId,
+          status: PlatformRegistrationConnectivityStatus.NotFound,
+        }),
+      ]);
+      expect(
+        await loadTenantConfiguration(platformId, tokenlessTenantId)
+      ).toMatchObject({ platform_version: '2.4.0' });
+    });
+
+    it('should leave the other tenants active after a signed all-tenants refresh that omits them', async () => {
+      // Given: a tenant its instance stopped refreshing hours ago, which a token call would unregister
+      const platformId = uuidv4();
+      const signerTenantId = uuidv4();
+      const omittedTenantId = uuidv4();
+      const { key } = await registerKeyedOpenaevTenant(
+        platformId,
+        signerTenantId
+      );
+      await registerOpenaevTenant(platformId, omittedTenantId);
+      await ageLastConnectivityCheck(platformId, omittedTenantId, 4);
+
+      // When
+      await refreshSignedInstance(key, platformId, [
+        { tenantId: signerTenantId },
+      ]);
+
+      // Then
+      expect(
+        await loadTenantConfiguration(platformId, omittedTenantId)
+      ).toMatchObject({ status: PlatformConfigurationStatus.Active });
+    });
+
+    it('should answer not found, not a refused token, for the unknown token of a tenant still on its token beside an enrolled one', async () => {
+      // Given
+      const platformId = uuidv4();
+      const keyedTenantId = uuidv4();
+      const tokenTenantId = uuidv4();
+      await registerKeyedOpenaevTenant(platformId, keyedTenantId);
+      await registerOpenaevTenant(platformId, tokenTenantId);
+
+      // When
+      const result =
+        await RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatusSingleTenant(
+          {
+            platformId,
+            token: uuidv4(),
+            platformVersion: '2.5.0',
+            url: 'http://example.com',
+            tenantId: tokenTenantId,
+            tenantName: 'Tenant',
+            platformIdentifier: PlatformIdentifier.Openaev,
+          }
+        );
+
+      // Then
+      expect(result.status).toBe(
+        PlatformRegistrationConnectivityStatus.NotFound
+      );
+    });
+
+    it('should refuse a signed all-tenants refresh that does not list the signing tenant', async () => {
+      // Given
+      const platformId = uuidv4();
+      const signerTenantId = uuidv4();
+      const otherTenantId = uuidv4();
+      const { key } = await registerKeyedOpenaevTenant(
+        platformId,
+        signerTenantId
+      );
+      await registerOpenaevTenant(platformId, otherTenantId);
+
+      // When
+      const call = authenticate(await key.sign(), {
+        platformId,
+        platformVersion: '2.5.0',
+        tenantIds: [otherTenantId],
+      });
+
+      // Then
+      await expect(call).rejects.toThrow(
+        UnauthenticatedErrorCode.PlatformAssertionInvalid
+      );
+    });
+
+    it('should refuse an invalid version before it consumes the assertion', async () => {
+      // Given
+      const platformId = uuidv4();
+      const tenantId = uuidv4();
+      const { key } = await registerKeyedOpenaevTenant(platformId, tenantId);
+      const assertion = await key.sign();
+
+      // When
+      const call = authenticate(assertion, {
+        platformId,
+        platformVersion: 'not-a-version',
+        tenantIds: [tenantId],
+      });
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.InvalidPlatformVersion);
+      const result = await refreshSignedTenant(
+        key,
+        platformId,
+        tenantId,
+        assertion
+      );
+      expect(result.status).toBe(PlatformRegistrationConnectivityStatus.Active);
+    });
+
+    it('should answer an unsigned refresh without a token as for an unknown platform', async () => {
+      // Given
+      const platformId = uuidv4();
+      const tenantId = uuidv4();
+      await registerOpenaevTenant(platformId, tenantId);
+
+      // When
+      const result =
+        await RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatusSingleTenant(
+          {
+            platformId,
+            platformVersion: '2.5.0',
+            url: 'http://example.com',
+            tenantId,
+            tenantName: 'Tenant',
+            platformIdentifier: PlatformIdentifier.Openaev,
+          },
+          await RegistrationConnectivityApp.authenticateSignedRefresh(
+            { headers: {} },
+            { platformId, platformVersion: '2.5.0', tenantIds: [tenantId] }
+          )
+        );
+
+      // Then
+      expect(result.status).toBe(
+        PlatformRegistrationConnectivityStatus.NotFound
+      );
     });
   });
 });
