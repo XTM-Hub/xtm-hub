@@ -61,10 +61,6 @@ vi.mock('@/hooks/use-admin-path', () => ({
   default: vi.fn(),
 }));
 
-vi.mock('@/components/admin/user/RemoveUserFromOrga', () => ({
-  RemoveUserFromOrga: () => null,
-}));
-
 vi.mock('@/components/ui/SheetWithPreventingDialog', () => ({
   useDialogContext: () => ({
     handleCloseSheet: vi.fn(),
@@ -94,6 +90,31 @@ describe('UserUpdateForm', () => {
     vi.mocked(useTranslations).mockReturnValue(
       mockTranslations({ translate: translateWithValues })
     );
+  });
+
+  it('should only offer to cancel or validate when the form is shown', () => {
+    // Given
+    mockMutationHook(mocks.useUserCapabilitiesEditMutation, 'success');
+
+    // When
+    testRender(
+      <UserUpdateForm
+        user={MEMBER}
+        callback={mocks.callback}
+      />
+    );
+
+    // Then
+    expect(
+      screen
+        .getAllByRole('button')
+        .filter((button) =>
+          ['Utils.Cancel', 'Utils.Validate'].includes(button.textContent ?? '')
+        )
+    ).toHaveLength(2);
+    expect(
+      screen.queryByRole('button', { name: 'UserActions.RemoveUser' })
+    ).not.toBeInTheDocument();
   });
 
   it('should send the capabilities of the member', async () => {

@@ -3,6 +3,7 @@ import { DeleteUser } from '@/components/admin/user/DeleteUser';
 import { AddUser } from '@/components/admin/user/forms/AddUser';
 import { AdminAddUser } from '@/components/admin/user/forms/admin/AdminAddUser';
 import { EditUser } from '@/components/admin/user/forms/UserUpdate';
+import { RemoveUserFromOrga } from '@/components/admin/user/RemoveUserFromOrga';
 import {
   USER_LIST_MY_TEAM_STORAGE_SCOPE,
   useUserListLocalstorage,
@@ -39,8 +40,8 @@ import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import { useDateFormatter } from '@/utils/date';
 import { getDataTableLabels } from '@/utils/design-system/data-table';
-import { Button, Chip, SearchField } from '@filigran/design-system';
-import { MoreVertIcon } from '@filigran/icon';
+import { Button, Chip, IconButton, SearchField } from '@filigran/design-system';
+import { EditIcon, MoreVertIcon } from '@filigran/icon';
 import {
   AdminUserEventsDocument,
   AdminUserEventsSubscription,
@@ -395,20 +396,31 @@ const UserList = ({ organization }: UserListProps) => {
               enableHiding: false,
               enableSorting: false,
               enableResizing: false,
-              header: t('UserListPage.Action'),
-              cell: ({ row }: { row: { original: UsersListUser } }) => {
-                if (!canResendInvite(row.original.status)) return null;
-                return (
-                  <Button
-                    {...analyticsId('organization_member_invite')}
-                    disabled={isResendingInvite}
-                    onClick={(event) =>
-                      handleResendInvite(event, row.original)
-                    }>
-                    {t('UserListPage.ResendInvite')}
-                  </Button>
-                );
-              },
+              cell: ({ row }: { row: { original: UsersListUser } }) => (
+                // eslint-disable-next-line no-restricted-syntax -- container whose children carry the IDs
+                <div
+                  className="flex items-center justify-end gap-1"
+                  onClick={(event) => event.stopPropagation()}>
+                  {canResendInvite(row.original.status) && (
+                    <Button
+                      {...analyticsId('organization_member_invite')}
+                      disabled={isResendingInvite}
+                      onClick={(event) =>
+                        handleResendInvite(event, row.original)
+                      }>
+                      {t('UserListPage.ResendInvite')}
+                    </Button>
+                  )}
+                  <IconButton
+                    {...analyticsId('organization_member_edit')}
+                    priority="tertiary"
+                    aria-label={t('Utils.Edit')}
+                    icon={<EditIcon className="h-4 w-4" />}
+                    onClick={() => setUserEdit(row.original)}
+                  />
+                  <RemoveUserFromOrga user={row.original} />
+                </div>
+              ),
             },
           ]
         : []),
