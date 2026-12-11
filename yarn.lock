@@ -2156,10 +2156,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@electric-sql/pglite@npm:0.6.1":
-  version: 0.6.1
-  resolution: "@electric-sql/pglite@npm:0.6.1"
-  checksum: 10/fe8289242234f8d990e9c87aa275ff715e6838fe2c7b478e5e0db2b3b9ec130056c96e944bce0f6b6428286dde7cf54a203c67f3d86484cd409aa4da302481c2
+"@electric-sql/pglite@npm:0.6.2":
+  version: 0.6.2
+  resolution: "@electric-sql/pglite@npm:0.6.2"
+  checksum: 10/daaafff2023de21d07baaece415ec47e510dbcf72f4dab810b42cf8abc7f1af0153998ad2a0eabc99bf55d7869110b6c58742d776652873047e8bfb0b8449df5
   languageName: node
   linkType: hard
 
@@ -4780,13 +4780,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@next/eslint-plugin-next@npm:16.5.0":
-  version: 16.5.0
-  resolution: "@next/eslint-plugin-next@npm:16.5.0"
+"@next/eslint-plugin-next@npm:16.5.1":
+  version: 16.5.1
+  resolution: "@next/eslint-plugin-next@npm:16.5.1"
   dependencies:
     "@eslint-community/eslint-utils": "npm:4.9.1"
     fast-glob: "npm:3.3.1"
-  checksum: 10/a33b34f14d09862eb729793a0bc8b46eb2bce6e1045617c579733930bb5c5b4ec2d0a9b00cc6b0acc4df218017e321454bcec84576e993e713f134ad8b65395e
+  checksum: 10/82c91426dfcae3b9e99caafb3ac394af1bd66e406806a9eadeef805efecee4aaa5f1f4253e570c848f37274ad45630e11765f8e86fc55a6a4e511757f18cfa9c
   languageName: node
   linkType: hard
 
@@ -9418,7 +9418,7 @@ __metadata:
     "@aws-sdk/lib-storage": "npm:3.1179.0"
     "@elastic/elasticsearch": "npm:8.19.2"
     "@elastic/elasticsearch-v9": "npm:@elastic/elasticsearch@9.5.1"
-    "@electric-sql/pglite": "npm:0.6.1"
+    "@electric-sql/pglite": "npm:0.6.2"
     "@eslint/js": "catalog:"
     "@graphql-codegen/cli": "catalog:"
     "@graphql-codegen/typescript": "catalog:"
@@ -9530,7 +9530,7 @@ __metadata:
     embla-carousel: "npm:8.6.0"
     embla-carousel-react: "npm:8.6.0"
     eslint: "catalog:"
-    eslint-config-next: "npm:16.5.0"
+    eslint-config-next: "npm:16.5.1"
     eslint-config-prettier: "catalog:"
     eslint-plugin-unicorn: "catalog:"
     graphql: "catalog:"
@@ -9581,7 +9581,7 @@ __metadata:
     knex: "catalog:"
     monocart-reporter: "catalog:"
     pg: "catalog:"
-    playwright-ctrf-json-reporter: "npm:0.3.0"
+    playwright-ctrf-json-reporter: "npm:0.4.0"
     prettier: "catalog:"
     typescript-eslint: "catalog:"
     uuid: "catalog:"
@@ -12286,11 +12286,11 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint-config-next@npm:16.5.0":
-  version: 16.5.0
-  resolution: "eslint-config-next@npm:16.5.0"
+"eslint-config-next@npm:16.5.1":
+  version: 16.5.1
+  resolution: "eslint-config-next@npm:16.5.1"
   dependencies:
-    "@next/eslint-plugin-next": "npm:16.5.0"
+    "@next/eslint-plugin-next": "npm:16.5.1"
     eslint-import-resolver-node: "npm:^0.3.6"
     eslint-import-resolver-typescript: "npm:^3.5.2"
     eslint-plugin-import: "npm:^2.32.0"
@@ -12305,7 +12305,7 @@ __metadata:
   peerDependenciesMeta:
     typescript:
       optional: true
-  checksum: 10/92caf57fe12bdb8871dfbb282b25bc7b8e2e7b45f3b1a061412af1d304e9afa9797d2f73759cc0fecc953b896911ea32b668907c81673e68d1892454ff76faae
+  checksum: 10/c5c566e28010f4bd30e362d9a18bc7d3e351c317127feffe83c27bd0791b177d3359c64130b46e16b1d28cb017af23d2245eb1cc3362209fcafa3d002ca54eb9
   languageName: node
   linkType: hard
 
@@ -18018,12 +18018,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"playwright-ctrf-json-reporter@npm:0.3.0":
-  version: 0.3.0
-  resolution: "playwright-ctrf-json-reporter@npm:0.3.0"
+"playwright-ctrf-json-reporter@npm:0.4.0":
+  version: 0.4.0
+  resolution: "playwright-ctrf-json-reporter@npm:0.4.0"
   dependencies:
     ctrf: "npm:0.6.0"
-  checksum: 10/bef22905037bbdc3e52bd8d8fc33d30bd4e06fc662db9003f8c3a614ec2e682834734c43fad8b61c431364cd890cc834a29fdf8e1dee642abf9af3ec35f35e7c
+  checksum: 10/0457148a6bb4501967346763541677942bf4c45210b81f542e2922a4e84cf959b4cab4693614e5e06883e0c6646280230473bc6ab877875c3de2395930e5825c
   languageName: node
   linkType: hard
 

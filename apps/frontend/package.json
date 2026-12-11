@@ -81,7 +81,7 @@
     "@vitest/coverage-v8": "catalog:",
     "concurrently": "catalog:",
     "eslint": "catalog:",
-    "eslint-config-next": "16.5.0",
+    "eslint-config-next": "16.5.1",
     "eslint-config-prettier": "catalog:",
     "eslint-plugin-unicorn": "catalog:",
     "graphql-codegen-typescript-mock-data": "5.2.0",
