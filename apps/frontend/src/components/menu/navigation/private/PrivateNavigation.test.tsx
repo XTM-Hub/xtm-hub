@@ -168,7 +168,7 @@ describe('PrivateNavigation component — open={true}', () => {
   it('renders section labels and bottom links in accordion mode', () => {
     const { container } = testRender(<PrivateNavigation open={true} />);
 
-    expect(screen.getByText('XTMPlatform')).toBeInTheDocument();
+    expect(screen.getByText('Home')).toBeInTheDocument();
     expect(screen.getByText('OpenCTI')).toBeInTheDocument();
     expect(screen.getByText('OpenAEV')).toBeInTheDocument();
     expect(screen.getByText('XTM One')).toBeInTheDocument();
@@ -255,14 +255,14 @@ describe('PrivateNavigation component — open={true}', () => {
     expect(screen.queryByText('SettingsCommunity')).not.toBeInTheDocument();
   });
 
-  it('renders XTM Platform as a link, not as an accordion trigger', () => {
+  it('renders Home as a link, not as an accordion trigger', () => {
     testRender(<PrivateNavigation open={true} />);
 
-    const xtmPlatformLink = screen.getByRole('link', {
-      name: 'XTMPlatform',
+    const homeLink = screen.getByRole('link', {
+      name: 'Home',
     });
-    expect(xtmPlatformLink).toBeInTheDocument();
-    expect(xtmPlatformLink).not.toHaveAttribute('aria-expanded');
+    expect(homeLink).toBeInTheDocument();
+    expect(homeLink).not.toHaveAttribute('aria-expanded');
   });
 
   it('expands OpenCTI accordion and renders expected sub-links', async () => {
@@ -300,16 +300,14 @@ describe('PrivateNavigation component — open={true}', () => {
     expect(liveDemoLink).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
-  it('applies active style when current pathname matches XTM Platform link', () => {
+  it('applies active style when current pathname matches Home link', () => {
     vi.mocked(usePathname).mockReturnValue(`/${APP_PATH}`);
     testRender(<PrivateNavigation open={true} />);
 
-    const xtmPlatformLink = screen.getByRole('link', {
-      name: 'XTMPlatform',
+    const homeLink = screen.getByRole('link', {
+      name: 'Home',
     });
-    expect(xtmPlatformLink).toHaveClass(
-      'bg-filigran-brand-primary-transparency-10'
-    );
+    expect(homeLink).toHaveClass('bg-filigran-brand-primary-transparency-10');
   });
 
   it('renders nested MyProduct dropdown links for OpenCTI with tooltip url', async () => {
@@ -355,16 +353,14 @@ describe('PrivateNavigation component — open={false}', () => {
     });
   });
 
-  it('renders section buttons and keeps XTM Platform as link', () => {
+  it('renders section buttons and keeps Home as link', () => {
     testRender(<PrivateNavigation open={false} />);
 
     expect(screen.getByRole('button', { name: 'OpenCTI' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'OpenAEV' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'XTM One' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'OpenCRQ' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'XTMPlatform' })
-    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Home' })).toBeInTheDocument();
   });
 
   it('renders bottom link labels as sr-only in closed mode', () => {

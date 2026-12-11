@@ -43,6 +43,11 @@ enum ServiceRestriction {
   UPLOAD
   DELETE
   UPSERT
+  MANAGE_OPENCTI
+  MANAGE_OPENAEV
+  MANAGE_XTMHUB
+  MANAGE_XTMONE
+  MANAGE_MARKETING
 }
 
 interface Node {

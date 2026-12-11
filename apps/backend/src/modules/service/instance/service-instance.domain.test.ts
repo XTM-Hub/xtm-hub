@@ -22,13 +22,16 @@ import {
   PlatformContract,
   ServiceDefinitionIdentifier,
   ServiceInstanceTag,
+  ServiceRestriction,
 } from '../../../__generated__/resolvers-types';
 import { requestContext } from '../../../context/request.context';
 import PlatformConfiguration from '../../../model/kanel/public/PlatformConfiguration';
 import ServiceInstance, {
   ServiceInstanceId,
 } from '../../../model/kanel/public/ServiceInstance';
+import { XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID } from '../../../portal.const';
 import { PlatformConfigurationInput } from '../../registration/registration.domain';
+import { ServiceCapabilityDomain } from '../../security-management/service-capability/service-capability.domain';
 import { ServiceInstanceDomain } from './service-instance.domain';
 
 const FILIGRAN = TEST_ORGANIZATIONS.FILIGRAN.ID;
@@ -953,6 +956,42 @@ describe('service instance domain', () => {
 
       // Then
       expect(result).toHaveLength(0);
+    });
+  });
+
+  describe('loadServiceInstanceBy', () => {
+    it('should return the hidden releases service and its five roles when loading it by its constant id', async () => {
+      // When
+      const serviceInstance = await ServiceInstanceDomain.loadServiceInstanceBy(
+        { id: XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID }
+      );
+      const serviceDefinition =
+        await ServiceInstanceDomain.loadServiceDefinitionByServiceInstance(
+          XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID
+        );
+      const capabilities =
+        await ServiceCapabilityDomain.loadServiceCapabilitiesBy({
+          service_definition_id: serviceInstance?.service_definition_id,
+        });
+
+      // Then
+      expect({
+        slug: serviceInstance?.slug,
+        public: serviceInstance?.public,
+        identifier: serviceDefinition?.identifier,
+        capabilities: capabilities.map(({ name }) => name).sort(),
+      }).toEqual({
+        slug: 'xtm-platform-releases',
+        public: false,
+        identifier: ServiceDefinitionIdentifier.XtmPlatformReleases,
+        capabilities: [
+          ServiceRestriction.ManageMarketing,
+          ServiceRestriction.ManageOpenaev,
+          ServiceRestriction.ManageOpencti,
+          ServiceRestriction.ManageXtmhub,
+          ServiceRestriction.ManageXtmone,
+        ],
+      });
     });
   });
 

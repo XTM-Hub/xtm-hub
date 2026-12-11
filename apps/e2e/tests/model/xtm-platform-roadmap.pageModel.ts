@@ -85,6 +85,7 @@ export default class XTMPlatformRoadmapPage {
       const option = this.page.getByRole('option', { name: product });
       await expect(option).toBeVisible();
       await option.click();
+      await expect(option).toHaveAttribute('aria-selected', 'true');
     }
     await this.page.keyboard.press('Escape');
   }
@@ -282,8 +283,10 @@ export default class XTMPlatformRoadmapPage {
   }
 
   async navigateToService() {
-    const link = this.page.getByRole('link', { name: 'XTM Platform Roadmap' });
-    await link.first().scrollIntoViewIfNeeded();
-    await link.first().click();
+    const menu = this.page.getByRole('navigation', { name: 'Main navigation' });
+    await menu
+      .getByRole('button', { name: 'XTM Platform', exact: true })
+      .click();
+    await menu.getByRole('link', { name: 'Roadmap', exact: true }).click();
   }
 }
