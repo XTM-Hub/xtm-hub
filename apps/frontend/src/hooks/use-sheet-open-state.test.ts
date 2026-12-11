@@ -24,10 +24,10 @@ describe('useSheetOpenState', () => {
       'a sheet closes, reopens and closes again',
       OPEN,
       [CLOSED, OPEN, CLOSED],
-      2,
+      1,
     ],
   ])(
-    'should call onClose the expected number of times when %s',
+    'should call onClose the expected number of times when %s and the sheet exits',
     (_context, initialOpen, changes, expectedCalls) => {
       // Given
       const onClose = vi.fn();
@@ -35,11 +35,84 @@ describe('useSheetOpenState', () => {
 
       // When
       changes.forEach((open) => act(() => result.current[1](open)));
+      act(() => result.current[2]());
 
       // Then
       expect(onClose).toHaveBeenCalledTimes(expectedCalls);
     }
   );
+
+  it('should not call onClose before the sheet has exited', () => {
+    // Given
+    const onClose = vi.fn();
+    const { result } = renderSheetOpenState({ initialOpen: OPEN, onClose });
+
+    // When
+    act(() => result.current[1](CLOSED));
+
+    // Then
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('should call onClose once when the sheet exits several times after one close', () => {
+    // Given
+    const onClose = vi.fn();
+    const { result } = renderSheetOpenState({ initialOpen: OPEN, onClose });
+    act(() => result.current[1](CLOSED));
+
+    // When
+    act(() => result.current[2]());
+    act(() => result.current[2]());
+
+    // Then
+    expect(onClose).toHaveBeenCalledTimes(1);
+  });
+
+  it('should not call onClose when the sheet exits without having been closed', () => {
+    // Given
+    const onClose = vi.fn();
+    const { result } = renderSheetOpenState({ initialOpen: OPEN, onClose });
+
+    // When
+    act(() => result.current[2]());
+
+    // Then
+    expect(onClose).not.toHaveBeenCalled();
+  });
+
+  it('should call onClose again after the sheet is reopened, closed and exited', () => {
+    // Given
+    const onClose = vi.fn();
+    const { result } = renderSheetOpenState({ initialOpen: OPEN, onClose });
+    act(() => result.current[1](CLOSED));
+    act(() => result.current[2]());
+
+    // When
+    act(() => result.current[1](OPEN));
+    act(() => result.current[1](CLOSED));
+    act(() => result.current[2]());
+
+    // Then
+    expect(onClose).toHaveBeenCalledTimes(2);
+  });
+
+  it('should not call onClose when the owner unmounts before the sheet exits', () => {
+    // Given
+    const onClose = vi.fn();
+    const { result, unmount } = renderSheetOpenState({
+      initialOpen: OPEN,
+      onClose,
+    });
+    const handleExited = result.current[2];
+    act(() => result.current[1](CLOSED));
+
+    // When
+    unmount();
+    handleExited();
+
+    // Then
+    expect(onClose).not.toHaveBeenCalled();
+  });
 
   it('should report the last requested open state when the sheet changes', () => {
     // Given
@@ -55,7 +128,7 @@ describe('useSheetOpenState', () => {
     expect(result.current[0]).toBe(CLOSED);
   });
 
-  it('should call the latest onClose when the sheet closes after a re-render with a new callback', () => {
+  it('should call the latest onClose when the sheet exits after a re-render with a new callback', () => {
     // Given
     const notified: string[] = [];
     const { result, rerender } = renderSheetOpenState({
@@ -63,10 +136,12 @@ describe('useSheetOpenState', () => {
       onClose: () => notified.push('first'),
     });
     const handleOpenSheet = result.current[1];
+    const handleExited = result.current[2];
     rerender({ initialOpen: OPEN, onClose: () => notified.push('latest') });
 
     // When
     act(() => handleOpenSheet(CLOSED));
+    act(() => handleExited());
 
     // Then
     expect(notified).toEqual(['latest']);

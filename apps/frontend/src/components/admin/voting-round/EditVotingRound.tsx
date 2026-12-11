@@ -26,7 +26,10 @@ const EditVotingRound = ({
 }) => {
   const t = useTranslate();
   const queryClient = useQueryClient();
-  const [openSheet, handleOpenSheet] = useSheetOpenState(open, onClose);
+  const [openSheet, handleOpenSheet, handleExited] = useSheetOpenState(
+    open,
+    onClose
+  );
 
   const handleError = (error: unknown) => {
     const errorMessage =
@@ -77,7 +80,8 @@ const EditVotingRound = ({
     <SheetWithPreventingDialog
       title={t('VotingRound.Actions.Edit')}
       setOpen={handleOpenSheet}
-      open={openSheet}>
+      open={openSheet}
+      onExited={handleExited}>
       <VotingRoundForm
         key={votingRound.id}
         votingRound={votingRound}

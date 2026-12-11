@@ -162,6 +162,48 @@ describe('SheetWithPreventingDialog', () => {
     expect(setOpen).not.toHaveBeenCalled();
   });
 
+  it('should report the exit only once the sheet has closed', () => {
+    // Given
+    const onExited = vi.fn();
+    const sheet = (open: boolean) => (
+      <SheetWithPreventingDialog
+        open={open}
+        setOpen={vi.fn()}
+        onExited={onExited}
+        title={TITLE}>
+        <EditButton />
+      </SheetWithPreventingDialog>
+    );
+    const { rerender } = testRender(sheet(true));
+    expect(onExited).not.toHaveBeenCalled();
+
+    // When
+    rerender(sheet(false));
+
+    // Then
+    expect(onExited).toHaveBeenCalledTimes(1);
+  });
+
+  it('should not report an exit when an open sheet is removed with its parent', () => {
+    // Given
+    const onExited = vi.fn();
+    const { unmount } = testRender(
+      <SheetWithPreventingDialog
+        open
+        setOpen={vi.fn()}
+        onExited={onExited}
+        title={TITLE}>
+        <EditButton />
+      </SheetWithPreventingDialog>
+    );
+
+    // When
+    unmount();
+
+    // Then
+    expect(onExited).not.toHaveBeenCalled();
+  });
+
   it('should show the title badge next to the title when one is given', () => {
     // Given a sheet with a title badge
 

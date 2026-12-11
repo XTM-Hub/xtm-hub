@@ -30,7 +30,10 @@ const EditSolutionCategory = ({
 }) => {
   const t = useTranslate();
   const queryClient = useQueryClient();
-  const [openSheet, handleOpenSheet] = useSheetOpenState(open, onClose);
+  const [openSheet, handleOpenSheet, handleExited] = useSheetOpenState(
+    open,
+    onClose
+  );
 
   const handleError = (error: unknown) => {
     const errorMessage =
@@ -98,7 +101,8 @@ const EditSolutionCategory = ({
     <SheetWithPreventingDialog
       title={t('SolutionCategory.Actions.Add')}
       setOpen={handleOpenSheet}
-      open={openSheet}>
+      open={openSheet}
+      onExited={handleExited}>
       <SolutionCategoryForm
         key={solutionCategory.id}
         solutionCategory={solutionCategory}

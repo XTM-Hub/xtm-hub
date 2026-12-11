@@ -39,8 +39,7 @@ const RolePortalActions = ({
       </IconActions>
       {openEdit && (
         <EditRolePortal
-          open={openEdit}
-          onOpenChange={setOpenEdit}
+          onClose={() => setOpenEdit(false)}
           rolePortal={rolePortal}
           capabilities={capabilities}
         />

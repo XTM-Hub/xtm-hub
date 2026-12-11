@@ -29,7 +29,10 @@ const EditUseCase = ({
 }) => {
   const t = useTranslate();
   const queryClient = useQueryClient();
-  const [openSheet, handleOpenSheet] = useSheetOpenState(open, onClose);
+  const [openSheet, handleOpenSheet, handleExited] = useSheetOpenState(
+    open,
+    onClose
+  );
 
   const { mutate: editUseCase } = useUseCaseEditMutation(portalGraphqlClient, {
     onSuccess: (data: UseCaseEditMutation) => {
@@ -101,7 +104,8 @@ const EditUseCase = ({
     <SheetWithPreventingDialog
       title={t('UseCaseActions.AddUseCase')}
       setOpen={handleOpenSheet}
-      open={openSheet}>
+      open={openSheet}
+      onExited={handleExited}>
       <UseCaseForm
         key={useCase.id}
         useCase={useCase}

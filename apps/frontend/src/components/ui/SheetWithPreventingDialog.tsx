@@ -10,7 +10,15 @@ import {
   type DrawerSize,
   DrawerTrigger,
 } from '@filigran/design-system';
-import { createContext, ReactNode, useContext, useState } from 'react';
+import {
+  createContext,
+  ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 interface UserFormSheetProps {
   open: boolean;
@@ -22,6 +30,10 @@ interface UserFormSheetProps {
   children: ReactNode;
   onOpenAutoFocus?: (event: Event) => void;
   analyticsContext?: AnalyticsContextAttributes;
+  // Runs once the panel has left the screen after `open` turned false: after its
+  // slide-out, or at once when nothing animates. A parent that unmounts the panel
+  // on close does it from here, so the exit animation is not cut short.
+  onExited?: () => void;
   // The sheet is portaled out of the page: it must carry its own Clarity mask
   maskInClarity?: boolean;
 }
@@ -42,6 +54,13 @@ export const useDialogContext = () => {
   return context;
 };
 
+// Rendered inside the Drawer content, which the Drawer unmounts when its exit
+// animation ends: its cleanup is the "panel is gone" signal.
+const ExitNotifier = ({ onExit }: { onExit: () => void }) => {
+  useEffect(() => onExit, [onExit]);
+  return null;
+};
+
 export const SheetWithPreventingDialog = ({
   open,
   setOpen,
@@ -52,9 +71,23 @@ export const SheetWithPreventingDialog = ({
   children,
   onOpenAutoFocus,
   analyticsContext,
+  onExited,
   maskInClarity = false,
 }: UserFormSheetProps) => {
   const t = useTranslate();
+  const openRef = useRef(open);
+  const onExitedRef = useRef(onExited);
+  useEffect(() => {
+    openRef.current = open;
+    onExitedRef.current = onExited;
+  });
+  // The content also unmounts with the sheet itself (a parent removing an open
+  // panel): only a panel that was closed has "exited"
+  const handleExit = useCallback(() => {
+    if (!openRef.current) {
+      onExitedRef.current?.();
+    }
+  }, []);
   const closeLabel = t('Utils.Close');
   const [openDialog, setOpenDialog] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
@@ -110,6 +143,7 @@ export const SheetWithPreventingDialog = ({
               setUploadsDirty,
               setOpenSheet: setOpen,
             }}>
+            <ExitNotifier onExit={handleExit} />
             {children}
           </DialogContext.Provider>
         </DrawerContent>

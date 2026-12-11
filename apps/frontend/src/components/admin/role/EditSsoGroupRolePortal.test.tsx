@@ -53,12 +53,11 @@ describe('EditSsoGroupRolePortal', () => {
         }
       )
     );
-    const onOpenChange = vi.fn();
+    const onClose = vi.fn();
 
     const { user } = testRender(
       <EditSsoGroupRolePortal
-        open
-        onOpenChange={onOpenChange}
+        onClose={onClose}
         ssoGroup={SSO_GROUP}
         rolePortal={ROLE_PORTAL}
       />
@@ -82,7 +81,7 @@ describe('EditSsoGroupRolePortal', () => {
       });
     });
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false);
+      expect(onClose).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -96,12 +95,11 @@ describe('EditSsoGroupRolePortal', () => {
         });
       })
     );
-    const onOpenChange = vi.fn();
+    const onClose = vi.fn();
 
     const { user } = testRender(
       <EditSsoGroupRolePortal
-        open
-        onOpenChange={onOpenChange}
+        onClose={onClose}
         ssoGroup={SSO_GROUP}
         rolePortal={ROLE_PORTAL}
       />
@@ -117,7 +115,7 @@ describe('EditSsoGroupRolePortal', () => {
     await user.click(screen.getByRole('button', { name: 'Utils.Validate' }));
 
     await waitFor(() => expect(mutationCalled).toBe(true));
-    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('should not submit when the SSO group only contains spaces', async () => {
@@ -131,8 +129,7 @@ describe('EditSsoGroupRolePortal', () => {
 
     const { user } = testRender(
       <EditSsoGroupRolePortal
-        open
-        onOpenChange={vi.fn()}
+        onClose={vi.fn()}
         ssoGroup={SSO_GROUP}
         rolePortal={ROLE_PORTAL}
       />
@@ -150,12 +147,11 @@ describe('EditSsoGroupRolePortal', () => {
   });
 
   it('should close the sheet on cancel when nothing was edited', async () => {
-    const onOpenChange = vi.fn();
+    const onClose = vi.fn();
 
     const { user } = testRender(
       <EditSsoGroupRolePortal
-        open
-        onOpenChange={onOpenChange}
+        onClose={onClose}
         ssoGroup={SSO_GROUP}
         rolePortal={ROLE_PORTAL}
       />
@@ -163,19 +159,18 @@ describe('EditSsoGroupRolePortal', () => {
 
     await user.click(screen.getByRole('button', { name: 'Utils.Cancel' }));
 
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onClose).toHaveBeenCalledTimes(1);
     expect(
       screen.queryByText('DialogActions.PreventSheetTitle')
     ).not.toBeInTheDocument();
   });
 
   it('should ask for confirmation on cancel when the mapping was edited', async () => {
-    const onOpenChange = vi.fn();
+    const onClose = vi.fn();
 
     const { user } = testRender(
       <EditSsoGroupRolePortal
-        open
-        onOpenChange={onOpenChange}
+        onClose={onClose}
         ssoGroup={SSO_GROUP}
         rolePortal={ROLE_PORTAL}
       />
@@ -187,6 +182,6 @@ describe('EditSsoGroupRolePortal', () => {
     expect(
       await screen.findByText('DialogActions.PreventSheetTitle')
     ).toBeInTheDocument();
-    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
