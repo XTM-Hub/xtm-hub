@@ -3663,9 +3663,8 @@ export type User = Node & {
   selected_org_capabilities?: Maybe<Array<OrganizationCapability>>;
   selected_organization_id?: Maybe<Scalars['OrganizationId']['output']>;
   /**
-   * Also readable with MANAGE_PLATFORM_REGISTRATION: used to warn when adding an expired user to a trial bundle
-   * (use-trial-user-options.ts). Nullable: a refused read answers null and adds a ForbiddenAccess error, without
-   * failing the whole query.
+   * Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. The trial
+   * user picker reads the status of the members of an organization with OrganizationMember.status.
    */
   status?: Maybe<UserAccountStatus>;
 };

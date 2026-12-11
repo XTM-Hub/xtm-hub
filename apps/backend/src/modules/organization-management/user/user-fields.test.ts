@@ -30,8 +30,8 @@ import { UserDomain } from './user-domain/user.domain';
 // The users query is restricted to organization administrators (ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the
 // selected organization, or BYPASS): who may call it is tested per persona in users-query.test.ts. This file covers
 // what the personas cannot hold: the SECOND_ORGANIZATION contexts, whose capabilities (MANAGE_PLATFORM_REGISTRATION,
-// MANAGE_ACCESS outside the selected organization) are refused the whole query, and the answer of the 5 fields, of the
-// sort and of the search to the callers it allows. The refusal of each field to a caller without capability is tested
+// MANAGE_ACCESS outside the selected organization) are refused the whole query, whatever its sort and search, and the
+// answer of the 5 fields to the callers it allows. The refusal of each field to a caller without capability is tested
 // through the paths open to such callers: me, for the own row, and userServiceFromSubscription, for a colleague.
 const SECOND_ORGANIZATION_ID = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID;
 const REGISTERER_ID =
@@ -293,8 +293,6 @@ const ORDERED_USERS_QUERY = `query ($orderBy: UserOrdering!) {
   }
 }`;
 
-type IdEdgesData = { users: { edges: { node: { id: string } }[] } };
-
 const GUARDED_ORDERINGS = [
   UserOrdering.Disabled,
   UserOrdering.Country,
@@ -361,34 +359,6 @@ describe('users query - sort on a sensitive User field', () => {
       expectQueryRefused(response, loadSpy);
     }
   );
-
-  it.each([
-    {
-      persona: 'holds:organization:ADMINISTRATE_ORGANIZATION',
-      orderBy: UserOrdering.LastLogin,
-    },
-    {
-      persona: 'holds:organization:MANAGE_ACCESS',
-      orderBy: UserOrdering.LastLogin,
-    },
-    { persona: 'platformAdmin', orderBy: UserOrdering.LastLogin },
-  ] as const)(
-    'should answer the users when $persona orders by $orderBy',
-    async ({ persona, orderBy }) => {
-      // Given
-      const loadSpy = vi.spyOn(UserDomain, 'loadUserConnection');
-
-      // When
-      const { data, errors } = await executeAs(persona, ORDERED_USERS_QUERY, {
-        orderBy,
-      });
-
-      // Then
-      expect(errors).toBeUndefined();
-      expect((data as unknown as IdEdgesData).users.edges).toHaveLength(1);
-      expect(loadSpy).toHaveBeenCalledTimes(1);
-    }
-  );
 });
 
 const SEARCHED_USERS_QUERY = `query ($searchTerm: String) {
@@ -453,31 +423,6 @@ describe('users query - search on a sensitive User field', () => {
       await cleanup();
     }
   });
-
-  it.each([
-    { persona: 'holds:organization:MANAGE_ACCESS', searchedBy: 'country' },
-    {
-      persona: 'holds:organization:ADMINISTRATE_ORGANIZATION',
-      searchedBy: 'country',
-    },
-    { persona: 'platformAdmin', searchedBy: 'country' },
-  ] as const)(
-    'should find the colleague when $persona searches by its $searchedBy',
-    async ({ persona, searchedBy }) => {
-      // Given a Filigran colleague with a unique country, which the persona may list
-
-      // When
-      const { data, errors } = await executeAs(persona, SEARCHED_USERS_QUERY, {
-        searchTerm: colleague[searchedBy],
-      });
-
-      // Then
-      expect(errors).toBeUndefined();
-      expect(data).toEqual({
-        users: { edges: [{ node: { id: toGlobalId('User', colleague.id) } }] },
-      });
-    }
-  );
 });
 
 const ME_QUERY = `query {

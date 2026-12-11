@@ -29,7 +29,7 @@ const orgaCapaOf = (type: TypeWithFields, fieldName: string) => {
 describe('guarded User fields capabilities', () => {
   const userType = createSchema().getType('User');
 
-  it.each(['disabled', 'last_login', 'invitation_date'])(
+  it.each(['disabled', 'last_login', 'status', 'invitation_date'])(
     'should equal the orgaCapa of User.%s when the schema is built',
     (fieldName) => {
       // Given

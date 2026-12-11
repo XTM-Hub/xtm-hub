@@ -39,9 +39,8 @@ type User implements Node {
   first_name: String
   last_name: String
   picture: String
-  # The capabilities of country (user.resolver.ts) and the orgaCapa of disabled, last_login and invitation_date are
-  # GUARDED_USER_FIELDS_CAPABILITIES (user.security.ts), which also guards the sort and the search of the users query
-  # on these fields: change them together
+  # The capabilities of country (user.resolver.ts) and the orgaCapa of disabled, last_login, status and invitation_date
+  # are GUARDED_USER_FIELDS_CAPABILITIES (user.security.ts): change them together
   """
   Visible to the user themselves, or to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the
   organization. Resolved manually (see user.resolver.ts): there is no self-exception in the @auth directive.
@@ -65,18 +64,11 @@ type User implements Node {
   last_login: Date @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
   pending_organization_id: OrganizationId
   """
-  Also readable with MANAGE_PLATFORM_REGISTRATION: used to warn when adding an expired user to a trial bundle
-  (use-trial-user-options.ts). Nullable: a refused read answers null and adds a ForbiddenAccess error, without
-  failing the whole query.
+  Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. The trial
+  user picker reads the status of the members of an organization with OrganizationMember.status.
   """
   status: UserAccountStatus
-    @auth(
-      orgaCapa: [
-        ADMINISTRATE_ORGANIZATION
-        MANAGE_ACCESS
-        MANAGE_PLATFORM_REGISTRATION
-      ]
-    )
+    @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
   """
   Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
   """
@@ -113,8 +105,6 @@ type Query {
   usersWithCapabilitiesInOrganization(
     input: UsersWithCapabilitiesInOrganizationInput!
   ): [OrganizationMemberContact!]! @auth
-  # orderBy disabled, country, last_login or invitation_date, and a searchTerm matching the country, need the right to
-  # read those fields: see canReadGuardedUserFields (user.security.ts)
   """
   The user directory: the users of the selected organization, for its administrators, who hold ADMINISTRATE_ORGANIZATION
   or MANAGE_ACCESS on it. BYPASS is allowed too, and the platform administrator role gets the users of every

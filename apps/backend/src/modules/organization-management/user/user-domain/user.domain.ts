@@ -53,10 +53,10 @@ import { isEmpty } from '../../../../utils/utils';
 import { RolePortalDomain } from '../../../role-portal/role-portal.domain';
 import { TelemetryApp } from '../../../telemetry/telemetry.app';
 import { TelemetryHelper } from '../../../telemetry/telemetry.helper';
-import { canReadGuardedUserFields } from '../user.security';
 
-// The search of a reader who may not read the guarded User fields: paginate's applySearch also matches the country.
-// Grouped, so that an OR never escapes the organization filter or the restrictions
+// The search of the organization members, listed to readers who may not read the guarded User fields: paginate's
+// applySearch also matches the country. Grouped, so that an OR never escapes the organization filter or the
+// restrictions
 const whereUserMatchesUnguardedColumns = (
   query: Knex.QueryBuilder,
   searchTerm: string
@@ -475,15 +475,10 @@ export const UserDomain = {
         caller.selected_organization_id
       );
     }
-    // A match on a guarded field would give its value away: a caller who may not read them searches the other
-    // columns only (the users resolver refuses the ordering on them)
-    const searchesGuardedFields = canReadGuardedUserFields(caller);
-    if (opts.searchTerm && !searchesGuardedFields) {
-      whereUserMatchesUnguardedColumns(loadUserQuery, opts.searchTerm);
-    }
+    // The users query is restricted to the readers of the guarded User fields: they sort and search on them too
     return paginate<UserGenerated, UserConnection>(
       'User',
-      searchesGuardedFields ? opts : { ...opts, searchTerm: undefined },
+      opts,
       undefined,
       loadUserQuery
     );

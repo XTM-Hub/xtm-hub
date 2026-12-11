@@ -17,11 +17,7 @@ import { PortalContext } from '../../../model/portal-context';
 import { ROLE_REQUIREMENTS_NOT_MET_MESSAGE } from '../../../security/directive-graphql/directive.model';
 import { isAuthenticated } from '../../../security/directive-graphql/validator/auth.validator';
 import { securityGuard } from '../../../security/guard';
-import {
-  ErrorCode,
-  ForbiddenErrorCode,
-  UnknownErrorCode,
-} from '../../../utils/error/error.code';
+import { ErrorCode, UnknownErrorCode } from '../../../utils/error/error.code';
 import { mapToGraphQLError } from '../../../utils/error/error.mapping';
 import {
   ForbiddenAccess,
@@ -47,10 +43,7 @@ import { UserOrganizationPendingDomain } from './user-pending/user-organization-
 import { userProfileApp } from './user-profile/user.profile.app';
 import { UserAuthApp } from './user.auth.app';
 import { UserHelper } from './user.helper';
-import {
-  canReadGuardedUserFields,
-  GUARDED_USER_ORDERINGS,
-} from './user.security';
+import { canReadGuardedUserFields } from './user.security';
 
 const assertCanListenOrganizationUsers = (organizationId: string) =>
   securityGuard.assertUserIsAllowedOnOrganization(
@@ -106,17 +99,8 @@ const resolvers: Resolvers = {
       }),
     users: async (
       _,
-      { first, after, orderMode, orderBy, searchTerm, filters },
-      context
+      { first, after, orderMode, orderBy, searchTerm, filters }
     ) => {
-      // The @auth directive has loaded the capabilities of the caller. The order of the rows would give the guarded
-      // field away, so it needs the right to read it; the search is restricted in loadUserConnection
-      if (
-        GUARDED_USER_ORDERINGS.has(orderBy) &&
-        !canReadGuardedUserFields(context.user)
-      ) {
-        throw ForbiddenAccess(ForbiddenErrorCode.ForbiddenAccess);
-      }
       return UserDomain.loadUserConnection({
         first,
         after,
