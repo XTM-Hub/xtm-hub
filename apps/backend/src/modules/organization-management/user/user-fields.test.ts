@@ -10,42 +10,36 @@ import {
   TEST_ORGANIZATIONS,
 } from '../../../../tests/tests.const';
 import {
+  OrderingMode,
   OrganizationCapability,
+  ServiceRestriction,
   UserOrdering,
+  UserServiceOrdering,
 } from '../../../__generated__/resolvers-types';
 import { OrganizationId } from '../../../model/kanel/public/Organization';
 import User from '../../../model/kanel/public/User';
 import { PortalContext } from '../../../model/portal-context';
 import { ROLE_REQUIREMENTS_NOT_MET_MESSAGE } from '../../../security/directive-graphql/directive.model';
-import { ForbiddenErrorCode } from '../../../utils/error/error.code';
 import { ErrorType } from '../../../utils/error/error.type';
 import { UserDomain } from './user-domain/user.domain';
 
 // Issue #4558: country, disabled, last_login, status and invitation_date are the 5 User fields the UsersList admin
-// screen shows but a plain organization member must not read of a colleague. country has no @auth directive (it is
-// self-or-capability, resolved manually in user.resolver.ts); the other 4 carry @auth(orgaCapa: [...]).
+// screen shows. country has no @auth directive (it is self-or-capability, resolved manually in user.resolver.ts); the
+// other 4 carry @auth(orgaCapa: [...]).
 //
-// Not an access matrix: the matrix proves who may call an operation, with one refusal per call and no data. Here the
-// users query is open to every member, and each field is refused on its own, in a partial answer (data and errors
-// together) that depends on the row (self or colleague). The SECOND_ORGANIZATION contexts also hold capabilities
-// (MANAGE_PLATFORM_REGISTRATION, MANAGE_ACCESS outside the selected organization) no persona holds. The users query
-// itself keeps its @auth directive until it moves to @Guarded: until then, its sort and search are tested with
-// useGraphqlAs below.
+// The users query is restricted to organization administrators (ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the
+// selected organization, or BYPASS): who may call it is tested per persona in users-query.test.ts. This file covers
+// what the personas cannot hold: the SECOND_ORGANIZATION contexts, whose capabilities (MANAGE_PLATFORM_REGISTRATION,
+// MANAGE_ACCESS outside the selected organization) are refused the whole query, and the answer of the 5 fields, of the
+// sort and of the search to the callers it allows. The refusal of each field to a caller without capability is tested
+// through the paths open to such callers: me, for the own row, and userServiceFromSubscription, for a colleague.
 const SECOND_ORGANIZATION_ID = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID;
-const SIMPLE_ID = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID;
 const REGISTERER_ID =
   TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.ID;
 const REGISTERER_PERSONAL_SPACE_ID =
   TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.PERSONAL_SPACE_ID;
 const ADMIN_ORGA_ID =
   TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA.ID;
-const ALL_GUARDED_FIELDS = [
-  'country',
-  'last_login',
-  'disabled',
-  'status',
-  'invitation_date',
-];
 
 const COLLEAGUE_LAST_LOGIN = new Date('2026-03-04T05:06:07.000Z');
 const COLLEAGUE_INVITATION_DATE = new Date('2026-01-02T03:04:05.000Z');
@@ -66,18 +60,6 @@ const SENSITIVE_FIELDS_QUERY = `query ($searchTerm: String) {
   }
 }`;
 
-// Matches the frontend's reduced Users operation (SelectUsers/UserServiceForm/TrialsManageUsersForm/UploaderIdField)
-const ID_EMAIL_QUERY = `query {
-  users(first: 50, orderBy: email, orderMode: asc) {
-    edges {
-      node {
-        id
-        email
-      }
-    }
-  }
-}`;
-
 type SensitiveNode = {
   id: string;
   email: string;
@@ -89,9 +71,6 @@ type SensitiveNode = {
 };
 type SensitiveEdges = { node: SensitiveNode }[];
 type SensitiveFieldsData = { users: { edges: SensitiveEdges } };
-type IdEmailData = {
-  users: { edges: { node: { id: string; email: string } }[] };
-};
 
 // A member of its own, so that no seeded user is changed: its guarded fields are all set, its country unique to it,
 // and it selects the organization, so that it can also be the caller
@@ -138,6 +117,11 @@ const expectGuardedFieldsOf = (node: SensitiveNode, user: User) => {
   expect(asInstant(node.invitation_date)).toEqual(user.invitation_date);
 };
 
+type FormattedErrors = readonly {
+  message: string;
+  path?: readonly (string | number)[];
+}[];
+
 const forbiddenFieldError = (path: (string | number)[]) =>
   expect.objectContaining({
     message: ROLE_REQUIREMENTS_NOT_MET_MESSAGE,
@@ -145,32 +129,37 @@ const forbiddenFieldError = (path: (string | number)[]) =>
     extensions: { code: ErrorType.ForbiddenAccess },
   });
 
-type FormattedErrors = readonly { path?: readonly (string | number)[] }[];
-
-// Row by row, so that the test does not depend on how many members the organization has: each row answers exactly
-// the refusals expectedOn gives it, and no error falls outside a row
-const expectRefusedFieldsByRow = (
+// Exactly these fields refused under this path: each is answered null with its own refusal, and no other error falls
+// under the path
+const expectFieldsRefusedUnder = (
   errors: FormattedErrors | undefined,
-  edges: SensitiveEdges,
-  expectedOn: (index: number) => string[]
+  path: (string | number)[],
+  fields: string[]
 ) => {
-  edges.forEach((_edge, index) => {
-    const fields = expectedOn(index);
-    const onRow = (errors ?? []).filter(({ path }) => path?.[2] === index);
-    expect(onRow).toHaveLength(fields.length);
-    expect(onRow).toEqual(
-      expect.arrayContaining(
-        fields.map((field) =>
-          forbiddenFieldError(['users', 'edges', index, 'node', field])
-        )
-      )
-    );
-  });
-  const rowsTotal = edges.reduce(
-    (total, _edge, index) => total + expectedOn(index).length,
-    0
+  const under = (errors ?? []).filter(({ path: errorPath }) =>
+    path.every((step, index) => errorPath?.[index] === step)
   );
-  expect(errors ?? []).toHaveLength(rowsTotal);
+  expect(under).toHaveLength(fields.length);
+  expect(under).toEqual(
+    expect.arrayContaining(
+      fields.map((field) => forbiddenFieldError([...path, field]))
+    )
+  );
+};
+
+// The refusal of the @auth directive of the users query: the whole query, with no row, and no user loaded
+const expectQueryRefused = (
+  { data, errors }: { data?: unknown; errors?: FormattedErrors },
+  loadSpy: ReturnType<typeof vi.spyOn>
+) => {
+  expect(data).toBeNull();
+  expect(errors).toMatchObject([
+    {
+      message: ROLE_REQUIREMENTS_NOT_MET_MESSAGE,
+      extensions: { code: ErrorType.ForbiddenAccess },
+    },
+  ]);
+  expect(loadSpy).not.toHaveBeenCalled();
 };
 
 // The same caller, with the capabilities it holds on SECOND ORGA moved to its personal space while SECOND ORGA stays
@@ -202,7 +191,6 @@ const contextRegistrationOutsideSelectedOrga =
 describe('users query - access to the sensitive User fields', () => {
   const executeAsContext = TestHelper.useGraphqlAsContext();
   const executeAs = TestHelper.useGraphqlAs();
-  const executeAsUser = TestHelper.useGraphqlAsUser();
   let colleague: User;
   let cleanupColleague: () => Promise<void>;
 
@@ -214,117 +202,39 @@ describe('users query - access to the sensitive User fields', () => {
 
   afterEach(async () => {
     await cleanupColleague();
-  });
-
-  it('should answer with no errors when a member without any organization capability asks for the id and email only', async () => {
-    // Given contextSimpleUserSecondOrga: a member of SECOND ORGA without any organization capability
-
-    // When
-    const { data, errors } = await executeAsContext(
-      contextSimpleUserSecondOrga,
-      ID_EMAIL_QUERY
-    );
-
-    // Then
-    expect(errors).toBeUndefined();
-    const typed = data as unknown as IdEmailData;
-    expect(typed.users.edges).toEqual(
-      expect.arrayContaining([
-        expect.objectContaining({
-          node: expect.objectContaining({ id: toGlobalId('User', SIMPLE_ID) }),
-        }),
-      ])
-    );
-  });
-
-  it('should answer their own country, and refuse their 4 other fields, when a member without any organization capability reads their own row', async () => {
-    // Given a member of SECOND ORGA of its own, without any organization capability, with a country
-    const { colleague: caller, cleanup } = await insertColleague(
-      SECOND_ORGANIZATION_ID
-    );
-    try {
-      // When
-      const { data, errors } = await executeAsUser(
-        caller.id,
-        SENSITIVE_FIELDS_QUERY,
-        { searchTerm: caller.email }
-      );
-
-      // Then
-      const { edges } = (data as unknown as SensitiveFieldsData).users;
-      expect(edges).toHaveLength(1);
-      expect(edgeOf(edges, caller.id).node).toMatchObject({
-        country: caller.country,
-        last_login: null,
-        disabled: null,
-        status: null,
-        invitation_date: null,
-      });
-      expectRefusedFieldsByRow(errors, edges, () => [
-        'last_login',
-        'disabled',
-        'status',
-        'invitation_date',
-      ]);
-    } finally {
-      await cleanup();
-    }
+    vi.restoreAllMocks();
   });
 
   it.each([
     {
       label: 'has no organization capability',
       context: contextSimpleUserSecondOrga,
-      callerId: SIMPLE_ID,
+    },
+    {
+      label: 'holds only MANAGE_PLATFORM_REGISTRATION',
+      context: contextRegistererUserSecondOrga,
     },
     {
       label:
         'holds MANAGE_ACCESS on an organization that is not the selected one',
       context: contextManageAccessOutsideSelectedOrga,
-      callerId: REGISTERER_ID,
     },
     {
       label:
         'holds MANAGE_PLATFORM_REGISTRATION on an organization that is not the selected one',
       context: contextRegistrationOutsideSelectedOrga,
-      callerId: REGISTERER_ID,
     },
   ])(
-    'should refuse the 5 fields of a colleague and all but country on self when the caller $label',
-    async ({ context, callerId }) => {
+    'should refuse the whole query and load no user when the caller $label',
+    async ({ context }) => {
       // Given
-      const caller = await TestHelper.user.load({ id: callerId });
+      const loadSpy = vi.spyOn(UserDomain, 'loadUserConnection');
 
       // When
-      const { data, errors } = await executeAsContext(
-        context,
-        SENSITIVE_FIELDS_QUERY
-      );
+      const response = await executeAsContext(context, SENSITIVE_FIELDS_QUERY);
 
       // Then
-      const { edges } = (data as unknown as SensitiveFieldsData).users;
-      const self = edgeOf(edges, callerId);
-      const other = edgeOf(edges, colleague.id);
-      expect(self.node).toMatchObject({
-        country: caller.country,
-        last_login: null,
-        disabled: null,
-        status: null,
-        invitation_date: null,
-      });
-      expect(other.node).toMatchObject({
-        country: null,
-        last_login: null,
-        disabled: null,
-        status: null,
-        invitation_date: null,
-      });
-      // Every field but country on self, the 5 on any other row
-      expectRefusedFieldsByRow(errors, edges, (index) =>
-        index === self.index
-          ? ['last_login', 'disabled', 'status', 'invitation_date']
-          : ALL_GUARDED_FIELDS
-      );
+      expectQueryRefused(response, loadSpy);
     }
   );
 
@@ -375,42 +285,6 @@ describe('users query - access to the sensitive User fields', () => {
     expect(edges).toHaveLength(1);
     expectGuardedFieldsOf(edgeOf(edges, colleague.id).node, colleague);
   });
-
-  it('should answer status but refuse disabled, last_login and invitation_date everywhere, and country on a colleague, when the caller holds only MANAGE_PLATFORM_REGISTRATION', async () => {
-    // Given
-    const registerer = await TestHelper.user.load({ id: REGISTERER_ID });
-
-    // When
-    const { data, errors } = await executeAsContext(
-      contextRegistererUserSecondOrga,
-      SENSITIVE_FIELDS_QUERY
-    );
-
-    // Then
-    const { edges } = (data as unknown as SensitiveFieldsData).users;
-    const self = edgeOf(edges, REGISTERER_ID);
-    const other = edgeOf(edges, colleague.id);
-    expect(self.node).toMatchObject({
-      country: registerer.country,
-      status: registerer.status,
-      last_login: null,
-      disabled: null,
-      invitation_date: null,
-    });
-    expect(other.node).toMatchObject({
-      country: null,
-      status: colleague.status,
-      last_login: null,
-      disabled: null,
-      invitation_date: null,
-    });
-    // status is readable everywhere, country on self only
-    expectRefusedFieldsByRow(errors, edges, (index) =>
-      index === self.index
-        ? ['last_login', 'disabled', 'invitation_date']
-        : ['country', 'last_login', 'disabled', 'invitation_date']
-    );
-  });
 });
 
 const ORDERED_USERS_QUERY = `query ($orderBy: UserOrdering!) {
@@ -428,19 +302,6 @@ const GUARDED_ORDERINGS = [
   UserOrdering.InvitationDate,
 ];
 
-const expectOrderingRefused = (
-  errors: FormattedErrors | undefined,
-  loadSpy: ReturnType<typeof vi.spyOn>
-) => {
-  expect(errors).toMatchObject([
-    {
-      message: ForbiddenErrorCode.ForbiddenAccess,
-      extensions: { code: ErrorType.ForbiddenAccess },
-    },
-  ]);
-  expect(loadSpy).not.toHaveBeenCalled();
-};
-
 const CAPABILITIES = {
   organization: [
     OrganizationCapability.AdministrateOrganization,
@@ -457,51 +318,51 @@ describe('users query - sort on a sensitive User field', () => {
   });
 
   it.each([
-    { persona: 'filigranMember', orderBy: UserOrdering.Disabled },
-    { persona: 'filigranMember', orderBy: UserOrdering.Country },
-    { persona: 'filigranMember', orderBy: UserOrdering.LastLogin },
-    { persona: 'filigranMember', orderBy: UserOrdering.InvitationDate },
+    ...GUARDED_ORDERINGS.map((orderBy) => ({
+      persona: 'filigranMember' as const,
+      orderBy,
+    })),
+    { persona: 'filigranMember', orderBy: UserOrdering.Email },
+    { persona: 'filigranMember', orderBy: UserOrdering.LastName },
     {
       persona: 'otherOrganizationCapabilitiesHolder',
       orderBy: UserOrdering.LastLogin,
     },
   ] as const)(
-    'should refuse with FORBIDDEN_ACCESS and load no user when $persona orders by $orderBy',
+    'should refuse the whole query and load no user when $persona orders by $orderBy',
     async ({ persona, orderBy }) => {
       // Given
       const loadSpy = vi.spyOn(UserDomain, 'loadUserConnection');
 
       // When
-      const { errors } = await executeAs(persona, ORDERED_USERS_QUERY, {
+      const response = await executeAs(persona, ORDERED_USERS_QUERY, {
         orderBy,
       });
 
       // Then
-      expectOrderingRefused(errors, loadSpy);
+      expectQueryRefused(response, loadSpy);
     }
   );
 
   it.each(GUARDED_ORDERINGS)(
-    'should refuse with FORBIDDEN_ACCESS and load no user when a caller holding MANAGE_ACCESS outside the selected organization orders by %s',
+    'should refuse the whole query and load no user when a caller holding MANAGE_ACCESS outside the selected organization orders by %s',
     async (orderBy) => {
       // Given contextManageAccessOutsideSelectedOrga: MANAGE_ACCESS on its personal space, SECOND ORGA selected
       const loadSpy = vi.spyOn(UserDomain, 'loadUserConnection');
 
       // When
-      const { errors } = await executeAsContext(
+      const response = await executeAsContext(
         contextManageAccessOutsideSelectedOrga,
         ORDERED_USERS_QUERY,
         { orderBy }
       );
 
       // Then
-      expectOrderingRefused(errors, loadSpy);
+      expectQueryRefused(response, loadSpy);
     }
   );
 
   it.each([
-    { persona: 'filigranMember', orderBy: UserOrdering.Email },
-    { persona: 'filigranMember', orderBy: UserOrdering.LastName },
     {
       persona: 'holds:organization:ADMINISTRATE_ORGANIZATION',
       orderBy: UserOrdering.LastLogin,
@@ -550,46 +411,50 @@ describe('users query - search on a sensitive User field', () => {
 
   afterEach(async () => {
     await cleanupColleague();
+    vi.restoreAllMocks();
   });
 
-  it('should not find the colleague when a member without the capabilities searches by its country', async () => {
-    // Given filigranMember, without the capabilities, and a Filigran colleague with a unique country
+  it.each([
+    { persona: 'filigranMember', searchedBy: 'country' },
+    { persona: 'filigranMember', searchedBy: 'email' },
+  ] as const)(
+    'should refuse the whole query and load no user when $persona searches by the $searchedBy of a colleague',
+    async ({ persona, searchedBy }) => {
+      // Given filigranMember, without the capabilities, and a Filigran colleague with a unique country
+      const loadSpy = vi.spyOn(UserDomain, 'loadUserConnection');
 
-    // When
-    const { data, errors } = await executeAs(
-      'filigranMember',
-      SEARCHED_USERS_QUERY,
-      { searchTerm: colleague.country }
-    );
+      // When
+      const response = await executeAs(persona, SEARCHED_USERS_QUERY, {
+        searchTerm: colleague[searchedBy],
+      });
 
-    // Then
-    expect(errors).toBeUndefined();
-    expect(data).toEqual({ users: { edges: [] } });
-  });
+      // Then
+      expectQueryRefused(response, loadSpy);
+    }
+  );
 
-  it('should not find the colleague when a caller holding MANAGE_ACCESS outside the selected organization searches by its country', async () => {
+  it('should refuse the whole query and load no user when a caller holding MANAGE_ACCESS outside the selected organization searches by the country of a colleague', async () => {
     // Given contextManageAccessOutsideSelectedOrga, and a colleague in SECOND ORGA, the organization it selects
     const { colleague: secondOrgaColleague, cleanup } = await insertColleague(
       SECOND_ORGANIZATION_ID
     );
+    const loadSpy = vi.spyOn(UserDomain, 'loadUserConnection');
     try {
       // When
-      const { data, errors } = await executeAsContext(
+      const response = await executeAsContext(
         contextManageAccessOutsideSelectedOrga,
         SEARCHED_USERS_QUERY,
         { searchTerm: secondOrgaColleague.country }
       );
 
       // Then
-      expect(errors).toBeUndefined();
-      expect(data).toEqual({ users: { edges: [] } });
+      expectQueryRefused(response, loadSpy);
     } finally {
       await cleanup();
     }
   });
 
   it.each([
-    { persona: 'filigranMember', searchedBy: 'email' },
     { persona: 'holds:organization:MANAGE_ACCESS', searchedBy: 'country' },
     {
       persona: 'holds:organization:ADMINISTRATE_ORGANIZATION',
@@ -613,4 +478,113 @@ describe('users query - search on a sensitive User field', () => {
       });
     }
   );
+});
+
+const ME_QUERY = `query {
+  me { id country last_login disabled status invitation_date }
+}`;
+
+describe('me query - sensitive User fields of the caller', () => {
+  const executeAsUser = TestHelper.useGraphqlAsUser();
+
+  it('should answer their own country, and refuse their 4 other fields, when a member without any organization capability reads their own account', async () => {
+    // Given a member of SECOND ORGA of its own, without any organization capability, its 5 fields set
+    const { colleague: caller, cleanup } = await insertColleague(
+      SECOND_ORGANIZATION_ID
+    );
+    try {
+      // When
+      const { data, errors } = await executeAsUser(caller.id, ME_QUERY, {});
+
+      // Then
+      expect((data as unknown as { me: SensitiveNode }).me).toMatchObject({
+        country: caller.country,
+        last_login: null,
+        disabled: null,
+        status: null,
+        invitation_date: null,
+      });
+      expectFieldsRefusedUnder(
+        errors,
+        ['me'],
+        ['last_login', 'disabled', 'status', 'invitation_date']
+      );
+      expect(errors).toHaveLength(4);
+    } finally {
+      await cleanup();
+    }
+  });
+});
+
+const USER_SERVICES_QUERY = `query ($subscriptionId: SubscriptionId!) {
+  userServiceFromSubscription(
+    first: 50
+    orderBy: ${UserServiceOrdering.Email}
+    orderMode: ${OrderingMode.Asc}
+    subscription_id: $subscriptionId
+  ) {
+    edges {
+      node {
+        user { id country last_login disabled status invitation_date }
+      }
+    }
+  }
+}`;
+
+type UserServicesData = {
+  userServiceFromSubscription: {
+    edges: { node: { user: SensitiveNode } }[];
+  };
+};
+
+describe('userServiceFromSubscription query - sensitive User fields of a colleague', () => {
+  const executeAs = TestHelper.useGraphqlAs({
+    capabilities: { service: [ServiceRestriction.ManageAccess] },
+  });
+
+  it('should refuse the 5 fields of a colleague when a service manager without organization capability lists the users of the service', async () => {
+    // Given a service of Filigran the persona manages, where a Filigran colleague has a user service, its 5 fields set
+    const scene = await TestHelper.userServiceScene.create();
+    try {
+      await TestHelper.user.update(
+        { id: scene.targetUserId },
+        {
+          country: `country-${uuidv4()}`,
+          disabled: false,
+          last_login: COLLEAGUE_LAST_LOGIN,
+          invitation_date: COLLEAGUE_INVITATION_DATE,
+        }
+      );
+
+      // When
+      const { data, errors } = await executeAs(
+        'holds:service:MANAGE_ACCESS',
+        USER_SERVICES_QUERY,
+        { subscriptionId: scene.subscription.id },
+        { serviceInstanceId: scene.serviceInstance.id }
+      );
+
+      // Then
+      const { edges } = (data as unknown as UserServicesData)
+        .userServiceFromSubscription;
+      const index = edges.findIndex(
+        ({ node }) => node.user.id === toGlobalId('User', scene.targetUserId)
+      );
+      expect(index).toBeGreaterThanOrEqual(0);
+      expect(edges[index]?.node.user).toMatchObject({
+        country: null,
+        last_login: null,
+        disabled: null,
+        status: null,
+        invitation_date: null,
+      });
+      expectFieldsRefusedUnder(
+        errors,
+        ['userServiceFromSubscription', 'edges', index, 'node', 'user'],
+        ['country', 'last_login', 'disabled', 'status', 'invitation_date']
+      );
+    } finally {
+      await scene.cleanup();
+    }
+  });
 });
