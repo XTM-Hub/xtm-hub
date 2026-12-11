@@ -2271,6 +2271,11 @@ export type Query = {
   userOrganizations: Array<Organization>;
   userServiceCapabilities: UserServiceCapabilitiesResponse;
   userServiceFromSubscription?: Maybe<UserServiceConnection>;
+  /**
+   * The user directory: the users of the selected organization, for its administrators, who hold ADMINISTRATE_ORGANIZATION
+   * or MANAGE_ACCESS on it. BYPASS is allowed too, and the platform administrator role gets the users of every
+   * organization. The user pickers list the members of an organization with organizationMembers instead.
+   */
   users: UserConnection;
   usersWithCapabilitiesInOrganization: Array<OrganizationMemberContact>;
   votingRound?: Maybe<VotingRound>;

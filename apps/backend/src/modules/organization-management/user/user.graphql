@@ -115,6 +115,11 @@ type Query {
   ): [OrganizationMemberContact!]! @auth
   # orderBy disabled, country, last_login or invitation_date, and a searchTerm matching the country, need the right to
   # read those fields: see canReadGuardedUserFields (user.security.ts)
+  """
+  The user directory: the users of the selected organization, for its administrators, who hold ADMINISTRATE_ORGANIZATION
+  or MANAGE_ACCESS on it. BYPASS is allowed too, and the platform administrator role gets the users of every
+  organization. The user pickers list the members of an organization with organizationMembers instead.
+  """
   users(
     first: Int!
     after: ID
@@ -122,7 +127,7 @@ type Query {
     orderMode: OrderingMode!
     searchTerm: String
     filters: [Filter!]
-  ): UserConnection! @auth
+  ): UserConnection! @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
   pendingUsers(
     first: Int!
     after: ID
