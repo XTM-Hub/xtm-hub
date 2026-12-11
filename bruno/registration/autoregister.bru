@@ -17,8 +17,8 @@ headers {
 }
 
 body:graphql {
-  mutation AutoRegisterPlatform($platform: PlatformInput!) {
-    autoRegisterPlatform(platform: $platform) {
+  mutation AutoRegisterPlatform($input: AutoRegisterPlatformInput!) {
+    autoRegisterPlatform(input: $input) {
       success
     }
   }
@@ -26,12 +26,20 @@ body:graphql {
 
 body:graphql:vars {
   {
-    "platform": {
-      "contract": "",
-      "id": "{{platformId}}",
-      "title": "",
-      "url": "",
-      "version": ""
+    "input": {
+      "platform": {
+        "contract": "",
+        "id": "{{platformId}}",
+        "title": "",
+        "url": "",
+        "version": ""
+      },
+      "publicKey": {
+        "kty": "OKP",
+        "crv": "Ed25519",
+        "x": "",
+        "kid": ""
+      }
     }
   }
 }
@@ -53,5 +61,10 @@ docs {
   A platform sends either the assertion header or the token headers, never both on purpose: with
   XTM-Hub-Platform-Assertion (a JWS signed by the key it enrolled, disabled here), the token headers are ignored and a
   refused assertion is never retried as a token. A platform that enrolled a key gets PLATFORM_TOKEN_REFUSED for its
-  token. This mutation still reads the platform token of a trial deployment, so it needs the token headers today.
+  token. This mutation reads the platform token of a trial deployment, so it needs the token headers.
+
+  With input.publicKey (the public JWK of the platform), the registration holds that key and no token, and the
+  deployment token is consumed: it no longer authenticates anything, here, as a platform credential or in contact us.
+  Without publicKey, the registration keeps the deployment token as its own: deprecated, a platform that has a key
+  sends it. Nothing is removed before the token path closes.
 }

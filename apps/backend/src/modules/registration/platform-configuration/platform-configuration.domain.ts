@@ -20,26 +20,40 @@ import { ErrorCode } from '../../../utils/error/error.code';
 import { formatRawObject } from '../../../utils/query-raw.util';
 import { isUuid } from '../../../utils/uuid.util';
 import { DeploymentRequestDomain } from '../../deployment/deployment.domain';
+import { PLATFORM_ASSERTION_KID_MAX_LENGTH } from '../../security-management/token/platform-assertion.util';
 import type { PlatformConfigurationInput } from '../registration.domain';
 import { platformIdentifierMappedByServiceDefinitionIdentifier } from '../registration.mapping';
 
 // A platform URL is stored and rendered as a link: only web schemes, never javascript: or file:.
 export const PlatformUrlSchema = z.url({ protocol: /^https?$/ });
 
-const PlatformConfigurationValidationSchema = z
-  .object({
-    registerer_id: z.uuid(),
-    platform_id: z.uuid(),
-    tenant_id: z.string().min(1).optional(),
-    tenant_name: z.string().min(1).optional(),
-    platform_url: PlatformUrlSchema,
-    platform_title: z.string().min(1),
-    platform_version: z.string().min(1).optional(),
-    platform_contract: z.enum(PlatformContract),
-    last_connectivity_check: z.date().optional(),
+const PlatformConfigurationFieldsSchema = z.object({
+  registerer_id: z.uuid(),
+  platform_id: z.uuid(),
+  tenant_id: z.string().min(1).optional(),
+  tenant_name: z.string().min(1).optional(),
+  platform_url: PlatformUrlSchema,
+  platform_title: z.string().min(1),
+  platform_version: z.string().min(1).optional(),
+  platform_contract: z.enum(PlatformContract),
+  last_connectivity_check: z.date().optional(),
+});
+
+// A token or a public key, never both (the platformconfiguration_credential_check constraint allows both).
+const PlatformConfigurationValidationSchema = z.union([
+  PlatformConfigurationFieldsSchema.extend({
     token: z.uuid(),
-  })
-  .strict();
+    public_key: z.null(),
+    public_key_id: z.null(),
+    key_enrolled_at: z.null(),
+  }).strict(),
+  PlatformConfigurationFieldsSchema.extend({
+    token: z.null(),
+    public_key: z.string().min(1),
+    public_key_id: z.string().min(1).max(PLATFORM_ASSERTION_KID_MAX_LENGTH),
+    key_enrolled_at: z.date(),
+  }).strict(),
+]);
 
 export type FullPlatformConfiguration = {
   platformConfiguration: PlatformConfiguration;
@@ -284,23 +298,12 @@ export const PlatformConfigurationDomain = {
     return row !== undefined;
   },
 
-  // A registration holds a key or a token, not both: a platform registered again with a token (a downgraded product)
-  // gives its key up.
-  clearEnrolledKey: async (
-    service_instance_id: ServiceInstanceId
-  ): Promise<void> => {
-    await db<PlatformConfiguration>('PlatformConfiguration')
-      .where('service_instance_id', '=', service_instance_id)
-      .update({ public_key: null, public_key_id: null, key_enrolled_at: null });
-  },
-
   // Stores the key and revokes the token in one conditional statement, on an active registration only (an
   // unregistered one no longer vouches for its token), and only when it holds no key or this very key (same kid and
   // same x: a kid alone does not name the key, another key pair may reuse it): of two concurrent
   // enrollments with the same token, the second waits for the first, then matches nothing, so a second key can never
   // replace the first one here. A trial registers with the token of its deployment request, which no longer vouches for
-  // it once it holds a key: that token is replaced in the same transaction by one nobody knows, since the column cannot
-  // be null.
+  // it once it holds a key: that token is marked consumed in the same transaction.
   enrollKey: async ({
     platform_id,
     tenant_id,
@@ -341,7 +344,7 @@ export const PlatformConfigurationDomain = {
         .returning('*');
 
       if (enrolled) {
-        await DeploymentRequestDomain.retirePlatformTokenOfServiceInstance(
+        await DeploymentRequestDomain.consumePlatformTokensOfServiceInstance(
           enrolled.service_instance_id
         );
       }
@@ -455,6 +458,40 @@ export const PlatformConfigurationDomain = {
       .where('service_instance_id', '=', serviceInstanceId);
   },
 
+  // Updates the registration only while it holds no key: an enrollment that committed meanwhile is never overwritten.
+  // Whether it was updated.
+  updateConfigurationWithoutKey: async (
+    serviceInstanceId: ServiceInstanceId,
+    mutator: PlatformConfigurationMutator
+  ): Promise<boolean> => {
+    const updated = await db<PlatformConfiguration>('PlatformConfiguration')
+      .update(
+        mutator.status === PlatformConfigurationStatus.Active
+          ? { ...mutator, unregistered_at: null }
+          : mutator
+      )
+      .where('service_instance_id', '=', serviceInstanceId)
+      .whereNull('public_key_id')
+      .returning('service_instance_id');
+    return updated.length > 0;
+  },
+
+  // Creates the registration of a service instance, never replaces it. Whether it was created.
+  insertConfigurationIfAbsent: async (
+    serviceInstanceId: ServiceInstanceId,
+    config: PlatformConfigurationInput
+  ): Promise<boolean> => {
+    const inserted = await db<PlatformConfiguration>('PlatformConfiguration')
+      .insert({
+        service_instance_id: serviceInstanceId,
+        ...config,
+      })
+      .onConflict('service_instance_id')
+      .ignore()
+      .returning('service_instance_id');
+    return inserted.length > 0;
+  },
+
   createConfiguration: async (
     serviceInstanceId: ServiceInstanceId,
     config: PlatformConfigurationInput
@@ -465,20 +502,23 @@ export const PlatformConfigurationDomain = {
     });
   },
 
+  // Whether the registration was written: false when it already holds a key.
   upsertConfiguration: async (
     serviceInstanceId: ServiceInstanceId,
     config: PlatformConfigurationInput
-  ) => {
-    await db<PlatformConfiguration>('PlatformConfiguration')
+  ): Promise<boolean> => {
+    const written = await db<PlatformConfiguration>('PlatformConfiguration')
       .insert({
         service_instance_id: serviceInstanceId,
         ...config,
       })
+      .returning('service_instance_id')
       .onConflict('service_instance_id')
       .merge()
       // A registration that enrolled a key no longer has a token: a deployment token read before the enrollment
       // committed must not come back next to the key, nor replace it.
       .whereNull('PlatformConfiguration.public_key_id');
+    return written.length > 0;
   },
 
   deleteConfigurationBy: async (conditions: PlatformConfigurationMutator) => {

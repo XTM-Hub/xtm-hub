@@ -206,6 +206,7 @@ export const mockAutoRegisterPlatformInput = (overrides?: Partial<AutoRegisterPl
     return {
         existing_users_count: overrides && overrides.hasOwnProperty('existing_users_count') ? overrides.existing_users_count! : 1197,
         platform: overrides && overrides.hasOwnProperty('platform') ? overrides.platform! : relationshipsToOmit.has('PlatformInput') ? {} as PlatformInput : mockPlatformInput({}, relationshipsToOmit),
+        publicKey: overrides && overrides.hasOwnProperty('publicKey') ? overrides.publicKey! : relationshipsToOmit.has('PlatformPublicKeyInput') ? {} as PlatformPublicKeyInput : mockPlatformPublicKeyInput({}, relationshipsToOmit),
     };
 };
 
@@ -1852,6 +1853,7 @@ export const mockRegisterPlatformInput = (overrides?: Partial<RegisterPlatformIn
         identifier: overrides && overrides.hasOwnProperty('identifier') ? overrides.identifier! : PlatformIdentifier.Openaev,
         organizationId: overrides && overrides.hasOwnProperty('organizationId') ? overrides.organizationId! : 'dbbeaee4-dfc3-4531-92ed-06f6747a3f39',
         platform: overrides && overrides.hasOwnProperty('platform') ? overrides.platform! : relationshipsToOmit.has('PlatformInput') ? {} as PlatformInput : mockPlatformInput({}, relationshipsToOmit),
+        publicKey: overrides && overrides.hasOwnProperty('publicKey') ? overrides.publicKey! : relationshipsToOmit.has('PlatformPublicKeyInput') ? {} as PlatformPublicKeyInput : mockPlatformPublicKeyInput({}, relationshipsToOmit),
     };
 };
 

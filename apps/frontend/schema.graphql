@@ -1644,6 +1644,12 @@ input RegisterPlatformInput {
   organizationId: ID!
   platform: PlatformInput!
   identifier: PlatformIdentifier!
+
+  """
+  The public key of the platform, from its register link. With it, the registration holds this key and no token: it
+  replaces the key or the token the registration held. Without it, the registration gets a new token.
+  """
+  publicKey: PlatformPublicKeyInput
 }
 
 input CanUnregisterPlatformInput {
@@ -1652,7 +1658,10 @@ input CanUnregisterPlatformInput {
 }
 
 type RegistrationResponse {
-  token: String!
+  """
+  The token of a registration without public key, null when the platform registered with its public key.
+  """
+  token: String @deprecated(reason: "Register with publicKey instead: a registration with a public key gets no token.")
   organizationName: String
 }
 
@@ -1830,6 +1839,12 @@ input RegisteredPlatformByPlatformIdInput {
 input AutoRegisterPlatformInput {
   platform: PlatformInput!
   existing_users_count: Int
+
+  """
+  The public key of the trial platform. With it, the registration holds this key and no token, and the platform token
+  of the deployment request can no longer be used. Without it, the registration keeps that token.
+  """
+  publicKey: PlatformPublicKeyInput
 }
 
 """

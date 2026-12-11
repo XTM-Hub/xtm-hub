@@ -55,6 +55,19 @@ export const TestDeploymentHelper = {
         .whereIn('id', serviceInstanceIds)
         .del();
     },
+    // Deletes a deployment request made by createWithServiceInstanceAndSubscription, with its service instance.
+    deleteWithServiceInstanceAndSubscription: async ({
+      id,
+      service_instance_id,
+    }: DeploymentRequest) => {
+      await DeploymentRequestDomain.deleteDeploymentRequestBy({ id });
+      await db<Subscription>('Subscription')
+        .where('service_instance_id', '=', service_instance_id)
+        .del();
+      await db<ServiceInstance>('ServiceInstance')
+        .where('id', '=', service_instance_id)
+        .del();
+    },
     update: async (field: DeploymentRequestMutator) => {
       await db<DeploymentRequest>('DeploymentRequest').update(field);
     },

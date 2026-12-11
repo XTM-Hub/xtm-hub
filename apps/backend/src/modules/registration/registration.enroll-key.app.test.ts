@@ -14,6 +14,7 @@ import {
 } from '../../__generated__/resolvers-types';
 import { requestContext } from '../../context/request.context';
 import {
+  AlreadyExistsErrorCode,
   BadRequestErrorCode,
   UnauthenticatedErrorCode,
 } from '../../utils/error/error.code';
@@ -442,9 +443,16 @@ describe('registration app, enrollPlatformKey', () => {
       });
     });
 
-    describe('after the platform registered again with a token', () => {
-      // An administrator of the organization the platform is registered in registers it again.
-      const registerAgain = (platformId: string) => {
+    describe('after the platform was unregistered and registered again with a token', () => {
+      // The platform is unregistered, then an administrator of its organization registers it again.
+      const registerAgain = async (platformId: string) => {
+        await TestHelper.platformConfiguration.update(
+          { platform_id: platformId },
+          {
+            status: PlatformConfigurationStatus.Inactive,
+            unregistered_at: new Date(),
+          }
+        );
         requestContext.set(requestContextAdminSecondOrga);
         return RegistrationApp.registerPlatform({
           organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
@@ -494,7 +502,7 @@ describe('registration app, enrollPlatformKey', () => {
       });
     });
 
-    it('should clear a key enrolled after the registration was read when the platform registers again', async () => {
+    it('should refuse the registration when a key is enrolled after the registration was read', async () => {
       // Given
       const caller = await createCaller();
       const key = await createKey({ platformId: caller.platformId });
@@ -514,7 +522,7 @@ describe('registration app, enrollPlatformKey', () => {
       requestContext.set(requestContextAdminSecondOrga);
 
       // When
-      const { token } = await RegistrationApp.registerPlatform({
+      const call = RegistrationApp.registerPlatform({
         organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
         platform: {
           id: caller.platformId,
@@ -527,9 +535,12 @@ describe('registration app, enrollPlatformKey', () => {
       });
 
       // Then
+      // The enrollment runs in the registration's transaction here, so the refusal rolls it back too: the token stays.
+      await expect(call).rejects.toThrow(
+        AlreadyExistsErrorCode.PlatformAlreadyRegistered
+      );
       expect(await loadConfiguration(caller.platformId)).toMatchObject({
-        token,
-        public_key_id: null,
+        token: caller.token,
       });
     });
 

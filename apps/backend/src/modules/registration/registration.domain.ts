@@ -30,7 +30,10 @@ import Subscription, {
 } from '../../model/kanel/public/Subscription';
 import { UserId } from '../../model/kanel/public/User';
 import { securityGuard } from '../../security/guard';
-import { ErrorCode } from '../../utils/error/error.code';
+import {
+  AlreadyExistsErrorCode,
+  ErrorCode,
+} from '../../utils/error/error.code';
 import { escapeLikePattern } from '../../utils/format';
 import { OrganizationDomain } from '../organization-management/organization/organization.domain';
 import { selectOrganizationIdsWithCapabilityUserEmailLike } from '../organization-management/user/user-domain/user.domain';
@@ -54,9 +57,24 @@ export type PlatformConfigurationInput = {
   platform_version?: string;
   platform_contract: PlatformContract;
   last_connectivity_check: Date;
-  token: string;
   commercial_model?: CommercialModel;
-};
+} & PlatformCredentialInput;
+
+// A registration holds a token or a public key, never both: every write of a credential sets all four columns.
+export type PlatformCredentialInput =
+  | {
+      token: string;
+      public_key: null;
+      public_key_id: null;
+      key_enrolled_at: null;
+    }
+  | {
+      token: null;
+      // The JSON of a PlatformPublicKey (jsonb column).
+      public_key: string;
+      public_key_id: string;
+      key_enrolled_at: Date;
+    };
 
 export interface DomainRegisteredPlatform extends PlatformConfigurationModel {
   identifier: ServiceDefinitionIdentifier;
@@ -307,10 +325,13 @@ export const RegistrationDomain = {
     configuration,
     serviceInstanceId,
     targetOrganizationId,
+    withoutKeyOnly = false,
   }: {
     configuration: PlatformConfigurationInput;
     serviceInstanceId: ServiceInstanceId;
     targetOrganizationId: OrganizationId;
+    // The registration is connected with a token: it must still hold no key when it is written.
+    withoutKeyOnly?: boolean;
   }): Promise<PlatformTakeover | null> => {
     const user = requestContext.requireUser();
     await securityGuard.assertUserIsAllowedOnOrganization(user, {
@@ -369,11 +390,27 @@ export const RegistrationDomain = {
       };
     }
 
-    // Active again: updateConfiguration clears unregistered_at.
-    await PlatformConfigurationDomain.updateConfiguration(serviceInstanceId, {
+    // Active again: the update clears unregistered_at.
+    const activeConfiguration = {
       ...configuration,
       status: PlatformConfigurationStatus.Active,
-    });
+    };
+    if (!withoutKeyOnly) {
+      await PlatformConfigurationDomain.updateConfiguration(
+        serviceInstanceId,
+        activeConfiguration
+      );
+      return takeover;
+    }
+    // A key enrolled since the registration was read: the platform is connected with its key, never overridden.
+    const isUpdated =
+      await PlatformConfigurationDomain.updateConfigurationWithoutKey(
+        serviceInstanceId,
+        activeConfiguration
+      );
+    if (!isUpdated) {
+      throw new Error(AlreadyExistsErrorCode.PlatformAlreadyRegistered);
+    }
     return takeover;
   },
 

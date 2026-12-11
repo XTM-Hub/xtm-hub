@@ -30,8 +30,11 @@ import {
   FullPlatformConfiguration,
   PLATFORM_KEY_UNIQUE_CONSTRAINT,
   PlatformConfigurationDomain,
-  PlatformPublicKey,
 } from './platform-configuration/platform-configuration.domain';
+import {
+  toPublicJwk,
+  toStoredPublicKey,
+} from './platform-configuration/platform-public-key';
 
 // An OpenAEV instance enrolls all its tenants in one call: bounded, since each tenant costs a signature check.
 export const MAX_ENROLLED_TENANTS = 500;
@@ -73,21 +76,6 @@ enum KeyEnrollmentRefusal {
   REPLAYED = 'REPLAYED',
 }
 
-// A GraphQL input sends an omitted optional field as undefined, an explicit one as null: the JWK has no null member.
-const toJwk = (publicKey: PlatformPublicKeyInput): Record<string, unknown> =>
-  Object.fromEntries(
-    Object.entries(publicKey).filter(([, value]) => value != null)
-  );
-
-const toStoredKey = ({ x, kid }: PlatformPublicJwk): PlatformPublicKey => ({
-  kty: 'OKP',
-  crv: 'Ed25519',
-  x,
-  kid,
-  alg: 'EdDSA',
-  use: 'sig',
-});
-
 const isSameKey = (stored: unknown, publicKey: PlatformPublicJwk): boolean =>
   isValidPublicJwk(stored) &&
   stored.kid === publicKey.kid &&
@@ -120,7 +108,7 @@ const proveKeyPossession = async <TenantId extends string | null>(
       KeyEnrollmentRefusal.MISSING_ASSERTION
     );
   }
-  const jwk = toJwk(publicKey);
+  const jwk = toPublicJwk(publicKey);
   const verification = await verifyPlatformAssertion(assertion, {
     platformId,
     publicJwk: jwk,
@@ -204,7 +192,7 @@ const enrollRegistrationKey = async (
           platform_id: platformId,
           tenant_id: tenantId,
           token,
-          publicKey: toStoredKey(publicKey),
+          publicKey: toStoredPublicKey(publicKey),
         })
       );
       if (enrolled) {

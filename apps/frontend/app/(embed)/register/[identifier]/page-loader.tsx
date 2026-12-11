@@ -3,6 +3,7 @@
 import Loader from '@/components/Loader';
 import { RegistrationContextProvider } from '@/components/registration/Context';
 import { Register } from '@/components/registration/register';
+import { parsePublicKeyParameter } from '@/components/registration/register/register.utils';
 import useDecodedQuery from '@/hooks/use-decoded-query';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import { throwOnFirstLoadError } from '@/lib/query-client';
@@ -15,6 +16,7 @@ import {
 } from '@graphql/generated';
 import { registrationKeys } from '@graphql/registration/registration.keys';
 import { redirect, useParams } from 'next/navigation';
+import { useMemo } from 'react';
 
 export const PageLoader = () => {
   const { identifier } = useParams<{ identifier: PlatformIdentifier }>();
@@ -30,16 +32,24 @@ export const PageLoader = () => {
     platform_version,
     tenant_id,
     state,
+    public_key,
   } = useDecodedQuery();
 
   // The platform is only messaged on this origin: without one, it could never get the result.
   const platformOrigin = getUrlOrigin(platform_url);
+  // A platform that sends its public key registers with it and gets no token back.
+  // Memoized: a new object on each render would recreate the register callback.
+  const publicKey = useMemo(
+    () => parsePublicKeyParameter(public_key),
+    [public_key]
+  );
   const areParametersValid =
     platform_id &&
     platform_title &&
     platform_url &&
     platformOrigin &&
-    platform_contract;
+    platform_contract &&
+    publicKey !== undefined;
   if (!areParametersValid) {
     return redirect('/');
   }
@@ -76,6 +86,7 @@ export const PageLoader = () => {
         isPlatformRegistered={data.isPlatformRegistered}
         platform={platform}
         platformOrigin={platformOrigin}
+        publicKey={publicKey ?? undefined}
         state={state ?? undefined}
       />
     </RegistrationContextProvider>
