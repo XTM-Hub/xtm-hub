@@ -1,27 +1,29 @@
+import { PortalContext } from '@/components/me/AppPortalContext';
+import {
+  canListOrganizationMembers,
+  retryUnlessOrganizationNotFound,
+} from '@/components/organization/members/organization-member-picker.utils';
 import { useKeepSelectedOptions } from '@/hooks/use-keep-selected-options';
 import { useTranslate } from '@/hooks/use-translate';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import { DEBOUNCE_TIME } from '@/utils/constant';
 import {
-  FilterKey,
-  OrderingMode,
+  OrganizationMembersForTrialPickerQuery,
+  OrganizationMembersForTrialPickerQueryVariables,
   useMeOrganizationDomainsQuery,
+  useOrganizationMembersForTrialPickerQuery,
   UserAccountStatus,
-  UserOrdering,
-  UsersForTrialPickerQuery,
-  UsersForTrialPickerQueryVariables,
-  useUsersForTrialPickerQuery,
 } from '@graphql/generated';
 import { meOrganizationDomainsKeys } from '@graphql/me/me.keys';
-import { usersForTrialPickerKeys } from '@graphql/user/users.keys';
+import { organizationMembersForTrialPickerKeys } from '@graphql/organization/organization.keys';
 import { keepPreviousData } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { useDebounceCallback } from 'usehooks-ts';
 import { toNewEmailEntry, TrialUserOption } from './manage-trial.const';
 import { canInviteEmail, getUserStatusLabel } from './manage-trial.utils';
 
 type OrganizationUser =
-  UsersForTrialPickerQuery['users']['edges'][number]['node'];
+  OrganizationMembersForTrialPickerQuery['organizationMembers']['edges'][number]['node'];
 
 interface UseTrialUserOptionsParams {
   organizationId?: string | null;
@@ -41,6 +43,7 @@ export const useTrialUserOptions = ({
   canInviteOutsideOrganizationDomains,
 }: UseTrialUserOptionsParams) => {
   const t = useTranslate();
+  const { me } = useContext(PortalContext);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedValues, setSelectedValues] = useState<string[]>([]);
 
@@ -48,24 +51,26 @@ export const useTrialUserOptions = ({
     setSearchTerm(value.trim());
   }, DEBOUNCE_TIME);
 
-  const usersVariables: UsersForTrialPickerQueryVariables = {
+  const usersVariables: OrganizationMembersForTrialPickerQueryVariables = {
+    organizationId: organizationId ?? '',
     first: USERS_PAGE_SIZE,
-    orderBy: UserOrdering.Email,
-    orderMode: OrderingMode.Asc,
-    filters: organizationId
-      ? [{ key: FilterKey.OrganizationId, value: [organizationId] }]
-      : [],
     searchTerm: searchTerm || null,
   };
   const {
     data: usersData,
     isSuccess,
     isPlaceholderData,
-  } = useUsersForTrialPickerQuery(portalGraphqlClient, usersVariables, {
-    queryKey: usersForTrialPickerKeys.list(usersVariables),
-    enabled: !!organizationId,
-    placeholderData: keepPreviousData,
-  });
+  } = useOrganizationMembersForTrialPickerQuery(
+    portalGraphqlClient,
+    usersVariables,
+    {
+      queryKey: organizationMembersForTrialPickerKeys.list(usersVariables),
+      enabled: canListOrganizationMembers(me, organizationId),
+      placeholderData: keepPreviousData,
+      // An organization without a member list leaves the picker empty at once
+      retry: retryUnlessOrganizationNotFound,
+    }
+  );
 
   const isInviteRestrictedToDomains =
     canInviteUsers && !canInviteOutsideOrganizationDomains;
@@ -85,7 +90,7 @@ export const useTrialUserOptions = ({
   );
 
   const organizationUsers = useMemo(
-    () => (usersData?.users.edges ?? []).map(({ node }) => node),
+    () => (usersData?.organizationMembers.edges ?? []).map(({ node }) => node),
     [usersData]
   );
 

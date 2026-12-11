@@ -85,3 +85,46 @@ query OrganizationMembers(
     }
   }
 }
+
+# The options of the user pickers: never the status, which a member without
+# capability may not read and whose refusal would fail the whole query
+query OrganizationMembersForPicker(
+  $organizationId: OrganizationId!
+  $first: Int!
+  $searchTerm: String
+) {
+  organizationMembers(
+    organizationId: $organizationId
+    first: $first
+    searchTerm: $searchTerm
+  ) {
+    edges {
+      node {
+        id
+        email
+      }
+    }
+  }
+}
+
+# The trial user picker also reads the status, to warn when an expired member
+# is added: its screen requires a capability that may read it
+query OrganizationMembersForTrialPicker(
+  $organizationId: OrganizationId!
+  $first: Int!
+  $searchTerm: String
+) {
+  organizationMembers(
+    organizationId: $organizationId
+    first: $first
+    searchTerm: $searchTerm
+  ) {
+    edges {
+      node {
+        id
+        email
+        status
+      }
+    }
+  }
+}

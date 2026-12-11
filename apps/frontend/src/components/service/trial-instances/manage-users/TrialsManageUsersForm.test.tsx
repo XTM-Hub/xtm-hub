@@ -1,23 +1,16 @@
-import {
-  USER_LIST_ORDER_BY_KEY,
-  USER_LIST_ORDER_MODE_KEY,
-} from '@/components/admin/user/user-list-localstorage';
 import { TrialsManageUsersForm } from '@/components/service/trial-instances/manage-users/TrialsManageUsersForm';
 import { mockMutationHook } from '@/utils/test/mock-mutation-hook';
 import testRender from '@/utils/test/test-render';
 import {
-  FilterKey,
-  OrderingMode,
+  OrganizationMembersForPickerQuery,
+  OrganizationMembersForPickerQueryVariables,
   ServiceGroupName,
   ServiceGroupsQuery,
-  UserOrdering,
-  UsersQuery,
-  UsersQueryVariables,
 } from '@graphql/generated';
 import { serviceGroupsKeys } from '@graphql/service-group/service-group.keys';
 import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const GROUP_ID = 'group-1';
 const GROUP_NAME = ServiceGroupName.Admin;
@@ -28,10 +21,17 @@ const OTHER_USER_ID = 'user-2';
 const OTHER_USER_EMAIL = 'other@filigran.io';
 const VALIDATE_LABEL = 'Utils.Validate';
 const ORGANIZATION_ID = 'organization-1';
+// The organizations testRender signs the user in with: its selected
+// organization, and its personal space
+const SELECTED_ORGANIZATION_ID = 'org-test-456';
+const PERSONAL_SPACE_ID = 'mock_id';
 const LOADER_TEST_ID = 'loader';
+// The answer of organizationMembers for a personal space that is not the
+// user's, which a platform administrator reaches through its trial
+const ORGANIZATION_NOT_FOUND = new Error('ORGANIZATION_NOT_FOUND');
 
-const USERS: UsersQuery = {
-  users: {
+const USERS: OrganizationMembersForPickerQuery = {
+  organizationMembers: {
     edges: [
       {
         node: {
@@ -49,11 +49,15 @@ const USERS: UsersQuery = {
   },
 };
 
-type UsersQueryOptions = {
+type MembersQueryOptions = {
+  enabled: boolean;
   placeholderData?: unknown;
+  retry: (failureCount: number, error: Error) => boolean;
   throwOnError: (
     error: Error,
-    query: { state: { data: UsersQuery | undefined } }
+    query: {
+      state: { data: OrganizationMembersForPickerQuery | undefined };
+    }
   ) => boolean;
 };
 
@@ -115,7 +119,7 @@ vi.mock('@graphql/generated', async (importOriginal) => {
     await import('@/utils/test/mock-generated-query');
   return {
     ...(await mockGeneratedQueryHooks(importOriginal, {
-      useUsersQuery: mocks.usersQuery,
+      useOrganizationMembersForPickerQuery: mocks.usersQuery,
       useServiceGroupsQuery: mocks.useServiceGroupsQuery,
     })),
     useUpdateServiceGroupsMutation: mocks.useUpdateServiceGroupsMutation,
@@ -126,19 +130,29 @@ vi.mock('@/components/Loader', () => ({
   default: () => <div data-testid="loader" />,
 }));
 
-const FIRST_LOAD_VARIABLES: UsersQueryVariables = {
-  first: 50,
-  orderMode: OrderingMode.Asc,
-  orderBy: UserOrdering.Email,
+// No search: as many members as a page of organizationMembers holds
+const FIRST_LOAD_VARIABLES: OrganizationMembersForPickerQueryVariables = {
+  organizationId: ORGANIZATION_ID,
+  first: 100,
   searchTerm: null,
-  filters: [{ key: FilterKey.OrganizationId, value: [ORGANIZATION_ID] }],
 };
 
 const lastQueryVariables = () =>
-  mocks.usersQuery.mock.lastCall?.[1] as UsersQueryVariables;
+  mocks.usersQuery.mock
+    .lastCall?.[1] as OrganizationMembersForPickerQueryVariables;
 
 const lastQueryOptions = () =>
-  mocks.usersQuery.mock.lastCall?.[2] as UsersQueryOptions;
+  mocks.usersQuery.mock.lastCall?.[2] as MembersQueryOptions;
+
+const renderFormOf = (organizationId: string | undefined) =>
+  testRender(
+    <TrialsManageUsersForm
+      onCancel={vi.fn()}
+      onCompleted={vi.fn()}
+      organizationId={organizationId}
+      serviceInstanceId={SERVICE_INSTANCE_ID}
+    />
+  );
 
 const renderTrialsManageUsersForm = () => {
   const queryClient = new QueryClient();
@@ -196,11 +210,6 @@ describe('TrialsManageUsersForm', () => {
     mockMutationHook(mocks.useUpdateServiceGroupsMutation, 'success');
   });
 
-  // The user list stores its sort in localStorage, which the tests share
-  afterEach(() => {
-    localStorage.clear();
-  });
-
   it('should disable the validate button while the service groups update is in flight', async () => {
     // Given a service groups update in flight
     mockMutationHook(mocks.useUpdateServiceGroupsMutation, 'success', {
@@ -217,7 +226,7 @@ describe('TrialsManageUsersForm', () => {
     ).toBeDisabled();
   });
 
-  it('should load the users of the trial organization', () => {
+  it('should load a full page of members of the trial organization', () => {
     // When
     renderTrialsManageUsersForm();
 
@@ -225,22 +234,53 @@ describe('TrialsManageUsersForm', () => {
     expect(lastQueryVariables()).toEqual(FIRST_LOAD_VARIABLES);
   });
 
-  it('should sort by email, ascending, when the user list stored a sort on last_login', () => {
-    // Given the user list sorted on a field a member may not read
-    localStorage.setItem(
-      USER_LIST_ORDER_BY_KEY,
-      JSON.stringify(UserOrdering.LastLogin)
-    );
-    localStorage.setItem(
-      USER_LIST_ORDER_MODE_KEY,
-      JSON.stringify(OrderingMode.Desc)
-    );
-
+  it('should load the members of the selected organization when the trial names none', () => {
     // When
-    renderTrialsManageUsersForm();
+    renderFormOf(undefined);
 
     // Then
-    expect(lastQueryVariables()).toEqual(FIRST_LOAD_VARIABLES);
+    expect(lastQueryVariables()).toEqual({
+      ...FIRST_LOAD_VARIABLES,
+      organizationId: SELECTED_ORGANIZATION_ID,
+    });
+  });
+
+  it('should show the groups without loading any member when the trial belongs to the personal space of the user', () => {
+    // Given
+    mocks.usersQuery.mockReturnValue({ data: undefined });
+
+    // When
+    renderFormOf(PERSONAL_SPACE_ID);
+
+    // Then
+    expect(lastQueryOptions().enabled).toBe(false);
+    expect(
+      screen.getByRole('combobox', { name: GROUP_NAME })
+    ).toBeInTheDocument();
+  });
+
+  it('should show the groups with no member, instead of the error page, when the organization of the trial has no member list', () => {
+    // Given
+    mocks.usersQuery.mockReturnValue({
+      data: undefined,
+      error: ORGANIZATION_NOT_FOUND,
+    });
+
+    // When
+    renderFormOf(ORGANIZATION_ID);
+
+    // Then
+    const options = lastQueryOptions();
+    expect(
+      options.throwOnError(ORGANIZATION_NOT_FOUND, {
+        state: { data: undefined },
+      })
+    ).toBe(false);
+    expect(options.retry(0, ORGANIZATION_NOT_FOUND)).toBe(false);
+    expect(screen.queryByTestId(LOADER_TEST_ID)).not.toBeInTheDocument();
+    expect(
+      screen.getByRole('combobox', { name: GROUP_NAME })
+    ).toBeInTheDocument();
   });
 
   it('should not keep previous users, its variables never change', () => {
@@ -275,7 +315,7 @@ describe('TrialsManageUsersForm', () => {
     expect(shouldThrow).toBe(expected);
   });
 
-  it('should show the loader until the users are loaded', () => {
+  it('should show the loader until the members are loaded', () => {
     // Given
     mocks.usersQuery.mockReturnValue({ data: undefined });
 

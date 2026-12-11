@@ -4569,6 +4569,24 @@ export type OrganizationMembersQueryVariables = Exact<{
 
 export type OrganizationMembersQuery = { __typename?: 'Query', organizationMembers: { __typename?: 'OrganizationMemberConnection', totalCount: number, edges: Array<{ __typename?: 'OrganizationMemberEdge', node: { __typename?: 'OrganizationMember', id: any, email: string, first_name: string | null, last_name: string | null, capabilities: Array<OrganizationCapability> } }> } };
 
+export type OrganizationMembersForPickerQueryVariables = Exact<{
+  organizationId: Scalars['OrganizationId']['input'];
+  first: Scalars['Int']['input'];
+  searchTerm: InputMaybe<Scalars['String']['input']>;
+}>;
+
+
+export type OrganizationMembersForPickerQuery = { __typename?: 'Query', organizationMembers: { __typename?: 'OrganizationMemberConnection', edges: Array<{ __typename?: 'OrganizationMemberEdge', node: { __typename?: 'OrganizationMember', id: any, email: string } }> } };
+
+export type OrganizationMembersForTrialPickerQueryVariables = Exact<{
+  organizationId: Scalars['OrganizationId']['input'];
+  first: Scalars['Int']['input'];
+  searchTerm: InputMaybe<Scalars['String']['input']>;
+}>;
+
+
+export type OrganizationMembersForTrialPickerQuery = { __typename?: 'Query', organizationMembers: { __typename?: 'OrganizationMemberConnection', edges: Array<{ __typename?: 'OrganizationMemberEdge', node: { __typename?: 'OrganizationMember', id: any, email: string, status: UserAccountStatus | null } }> } };
+
 export type RegisteredSaasPlatformDataQueryVariables = Exact<{
   input: RegisteredSaasPlatformDataInput;
 }>;
@@ -5226,28 +5244,6 @@ export type UsersWithCapabilitiesInOrganizationQueryVariables = Exact<{
 
 
 export type UsersWithCapabilitiesInOrganizationQuery = { __typename?: 'Query', usersWithCapabilitiesInOrganization: Array<{ __typename?: 'OrganizationMemberContact', id: string, email: string, first_name: string | null, last_name: string | null }> };
-
-export type UsersQueryVariables = Exact<{
-  first: Scalars['Int']['input'];
-  orderBy: UserOrdering;
-  orderMode: OrderingMode;
-  filters: InputMaybe<Array<Filter> | Filter>;
-  searchTerm: InputMaybe<Scalars['String']['input']>;
-}>;
-
-
-export type UsersQuery = { __typename?: 'Query', users: { __typename?: 'UserConnection', edges: Array<{ __typename?: 'UserEdge', node: { __typename?: 'User', id: string, email: string } }> } };
-
-export type UsersForTrialPickerQueryVariables = Exact<{
-  first: Scalars['Int']['input'];
-  orderBy: UserOrdering;
-  orderMode: OrderingMode;
-  filters: InputMaybe<Array<Filter> | Filter>;
-  searchTerm: InputMaybe<Scalars['String']['input']>;
-}>;
-
-
-export type UsersForTrialPickerQuery = { __typename?: 'Query', users: { __typename?: 'UserConnection', edges: Array<{ __typename?: 'UserEdge', node: { __typename?: 'User', id: string, email: string, status: UserAccountStatus | null } }> } };
 
 export type PendingUsersQueryVariables = Exact<{
   first: Scalars['Int']['input'];
@@ -9322,6 +9318,131 @@ useInfiniteOrganizationMembersQuery.getKey = (variables: OrganizationMembersQuer
 useInfiniteOrganizationMembersQuery.getRootKey = () => ['OrganizationMembers.infinite'] as const;
 useOrganizationMembersQuery.fetcher = (client: GraphQLClient, variables: OrganizationMembersQueryVariables, headers?: RequestInit['headers']) => fetcher<OrganizationMembersQuery, OrganizationMembersQueryVariables>(client, OrganizationMembersDocument, variables, headers);
 
+export const OrganizationMembersForPickerDocument = `
+    query OrganizationMembersForPicker($organizationId: OrganizationId!, $first: Int!, $searchTerm: String) {
+  organizationMembers(
+    organizationId: $organizationId
+    first: $first
+    searchTerm: $searchTerm
+  ) {
+    edges {
+      node {
+        id
+        email
+      }
+    }
+  }
+}
+    `;
+
+export const useOrganizationMembersForPickerQuery = <
+      TData = OrganizationMembersForPickerQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: OrganizationMembersForPickerQueryVariables,
+      options?: Omit<UseQueryOptions<OrganizationMembersForPickerQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<OrganizationMembersForPickerQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<OrganizationMembersForPickerQuery, TError, TData>(
+      {
+    queryKey: ['OrganizationMembersForPicker', variables],
+    queryFn: fetcher<OrganizationMembersForPickerQuery, OrganizationMembersForPickerQueryVariables>(client, OrganizationMembersForPickerDocument, variables, headers),
+    ...options
+  }
+    )};
+
+useOrganizationMembersForPickerQuery.getKey = (variables: OrganizationMembersForPickerQueryVariables) => ['OrganizationMembersForPicker', variables];
+useOrganizationMembersForPickerQuery.getRootKey = () => ['OrganizationMembersForPicker'] as const;
+export const useInfiniteOrganizationMembersForPickerQuery = <
+      TData = InfiniteData<OrganizationMembersForPickerQuery>,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: OrganizationMembersForPickerQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<OrganizationMembersForPickerQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<OrganizationMembersForPickerQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useInfiniteQuery<OrganizationMembersForPickerQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? ['OrganizationMembersForPicker.infinite', variables],
+      queryFn: (metaData) => fetcher<OrganizationMembersForPickerQuery, OrganizationMembersForPickerQueryVariables>(client, OrganizationMembersForPickerDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteOrganizationMembersForPickerQuery.getKey = (variables: OrganizationMembersForPickerQueryVariables) => ['OrganizationMembersForPicker.infinite', variables];
+useInfiniteOrganizationMembersForPickerQuery.getRootKey = () => ['OrganizationMembersForPicker.infinite'] as const;
+useOrganizationMembersForPickerQuery.fetcher = (client: GraphQLClient, variables: OrganizationMembersForPickerQueryVariables, headers?: RequestInit['headers']) => fetcher<OrganizationMembersForPickerQuery, OrganizationMembersForPickerQueryVariables>(client, OrganizationMembersForPickerDocument, variables, headers);
+
+export const OrganizationMembersForTrialPickerDocument = `
+    query OrganizationMembersForTrialPicker($organizationId: OrganizationId!, $first: Int!, $searchTerm: String) {
+  organizationMembers(
+    organizationId: $organizationId
+    first: $first
+    searchTerm: $searchTerm
+  ) {
+    edges {
+      node {
+        id
+        email
+        status
+      }
+    }
+  }
+}
+    `;
+
+export const useOrganizationMembersForTrialPickerQuery = <
+      TData = OrganizationMembersForTrialPickerQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: OrganizationMembersForTrialPickerQueryVariables,
+      options?: Omit<UseQueryOptions<OrganizationMembersForTrialPickerQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<OrganizationMembersForTrialPickerQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<OrganizationMembersForTrialPickerQuery, TError, TData>(
+      {
+    queryKey: ['OrganizationMembersForTrialPicker', variables],
+    queryFn: fetcher<OrganizationMembersForTrialPickerQuery, OrganizationMembersForTrialPickerQueryVariables>(client, OrganizationMembersForTrialPickerDocument, variables, headers),
+    ...options
+  }
+    )};
+
+useOrganizationMembersForTrialPickerQuery.getKey = (variables: OrganizationMembersForTrialPickerQueryVariables) => ['OrganizationMembersForTrialPicker', variables];
+useOrganizationMembersForTrialPickerQuery.getRootKey = () => ['OrganizationMembersForTrialPicker'] as const;
+export const useInfiniteOrganizationMembersForTrialPickerQuery = <
+      TData = InfiniteData<OrganizationMembersForTrialPickerQuery>,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: OrganizationMembersForTrialPickerQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<OrganizationMembersForTrialPickerQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<OrganizationMembersForTrialPickerQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useInfiniteQuery<OrganizationMembersForTrialPickerQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? ['OrganizationMembersForTrialPicker.infinite', variables],
+      queryFn: (metaData) => fetcher<OrganizationMembersForTrialPickerQuery, OrganizationMembersForTrialPickerQueryVariables>(client, OrganizationMembersForTrialPickerDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteOrganizationMembersForTrialPickerQuery.getKey = (variables: OrganizationMembersForTrialPickerQueryVariables) => ['OrganizationMembersForTrialPicker.infinite', variables];
+useInfiniteOrganizationMembersForTrialPickerQuery.getRootKey = () => ['OrganizationMembersForTrialPicker.infinite'] as const;
+useOrganizationMembersForTrialPickerQuery.fetcher = (client: GraphQLClient, variables: OrganizationMembersForTrialPickerQueryVariables, headers?: RequestInit['headers']) => fetcher<OrganizationMembersForTrialPickerQuery, OrganizationMembersForTrialPickerQueryVariables>(client, OrganizationMembersForTrialPickerDocument, variables, headers);
+
 export const RegisteredSaasPlatformDataDocument = `
     query RegisteredSaasPlatformData($input: RegisteredSaasPlatformDataInput!) {
   registeredSaasPlatformData(input: $input) {
@@ -12817,135 +12938,6 @@ export const useInfiniteUsersWithCapabilitiesInOrganizationQuery = <
 useInfiniteUsersWithCapabilitiesInOrganizationQuery.getKey = (variables: UsersWithCapabilitiesInOrganizationQueryVariables) => ['UsersWithCapabilitiesInOrganization.infinite', variables];
 useInfiniteUsersWithCapabilitiesInOrganizationQuery.getRootKey = () => ['UsersWithCapabilitiesInOrganization.infinite'] as const;
 useUsersWithCapabilitiesInOrganizationQuery.fetcher = (client: GraphQLClient, variables: UsersWithCapabilitiesInOrganizationQueryVariables, headers?: RequestInit['headers']) => fetcher<UsersWithCapabilitiesInOrganizationQuery, UsersWithCapabilitiesInOrganizationQueryVariables>(client, UsersWithCapabilitiesInOrganizationDocument, variables, headers);
-
-export const UsersDocument = `
-    query Users($first: Int!, $orderBy: UserOrdering!, $orderMode: OrderingMode!, $filters: [Filter!], $searchTerm: String) {
-  users(
-    first: $first
-    orderBy: $orderBy
-    orderMode: $orderMode
-    filters: $filters
-    searchTerm: $searchTerm
-  ) {
-    edges {
-      node {
-        id
-        email
-      }
-    }
-  }
-}
-    `;
-
-export const useUsersQuery = <
-      TData = UsersQuery,
-      TError = unknown
-    >(
-      client: GraphQLClient,
-      variables: UsersQueryVariables,
-      options?: Omit<UseQueryOptions<UsersQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<UsersQuery, TError, TData>['queryKey'] },
-      headers?: RequestInit['headers']
-    ) => {
-    
-    return useQuery<UsersQuery, TError, TData>(
-      {
-    queryKey: ['Users', variables],
-    queryFn: fetcher<UsersQuery, UsersQueryVariables>(client, UsersDocument, variables, headers),
-    ...options
-  }
-    )};
-
-useUsersQuery.getKey = (variables: UsersQueryVariables) => ['Users', variables];
-useUsersQuery.getRootKey = () => ['Users'] as const;
-export const useInfiniteUsersQuery = <
-      TData = InfiniteData<UsersQuery>,
-      TError = unknown
-    >(
-      client: GraphQLClient,
-      variables: UsersQueryVariables,
-      options: Omit<UseInfiniteQueryOptions<UsersQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<UsersQuery, TError, TData>['queryKey'] },
-      headers?: RequestInit['headers']
-    ) => {
-    
-    return useInfiniteQuery<UsersQuery, TError, TData>(
-      (() => {
-    const { queryKey: optionsQueryKey, ...restOptions } = options;
-    return {
-      queryKey: optionsQueryKey ?? ['Users.infinite', variables],
-      queryFn: (metaData) => fetcher<UsersQuery, UsersQueryVariables>(client, UsersDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
-      ...restOptions
-    }
-  })()
-    )};
-
-useInfiniteUsersQuery.getKey = (variables: UsersQueryVariables) => ['Users.infinite', variables];
-useInfiniteUsersQuery.getRootKey = () => ['Users.infinite'] as const;
-useUsersQuery.fetcher = (client: GraphQLClient, variables: UsersQueryVariables, headers?: RequestInit['headers']) => fetcher<UsersQuery, UsersQueryVariables>(client, UsersDocument, variables, headers);
-
-export const UsersForTrialPickerDocument = `
-    query UsersForTrialPicker($first: Int!, $orderBy: UserOrdering!, $orderMode: OrderingMode!, $filters: [Filter!], $searchTerm: String) {
-  users(
-    first: $first
-    orderBy: $orderBy
-    orderMode: $orderMode
-    filters: $filters
-    searchTerm: $searchTerm
-  ) {
-    edges {
-      node {
-        id
-        email
-        status
-      }
-    }
-  }
-}
-    `;
-
-export const useUsersForTrialPickerQuery = <
-      TData = UsersForTrialPickerQuery,
-      TError = unknown
-    >(
-      client: GraphQLClient,
-      variables: UsersForTrialPickerQueryVariables,
-      options?: Omit<UseQueryOptions<UsersForTrialPickerQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<UsersForTrialPickerQuery, TError, TData>['queryKey'] },
-      headers?: RequestInit['headers']
-    ) => {
-    
-    return useQuery<UsersForTrialPickerQuery, TError, TData>(
-      {
-    queryKey: ['UsersForTrialPicker', variables],
-    queryFn: fetcher<UsersForTrialPickerQuery, UsersForTrialPickerQueryVariables>(client, UsersForTrialPickerDocument, variables, headers),
-    ...options
-  }
-    )};
-
-useUsersForTrialPickerQuery.getKey = (variables: UsersForTrialPickerQueryVariables) => ['UsersForTrialPicker', variables];
-useUsersForTrialPickerQuery.getRootKey = () => ['UsersForTrialPicker'] as const;
-export const useInfiniteUsersForTrialPickerQuery = <
-      TData = InfiniteData<UsersForTrialPickerQuery>,
-      TError = unknown
-    >(
-      client: GraphQLClient,
-      variables: UsersForTrialPickerQueryVariables,
-      options: Omit<UseInfiniteQueryOptions<UsersForTrialPickerQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<UsersForTrialPickerQuery, TError, TData>['queryKey'] },
-      headers?: RequestInit['headers']
-    ) => {
-    
-    return useInfiniteQuery<UsersForTrialPickerQuery, TError, TData>(
-      (() => {
-    const { queryKey: optionsQueryKey, ...restOptions } = options;
-    return {
-      queryKey: optionsQueryKey ?? ['UsersForTrialPicker.infinite', variables],
-      queryFn: (metaData) => fetcher<UsersForTrialPickerQuery, UsersForTrialPickerQueryVariables>(client, UsersForTrialPickerDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
-      ...restOptions
-    }
-  })()
-    )};
-
-useInfiniteUsersForTrialPickerQuery.getKey = (variables: UsersForTrialPickerQueryVariables) => ['UsersForTrialPicker.infinite', variables];
-useInfiniteUsersForTrialPickerQuery.getRootKey = () => ['UsersForTrialPicker.infinite'] as const;
-useUsersForTrialPickerQuery.fetcher = (client: GraphQLClient, variables: UsersForTrialPickerQueryVariables, headers?: RequestInit['headers']) => fetcher<UsersForTrialPickerQuery, UsersForTrialPickerQueryVariables>(client, UsersForTrialPickerDocument, variables, headers);
 
 export const PendingUsersDocument = `
     query PendingUsers($first: Int!, $after: ID, $orderBy: UserOrdering!, $orderMode: OrderingMode!, $filters: [Filter!], $searchTerm: String) {

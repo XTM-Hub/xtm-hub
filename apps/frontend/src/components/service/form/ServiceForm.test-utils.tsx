@@ -22,9 +22,9 @@ import {
   FiligranProduct,
   IntegrationType,
   LicenseType,
+  useOrganizationMembersForPickerQuery,
   useSolutionCategoriesListQuery,
   useUseCasesListQuery,
-  useUsersQuery,
 } from '@graphql/generated';
 import '@testing-library/jest-dom/vitest';
 import { screen, waitFor, within } from '@testing-library/react';
@@ -204,10 +204,10 @@ export const renderServiceForm = <Values,>(
       },
     },
   } as ReturnType<typeof useUseCasesListQuery>);
-  // The users offered as authors.
-  vi.mocked(useUsersQuery).mockReturnValue({
-    data: { users: { edges: [] } },
-  } as unknown as ReturnType<typeof useUsersQuery>);
+  // The members offered as authors.
+  vi.mocked(useOrganizationMembersForPickerQuery).mockReturnValue({
+    data: { organizationMembers: { edges: [] } },
+  } as unknown as ReturnType<typeof useOrganizationMembersForPickerQuery>);
 
   return {
     handleSubmit,
