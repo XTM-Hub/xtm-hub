@@ -14,7 +14,6 @@ jobs:
       !startsWith(github.event.pull_request.title, '[Snyk]')
     permissions:
       contents: read
-      issues: read
     steps:
       - uses: Slashgear/action-check-pr-title@76166c63ec0b25cdbe693e5e972e83ca186313fb
         with:
@@ -33,18 +32,15 @@ jobs:
               fix(security): hide the server headers (private#170)
 
       # The issue of the title must be open: a closed one is usually a forgotten "private" prefix (#151 of xtm-hub-private
-      # written #151 reaches the closed xtm-hub#151) or a typo. A pull request of this repository runs its own copy of the
-      # rules; one from a fork runs the default branch copy. GitHub gives no secret to a pull request from a fork: it reads
-      # the issue with GITHUB_TOKEN, which cannot see xtm-hub-private, so a (private#N) title from a fork fails.
+      # written #151 reaches the closed xtm-hub#151) or a typo. Pull requests come from branches of this repository: the
+      # check runs the rules of the pull request and reads the issue with the project app token.
       - name: Checkout the project dates rules
         uses: actions/checkout@v6
         with:
-          ref: ${{ github.event.pull_request.head.repo.full_name == github.repository && github.sha || github.event.repository.default_branch }}
           sparse-checkout: .github/actions/project-dates
           persist-credentials: false
 
       - name: Create a token that reads the issues of xtm-hub-private
-        if: github.event.pull_request.head.repo.full_name == github.repository
         uses: actions/create-github-app-token@v3
         id: app-token
         with:
@@ -55,7 +51,7 @@ jobs:
       - name: Check that the issue of the title is open
         uses: actions/github-script@v9
         with:
-          github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
+          github-token: ${{ steps.app-token.outputs.token }}
           script: |
             const { parseIssueRef, titleIssueProblem, titleIssueRef } = await import(`${process.env.GITHUB_WORKSPACE}/.github/actions/project-dates/project-dates-lib.mjs`);
             const ref = titleIssueRef(context.payload.pull_request.title);

@@ -261,9 +261,8 @@ Two checks keep a wrong reference from touching the wrong task:
   with and fails when it is closed, does not exist or is a pull request: a closed issue is usually a forgotten
   `private` prefix (xtm-hub-private#151 written `#151` reaches the closed xtm-hub#151). The error says to reopen the
   issue or to switch prefix, then to run the check again: reopening an issue does not rerun it. Only the title is
-  checked, a body may cite closed issues on purpose. The issue is read with the project app token. A pull request from
-  a fork gets no secret and reads it with `GITHUB_TOKEN`, which cannot see xtm-hub-private: a `(private#N)` title
-  from a fork fails as a missing issue.
+  checked, a body may cite closed issues on purpose. The issue is read with the project app token: pull requests come
+  from branches of this repository, a pull request from a fork gets no secret and fails this check.
 - **Only an author who can write to xtm-hub touches a private issue.** When the references include a private issue,
   the "Extract issue numbers" step of `pr-issue-automation.yml` reads the author's role on xtm-hub
   (`getCollaboratorPermissionLevel`). Below `admin`, `maintain` or `write`, it drops the private references, keeps the
@@ -282,7 +281,7 @@ The title check, on every pull request event that can change the title or the is
 flowchart TD
   A["pull_request: opened, edited, reopened,<br/>ready_for_review, synchronize<br/>(not Renovate, Dependabot, Snyk)"] --> B{"Title is<br/>type(scope): description (#N)<br/>or (private#N)?"}
   B -- no --> F1[Fail: title convention]
-  B -- yes --> D["Read the issue: app token,<br/>GITHUB_TOKEN for a fork"]
+  B -- yes --> D["Read the issue<br/>with the app token"]
   D --> H{"Issue missing,<br/>a pull request or closed?"}
   H -- yes --> F2["Fail: reopen it or switch<br/>#N / private#N, rerun"]
   H -- no --> P[Pass]
@@ -363,7 +362,8 @@ has a 10 second deadline and never carries the GitHub token, and an alert, like 
 A pull request of this repository runs its own copy of the action, so a change to it runs on its own pull request; a
 pull request from a fork runs the default branch copy. `pr-issue-automation.yml` (`extractIssueRefs`, `isPrivateRef`,
 `canWrite`, `parseIssueRef`) and `pr-conventions.yml` (`titleIssueRef`, `titleIssueProblem`, `isPrivateRef`, `parseIssueRef`) import
-`project-dates-lib.mjs` the same way: keep those exports when changing it, a fork runs them from the default branch.
+`project-dates-lib.mjs`: keep those exports when changing it, `pr-issue-automation.yml` runs them from the default
+branch for a pull request from a fork.
 
 The rules live in `.github/actions/project-dates/project-dates-lib.mjs`, covered by `project-dates.test.mjs` (Node's
 built-in runner, run by the `backend` leg of `run-lint`). Run it with
