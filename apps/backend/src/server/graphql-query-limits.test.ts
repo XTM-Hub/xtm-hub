@@ -377,3 +377,62 @@ describe('the subscription only rule', () => {
     expect(errors.map((error) => error.message)).toEqual([REFUSAL]);
   });
 });
+
+describe('unpaginated public lists', () => {
+  const listSchema = buildSchema(`
+    type Item { id: ID! }
+    type Query {
+      publicDocumentsByServiceSlug(serviceInstanceSlug: String!): [Item!]!
+      otherList: [Item!]!
+    }
+  `);
+  const validateList = (query: string) =>
+    validate(listSchema, parse(query), [
+      ...specifiedRules,
+      createQueryLimitsRule({
+        maxDepth: 10,
+        maxAliases: 1000,
+        maxCost: MAX_PAGE_SIZE * 3,
+      }),
+    ]).map((error) => error.message);
+
+  it('should accept one read of the list', () => {
+    // When
+    const errors = validateList(
+      '{ publicDocumentsByServiceSlug(serviceInstanceSlug: "a") { id } }'
+    );
+
+    // Then
+    expect(errors).toEqual([]);
+  });
+
+  it('should refuse the list repeated under aliases', () => {
+    // Given
+    const query = `{ ${Array.from(
+      { length: 5 },
+      (_, i) =>
+        `a${i}: publicDocumentsByServiceSlug(serviceInstanceSlug: "a") { id }`
+    ).join(' ')} }`;
+
+    // When
+    const errors = validateList(query);
+
+    // Then
+    expect(errors).toHaveLength(1);
+    expect(errors[0]).toMatch(/^Query cost \d+ exceeds the limit of 1500$/);
+  });
+
+  it('should keep counting any other unpaginated list as one', () => {
+    // Given
+    const query = `{ ${Array.from(
+      { length: 5 },
+      (_, i) => `a${i}: otherList { id }`
+    ).join(' ')} }`;
+
+    // When
+    const errors = validateList(query);
+
+    // Then
+    expect(errors).toEqual([]);
+  });
+});

@@ -34,6 +34,14 @@ interface QueryCost {
   cost: number;
 }
 
+// Unpaginated lists an anonymous caller can read, each one a database read of every row of a service: counted at
+// MAX_PAGE_SIZE instead of 1, so repeating one under aliases is measured for what it makes the API read. Named
+// `Type.field`; every other unpaginated list still counts 1 (see pageSizeOf).
+export const UNPAGINATED_PUBLIC_LISTS: ReadonlySet<string> = new Set([
+  'Query.publicDocumentsByServiceSlug',
+  'Query.publicDocumentSlugsByServiceSlug',
+]);
+
 const NO_COST: QueryCost = { depth: 0, aliases: 0, cost: 0 };
 
 // The parts of the graphql types the measure reads. Duck-typed, never `instanceof` nor `getNamedType`: a schema built
@@ -71,7 +79,8 @@ const namedTypeOf = (type: unknown): MeasuredType | undefined => {
  */
 const pageSizeOf = (
   field: FieldNode,
-  definition: MeasuredField | undefined
+  definition: MeasuredField | undefined,
+  parentTypeName?: string
 ): number => {
   const pageSizeArguments = (definition?.args ?? [])
     .filter(
@@ -84,7 +93,9 @@ const pageSizeOf = (
     );
   const [mainPageSize] = pageSizeArguments;
   if (!mainPageSize) {
-    return 1;
+    return UNPAGINATED_PUBLIC_LISTS.has(`${parentTypeName}.${field.name.value}`)
+      ? MAX_PAGE_SIZE
+      : 1;
   }
   const setSizes = pageSizeArguments.flatMap(({ name }) => {
     const value = field.arguments?.find(
@@ -161,7 +172,8 @@ const createCostMeasurer = (context: ValidationContext) => {
           : NO_COST;
         depth = Math.max(depth, child.depth + 1);
         aliases += child.aliases;
-        cost += 1 + pageSizeOf(selection, definition) * child.cost;
+        cost +=
+          1 + pageSizeOf(selection, definition, parentType?.name) * child.cost;
       } else {
         const child =
           selection.kind === Kind.INLINE_FRAGMENT
