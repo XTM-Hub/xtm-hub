@@ -25,7 +25,8 @@ import {
   PlatformCredential,
   PlatformCredentialMatch,
 } from '../platform-credential';
-import { isValidSystemToken, SYSTEM_TOKEN_HEADER } from '../system-token';
+import { isValidSystemToken } from '../util/hashed-token';
+import { SYSTEM_TOKEN_HEADER } from '../util/token-headers';
 
 // Structural on purpose: the SSE context is only { user, req }, not a full PortalContext
 export interface GuardedContext {
