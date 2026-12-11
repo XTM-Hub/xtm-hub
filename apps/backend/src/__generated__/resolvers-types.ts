@@ -15,6 +15,7 @@ import type { VotableFeatureId } from '../model/kanel/public/VotableFeature.js';
 import type { VotingRoundId } from '../model/kanel/public/VotingRound.js';
 import type { GraphQLResolveInfo, GraphQLScalarType, GraphQLScalarTypeConfig } from 'graphql';
 import type { VotingRoundModel, VotableFeatureModel } from '../modules/feature-voting/feature-voting.app.js';
+import type { OrganizationMemberModel } from '../modules/organization-management/organization/organization.app.js';
 import type { PortalContext } from '../model/portal-context.js';
 export type Maybe<T> = T | null | undefined;
 export type InputMaybe<T> = T | null;
@@ -2008,6 +2009,12 @@ export type OrganizationMember = {
   first_name?: Maybe<Scalars['String']['output']>;
   id: Scalars['UserId']['output'];
   last_name?: Maybe<Scalars['String']['output']>;
+  /**
+   * Visible to a reader with ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS or MANAGE_PLATFORM_REGISTRATION on the listed
+   * organization, or BYPASS. Resolved manually (see organization.resolver.ts): the @auth directive would check the
+   * selected organization. A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+   */
+  status?: Maybe<UserAccountStatus>;
 };
 
 export type OrganizationMemberConnection = {
@@ -4086,10 +4093,10 @@ export type ResolversTypes = ResolversObject<{
   OrganizationEdge: ResolverTypeWrapper<OrganizationEdge>;
   OrganizationId: ResolverTypeWrapper<Scalars['OrganizationId']['output']>;
   OrganizationInput: OrganizationInput;
-  OrganizationMember: ResolverTypeWrapper<OrganizationMember>;
-  OrganizationMemberConnection: ResolverTypeWrapper<OrganizationMemberConnection>;
+  OrganizationMember: ResolverTypeWrapper<OrganizationMemberModel>;
+  OrganizationMemberConnection: ResolverTypeWrapper<Omit<OrganizationMemberConnection, 'edges'> & { edges: Array<ResolversTypes['OrganizationMemberEdge']> }>;
   OrganizationMemberContact: ResolverTypeWrapper<OrganizationMemberContact>;
-  OrganizationMemberEdge: ResolverTypeWrapper<OrganizationMemberEdge>;
+  OrganizationMemberEdge: ResolverTypeWrapper<Omit<OrganizationMemberEdge, 'node'> & { node: ResolversTypes['OrganizationMember'] }>;
   OrganizationOrdering: OrganizationOrdering;
   OrganizationRef: ResolverTypeWrapper<OrganizationRef>;
   PageInfo: ResolverTypeWrapper<PageInfo>;
@@ -4378,10 +4385,10 @@ export type ResolversParentTypes = ResolversObject<{
   OrganizationEdge: OrganizationEdge;
   OrganizationId: Scalars['OrganizationId']['output'];
   OrganizationInput: OrganizationInput;
-  OrganizationMember: OrganizationMember;
-  OrganizationMemberConnection: OrganizationMemberConnection;
+  OrganizationMember: OrganizationMemberModel;
+  OrganizationMemberConnection: Omit<OrganizationMemberConnection, 'edges'> & { edges: Array<ResolversParentTypes['OrganizationMemberEdge']> };
   OrganizationMemberContact: OrganizationMemberContact;
-  OrganizationMemberEdge: OrganizationMemberEdge;
+  OrganizationMemberEdge: Omit<OrganizationMemberEdge, 'node'> & { node: ResolversParentTypes['OrganizationMember'] };
   OrganizationRef: OrganizationRef;
   PageInfo: PageInfo;
   PlatformDeploymentRequest: PlatformDeploymentRequest;
@@ -5343,6 +5350,7 @@ export type OrganizationMemberResolvers<ContextType = PortalContext, ParentType 
   first_name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['UserId'], ParentType, ContextType>;
   last_name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  status?: Resolver<Maybe<ResolversTypes['UserAccountStatus']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 

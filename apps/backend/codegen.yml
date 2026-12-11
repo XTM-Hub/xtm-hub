@@ -16,6 +16,7 @@ generates:
       mappers:
         VotingRound: '../modules/feature-voting/feature-voting.app.js#VotingRoundModel'
         VotableFeature: '../modules/feature-voting/feature-voting.app.js#VotableFeatureModel'
+        OrganizationMember: '../modules/organization-management/organization/organization.app.js#OrganizationMemberModel'
       scalars:
         SolutionCategoryId: '../model/kanel/public/SolutionCategory.js#SolutionCategoryId'
         ServiceInstanceId: '../model/kanel/public/ServiceInstance.js#ServiceInstanceId'

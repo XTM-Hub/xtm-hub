@@ -1473,6 +1473,7 @@ export const mockOrganizationMember = (overrides?: Partial<OrganizationMember>, 
         first_name: overrides && overrides.hasOwnProperty('first_name') ? overrides.first_name! : 'tametsi',
         id: overrides && overrides.hasOwnProperty('id') ? overrides.id! : 'pax',
         last_name: overrides && overrides.hasOwnProperty('last_name') ? overrides.last_name! : 'bellum',
+        status: overrides && overrides.hasOwnProperty('status') ? overrides.status! : UserAccountStatus.Expired,
     };
 };
 

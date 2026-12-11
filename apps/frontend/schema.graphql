@@ -1230,6 +1230,13 @@ type OrganizationMember {
   first_name: String
   last_name: String
   capabilities: [OrganizationCapability!]!
+
+  """
+  Visible to a reader with ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS or MANAGE_PLATFORM_REGISTRATION on the listed
+  organization, or BYPASS. Resolved manually (see organization.resolver.ts): the @auth directive would check the
+  selected organization. A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+  """
+  status: UserAccountStatus
 }
 
 type OrganizationMemberEdge {

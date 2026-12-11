@@ -2015,6 +2015,12 @@ export type OrganizationMember = {
   first_name: Maybe<Scalars['String']['output']>;
   id: Scalars['UserId']['output'];
   last_name: Maybe<Scalars['String']['output']>;
+  /**
+   * Visible to a reader with ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS or MANAGE_PLATFORM_REGISTRATION on the listed
+   * organization, or BYPASS. Resolved manually (see organization.resolver.ts): the @auth directive would check the
+   * selected organization. A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+   */
+  status: Maybe<UserAccountStatus>;
 };
 
 export type OrganizationMemberConnection = {

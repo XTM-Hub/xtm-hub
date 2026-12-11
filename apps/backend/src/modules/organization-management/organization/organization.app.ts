@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import {
   OrganizationInput,
+  OrganizationMember,
   OrganizationMemberConnection,
   QueryOrganizationMembersArgs,
 } from '../../../__generated__/resolvers-types';
@@ -25,7 +26,22 @@ import {
 } from './organization-membership.util';
 import { OrganizationDomain } from './organization.domain';
 import { OrganizationHelper } from './organization.helper';
-import { isUserRestrictedToOwnOrganizationMembers } from './organization.security';
+import {
+  canReadMemberStatus,
+  isUserRestrictedToOwnOrganizationMembers,
+} from './organization.security';
+
+// canReadStatus is shared by the members of a page: checked once, on the first status asked
+export type OrganizationMemberModel = OrganizationMember & {
+  canReadStatus: () => Promise<boolean>;
+};
+
+type OrganizationMemberModelConnection = Omit<
+  OrganizationMemberConnection,
+  'edges'
+> & {
+  edges: { cursor: string; node: OrganizationMemberModel }[];
+};
 
 export const OrganizationApp = {
   // A non-member gets orgGuard's generic NOT_FOUND, existing organization or not, so the id reveals nothing
@@ -36,7 +52,7 @@ export const OrganizationApp = {
       after,
       searchTerm,
     }: Omit<QueryOrganizationMembersArgs, 'organizationId'>
-  ): Promise<OrganizationMemberConnection> {
+  ): Promise<OrganizationMemberModelConnection> {
     // Before any query: PostgreSQL would fail on the uuid cast
     if (!isUuid(organizationId)) {
       throw new Error(NotFoundErrorCode.NotFound);
@@ -56,11 +72,24 @@ export const OrganizationApp = {
       throw new Error(ErrorCode.OrganizationNotFound);
     }
     // Restricted again in the query: the domain may be called without this check
-    return UserDomain.loadOrganizationMemberConnection(organization.id, {
-      first: OrganizationHelper.boundMembersPageSize(first),
-      after,
-      searchTerm,
-    });
+    const connection = await UserDomain.loadOrganizationMemberConnection(
+      organization.id,
+      {
+        first: OrganizationHelper.boundMembersPageSize(first),
+        after,
+        searchTerm,
+      }
+    );
+    let readsStatus: Promise<boolean> | undefined;
+    const canReadStatus = () =>
+      (readsStatus ??= canReadMemberStatus(user, organization.id));
+    return {
+      ...connection,
+      edges: connection.edges.map((edge) => ({
+        ...edge,
+        node: { ...edge.node, canReadStatus },
+      })),
+    };
   },
 
   async updateOrganization(id: OrganizationId, input: OrganizationInput) {
