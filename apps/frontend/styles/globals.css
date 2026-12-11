@@ -212,11 +212,6 @@ body[data-theme='Dark'] {
   }
 }
 
-/* Allow fullsize textArea in MD editor (https://github.com/uiwjs/react-md-editor/issues/625) */
-.w-md-editor-text {
-  min-height: 100% !important;
-}
-
 /* In-context editing: an outline never changes the layout and follows its
    element when it scrolls, clips or hides. */
 [data-content-editable] {

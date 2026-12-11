@@ -2581,6 +2581,31 @@
       "RemoveFile": "Supprimer {fileName}",
       "Trigger": "Sélectionnez votre fichier"
     },
+    "MarkdownField": {
+      "AddImages": "Collez, déposez ou cliquez pour ajouter des images",
+      "AskAi": "Demander à l'IA",
+      "Bold": "Gras",
+      "Code": "Code",
+      "DropImages": "Relâchez pour téléverser les images",
+      "Heading": "Titre",
+      "Image": "Ajouter une image",
+      "Italic": "Italique",
+      "LimitExceeded": "Vous avez dépassé la limite de caractères",
+      "LimitWarning": "Vous approchez de la limite de caractères",
+      "Link": "Lien",
+      "List": "Liste",
+      "ListCheck": "Liste de tâches",
+      "ListOrdered": "Liste numérotée",
+      "More": "Plus de mise en forme",
+      "Preview": "Aperçu",
+      "Quote": "Citation",
+      "Strikethrough": "Barré",
+      "Toolbar": "Mise en forme",
+      "Uploading": "Téléversement de l'image",
+      "UrlPlaceholder": "url",
+      "ViewMode": "Mode d'affichage",
+      "Write": "Écrire"
+    },
     "SearchField": {
       "Clear": "Effacer la recherche"
     }

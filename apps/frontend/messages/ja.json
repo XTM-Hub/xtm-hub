@@ -2581,6 +2581,31 @@
       "RemoveFile": "{fileName}を削除",
       "Trigger": "ファイルを選択"
     },
+    "MarkdownField": {
+      "AddImages": "貼り付け、ドロップ、またはクリックして画像を追加",
+      "AskAi": "AIに質問",
+      "Bold": "太字",
+      "Code": "コード",
+      "DropImages": "離すと画像をアップロードします",
+      "Heading": "見出し",
+      "Image": "画像を追加",
+      "Italic": "斜体",
+      "LimitExceeded": "文字数の上限を超えています",
+      "LimitWarning": "文字数の上限に近づいています",
+      "Link": "リンク",
+      "List": "リスト",
+      "ListCheck": "チェックリスト",
+      "ListOrdered": "番号付きリスト",
+      "More": "その他の書式",
+      "Preview": "プレビュー",
+      "Quote": "引用",
+      "Strikethrough": "取り消し線",
+      "Toolbar": "書式",
+      "Uploading": "画像をアップロード中",
+      "UrlPlaceholder": "url",
+      "ViewMode": "表示モード",
+      "Write": "編集"
+    },
     "SearchField": {
       "Clear": "検索をクリア"
     }
