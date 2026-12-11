@@ -12,6 +12,7 @@ import {
   PlatformContract,
   PlatformIdentifier,
   PortalCapability,
+  RegisteredPlatformCredentialKind,
   ServiceDefinitionIdentifier,
   ServiceInstanceCreationStatus,
 } from '../../__generated__/resolvers-types';
@@ -89,6 +90,7 @@ export interface AdminRegisteredPlatformRow {
   registerer_first_name: string | null;
   registerer_last_name: string | null;
   has_token: boolean;
+  has_key: boolean;
   is_trial: boolean;
 }
 
@@ -96,6 +98,7 @@ export interface AdminRegisteredPlatformsFilters {
   platformIdentifier?: PlatformIdentifier;
   status?: PlatformConfigurationStatus;
   organizationId?: OrganizationId;
+  credential?: RegisteredPlatformCredentialKind;
   searchTerm?: string;
 }
 
@@ -167,11 +170,31 @@ const getAdminRegisteredPlatformsBaseQuery = () =>
       Object.values(serviceDefinitionIdentifierMappedByPlatformIdentifier)
     );
 
+// The credential CHECK keeps every registration holding a token or a key, never both and never neither, so none
+// matches no row: it is kept because the filter takes every value of the enum. A Record rather than a switch, so a new
+// credential kind fails check-ts until it has its condition instead of silently filtering nothing.
+const WHERE_CREDENTIAL: Record<
+  RegisteredPlatformCredentialKind,
+  (query: Knex.QueryBuilder) => Knex.QueryBuilder
+> = {
+  [RegisteredPlatformCredentialKind.Key]: (query) =>
+    query.whereNotNull('PlatformConfiguration.public_key_id'),
+  [RegisteredPlatformCredentialKind.Token]: (query) =>
+    query
+      .whereNotNull('PlatformConfiguration.token')
+      .whereNull('PlatformConfiguration.public_key_id'),
+  [RegisteredPlatformCredentialKind.None]: (query) =>
+    query
+      .whereNull('PlatformConfiguration.token')
+      .whereNull('PlatformConfiguration.public_key_id'),
+};
+
 const applyAdminRegisteredPlatformsFilters = (
   query: Knex.QueryBuilder,
   filters: AdminRegisteredPlatformsFilters
 ) => {
-  const { platformIdentifier, status, organizationId, searchTerm } = filters;
+  const { platformIdentifier, status, organizationId, credential, searchTerm } =
+    filters;
   if (platformIdentifier) {
     query.where(
       'ServiceDefinition.identifier',
@@ -184,6 +207,9 @@ const applyAdminRegisteredPlatformsFilters = (
   }
   if (organizationId) {
     query.where('OwnerSubscription.organization_id', '=', organizationId);
+  }
+  if (credential) {
+    WHERE_CREDENTIAL[credential](query);
   }
   const trimmedSearchTerm = searchTerm
     ?.trim()
@@ -233,6 +259,7 @@ const selectAdminRegisteredPlatformColumns = (query: Knex.QueryBuilder) =>
     'User.first_name as registerer_first_name',
     'User.last_name as registerer_last_name',
     dbRaw('("PlatformConfiguration"."token" IS NOT NULL) as has_token'),
+    dbRaw('("PlatformConfiguration"."public_key_id" IS NOT NULL) as has_key'),
     selectIsTrialRegistration(),
   ]);
 

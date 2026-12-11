@@ -7,6 +7,7 @@ import {
   getLastPageIndex,
   getRegistererName,
   normalizeAdminRegisteredPlatformsPageSize,
+  parseCredentialFilterValue,
   parseIdentifierFilterValue,
   parseStatusFilterValue,
   toAdminRegisteredPlatformRows,
@@ -16,6 +17,7 @@ import {
   OrderingMode,
   PlatformConfigurationStatus,
   PlatformIdentifier,
+  RegisteredPlatformCredentialKind,
 } from '@graphql/generated';
 import { mockAdminRegisteredPlatform } from '@graphql/mocks';
 import { describe, expect, it } from 'vitest';
@@ -71,6 +73,11 @@ describe('buildAdminRegisteredPlatformsVariables', () => {
       { organizationId: ORGANIZATION_ID },
       { organizationId: ORGANIZATION_ID },
     ],
+    [
+      'a credential',
+      { credential: RegisteredPlatformCredentialKind.Token },
+      { credential: RegisteredPlatformCredentialKind.Token },
+    ],
   ])(
     'should send the filter on %s and null for the others when the user filters on it',
     (_label, filters, expectedFilter) => {
@@ -82,6 +89,7 @@ describe('buildAdminRegisteredPlatformsVariables', () => {
         identifier: null,
         status: null,
         organizationId: null,
+        credential: null,
         ...expectedFilter,
       });
     }
@@ -152,6 +160,22 @@ describe('filter values', () => {
   ])('should read the status %s as %s', (value, expected) => {
     // Given / When / Then
     expect(parseStatusFilterValue(value)).toBe(expected);
+  });
+
+  it.each([
+    [
+      RegisteredPlatformCredentialKind.Token,
+      RegisteredPlatformCredentialKind.Token,
+    ],
+    [
+      RegisteredPlatformCredentialKind.Key,
+      RegisteredPlatformCredentialKind.Key,
+    ],
+    [ALL_FILTER_VALUE, null],
+    ['unknown', null],
+  ])('should read the credential %s as %s', (value, expected) => {
+    // Given / When / Then
+    expect(parseCredentialFilterValue(value)).toBe(expected);
   });
 });
 

@@ -2750,6 +2750,7 @@
     "Credential": {
       "Kind": {
         "token": "トークン",
+        "key": "鍵",
         "none": "なし"
       },
       "TokenStored": "トークン保存済み",
@@ -2759,7 +2760,9 @@
       "Product": "製品",
       "AllProducts": "すべての製品",
       "Status": "ステータス",
-      "AllStatuses": "すべてのステータス"
+      "AllStatuses": "すべてのステータス",
+      "Credential": "認証情報",
+      "AllCredentials": "すべての認証情報"
     },
     "Unregister": "登録解除",
     "UnregisterSuccess": "プラットフォーム「{title}」の登録を解除しました",
