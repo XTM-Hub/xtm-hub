@@ -483,6 +483,7 @@
       "PENDING_USER_NOT_FOUND": "This user has no pending request to join the organization",
       "PLATFORM_CONFIGURATION_NOT_FOUND": "Platform configuration was not found",
       "PLATFORM_NOT_REGISTERED": "The platform is not connected",
+      "PLATFORM_ALREADY_REGISTERED": "This product is already connected to XTM Hub: disconnect it first to connect it again",
       "PLATFORM_PUBLIC_KEY_ALREADY_ENROLLED": "Another connection of this product already uses this public key",
       "PLATFORM_TYPE_NOT_SUPPORTED": "The platform type is not supported",
       "REFRESH_USER_PLATFORM_TOKEN_UNKNOWN_ERROR": "An unknown error occurred while refreshing user platform token",

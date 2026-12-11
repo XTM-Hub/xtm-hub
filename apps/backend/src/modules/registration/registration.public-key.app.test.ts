@@ -7,11 +7,11 @@ import {
   TEST_ORGANIZATIONS,
 } from '../../../tests/tests.const';
 import {
+  PlatformConfigurationStatus,
   PlatformContract,
   PlatformIdentifier,
   PlatformKeyEnrollmentStatus,
   PlatformPublicKeyInput,
-  PlatformRegistrationConnectivityStatus,
 } from '../../__generated__/resolvers-types';
 import { requestContext } from '../../context/request.context';
 import DeploymentRequest from '../../model/kanel/public/DeploymentRequest';
@@ -116,6 +116,16 @@ describe('registration app, registering with a public key', () => {
   const loadRegistrations = (platformId: string) =>
     TestHelper.platformConfiguration.loadMany({ platform_id: platformId });
 
+  // An administrator unregistered the platform: it may connect again.
+  const unregister = (platformId: string) =>
+    TestHelper.platformConfiguration.update(
+      { platform_id: platformId },
+      {
+        status: PlatformConfigurationStatus.Inactive,
+        unregistered_at: new Date(),
+      }
+    );
+
   // An OpenCTI or XTM One enrollment, signed with the key: the token, if any, comes from the headers.
   const enroll = async ({
     platformId,
@@ -216,114 +226,134 @@ describe('registration app, registering with a public key', () => {
       expect(await loadRegistrations(platformId)).toEqual([]);
     });
 
-    it('should replace the key of a registration in place when it registers again with a new key', async () => {
-      // Given
-      const platformId = newPlatformId();
-      const firstKey = await createKey(platformId);
-      const newKey = await createKey(platformId);
-      await register({ platformId, publicKey: firstKey.publicJwk });
-      const [before] = await loadRegistrations(platformId);
-
-      // When
-      const { token } = await register({
-        platformId,
-        publicKey: newKey.publicJwk,
-      });
-
-      // Then
-      expect(token).toBeNull();
-      expect(await loadRegistrations(platformId)).toEqual([
-        expect.objectContaining({
-          service_instance_id: before?.service_instance_id,
-          token: null,
-          public_key: storedKeyOf(newKey.publicJwk),
-          public_key_id: newKey.publicJwk.kid,
-        }),
-      ]);
-    });
-
-    it('should replace the token of a registration in place by the key it registers again with', async () => {
-      // Given
-      const platformId = newPlatformId();
-      const key = await createKey(platformId);
-      const { token: oldToken } = await register({ platformId });
-      const [before] = await loadRegistrations(platformId);
-
-      // When
-      await register({ platformId, publicKey: key.publicJwk });
-
-      // Then
-      expect(await loadRegistrations(platformId)).toEqual([
-        expect.objectContaining({
-          service_instance_id: before?.service_instance_id,
-          token: null,
-          public_key_id: key.publicJwk.kid,
-        }),
-      ]);
-      expect(
-        await RegistrationApp.loadPlatformRegistrationStatus({
-          platformId,
-          token: oldToken!,
-        })
-      ).toEqual({ status: PlatformRegistrationConnectivityStatus.Inactive });
-    });
-
-    it('should go back to a token in place when a downgraded platform registers again without a key', async () => {
-      // Given
-      const platformId = newPlatformId();
-      const key = await createKey(platformId);
-      await register({ platformId, publicKey: key.publicJwk });
-      const [before] = await loadRegistrations(platformId);
-
-      // When
-      const { token } = await register({ platformId });
-
-      // Then
-      expect(token).toEqual(expect.any(String));
-      expect(await loadRegistrations(platformId)).toEqual([
-        expect.objectContaining({
-          service_instance_id: before?.service_instance_id,
-          token,
-          public_key: null,
-          public_key_id: null,
-          key_enrolled_at: null,
-        }),
-      ]);
-    });
-
     it.each([
-      { name: 'with a new key', withKey: true },
-      { name: 'without a key', withKey: false },
+      {
+        name: 'connected with its key, with a new key',
+        connectWithKey: true,
+        registerWithKey: true,
+      },
+      {
+        name: 'connected with its key, without a key',
+        connectWithKey: true,
+        registerWithKey: false,
+      },
+      {
+        name: 'connected with a token, with a key',
+        connectWithKey: false,
+        registerWithKey: true,
+      },
     ])(
-      'should keep the key when a user without the capability registers the platform again $name',
-      async ({ withKey }) => {
+      'should refuse to register again a platform $name, and keep its credential',
+      async ({ connectWithKey, registerWithKey }) => {
         // Given
         const platformId = newPlatformId();
         const key = await createKey(platformId);
         const newKey = await createKey(platformId);
-        await register({ platformId, publicKey: key.publicJwk });
+        await register({
+          platformId,
+          publicKey: connectWithKey ? key.publicJwk : undefined,
+        });
+        const [before] = await loadRegistrations(platformId);
 
         // When
         const call = register({
           platformId,
-          publicKey: withKey ? newKey.publicJwk : undefined,
-          context: requestContextSimpleUserSecondOrga,
+          publicKey: registerWithKey ? newKey.publicJwk : undefined,
         });
 
         // Then
         await expect(call).rejects.toThrow(
-          ErrorCode.MissingCapabilityOnOrganization
+          AlreadyExistsErrorCode.PlatformAlreadyRegistered
         );
         expect(await loadRegistrations(platformId)).toEqual([
           expect.objectContaining({
-            token: null,
-            public_key_id: key.publicJwk.kid,
+            token: before?.token,
+            public_key_id: before?.public_key_id,
+            status: PlatformConfigurationStatus.Active,
           }),
         ]);
       }
     );
 
-    it('should consume the token of the trial deployment request when the trial registers again with a key', async () => {
+    it.each([
+      {
+        name: 'with its key, with a new key',
+        connectWithKey: true,
+        registerWithKey: true,
+      },
+      {
+        name: 'with its key, without a key',
+        connectWithKey: true,
+        registerWithKey: false,
+      },
+      {
+        name: 'with a token, with a key',
+        connectWithKey: false,
+        registerWithKey: true,
+      },
+    ])(
+      'should register again in place an unregistered platform once connected $name',
+      async ({ connectWithKey, registerWithKey }) => {
+        // Given
+        const platformId = newPlatformId();
+        const key = await createKey(platformId);
+        const newKey = await createKey(platformId);
+        await register({
+          platformId,
+          publicKey: connectWithKey ? key.publicJwk : undefined,
+        });
+        const [before] = await loadRegistrations(platformId);
+        await unregister(platformId);
+
+        // When
+        const { token } = await register({
+          platformId,
+          publicKey: registerWithKey ? newKey.publicJwk : undefined,
+        });
+
+        // Then
+        expect(await loadRegistrations(platformId)).toEqual([
+          expect.objectContaining({
+            service_instance_id: before?.service_instance_id,
+            status: PlatformConfigurationStatus.Active,
+            token: registerWithKey ? null : token,
+            public_key: registerWithKey ? storedKeyOf(newKey.publicJwk) : null,
+            public_key_id: registerWithKey ? newKey.publicJwk.kid : null,
+          }),
+        ]);
+        expect(token === null).toBe(registerWithKey);
+      }
+    );
+
+    it('should keep the key of an unregistered platform when a user without the capability registers it again', async () => {
+      // Given
+      const platformId = newPlatformId();
+      const key = await createKey(platformId);
+      const newKey = await createKey(platformId);
+      await register({ platformId, publicKey: key.publicJwk });
+      await unregister(platformId);
+
+      // When
+      const call = register({
+        platformId,
+        publicKey: newKey.publicJwk,
+        context: requestContextSimpleUserSecondOrga,
+      });
+
+      // Then
+      await expect(call).rejects.toThrow(
+        ErrorCode.MissingCapabilityOnOrganization
+      );
+      expect(await loadRegistrations(platformId)).toEqual([
+        expect.objectContaining({
+          token: null,
+          public_key_id: key.publicJwk.kid,
+          status: PlatformConfigurationStatus.Inactive,
+        }),
+      ]);
+    });
+
+    it('should consume the token of the trial deployment request when its unregistered trial registers again with a key', async () => {
       // Given
       const platformId = newPlatformId();
       const key = await createKey(platformId);
@@ -342,6 +372,7 @@ describe('registration app, registering with a public key', () => {
         platform_id: platformId,
         token: trial.platform_token,
       });
+      await unregister(platformId);
 
       // When
       await register({ platformId, publicKey: key.publicJwk });
@@ -355,7 +386,7 @@ describe('registration app, registering with a public key', () => {
       );
     });
 
-    it('should create one registration when two first registrations of a platform race, one with a key and one without', async () => {
+    it('should create one registration and refuse the other when two first registrations of a platform race, one with a key and one without', async () => {
       // Given
       const platformId = newPlatformId();
       const key = await createKey(platformId);
@@ -379,10 +410,14 @@ describe('registration app, registering with a public key', () => {
       ]);
 
       // Then
-      expect(results.map(({ status }) => status)).toEqual([
+      expect(results.map(({ status }) => status).sort()).toEqual([
         'fulfilled',
-        'fulfilled',
+        'rejected',
       ]);
+      const refused = results.find(({ status }) => status === 'rejected');
+      expect(refused).toMatchObject({
+        reason: new Error(AlreadyExistsErrorCode.PlatformAlreadyRegistered),
+      });
       const registrations = await loadRegistrations(platformId);
       expect(registrations).toHaveLength(1);
       const [registration] = registrations;
@@ -437,13 +472,14 @@ describe('registration app, registering with a public key', () => {
         status: PlatformKeyEnrollmentStatus.Conflict,
       },
     ])(
-      'should answer $name once the key was replaced',
+      'should answer $name once an unregistered platform registered again with a new key',
       async ({ enrolledKey, status }) => {
         // Given
         const platformId = newPlatformId();
         const replacedKey = await createKey(platformId);
         const newKey = await createKey(platformId);
         await register({ platformId, publicKey: replacedKey.publicJwk });
+        await unregister(platformId);
         await register({ platformId, publicKey: newKey.publicJwk });
 
         // When
@@ -457,12 +493,13 @@ describe('registration app, registering with a public key', () => {
       }
     );
 
-    it('should enroll a key with the token of a platform that went back to a token', async () => {
+    it('should enroll a key with the token of an unregistered platform that registered again without a key', async () => {
       // Given
       const platformId = newPlatformId();
       const firstKey = await createKey(platformId);
       const newKey = await createKey(platformId);
       await register({ platformId, publicKey: firstKey.publicJwk });
+      await unregister(platformId);
       const { token } = await register({ platformId });
 
       // When
@@ -478,35 +515,6 @@ describe('registration app, registering with a public key', () => {
         expect.objectContaining({
           token: null,
           public_key: storedKeyOf(newKey.publicJwk),
-        }),
-      ]);
-    });
-
-    it('should never leave a key next to a token when an enrollment interleaves with a registration with a new key', async () => {
-      // Given
-      const platformId = newPlatformId();
-      const enrolledKey = await createKey(platformId);
-      const registeredKey = await createKey(platformId);
-      const { token } = await register({ platformId });
-      // The enrollment commits between the read of the registration and its update.
-      const refreshExistingPlatform =
-        RegistrationDomain.refreshExistingPlatform;
-      vi.spyOn(
-        RegistrationDomain,
-        'refreshExistingPlatform'
-      ).mockImplementation(async (args) => {
-        await enroll({ platformId, key: enrolledKey, token: token! });
-        return refreshExistingPlatform(args);
-      });
-
-      // When
-      await register({ platformId, publicKey: registeredKey.publicJwk });
-
-      // Then
-      expect(await loadRegistrations(platformId)).toEqual([
-        expect.objectContaining({
-          token: null,
-          public_key: storedKeyOf(registeredKey.publicJwk),
         }),
       ]);
     });
@@ -696,11 +704,19 @@ describe('registration app, registering with a public key', () => {
     });
 
     it.each([
-      { name: 'with another key', withKey: true },
-      { name: 'without a key', withKey: false },
+      {
+        name: 'with another key',
+        withKey: true,
+        error: AlreadyExistsErrorCode.PlatformAlreadyRegistered,
+      },
+      {
+        name: 'without a key',
+        withKey: false,
+        error: NotFoundErrorCode.DeploymentRequestNotFound,
+      },
     ])(
       'should refuse a registration $name of a trial whose registration already holds a key, and keep the deployment token',
-      async ({ withKey }) => {
+      async ({ withKey, error }) => {
         // Given
         const trial = await createTrial();
         const platformId = newPlatformId();
@@ -723,9 +739,7 @@ describe('registration app, registering with a public key', () => {
         );
 
         // Then
-        await expect(call).rejects.toThrow(
-          NotFoundErrorCode.DeploymentRequestNotFound
-        );
+        await expect(call).rejects.toThrow(error);
         expect(await loadRegistrations(platformId)).toEqual([
           expect.objectContaining({
             token: null,
@@ -740,6 +754,32 @@ describe('registration app, registering with a public key', () => {
         expect(deploymentRequest?.platform_token_consumed_at).toBeNull();
       }
     );
+
+    it('should refuse a key from a trial connected with its token, which moves to its key by enrolling it', async () => {
+      // Given
+      const trial = await createTrial();
+      const platformId = newPlatformId();
+      const key = await createKey(platformId);
+      await autoRegister(trial, platformId);
+
+      // When
+      const call = autoRegister(trial, platformId, key.publicJwk);
+
+      // Then
+      await expect(call).rejects.toThrow(
+        AlreadyExistsErrorCode.PlatformAlreadyRegistered
+      );
+      expect(await loadRegistrations(platformId)).toEqual([
+        expect.objectContaining({
+          token: trial.platform_token,
+          public_key_id: null,
+        }),
+      ]);
+      const [deploymentRequest] = await TestHelper.deploymentRequest.loadMany({
+        id: trial.id,
+      });
+      expect(deploymentRequest?.platform_token_consumed_at).toBeNull();
+    });
 
     it('should refuse an invalid public key, and register nothing', async () => {
       // Given

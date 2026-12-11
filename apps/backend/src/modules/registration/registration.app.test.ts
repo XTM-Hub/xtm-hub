@@ -988,9 +988,16 @@ describe('registration app', () => {
         );
       });
 
-      it('should give up the key of a registration that is registered again with a token', async () => {
+      it('should give up the key of an unregistered registration that is registered again with a token', async () => {
         // Given
         const keyed = await TestHelper.keyedPlatformCaller.create();
+        await TestHelper.platformConfiguration.update(
+          { platform_id: keyed.platformId },
+          {
+            status: PlatformConfigurationStatus.Inactive,
+            unregistered_at: new Date(),
+          }
+        );
 
         // When
         const { token } = await RegistrationApp.registerPlatform({

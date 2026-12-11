@@ -458,6 +458,40 @@ export const PlatformConfigurationDomain = {
       .where('service_instance_id', '=', serviceInstanceId);
   },
 
+  // Updates the registration only while it holds no key: an enrollment that committed meanwhile is never overwritten.
+  // Whether it was updated.
+  updateConfigurationWithoutKey: async (
+    serviceInstanceId: ServiceInstanceId,
+    mutator: PlatformConfigurationMutator
+  ): Promise<boolean> => {
+    const updated = await db<PlatformConfiguration>('PlatformConfiguration')
+      .update(
+        mutator.status === PlatformConfigurationStatus.Active
+          ? { ...mutator, unregistered_at: null }
+          : mutator
+      )
+      .where('service_instance_id', '=', serviceInstanceId)
+      .whereNull('public_key_id')
+      .returning('service_instance_id');
+    return updated.length > 0;
+  },
+
+  // Creates the registration of a service instance, never replaces it. Whether it was created.
+  insertConfigurationIfAbsent: async (
+    serviceInstanceId: ServiceInstanceId,
+    config: PlatformConfigurationInput
+  ): Promise<boolean> => {
+    const inserted = await db<PlatformConfiguration>('PlatformConfiguration')
+      .insert({
+        service_instance_id: serviceInstanceId,
+        ...config,
+      })
+      .onConflict('service_instance_id')
+      .ignore()
+      .returning('service_instance_id');
+    return inserted.length > 0;
+  },
+
   createConfiguration: async (
     serviceInstanceId: ServiceInstanceId,
     config: PlatformConfigurationInput

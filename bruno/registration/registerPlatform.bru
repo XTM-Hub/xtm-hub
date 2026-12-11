@@ -54,6 +54,8 @@ docs {
   What the register page sends once the session user picked an organization they may manage platforms of.
   With publicKey (the public JWK the platform put in its register link), the registration holds that key and token is
   null: the page posts registered to the platform, with no secret. Without it, the registration gets a new token
-  (deprecated). Registering again replaces the credential of the same registration: a new key replaces the key or the
-  token, no key gives a token back.
+  (deprecated). A connected registration is never overridden: registering it again with a key, or registering again a
+  registration that holds a key, fails with PLATFORM_ALREADY_REGISTERED (a token registration moves to its key with
+  enrollPlatformKey). A connected token registration registered again without a key gets a new token. An unregistered
+  registration registers again in place, with its key or a new token.
 }

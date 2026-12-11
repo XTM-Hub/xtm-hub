@@ -171,6 +171,7 @@ export enum AlreadyExistsErrorCode {
   DocumentUniqueSlugError = 'DOCUMENT_UNIQUE_SLUG_ERROR',
   FreeTrialAlreadyExists = 'FREE_TRIAL_ALREADY_EXISTS',
   PlatformPublicKeyAlreadyEnrolled = 'PLATFORM_PUBLIC_KEY_ALREADY_ENROLLED',
+  PlatformAlreadyRegistered = 'PLATFORM_ALREADY_REGISTERED',
   CompetitorDomainAlreadyExists = 'COMPETITOR_DOMAIN_ALREADY_EXISTS',
   DeploymentFeedbackAlreadyExists = 'DEPLOYMENT_FEEDBACK_ALREADY_EXISTS',
   SSOGroupRolePortalAlreadyExists = 'SSO_GROUP_ROLE_PORTAL_ALREADY_EXISTS',

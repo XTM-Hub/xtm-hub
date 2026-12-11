@@ -446,13 +446,24 @@ export const RegistrationApp = {
             return null;
           }
 
-          // One statement writes the token and the key columns: the registration keeps its id and history, and holds
-          // the new key (replacing the one it held, or its token) or a new token (a downgraded product giving its key
-          // up). A key enrolled concurrently is overwritten as a whole, never kept next to the new token.
+          // A connected platform is never overridden from its register link: one connected with a token moves to its
+          // key by enrolling it with that token, and one connected with its key keeps it. Only a platform that was
+          // unregistered connects again, with its key or a new token.
+          const isConnected =
+            platformConfiguration.status === PlatformConfigurationStatus.Active;
+          if (
+            isConnected &&
+            (storedPublicKey || platformConfiguration.public_key_id)
+          ) {
+            throw new Error(AlreadyExistsErrorCode.PlatformAlreadyRegistered);
+          }
+
+          // One statement writes the token and the key columns: the registration keeps its id and history.
           const refreshed = await RegistrationDomain.refreshExistingPlatform({
             serviceInstanceId: platformConfiguration.service_instance_id,
             targetOrganizationId: organizationId as OrganizationId,
             configuration,
+            withoutKeyOnly: isConnected,
           });
           // A trial holding a key no longer vouches for the token of its deployment request.
           if (storedPublicKey) {
@@ -863,11 +874,18 @@ export const RegistrationApp = {
           ) {
             throw new Error(NotFoundErrorCode.DeploymentRequestNotFound);
           }
+          // With a key, the trial creates its registration: one that exists is connected already, and moves to a key
+          // by enrolling it.
           const [written] = await Promise.all([
-            PlatformConfigurationDomain.upsertConfiguration(
-              deploymentRequest.service_instance_id,
-              configuration
-            ),
+            storedPublicKey
+              ? PlatformConfigurationDomain.insertConfigurationIfAbsent(
+                  deploymentRequest.service_instance_id,
+                  configuration
+                )
+              : PlatformConfigurationDomain.upsertConfiguration(
+                  deploymentRequest.service_instance_id,
+                  configuration
+                ),
             ServiceInstanceDomain.updateServiceInstance(
               deploymentRequest.service_instance_id,
               {
@@ -875,10 +893,15 @@ export const RegistrationApp = {
               }
             ),
           ]);
-          // Nothing written: the registration of the trial already holds a key, so its deployment token no longer
-          // vouches for it, like a consumed one. Refusing rolls the consumption back.
+          // Nothing written, and refusing rolls the consumption of the token back. With a key: the trial is
+          // registered already. Without: its registration holds a key, so its deployment token no longer vouches for
+          // it, like a consumed one.
           if (!written) {
-            throw new Error(NotFoundErrorCode.DeploymentRequestNotFound);
+            throw new Error(
+              storedPublicKey
+                ? AlreadyExistsErrorCode.PlatformAlreadyRegistered
+                : NotFoundErrorCode.DeploymentRequestNotFound
+            );
           }
         }
       );
