@@ -1,4 +1,5 @@
 import { AppCombobox } from '@/components/ui/AppCombobox';
+import { DrawerForm } from '@/components/ui/DrawerForm';
 import { DEBOUNCE_TIME } from '@/utils/constant';
 import {
   FilterKey,
@@ -16,7 +17,6 @@ import { useUserListLocalstorage } from '@/components/admin/user/user-list-local
 import Loader from '@/components/Loader';
 import { PortalContext } from '@/components/me/AppPortalContext';
 import { Form, FormField } from '@/components/ui/form';
-import { SheetFooter } from '@/components/ui/sheet';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useKeepSelectedOptions } from '@/hooks/use-keep-selected-options';
@@ -28,6 +28,7 @@ import { invalidateUserServiceQueries } from '@/utils/query-invalidation/user-se
 import {
   Button,
   Checkbox,
+  DrawerFooter,
   Paper,
   Tooltip,
   TooltipContent,
@@ -288,8 +289,7 @@ export const UserServiceForm = ({
 
   return (
     <Form {...(form as typeof extendedForm)}>
-      <form
-        className="space-y-6"
+      <DrawerForm
         onSubmit={(e) => {
           e.preventDefault();
           userService?.id
@@ -382,7 +382,7 @@ export const UserServiceForm = ({
           ))}
         </Paper>
 
-        <SheetFooter className="pt-2">
+        <DrawerFooter>
           <Button
             {...analyticsId('subscription_user_cancel')}
             priority="secondary"
@@ -396,8 +396,8 @@ export const UserServiceForm = ({
             loading={isEditInFlight || isCreateInFlight}>
             {t('Utils.Validate')}
           </Button>
-        </SheetFooter>
-      </form>
+        </DrawerFooter>
+      </DrawerForm>
     </Form>
   );
 };

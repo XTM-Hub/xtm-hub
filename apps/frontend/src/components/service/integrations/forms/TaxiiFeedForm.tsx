@@ -152,6 +152,7 @@ export const TaxiiFeedForm = ({
   return (
     <>
       <AutoForm
+        drawer
         onSubmit={(values, _methods) => {
           onSubmit(values as TaxiiFeedFormValues);
         }}

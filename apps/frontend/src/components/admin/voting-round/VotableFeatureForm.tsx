@@ -1,6 +1,7 @@
 import { VOTING_PRODUCTS } from '@/components/feature-voting/feature-voting.const';
 import { ServiceFormUseCasesField } from '@/components/service/form/UseCasesField';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { DrawerForm } from '@/components/ui/DrawerForm';
 import {
   Form,
   FormControl,
@@ -11,7 +12,6 @@ import {
 } from '@/components/ui/form';
 import MarkdownInput from '@/components/ui/MarkdownInput';
 import { SelectField } from '@/components/ui/SelectField';
-import { SheetFooter } from '@/components/ui/sheet';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import {
@@ -21,6 +21,7 @@ import {
 } from '@/utils/design-system/file-select';
 import {
   Button,
+  DrawerFooter,
   FileSelect,
   IconButton,
   Input,
@@ -114,9 +115,7 @@ const VotableFeatureForm = ({
 
   return (
     <Form {...form}>
-      <form
-        className="w-full space-y-4"
-        onSubmit={form.handleSubmit(handleSubmit)}>
+      <DrawerForm onSubmit={form.handleSubmit(handleSubmit)}>
         <FormField
           control={form.control}
           name="title"
@@ -267,7 +266,7 @@ const VotableFeatureForm = ({
             />
           )}
         />
-        <SheetFooter className={feature ? 'sm:justify-between pb-0' : 'pt-2'}>
+        <DrawerFooter>
           {feature && (
             <ConfirmDialog
               confirmAnalyticsId="admin_votable_feature_deletion_confirm"
@@ -276,6 +275,7 @@ const VotableFeatureForm = ({
               destructive
               trigger={
                 <Button
+                  className="mr-auto"
                   variant="destructive"
                   priority="secondary"
                   {...analyticsId('admin_votable_feature_delete')}>
@@ -283,26 +283,26 @@ const VotableFeatureForm = ({
                 </Button>
               }
               onConfirm={() => handleDelete!()}>
-              {t('VotingRound.Dialog.DeleteFeature', { title: feature.title })}
+              {t('VotingRound.Dialog.DeleteFeature', {
+                title: feature.title,
+              })}
             </ConfirmDialog>
           )}
-          <div className="flex gap-2">
-            <Button
-              priority="secondary"
-              type="button"
-              {...analyticsId('admin_form_cancel')}
-              onClick={onClose}>
-              {t('Utils.Cancel')}
-            </Button>
-            <Button
-              disabled={!form.formState.isDirty}
-              type="submit"
-              {...analyticsId('admin_votable_feature_submit')}>
-              {t('Utils.Validate')}
-            </Button>
-          </div>
-        </SheetFooter>
-      </form>
+          <Button
+            priority="secondary"
+            type="button"
+            {...analyticsId('admin_form_cancel')}
+            onClick={onClose}>
+            {t('Utils.Cancel')}
+          </Button>
+          <Button
+            disabled={!form.formState.isDirty}
+            type="submit"
+            {...analyticsId('admin_votable_feature_submit')}>
+            {t('Utils.Validate')}
+          </Button>
+        </DrawerFooter>
+      </DrawerForm>
     </Form>
   );
 };

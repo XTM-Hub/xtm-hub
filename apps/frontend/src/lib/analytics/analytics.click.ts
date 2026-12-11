@@ -5,6 +5,7 @@ import {
   ANALYTICS_LIBRARY_ATTRIBUTE,
   ANALYTICS_LINK_TYPE_ATTRIBUTE,
   ANALYTICS_LINK_TYPES,
+  ANALYTICS_PANEL_CLOSE_LABEL_ATTRIBUTE,
   ANALYTICS_PRODUCT_ATTRIBUTE,
   ANALYTICS_RESOURCE_ID_ATTRIBUTE,
   ANALYTICS_RESOURCE_NAME_ATTRIBUTE,
@@ -104,12 +105,29 @@ interface TrackedElement {
   elementId: AnalyticsElementId;
 }
 
+const isPanelCloseControl = (element: Element): boolean => {
+  const label = readAttribute(element, 'aria-label');
+  return (
+    element.matches('button') &&
+    label !== undefined &&
+    // The panel itself, not a dialog opened inside it
+    readAttribute(
+      element.closest('[role="dialog"]'),
+      ANALYTICS_PANEL_CLOSE_LABEL_ATTRIBUTE
+    ) === label
+  );
+};
+
 export const findTrackedElement = (
   target: EventTarget | null
 ): TrackedElement | null => {
   const element =
     target instanceof Element ? target.closest(INTERACTIVE_SELECTOR) : null;
-  const elementId = readAttribute(element, ANALYTICS_ID_ATTRIBUTE);
+  const elementId =
+    readAttribute(element, ANALYTICS_ID_ATTRIBUTE) ??
+    (element && isPanelCloseControl(element)
+      ? 'common_panel_close'
+      : undefined);
   return element &&
     elementId &&
     isAnalyticsElementId(elementId) &&

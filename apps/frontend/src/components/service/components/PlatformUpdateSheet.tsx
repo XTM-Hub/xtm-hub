@@ -5,15 +5,15 @@ import {
   ServiceDefinitionIdentifierToPlatformIdentifier,
   translateServiceDefinitionIdentifier,
 } from '@/components/registration/PlatformIdentifierMapping';
+import { DrawerForm } from '@/components/ui/DrawerForm';
 import { Form, FormField } from '@/components/ui/form';
-import { SheetFooter } from '@/components/ui/sheet';
 import { SheetWithPreventingDialog } from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsProduct } from '@/lib/analytics/analytics.context';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
-import { Button, Input } from '@filigran/design-system';
+import { Button, DrawerFooter, Input } from '@filigran/design-system';
 import {
   ServiceDefinitionIdentifier,
   useUpdatePlatformServiceMetadataMutation,
@@ -119,14 +119,13 @@ export const PlatformUpdateSheet = ({
     <SheetWithPreventingDialog
       open={open}
       setOpen={setOpen}
+      size="md"
       analyticsContext={
         platformIdentifier && analyticsProduct(platformIdentifier)
       }
       title={t('Platform.UpdateMetadata', { platformName: getPlatformName() })}>
       <Form {...form}>
-        <form
-          onSubmit={form.handleSubmit(onSubmit)}
-          className="space-y-4">
+        <DrawerForm onSubmit={form.handleSubmit(onSubmit)}>
           <FormField
             control={form.control}
             name="name"
@@ -146,7 +145,7 @@ export const PlatformUpdateSheet = ({
             disabled
           />
 
-          <SheetFooter>
+          <DrawerFooter>
             <Button
               {...analyticsId('platform_name_cancel')}
               type="button"
@@ -162,8 +161,8 @@ export const PlatformUpdateSheet = ({
                 ? t('Utils.Updating')
                 : t('Utils.Update')}
             </Button>
-          </SheetFooter>
-        </form>
+          </DrawerFooter>
+        </DrawerForm>
       </Form>
     </SheetWithPreventingDialog>
   );

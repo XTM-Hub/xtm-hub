@@ -29,12 +29,11 @@ describe('EditRolePortal', () => {
         return HttpResponse.json({ data: response });
       })
     );
-    const onOpenChange = vi.fn();
+    const onClose = vi.fn();
 
     const { user } = testRender(
       <EditRolePortal
-        open
-        onOpenChange={onOpenChange}
+        onClose={onClose}
         rolePortal={ROLE_PORTAL}
         capabilities={[PortalCapability.Bypass]}
       />
@@ -59,7 +58,7 @@ describe('EditRolePortal', () => {
       });
     });
     await waitFor(() => {
-      expect(onOpenChange).toHaveBeenCalledWith(false);
+      expect(onClose).toHaveBeenCalledTimes(1);
     });
   });
 
@@ -73,12 +72,11 @@ describe('EditRolePortal', () => {
         });
       })
     );
-    const onOpenChange = vi.fn();
+    const onClose = vi.fn();
 
     const { user } = testRender(
       <EditRolePortal
-        open
-        onOpenChange={onOpenChange}
+        onClose={onClose}
         rolePortal={ROLE_PORTAL}
         capabilities={[PortalCapability.Bypass]}
       />
@@ -87,16 +85,15 @@ describe('EditRolePortal', () => {
     await user.click(screen.getByRole('button', { name: 'Utils.Validate' }));
 
     await waitFor(() => expect(mutationCalled).toBe(true));
-    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    expect(onClose).not.toHaveBeenCalled();
   });
 
   it('should close the sheet on cancel when nothing was edited', async () => {
-    const onOpenChange = vi.fn();
+    const onClose = vi.fn();
 
     const { user } = testRender(
       <EditRolePortal
-        open
-        onOpenChange={onOpenChange}
+        onClose={onClose}
         rolePortal={ROLE_PORTAL}
         capabilities={[PortalCapability.Bypass]}
       />
@@ -104,19 +101,18 @@ describe('EditRolePortal', () => {
 
     await user.click(screen.getByRole('button', { name: 'Utils.Cancel' }));
 
-    expect(onOpenChange).toHaveBeenCalledWith(false);
+    expect(onClose).toHaveBeenCalledTimes(1);
     expect(
       screen.queryByText('DialogActions.PreventSheetTitle')
     ).not.toBeInTheDocument();
   });
 
   it('should ask for confirmation on cancel when the role was edited', async () => {
-    const onOpenChange = vi.fn();
+    const onClose = vi.fn();
 
     const { user } = testRender(
       <EditRolePortal
-        open
-        onOpenChange={onOpenChange}
+        onClose={onClose}
         rolePortal={ROLE_PORTAL}
         capabilities={[PortalCapability.Bypass]}
       />
@@ -128,6 +124,6 @@ describe('EditRolePortal', () => {
     expect(
       await screen.findByText('DialogActions.PreventSheetTitle')
     ).toBeInTheDocument();
-    expect(onOpenChange).not.toHaveBeenCalledWith(false);
+    expect(onClose).not.toHaveBeenCalled();
   });
 });

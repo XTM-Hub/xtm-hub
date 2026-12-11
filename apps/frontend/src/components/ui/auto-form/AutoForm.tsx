@@ -1,4 +1,5 @@
 'use client';
+import { DrawerForm } from '@/components/ui/DrawerForm';
 import { Form } from '@/components/ui/form';
 import { cn } from '@/lib/utils';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -33,6 +34,9 @@ export type AutoFormProps<SchemaType extends ZodObjectOrWrapped> = {
   children?:
     ReactNode | ((formState: FormState<z.infer<SchemaType>>) => ReactNode);
   className?: string;
+  // The form is the body of a Drawer panel (see DrawerForm): it fills the panel
+  // and takes no width or spacing of its own
+  drawer?: boolean;
 };
 
 const AutoForm = <SchemaType extends ZodObjectOrWrapped>({
@@ -43,6 +47,7 @@ const AutoForm = <SchemaType extends ZodObjectOrWrapped>({
   fieldConfig,
   children,
   className,
+  drawer = false,
 }: AutoFormProps<SchemaType>) => {
   const objectFormSchema = getObjectFormSchema(formSchema);
 
@@ -61,11 +66,18 @@ const AutoForm = <SchemaType extends ZodObjectOrWrapped>({
     [objectFormSchema, valuesProp]
   );
 
-  const defaultValues =
-    getDefaultValues(
+  // The same holds for the default values: a field registering a key they lack
+  // makes any later change, even to the value it already holds, report the
+  // form as dirty.
+  const defaultValues = {
+    ...Object.fromEntries(
+      Object.keys(objectFormSchema.shape).map((key) => [key, undefined])
+    ),
+    ...getDefaultValues(
       objectFormSchema,
       fieldConfig as FieldConfig<Record<string, unknown>>
-    ) ?? undefined;
+    ),
+  };
 
   const form = useForm<z.infer<SchemaType>>({
     // zodResolver's generic Resolver<TFieldValues> can't be derived from the
@@ -99,26 +111,28 @@ const AutoForm = <SchemaType extends ZodObjectOrWrapped>({
       ? children(form.formState as FormState<z.infer<SchemaType>>)
       : children;
 
-  return (
-    <div className="w-full">
-      <Form {...form}>
-        <form
-          onSubmit={(e) => {
-            form.handleSubmit(onSubmit)(e);
-          }}
-          className={cn('space-y-5', className)}>
-          <AutoFormObject
-            schema={objectFormSchema as ZodObjectOrWrapped}
-            fieldConfig={
-              fieldConfig as FieldConfig<Record<string, unknown>> | undefined
-            }
-          />
+  const FormElement = drawer ? DrawerForm : 'form';
 
-          {renderChildren}
-        </form>
-      </Form>
-    </div>
+  const content = (
+    <Form {...form}>
+      <FormElement
+        onSubmit={(e) => {
+          form.handleSubmit(onSubmit)(e);
+        }}
+        className={drawer ? className : cn('space-y-5', className)}>
+        <AutoFormObject
+          schema={objectFormSchema as ZodObjectOrWrapped}
+          fieldConfig={
+            fieldConfig as FieldConfig<Record<string, unknown>> | undefined
+          }
+        />
+
+        {renderChildren}
+      </FormElement>
+    </Form>
   );
+
+  return drawer ? content : <div className="w-full">{content}</div>;
 };
 
 export { AutoForm };

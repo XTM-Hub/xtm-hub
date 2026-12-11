@@ -38,8 +38,7 @@ const SsoGroupRolePortalActions = ({
       </IconActions>
       {openEdit && (
         <EditSsoGroupRolePortal
-          open={openEdit}
-          onOpenChange={setOpenEdit}
+          onClose={() => setOpenEdit(false)}
           ssoGroup={ssoGroup}
           rolePortal={rolePortal}
         />

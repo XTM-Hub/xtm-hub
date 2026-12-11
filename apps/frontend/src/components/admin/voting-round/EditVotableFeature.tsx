@@ -37,7 +37,10 @@ const EditVotableFeature = ({
 }) => {
   const t = useTranslate();
   const queryClient = useQueryClient();
-  const [openSheet, handleOpenSheet] = useSheetOpenState(open, onClose);
+  const [openSheet, handleOpenSheet, handleExited] = useSheetOpenState(
+    open,
+    onClose
+  );
 
   const handleError = (error: unknown) => {
     const errorMessage =
@@ -109,7 +112,8 @@ const EditVotableFeature = ({
     <SheetWithPreventingDialog
       title={t('VotingRound.Feature.Actions.Edit')}
       setOpen={handleOpenSheet}
-      open={openSheet}>
+      open={openSheet}
+      onExited={handleExited}>
       <VotableFeatureForm
         key={feature.id}
         feature={feature}

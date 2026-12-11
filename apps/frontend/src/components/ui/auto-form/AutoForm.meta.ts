@@ -30,6 +30,8 @@ export const AutoFormMeta: ComponentMeta = {
       'ReactNode | (formState: FormState) => ReactNode (optional) - rendered after the fields inside the form, typically the submit button; as a function it gets the react-hook-form formState (isValid, isDirty...).',
     className:
       "string (optional) - merged with tailwind-merge over the form's space-y-5.",
+    drawer:
+      'boolean (optional, default false) - the form is the body of a Drawer panel (rendered as a DrawerForm): no full-width wrapper and no space-y-5, so a DrawerFooter inside it stays pinned to the bottom.',
   },
   accessibility: {
     wcag: '2.1 AA',

@@ -78,6 +78,7 @@ const SsoGroupRolePortalForm = ({
 
   return (
     <AutoForm
+      drawer
       formSchema={formSchema}
       values={ssoGroupRolePortal}
       onSubmit={(values) => handleSubmit(values)}

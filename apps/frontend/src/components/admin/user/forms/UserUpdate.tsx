@@ -21,7 +21,7 @@ export const EditUser = ({
   defaultStateOpen = false,
 }: EditUserProps) => {
   const isAdminPath = useAdminPath();
-  const [openSheet, handleOpenSheet] = useSheetOpenState(
+  const [openSheet, handleOpenSheet, handleExited] = useSheetOpenState(
     defaultStateOpen,
     onCloseSheet
   );
@@ -32,6 +32,7 @@ export const EditUser = ({
       title={t('UserActions.UpdateUser', { email: user.email })}
       open={openSheet}
       setOpen={handleOpenSheet}
+      onExited={handleExited}
       trigger={trigger}
       maskInClarity>
       {isAdminPath ? (

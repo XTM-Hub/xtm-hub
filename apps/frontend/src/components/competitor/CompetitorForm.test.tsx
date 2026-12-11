@@ -1,11 +1,11 @@
 import CompetitorForm from '@/components/competitor/CompetitorForm';
+import { SheetWithPreventingDialog } from '@/components/ui/SheetWithPreventingDialog';
 import testRender from '@/utils/test/test-render';
 import { screen } from '@testing-library/react';
 
 describe('CompetitorForm', () => {
   describe('domain field validation', () => {
     const mockHandleSubmit = vi.fn();
-    const mockOnClose = vi.fn();
 
     beforeEach(() => {
       vi.clearAllMocks();
@@ -13,10 +13,12 @@ describe('CompetitorForm', () => {
 
     const renderAndSubmit = async (domainValue: string) => {
       const { user } = testRender(
-        <CompetitorForm
-          handleSubmit={mockHandleSubmit}
-          onClose={mockOnClose}
-        />
+        <SheetWithPreventingDialog
+          open
+          setOpen={vi.fn()}
+          title="Competitor">
+          <CompetitorForm handleSubmit={mockHandleSubmit} />
+        </SheetWithPreventingDialog>
       );
 
       await user.type(

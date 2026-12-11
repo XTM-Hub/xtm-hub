@@ -200,6 +200,7 @@ export const ConnectorForm = ({
   return (
     <>
       <AutoForm
+        drawer
         onSubmit={(values, _methods) => {
           onSubmit(values as ConnectorFormValues);
         }}

@@ -1,11 +1,11 @@
 import { AppCombobox } from '@/components/ui/AppCombobox';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { DrawerForm } from '@/components/ui/DrawerForm';
 import { Form, FormField } from '@/components/ui/form';
-import { SheetFooter } from '@/components/ui/sheet';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { toComboboxOptionIds } from '@/utils/design-system/combobox';
-import { Button, Input } from '@filigran/design-system';
+import { Button, DrawerFooter, Input } from '@filigran/design-system';
 import { FiligranProduct } from '@graphql/generated';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
@@ -57,9 +57,7 @@ const SolutionCategoryForm = ({
 
   return (
     <Form {...form}>
-      <form
-        className="w-full space-y-6"
-        onSubmit={form.handleSubmit(handleSubmit)}>
+      <DrawerForm onSubmit={form.handleSubmit(handleSubmit)}>
         <FormField
           control={form.control}
           name="name"
@@ -89,8 +87,7 @@ const SolutionCategoryForm = ({
             />
           )}
         />
-        <SheetFooter
-          className={solutionCategory ? 'sm:justify-between pb-0' : 'pt-2'}>
+        <DrawerFooter>
           {solutionCategory && (
             <ConfirmDialog
               confirmAnalyticsId="admin_solution_category_deletion_confirm"
@@ -99,6 +96,7 @@ const SolutionCategoryForm = ({
               destructive
               trigger={
                 <Button
+                  className="mr-auto"
                   variant="destructive"
                   priority="secondary"
                   {...analyticsId('admin_solution_category_delete')}>
@@ -111,23 +109,21 @@ const SolutionCategoryForm = ({
               })}
             </ConfirmDialog>
           )}
-          <div className="flex gap-2">
-            <Button
-              priority="secondary"
-              type="button"
-              {...analyticsId('admin_form_cancel')}
-              onClick={onClose}>
-              {t('Utils.Cancel')}
-            </Button>
-            <Button
-              disabled={!form.formState.isDirty}
-              type="submit"
-              {...analyticsId('admin_solution_category_submit')}>
-              {t('Utils.Validate')}
-            </Button>
-          </div>
-        </SheetFooter>
-      </form>
+          <Button
+            priority="secondary"
+            type="button"
+            {...analyticsId('admin_form_cancel')}
+            onClick={onClose}>
+            {t('Utils.Cancel')}
+          </Button>
+          <Button
+            disabled={!form.formState.isDirty}
+            type="submit"
+            {...analyticsId('admin_solution_category_submit')}>
+            {t('Utils.Validate')}
+          </Button>
+        </DrawerFooter>
+      </DrawerForm>
     </Form>
   );
 };

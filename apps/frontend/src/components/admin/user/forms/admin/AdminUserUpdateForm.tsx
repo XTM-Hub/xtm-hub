@@ -9,16 +9,21 @@ import { UsersListUser } from '@/components/admin/user/user-list.types';
 import { SettingsContext } from '@/components/settings/EnvPortalContext';
 import { CapabilityMultiSelect } from '@/components/ui/capability/MultiSelect';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { DrawerForm } from '@/components/ui/DrawerForm';
 import { Form, FormField } from '@/components/ui/form';
 import { Label } from '@/components/ui/label';
-import { SheetFooter } from '@/components/ui/sheet';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import { cn, isEmpty } from '@/lib/utils';
-import { Button, IconButton, Input } from '@filigran/design-system';
+import {
+  Button,
+  DrawerFooter,
+  IconButton,
+  Input,
+} from '@filigran/design-system';
 import { DeleteIcon } from '@filigran/icon';
 import { useUserAdminEditMutation } from '@graphql/generated';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -153,9 +158,7 @@ export const AdminUserUpdateForm = ({
   };
   return (
     <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit(onSubmit)}
-        className="w-full space-y-6">
+      <DrawerForm onSubmit={form.handleSubmit(onSubmit)}>
         <FormField
           control={form.control}
           name="first_name"
@@ -211,7 +214,7 @@ export const AdminUserUpdateForm = ({
 
         <div
           className={cn(
-            '!mt-3 px-4 py-3 space-y-2',
+            'px-4 py-3 space-y-2',
             fields.length > 0 && 'layer-1 border bg-elevation-default rounded'
           )}>
           {fields.map((field, index) => {
@@ -251,9 +254,10 @@ export const AdminUserUpdateForm = ({
           })}
         </div>
 
-        <SheetFooter className="justify-between sm:justify-between pb-0">
+        <DrawerFooter>
           {user.disabled ? (
             <Button
+              className="mr-auto"
               priority="secondary"
               {...analyticsId('admin_user_status_toggle')}
               onClick={() => disableUser({ disabled: false })}>
@@ -267,6 +271,7 @@ export const AdminUserUpdateForm = ({
               destructive
               trigger={
                 <Button
+                  className="mr-auto"
                   variant="destructive"
                   priority="secondary"
                   {...analyticsId('admin_user_status_toggle')}>
@@ -279,23 +284,21 @@ export const AdminUserUpdateForm = ({
               })}
             </ConfirmDialog>
           )}
-          <div className="flex gap-2">
-            <Button
-              priority="secondary"
-              type="button"
-              {...analyticsId('admin_form_cancel')}
-              onClick={(e) => handleCloseSheet(e)}>
-              {t('Utils.Cancel')}
-            </Button>
-            <Button
-              disabled={!form.formState.isValid}
-              type="submit"
-              {...analyticsId('admin_user_submit')}>
-              {t('Utils.Validate')}
-            </Button>
-          </div>
-        </SheetFooter>
-      </form>
+          <Button
+            priority="secondary"
+            type="button"
+            {...analyticsId('admin_form_cancel')}
+            onClick={(e) => handleCloseSheet(e)}>
+            {t('Utils.Cancel')}
+          </Button>
+          <Button
+            disabled={!form.formState.isValid}
+            type="submit"
+            {...analyticsId('admin_user_submit')}>
+            {t('Utils.Validate')}
+          </Button>
+        </DrawerFooter>
+      </DrawerForm>
     </Form>
   );
 };

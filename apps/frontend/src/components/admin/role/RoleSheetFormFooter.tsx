@@ -1,11 +1,10 @@
-import { SheetFooter } from '@/components/ui/sheet';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { useTranslate } from '@/hooks/use-translate';
 import {
   type AnalyticsElementId,
   analyticsId,
 } from '@/lib/analytics/analytics.ids';
-import { Button } from '@filigran/design-system';
+import { Button, DrawerFooter } from '@filigran/design-system';
 import { useEffect } from 'react';
 
 const RoleSheetFormFooter = ({
@@ -26,22 +25,20 @@ const RoleSheetFormFooter = ({
   }, [isDirty, setIsDirty]);
 
   return (
-    <SheetFooter className="pt-2">
-      <div className="flex gap-2">
-        <Button
-          type="button"
-          priority="secondary"
-          {...analyticsId('admin_form_cancel')}
-          onClick={(e) => handleCloseSheet(e)}>
-          {t('Utils.Cancel')}
-        </Button>
-        <Button
-          {...analyticsId(submitAnalyticsId)}
-          type="submit">
-          {t('Utils.Validate')}
-        </Button>
-      </div>
-    </SheetFooter>
+    <DrawerFooter>
+      <Button
+        type="button"
+        priority="secondary"
+        {...analyticsId('admin_form_cancel')}
+        onClick={(e) => handleCloseSheet(e)}>
+        {t('Utils.Cancel')}
+      </Button>
+      <Button
+        {...analyticsId(submitAnalyticsId)}
+        type="submit">
+        {t('Utils.Validate')}
+      </Button>
+    </DrawerFooter>
   );
 };
 

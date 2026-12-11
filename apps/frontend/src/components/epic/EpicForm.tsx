@@ -12,6 +12,7 @@ import {
 } from '@/components/epic/filigran-products';
 import { AppCombobox } from '@/components/ui/AppCombobox';
 import { AutocompleteInput } from '@/components/ui/AutocompleteInput';
+import { DrawerForm } from '@/components/ui/DrawerForm';
 import {
   Form,
   FormControl,
@@ -21,7 +22,6 @@ import {
 } from '@/components/ui/form';
 import { SelectField } from '@/components/ui/SelectField';
 import { Separator } from '@/components/ui/separator';
-import { SheetFooter } from '@/components/ui/sheet';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
@@ -29,6 +29,7 @@ import { toComboboxOptionIds } from '@/utils/design-system/combobox';
 import {
   Button,
   Checkbox,
+  DrawerFooter,
   Input,
   Radio,
   RadioGroup,
@@ -264,8 +265,7 @@ const EpicForm = ({
 
   return (
     <Form {...form}>
-      <form
-        className="w-full space-y-4"
+      <DrawerForm
         noValidate
         onSubmit={form.handleSubmit(handleSubmit)}>
         <div className="grid gap-4 sm:grid-cols-2">
@@ -441,12 +441,13 @@ const EpicForm = ({
           )}
         />
 
-        <SheetFooter className="bg-elevation-default sticky bottom-0 -mx-6 gap-4 border-t px-6 py-3 sm:items-center sm:justify-between">
+        <DrawerFooter>
           <FormField
             control={form.control}
             name="active"
             render={({ field }) => (
               <Checkbox
+                wrapperClassName="mr-auto"
                 label={t('Epic.Form.PublishNow')}
                 description={t('Epic.Form.PublishNowHint')}
                 checked={field.value ?? false}
@@ -454,27 +455,25 @@ const EpicForm = ({
               />
             )}
           />
-          <div className="flex gap-2">
-            <Button
-              {...analyticsId('roadmap_epic_form_cancel')}
-              priority="secondary"
-              type="button"
-              onClick={handleCloseSheet}>
-              {t('Utils.Cancel')}
-            </Button>
-            <Button
-              {...analyticsId('roadmap_epic_form_submit')}
-              type="submit"
-              loading={isSubmitting}>
-              {t(
-                epic
-                  ? 'Epic.EpicActions.UpdateEpicButton'
-                  : 'Epic.EpicActions.CreateEpicButton'
-              )}
-            </Button>
-          </div>
-        </SheetFooter>
-      </form>
+          <Button
+            {...analyticsId('roadmap_epic_form_cancel')}
+            priority="secondary"
+            type="button"
+            onClick={handleCloseSheet}>
+            {t('Utils.Cancel')}
+          </Button>
+          <Button
+            {...analyticsId('roadmap_epic_form_submit')}
+            type="submit"
+            loading={isSubmitting}>
+            {t(
+              epic
+                ? 'Epic.EpicActions.UpdateEpicButton'
+                : 'Epic.EpicActions.CreateEpicButton'
+            )}
+          </Button>
+        </DrawerFooter>
+      </DrawerForm>
     </Form>
   );
 };

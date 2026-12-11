@@ -1,9 +1,10 @@
 import { TrialsTabQuotasPlatformUpdateForm } from '@/components/trials/tab/quotas/TrialsTabQuotasPlatformUpdateForm';
 import { trialsRegionKey } from '@/components/trials/trials.const';
 import { SheetWithPreventingDialog } from '@/components/ui/SheetWithPreventingDialog';
+import { useSheetOpenState } from '@/hooks/use-sheet-open-state';
 import { useTranslate } from '@/hooks/use-translate';
 import { TrialsQuotaFragment } from '@graphql/generated';
-import { ReactNode, useState } from 'react';
+import { ReactNode } from 'react';
 
 interface TrialsTabQuotasPlatformUpdateProps {
   quota: TrialsQuotaFragment;
@@ -19,16 +20,10 @@ export const TrialsTabQuotasPlatformUpdate = ({
   quota,
 }: TrialsTabQuotasPlatformUpdateProps) => {
   const t = useTranslate();
-  const [openSheet, setOpenSheet] = useState(defaultStateOpen ?? false);
-  const handleOpenSheet = (open: boolean) => {
-    setOpenSheet((prevState) => {
-      const sheetIsClosing = prevState !== open && !open;
-      if (sheetIsClosing && onCloseSheet) {
-        onCloseSheet();
-      }
-      return open;
-    });
-  };
+  const [openSheet, handleOpenSheet, handleExited] = useSheetOpenState(
+    defaultStateOpen ?? false,
+    onCloseSheet
+  );
 
   const translatedRegion = t(trialsRegionKey(quota.region));
 
@@ -39,6 +34,7 @@ export const TrialsTabQuotasPlatformUpdate = ({
       })}
       open={openSheet}
       setOpen={handleOpenSheet}
+      onExited={handleExited}
       trigger={trigger}>
       <TrialsTabQuotasPlatformUpdateForm
         quota={quota}

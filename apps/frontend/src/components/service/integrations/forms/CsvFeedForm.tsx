@@ -150,6 +150,7 @@ export const CsvFeedForm = ({ handleSubmit, document }: CsvFeedFormProps) => {
   return (
     <>
       <AutoForm
+        drawer
         onSubmit={(values, _methods) => {
           onSubmit(values as CsvFeedFormValues);
         }}

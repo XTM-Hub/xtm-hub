@@ -149,6 +149,7 @@ export const StreamForm = ({ handleSubmit, document }: StreamFormProps) => {
   return (
     <>
       <AutoForm
+        drawer
         onSubmit={(values, _methods) => {
           onSubmit(values as StreamFormValues);
         }}

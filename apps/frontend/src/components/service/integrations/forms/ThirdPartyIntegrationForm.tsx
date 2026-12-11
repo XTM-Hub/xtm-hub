@@ -185,6 +185,7 @@ export const ThirdPartyIntegrationForm = ({
   return (
     <>
       <AutoForm
+        drawer
         onSubmit={(values, _methods) => {
           onSubmit(values as ThirdPartyIntegrationFormValues);
         }}

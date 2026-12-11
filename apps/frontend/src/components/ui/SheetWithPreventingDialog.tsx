@@ -1,15 +1,24 @@
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from '@/components/ui/sheet';
+import { isEscapeFromExpandedCombobox } from '@/components/ui/escape-from-expanded-combobox.utils';
 import { useTranslate } from '@/hooks/use-translate';
 import { type AnalyticsContextAttributes } from '@/lib/analytics/analytics.context';
-import { createContext, ReactNode, useContext, useState } from 'react';
+import { analyticsPanelClose } from '@/lib/analytics/analytics.ids';
+import {
+  Drawer,
+  DrawerContent,
+  DrawerHeader,
+  type DrawerSize,
+  DrawerTrigger,
+} from '@filigran/design-system';
+import {
+  createContext,
+  ReactNode,
+  useCallback,
+  useContext,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 
 interface UserFormSheetProps {
   open: boolean;
@@ -17,10 +26,14 @@ interface UserFormSheetProps {
   trigger?: ReactNode;
   title: string;
   titleBadge?: ReactNode;
-  description?: string;
+  size?: DrawerSize;
   children: ReactNode;
   onOpenAutoFocus?: (event: Event) => void;
   analyticsContext?: AnalyticsContextAttributes;
+  // Runs once the panel has left the screen after `open` turned false: after its
+  // slide-out, or at once when nothing animates. A parent that unmounts the panel
+  // on close does it from here, so the exit animation is not cut short.
+  onExited?: () => void;
   // The sheet is portaled out of the page: it must carry its own Clarity mask
   maskInClarity?: boolean;
 }
@@ -41,70 +54,100 @@ export const useDialogContext = () => {
   return context;
 };
 
+// Rendered inside the Drawer content, which the Drawer unmounts when its exit
+// animation ends: its cleanup is the "panel is gone" signal.
+const ExitNotifier = ({ onExit }: { onExit: () => void }) => {
+  useEffect(() => onExit, [onExit]);
+  return null;
+};
+
 export const SheetWithPreventingDialog = ({
   open,
   setOpen,
   trigger,
   title,
   titleBadge,
-  description = '',
+  size,
   children,
   onOpenAutoFocus,
   analyticsContext,
+  onExited,
   maskInClarity = false,
 }: UserFormSheetProps) => {
   const t = useTranslate();
+  const openRef = useRef(open);
+  const onExitedRef = useRef(onExited);
+  useEffect(() => {
+    openRef.current = open;
+    onExitedRef.current = onExited;
+  });
+  // The content also unmounts with the sheet itself (a parent removing an open
+  // panel): only a panel that was closed has "exited"
+  const handleExit = useCallback(() => {
+    if (!openRef.current) {
+      onExitedRef.current?.();
+    }
+  }, []);
+  const closeLabel = t('Utils.Close');
   const [openDialog, setOpenDialog] = useState(false);
   const [isDirty, setIsDirty] = useState(false);
   // Raised by the file fields: an upload is not in the form state, so reverting a field cannot undo it
   const [uploadsDirty, setUploadsDirty] = useState(false);
 
-  const alertDialogSheetClose = (
-    e?: Event | React.MouseEvent<HTMLButtonElement>
-  ) => {
+  const closeOrAsk = () => {
     if (isDirty || uploadsDirty) {
-      e?.preventDefault();
       setOpenDialog(true);
     } else {
       setOpen(false);
     }
   };
 
+  // The Drawer reports every dismissal (Escape, outside press, the header
+  // control) through onOpenChange: one gate asks before losing input.
+  const handleOpenChange = (nextOpen: boolean) =>
+    nextOpen ? setOpen(true) : closeOrAsk();
+
+  const handleCloseSheet = (e: React.MouseEvent<HTMLButtonElement>) => {
+    e.preventDefault();
+    closeOrAsk();
+  };
+
   return (
     <>
-      <Sheet
-        key={'right'}
+      <Drawer
         open={open}
-        onOpenChange={(nextOpen) =>
-          nextOpen ? setOpen(true) : alertDialogSheetClose()
-        }>
-        {trigger && <SheetTrigger asChild>{trigger}</SheetTrigger>}
-        <SheetContent
+        onOpenChange={handleOpenChange}>
+        {trigger && <DrawerTrigger asChild>{trigger}</DrawerTrigger>}
+        <DrawerContent
           {...analyticsContext}
+          {...analyticsPanelClose(closeLabel)}
           data-clarity-mask={maskInClarity ? 'true' : undefined}
-          side={'right'}
-          closeLabel={t('Utils.Close')}
-          onPointerDownOutside={(e) => alertDialogSheetClose(e)}
-          onEscapeKeyDown={(e) => alertDialogSheetClose(e)}
+          size={size}
+          // The Drawer has no description slot
+          aria-describedby={undefined}
+          onEscapeKeyDown={(e) => {
+            if (isEscapeFromExpandedCombobox(e)) {
+              e.preventDefault();
+            }
+          }}
           onOpenAutoFocus={onOpenAutoFocus}>
-          <SheetHeader>
-            <div className="flex items-center gap-3">
-              <SheetTitle>{title}</SheetTitle>
-              {titleBadge}
-            </div>
-            <SheetDescription>{description}</SheetDescription>
-          </SheetHeader>
+          <DrawerHeader
+            title={title}
+            badge={titleBadge}
+            closeLabel={closeLabel}
+          />
           <DialogContext.Provider
             value={{
-              handleCloseSheet: alertDialogSheetClose,
+              handleCloseSheet,
               setIsDirty,
               setUploadsDirty,
               setOpenSheet: setOpen,
             }}>
+            <ExitNotifier onExit={handleExit} />
             {children}
           </DialogContext.Provider>
-        </SheetContent>
-      </Sheet>
+        </DrawerContent>
+      </Drawer>
       <ConfirmDialog
         confirmAnalyticsId="common_unsaved_changes_confirm"
         analyticsContext={analyticsContext}

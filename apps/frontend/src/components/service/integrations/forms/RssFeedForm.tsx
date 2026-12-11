@@ -149,6 +149,7 @@ export const RssFeedForm = ({ handleSubmit, document }: RssFeedFormProps) => {
   return (
     <>
       <AutoForm
+        drawer
         onSubmit={(values, _methods) => {
           onSubmit(values as RssFeedFormValues);
         }}

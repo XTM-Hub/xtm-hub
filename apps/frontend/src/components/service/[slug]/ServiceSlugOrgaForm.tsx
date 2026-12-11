@@ -3,7 +3,7 @@ import {
   useUnsubscribedOrganizations,
 } from '@/components/organization/Organization.service';
 import { AppCombobox } from '@/components/ui/AppCombobox';
-import { SheetFooter } from '@/components/ui/sheet';
+import { DrawerForm } from '@/components/ui/DrawerForm';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { portalGraphqlClient } from '@/lib/graphql-client';
@@ -28,7 +28,13 @@ import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { DEBOUNCE_TIME } from '@/utils/constant';
 import { toComboboxOptionIds } from '@/utils/design-system/combobox';
-import { Button, Checkbox, DatePicker, Paper } from '@filigran/design-system';
+import {
+  Button,
+  Checkbox,
+  DatePicker,
+  DrawerFooter,
+  Paper,
+} from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useLocale } from 'next-intl';
 import { useEffect, useMemo, useState } from 'react';
@@ -191,9 +197,7 @@ export const ServiceSlugOrgaForm = ({
   return (
     <>
       <Form {...form}>
-        <form
-          onSubmit={form.handleSubmit(onSubmit)}
-          className="w-full space-y-6">
+        <DrawerForm onSubmit={form.handleSubmit(onSubmit)}>
           {!subscriptionToEdit && (
             <FormField
               control={form.control}
@@ -297,7 +301,7 @@ export const ServiceSlugOrgaForm = ({
             )}
           />
 
-          <SheetFooter className="pt-2">
+          <DrawerFooter>
             <Button
               {...analyticsId('admin_form_cancel')}
               priority="secondary"
@@ -311,8 +315,8 @@ export const ServiceSlugOrgaForm = ({
               type="submit">
               {t('Utils.Validate')}
             </Button>
-          </SheetFooter>
-        </form>
+          </DrawerFooter>
+        </DrawerForm>
       </Form>
     </>
   );

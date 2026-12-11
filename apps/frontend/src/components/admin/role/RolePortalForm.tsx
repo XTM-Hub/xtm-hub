@@ -68,6 +68,7 @@ const RolePortalForm = ({
 
   return (
     <AutoForm
+      drawer
       formSchema={formSchema}
       values={rolePortal}
       onSubmit={(values) => handleSubmit(values)}
