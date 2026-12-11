@@ -33,7 +33,7 @@ import {
   PLATFORM_ORGANIZATION_UUID,
   SYSTEM_USER_CONTEXT,
 } from '../src/portal.const';
-import { SYSTEM_TOKEN_HEADER } from '../src/security/util/hashed-token';
+import { SYSTEM_TOKEN_HEADER } from '../src/security/util/token-headers';
 
 export const GRAPHQL_RESOLVE_INFO = {} as GraphQLResolveInfo;
 

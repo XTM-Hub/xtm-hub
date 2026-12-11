@@ -6,9 +6,6 @@ export type HashedTokenConfig = {
   salt: string;
 };
 
-export const SYSTEM_TOKEN_HEADER = 'x-xtm-hub-token';
-export const MARKETING_TOKEN_HEADER = 'x-xtm-hub-marketing-token';
-
 // Checks a token against its configured hash and salt. An empty hash or salt accepts no token at all.
 const isValidHashedToken = (
   token: string | null | undefined,

@@ -5,10 +5,8 @@ import {
   NewsFeedApp,
 } from '../../../modules/news-feed/news-feed.app';
 import { SYSTEM_USER_CONTEXT } from '../../../portal.const';
-import {
-  isValidSystemToken,
-  SYSTEM_TOKEN_HEADER,
-} from '../../../security/util/hashed-token';
+import { isValidSystemToken } from '../../../security/util/hashed-token';
+import { SYSTEM_TOKEN_HEADER } from '../../../security/util/token-headers';
 import { logApp } from '../../../utils/app-logger.util';
 import { newsFeedBlogpostSyncRateLimiter } from '../../../utils/rate-limit.util';
 

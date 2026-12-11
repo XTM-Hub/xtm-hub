@@ -76,7 +76,7 @@ import { MARKETING_USER_CONTEXT } from '../../../portal.const';
 import {
   MARKETING_TOKEN_HEADER,
   SYSTEM_TOKEN_HEADER,
-} from '../../../security/util/hashed-token';
+} from '../../../security/util/token-headers';
 import { IntegrationCsvExportEndpoint } from './integration-csv-export-endpoint';
 
 const buildResponse = () => ({

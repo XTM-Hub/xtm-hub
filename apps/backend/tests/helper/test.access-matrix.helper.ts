@@ -18,7 +18,7 @@ import {
   PLATFORM_ID_HEADER,
   PLATFORM_TOKEN_HEADER,
 } from '../../src/modules/security-management/token/platform-headers.const';
-import { SYSTEM_TOKEN_HEADER } from '../../src/security/util/hashed-token';
+import { SYSTEM_TOKEN_HEADER } from '../../src/security/util/token-headers';
 import type { Context } from '../../src/server/apollo-plugins/log';
 import { buildRequestContext } from '../../src/server/request-context.middleware';
 import {

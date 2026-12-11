@@ -17,10 +17,8 @@ import { INTEGRATION_CSV_EXPORT_METADATA_KEYS } from '../../../modules/shareable
 import { TelemetryApp } from '../../../modules/telemetry/telemetry.app';
 import { TelemetryHelper } from '../../../modules/telemetry/telemetry.helper';
 import { MARKETING_USER_CONTEXT } from '../../../portal.const';
-import {
-  isValidMarketingToken,
-  MARKETING_TOKEN_HEADER,
-} from '../../../security/util/hashed-token';
+import { isValidMarketingToken } from '../../../security/util/hashed-token';
+import { MARKETING_TOKEN_HEADER } from '../../../security/util/token-headers';
 import { logApp } from '../../../utils/app-logger.util';
 import { csvExportRateLimiter } from '../../../utils/rate-limit.util';
 import { extractId } from '../../../utils/utils';
