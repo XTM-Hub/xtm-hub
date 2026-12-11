@@ -2043,6 +2043,7 @@ enum ServiceDefinitionIdentifier {
   openaev_registration
   xtmone_registration
   xtm_platform_roadmap
+  xtm_platform_releases
   xtm_platform_bundle
 }
 
@@ -2937,6 +2938,11 @@ enum ServiceRestriction {
   UPLOAD
   DELETE
   UPSERT
+  MANAGE_OPENCTI
+  MANAGE_OPENAEV
+  MANAGE_XTMHUB
+  MANAGE_XTMONE
+  MANAGE_MARKETING
 }
 
 interface Node {
