@@ -2509,6 +2509,34 @@ describe('document domain', () => {
       expect(result.map((d) => d.id)).toEqual([first.id]);
     });
 
+    it('excludes draft and in_validation documents even when deployed', async () => {
+      const published = await createDeployableDocument(
+        'published',
+        OPENCTI_CUSTOM_VIEW_DOCUMENT_TYPE,
+        SERVICES.INSTANCES.CUSTOM_VIEWS.ID
+      );
+      const draft = await TestHelper.document.create({
+        name: 'draft',
+        type: OPENCTI_CUSTOM_VIEW_DOCUMENT_TYPE,
+        service_instance_id: SERVICES.INSTANCES.CUSTOM_VIEWS.ID,
+        status: DocumentStatus.Draft,
+      });
+      const inValidation = await TestHelper.document.create({
+        name: 'in-validation',
+        type: OPENCTI_CUSTOM_VIEW_DOCUMENT_TYPE,
+        service_instance_id: SERVICES.INSTANCES.CUSTOM_VIEWS.ID,
+        status: DocumentStatus.InValidation,
+      });
+
+      await deployResource(published.id, 1);
+      await deployResource(draft.id, 5);
+      await deployResource(inValidation.id, 4);
+
+      const result = await DocumentDomain.loadMostDeployedDocuments(10);
+
+      expect(result.map((d) => d.id)).toEqual([published.id]);
+    });
+
     it('breaks ties on equal deploy counts deterministically by document id', async () => {
       const docA = await createDeployableDocument(
         'tie-a',
