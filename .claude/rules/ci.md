@@ -261,9 +261,9 @@ Two checks keep a wrong reference from touching the wrong task:
   with and fails when it is closed, does not exist or is a pull request: a closed issue is usually a forgotten
   `private` prefix (xtm-hub-private#151 written `#151` reaches the closed xtm-hub#151). The error says to reopen the
   issue or to switch prefix, then to run the check again: reopening an issue does not rerun it. Only the title is
-  checked, a body may cite closed issues on purpose. A private issue is read with the project app token. A pull
-  request from a fork has none, and a token that cannot read xtm-hub-private gets a 404: both skip the check with a
-  notice or a warning instead of failing.
+  checked, a body may cite closed issues on purpose. The issue is read with the project app token. A pull request from
+  a fork gets no secret and reads it with `GITHUB_TOKEN`, which cannot see xtm-hub-private: a `(private#N)` title
+  from a fork fails as a missing issue.
 - **Only an author who can write to xtm-hub touches a private issue.** When the references include a private issue,
   the "Extract issue numbers" step of `pr-issue-automation.yml` reads the author's role on xtm-hub
   (`getCollaboratorPermissionLevel`). Below `admin`, `maintain` or `write`, it drops the private references, keeps the
@@ -271,8 +271,8 @@ Two checks keep a wrong reference from touching the wrong task:
   `pull_request_target` runs with the app token for a pull request from a fork too.
 
 The project GitHub App (`FILIGRANHQ_PROJECT_APP_ID`) must be installed on xtm-hub-private with Issues read. Its token
-is created with `owner:` only, so it covers every repository of the installation. Without it, the action sends
-`update_failed` for every private task. The action follows xtm-hub and xtm-hub-private only.
+is created with `owner:` only, so it covers every repository of the installation. The workflows assume it: they have
+no fallback for a token that cannot read xtm-hub-private. The action follows xtm-hub and xtm-hub-private only.
 
 ### The flow in detail
 
@@ -282,12 +282,8 @@ The title check, on every pull request event that can change the title or the is
 flowchart TD
   A["pull_request: opened, edited, reopened,<br/>ready_for_review, synchronize<br/>(not Renovate, Dependabot, Snyk)"] --> B{"Title is<br/>type(scope): description (#N)<br/>or (private#N)?"}
   B -- no --> F1[Fail: title convention]
-  B -- yes --> C{"(private#N) and<br/>no app token (fork)?"}
-  C -- yes --> S1[Notice, not checked]
-  C -- no --> D[Read the issue]
-  D --> G{"404 on xtm-hub-private<br/>and repository unreadable?"}
-  G -- yes --> S2[Warning, not checked]
-  G -- no --> H{"Issue missing,<br/>a pull request or closed?"}
+  B -- yes --> D["Read the issue: app token,<br/>GITHUB_TOKEN for a fork"]
+  D --> H{"Issue missing,<br/>a pull request or closed?"}
   H -- yes --> F2["Fail: reopen it or switch<br/>#N / private#N, rerun"]
   H -- no --> P[Pass]
 ```
@@ -330,7 +326,7 @@ flowchart TD
   P -- yes --> T["For each task:<br/>xtm-hub or xtm-hub-private only"]
   T --> I{"Issue in the project?"}
   I -- "no, or not an issue" --> SK[Skip]
-  I -- "repository unreadable,<br/>API error" --> AL3[Alert update_failed]
+  I -- "API error" --> AL3[Alert update_failed]
   I -- yes --> FR{"Done, Cancelled, Archived<br/>(ready: also Ready to Merge)?"}
   FR -- yes --> SK
   FR -- no --> EV{Event}

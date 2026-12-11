@@ -34,7 +34,8 @@ jobs:
 
       # The issue of the title must be open: a closed one is usually a forgotten "private" prefix (#151 of xtm-hub-private
       # written #151 reaches the closed xtm-hub#151) or a typo. A pull request of this repository runs its own copy of the
-      # rules; one from a fork runs the default branch copy and has no app token, so its private issue is not checked.
+      # rules; one from a fork runs the default branch copy. GitHub gives no secret to a pull request from a fork: it reads
+      # the issue with GITHUB_TOKEN, which cannot see xtm-hub-private, so a (private#N) title from a fork fails.
       - name: Checkout the project dates rules
         uses: actions/checkout@v6
         with:
@@ -53,18 +54,12 @@ jobs:
 
       - name: Check that the issue of the title is open
         uses: actions/github-script@v9
-        env:
-          HAS_APP_TOKEN: ${{ steps.app-token.outputs.token != '' }}
         with:
           github-token: ${{ steps.app-token.outputs.token || secrets.GITHUB_TOKEN }}
           script: |
-            const { isPrivateRef, parseIssueRef, titleIssueProblem, titleIssueRef } = await import(`${process.env.GITHUB_WORKSPACE}/.github/actions/project-dates/project-dates-lib.mjs`);
+            const { parseIssueRef, titleIssueProblem, titleIssueRef } = await import(`${process.env.GITHUB_WORKSPACE}/.github/actions/project-dates/project-dates-lib.mjs`);
             const ref = titleIssueRef(context.payload.pull_request.title);
             if (!ref) return;
-            if (isPrivateRef(ref) && process.env.HAS_APP_TOKEN !== 'true') {
-              core.notice('A pull request from a fork cannot read xtm-hub-private: the issue of the title is not checked');
-              return;
-            }
 
             const { repository, number } = parseIssueRef(ref);
             let issue = null;
@@ -77,16 +72,6 @@ jobs:
             } catch (error) {
               // 410: an issue that was deleted
               if (error.status !== 404 && error.status !== 410) throw error;
-            }
-            // A token that cannot read xtm-hub-private also gets a 404: that is a setup problem, not a wrong title
-            if (!issue && repository) {
-              try {
-                await github.rest.repos.get({ owner: context.repo.owner, repo: repository });
-              } catch (error) {
-                if (error.status !== 404) throw error;
-                core.warning(`The token cannot read ${context.repo.owner}/${repository}: the issue of the title is not checked`);
-                return;
-              }
             }
             const problem = titleIssueProblem(ref, issue);
             if (problem) core.setFailed(problem);

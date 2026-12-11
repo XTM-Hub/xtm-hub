@@ -338,13 +338,6 @@ async function main() {
       if (/Could not resolve to an Issue/.test(error.message)) {
         // A "#123" in a pull request can be a pull request rather than an issue.
         console.log(`${task} is not an issue of ${issueRepository}, skipping`);
-      } else if (/Could not resolve to a Repository/.test(error.message)) {
-        // The token does not see the repository: the project GitHub App is not installed on it, or without Issues read.
-        alert(
-          ALERTS.updateFailed,
-          `${task} not updated: the token cannot read ${issueRepository} (is the project GitHub App installed on it, with Issues read?)`,
-          taskRefs([ref]),
-        );
       } else {
         alert(ALERTS.updateFailed, `${task} not updated: ${error.message}`, taskRefs([ref]));
       }
