@@ -1,11 +1,10 @@
-// Pure rules of the task tracking on the project: the dates CI writes (Dev start date, Adjusted ETA, Prod date) and
+// Pure rules of the task tracking on the project: the dates CI writes (Dev start date, Prod date) and
 // the Status a pull request moves a task to. No network access here: project-dates.mjs reads the project and the pull
 // request, calls these functions and applies the result.
 
 // The project fields this action reads or writes, by name.
 export const FIELDS = {
   start: 'Dev start date',
-  adjusted: 'Adjusted ETA',
   prod: 'Prod date',
   status: 'Status',
 };
@@ -81,7 +80,7 @@ export function targetStatus(event, { draft = false } = {}) {
  *
  * - start (a pull request that is not closed): Status Development for a draft, Code review otherwise, except for a task
  *   in Product Testing or Ready to Merge, which keeps its status. Dev start date when still empty.
- * - merge: Adjusted ETA, overwritten, so the latest merge wins. Status Ready to Deploy.
+ * - merge: Status Ready to Deploy. No date: the ETA fields are a person's.
  * - release: Prod date (only when empty) and Status Done, only for a task waiting in "Ready to Deploy".
  * - ready (approved, checks passed): Status Ready to Merge.
  *
@@ -102,8 +101,6 @@ export function planUpdate(event, item, day, { draft = false } = {}) {
 
   if (event === 'start') {
     if (!dates[FIELDS.start]) plan.set.push({ field: FIELDS.start, date: day });
-  } else if (event === 'merge') {
-    plan.set.push({ field: FIELDS.adjusted, date: day });
   } else if (event === 'release') {
     if (status !== STATUS.readyToDeploy.toLowerCase()) {
       plan.skipped = `status is "${item.status || 'empty'}", not "${STATUS.readyToDeploy}"`;
@@ -124,7 +121,7 @@ export function planUpdate(event, item, day, { draft = false } = {}) {
  */
 export function requiredFields(event) {
   if (event === 'start') return [FIELDS.start, FIELDS.status];
-  if (event === 'merge') return [FIELDS.adjusted, FIELDS.status];
+  if (event === 'merge') return [FIELDS.status];
   if (event === 'release') return [FIELDS.prod, FIELDS.status];
   if (event === 'ready') return [FIELDS.status];
   throw new Error(`Unknown event "${event}"`);
