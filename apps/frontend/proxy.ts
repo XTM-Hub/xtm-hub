@@ -21,6 +21,8 @@ const PUBLIC_CYBERSECURITY_SOLUTION_ROUTE_PATH = new RegExp(
 export async function proxy(request: NextRequest, _: NextFetchEvent) {
   const proxyResponse = await manageRequest(request);
   if (proxyResponse) {
+    // Next.js adds this header to a rewrite: it would give the internal backend address to the client
+    proxyResponse.headers.delete('x-middleware-rewrite');
     return proxyResponse;
   }
 

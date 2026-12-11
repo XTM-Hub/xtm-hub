@@ -46,6 +46,7 @@ import platformInit, { minioInit } from './server/initialize';
 import { seedDevelopmentConnectors } from './server/initialize.helper';
 import { requestContextMiddleware } from './server/request-context.middleware';
 import { createSseSchemaDetailsOptions } from './server/schema-details';
+import { errorHandlerMiddleware } from './server/error-handler.middleware';
 import { securityHeadersMiddleware } from './server/security-headers.middleware';
 import {
   createSessionMiddlewares,
@@ -112,6 +113,7 @@ const PORTAL_CORS_OPTIONS: cors.CorsOptions = {
 };
 
 const app = express();
+app.disable('x-powered-by');
 app.set('trust proxy', portalConfig.trust_proxy);
 logApp.info('[TRUST-PROXY] Express trust proxy set', {
   trustProxy: portalConfig.trust_proxy,
@@ -383,6 +385,8 @@ app.use(PORTAL_WEBSOCKET_PATH, ...graphqlRateLimiters, json(), handler);
 
 await initAuthPlatform(app);
 registerEndpoints(app);
+// Must stay the last middleware: it catches what the ones above throw (e.g. a malformed JSON body)
+app.use(errorHandlerMiddleware);
 // Modified server startup
 if (!process.env.VITEST_MODE || process.env.START_DEV_SERVER) {
   // Ensure migrate the schema
