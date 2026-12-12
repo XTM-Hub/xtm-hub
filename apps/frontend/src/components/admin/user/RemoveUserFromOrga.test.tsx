@@ -14,6 +14,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 // The organization selected by the user testRender provides.
 const SELECTED_ORGANIZATION_ID = 'org-test-456';
 const REMOVE_LABEL = 'MenuActions.Remove';
+const REMOVE_TRIGGER_LABEL = 'UserActions.RemoveUser';
 const SERVER_ERROR_CODE = 'UNKNOWN_ERROR';
 
 const MEMBER: UsersListUser = {
@@ -32,7 +33,6 @@ const MEMBER: UsersListUser = {
 const mocks = vi.hoisted(() => ({
   useUserOrganizationRemoveMutation: vi.fn(),
   refreshUsersList: vi.fn(),
-  setOpenSheet: vi.fn(),
 }));
 
 vi.mock('@graphql/generated', async (importOriginal) => ({
@@ -44,13 +44,11 @@ vi.mock('@/components/admin/user/use-refresh-users-list', () => ({
   useRefreshUsersList: () => mocks.refreshUsersList,
 }));
 
-vi.mock('@/components/ui/SheetWithPreventingDialog', () => ({
-  useDialogContext: () => ({ setOpenSheet: mocks.setOpenSheet }),
-}));
-
 const confirmRemoval = async () => {
   const rendered = testRender(<RemoveUserFromOrga user={MEMBER} />);
-  await rendered.user.click(screen.getByRole('button', { name: REMOVE_LABEL }));
+  await rendered.user.click(
+    screen.getByRole('button', { name: REMOVE_TRIGGER_LABEL })
+  );
   await rendered.user.click(
     within(screen.getByRole('alertdialog')).getByRole('button', {
       name: REMOVE_LABEL,
@@ -96,7 +94,7 @@ describe('RemoveUserFromOrga', () => {
     await waitFor(() => expect(mocks.refreshUsersList).toHaveBeenCalledOnce());
   });
 
-  it('should confirm the removal with the email of the member and close the sheet when the member is removed', async () => {
+  it('should confirm the removal with the email of the member when the member is removed', async () => {
     // Given
     mockMutationHook(mocks.useUserOrganizationRemoveMutation, 'success');
 
@@ -113,7 +111,6 @@ describe('RemoveUserFromOrga', () => {
         }),
       })
     );
-    expect(mocks.setOpenSheet).toHaveBeenCalledExactlyOnceWith(false);
   });
 
   it('should leave the users list as is when the removal fails', async () => {
@@ -130,7 +127,7 @@ describe('RemoveUserFromOrga', () => {
     expect(mocks.refreshUsersList).not.toHaveBeenCalled();
   });
 
-  it('should show the server error and keep the sheet open when the removal fails', async () => {
+  it('should show the server error when the removal fails', async () => {
     // Given
     mockMutationHook(mocks.useUserOrganizationRemoveMutation, 'error', {
       error: new Error(SERVER_ERROR_CODE),
@@ -147,7 +144,6 @@ describe('RemoveUserFromOrga', () => {
         description: `Error.Server.${SERVER_ERROR_CODE}`,
       })
     );
-    expect(mocks.setOpenSheet).not.toHaveBeenCalled();
   });
 
   it('should give the outcome callbacks to the mutation hook', () => {
@@ -173,7 +169,9 @@ describe('RemoveUserFromOrga', () => {
     const { user } = testRender(<RemoveUserFromOrga user={MEMBER} />);
 
     // When
-    await user.click(screen.getByRole('button', { name: REMOVE_LABEL }));
+    await user.click(
+      screen.getByRole('button', { name: REMOVE_TRIGGER_LABEL })
+    );
 
     // Then
     expect(screen.getByRole('alertdialog')).toHaveAttribute(
