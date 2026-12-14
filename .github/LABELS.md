@@ -113,10 +113,24 @@ taxonomy stands out consistently across every Filigran repository.
 
 ### XTM Hub label set
 
-In `XTM-Hub/xtm-hub` an issue carries **one type label** (`bug`, `feature`, `technical improvement`
-for chores, refactors, CI, tests and perf, or `documentation`) plus optional area labels (`frontend`, `backend`,
-`e2e`, `ci`, `performance`, `test automation`, `integration/*`). Priority lives in the project **Priority** field,
-not in labels.
+In `XTM-Hub/xtm-hub` an issue carries **exactly one type label**, plus optional area labels. Priority lives in the
+project **Priority** field (Urgent, High, Medium, Low), never in labels.
+
+**`technical improvement`** is the type label for work with **no user-visible behaviour change**: chores, refactors,
+architecture or tech-debt work, CI and build changes, tests and performance work (`chore:`, `refactor:`, `test:`,
+`ci:`, `build:`, `perf:`). Anything that changes what a user sees or does is a `feature`; anything broken is a `bug`.
+
+| Kind | Labels we keep | Labels we remove | Replacement |
+|---|---|---|---|
+| Type | `bug` | `Type: Bug` | `bug` |
+| Type | `feature` | `enhancement`, `feature request`, `improvement` | `feature` |
+| Type | `technical improvement` | `tech`, `tech debt`, `architecture improvement`, `quality` | `technical improvement` |
+| Type | `documentation` | | |
+| Area | `frontend`, `backend`, `e2e`, `ci`, `performance`, `test automation`, `integration/*` | `scope: backend`, `ui/ux improvement` | `backend`; `frontend` plus `bug` or `feature` |
+| Severity | `critical`, `security`, `regression`, `epic`, `tiny` | `p0 - critical` | `critical` |
+| Priority | | `p1 - high`, `p2 - medium`, `p3 - low`, `p4 - long-term` | project Priority field (High, Medium, Low, Low) |
+| Triage | `needs triage`, `needs more info`, `duplicate`, `solved`, `question`, `wontfix`, `good first issue`, `sub-issue`, `enterprise edition` | `wont fix` | `wontfix` |
+| Ownership | `filigran team`, `community` (pull requests only) | both on issues | none |
 
 ## 5. Deprecated labels — do not use
 
