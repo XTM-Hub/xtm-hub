@@ -371,6 +371,14 @@ const renderUserCell = (columnId: string, node: UsersListUser) => {
   };
 };
 
+// The actions cell as a node, to render it inside a custom wrapper
+const getActionsCell = (node: UsersListUser) => {
+  renderUserListWith(node);
+  return mocks.capturedColumns
+    .find(({ id }) => id === 'invitation_action')
+    ?.cell?.({ row: { original: node } });
+};
+
 describe('UserList', () => {
   beforeEach(() => {
     mocks.isAdminPath = true;
@@ -640,10 +648,7 @@ describe('UserList', () => {
     it('should not open the edit sheet from the row when a button is clicked', () => {
       // Given the actions cell inside a clickable row
       const onRowClick = vi.fn();
-      renderUserListWith(makeUserNode());
-      const cell = mocks.capturedColumns
-        .find(({ id }) => id === 'invitation_action')
-        ?.cell?.({ row: { original: makeUserNode() } });
+      const cell = getActionsCell(makeUserNode());
       render(<div onClick={onRowClick}>{cell}</div>);
 
       // When the remove button is clicked
@@ -654,6 +659,30 @@ describe('UserList', () => {
       // Then the row does not see the click
       expect(onRowClick).not.toHaveBeenCalled();
     });
+
+    it.each(['Utils.Cancel', REMOVE_CONFIRM_LABEL])(
+      'should not open the edit sheet from the row when %s is clicked in the confirmation',
+      (label) => {
+        // Given the confirmation of a removal inside a clickable row
+        const onRowClick = vi.fn();
+        const cell = getActionsCell(makeUserNode());
+        testRender(<div onClick={onRowClick}>{cell}</div>);
+        fireEvent.click(
+          screen.getByRole('button', { name: REMOVE_TRIGGER_LABEL })
+        );
+        onRowClick.mockClear();
+
+        // When the dialog button is clicked
+        fireEvent.click(
+          within(screen.getByRole('alertdialog')).getByRole('button', {
+            name: label,
+          })
+        );
+
+        // Then the row does not see the click
+        expect(onRowClick).not.toHaveBeenCalled();
+      }
+    );
 
     it('should ask for confirmation without removing when the remove button is clicked', () => {
       // Given the actions cell of a row
@@ -671,10 +700,7 @@ describe('UserList', () => {
 
     it('should remove the user when the removal is confirmed', () => {
       // Given the confirmation of a removal
-      renderUserListWith(makeUserNode());
-      const cell = mocks.capturedColumns
-        .find(({ id }) => id === 'invitation_action')
-        ?.cell?.({ row: { original: makeUserNode() } });
+      const cell = getActionsCell(makeUserNode());
       testRender(cell, {
         me: { selected_organization_id: SELECTED_ORGANIZATION_ID },
       });
