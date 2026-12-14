@@ -17,6 +17,7 @@ import newsFeedResolver from '../modules/news-feed/news-feed.resolver';
 import organizationResolver from '../modules/organization-management/organization/organization.resolver';
 import userResolver from '../modules/organization-management/user/user.resolver';
 import productInformationResolver from '../modules/product-information/product-information.resolver';
+import productReleaseResolver from '../modules/product-release/product-release.resolver';
 import registrationResolver from '../modules/registration/registration.resolver';
 import rolePortalResolver from '../modules/role-portal/role-portal.resolver';
 import saasManagerInstanceResolver from '../modules/saas-manager-instance/saas-manager-instance.resolver';
@@ -92,6 +93,7 @@ const resolvers = mergeResolvers([
   manifestFragmentResolver,
   manageProductVersionResolver,
   featureVotingResolver,
+  productReleaseResolver,
   rolePortalResolver,
   saasManagerInstanceResolver,
 ]);

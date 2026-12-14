@@ -4,6 +4,7 @@ import { db } from '../../knexfile';
 import {
   Locale,
   ServiceDefinitionIdentifier,
+  ServiceRestriction,
 } from '../../src/__generated__/resolvers-types';
 import SEOServiceInstance, {
   SEOServiceInstanceMutator,
@@ -98,6 +99,25 @@ export const TestServiceHelper = {
     },
     delete: async (field: ServiceCapabilityMutator) => {
       await db<ServiceCapability>('Service_Capability').where(field).del();
+    },
+    loadAllOfSubscription: async (
+      subscription_id: SubscriptionId,
+      names: ServiceRestriction[]
+    ): Promise<ServiceCapability[]> => {
+      return db<ServiceCapability>('Service_Capability')
+        .join(
+          'ServiceInstance',
+          'ServiceInstance.service_definition_id',
+          'Service_Capability.service_definition_id'
+        )
+        .join(
+          'Subscription',
+          'Subscription.service_instance_id',
+          'ServiceInstance.id'
+        )
+        .where('Subscription.id', subscription_id)
+        .whereIn('Service_Capability.name', names)
+        .select('Service_Capability.*');
     },
   },
   serviceInstance: {

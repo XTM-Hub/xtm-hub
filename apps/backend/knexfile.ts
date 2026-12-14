@@ -121,7 +121,9 @@ type BaseDatabaseType =
   | 'ContentTranslation'
   | 'ContentTranslationDraft'
   | 'ApiToken'
-  | 'SaasManagerInstance';
+  | 'SaasManagerInstance'
+  | 'ProductRelease'
+  | 'ProductReleaseSection';
 
 export type DatabaseType =
   | BaseDatabaseType
