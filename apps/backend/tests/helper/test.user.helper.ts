@@ -19,11 +19,7 @@ import SSOGroupRolePortal, {
   SSOGroupRolePortalRolePortal,
   SSOGroupRolePortalSSOGroup,
 } from '../../src/model/kanel/public/SSOGroupRolePortal';
-import ServiceCapability from '../../src/model/kanel/public/ServiceCapability';
 import { SubscriptionId } from '../../src/model/kanel/public/Subscription';
-import SubscriptionCapability, {
-  SubscriptionCapabilityId,
-} from '../../src/model/kanel/public/SubscriptionCapability';
 import User, { UserId, UserMutator } from '../../src/model/kanel/public/User';
 import UserOrganization, {
   UserOrganizationInitializer,
@@ -48,6 +44,7 @@ import UserServiceCapability, {
 } from '../../src/model/kanel/public/UserServiceCapability';
 import { GenericServiceCapabilityIds } from '../../src/modules/security-management/service-capability/generic-service-capability.const';
 import { TEST_ORGANIZATIONS } from '../tests.const';
+import { TestServiceHelper } from './test.service.helper';
 
 export const TestUserHelper = {
   user_Service: {
@@ -80,22 +77,19 @@ export const TestUserHelper = {
       subscription_id: SubscriptionId;
       capabilities: GenericServiceCapabilityIds[];
     }): Promise<UserService> => {
-      const [userService] = await db<UserService>('User_Service')
-        .insert({ id: uuidv4() as UserServiceId, user_id, subscription_id })
-        .returning('*');
+      const userService = await TestUserHelper.user_Service.create({
+        user_id,
+        subscription_id,
+      });
       if (!userService) {
         throw new Error('The user service was not created');
       }
-      // An empty insert makes knex throw
-      if (capabilities.length > 0) {
-        await db<UserServiceCapability>('UserService_Capability').insert(
-          capabilities.map((capability) => ({
-            id: uuidv4() as UserServiceCapabilityId,
-            user_service_id: userService.id,
-            generic_service_capability_id:
-              capability as unknown as GenericServiceCapabilityId,
-          }))
-        );
+      for (const capability of capabilities) {
+        await TestUserHelper.user_ServiceCapability.create({
+          user_service_id: userService.id,
+          generic_service_capability_id:
+            capability as unknown as GenericServiceCapabilityId,
+        });
       }
       return userService;
     },
@@ -108,48 +102,30 @@ export const TestUserHelper = {
       subscription_id: SubscriptionId;
       capabilityNames: ServiceRestriction[];
     }): Promise<UserService> => {
-      const serviceCapabilities = await db<ServiceCapability>(
-        'Service_Capability'
-      )
-        .join(
-          'ServiceInstance',
-          'ServiceInstance.service_definition_id',
-          'Service_Capability.service_definition_id'
-        )
-        .join(
-          'Subscription',
-          'Subscription.service_instance_id',
-          'ServiceInstance.id'
-        )
-        .where('Subscription.id', subscription_id)
-        .whereIn('Service_Capability.name', capabilityNames)
-        .select('Service_Capability.*');
+      const serviceCapabilities =
+        await TestServiceHelper.serviceCapability.loadAllOfSubscription(
+          subscription_id,
+          capabilityNames
+        );
       if (serviceCapabilities.length !== capabilityNames.length) {
         throw new Error(
           'A capability is not defined on the service of the subscription'
         );
       }
-      const [userService] = await db<UserService>('User_Service')
-        .insert({ id: uuidv4() as UserServiceId, user_id, subscription_id })
-        .returning('*');
+      const userService = await TestUserHelper.user_Service.create({
+        user_id,
+        subscription_id,
+      });
       if (!userService) {
         throw new Error('The user service was not created');
       }
-      for (const serviceCapability of serviceCapabilities) {
-        const [subscriptionCapability] = await db<SubscriptionCapability>(
-          'Subscription_Capability'
-        )
-          .insert({
-            id: uuidv4() as SubscriptionCapabilityId,
+      for (const { id } of serviceCapabilities) {
+        const subscriptionCapability =
+          await TestServiceHelper.subscriptionCapability.create({
             subscription_id,
-            service_capability_id: serviceCapability.id,
-          })
-          .returning('*');
-        if (!subscriptionCapability) {
-          throw new Error('The subscription capability was not created');
-        }
-        await db<UserServiceCapability>('UserService_Capability').insert({
-          id: uuidv4() as UserServiceCapabilityId,
+            service_capability_id: id,
+          });
+        await TestUserHelper.user_ServiceCapability.create({
           user_service_id: userService.id,
           subscription_capability_id: subscriptionCapability.id,
         });
