@@ -374,6 +374,7 @@ export const ANALYTICS_ELEMENT_IDS = {
   organization_member_invite: { action: 'Resend member invitation' },
   organization_member_removal_confirm: { action: 'Confirm member removal' },
   organization_member_remove: { action: 'Remove member from organization' },
+  organization_member_row_edit: { action: 'Edit member from the row button' },
   organization_member_submit: { action: 'Save member' },
   organization_members_select: { action: 'Show organization members' },
   organization_workspaces_open: { action: 'Show workspace choices' },
