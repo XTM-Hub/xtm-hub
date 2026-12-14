@@ -14,8 +14,11 @@ import {
   useAddUsersToBundleGroupsMutation,
   useBundleUserServiceGroupsQuery,
 } from '@graphql/generated';
+import {
+  organizationMembersForPickerKeys,
+  organizationMembersForTrialPickerKeys,
+} from '@graphql/organization/organization.keys';
 import { bundleUserServiceGroupsKeys } from '@graphql/service-group/service-group.keys';
-import { usersKeys } from '@graphql/user/users.keys';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useContext, useMemo } from 'react';
@@ -109,7 +112,12 @@ export const AddTrialUserForm = ({
           { bundleUserServiceGroups: data.addUsersToBundleGroups }
         );
         if (input.emails?.length) {
-          queryClient.invalidateQueries({ queryKey: usersKeys.all() });
+          queryClient.invalidateQueries({
+            queryKey: organizationMembersForPickerKeys.all(),
+          });
+          queryClient.invalidateQueries({
+            queryKey: organizationMembersForTrialPickerKeys.all(),
+          });
         }
         showSnackbar({ severity: 'success', title: t('Utils.Success') });
         onCompleted();

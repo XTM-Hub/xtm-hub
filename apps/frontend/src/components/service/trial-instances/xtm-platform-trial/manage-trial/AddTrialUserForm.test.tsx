@@ -8,21 +8,27 @@ import {
   BundleUserServiceGroupsQuery,
   MeOrganizationDomainsQuery,
   OrganizationCapability,
+  OrganizationMember,
+  OrganizationMembersForTrialPickerQuery,
+  OrganizationMembersForTrialPickerQueryVariables,
   PlatformIdentifier,
   PortalCapability,
   ServiceGroupName,
-  User,
   UserAccountStatus,
-  UsersQuery,
-  UsersQueryVariables,
 } from '@graphql/generated';
 import {
   mockBundleUserServiceGroup,
   mockOrganization,
+  mockOrganizationMember,
+  mockOrganizationMemberConnection,
+  mockOrganizationMemberEdge,
   mockUser,
-  mockUserConnection,
-  mockUserEdge,
 } from '@graphql/mocks';
+import {
+  organizationMembersForPickerKeys,
+  organizationMembersForTrialPickerKeys,
+} from '@graphql/organization/organization.keys';
+import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import { graphql, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -34,7 +40,8 @@ vi.mock('@/components/ui/snackbar/snackbar-store', () => ({
 }));
 
 const GQL_OPERATION_BUNDLE_USER_SERVICE_GROUPS = 'BundleUserServiceGroups';
-const GQL_OPERATION_USERS = 'Users';
+const GQL_OPERATION_MEMBERS_FOR_TRIAL_PICKER =
+  'OrganizationMembersForTrialPicker';
 const GQL_OPERATION_ADD_USERS_TO_BUNDLE_GROUPS = 'AddUsersToBundleGroups';
 const GQL_OPERATION_ME_ORGANIZATION_DOMAINS = 'MeOrganizationDomains';
 
@@ -43,20 +50,20 @@ const bundleUserServiceGroupsResponse: BundleUserServiceGroupsQuery = {
   bundleUserServiceGroups: [],
 };
 
-// mockUser defaults status to Expired; null = active user, labelled by plain email
-const usersResponse: UsersQuery = {
+// mockOrganizationMember defaults status to Expired; null = active user, labelled by plain email
+const usersResponse: OrganizationMembersForTrialPickerQuery = {
   __typename: 'Query',
-  users: mockUserConnection({
+  organizationMembers: mockOrganizationMemberConnection({
     edges: [
-      mockUserEdge({
-        node: mockUser({
+      mockOrganizationMemberEdge({
+        node: mockOrganizationMember({
           id: 'user-1',
           email: 'user1@filigran.io',
           status: null,
         }),
       }),
-      mockUserEdge({
-        node: mockUser({
+      mockOrganizationMemberEdge({
+        node: mockOrganizationMember({
           id: 'user-2',
           email: 'user2@filigran.io',
           status: null,
@@ -73,7 +80,7 @@ const setupQueryMocks = () => {
       data: bundleUserServiceGroupsResponse,
     }),
     mockGraphqlQuery({
-      queryName: GQL_OPERATION_USERS,
+      queryName: GQL_OPERATION_MEMBERS_FOR_TRIAL_PICKER,
       data: usersResponse,
     })
   );
@@ -129,7 +136,7 @@ describe('AddTrialUserForm', () => {
         } satisfies BundleUserServiceGroupsQuery,
       }),
       mockGraphqlQuery({
-        queryName: GQL_OPERATION_USERS,
+        queryName: GQL_OPERATION_MEMBERS_FOR_TRIAL_PICKER,
         data: usersResponse,
       })
     );
@@ -249,19 +256,27 @@ describe('AddTrialUserForm', () => {
   });
 });
 
-const organizationUsers: User[] = [
-  mockUser({ id: 'user-1', email: 'active@filigran.io', status: null }),
-  mockUser({
+const organizationUsers: OrganizationMember[] = [
+  mockOrganizationMember({
+    id: 'user-1',
+    email: 'active@filigran.io',
+    status: null,
+  }),
+  mockOrganizationMember({
     id: 'user-2',
     email: 'waiting@filigran.io',
     status: UserAccountStatus.Waiting,
   }),
-  mockUser({
+  mockOrganizationMember({
     id: 'user-3',
     email: 'expired@filigran.io',
     status: UserAccountStatus.Expired,
   }),
-  mockUser({ id: 'member-1', email: 'member@filigran.io', status: null }),
+  mockOrganizationMember({
+    id: 'member-1',
+    email: 'member@filigran.io',
+    status: null,
+  }),
 ];
 
 // Selected organization of the user rendered by testRender
@@ -292,14 +307,17 @@ const setupSearchableQueryMocks = () => {
         ],
       } satisfies BundleUserServiceGroupsQuery,
     }),
-    graphql.query(GQL_OPERATION_USERS, ({ variables }) => {
-      const { searchTerm } = variables as UsersQueryVariables;
+    graphql.query(GQL_OPERATION_MEMBERS_FOR_TRIAL_PICKER, ({ variables }) => {
+      const { searchTerm } =
+        variables as OrganizationMembersForTrialPickerQueryVariables;
       searchedTerms.push(searchTerm);
       const edges = organizationUsers
         .filter(({ email }) => !searchTerm || email.includes(searchTerm))
-        .map((node) => mockUserEdge({ node }));
+        .map((node) => mockOrganizationMemberEdge({ node }));
       return HttpResponse.json({
-        data: { users: mockUserConnection({ edges }) },
+        data: {
+          organizationMembers: mockOrganizationMemberConnection({ edges }),
+        },
       });
     }),
     mockGraphqlQuery({
@@ -428,6 +446,47 @@ describe('AddTrialUserForm user search and invitations', () => {
         userIds: ['user-1'],
         emails: ['new@filigran.io'],
       })
+    );
+  });
+
+  it('should refresh the user pickers once a new email is invited to the trial', async () => {
+    // Given
+    setupSearchableQueryMocks();
+    mswServer.use(
+      graphql.mutation(GQL_OPERATION_ADD_USERS_TO_BUNDLE_GROUPS, () =>
+        HttpResponse.json({ data: { addUsersToBundleGroups: [] } })
+      )
+    );
+    const queryClient = new QueryClient();
+    const invalidateQueries = vi.spyOn(queryClient, 'invalidateQueries');
+    const onCompleted = vi.fn();
+    const { user } = testRender(
+      <AddTrialUserForm
+        serviceInstanceId="bundle-1"
+        products={Object.values(PlatformIdentifier)}
+        onCompleted={onCompleted}
+        onCancel={vi.fn()}
+      />,
+      { me: userManagerMe, queryClient }
+    );
+    await openEmailDropdown(user);
+    await user.type(getEmailCombobox(), 'new@filigran.io');
+    await user.click(
+      await screen.findByText(
+        'Service.Bundle.ManageTrial.AddUserDialog.InviteEmail'
+      )
+    );
+
+    // When
+    await user.click(screen.getByRole('button', { name: 'Utils.Confirm' }));
+
+    // Then
+    await waitFor(() => expect(onCompleted).toHaveBeenCalledTimes(1));
+    expect(invalidateQueries.mock.calls.map(([filters]) => filters)).toEqual(
+      expect.arrayContaining([
+        { queryKey: organizationMembersForPickerKeys.all() },
+        { queryKey: organizationMembersForTrialPickerKeys.all() },
+      ])
     );
   });
 

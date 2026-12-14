@@ -5,7 +5,14 @@ import {
   ForbiddenAccess,
   UnauthenticatedAccess,
 } from '../../utils/error/error.util';
-import { AuthFn, RoleFn, RoleType, ServiceFn } from './directive.model';
+import {
+  AuthFn,
+  ROLE_REQUIREMENTS_NOT_MET_MESSAGE,
+  RoleFn,
+  RoleType,
+  ServiceFn,
+  UNAUTHENTICATED_MESSAGE,
+} from './directive.model';
 
 type ResolverArgumentValue =
   | string
@@ -58,7 +65,7 @@ export const createSecureFieldResolver = (
 
     // Authentication check
     if (authDirective && !isAuthenticatedFn(user)) {
-      throw UnauthenticatedAccess('Not authorized: You are not authenticated');
+      throw UnauthenticatedAccess(UNAUTHENTICATED_MESSAGE);
     }
 
     // `@auth` defaults its lists to [], which a bare `@auth` carries as empty arrays: only a
@@ -99,9 +106,7 @@ export const createSecureFieldResolver = (
           [RoleType.ORGA]: orgaCapabilitiesRequired,
         })
       ) {
-        throw ForbiddenAccess(
-          'Not authorized: The provided role does not meet schema requirements'
-        );
+        throw ForbiddenAccess(ROLE_REQUIREMENTS_NOT_MET_MESSAGE);
       }
     }
 

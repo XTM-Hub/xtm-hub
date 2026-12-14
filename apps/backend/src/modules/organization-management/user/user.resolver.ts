@@ -22,6 +22,11 @@ import { getErrorMessage } from '../../../utils/error/error-guard.util';
 import { requestContext } from '../../../context/request.context';
 import { UserTransferRequestId } from '../../../model/kanel/public/UserTransferRequest';
 import { PortalContext } from '../../../model/portal-context';
+import {
+  ROLE_REQUIREMENTS_NOT_MET_MESSAGE,
+  UNAUTHENTICATED_MESSAGE,
+} from '../../../security/directive-graphql/directive.model';
+import { isAuthenticated } from '../../../security/directive-graphql/validator/auth.validator';
 import { securityGuard } from '../../../security/guard';
 import { Guarded, Public } from '../../../security/guarded/guarded.decorator';
 import {
@@ -31,10 +36,7 @@ import {
 import { allOf } from '../../../security/guarded/guards/combinators';
 import { sessionOrPlatformCallerGuard } from '../../../security/guarded/guards/custom/session-or-platform.guard';
 import { orgGuard } from '../../../security/guarded/guards/organization.guard';
-import {
-  bypassOnlyGuard,
-  loggedInGuard,
-} from '../../../security/guarded/guards/portal.guard';
+import { bypassOnlyGuard } from '../../../security/guarded/guards/portal.guard';
 import { belongTo } from '../../../security/guarded/ownership';
 import { fromArg } from '../../../security/guarded/sources';
 import { ErrorCode, UnknownErrorCode } from '../../../utils/error/error.code';
@@ -58,6 +60,7 @@ import { userProfileApp } from './user-profile/user.profile.app';
 import { UserAuthApp } from './user.auth.app';
 import { UserHelper } from './user.helper';
 import {
+  canReadGuardedUserFields,
   manageOrganizationUsers,
   recipientOfTransferRequest,
 } from './user.security';
@@ -101,7 +104,9 @@ class UserQueries {
       capabilities: input.capabilities,
     });
 
-  @Guarded(loggedInGuard())
+  // The user directory: the users of the selected organization, of every organization for the platform administrator
+  // role (UserDomain.loadUserConnection)
+  @Guarded(manageOrganizationUsers())
   static readonly users: NonNullable<QueryResolvers['users']> = async (
     _,
     { first, after, orderMode, orderBy, searchTerm, filters }
@@ -489,13 +494,58 @@ class UserMutations {
     };
 }
 
+// No @auth directive carries a self-exception, so these fields check the caller themselves. The authentication check,
+// the lazy load of the capabilities and the refusal messages are those of the @auth directive
+// (createSecureFieldResolver in directive.resolver.ts), so a refused field reads like the other refused fields.
+const selfOrManagerField =
+  <Parent extends { id: string }, Value>(read: (parent: Parent) => Value) =>
+  async (
+    parent: Parent,
+    _args: unknown,
+    context: PortalContext
+  ): Promise<Awaited<Value>> => {
+    const caller = context.user;
+    if (!caller || !isAuthenticated(caller)) {
+      throw UnauthenticatedAccess(UNAUTHENTICATED_MESSAGE);
+    }
+    if (parent.id !== caller.id) {
+      if (!caller.capabilities) {
+        caller.capabilities = await UserDomain.getCapabilities(caller.id);
+      }
+      if (!canReadGuardedUserFields(caller)) {
+        throw ForbiddenAccess(ROLE_REQUIREMENTS_NOT_MET_MESSAGE);
+      }
+    }
+    return await read(parent);
+  };
+
 const resolvers: Resolvers = {
   UserId: createRelayIdScalar<UserId>('User'),
   User: {
-    // For the caller of a request authenticated by an API token, the readers keep only what the token reaches
-    organizations: ({ id }, _) => UserDomain.getOrganizations(id),
-    capabilities: ({ id }, _) => UserDomain.getCapabilities(id),
-    roles_portal: ({ id }, _) => UserDomain.getRolesPortal(id),
+    // For the caller of a request authenticated by an API token, the readers keep only what the token reaches.
+    // These fields, and country, are readable by the user themselves or by a reader with ADMINISTRATE_ORGANIZATION,
+    // MANAGE_ACCESS or BYPASS: a member reaches a colleague's User through userServiceFromSubscription, uploader,
+    // deployedBy or ServiceGroup.users, and must not read it there (xtm-hub-private#168)
+    organizations: selfOrManagerField(({ id }) =>
+      UserDomain.getOrganizations(id)
+    ),
+    capabilities: selfOrManagerField(({ id }) =>
+      UserDomain.getCapabilities(id)
+    ),
+    roles_portal: selfOrManagerField(({ id }) => UserDomain.getRolesPortal(id)),
+    organization_capabilities: selfOrManagerField(
+      ({ organization_capabilities }) => organization_capabilities
+    ),
+    selected_org_capabilities: selfOrManagerField(
+      ({ selected_org_capabilities }) => selected_org_capabilities
+    ),
+    selected_organization_id: selfOrManagerField(
+      ({ selected_organization_id }) => selected_organization_id
+    ),
+    pending_organization_id: selfOrManagerField(
+      ({ pending_organization_id }) => pending_organization_id
+    ),
+    country: selfOrManagerField(({ country }) => country),
   },
   Query: { ...UserQueries },
   Mutation: { ...UserMutations },
@@ -531,9 +581,7 @@ const resolvers: Resolvers = {
       subscribe: (_, __, context, info) => {
         // @auth only wraps resolve, which runs after the SSE filter
         if (!context.user) {
-          throw UnauthenticatedAccess(
-            'Not authorized: You are not authenticated'
-          );
+          throw UnauthenticatedAccess(UNAUTHENTICATED_MESSAGE);
         }
         return listen(context, ['MeUser'], info);
       },
