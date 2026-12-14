@@ -68,10 +68,13 @@ export default class OpenaevNewsFeedPage {
     }).toPass({ timeout: 30_000 });
   }
 
-  // For an item OpenAEV was told to delete or to replace: it is no longer in its list once the list is loaded.
+  // For an item OpenAEV was told to delete or to replace: it is no longer in its list once OpenAEV applied the change,
+  // which is after the Hub stopped holding the item to pull. Reload until it is gone.
   async expectNoItem(tab: OpenaevNewsFeedTab, title: string) {
-    await this.navigateTo(tab);
-    await expect(this.getItem(tab, title)).toHaveCount(0);
+    await expect(async () => {
+      await this.navigateTo(tab);
+      await expect(this.getItem(tab, title)).toHaveCount(0, { timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
   }
 
   // Opens the link of an item, which sends the browser to XTM Hub, then on to a site outside of it. No test visits that

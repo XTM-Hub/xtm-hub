@@ -73,7 +73,7 @@ test.describe('OpenAEV news feed', () => {
     const title = `e2e OpenAEV blogpost ${attempt}`;
 
     const id =
-      await test.step('publication: XTM Hub provisions a blogpost to OpenAEV', async () => {
+      await test.step('publication: a blogpost is provisioned to OpenAEV by a direct insert in the Hub database', async () => {
         const blogpostId = await addOpenaevBlogpost({ slug, title });
         await provisionNewsFeedItem({ platformUrl, id: blogpostId });
         return blogpostId;
@@ -117,7 +117,7 @@ test.describe('OpenAEV news feed', () => {
     const updatedTitle = `${title} updated`;
 
     const id =
-      await test.step('publication: OpenAEV pulls a blogpost', async () => {
+      await test.step('publication: a blogpost is provisioned to OpenAEV by a direct insert, and OpenAEV shows it', async () => {
         const blogpostId = await addOpenaevBlogpost({ slug, title });
         await provisionNewsFeedItem({ platformUrl, id: blogpostId });
         await waitUntilPulled(blogpostId, title);
@@ -156,11 +156,13 @@ test.describe('OpenAEV news feed', () => {
         return waitForGithubRelease(version);
       });
 
-    await test.step('delivery: OpenAEV pulls it from XTM Hub', async () => {
+    // Nothing left to pull is not a proof of delivery: the item is also left without provisioning when the Hub gave it
+    // to no platform (a version below the gate). The display step is the proof.
+    await test.step('delivery: nothing is left for OpenAEV to pull', async () => {
       await waitUntilPulled(release.id, release.title);
     });
 
-    await test.step('display: it is in the News Feed of OpenAEV', async () => {
+    await test.step('display: it is in the News Feed of OpenAEV, which proves it was provisioned and delivered', async () => {
       await newsFeedPage.waitForItem('releases', release.title);
     });
 
