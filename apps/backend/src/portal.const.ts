@@ -4,6 +4,7 @@ import CapabilityPortal, {
 } from './model/kanel/public/CapabilityPortal';
 import { OrganizationId } from './model/kanel/public/Organization';
 import RolePortal, { RolePortalId } from './model/kanel/public/RolePortal';
+import { ServiceInstanceId } from './model/kanel/public/ServiceInstance';
 import { UserId } from './model/kanel/public/User';
 import { PortalContext } from './model/portal-context';
 
@@ -27,6 +28,8 @@ export const PLATFORM_ORGANIZATION_UUID: OrganizationId =
   'ba091095-418f-4b4f-b150-6c9295e232c4' as OrganizationId;
 export const ADMIN_UUID: UserId =
   'ba091095-418f-4b4f-b150-6c9295e232c3' as UserId;
+export const XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID: ServiceInstanceId =
+  'fbe5f442-0063-407e-9fdf-6a62868fc697' as ServiceInstanceId;
 export const CAPABILITY_BYPASS: CapabilityPortal = {
   id: '85c9fe6f-901f-4992-a8aa-b8d56a7e2e09' as CapabilityPortalId,
   name: PortalCapability.Bypass,

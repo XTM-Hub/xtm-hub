@@ -10,6 +10,7 @@ import {
   SectionLink,
 } from '@/components/menu/navigation/shared/navigation.type';
 import { useTranslate } from '@/hooks/use-translate';
+import { type AnalyticsElementId } from '@/lib/analytics/analytics.ids';
 import {
   PUBLIC_CYBERSECURITY_SOLUTIONS_PATH,
   XTM_PLATFORM_ROADMAP_SLUG,
@@ -18,11 +19,11 @@ import { ServiceSlug } from '@/utils/shareable-resources/shareable-resources.typ
 import {
   DiamondOutlinedIcon,
   HomeIcon,
+  LogoFiligranIcon,
   LogoXtmOneIcon,
   OpenAevIconIcon,
   OpenCtiIconIcon,
   OpenGrcIcon,
-  PapermapIcon,
   PostIcon,
   SchoolIcon,
   SlackIcon,
@@ -38,7 +39,11 @@ export const usePublicNavigation = (
   const visibleSlugs = new Set(visibleServiceSlugs);
   const xtmPlatformTrialPublicHref = `/${locale}/${PUBLIC_CYBERSECURITY_SOLUTIONS_PATH}/xtm-platform-trial`;
 
-  const buildServiceLink = (slug: string, label: string): SectionLink[] => {
+  const buildServiceLink = (
+    slug: string,
+    label: string,
+    analyticsId: AnalyticsElementId = 'nav_library_open'
+  ): SectionLink[] => {
     if (!visibleSlugs.has(slug)) {
       return [];
     }
@@ -46,21 +51,38 @@ export const usePublicNavigation = (
       {
         href: `/${locale}/${PUBLIC_CYBERSECURITY_SOLUTIONS_PATH}/${slug}`,
         label,
-        analyticsId: 'nav_library_open',
+        analyticsId,
       },
     ];
   };
+  const xtmPlatformLinks = buildServiceLink(
+    XTM_PLATFORM_ROADMAP_SLUG,
+    t('Menu.XTMRoadmap'),
+    'nav_roadmap_open'
+  );
 
   const sections: SectionConfig[] = [
     {
-      key: 'xtm-platform',
+      key: 'home',
       analyticsId: 'nav_xtm_platform_open',
-      label: t('Menu.XTMPlatform'),
+      label: t('MenuLinks.Home'),
       icon: HomeIcon,
       pathPrefix: `/${locale}`,
       href: `/${locale}`,
       links: [],
     },
+    ...(xtmPlatformLinks.length > 0
+      ? ([
+          {
+            key: 'xtm-platform',
+            analyticsId: 'nav_xtm_platform_section_toggle',
+            label: t('Menu.XTMPlatform'),
+            icon: LogoFiligranIcon,
+            pathPrefix: `/${locale}/${PUBLIC_CYBERSECURITY_SOLUTIONS_PATH}/${XTM_PLATFORM_ROADMAP_SLUG}`,
+            links: xtmPlatformLinks,
+          },
+        ] satisfies SectionConfig[])
+      : []),
     {
       key: 'opencti',
       analyticsId: 'nav_opencti_section_toggle',
@@ -173,17 +195,6 @@ export const usePublicNavigation = (
   ];
 
   const bottomLinks: BottomLink[] = [
-    ...(visibleSlugs.has(XTM_PLATFORM_ROADMAP_SLUG)
-      ? ([
-          {
-            key: 'xtm-platform-roadmap',
-            analyticsId: 'nav_roadmap_open',
-            href: `/${locale}/${PUBLIC_CYBERSECURITY_SOLUTIONS_PATH}/${XTM_PLATFORM_ROADMAP_SLUG}`,
-            icon: PapermapIcon,
-            label: t('Menu.XTMRoadmap'),
-          },
-        ] satisfies BottomLink[])
-      : []),
     {
       key: 'filigran-academy',
       analyticsId: 'nav_academy_open',

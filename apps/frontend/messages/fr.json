@@ -757,7 +757,8 @@
     "LiveDemo": "Démonstration en direct",
     "Documentation": "Documentation",
     "Scenarios": "Scénarios",
-    "XTMRoadmap": "Roadmap XTM Platform",
+    "XTMRoadmap": "Roadmap",
+    "XTMReleases": "Releases",
     "FeatureVoting": "Vote des fonctionnalités",
     "FiligranAcademy": "Filigran Academy",
     "Blog": "Blog",
@@ -1377,6 +1378,7 @@
       "opencti_registration": "OpenCTI Registration",
       "xtm_platform_bundle": "XTM Platform Trial",
       "xtm_platform_roadmap": "XTM Platform Roadmap",
+      "xtm_platform_releases": "XTM Platform Releases",
       "xtmone_registration": "XTM One Registration"
     },
     "Capabilities": {
@@ -1468,6 +1470,10 @@
       "slack": {
         "Name": "Slack",
         "Description": "Rejoignez notre communauté de gestion des menaces en pleine croissance (plus de 5 000 membres). Partagez vos expériences et trouvez le soutien dont vous avez besoin."
+      },
+      "xtm-platform-releases": {
+        "Name": "Releases XTM Platform",
+        "Description": "Découvrez les releases mensuelles de la XTM Platform : les nouveautés d'OpenCTI, OpenAEV, XTM One et XTM Hub."
       },
       "xtm-platform-roadmap": {
         "Name": "Roadmap XTM Platform",

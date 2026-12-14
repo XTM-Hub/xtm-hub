@@ -3176,6 +3176,7 @@ export enum ServiceDefinitionIdentifier {
   OpenctiPlaybooks = 'opencti_playbooks',
   OpenctiRegistration = 'opencti_registration',
   XtmPlatformBundle = 'xtm_platform_bundle',
+  XtmPlatformReleases = 'xtm_platform_releases',
   XtmPlatformRoadmap = 'xtm_platform_roadmap',
   XtmoneRegistration = 'xtmone_registration'
 }
@@ -3269,6 +3270,11 @@ export enum ServiceRestriction {
   AccessUser = 'ACCESS_USER',
   Delete = 'DELETE',
   ManageAccess = 'MANAGE_ACCESS',
+  ManageMarketing = 'MANAGE_MARKETING',
+  ManageOpenaev = 'MANAGE_OPENAEV',
+  ManageOpencti = 'MANAGE_OPENCTI',
+  ManageXtmhub = 'MANAGE_XTMHUB',
+  ManageXtmone = 'MANAGE_XTMONE',
   Upload = 'UPLOAD',
   Upsert = 'UPSERT'
 }
