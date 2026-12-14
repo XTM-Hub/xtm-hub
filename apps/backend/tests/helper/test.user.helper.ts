@@ -1,6 +1,7 @@
 import { v4 as uuidv4 } from 'uuid';
 import { expect } from 'vitest';
 import { db } from '../../knexfile';
+import { ServiceRestriction } from '../../src/__generated__/resolvers-types';
 import CapabilityPortal, {
   CapabilityPortalMutator,
 } from '../../src/model/kanel/public/CapabilityPortal';
@@ -18,7 +19,11 @@ import SSOGroupRolePortal, {
   SSOGroupRolePortalRolePortal,
   SSOGroupRolePortalSSOGroup,
 } from '../../src/model/kanel/public/SSOGroupRolePortal';
+import ServiceCapability from '../../src/model/kanel/public/ServiceCapability';
 import { SubscriptionId } from '../../src/model/kanel/public/Subscription';
+import SubscriptionCapability, {
+  SubscriptionCapabilityId,
+} from '../../src/model/kanel/public/SubscriptionCapability';
 import User, { UserId, UserMutator } from '../../src/model/kanel/public/User';
 import UserOrganization, {
   UserOrganizationInitializer,
@@ -91,6 +96,63 @@ export const TestUserHelper = {
               capability as unknown as GenericServiceCapabilityId,
           }))
         );
+      }
+      return userService;
+    },
+    createWithServiceCapabilities: async ({
+      user_id,
+      subscription_id,
+      capabilityNames,
+    }: {
+      user_id: UserId;
+      subscription_id: SubscriptionId;
+      capabilityNames: ServiceRestriction[];
+    }): Promise<UserService> => {
+      const serviceCapabilities = await db<ServiceCapability>(
+        'Service_Capability'
+      )
+        .join(
+          'ServiceInstance',
+          'ServiceInstance.service_definition_id',
+          'Service_Capability.service_definition_id'
+        )
+        .join(
+          'Subscription',
+          'Subscription.service_instance_id',
+          'ServiceInstance.id'
+        )
+        .where('Subscription.id', subscription_id)
+        .whereIn('Service_Capability.name', capabilityNames)
+        .select('Service_Capability.*');
+      if (serviceCapabilities.length !== capabilityNames.length) {
+        throw new Error(
+          'A capability is not defined on the service of the subscription'
+        );
+      }
+      const [userService] = await db<UserService>('User_Service')
+        .insert({ id: uuidv4() as UserServiceId, user_id, subscription_id })
+        .returning('*');
+      if (!userService) {
+        throw new Error('The user service was not created');
+      }
+      for (const serviceCapability of serviceCapabilities) {
+        const [subscriptionCapability] = await db<SubscriptionCapability>(
+          'Subscription_Capability'
+        )
+          .insert({
+            id: uuidv4() as SubscriptionCapabilityId,
+            subscription_id,
+            service_capability_id: serviceCapability.id,
+          })
+          .returning('*');
+        if (!subscriptionCapability) {
+          throw new Error('The subscription capability was not created');
+        }
+        await db<UserServiceCapability>('UserService_Capability').insert({
+          id: uuidv4() as UserServiceCapabilityId,
+          user_service_id: userService.id,
+          subscription_capability_id: subscriptionCapability.id,
+        });
       }
       return userService;
     },
