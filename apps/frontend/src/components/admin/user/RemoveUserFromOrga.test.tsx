@@ -179,4 +179,19 @@ describe('RemoveUserFromOrga', () => {
       'true'
     );
   });
+
+  it('should disable the removal on the row of the signed-in user', () => {
+    // Given
+    mockMutationHook(mocks.useUserOrganizationRemoveMutation, 'success');
+
+    // When
+    testRender(<RemoveUserFromOrga user={MEMBER} />, {
+      me: { id: MEMBER.id },
+    });
+
+    // Then
+    expect(
+      screen.getByRole('button', { name: REMOVE_TRIGGER_LABEL })
+    ).toBeDisabled();
+  });
 });

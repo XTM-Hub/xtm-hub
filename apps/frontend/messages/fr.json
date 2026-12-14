@@ -2433,6 +2433,7 @@
     "Enable": "Activer",
     "Organization": "Organisation",
     "RemoveUser": "Retirer l'utilisateur",
+    "RemoveUserSelf": "Vous ne pouvez pas vous retirer de l'organisation",
     "SearchUser": "Rechercher un utilisateur...",
     "SureDeleteUser": "Êtes-vous sûr de vouloir supprimer {email} ? Cette action est irréversible.",
     "UpdateUser": "Mettre à jour l'utilisateur - {email}",

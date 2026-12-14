@@ -2433,6 +2433,7 @@
     "Enable": "Enable",
     "Organization": "Organization",
     "RemoveUser": "Remove user",
+    "RemoveUserSelf": "You cannot remove yourself from the organization",
     "SearchUser": "Search user...",
     "SureDeleteUser": "Are you sure you want to delete {email}? This action cannot be undone.",
     "UpdateUser": "Update user - {email}",

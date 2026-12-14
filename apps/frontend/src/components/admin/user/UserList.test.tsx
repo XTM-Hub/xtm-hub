@@ -675,14 +675,9 @@ describe('UserList', () => {
       const cell = mocks.capturedColumns
         .find(({ id }) => id === 'invitation_action')
         ?.cell?.({ row: { original: makeUserNode() } });
-      render(
-        <PortalContext.Provider
-          value={{
-            me: { selected_organization_id: SELECTED_ORGANIZATION_ID } as never,
-          }}>
-          {cell}
-        </PortalContext.Provider>
-      );
+      testRender(cell, {
+        me: { selected_organization_id: SELECTED_ORGANIZATION_ID },
+      });
       fireEvent.click(
         screen.getByRole('button', { name: REMOVE_TRIGGER_LABEL })
       );

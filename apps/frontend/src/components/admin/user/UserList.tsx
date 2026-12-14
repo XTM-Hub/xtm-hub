@@ -393,6 +393,7 @@ const UserList = ({ organization }: UserListProps) => {
         ? [
             {
               id: 'invitation_action',
+              size: 160,
               enableHiding: false,
               enableSorting: false,
               enableResizing: false,
@@ -412,7 +413,7 @@ const UserList = ({ organization }: UserListProps) => {
                     </Button>
                   )}
                   <IconButton
-                    {...analyticsId('organization_member_edit')}
+                    {...analyticsId('organization_member_row_edit')}
                     priority="tertiary"
                     aria-label={t('Utils.Edit')}
                     icon={<EditIcon className="h-4 w-4" />}
@@ -582,7 +583,11 @@ const UserList = ({ organization }: UserListProps) => {
           columnOrder,
           columnVisibility,
           columnPinning: {
-            right: hasActionsColumn ? ['actions'] : [],
+            right: hasActionsColumn
+              ? ['actions']
+              : hasResendButtonColumn
+                ? ['invitation_action']
+                : [],
           },
         }}
       />

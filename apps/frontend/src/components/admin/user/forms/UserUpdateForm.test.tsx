@@ -106,12 +106,11 @@ describe('UserUpdateForm', () => {
 
     // Then
     expect(
-      screen
-        .getAllByRole('button')
-        .filter((button) =>
-          ['Utils.Cancel', 'Utils.Validate'].includes(button.textContent ?? '')
-        )
-    ).toHaveLength(2);
+      screen.getByRole('button', { name: 'Utils.Cancel' })
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Utils.Validate' })
+    ).toBeInTheDocument();
     expect(
       screen.queryByRole('button', { name: 'UserActions.RemoveUser' })
     ).not.toBeInTheDocument();

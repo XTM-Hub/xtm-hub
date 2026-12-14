@@ -2433,6 +2433,7 @@
     "Enable": "有効にする",
     "Organization": "組織",
     "RemoveUser": "ユーザー削除",
+    "RemoveUserSelf": "自分自身を組織から削除することはできません",
     "SearchUser": "ユーザーを検索...",
     "SureDeleteUser": "{email} を削除してもよろしいですか？この操作は取り消せません。",
     "UpdateUser": "ユーザーを更新する - {email}",

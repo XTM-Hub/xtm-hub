@@ -1,7 +1,9 @@
+import { canDeleteUserRow } from '@/components/admin/user/delete-user.utils';
 import { useRefreshUsersList } from '@/components/admin/user/use-refresh-users-list';
 import { UsersListUser } from '@/components/admin/user/user-list.types';
 import { PortalContext } from '@/components/me/AppPortalContext';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { DisabledActionTooltip } from '@/components/ui/DisabledActionTooltip';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
@@ -46,11 +48,13 @@ export const RemoveUserFromOrga = ({ user }: RemoveUserFromOrgaProps) => {
     });
   };
 
+  const isSelf = !canDeleteUserRow(user.id, me?.id);
   const trigger = (
     <IconButton
       priority="tertiary"
       aria-label={t('UserActions.RemoveUser')}
       icon={<DeleteIcon className="h-4 w-4" />}
+      disabled={isSelf}
       {...analyticsId('organization_member_remove')}
     />
   );
@@ -62,7 +66,15 @@ export const RemoveUserFromOrga = ({ user }: RemoveUserFromOrgaProps) => {
       confirmLabel={t('MenuActions.Remove')}
       destructive
       maskInClarity
-      trigger={trigger}
+      trigger={
+        isSelf ? (
+          <DisabledActionTooltip reason={t('UserActions.RemoveUserSelf')}>
+            {trigger}
+          </DisabledActionTooltip>
+        ) : (
+          trigger
+        )
+      }
       onConfirm={() => onRemoveUser(user.id)}>
       {t('RemoveUserOrgDialog.TextRemoveThisUser', {
         email: user.email,
