@@ -12,6 +12,7 @@ import {
 import { OrganizationId } from '../../../model/kanel/public/Organization';
 import User from '../../../model/kanel/public/User';
 import { ROLE_REQUIREMENTS_NOT_MET_MESSAGE } from '../../../security/directive-graphql/directive.model';
+import { ForbiddenErrorCode } from '../../../utils/error/error.code';
 import { ErrorType } from '../../../utils/error/error.type';
 
 // Issue #4558: country, disabled, last_login, status and invitation_date are the 5 User fields the UsersList admin
@@ -316,4 +317,215 @@ describe('userServiceFromSubscription query - sensitive User fields of a colleag
       await scene.cleanup();
     }
   });
+});
+
+// Replay of xtm-hub-private#168 (GHSA-8x2r-vh85-x67g): a plain member of an organization, without any organization
+// capability, reads the administration data of its colleagues. The 2 paths below are those a plain member can call:
+// the users query, the one of the report, and userServiceFromSubscription, whose rows return a whole User.
+const ADMINISTRATION_FIELDS = `
+  country last_login disabled status invitation_date
+  selected_organization_id pending_organization_id selected_org_capabilities
+  capabilities { name }
+  roles_portal { name }
+  organizations { id }
+  organization_capabilities { id }`;
+
+const ADMINISTRATION_FIELD_NAMES = [
+  'country',
+  'last_login',
+  'disabled',
+  'status',
+  'invitation_date',
+  'selected_organization_id',
+  'pending_organization_id',
+  'selected_org_capabilities',
+  'capabilities',
+  'roles_portal',
+  'organizations',
+  'organization_capabilities',
+];
+
+const ADMINISTRATION_NULL_FIELDS = Object.fromEntries(
+  ADMINISTRATION_FIELD_NAMES.map((field) => [field, null])
+);
+
+describe('xtm-hub-private#168 replay - a plain member reads the administration data of its colleagues', () => {
+  const executeAsUser = TestHelper.useGraphqlAsUser();
+  const executeAsServiceManager = TestHelper.useGraphqlAs({
+    capabilities: { service: [ServiceRestriction.ManageAccess] },
+  });
+  let member: User;
+  let cleanupMember: () => Promise<void>;
+  let colleague: User;
+  let cleanupColleague: () => Promise<void>;
+
+  beforeEach(async () => {
+    ({ colleague: member, cleanup: cleanupMember } = await insertColleague(
+      SECOND_ORGANIZATION_ID
+    ));
+    ({ colleague, cleanup: cleanupColleague } = await insertColleague(
+      SECOND_ORGANIZATION_ID
+    ));
+  });
+
+  afterEach(async () => {
+    await cleanupColleague();
+    await cleanupMember();
+  });
+
+  it('should refuse the users query, and answer no user, when the caller is a plain member of the organization', async () => {
+    // When the member lists the administration directory, as the report does
+    const { data, errors } = await executeAsUser(
+      member.id,
+      `query { users(first: 50, orderBy: email, orderMode: asc) { edges { node { id email ${ADMINISTRATION_FIELDS} } } } }`,
+      {}
+    );
+
+    // Then no colleague is returned, whatever the fields asked
+    expect(data?.users ?? null).toBeNull();
+    expect(errors).toEqual([
+      expect.objectContaining({
+        message: ForbiddenErrorCode.MissingCapabilityOnOrganization,
+        extensions: { code: ErrorType.ForbiddenAccess },
+      }),
+    ]);
+  });
+
+  it('should answer none of the administration fields of a colleague when a plain member lists the users of a service of its organization', async () => {
+    // Given a service of Filigran, whose user service rows return the whole User of each member
+    const scene = await TestHelper.userServiceScene.create();
+    const { colleague: filigranMember, cleanup } = await insertColleague(
+      TEST_ORGANIZATIONS.FILIGRAN.ID
+    );
+    try {
+      await TestHelper.user.update(
+        { id: scene.targetUserId },
+        {
+          country: `country-${uuidv4()}`,
+          disabled: false,
+          last_login: COLLEAGUE_LAST_LOGIN,
+          invitation_date: COLLEAGUE_INVITATION_DATE,
+        }
+      );
+
+      // When a plain member of Filigran, with no capability of any kind, lists them
+      const { data, errors } = await executeAsUser(
+        filigranMember.id,
+        `query ($subscriptionId: SubscriptionId!) {
+          userServiceFromSubscription(first: 50, orderBy: ${UserServiceOrdering.Email}, orderMode: ${OrderingMode.Asc}, subscription_id: $subscriptionId) {
+            edges { node { user { id email ${ADMINISTRATION_FIELDS} } } }
+          }
+        }`,
+        { subscriptionId: scene.subscription.id }
+      );
+
+      // Then the colleague is listed, with every administration field answered null and refused
+      const { edges } = (data as unknown as UserServicesData)
+        .userServiceFromSubscription;
+      const index = edges.findIndex(
+        ({ node }) => node.user.id === toGlobalId('User', scene.targetUserId)
+      );
+      expect(index).toBeGreaterThanOrEqual(0);
+      expect(edges[index]?.node.user).toMatchObject(ADMINISTRATION_NULL_FIELDS);
+      expectFieldsRefusedUnder(
+        errors,
+        ['userServiceFromSubscription', 'edges', index, 'node', 'user'],
+        ADMINISTRATION_FIELD_NAMES
+      );
+    } finally {
+      await cleanup();
+      await scene.cleanup();
+    }
+  });
+
+  it('should refuse the portal capabilities, roles and organizations of a colleague when a service manager without organization capability lists the users of the service', async () => {
+    // Given a service of Filigran the persona manages, where a Filigran colleague has a user service
+    const scene = await TestHelper.userServiceScene.create();
+    try {
+      // When
+      const { data, errors } = await executeAsServiceManager(
+        'holds:service:MANAGE_ACCESS',
+        `query ($subscriptionId: SubscriptionId!) {
+          userServiceFromSubscription(first: 50, orderBy: ${UserServiceOrdering.Email}, orderMode: ${OrderingMode.Asc}, subscription_id: $subscriptionId) {
+            edges { node { user { id capabilities { name } roles_portal { name } organizations { id } } } }
+          }
+        }`,
+        { subscriptionId: scene.subscription.id },
+        { serviceInstanceId: scene.serviceInstance.id }
+      );
+
+      // Then
+      const { edges } = (data as unknown as UserServicesData)
+        .userServiceFromSubscription;
+      const index = edges.findIndex(
+        ({ node }) => node.user.id === toGlobalId('User', scene.targetUserId)
+      );
+      expect(index).toBeGreaterThanOrEqual(0);
+      expect(edges[index]?.node.user).toMatchObject({
+        capabilities: null,
+        roles_portal: null,
+        organizations: null,
+      });
+      expectFieldsRefusedUnder(
+        errors,
+        ['userServiceFromSubscription', 'edges', index, 'node', 'user'],
+        ['capabilities', 'roles_portal', 'organizations']
+      );
+    } finally {
+      await scene.cleanup();
+    }
+  });
+
+  it('should still answer its own capabilities, roles, organizations and selected organization when a plain member reads its own account', async () => {
+    // When
+    const { data, errors } = await executeAsUser(
+      member.id,
+      `query { me { id selected_organization_id selected_org_capabilities
+        capabilities { name } roles_portal { name } organizations { id }
+        organization_capabilities { id } } }`,
+      {}
+    );
+
+    // Then
+    expect(errors).toBeUndefined();
+    expect(
+      (data as unknown as { me: { organizations: { id: string }[] } }).me
+        .organizations
+    ).toEqual([
+      expect.objectContaining({
+        id: toGlobalId('Organization', SECOND_ORGANIZATION_ID),
+      }),
+    ]);
+  });
+
+  it.each([
+    OrganizationCapability.ManageAccess,
+    OrganizationCapability.AdministrateOrganization,
+  ])(
+    'should answer the capabilities and organizations of a colleague when the caller holds %s',
+    async (capability) => {
+      // Given an administrator of SECOND ORGA
+      const { colleague: administrator, cleanup } = await insertColleague(
+        SECOND_ORGANIZATION_ID,
+        [capability]
+      );
+      try {
+        // When
+        const { data, errors } = await executeAsUser(
+          administrator.id,
+          `query ($searchTerm: String) { users(first: 50, orderBy: email, orderMode: asc, searchTerm: $searchTerm) {
+            edges { node { id ${ADMINISTRATION_FIELDS} } } } }`,
+          { searchTerm: colleague.email }
+        );
+
+        // Then
+        expect(errors).toBeUndefined();
+        const { edges } = (data as unknown as SensitiveFieldsData).users;
+        expect(edges).toHaveLength(1);
+        expect(edges[0]?.node.id).toBe(toGlobalId('User', colleague.id));
+      } finally {
+        await cleanup();
+      }
+    }
+  );
 });

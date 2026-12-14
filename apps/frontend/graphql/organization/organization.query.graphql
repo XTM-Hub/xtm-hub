@@ -108,11 +108,13 @@ query OrganizationMembersForPicker(
 }
 
 # The trial user picker also reads the status, to warn when an expired member
-# is added: its screen requires a capability that may read it
+# is added, when withStatus is true: only a caller that may read the status asks
+# for it, since the refusal of a field would fail the whole query
 query OrganizationMembersForTrialPicker(
   $organizationId: OrganizationId!
   $first: Int!
   $searchTerm: String
+  $withStatus: Boolean!
 ) {
   organizationMembers(
     organizationId: $organizationId
@@ -123,7 +125,7 @@ query OrganizationMembersForTrialPicker(
       node {
         id
         email
-        status
+        status @include(if: $withStatus)
       }
     }
   }

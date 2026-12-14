@@ -2329,8 +2329,9 @@ export type Query = {
   userServiceFromSubscription?: Maybe<UserServiceConnection>;
   /**
    * The user directory: the users of the selected organization, for its administrators, who hold ADMINISTRATE_ORGANIZATION
-   * or MANAGE_ACCESS on it. BYPASS is allowed too, and the platform administrator role gets the users of every
-   * organization. The user pickers list the members of an organization with organizationMembers instead.
+   * or MANAGE_ACCESS on it, or BYPASS. A caller allowed in with the platform administrator role as well gets the users of
+   * every organization; one with neither the role nor BYPASS nor a capability on the selected organization is refused. The
+   * user pickers list the members of an organization with organizationMembers instead.
    */
   users: UserConnection;
   usersWithCapabilitiesInOrganization: Array<OrganizationMemberContact>;
@@ -3698,12 +3699,13 @@ export enum UseCaseOrdering {
 
 export type User = Node & {
   __typename?: 'User';
+  /** Same rule as country: the user themselves, or an organization administrator. A refused read answers null. */
   capabilities?: Maybe<Array<Capability>>;
   /**
    * Visible to the user themselves, or to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the
-   * organization. Resolved manually (see user.resolver.ts): there is no self-exception in the @auth directive.
-   * Only this field has the self-exception: disabled, last_login, status and invitation_date are refused to the user
-   * themselves too, without the capability.
+   * organization, or BYPASS. Resolved manually (see user.resolver.ts): there is no self-exception in the @auth directive.
+   * Only the fields with this rule have the self-exception: disabled, last_login, status and invitation_date are refused
+   * to the user themselves too, without the capability.
    * A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
    */
   country?: Maybe<Scalars['String']['output']>;
@@ -3718,13 +3720,19 @@ export type User = Node & {
   /** Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. */
   last_login?: Maybe<Scalars['Date']['output']>;
   last_name?: Maybe<Scalars['String']['output']>;
+  /** Same rule as country: the user themselves, or an organization administrator. A refused read answers null. */
   organization_capabilities?: Maybe<Array<OrganizationCapabilities>>;
+  /** Same rule as country: the user themselves, or an organization administrator. A refused read answers null. */
   organizations?: Maybe<Array<Organization>>;
+  /** Same rule as country: the user themselves, or an organization administrator. A refused read answers null. */
   pending_organization_id?: Maybe<Scalars['OrganizationId']['output']>;
   picture?: Maybe<Scalars['String']['output']>;
+  /** Same rule as country: the user themselves, or an organization administrator. A refused read answers null. */
   roles_portal?: Maybe<Array<RolePortal>>;
   selected_language?: Maybe<Scalars['String']['output']>;
+  /** Same rule as country: the user themselves, or an organization administrator. A refused read answers null. */
   selected_org_capabilities?: Maybe<Array<OrganizationCapability>>;
+  /** Same rule as country: the user themselves, or an organization administrator. A refused read answers null. */
   selected_organization_id?: Maybe<Scalars['OrganizationId']['output']>;
   /**
    * Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. The trial

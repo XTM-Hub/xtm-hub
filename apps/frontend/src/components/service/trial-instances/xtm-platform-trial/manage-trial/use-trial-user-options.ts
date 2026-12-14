@@ -3,11 +3,14 @@ import {
   canListOrganizationMembers,
   retryUnlessOrganizationNotFound,
 } from '@/components/organization/members/organization-member-picker.utils';
+import useGranted from '@/hooks/use-granted';
 import { useKeepSelectedOptions } from '@/hooks/use-keep-selected-options';
+import { useAdminByPass } from '@/hooks/use-portal-capability';
 import { useTranslate } from '@/hooks/use-translate';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import { DEBOUNCE_TIME } from '@/utils/constant';
 import {
+  OrganizationCapability,
   OrganizationMembersForTrialPickerQuery,
   OrganizationMembersForTrialPickerQueryVariables,
   useMeOrganizationDomainsQuery,
@@ -51,10 +54,27 @@ export const useTrialUserOptions = ({
     setSearchTerm(value.trim());
   }, DEBOUNCE_TIME);
 
+  // The capabilities that may read the status of a member (organization.security.ts, canReadMemberStatus): without
+  // one, the status is not asked, and the expired members are not warned about
+  const isAdminByPass = useAdminByPass();
+  const canAdministrateOrganization = useGranted(
+    OrganizationCapability.AdministrateOrganization
+  );
+  const canManageAccess = useGranted(OrganizationCapability.ManageAccess);
+  const canManagePlatformRegistration = useGranted(
+    OrganizationCapability.ManagePlatformRegistration
+  );
+  const withStatus =
+    isAdminByPass ||
+    canAdministrateOrganization ||
+    canManageAccess ||
+    canManagePlatformRegistration;
+
   const usersVariables: OrganizationMembersForTrialPickerQueryVariables = {
     organizationId: organizationId ?? '',
     first: USERS_PAGE_SIZE,
     searchTerm: searchTerm || null,
+    withStatus,
   };
   const {
     data: usersData,

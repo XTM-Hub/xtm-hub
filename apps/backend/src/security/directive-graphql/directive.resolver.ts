@@ -11,6 +11,7 @@ import {
   RoleFn,
   RoleType,
   ServiceFn,
+  UNAUTHENTICATED_MESSAGE,
 } from './directive.model';
 
 type ResolverArgumentValue =
@@ -64,7 +65,7 @@ export const createSecureFieldResolver = (
 
     // Authentication check
     if (authDirective && !isAuthenticatedFn(user)) {
-      throw UnauthenticatedAccess('Not authorized: You are not authenticated');
+      throw UnauthenticatedAccess(UNAUTHENTICATED_MESSAGE);
     }
 
     // `@auth` defaults its lists to [], which a bare `@auth` carries as empty arrays: only a

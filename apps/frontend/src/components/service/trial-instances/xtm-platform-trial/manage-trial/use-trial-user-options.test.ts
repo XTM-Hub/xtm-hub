@@ -2,7 +2,10 @@ import { toNewEmailEntry } from '@/components/service/trial-instances/xtm-platfo
 import { useTrialUserOptions } from '@/components/service/trial-instances/xtm-platform-trial/manage-trial/use-trial-user-options';
 import { DEBOUNCE_TIME } from '@/utils/constant';
 import { testRenderHook } from '@/utils/test/test-render';
-import { OrganizationMembersForTrialPickerQueryVariables } from '@graphql/generated';
+import {
+  OrganizationCapability,
+  OrganizationMembersForTrialPickerQueryVariables,
+} from '@graphql/generated';
 import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -36,15 +39,20 @@ vi.mock('@/lib/graphql-client', () => ({
   portalGraphqlClient: { _mock: 'portalGraphqlClient' },
 }));
 
-const renderUseTrialUserOptions = (organizationId = ORGANIZATION_ID) =>
-  testRenderHook(() =>
-    useTrialUserOptions({
-      organizationId,
-      bundleUsers: [],
-      canInviteUsers: true,
-      // Disables the organization domains query, covered by the form tests
-      canInviteOutsideOrganizationDomains: true,
-    })
+const renderUseTrialUserOptions = (
+  organizationId = ORGANIZATION_ID,
+  selectedOrgCapabilities: OrganizationCapability[] = []
+) =>
+  testRenderHook(
+    () =>
+      useTrialUserOptions({
+        organizationId,
+        bundleUsers: [],
+        canInviteUsers: true,
+        // Disables the organization domains query, covered by the form tests
+        canInviteOutsideOrganizationDomains: true,
+      }),
+    { me: { selected_org_capabilities: selectedOrgCapabilities } }
   );
 
 const search = (onUsersInputChange: (value: string) => void, value: string) => {
@@ -101,9 +109,38 @@ describe('useTrialUserOptions', () => {
         graphqlMocks.useOrganizationMembersForTrialPickerQuery.mock.lastCall
       ).toEqual([
         expect.anything(),
-        { organizationId, first: 50, searchTerm: null },
+        { organizationId, first: 50, searchTerm: null, withStatus: false },
         expect.objectContaining({ enabled: expected }),
       ]);
+    }
+  );
+
+  it.each([
+    { capabilities: [], expected: false },
+    { capabilities: [OrganizationCapability.ManageAccess], expected: true },
+    {
+      capabilities: [OrganizationCapability.AdministrateOrganization],
+      expected: true,
+    },
+    {
+      capabilities: [OrganizationCapability.ManagePlatformRegistration],
+      expected: true,
+    },
+    // Not a capability that reads the status of a member
+    {
+      capabilities: [OrganizationCapability.ManageSubscription],
+      expected: false,
+    },
+  ])(
+    'should ask for the status of the members only when the caller holds one of the capabilities that read it ($capabilities)',
+    ({ capabilities, expected }) => {
+      // When
+      renderUseTrialUserOptions(ORGANIZATION_ID, capabilities);
+
+      // Then a refused status would fail the whole picker, so it is not asked without the capability
+      const [, variables] =
+        graphqlMocks.useOrganizationMembersForTrialPickerQuery.mock.lastCall!;
+      expect(variables).toMatchObject({ withStatus: expected });
     }
   );
 

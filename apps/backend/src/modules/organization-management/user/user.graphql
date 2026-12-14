@@ -39,13 +39,15 @@ type User implements Node {
   first_name: String
   last_name: String
   picture: String
-  # The capabilities of country (user.resolver.ts) and the orgaCapa of disabled, last_login, status and invitation_date
-  # are MANAGE_ORGANIZATION_USERS_CAPABILITIES (user.security.ts): change them together
+  # The capabilities of the self-or-capability fields (user.resolver.ts: country, organizations, capabilities,
+  # roles_portal, organization_capabilities, selected_org_capabilities, selected_organization_id and
+  # pending_organization_id) and the orgaCapa of disabled, last_login, status and invitation_date are
+  # MANAGE_ORGANIZATION_USERS_CAPABILITIES (user.security.ts): change them together
   """
   Visible to the user themselves, or to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the
-  organization. Resolved manually (see user.resolver.ts): there is no self-exception in the @auth directive.
-  Only this field has the self-exception: disabled, last_login, status and invitation_date are refused to the user
-  themselves too, without the capability.
+  organization, or BYPASS. Resolved manually (see user.resolver.ts): there is no self-exception in the @auth directive.
+  Only the fields with this rule have the self-exception: disabled, last_login, status and invitation_date are refused
+  to the user themselves too, without the capability.
   A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
   """
   country: String
@@ -54,16 +56,37 @@ type User implements Node {
   Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
   """
   disabled: Boolean @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
+  """
+  Same rule as country: the user themselves, or an organization administrator. A refused read answers null.
+  """
   selected_organization_id: OrganizationId
+  """
+  Same rule as country: the user themselves, or an organization administrator. A refused read answers null.
+  """
   organizations: [Organization!]
+  """
+  Same rule as country: the user themselves, or an organization administrator. A refused read answers null.
+  """
   organization_capabilities: [OrganizationCapabilities!]
+  """
+  Same rule as country: the user themselves, or an organization administrator. A refused read answers null.
+  """
   capabilities: [Capability!]
+  """
+  Same rule as country: the user themselves, or an organization administrator. A refused read answers null.
+  """
   roles_portal: [RolePortal!]
+  """
+  Same rule as country: the user themselves, or an organization administrator. A refused read answers null.
+  """
   selected_org_capabilities: [OrganizationCapability!]
   """
   Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
   """
   last_login: Date @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
+  """
+  Same rule as country: the user themselves, or an organization administrator. A refused read answers null.
+  """
   pending_organization_id: OrganizationId
   """
   Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. The trial
@@ -109,8 +132,9 @@ type Query {
   ): [OrganizationMemberContact!]!
   """
   The user directory: the users of the selected organization, for its administrators, who hold ADMINISTRATE_ORGANIZATION
-  or MANAGE_ACCESS on it. BYPASS is allowed too, and the platform administrator role gets the users of every
-  organization. The user pickers list the members of an organization with organizationMembers instead.
+  or MANAGE_ACCESS on it, or BYPASS. A caller allowed in with the platform administrator role as well gets the users of
+  every organization; one with neither the role nor BYPASS nor a capability on the selected organization is refused. The
+  user pickers list the members of an organization with organizationMembers instead.
   """
   users(
     first: Int!

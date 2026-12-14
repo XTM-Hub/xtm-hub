@@ -4650,10 +4650,11 @@ export type OrganizationMembersForTrialPickerQueryVariables = Exact<{
   organizationId: Scalars['OrganizationId']['input'];
   first: Scalars['Int']['input'];
   searchTerm: InputMaybe<Scalars['String']['input']>;
+  withStatus: Scalars['Boolean']['input'];
 }>;
 
 
-export type OrganizationMembersForTrialPickerQuery = { __typename?: 'Query', organizationMembers: { __typename?: 'OrganizationMemberConnection', edges: Array<{ __typename?: 'OrganizationMemberEdge', node: { __typename?: 'OrganizationMember', id: any, email: string, status: UserAccountStatus | null } }> } };
+export type OrganizationMembersForTrialPickerQuery = { __typename?: 'Query', organizationMembers: { __typename?: 'OrganizationMemberConnection', edges: Array<{ __typename?: 'OrganizationMemberEdge', node: { __typename?: 'OrganizationMember', id: any, email: string, status?: UserAccountStatus | null } }> } };
 
 export type RegisteredSaasPlatformDataQueryVariables = Exact<{
   input: RegisteredSaasPlatformDataInput;
@@ -9449,7 +9450,7 @@ useInfiniteOrganizationMembersForPickerQuery.getRootKey = () => ['OrganizationMe
 useOrganizationMembersForPickerQuery.fetcher = (client: GraphQLClient, variables: OrganizationMembersForPickerQueryVariables, headers?: RequestInit['headers']) => fetcher<OrganizationMembersForPickerQuery, OrganizationMembersForPickerQueryVariables>(client, OrganizationMembersForPickerDocument, variables, headers);
 
 export const OrganizationMembersForTrialPickerDocument = `
-    query OrganizationMembersForTrialPicker($organizationId: OrganizationId!, $first: Int!, $searchTerm: String) {
+    query OrganizationMembersForTrialPicker($organizationId: OrganizationId!, $first: Int!, $searchTerm: String, $withStatus: Boolean!) {
   organizationMembers(
     organizationId: $organizationId
     first: $first
@@ -9459,7 +9460,7 @@ export const OrganizationMembersForTrialPickerDocument = `
       node {
         id
         email
-        status
+        status @include(if: $withStatus)
       }
     }
   }

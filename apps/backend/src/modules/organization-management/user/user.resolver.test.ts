@@ -1717,13 +1717,16 @@ describe('user fields of the caller of a request', () => {
 
   it("should list every organization, portal capability and role of another user for a token, which narrows its own user's only", async () => {
     // Given
-    const { user: tokenUser } = await TestHelper.user.insertInOrganization(
-      tokenOrganization.id,
-      {
+    const { user: tokenUser, userOrganization } =
+      await TestHelper.user.insertInOrganization(tokenOrganization.id, {
         email: `caller-fields-token-user-${uuidv4()}@caller-fields-test.io`,
         selected_organization_id: tokenOrganization.id,
-      }
-    );
+      });
+    // These fields of another user are for an organization administrator only (xtm-hub-private#168)
+    await TestHelper.user_OrganizationCapability.create({
+      user_organization_id: userOrganization.id,
+      name: OrganizationCapability.ManageAccess,
+    });
     await TestHelper.apiToken.actAs(
       tokenUser.id,
       tokenOrganization.id,
@@ -1769,6 +1772,10 @@ describe('user fields of the caller of a request', () => {
       );
       expect(rolesPortal).toHaveLength(2);
     } finally {
+      await TestHelper.user_OrganizationCapability.delete({
+        user_organization_id: userOrganization.id,
+      });
+      await TestHelper.user_Organization.delete({ user_id: tokenUser.id });
       await TestHelper.user.delete({ id: tokenUser.id });
     }
   });
