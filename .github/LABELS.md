@@ -111,11 +111,21 @@ All label names are **lowercase**. Repository-specific labels use a neutral grey
 color (`ededed`); only the shared labels above carry color, so the common
 taxonomy stands out consistently across every Filigran repository.
 
+### XTM Hub label set
+
+In `XTM-Hub/xtm-hub` an issue carries **one type label** (`bug`, `feature`, `technical improvement`
+for chores, refactors, CI, tests and perf, or `documentation`) plus optional area labels (`frontend`, `backend`,
+`e2e`, `ci`, `performance`, `test automation`, `integration/*`). Priority lives in the project **Priority** field,
+not in labels.
+
 ## 5. Deprecated labels — do not use
 
 - `enhancement` — use `feature`.
 - `feature request` / `feature-request` — use `feature` (+ `needs triage`).
 - `improvement` / `nice-to-have` — use `feature` + area labels.
+- XTM Hub only: `tech`, `tech debt`, `architecture improvement`, `quality` — use `technical improvement`;
+  `ui/ux improvement` — use `frontend` + `bug` or `feature`; `Type: Bug` — use `bug`; `scope: backend` — use
+  `backend`; `wont fix` — use `wontfix`; `p0 - critical` — use `critical`; `p1`..`p4` labels — use the Priority field.
 
 ## 6. Quick checklist for a new issue / PR
 
