@@ -2156,10 +2156,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@electric-sql/pglite@npm:0.6.2":
-  version: 0.6.2
-  resolution: "@electric-sql/pglite@npm:0.6.2"
-  checksum: 10/daaafff2023de21d07baaece415ec47e510dbcf72f4dab810b42cf8abc7f1af0153998ad2a0eabc99bf55d7869110b6c58742d776652873047e8bfb0b8449df5
+"@electric-sql/pglite@npm:0.6.3":
+  version: 0.6.3
+  resolution: "@electric-sql/pglite@npm:0.6.3"
+  checksum: 10/2a4b9fc4f1b67ef57f3c52a8e00f62bc9d3b13e35abb763b468397fd86b23b116c0ee4647c1787485022bf67d30202ee28e709c56136ea1453b1da2ebc5317d5
   languageName: node
   linkType: hard
 
@@ -5251,14 +5251,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@playwright/test@npm:1.65.2":
-  version: 1.65.2
-  resolution: "@playwright/test@npm:1.65.2"
+"@playwright/test@npm:1.66.0":
+  version: 1.66.0
+  resolution: "@playwright/test@npm:1.66.0"
   dependencies:
-    playwright: "npm:1.65.2"
+    playwright: "npm:1.66.0"
   bin:
     playwright: cli.js
-  checksum: 10/11cdf6ae4068d5be0261ac5a685d25a6a2e9132768309169685738803da9daae5211dee0abb54a98454283fa5502e33f193378f02033d1a41dcbc29ad57e5445
+  checksum: 10/5865fffc8eb10b52fe1df15678f9c5883800dbb1bf5397bea17f1f3fe18d9ad8c1efde21140f10781273d7580c44ddaa6c778d2209ae1e2198738200c9dcce4e
   languageName: node
   linkType: hard
 
@@ -7675,12 +7675,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@testing-library/user-event@npm:14.6.14":
-  version: 14.6.14
-  resolution: "@testing-library/user-event@npm:14.6.14"
+"@testing-library/user-event@npm:14.6.15":
+  version: 14.6.15
+  resolution: "@testing-library/user-event@npm:14.6.15"
   peerDependencies:
     "@testing-library/dom": ">=7.21.4"
-  checksum: 10/1895918881aec25c2110c5ea64fb91c1fa90b8556753b46c4e14a70ee5679acf059b03fce3327b9b08f1445ebf7928f7d3562ef084fcf0d23136fd28f1f39477
+  checksum: 10/3b6e40885d6321d544ea956e88fefe00de65681b45506299e79eafa0088ca81ad8d1cd9bc5d07bde40241d45d25410f3fbb4594ca019ab921d117c28dd526d52
   languageName: node
   linkType: hard
 
@@ -9418,7 +9418,7 @@ __metadata:
     "@aws-sdk/lib-storage": "npm:3.1179.0"
     "@elastic/elasticsearch": "npm:8.19.2"
     "@elastic/elasticsearch-v9": "npm:@elastic/elasticsearch@9.5.1"
-    "@electric-sql/pglite": "npm:0.6.2"
+    "@electric-sql/pglite": "npm:0.6.3"
     "@eslint/js": "catalog:"
     "@graphql-codegen/cli": "catalog:"
     "@graphql-codegen/typescript": "catalog:"
@@ -9450,7 +9450,7 @@ __metadata:
     esbuild: "npm:0.28.2"
     eslint: "catalog:"
     eslint-config-prettier: "catalog:"
-    eslint-plugin-jest: "npm:29.17.2"
+    eslint-plugin-jest: "npm:29.17.5"
     eslint-plugin-unicorn: "catalog:"
     express: "npm:5.2.1"
     express-prom-bundle: "npm:8.0.0"
@@ -9517,7 +9517,7 @@ __metadata:
     "@testing-library/dom": "npm:10.4.2"
     "@testing-library/jest-dom": "npm:6.9.1"
     "@testing-library/react": "npm:16.3.3"
-    "@testing-library/user-event": "npm:14.6.14"
+    "@testing-library/user-event": "npm:14.6.15"
     "@types/node": "catalog:"
     "@types/react": "npm:19.3.3"
     "@types/react-dom": "npm:19.3.0"
@@ -9571,13 +9571,13 @@ __metadata:
   resolution: "@xtm-hub/test_e2e@workspace:apps/e2e"
   dependencies:
     "@eslint/js": "catalog:"
-    "@playwright/test": "npm:1.65.2"
+    "@playwright/test": "npm:1.66.0"
     "@types/node": "catalog:"
     eslint: "catalog:"
     eslint-config-prettier: "catalog:"
     globals: "catalog:"
     graphql: "catalog:"
-    graphql-tag: "npm:2.12.7"
+    graphql-tag: "npm:2.13.0"
     knex: "catalog:"
     monocart-reporter: "catalog:"
     pg: "catalog:"
@@ -12396,9 +12396,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint-plugin-jest@npm:29.17.2":
-  version: 29.17.2
-  resolution: "eslint-plugin-jest@npm:29.17.2"
+"eslint-plugin-jest@npm:29.17.5":
+  version: 29.17.5
+  resolution: "eslint-plugin-jest@npm:29.17.5"
   dependencies:
     "@typescript-eslint/utils": "npm:^8.0.0"
   peerDependencies:
@@ -12413,7 +12413,7 @@ __metadata:
       optional: true
     typescript:
       optional: true
-  checksum: 10/a8e09c00a75c02d22e5d4874dcef53006003ce4ce2a8f9ba362e3bc68d5fdc9d68d38fbacd7d9f867784e09cef4c136f15aa9a72ea1fbc99026bf900f670eb5f
+  checksum: 10/d6dc81108602bbd5f86f0f5a080212decbe53edb81fecae1941f6d18847bd1951b0b6a53d6c030a68f44e4c02b0e6ff7fee570b0bf38b2a3bca5579f29519f64
   languageName: node
   linkType: hard
 
@@ -13675,14 +13675,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"graphql-tag@npm:2.12.7":
-  version: 2.12.7
-  resolution: "graphql-tag@npm:2.12.7"
+"graphql-tag@npm:2.13.0":
+  version: 2.13.0
+  resolution: "graphql-tag@npm:2.13.0"
   dependencies:
     tslib: "npm:^2.1.0"
   peerDependencies:
     graphql: ^0.9.0 || ^0.10.0 || ^0.11.0 || ^0.12.0 || ^0.13.0 || ^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0
-  checksum: 10/ae2e3cb416ac519da361cf329adca32817ecf627c9b579dc4828d649b3fdb1a3f12a464130c65dd35e8435de12778f026b2c5f98d9bd173dea6a996f953fed28
+  checksum: 10/ddcd0431ea215cfc4b80c293e65c983040b9e46d2e7cd619de62c044e36b37fd2c2a1c235144f42bb9690b7146218969f41890face50dcd61be2f9c01ff02fa2
   languageName: node
   linkType: hard
 
@@ -18009,12 +18009,12 @@ __metadata:
   languageName: node
   linkType: hard
 
-"playwright-core@npm:1.65.2":
-  version: 1.65.2
-  resolution: "playwright-core@npm:1.65.2"
+"playwright-core@npm:1.66.0":
+  version: 1.66.0
+  resolution: "playwright-core@npm:1.66.0"
   bin:
     playwright-core: cli.js
-  checksum: 10/e48bdde4e248473231283b530ab90e95fd671e6e63a71676d73ec686aa92d9760ba21381beb84548079c264d836863f3a047df8d9604e716ba8f819a24f45b56
+  checksum: 10/62b0c7d47c497720d2834208b815cfdcc9112b2896131c6c48fe619770a78811d85e58e424acb9fbb38fd8b8ec66624e49bc86798cc57bbf79da9f67b7b8b68b
   languageName: node
   linkType: hard
 
@@ -18027,14 +18027,14 @@ __metadata:
   languageName: node
   linkType: hard
 
-"playwright@npm:1.65.2":
-  version: 1.65.2
-  resolution: "playwright@npm:1.65.2"
+"playwright@npm:1.66.0":
+  version: 1.66.0
+  resolution: "playwright@npm:1.66.0"
   dependencies:
-    playwright-core: "npm:1.65.2"
+    playwright-core: "npm:1.66.0"
   bin:
     playwright: cli.js
-  checksum: 10/b688daed233962af11b5f722f715330bb4db52cdfc6d9f5f760ce5614ca5adc0fa2663a4f122e3878859711d27cd59da51210907486f6c9db81379ec2eed3b8f
+  checksum: 10/e9927da6c08be7585195fb704dab574eb30fc771c97386407d299092cc77bc4532a517727ec9ccbfb595435e6f218982b0a42e1f82845a9453e89194b0ee6098
   languageName: node
   linkType: hard
 
