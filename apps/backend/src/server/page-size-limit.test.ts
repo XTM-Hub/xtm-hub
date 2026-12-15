@@ -1,6 +1,5 @@
 import { makeExecutableSchema } from '@graphql-tools/schema';
-// The CommonJS build, like the schema @graphql-tools builds
-import { graphql } from 'graphql/index.js';
+import { graphql } from 'graphql';
 import { describe, expect, it, vi } from 'vitest';
 import { limitPageSizes, MAX_PAGE_SIZE } from './page-size-limit';
 
