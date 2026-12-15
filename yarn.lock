@@ -4082,17 +4082,17 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@graphql-tools/utils@npm:11.2.2":
-  version: 11.2.2
-  resolution: "@graphql-tools/utils@npm:11.2.2"
+"@graphql-tools/utils@npm:12.0.2":
+  version: 12.0.2
+  resolution: "@graphql-tools/utils@npm:12.0.2"
   dependencies:
     "@graphql-typed-document-node/core": "npm:^3.1.1"
-    "@whatwg-node/promise-helpers": "npm:^1.0.0"
+    "@whatwg-node/promise-helpers": "npm:^2.0.0"
     cross-inspect: "npm:1.0.1"
     tslib: "npm:^2.4.0"
   peerDependencies:
     graphql: ^14.0.0 || ^15.0.0 || ^16.0.0 || ^17.0.0
-  checksum: 10/b33ddad55bd5a701f0c7554fba4aefc6b12178c8e5f14574f48528eef6dc7174b171f2421aefe9f25faeb7fa543501542bcee08c4ca787cfd0b93f98a329e67a
+  checksum: 10/d4f02a856b0b18fedcca3bfd78a2e37e104a91efef5fcfef41182a5b64fc9c59b3996f1fbde2a7578367f95c0218b897c6e59fa00db6ee0cb22a6dc40d9e001b
   languageName: node
   linkType: hard
 
@@ -9640,7 +9640,7 @@ __metadata:
     "@graphql-codegen/typescript-resolvers": "npm:4.5.2"
     "@graphql-tools/merge": "npm:9.2.8"
     "@graphql-tools/schema": "npm:10.1.5"
-    "@graphql-tools/utils": "npm:11.2.2"
+    "@graphql-tools/utils": "npm:12.0.2"
     "@opentelemetry/exporter-metrics-otlp-http": "npm:0.221.0"
     "@opentelemetry/resources": "npm:2.10.0"
     "@opentelemetry/sdk-metrics": "npm:2.10.0"
