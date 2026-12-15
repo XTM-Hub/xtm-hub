@@ -1651,7 +1651,7 @@ export type MutationLoginArgs = {
 
 
 export type MutationNewProductVersionArgs = {
-  product: PlatformIdentifier;
+  product: FiligranProduct;
   releasedAt?: InputMaybe<Scalars['Date']['input']>;
   version: Scalars['String']['input'];
 };
@@ -2843,7 +2843,7 @@ export type RegisteredPlatformsInput = {
 export type RegisteredProductVersion = {
   __typename?: 'RegisteredProductVersion';
   created_at: Scalars['Date']['output'];
-  product: PlatformIdentifier;
+  product: FiligranProduct;
   version: Scalars['String']['output'];
 };
 
@@ -5693,7 +5693,7 @@ export type RegisteredPlatformCredentialResolvers<ContextType = PortalContext, P
 
 export type RegisteredProductVersionResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['RegisteredProductVersion'] = ResolversParentTypes['RegisteredProductVersion']> = ResolversObject<{
   created_at?: Resolver<ResolversTypes['Date'], ParentType, ContextType>;
-  product?: Resolver<ResolversTypes['PlatformIdentifier'], ParentType, ContextType>;
+  product?: Resolver<ResolversTypes['FiligranProduct'], ParentType, ContextType>;
   version?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
