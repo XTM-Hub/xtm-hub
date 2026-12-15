@@ -472,14 +472,22 @@ describe('platformConfigurationDomain', () => {
       {
         name: 'clear the key of an explicit unregistration',
         explicit: true,
+        holdsToken: true,
         expectedKeyId: null,
+      },
+      {
+        name: 'keep the key of an explicit unregistration of a registration holding no token',
+        explicit: true,
+        holdsToken: false,
+        expectedKeyId: KEY_ID,
       },
       {
         name: 'keep the key of a deactivation by the Hub',
         explicit: false,
+        holdsToken: true,
         expectedKeyId: KEY_ID,
       },
-    ])('should $name', async ({ explicit, expectedKeyId }) => {
+    ])('should $name', async ({ explicit, holdsToken, expectedKeyId }) => {
       // Given
       await TestHelper.platformConfiguration.update(
         { service_instance_id: serviceInstanceId },
@@ -487,6 +495,7 @@ describe('platformConfigurationDomain', () => {
           public_key: JSON.stringify(makePublicKey(KEY_ID)),
           public_key_id: KEY_ID,
           key_enrolled_at: new Date(),
+          ...(holdsToken ? {} : { token: null }),
         }
       );
 

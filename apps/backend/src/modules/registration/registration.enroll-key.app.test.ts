@@ -506,18 +506,18 @@ describe('registration app, enrollPlatformKey', () => {
       // Given
       const caller = await createCaller();
       const key = await createKey({ platformId: caller.platformId });
-      const refreshExistingPlatform =
-        RegistrationDomain.refreshExistingPlatform;
+      const refreshTokenRegistration =
+        RegistrationDomain.refreshTokenRegistration;
       vi.spyOn(
         RegistrationDomain,
-        'refreshExistingPlatform'
+        'refreshTokenRegistration'
       ).mockImplementation(async (args) => {
         await enrollInstanceKey({
           platformId: caller.platformId,
           token: caller.token,
           key,
         });
-        return refreshExistingPlatform(args);
+        return refreshTokenRegistration(args);
       });
       requestContext.set(requestContextAdminSecondOrga);
 

@@ -2799,8 +2799,10 @@ export type RegisterPlatformInput = {
   organizationId: Scalars['ID']['input'];
   platform: PlatformInput;
   /**
-   * The public key of the platform, from its register link. With it, the registration holds this key and no token: it
-   * replaces the key or the token the registration held. Without it, the registration gets a new token.
+   * The public key of the platform, from its register link. With it, the registration holds this key and no token.
+   * A registration that was not unregistered is never replaced: it is refused with PLATFORM_ALREADY_REGISTERED. An
+   * unregistered one takes this key in place of the key or the token it held. Without it, the registration gets a new
+   * token.
    */
   publicKey: InputMaybe<PlatformPublicKeyInput>;
 };

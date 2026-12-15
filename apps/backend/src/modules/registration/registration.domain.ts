@@ -98,6 +98,7 @@ export interface AdminRegisteredPlatformRow {
   tenant_id: string | null;
   tenant_name: string | null;
   status: PlatformConfigurationStatus;
+  unregistered_at: Date | null;
   last_connectivity_check: Date | null;
   service_definition_identifier: ServiceDefinitionIdentifier;
   organization_id: OrganizationId | null;
@@ -242,6 +243,7 @@ const selectAdminRegisteredPlatformColumns = (query: Knex.QueryBuilder) =>
     'PlatformConfiguration.tenant_id',
     'PlatformConfiguration.tenant_name',
     'PlatformConfiguration.status',
+    'PlatformConfiguration.unregistered_at',
     'PlatformConfiguration.last_connectivity_check',
     'PlatformConfiguration.registerer_id',
     'ServiceDefinition.identifier as service_definition_identifier',
@@ -317,96 +319,29 @@ export const RegistrationDomain = {
   },
 
   // Saves the registration of an existing platform, and moves it to the target organization when another one owns it.
-  // Another organization takes a registration over only when it was explicitly unregistered (unregistered_at): one a
-  // connectivity check or the platform itself marked inactive, or an active one, stays with its owner organization
-  // unless the user may manage platform registrations on it as well. A trial never moves to another organization.
   // Returns the takeover when the organization changed, so the caller logs it once the transaction is committed.
-  refreshExistingPlatform: async ({
-    configuration,
-    serviceInstanceId,
-    targetOrganizationId,
-    withoutKeyOnly = false,
-  }: {
-    configuration: PlatformConfigurationInput;
-    serviceInstanceId: ServiceInstanceId;
-    targetOrganizationId: OrganizationId;
-    // The registration is connected with a token: it must still hold no key when it is written.
-    withoutKeyOnly?: boolean;
-  }): Promise<PlatformTakeover | null> => {
-    const user = requestContext.requireUser();
-    await securityGuard.assertUserIsAllowedOnOrganization(user, {
-      organizationId: targetOrganizationId,
-      requiredCapability: OrganizationCapability.ManagePlatformRegistration,
-    });
+  refreshExistingPlatform: async (
+    params: RefreshExistingPlatformParams
+  ): Promise<PlatformTakeover | null> => {
+    const takeover = await moveRegistrationToTargetOrganization(params);
+    await PlatformConfigurationDomain.updateConfiguration(
+      params.serviceInstanceId,
+      toActiveConfiguration(params.configuration)
+    );
+    return takeover;
+  },
 
-    const registration =
-      await PlatformConfigurationDomain.loadConfigurationByServiceInstance(
-        serviceInstanceId
-      );
-    if (!registration) {
-      throw new Error(ErrorCode.PlatformNotRegistered);
-    }
-    const subscription = await SubscriptionDomain.loadSubscriptionBy({
-      service_instance_id: serviceInstanceId,
-    });
-    if (!subscription) {
-      throw new Error(ErrorCode.SubscriptionNotFound);
-    }
-
-    let takeover: PlatformTakeover | null = null;
-    if (subscription.organization_id !== targetOrganizationId) {
-      const userOrganizations =
-        await OrganizationDomain.loadOrganizationsByUser(user.id);
-      if (userOrganizations.length > 2) {
-        throw new Error(ErrorCode.RegistrationOnAnotherOrganizationForbidden);
-      }
-
-      const isExplicitlyUnregistered =
-        registration.status === PlatformConfigurationStatus.Inactive &&
-        registration.unregistered_at !== null;
-      if (!isExplicitlyUnregistered) {
-        await securityGuard.assertUserIsAllowedOnOrganization(user, {
-          organizationId: subscription.organization_id,
-          requiredCapability: OrganizationCapability.ManagePlatformRegistration,
-        });
-      }
-
-      // Checked before the subscription or the token change: a trial stays with its organization, whoever
-      // unregistered it. The owner organization connecting its own trial again never gets here.
-      if (await RegistrationDomain.isTrialRegistration(serviceInstanceId)) {
-        throw new Error(ErrorCode.RegistrationOnAnotherOrganizationForbidden);
-      }
-
-      await SubscriptionDomain.transferSubscriptionToOrganization({
-        subscriptionId: subscription.id,
-        organizationId: targetOrganizationId,
-      });
-      // Read before updateConfiguration clears it.
-      takeover = {
-        serviceInstanceId,
-        previousOrganizationId: subscription.organization_id,
-        organizationId: targetOrganizationId,
-        previousUnregisteredAt: registration.unregistered_at,
-      };
-    }
-
-    // Active again: the update clears unregistered_at.
-    const activeConfiguration = {
-      ...configuration,
-      status: PlatformConfigurationStatus.Active,
-    };
-    if (!withoutKeyOnly) {
-      await PlatformConfigurationDomain.updateConfiguration(
-        serviceInstanceId,
-        activeConfiguration
-      );
-      return takeover;
-    }
-    // A key enrolled since the registration was read: the platform is connected with its key, never overridden.
+  // Same as refreshExistingPlatform, for a token registration that was not unregistered: it is written only while it
+  // still holds no key. A key enrolled since the registration was read means the platform holds its key, and it is
+  // never overridden.
+  refreshTokenRegistration: async (
+    params: RefreshExistingPlatformParams
+  ): Promise<PlatformTakeover | null> => {
+    const takeover = await moveRegistrationToTargetOrganization(params);
     const isUpdated =
       await PlatformConfigurationDomain.updateConfigurationWithoutKey(
-        serviceInstanceId,
-        activeConfiguration
+        params.serviceInstanceId,
+        toActiveConfiguration(params.configuration)
       );
     if (!isUpdated) {
       throw new Error(AlreadyExistsErrorCode.PlatformAlreadyRegistered);
@@ -697,6 +632,86 @@ export const RegistrationDomain = {
 };
 
 // The owner of a platform is the organization of its newest subscription.
+interface RefreshExistingPlatformParams {
+  configuration: PlatformConfigurationInput;
+  serviceInstanceId: ServiceInstanceId;
+  targetOrganizationId: OrganizationId;
+}
+
+// Active again: the update clears unregistered_at.
+const toActiveConfiguration = (configuration: PlatformConfigurationInput) => ({
+  ...configuration,
+  status: PlatformConfigurationStatus.Active,
+});
+
+// Checks the user may save the registration, and moves it to the target organization when another one owns it.
+// Another organization takes a registration over only when it was explicitly unregistered (unregistered_at): one a
+// connectivity check or the platform itself marked inactive, or an active one, stays with its owner organization
+// unless the user may manage platform registrations on it as well. A trial never moves to another organization.
+const moveRegistrationToTargetOrganization = async ({
+  serviceInstanceId,
+  targetOrganizationId,
+}: RefreshExistingPlatformParams): Promise<PlatformTakeover | null> => {
+  const user = requestContext.requireUser();
+  await securityGuard.assertUserIsAllowedOnOrganization(user, {
+    organizationId: targetOrganizationId,
+    requiredCapability: OrganizationCapability.ManagePlatformRegistration,
+  });
+
+  const registration =
+    await PlatformConfigurationDomain.loadConfigurationByServiceInstance(
+      serviceInstanceId
+    );
+  if (!registration) {
+    throw new Error(ErrorCode.PlatformNotRegistered);
+  }
+  const subscription = await SubscriptionDomain.loadSubscriptionBy({
+    service_instance_id: serviceInstanceId,
+  });
+  if (!subscription) {
+    throw new Error(ErrorCode.SubscriptionNotFound);
+  }
+
+  let takeover: PlatformTakeover | null = null;
+  if (subscription.organization_id !== targetOrganizationId) {
+    const userOrganizations = await OrganizationDomain.loadOrganizationsByUser(
+      user.id
+    );
+    if (userOrganizations.length > 2) {
+      throw new Error(ErrorCode.RegistrationOnAnotherOrganizationForbidden);
+    }
+
+    const isExplicitlyUnregistered =
+      registration.status === PlatformConfigurationStatus.Inactive &&
+      registration.unregistered_at !== null;
+    if (!isExplicitlyUnregistered) {
+      await securityGuard.assertUserIsAllowedOnOrganization(user, {
+        organizationId: subscription.organization_id,
+        requiredCapability: OrganizationCapability.ManagePlatformRegistration,
+      });
+    }
+
+    // Checked before the subscription or the token change: a trial stays with its organization, whoever
+    // unregistered it. The owner organization connecting its own trial again never gets here.
+    if (await RegistrationDomain.isTrialRegistration(serviceInstanceId)) {
+      throw new Error(ErrorCode.RegistrationOnAnotherOrganizationForbidden);
+    }
+
+    await SubscriptionDomain.transferSubscriptionToOrganization({
+      subscriptionId: subscription.id,
+      organizationId: targetOrganizationId,
+    });
+    // Read before updateConfiguration clears it.
+    takeover = {
+      serviceInstanceId,
+      previousOrganizationId: subscription.organization_id,
+      organizationId: targetOrganizationId,
+      previousUnregisteredAt: registration.unregistered_at,
+    };
+  }
+  return takeover;
+};
+
 const getPlatformOwnerSubscriptionsQuery = () =>
   db<Subscription>('Subscription')
     .distinctOn('service_instance_id')

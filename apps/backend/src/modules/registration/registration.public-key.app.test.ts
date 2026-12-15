@@ -353,6 +353,32 @@ describe('registration app, registering with a public key', () => {
       ]);
     });
 
+    it('should refuse a user without the capability on a connected platform with the capability error, not that it is connected', async () => {
+      // Given
+      const platformId = newPlatformId();
+      const key = await createKey(platformId);
+      const newKey = await createKey(platformId);
+      await register({ platformId, publicKey: key.publicJwk });
+
+      // When
+      const call = register({
+        platformId,
+        publicKey: newKey.publicJwk,
+        context: requestContextSimpleUserSecondOrga,
+      });
+
+      // Then
+      await expect(call).rejects.toThrow(
+        ErrorCode.MissingCapabilityOnOrganization
+      );
+      expect(await loadRegistrations(platformId)).toEqual([
+        expect.objectContaining({
+          public_key_id: key.publicJwk.kid,
+          status: PlatformConfigurationStatus.Active,
+        }),
+      ]);
+    });
+
     it('should consume the token of the trial deployment request when its unregistered trial registers again with a key', async () => {
       // Given
       const platformId = newPlatformId();
@@ -425,6 +451,164 @@ describe('registration app, registering with a public key', () => {
         (registration?.token === null) !==
           (registration?.public_key_id === null)
       ).toBe(true);
+    });
+  });
+
+  describe('registerPlatform, after the Hub deactivated the registration', () => {
+    // An omitted OpenAEV tenant or a removed trial: inactive, but nobody unregistered it, and it keeps its credential.
+    const deactivateByHub = (platformId: string) =>
+      TestHelper.platformConfiguration.update(
+        { platform_id: platformId },
+        { status: PlatformConfigurationStatus.Inactive }
+      );
+
+    it.each([
+      { name: 'with a new key', registerWithKey: true },
+      { name: 'without a key', registerWithKey: false },
+    ])(
+      'should refuse to register again $name a platform holding its key, and keep its key',
+      async ({ registerWithKey }) => {
+        // Given
+        const platformId = newPlatformId();
+        const key = await createKey(platformId);
+        const newKey = await createKey(platformId);
+        await register({ platformId, publicKey: key.publicJwk });
+        await deactivateByHub(platformId);
+
+        // When
+        const call = register({
+          platformId,
+          publicKey: registerWithKey ? newKey.publicJwk : undefined,
+        });
+
+        // Then
+        await expect(call).rejects.toThrow(
+          AlreadyExistsErrorCode.PlatformAlreadyRegistered
+        );
+        expect(await loadRegistrations(platformId)).toEqual([
+          expect.objectContaining({
+            token: null,
+            public_key_id: key.publicJwk.kid,
+            status: PlatformConfigurationStatus.Inactive,
+            unregistered_at: null,
+          }),
+        ]);
+      }
+    );
+
+    it('should refuse a key from a platform holding a token', async () => {
+      // Given
+      const platformId = newPlatformId();
+      const key = await createKey(platformId);
+      await register({ platformId });
+      const [before] = await loadRegistrations(platformId);
+      await deactivateByHub(platformId);
+
+      // When
+      const call = register({ platformId, publicKey: key.publicJwk });
+
+      // Then
+      await expect(call).rejects.toThrow(
+        AlreadyExistsErrorCode.PlatformAlreadyRegistered
+      );
+      expect(await loadRegistrations(platformId)).toEqual([
+        expect.objectContaining({
+          token: before?.token,
+          public_key_id: null,
+          status: PlatformConfigurationStatus.Inactive,
+        }),
+      ]);
+    });
+
+    it('should connect again in place, with a new token, a platform holding a token registered again without a key', async () => {
+      // Given
+      const platformId = newPlatformId();
+      await register({ platformId });
+      const [before] = await loadRegistrations(platformId);
+      await deactivateByHub(platformId);
+
+      // When
+      const { token } = await register({ platformId });
+
+      // Then
+      expect(token).not.toEqual(before?.token);
+      expect(await loadRegistrations(platformId)).toEqual([
+        expect.objectContaining({
+          service_instance_id: before?.service_instance_id,
+          token,
+          public_key_id: null,
+          status: PlatformConfigurationStatus.Active,
+        }),
+      ]);
+    });
+
+    it.each([
+      {
+        name: 'the owner organization',
+        unregisterAgain: (platformId: string) => {
+          requestContext.set(requestContextAdminSecondOrga);
+          return RegistrationApp.unregisterPlatform({
+            platformId,
+            identifier: PlatformIdentifier.Opencti,
+          });
+        },
+      },
+      {
+        name: 'a platform admin',
+        unregisterAgain: async (platformId: string) => {
+          const [registration] = await loadRegistrations(platformId);
+          return RegistrationApp.adminUnregisterPlatform(
+            registration!.service_instance_id
+          );
+        },
+      },
+    ])(
+      'should let $name unregister it, then connect it again with a new key',
+      async ({ unregisterAgain }) => {
+        // Given
+        const platformId = newPlatformId();
+        const key = await createKey(platformId);
+        const newKey = await createKey(platformId);
+        await register({ platformId, publicKey: key.publicJwk });
+        await deactivateByHub(platformId);
+        await unregisterAgain(platformId);
+
+        // When
+        const { token } = await register({
+          platformId,
+          publicKey: newKey.publicJwk,
+        });
+
+        // Then
+        expect(token).toBeNull();
+        expect(await loadRegistrations(platformId)).toEqual([
+          expect.objectContaining({
+            public_key_id: newKey.publicJwk.kid,
+            status: PlatformConfigurationStatus.Active,
+            unregistered_at: null,
+          }),
+        ]);
+      }
+    );
+
+    it('should tell an administrator of the organization that it can be unregistered', async () => {
+      // Given
+      const platformId = newPlatformId();
+      const key = await createKey(platformId);
+      await register({ platformId, publicKey: key.publicJwk });
+      await deactivateByHub(platformId);
+      requestContext.set(requestContextAdminSecondOrga);
+
+      // When
+      const result = await RegistrationApp.canUnregisterPlatform({
+        platformId,
+      });
+
+      // Then
+      expect(result).toMatchObject({
+        isAllowed: true,
+        organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+      });
     });
   });
 

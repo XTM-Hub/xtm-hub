@@ -185,6 +185,10 @@ const buildJoinedConfigurationQuery = () =>
       ),
     ]);
 
+// The column's value when the registration holds no token, else null.
+const keptWithoutToken = (column: keyof PlatformConfiguration) =>
+  dbRaw('CASE WHEN "token" IS NULL THEN ?? END', [column]);
+
 export const PlatformConfigurationDomain = {
   countConfigurationsByRegisterer: async (userId: UserId): Promise<number> => {
     const result = await db<PlatformConfiguration>('PlatformConfiguration')
@@ -416,10 +420,11 @@ export const PlatformConfigurationDomain = {
       .where('service_instance_id', '=', serviceInstanceId)
       .first(),
 
-  // Only an active registration moves to inactive, so of two concurrent calls only the first gets true. explicit marks
-  // the unregistration as asked for by the owner organization or a platform admin: only then may another organization
-  // connect the platform. Any other deactivation (connectivity check, platform reporting itself removed) leaves the
-  // marker null, and the registration stays with its owner organization.
+  // Of two concurrent calls only the first gets true. explicit marks the unregistration as asked for by the owner
+  // organization or a platform admin, on an active registration or one the Hub deactivated: only then may another
+  // organization connect the platform, or its register link replace its credential. Any other deactivation (an omitted
+  // tenant, a platform reporting itself removed) moves an active registration only and leaves the marker null: the
+  // registration stays with its owner organization and keeps its credential.
   deactivateConfiguration: async (
     serviceInstanceId: ServiceInstanceId,
     { explicit }: { explicit: boolean }
@@ -427,19 +432,25 @@ export const PlatformConfigurationDomain = {
     const updated = await db<PlatformConfiguration>('PlatformConfiguration')
       .update({
         status: PlatformConfigurationStatus.Inactive,
-        // Unregistered on purpose: the key no longer vouches for anything, and registering again issues a token. A
-        // registration deactivated by the Hub itself keeps its key, the only credential it can come back with.
+        // Unregistered on purpose: the key no longer vouches for anything, so its kid is freed for another
+        // registration of the platform. A registration holding only its key keeps it, as a registration always holds a
+        // credential: inactive, it authenticates nothing, and registering again replaces it. A registration
+        // deactivated by the Hub itself keeps its key, the only credential it can come back with.
         ...(explicit
           ? {
               unregistered_at: new Date(),
-              public_key: null,
-              public_key_id: null,
-              key_enrolled_at: null,
+              public_key: keptWithoutToken('public_key'),
+              public_key_id: keptWithoutToken('public_key_id'),
+              key_enrolled_at: keptWithoutToken('key_enrolled_at'),
             }
           : {}),
       })
       .where('service_instance_id', '=', serviceInstanceId)
-      .where('status', '=', PlatformConfigurationStatus.Active)
+      .where((query) =>
+        explicit
+          ? query.whereNull('unregistered_at')
+          : query.where('status', '=', PlatformConfigurationStatus.Active)
+      )
       .returning('service_instance_id');
     return updated.length > 0;
   },

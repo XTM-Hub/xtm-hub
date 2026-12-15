@@ -4207,12 +4207,16 @@ describe('registration app, platform admin', () => {
       expect(sendMailSpy).not.toHaveBeenCalled();
     });
 
-    it('should do nothing on an inactive registration', async () => {
+    it('should do nothing on an unregistered registration', async () => {
       // Given
       const configuration = await createAdminFixture({
         title: 'Already unregistered',
         status: PlatformConfigurationStatus.Inactive,
       });
+      await TestHelper.platformConfiguration.update(
+        { service_instance_id: configuration.service_instance_id },
+        { unregistered_at: new Date() }
+      );
       const sendMailSpy = vi.spyOn(MailService, 'sendMail').mockResolvedValue();
       const telemetrySpy = vi
         .spyOn(TelemetryApp, 'sendTelemetryEvent')
@@ -4392,13 +4396,17 @@ describe('registration app, platform admin', () => {
         expect(telemetrySpy).toHaveBeenCalledOnce();
       });
 
-      it('should do nothing on an inactive trial registration', async () => {
+      it('should do nothing on an unregistered trial registration', async () => {
         // Given
         const configuration = await createAdminFixture({
           title: 'Inactive trial',
           status: PlatformConfigurationStatus.Inactive,
           contract: PlatformContract.Trial,
         });
+        await TestHelper.platformConfiguration.update(
+          { service_instance_id: configuration.service_instance_id },
+          { unregistered_at: new Date() }
+        );
         const sendMailSpy = vi
           .spyOn(MailService, 'sendMail')
           .mockResolvedValue();

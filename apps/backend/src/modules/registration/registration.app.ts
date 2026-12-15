@@ -446,25 +446,34 @@ export const RegistrationApp = {
             return null;
           }
 
-          // A connected platform is never overridden from its register link: one connected with a token moves to its
-          // key by enrolling it with that token, and one connected with its key keeps it. Only a platform that was
-          // unregistered connects again, with its key or a new token.
-          const isConnected =
-            platformConfiguration.status === PlatformConfigurationStatus.Active;
+          // Checked first: a user who may not register platforms in the organization learns nothing of this one.
+          await securityGuard.assertUserIsAllowedOnOrganization(user, {
+            organizationId: organizationId as OrganizationId,
+            requiredCapability:
+              OrganizationCapability.ManagePlatformRegistration,
+          });
+
+          // A platform is never overridden from its register link unless it was unregistered on purpose
+          // (unregistered_at): one the Hub deactivated (an omitted tenant, a removed trial) is still the platform's.
+          // One holding a token moves to its key by enrolling it with that token, and one holding its key keeps it.
+          // Only an unregistered platform connects again, with its key or a new token.
+          const isUnregistered = platformConfiguration.unregistered_at !== null;
           if (
-            isConnected &&
+            !isUnregistered &&
             (storedPublicKey || platformConfiguration.public_key_id)
           ) {
             throw new Error(AlreadyExistsErrorCode.PlatformAlreadyRegistered);
           }
 
           // One statement writes the token and the key columns: the registration keeps its id and history.
-          const refreshed = await RegistrationDomain.refreshExistingPlatform({
+          const refreshParams = {
             serviceInstanceId: platformConfiguration.service_instance_id,
             targetOrganizationId: organizationId as OrganizationId,
             configuration,
-            withoutKeyOnly: isConnected,
-          });
+          };
+          const refreshed = isUnregistered
+            ? await RegistrationDomain.refreshExistingPlatform(refreshParams)
+            : await RegistrationDomain.refreshTokenRegistration(refreshParams);
           // A trial holding a key no longer vouches for the token of its deployment request.
           if (storedPublicKey) {
             await DeploymentRequestDomain.consumePlatformTokensOfServiceInstance(
@@ -549,8 +558,10 @@ export const RegistrationApp = {
     identifier,
     tenantId,
   }: UnregisterPlatformInput) => {
+    // A registration not unregistered yet, active or deactivated by the Hub: unregistering it is how a platform the
+    // Hub deactivated connects again.
     const resolvedConfiguration = await loadRegistration(platformId, tenantId, {
-      status: PlatformConfigurationStatus.Active,
+      unregistered_at: null,
     });
     if (!resolvedConfiguration) {
       return;
@@ -604,7 +615,8 @@ export const RegistrationApp = {
     if (!listed || !platformIdentifier) {
       throw new Error(ErrorCode.PlatformNotRegistered);
     }
-    if (listed.status !== PlatformConfigurationStatus.Active) {
+    // Already unregistered. One the Hub deactivated is unregistered like an active one.
+    if (listed.unregistered_at !== null) {
       return;
     }
 
@@ -733,8 +745,9 @@ export const RegistrationApp = {
     organizationName: string | null;
     isInOrganization: boolean;
   }> => {
+    // The registrations unregisterPlatform accepts.
     const resolvedConfiguration = await loadRegistration(platformId, tenantId, {
-      status: PlatformConfigurationStatus.Active,
+      unregistered_at: null,
     });
     if (!resolvedConfiguration) {
       throw new Error(ErrorCode.PlatformNotRegistered);

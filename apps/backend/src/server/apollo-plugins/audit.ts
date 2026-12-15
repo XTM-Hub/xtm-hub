@@ -37,13 +37,13 @@ const asRecord = (value: unknown): JsonRecord | undefined =>
 const asString = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;
 
-// The longest identifier read: a uuid, or a Relay global id wrapping one with a type name
 // The credential a platform registration holds, as the audit log records it.
 const AuditedPlatformCredential = {
   PublicKey: 'public_key',
   Token: 'token',
 } as const;
 
+// The longest identifier read: a uuid, or a Relay global id wrapping one with a type name
 const MAX_ID_LENGTH = 200;
 
 /**
