@@ -7,7 +7,10 @@ type Variables = Record<string, unknown>;
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type GraphqlDocument = string | TypedDocumentString<any, any>;
 
-/** The text of a document: what goes over the wire, and what the helpers below read. */
+/**
+ * The text of a document: what goes over the wire, and what the helpers below read. A generated document is a
+ * `TypedDocumentString` object, so this hands them the primitive string.
+ */
 export const documentToString = (document: GraphqlDocument): string =>
   document.toString();
 

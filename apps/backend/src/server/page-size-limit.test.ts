@@ -1,7 +1,11 @@
 import { makeExecutableSchema } from '@graphql-tools/schema';
-import { graphql } from 'graphql';
+import { graphql, Kind, type ValueNode } from 'graphql';
 import { describe, expect, it, vi } from 'vitest';
-import { limitPageSizes, MAX_PAGE_SIZE } from './page-size-limit';
+import {
+  argumentDefault,
+  limitPageSizes,
+  MAX_PAGE_SIZE,
+} from './page-size-limit';
 
 describe('limitPageSizes', () => {
   const list = vi.fn((_: unknown, args: Record<string, unknown>) => args);
@@ -163,5 +167,48 @@ describe('limitPageSizes', () => {
 
     // Then
     expect(list.mock.calls[0][1]).toEqual({ count: 100_000 });
+  });
+});
+
+describe('argumentDefault', () => {
+  const intLiteral = (value: string): ValueNode => ({
+    kind: Kind.INT,
+    value,
+  });
+
+  it.each([
+    [
+      'a literal, as a schema built from SDL keeps it',
+      { default: { literal: intLiteral('50') } },
+      50,
+    ],
+    [
+      'a runtime value, as a schema built in code keeps it',
+      { default: { value: 25 } },
+      25,
+    ],
+    ['no default at all', {}, undefined],
+    [
+      'a default holding a null literal',
+      { default: { literal: { kind: Kind.NULL } } },
+      null,
+    ],
+  ])('should read %s', (_name, argument, expected) => {
+    // Given an argument with that default
+    // When its default is read
+    // Then it is the value the schema gives the argument
+    expect(argumentDefault(argument)).toBe(expected);
+  });
+
+  it('should read an SDL default through the schema, as limitPageSizes does', () => {
+    // Given a schema built from SDL with a default page size
+    const schema = makeExecutableSchema({
+      typeDefs: 'type Query { items(first: Int = 50): Int }',
+    });
+    const argument = schema.getQueryType()?.getFields().items.args[0];
+
+    // When the default is read
+    // Then it is the SDL literal
+    expect(argument && argumentDefault(argument)).toBe(50);
   });
 });
