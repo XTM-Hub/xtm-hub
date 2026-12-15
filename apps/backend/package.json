@@ -64,7 +64,7 @@
     "@opentelemetry/semantic-conventions": "1.43.0",
     "apollo-errors": "1.9.0",
     "auth0": "5.14.2",
-    "body-parser": "2.3.0",
+    "body-parser": "2.4.0",
     "config": "4.4.2",
     "cors": "2.8.6",
     "dataloader": "2.2.3",
