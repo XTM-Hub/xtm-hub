@@ -16,8 +16,19 @@ type ProductReleaseSection implements Node {
   product: FiligranProduct!
   description: String!
   shared_at: Date
+  epics: [Epic!]!
 }
 
 type Query {
   draftProductRelease: ProductRelease
+  productReleaseEpics(product: FiligranProduct!): [Epic!]!
+}
+
+type Mutation {
+  createProductRelease: ProductRelease!
+  updateProductReleaseSection(
+    id: ID!
+    description: String!
+    epicIds: [ID!]!
+  ): ProductReleaseSection!
 }

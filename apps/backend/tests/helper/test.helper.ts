@@ -52,7 +52,12 @@ import ProductRelease, {
 } from '../../src/model/kanel/public/ProductRelease';
 import ProductReleaseSection, {
   ProductReleaseSectionInitializer,
+  ProductReleaseSectionMutator,
 } from '../../src/model/kanel/public/ProductReleaseSection';
+import ProductReleaseSectionEpic, {
+  ProductReleaseSectionEpicInitializer,
+  ProductReleaseSectionEpicMutator,
+} from '../../src/model/kanel/public/ProductReleaseSectionEpic';
 import ProductVersion, {
   ProductVersionId,
   ProductVersionInitializer,
@@ -405,6 +410,29 @@ export const TestHelper = {
         .insert({ product: FiligranProduct.Opencti, ...data })
         .returning('*');
       return section!;
+    },
+    loadAll: async (
+      field: ProductReleaseSectionMutator
+    ): Promise<ProductReleaseSection[]> => {
+      return db<ProductReleaseSection[]>('ProductReleaseSection')
+        .where(field)
+        .select('*');
+    },
+  },
+  productReleaseSectionEpic: {
+    create: async (
+      data: ProductReleaseSectionEpicInitializer
+    ): Promise<void> => {
+      await db<ProductReleaseSectionEpic>('ProductReleaseSection_Epic').insert(
+        data
+      );
+    },
+    loadAll: async (
+      field: ProductReleaseSectionEpicMutator
+    ): Promise<ProductReleaseSectionEpic[]> => {
+      return db<ProductReleaseSectionEpic[]>('ProductReleaseSection_Epic')
+        .where(field)
+        .select('*');
     },
   },
   featureVote: {

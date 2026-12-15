@@ -117,6 +117,9 @@ export enum BadRequestErrorCode {
   InvalidSaasPlatformContractEndRange = 'INVALID_SAAS_PLATFORM_CONTRACT_END_RANGE',
   InvalidIdentifier = 'INVALID_IDENTIFIER',
   InvalidInput = 'INVALID_INPUT',
+  ProductReleaseSectionShared = 'PRODUCT_RELEASE_SECTION_SHARED',
+  ProductReleaseSectionDescriptionTooLong = 'PRODUCT_RELEASE_SECTION_DESCRIPTION_TOO_LONG',
+  InvalidProductReleaseEpic = 'INVALID_PRODUCT_RELEASE_EPIC',
 }
 
 export enum UnknownErrorCode {
@@ -173,6 +176,7 @@ export enum AlreadyExistsErrorCode {
   DeploymentFeedbackAlreadyExists = 'DEPLOYMENT_FEEDBACK_ALREADY_EXISTS',
   SSOGroupRolePortalAlreadyExists = 'SSO_GROUP_ROLE_PORTAL_ALREADY_EXISTS',
   RolePortalAlreadyExists = 'ROLE_PORTAL_ALREADY_EXISTS',
+  ProductReleaseDraftAlreadyExists = 'PRODUCT_RELEASE_DRAFT_ALREADY_EXISTS',
 }
 
 export enum NotFoundErrorCode {

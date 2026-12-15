@@ -1258,6 +1258,7 @@ export type Mutation = {
   createDeploymentRequest: DeploymentRequest;
   createDocument: Document;
   createEpic: Epic;
+  createProductRelease: ProductRelease;
   createSubscriptions: Array<SubscriptionModel>;
   createVotableFeature: VotableFeature;
   createVotingRound: VotingRound;
@@ -1320,6 +1321,7 @@ export type Mutation = {
   updateDocument: Document;
   updateEpic: Epic;
   updatePlatformServiceMetadata: Maybe<RegisteredPlatform>;
+  updateProductReleaseSection: ProductReleaseSection;
   updateRolePortal: RolePortal;
   updateSSOGroupRolePortal: SsoGroupRolePortal;
   updateServiceGroups: Array<ServiceGroup>;
@@ -1784,6 +1786,13 @@ export type MutationUpdatePlatformServiceMetadataArgs = {
 };
 
 
+export type MutationUpdateProductReleaseSectionArgs = {
+  description: Scalars['String']['input'];
+  epicIds: Array<Scalars['ID']['input']>;
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationUpdateRolePortalArgs = {
   input: UpdateRolePortalInput;
   name: Scalars['String']['input'];
@@ -2233,6 +2242,7 @@ export type ProductRelease = Node & {
 export type ProductReleaseSection = Node & {
   __typename?: 'ProductReleaseSection';
   description: Scalars['String']['output'];
+  epics: Array<Epic>;
   id: Scalars['ID']['output'];
   product: FiligranProduct;
   shared_at: Maybe<Scalars['Date']['output']>;
@@ -2314,6 +2324,7 @@ export type Query = {
   pendingUsers: UserConnection;
   platformAssociatedOrganization: Maybe<Organization>;
   platformTrialStatus: PlatformTrialStatus;
+  productReleaseEpics: Array<Epic>;
   publicDocumentBySlug: Maybe<Document>;
   publicDocumentSlugsByServiceSlug: Array<PublicDocumentSlugInfo>;
   publicDocuments: DocumentConnection;
@@ -2532,6 +2543,11 @@ export type QueryPlatformAssociatedOrganizationArgs = {
 
 export type QueryPlatformTrialStatusArgs = {
   organizationId: Scalars['OrganizationId']['input'];
+};
+
+
+export type QueryProductReleaseEpicsArgs = {
+  product: FiligranProduct;
 };
 
 

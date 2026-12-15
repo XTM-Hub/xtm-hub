@@ -15,7 +15,7 @@ import type { VotableFeatureId } from '../model/kanel/public/VotableFeature.js';
 import type { VotingRoundId } from '../model/kanel/public/VotingRound.js';
 import type { GraphQLResolveInfo, GraphQLScalarType, GraphQLScalarTypeConfig } from 'graphql';
 import type { VotingRoundModel, VotableFeatureModel } from '../modules/feature-voting/feature-voting.app.js';
-import type { ProductReleaseModel } from '../modules/product-release/product-release.domain.js';
+import type { ProductReleaseModel, ProductReleaseSectionModel } from '../modules/product-release/product-release.domain.js';
 import type { PortalContext } from '../model/portal-context.js';
 export type Maybe<T> = T | null | undefined;
 export type InputMaybe<T> = T | null;
@@ -1249,6 +1249,7 @@ export type Mutation = {
   createDeploymentRequest: DeploymentRequest;
   createDocument: Document;
   createEpic: Epic;
+  createProductRelease: ProductRelease;
   createSubscriptions: Array<SubscriptionModel>;
   createVotableFeature: VotableFeature;
   createVotingRound: VotingRound;
@@ -1311,6 +1312,7 @@ export type Mutation = {
   updateDocument: Document;
   updateEpic: Epic;
   updatePlatformServiceMetadata?: Maybe<RegisteredPlatform>;
+  updateProductReleaseSection: ProductReleaseSection;
   updateRolePortal: RolePortal;
   updateSSOGroupRolePortal: SsoGroupRolePortal;
   updateServiceGroups: Array<ServiceGroup>;
@@ -1775,6 +1777,13 @@ export type MutationUpdatePlatformServiceMetadataArgs = {
 };
 
 
+export type MutationUpdateProductReleaseSectionArgs = {
+  description: Scalars['String']['input'];
+  epicIds: Array<Scalars['ID']['input']>;
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationUpdateRolePortalArgs = {
   input: UpdateRolePortalInput;
   name: Scalars['String']['input'];
@@ -2224,6 +2233,7 @@ export type ProductRelease = Node & {
 export type ProductReleaseSection = Node & {
   __typename?: 'ProductReleaseSection';
   description: Scalars['String']['output'];
+  epics: Array<Epic>;
   id: Scalars['ID']['output'];
   product: FiligranProduct;
   shared_at?: Maybe<Scalars['Date']['output']>;
@@ -2305,6 +2315,7 @@ export type Query = {
   pendingUsers: UserConnection;
   platformAssociatedOrganization?: Maybe<Organization>;
   platformTrialStatus: PlatformTrialStatus;
+  productReleaseEpics: Array<Epic>;
   publicDocumentBySlug?: Maybe<Document>;
   publicDocumentSlugsByServiceSlug: Array<PublicDocumentSlugInfo>;
   publicDocuments: DocumentConnection;
@@ -2523,6 +2534,11 @@ export type QueryPlatformAssociatedOrganizationArgs = {
 
 export type QueryPlatformTrialStatusArgs = {
   organizationId: Scalars['OrganizationId']['input'];
+};
+
+
+export type QueryProductReleaseEpicsArgs = {
+  product: FiligranProduct;
 };
 
 
@@ -4051,7 +4067,7 @@ export type ResolversInterfaceTypes<_RefType extends Record<string, unknown>> = 
     | ( OrganizationCapabilities )
     | ( OrganizationRef )
     | ( ProductReleaseModel )
-    | ( ProductReleaseSection )
+    | ( ProductReleaseSectionModel )
     | ( ProvisionedNewsFeedItem )
     | ( RegisteredPlatform )
     | ( RolePortal )
@@ -4255,7 +4271,7 @@ export type ResolversTypes = ResolversObject<{
   PlatformTrialStatus: ResolverTypeWrapper<PlatformTrialStatus>;
   PortalCapability: PortalCapability;
   ProductRelease: ResolverTypeWrapper<ProductReleaseModel>;
-  ProductReleaseSection: ResolverTypeWrapper<ProductReleaseSection>;
+  ProductReleaseSection: ResolverTypeWrapper<ProductReleaseSectionModel>;
   ProductReleaseStatus: ProductReleaseStatus;
   ProductUseCaseInput: ProductUseCaseInput;
   ProvisionedNewsFeedItem: ResolverTypeWrapper<ProvisionedNewsFeedItem>;
@@ -4548,7 +4564,7 @@ export type ResolversParentTypes = ResolversObject<{
   PlatformPublicKeyInput: PlatformPublicKeyInput;
   PlatformTrialStatus: PlatformTrialStatus;
   ProductRelease: ProductReleaseModel;
-  ProductReleaseSection: ProductReleaseSection;
+  ProductReleaseSection: ProductReleaseSectionModel;
   ProductUseCaseInput: ProductUseCaseInput;
   ProvisionedNewsFeedItem: ProvisionedNewsFeedItem;
   PublicDocumentSlugInfo: PublicDocumentSlugInfo;
@@ -5274,6 +5290,7 @@ export type MutationResolvers<ContextType = PortalContext, ParentType extends Re
   createDeploymentRequest?: Resolver<ResolversTypes['DeploymentRequest'], ParentType, ContextType, RequireFields<MutationCreateDeploymentRequestArgs, 'input'>>;
   createDocument?: Resolver<ResolversTypes['Document'], ParentType, ContextType, RequireFields<MutationCreateDocumentArgs, 'input' | 'metadata' | 'serviceInstanceId'>>;
   createEpic?: Resolver<ResolversTypes['Epic'], ParentType, ContextType, RequireFields<MutationCreateEpicArgs, 'input'>>;
+  createProductRelease?: Resolver<ResolversTypes['ProductRelease'], ParentType, ContextType>;
   createSubscriptions?: Resolver<Array<ResolversTypes['SubscriptionModel']>, ParentType, ContextType, RequireFields<MutationCreateSubscriptionsArgs, 'input'>>;
   createVotableFeature?: Resolver<ResolversTypes['VotableFeature'], ParentType, ContextType, RequireFields<MutationCreateVotableFeatureArgs, 'input'>>;
   createVotingRound?: Resolver<ResolversTypes['VotingRound'], ParentType, ContextType, RequireFields<MutationCreateVotingRoundArgs, 'input'>>;
@@ -5334,6 +5351,7 @@ export type MutationResolvers<ContextType = PortalContext, ParentType extends Re
   updateDocument?: Resolver<ResolversTypes['Document'], ParentType, ContextType, RequireFields<MutationUpdateDocumentArgs, 'documentId' | 'input' | 'metadata' | 'serviceInstanceId'>>;
   updateEpic?: Resolver<ResolversTypes['Epic'], ParentType, ContextType, RequireFields<MutationUpdateEpicArgs, 'id' | 'input'>>;
   updatePlatformServiceMetadata?: Resolver<Maybe<ResolversTypes['RegisteredPlatform']>, ParentType, ContextType, RequireFields<MutationUpdatePlatformServiceMetadataArgs, 'input'>>;
+  updateProductReleaseSection?: Resolver<ResolversTypes['ProductReleaseSection'], ParentType, ContextType, RequireFields<MutationUpdateProductReleaseSectionArgs, 'description' | 'epicIds' | 'id'>>;
   updateRolePortal?: Resolver<ResolversTypes['RolePortal'], ParentType, ContextType, RequireFields<MutationUpdateRolePortalArgs, 'input' | 'name'>>;
   updateSSOGroupRolePortal?: Resolver<ResolversTypes['SSOGroupRolePortal'], ParentType, ContextType, RequireFields<MutationUpdateSsoGroupRolePortalArgs, 'input' | 'rolePortal' | 'ssoGroup'>>;
   updateServiceGroups?: Resolver<Array<ResolversTypes['ServiceGroup']>, ParentType, ContextType, RequireFields<MutationUpdateServiceGroupsArgs, 'input'>>;
@@ -5570,6 +5588,7 @@ export type ProductReleaseResolvers<ContextType = PortalContext, ParentType exte
 
 export type ProductReleaseSectionResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['ProductReleaseSection'] = ResolversParentTypes['ProductReleaseSection']> = ResolversObject<{
   description?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  epics?: Resolver<Array<ResolversTypes['Epic']>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   product?: Resolver<ResolversTypes['FiligranProduct'], ParentType, ContextType>;
   shared_at?: Resolver<Maybe<ResolversTypes['Date']>, ParentType, ContextType>;
@@ -5627,6 +5646,7 @@ export type QueryResolvers<ContextType = PortalContext, ParentType extends Resol
   pendingUsers?: Resolver<ResolversTypes['UserConnection'], ParentType, ContextType, RequireFields<QueryPendingUsersArgs, 'first' | 'orderBy' | 'orderMode'>>;
   platformAssociatedOrganization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType, RequireFields<QueryPlatformAssociatedOrganizationArgs, 'platformId'>>;
   platformTrialStatus?: Resolver<ResolversTypes['PlatformTrialStatus'], ParentType, ContextType, RequireFields<QueryPlatformTrialStatusArgs, 'organizationId'>>;
+  productReleaseEpics?: Resolver<Array<ResolversTypes['Epic']>, ParentType, ContextType, RequireFields<QueryProductReleaseEpicsArgs, 'product'>>;
   publicDocumentBySlug?: Resolver<Maybe<ResolversTypes['Document']>, ParentType, ContextType, RequireFields<QueryPublicDocumentBySlugArgs, 'serviceInstanceId' | 'slug'>>;
   publicDocumentSlugsByServiceSlug?: Resolver<Array<ResolversTypes['PublicDocumentSlugInfo']>, ParentType, ContextType, RequireFields<QueryPublicDocumentSlugsByServiceSlugArgs, 'serviceInstanceSlug'>>;
   publicDocuments?: Resolver<ResolversTypes['DocumentConnection'], ParentType, ContextType, RequireFields<QueryPublicDocumentsArgs, 'first' | 'orderBy' | 'orderMode' | 'serviceInstanceId' | 'slug'>>;
