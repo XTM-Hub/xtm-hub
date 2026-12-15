@@ -1,8 +1,37 @@
+import { FiligranProduct, ServiceRestriction } from '@graphql/generated';
 import { describe, expect, it } from 'vitest';
-import { sanitizeSectionDescription } from './product-release.utils';
+import {
+  editableProductsOf,
+  sanitizeSectionDescription,
+} from './product-release.utils';
 
 const OWN_ORIGIN = 'https://hub.filigran.io';
 const OWN_IMAGE_PATH = '/document/images/service-1/document-1';
+
+describe('editableProductsOf', () => {
+  it('should return the products of the sections whose manage capability the user holds when the user holds some of them', () => {
+    // Given
+    const sections = [
+      { product: FiligranProduct.Xtmone },
+      { product: FiligranProduct.Opencti },
+      { product: FiligranProduct.Openaev },
+      { product: FiligranProduct.Xtmhub },
+    ];
+    const heldCapabilities = new Set([
+      ServiceRestriction.ManageOpencti,
+      ServiceRestriction.ManageXtmhub,
+    ]);
+
+    // When
+    const editableProducts = editableProductsOf(sections, heldCapabilities);
+
+    // Then
+    expect([...editableProducts]).toEqual([
+      FiligranProduct.Opencti,
+      FiligranProduct.Xtmhub,
+    ]);
+  });
+});
 
 describe('sanitizeSectionDescription', () => {
   it.each([

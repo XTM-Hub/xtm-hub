@@ -384,6 +384,10 @@
       "CANT_REQUEST_FREE_TRIAL_IN_PERSONAL_SPACE": "You cannot request a free trial in your personal space",
       "CANT_SUBSCRIBE_YOURSELF": "You cannot add yourself",
       "CAPABILITY_PORTAL_NOT_FOUND": "Unknown capability",
+      "INVALID_PRODUCT_RELEASE_EPIC": "One of the selected epics cannot be added to this product section.",
+      "PRODUCT_RELEASE_DRAFT_ALREADY_EXISTS": "A draft release already exists.",
+      "PRODUCT_RELEASE_SECTION_DESCRIPTION_TOO_LONG": "The product section description is too long.",
+      "PRODUCT_RELEASE_SECTION_SHARED": "This product section has already been shared and can no longer be edited.",
       "SSO_GROUP_ROLE_PORTAL_NOT_FOUND": "SSO group mapping not found",
       "SSO_GROUP_ROLE_PORTAL_ALREADY_EXISTS": "This SSO group is already mapped to this role",
       "ROLE_PORTAL_NOT_FOUND": "Role not found",
@@ -2887,5 +2891,24 @@
     "PictureAlt": "Picture of {name}",
     "HomeLinkLabel": "XTM Hub by Filigran",
     "OpensInNewTab": "(opens in a new tab)"
+  },
+  "ProductRelease": {
+    "Form": {
+      "SheetTitle": "Create a release",
+      "SaveDraft": "Save draft",
+      "SectionShared": "This product section has already been shared and can no longer be edited.",
+      "MissingProductCapability": "You need the Manage {product} role on XTM Platform Releases to edit this product section.",
+      "Product": "Product",
+      "DraftStatus": "Draft"
+    },
+    "Section": {
+      "Description": "Description & key features",
+      "CompletedEpics": "Completed epics",
+      "CompletedEpicsPlaceholder": "Select epics...",
+      "NoCompletedEpics": "No completed epic",
+      "DescriptionPlaceholder": "Key features and how they work for the user",
+      "CompletedEpicsInfoLabel": "About completed epics",
+      "CompletedEpicsInfo": "Active roadmap epics of this product that are not finished yet. Pick the ones delivered in this release."
+    }
   }
 }

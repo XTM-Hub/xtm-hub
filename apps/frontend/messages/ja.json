@@ -384,6 +384,10 @@
       "CANT_REQUEST_FREE_TRIAL_IN_PERSONAL_SPACE": "個人的なスペースで無料体験を申し込むことはできない",
       "CANT_SUBSCRIBE_YOURSELF": "自分を追加することはできません",
       "CAPABILITY_PORTAL_NOT_FOUND": "不明なケイパビリティです",
+      "INVALID_PRODUCT_RELEASE_EPIC": "選択したエピックの一部は、この製品セクションに追加できません。",
+      "PRODUCT_RELEASE_DRAFT_ALREADY_EXISTS": "リリースの下書きがすでに存在します。",
+      "PRODUCT_RELEASE_SECTION_DESCRIPTION_TOO_LONG": "製品セクションの説明が長すぎます。",
+      "PRODUCT_RELEASE_SECTION_SHARED": "この製品セクションはすでに共有されているため、編集できません。",
       "SSO_GROUP_ROLE_PORTAL_NOT_FOUND": "SSOグループのマッピングが見つかりません",
       "SSO_GROUP_ROLE_PORTAL_ALREADY_EXISTS": "このSSOグループはすでにこのロールにマッピングされています",
       "ROLE_PORTAL_NOT_FOUND": "ロールが見つかりません",
@@ -2887,5 +2891,24 @@
     "PictureAlt": "{name} の画像",
     "HomeLinkLabel": "Filigran の XTM Hub",
     "OpensInNewTab": "（新しいタブで開きます）"
+  },
+  "ProductRelease": {
+    "Form": {
+      "SheetTitle": "リリースを作成",
+      "SaveDraft": "下書きを保存",
+      "SectionShared": "この製品セクションはすでに共有されているため、編集できません。",
+      "MissingProductCapability": "この製品セクションを編集するには、XTM Platform Releases で Manage {product} ロールが必要です。",
+      "Product": "製品",
+      "DraftStatus": "下書き"
+    },
+    "Section": {
+      "Description": "説明と主な機能",
+      "CompletedEpics": "完了したエピック",
+      "CompletedEpicsPlaceholder": "エピックを選択...",
+      "NoCompletedEpics": "完了したエピックはありません",
+      "DescriptionPlaceholder": "主な機能と、ユーザーにとっての使い方",
+      "CompletedEpicsInfoLabel": "完了したエピックについて",
+      "CompletedEpicsInfo": "この製品のロードマップで有効かつ未完了のエピックです。このリリースで提供されたものを選択してください。"
+    }
   }
 }

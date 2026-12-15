@@ -1,4 +1,34 @@
+import { FiligranProduct, ServiceRestriction } from '@graphql/generated';
 import DOMPurify from 'dompurify';
+
+export const ProductReleaseManageCapability = {
+  [FiligranProduct.Opencti]: ServiceRestriction.ManageOpencti,
+  [FiligranProduct.Openaev]: ServiceRestriction.ManageOpenaev,
+  [FiligranProduct.Xtmhub]: ServiceRestriction.ManageXtmhub,
+  [FiligranProduct.Xtmone]: ServiceRestriction.ManageXtmone,
+} as const;
+
+const ManageCapabilityByProduct: Partial<
+  Record<FiligranProduct, ServiceRestriction>
+> = ProductReleaseManageCapability;
+
+export const editableProductsOf = (
+  sections: readonly { product: FiligranProduct }[],
+  heldCapabilities: ReadonlySet<ServiceRestriction>
+): ReadonlySet<FiligranProduct> =>
+  new Set(
+    sections
+      .map(({ product }) => product)
+      .filter((product) => {
+        const capability = ManageCapabilityByProduct[product];
+        return !!capability && heldCapabilities.has(capability);
+      })
+  );
+
+export const isProductReleaseSectionEditable = (
+  section: { product: FiligranProduct; shared_at?: unknown },
+  editableProducts: ReadonlySet<FiligranProduct>
+): boolean => !section.shared_at && editableProducts.has(section.product);
 
 const SectionDescriptionAllowedTags = [
   'p',
