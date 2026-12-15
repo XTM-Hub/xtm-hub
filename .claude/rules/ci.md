@@ -169,7 +169,7 @@ flowchart TD
   L -- yes --> A[Approved and checks passed<br/>Ready to Merge · CI]
   L -- no --> F[Feature environment deployed<br/>Product Testing · person]
   F --> T[Tests accepted<br/>Ready to Merge · person]
-  A --> M[Merged<br/>Ready to Deploy · Adjusted ETA · CI]
+  A --> M[Merged<br/>Ready to Deploy · CI]
   T --> M
   M --> X[vX.Y.Z release succeeds<br/>Done · Prod date · CI]
 ```
@@ -222,7 +222,7 @@ steps are gone from `pr-issue-automation.yml`, which only calls the action:
 | --- | --- | --- | --- |
 | `start`: a pull request that is not closed (opened, edited, ready for review, converted to draft) | `pr-issue-automation.yml` | Development for a draft, Code review otherwise. A task in Product Testing or Ready to Merge keeps its status | Dev start date, written only when empty |
 | `ready`: a review, a label or a CI/CD run, once the pull request is approved, its checks passed and it has `skip-feature-env` | `pr-issue-automation.yml` | Ready to Merge | None |
-| `merge`: the pull request is merged | `pr-issue-automation.yml` | Ready to Deploy | Adjusted ETA, on the day of the merge. Overwritten on every merge, so the latest merge wins (the last pull request of a task, or a pull request reopened and merged again) |
+| `merge`: the pull request is merged | `pr-issue-automation.yml` | Ready to Deploy | None. CI writes no ETA field |
 | `release`: "Run XTM Hub CI/CD" succeeded for a `vX.Y.Z` tag | `release-project-sync.yml` | Done, for the tasks in Ready to Deploy of the pull requests merged since the previous tag | Prod date, on the day that run ended, written only when empty. It means the pipeline succeeded, not that the deployment is confirmed: the AWX job is not awaited |
 
 What changed:
@@ -230,8 +230,8 @@ What changed:
 - The validation holds: a task in Product Testing or Ready to Merge keeps its status when the pull request is edited,
   converted to draft or marked ready again. The other manual statuses (Blocked, Warning, Pause, Cross-Team review) are
   still overwritten by a pull request event, as before.
-- Dev start date, Adjusted ETA and Prod date are written by CI. Planned ETA stays a person's field, and CI never reads
-  it: a daily alert already reports the tasks without one.
+- Dev start date and Prod date are written by CI. Planned ETA and Adjusted ETA stay a person's fields, and CI neither
+  reads nor writes them: a daily alert already reports the tasks without a Planned ETA.
 - The `ready` rules are unchanged (an approval, every check passed or skipped except this workflow's own and
   `run-e2e-platform-tests`, the `skip-feature-env` label), but all reviews and check runs are read, not the first 30.
 - A renamed project field or status option no longer passes silently: the run writes nothing and sends an alert.
@@ -263,7 +263,7 @@ pull request from a fork runs the default branch copy.
 The rules live in `.github/actions/project-dates/project-dates-lib.mjs`, covered by `project-dates.test.mjs` (Node's
 built-in runner, run by the `backend` leg of `run-lint`). Run it with
 `node --test .github/actions/project-dates/project-dates.test.mjs` after changing the script. The script reads the
-project fields by name (`Dev start date`, `Adjusted ETA`, `Prod date`, `Status`) and checks, before it touches any
+project fields by name (`Dev start date`, `Prod date`, `Status`) and checks, before it touches any
 task, that every field its event needs exists, and the status option it moves tasks to. Renaming one in the project
 writes nothing and sends `project_field_not_found` (or `status_not_found`) instead of leaving tasks half updated.
 `--dry-run` reads everything and writes nothing.

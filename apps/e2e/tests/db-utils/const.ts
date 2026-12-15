@@ -16,14 +16,14 @@ export const ACCESS_SUBSCRIPTION_USER = {
   EMAIL: 'access-subscription@filigran.io',
 };
 
-export const THALES_ADMIN_USER = {
+export const SECOND_ORGA_ADMIN_USER = {
   EMAIL: 'admin@second-orga.com',
 };
 
-export const THALES_USER = {
+export const SECOND_ORGA_USER = {
   GLOBAL_ID: 'VXNlcjoxNTQwMDZlMi1mMjRiLTQyZGEtYjM5Yy1lMGZiMTdiZWFkMDA=',
 
-  EMAIL: 'user@thales.com',
+  EMAIL: 'user@second-orga.com',
 };
 
 // Seeded by the backend test seeds: its registerer holds MANAGE_PLATFORM_REGISTRATION.

@@ -1,6 +1,5 @@
 import { CapabilityDescription } from '@/components/admin/user/CapabilityDescription';
 import { userEditFormSchema } from '@/components/admin/user/forms/user-form.schema';
-import { RemoveUserFromOrga } from '@/components/admin/user/RemoveUserFromOrga';
 import { useRefreshUsersList } from '@/components/admin/user/use-refresh-users-list';
 import { UsersListUser } from '@/components/admin/user/user-list.types';
 import { PortalContext } from '@/components/me/AppPortalContext';
@@ -103,9 +102,6 @@ export const UserUpdateForm = ({ user, callback }: UserUpdateFormProps) => {
         />
 
         <DrawerFooter>
-          <div className="mr-auto">
-            <RemoveUserFromOrga user={user} />
-          </div>
           <Button
             priority="secondary"
             type="button"

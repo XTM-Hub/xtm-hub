@@ -5,8 +5,9 @@ import {
   getPrivateNavigationServiceHrefs,
 } from '@/components/menu/navigation/private/private-navigation.utils';
 import { usePrivateNavigation } from '@/components/menu/navigation/private/use-private-navigation';
+import { findActiveSectionKey } from '@/components/menu/navigation/shared/navigation-path.utils';
 import { portalGraphqlClient } from '@/lib/graphql-client';
-import { APP_PATH } from '@/utils/path/constant';
+import { APP_PATH, XTM_PLATFORM_TRIAL_PATH } from '@/utils/path/constant';
 import {
   OrderingMode,
   OrganizationCapability,
@@ -41,6 +42,18 @@ const graphqlMocks = vi.hoisted(() => ({
 
 const XTM_ONE_LIVE_DEMO_URL = 'https://demo.xtmone.io/login';
 const XTM_ONE_DOCUMENTATION_URL = 'https://filigran.io/docs/xtm-one/';
+const ROADMAP_HREF = '/app/service/xtm_platform_roadmap/roadmap-1';
+const RELEASES_HREF = '/app/service/xtm_platform_releases/releases-1';
+const ROADMAP_LINK = {
+  href: ROADMAP_HREF,
+  label: 'XTMRoadmap',
+  analyticsId: 'nav_roadmap_open',
+};
+const RELEASES_LINK = {
+  href: RELEASES_HREF,
+  label: 'XTMReleases',
+  analyticsId: 'nav_releases_open',
+};
 
 vi.mock('@graphql/generated', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@graphql/generated')>();
@@ -172,7 +185,7 @@ describe('usePrivateNavigation', () => {
     });
 
     expect(result.current.sections.map((section) => section.key)).toEqual([
-      'xtm-platform',
+      'home',
       'opencti',
       'openaev',
       'xtm-one',
@@ -309,7 +322,7 @@ describe('usePrivateNavigation', () => {
     });
 
     expect(result.current.sections.map((section) => section.key)).toEqual([
-      'xtm-platform',
+      'home',
       'opencti',
       'openaev',
       'xtm-one',
@@ -389,75 +402,70 @@ describe('usePrivateNavigation', () => {
     ]);
   });
 
-  it('renders roadmap bottom link when roadmap service href exists', () => {
-    const roadmapHref = '/app/service/xtm-platform-map';
-    const serviceHrefs = new Map<ServiceDefinitionIdentifier, string>([
-      [ServiceDefinitionIdentifier.XtmPlatformRoadmap, roadmapHref],
-    ]);
-    vi.mocked(getPrivateNavigationServiceHrefs).mockReturnValue(serviceHrefs);
+  it.each([
+    {
+      services: 'the roadmap and the releases',
+      serviceHrefs: [
+        [ServiceDefinitionIdentifier.XtmPlatformRoadmap, ROADMAP_HREF],
+        [ServiceDefinitionIdentifier.XtmPlatformReleases, RELEASES_HREF],
+      ] as const,
+      expectedLinks: [ROADMAP_LINK, RELEASES_LINK],
+    },
+    {
+      services: 'the roadmap only',
+      serviceHrefs: [
+        [ServiceDefinitionIdentifier.XtmPlatformRoadmap, ROADMAP_HREF],
+      ] as const,
+      expectedLinks: [ROADMAP_LINK],
+    },
+  ])(
+    'should list $services in the XTM Platform section, right after Home, when the API returns them',
+    ({ serviceHrefs, expectedLinks }) => {
+      // Given
+      vi.mocked(getPrivateNavigationServiceHrefs).mockReturnValue(
+        new Map<ServiceDefinitionIdentifier, string>(serviceHrefs)
+      );
 
-    const { result } = renderUsePrivateNavigation({
-      selectedOrganizationId: 'org-1',
-    });
+      // When
+      const { result } = renderUsePrivateNavigation({
+        selectedOrganizationId: 'org-1',
+      });
 
-    expect(result.current.bottomLinks).toContainEqual({
-      key: 'xtm-platform-roadmap',
-      analyticsId: 'nav_roadmap_open',
-      href: roadmapHref,
-      icon: expect.any(Function),
-      label: 'XTMRoadmap',
-    });
-  });
+      // Then
+      expect(result.current.sections[1]).toMatchObject({
+        key: 'xtm-platform',
+        label: 'XTMPlatform',
+        analyticsId: 'nav_xtm_platform_section_toggle',
+        links: expectedLinks,
+      });
+    }
+  );
 
-  it('does not render roadmap bottom link when roadmap service href is missing', () => {
-    vi.mocked(getPrivateNavigationServiceHrefs).mockReturnValue(
-      new Map<ServiceDefinitionIdentifier, string>()
-    );
+  it.each([
+    { page: 'the roadmap', path: ROADMAP_HREF, isActive: true },
+    { page: 'the releases', path: RELEASES_HREF, isActive: true },
+    { page: 'the trial', path: XTM_PLATFORM_TRIAL_PATH, isActive: false },
+  ])(
+    'should set the XTM Platform section active state to $isActive when the current page is $page',
+    ({ path, isActive }) => {
+      // Given
+      vi.mocked(getPrivateNavigationServiceHrefs).mockReturnValue(
+        new Map([
+          [ServiceDefinitionIdentifier.XtmPlatformRoadmap, ROADMAP_HREF],
+        ])
+      );
 
-    const { result } = renderUsePrivateNavigation({
-      selectedOrganizationId: 'org-1',
-    });
+      // When
+      const { result } = renderUsePrivateNavigation({
+        selectedOrganizationId: 'org-1',
+      });
 
-    expect(
-      result.current.bottomLinks.find(
-        (link) => link.key === 'xtm-platform-roadmap'
-      )
-    ).toBeUndefined();
-    expect(result.current.bottomLinks).toEqual([
-      {
-        key: 'filigran-academy',
-        analyticsId: 'nav_academy_open',
-        href: 'https://academy.filigran.io/',
-        icon: expect.any(Function),
-        label: 'FiligranAcademy',
-        external: true,
-      },
-      {
-        key: 'filigran-blog',
-        analyticsId: 'nav_blog_open',
-        href: 'https://filigran.io/blog?utm_source=xtm_hub&utm_medium=referral&utm_campaign=sidebar&utm_content=blog',
-        icon: expect.any(Function),
-        label: 'Blog',
-        external: true,
-      },
-      {
-        key: 'slack',
-        analyticsId: 'nav_slack_join',
-        href: 'https://filigran-community.slack.com',
-        icon: expect.any(Function),
-        label: 'Slack',
-        external: true,
-      },
-      {
-        key: 'xtm-platform-trial',
-        analyticsId: 'nav_trial_open',
-        href: `/${APP_PATH}/service/xtm-platform-trial`,
-        icon: expect.any(Function),
-        label: 'XTMPlatformTrial',
-        highlight: true,
-      },
-    ]);
-  });
+      // Then
+      expect(
+        findActiveSectionKey(result.current.sections, path) === 'xtm-platform'
+      ).toBe(isActive);
+    }
+  );
 
   it.each([
     {
@@ -489,6 +497,7 @@ describe('usePrivateNavigation', () => {
               ServiceDefinitionIdentifier.OpenctiPlaybooks,
               ServiceDefinitionIdentifier.OpenaevScenarios,
               ServiceDefinitionIdentifier.XtmPlatformRoadmap,
+              ServiceDefinitionIdentifier.XtmPlatformReleases,
             ],
           },
         ],
@@ -696,7 +705,7 @@ describe('usePrivateNavigation', () => {
       });
 
       expect(result.current.sections.map((section) => section.key)).toEqual([
-        'xtm-platform',
+        'home',
         'opencti',
         'openaev',
         'xtm-one',

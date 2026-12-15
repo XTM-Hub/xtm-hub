@@ -1,0 +1,23 @@
+enum ProductReleaseStatus {
+  draft
+  published
+}
+
+type ProductRelease implements Node {
+  id: ID!
+  title: String
+  description: String
+  date: Date!
+  sections: [ProductReleaseSection!]!
+}
+
+type ProductReleaseSection implements Node {
+  id: ID!
+  product: FiligranProduct!
+  description: String!
+  shared_at: Date
+}
+
+type Query {
+  draftProductRelease: ProductRelease
+}
