@@ -44,15 +44,17 @@ export default class OpenaevNewsFeedPage {
         });
   }
 
-  // Opens a tab and waits until OpenAEV answered the search of its items: an absent item is only absent from then on,
-  // not while the list is still loading. A tab OpenAEV does not show (XTM Hub does not provision its type to this
-  // version) falls back to another one, which never asks for this category: the wait then fails instead of passing.
+  // Opens a tab and waits until OpenAEV answered the search of its items successfully: an absent item is only absent
+  // from then on, not while the list is still loading or after the search failed. A tab OpenAEV does not show (XTM Hub
+  // does not provision its type to this version) falls back to another one, which never asks for this category: the
+  // wait then fails instead of passing.
   async navigateTo(tab: OpenaevNewsFeedTab) {
     const { adminPath, category } = TABS[tab];
     const listLoaded = this.page.waitForResponse(
       (response) =>
         response.url().includes(SEARCH_REQUEST_PATH) &&
-        response.url().includes(`category=${category}`),
+        response.url().includes(`category=${category}`) &&
+        response.ok(),
       { timeout: 10_000 }
     );
     await this.openaev.navigateTo(adminPath);
