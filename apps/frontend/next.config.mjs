@@ -9,6 +9,7 @@ const isProductionOrStaging =
  * @type {import('next').NextConfig}
  */
 const nextConfig = {
+  poweredByHeader: false,
   redirects: async () => {
     return [
       // Redirect browser navigation only; keep GraphQL API requests untouched.
@@ -127,6 +128,8 @@ const nextConfig = {
       'https://www.googletagmanager.com',
       'https://snap.licdn.com',
       'https://copilot.filigran.ai',
+      'https://*.clarity.ms',
+      'https://c.bing.com',
       ...hubspotScriptHosts,
       ...(isDev ? ["'unsafe-eval'", ...apolloCdnHosts] : []),
     ].join(' ');
@@ -134,7 +137,7 @@ const nextConfig = {
     // default-src 'self': block everything except my domain
     // script-src: Mandatory for NextJS because we don't use nounces
     // style-src: For Next to add inline CSS
-    // img-src: because we have images.remotePatterns
+    // img-src: images served by us and the trusted third-party hosts listed below
     // font-src: because we use fonts from our domain and data: for inline fonts
     // connect-src: allow fetch/graphQL/external apis
     // related to frame : blocks iframes
@@ -145,7 +148,6 @@ const nextConfig = {
       "'self'",
       'data:',
       'blob:',
-      'https://res.cloudinary.com',
       'https://perf-eu1.hsforms.com',
       'https://s.gravatar.com',
       'https://secure.gravatar.com',
@@ -154,6 +156,8 @@ const nextConfig = {
       'https://track-eu1.hubspot.com',
       'https://*.filigran.io',
       'https://*.filigran.ai',
+      'https://*.clarity.ms',
+      'https://c.bing.com',
       ...(!isProductionOrStaging ? apolloCdnHosts : []),
     ].join(' ');
 
@@ -217,15 +221,6 @@ const nextConfig = {
     },
   },
   images: {
-    remotePatterns: [
-      {
-        protocol: 'https',
-        hostname: 'res.cloudinary.com',
-        port: '',
-        pathname: '**',
-        search: '',
-      },
-    ],
     minimumCacheTTL: 60 * 60 * 24,
     maximumDiskCacheSize: 100 * 1024 * 1024,
   },

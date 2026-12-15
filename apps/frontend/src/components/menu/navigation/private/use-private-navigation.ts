@@ -15,8 +15,8 @@ import {
   SectionLink,
   SectionSubLink,
 } from '@/components/menu/navigation/shared/navigation.type';
-import { useIsFeatureEnabled } from '@/hooks/use-is-feature-enabled';
 import { useTranslate } from '@/hooks/use-translate';
+import { type AnalyticsElementId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import {
   ADMIN_SERVICE_CATALOG_PATH,
@@ -27,20 +27,18 @@ import {
   DiamondOutlinedIcon,
   HomeIcon,
   IndividualIcon,
+  LogoFiligranIcon,
   LogoXtmOneIcon,
   OpenAevIconIcon,
   OpenCtiIconIcon,
   OpenGrcIcon,
-  PapermapIcon,
   PostIcon,
   SchoolIcon,
   SettingsIcon,
   SlackIcon,
 } from '@filigran/icon';
 import {
-  FeatureFlag,
   OrderingMode,
-  OrganizationCapability,
   PlatformIdentifier,
   PlatformTrialStatusQueryVariables,
   PortalCapability,
@@ -74,6 +72,7 @@ const SERVICE_LINKS = [
   [ServiceDefinitionIdentifier.OpenctiPlaybooks, 'Playbooks'],
   [ServiceDefinitionIdentifier.OpenaevScenarios, 'Scenarios'],
   [ServiceDefinitionIdentifier.XtmPlatformRoadmap, 'XTMRoadmap'],
+  [ServiceDefinitionIdentifier.XtmPlatformReleases, 'XTMReleases'],
 ] as const;
 
 const SERVICE_LINK_LABEL_KEYS = Object.fromEntries(SERVICE_LINKS);
@@ -102,24 +101,12 @@ type SettingsLinkConfig = SectionSubLink & {
 };
 
 export const usePrivateNavigation = (): NavigationConfig => {
-  const { me, isPersonalSpace, hasCapability, hasOrganizationCapability } =
-    useContext(PortalContext);
+  const { me, isPersonalSpace, hasCapability } = useContext(PortalContext);
   const tMenu = useTranslate('Menu');
   const tMenuLinks = useTranslate('MenuLinks');
-  const isMyTeamEnabled = useIsFeatureEnabled(FeatureFlag.MyTeam);
   const locale = useLocale();
   const selectedOrganizationId = me?.selected_organization_id;
-  const currentOrganization = me?.organizations.find(
-    (organization) => organization.id === selectedOrganizationId
-  );
-  const canManageUser =
-    !!hasOrganizationCapability &&
-    !currentOrganization?.personal_space &&
-    (hasOrganizationCapability(
-      OrganizationCapability.AdministrateOrganization
-    ) ||
-      hasOrganizationCapability(OrganizationCapability.ManageAccess));
-  const canShowUsersEntry = isMyTeamEnabled ? !isPersonalSpace : canManageUser;
+  const canShowUsersEntry = !isPersonalSpace;
   const isBypass = hasCapability?.(PortalCapability.Bypass) ?? false;
   const accessGroupLabel = tMenuLinks('SettingsAccess');
   const communityGroupLabel = tMenuLinks('SettingsCommunity');
@@ -295,7 +282,8 @@ export const usePrivateNavigation = (): NavigationConfig => {
   const canShowXtmPlatformTrialLink =
     !platformTrialStatusData?.platformTrialStatus.isBlacklisted;
   const buildServiceLink = (
-    identifier: ServiceDefinitionIdentifier
+    identifier: ServiceDefinitionIdentifier,
+    analyticsId: AnalyticsElementId = 'nav_library_open'
   ): SectionLink[] => {
     const href = serviceHrefs.get(identifier);
     if (!href) {
@@ -305,13 +293,20 @@ export const usePrivateNavigation = (): NavigationConfig => {
       {
         href,
         label: tMenu(SERVICE_LINK_LABEL_KEYS[identifier] ?? identifier),
-        analyticsId: 'nav_library_open',
+        analyticsId,
       },
     ];
   };
-  const xtmPlatformRoadmapHref = serviceHrefs.get(
-    ServiceDefinitionIdentifier.XtmPlatformRoadmap
-  );
+  const xtmPlatformLinks: SectionLink[] = [
+    ...buildServiceLink(
+      ServiceDefinitionIdentifier.XtmPlatformRoadmap,
+      'nav_roadmap_open'
+    ),
+    ...buildServiceLink(
+      ServiceDefinitionIdentifier.XtmPlatformReleases,
+      'nav_releases_open'
+    ),
+  ];
   const getMyProductLabel = (linkedPlatformsCount: number): string =>
     linkedPlatformsCount === 1 ? tMenu('MyProduct') : tMenu('MyProducts');
   const openctiMyProductLinks: SectionLink[] =
@@ -364,14 +359,26 @@ export const usePrivateNavigation = (): NavigationConfig => {
       : [];
   const sections: SectionConfig[] = [
     {
-      key: 'xtm-platform',
+      key: 'home',
       analyticsId: 'nav_xtm_platform_open',
-      label: tMenu('XTMPlatform'),
+      label: tMenuLinks('Home'),
       icon: HomeIcon,
       pathPrefix: `/${APP_PATH}`,
       href: `/${APP_PATH}`,
       links: [],
     },
+    ...(xtmPlatformLinks.length > 0
+      ? ([
+          {
+            key: 'xtm-platform',
+            analyticsId: 'nav_xtm_platform_section_toggle',
+            label: tMenu('XTMPlatform'),
+            icon: LogoFiligranIcon,
+            pathPrefix: `/${APP_PATH}/service/xtm_platform_`,
+            links: xtmPlatformLinks,
+          },
+        ] satisfies SectionConfig[])
+      : []),
     {
       key: 'opencti',
       analyticsId: 'nav_opencti_section_toggle',
@@ -478,7 +485,7 @@ export const usePrivateNavigation = (): NavigationConfig => {
           {
             key: 'users',
             analyticsId: 'nav_users_open',
-            label: isMyTeamEnabled ? tMenuLinks('MyTeam') : tMenuLinks('Users'),
+            label: tMenuLinks('MyTeam'),
             icon: IndividualIcon,
             pathPrefix: `/${APP_PATH}/manage/user`,
             href: `/${APP_PATH}/manage/user`,
@@ -500,17 +507,6 @@ export const usePrivateNavigation = (): NavigationConfig => {
       : []),
   ];
   const bottomLinks: BottomLink[] = [
-    ...(xtmPlatformRoadmapHref
-      ? ([
-          {
-            key: 'xtm-platform-roadmap',
-            analyticsId: 'nav_roadmap_open',
-            href: xtmPlatformRoadmapHref,
-            icon: PapermapIcon,
-            label: tMenu('XTMRoadmap'),
-          },
-        ] satisfies BottomLink[])
-      : []),
     {
       key: 'filigran-academy',
       analyticsId: 'nav_academy_open',

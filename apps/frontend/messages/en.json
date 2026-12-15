@@ -760,7 +760,8 @@
     "LiveDemo": "Live Demo",
     "Documentation": "Documentation",
     "Scenarios": "Scenarios",
-    "XTMRoadmap": "XTM Platform Roadmap",
+    "XTMRoadmap": "Roadmap",
+    "XTMReleases": "Releases",
     "FeatureVoting": "Feature Voting",
     "FiligranAcademy": "Filigran Academy",
     "Blog": "Blog",
@@ -778,7 +779,6 @@
     "Security": "Security",
     "Settings": "Settings",
     "SettingsLabel": "Settings menu",
-    "Users": "Users",
     "MyTeam": "My team",
     "NewsFeed": "News feed",
     "VotingRound": "Feature voting",
@@ -1381,6 +1381,7 @@
       "opencti_registration": "OpenCTI Registration",
       "xtm_platform_bundle": "XTM Platform Trial",
       "xtm_platform_roadmap": "XTM Platform Roadmap",
+      "xtm_platform_releases": "XTM Platform Releases",
       "xtmone_registration": "XTM One Registration"
     },
     "Capabilities": {
@@ -1472,6 +1473,10 @@
       "slack": {
         "Name": "Slack",
         "Description": "Connect with our growing threat management community (5000+ members). Share your experiences and find the support you need."
+      },
+      "xtm-platform-releases": {
+        "Name": "XTM Platform Releases",
+        "Description": "Explore the monthly releases of the XTM Platform: what's new in OpenCTI, OpenAEV, XTM One and XTM Hub."
       },
       "xtm-platform-roadmap": {
         "Name": "XTM Platform Roadmap",
@@ -2437,6 +2442,7 @@
     "Enable": "Enable",
     "Organization": "Organization",
     "RemoveUser": "Remove user",
+    "RemoveUserSelf": "You cannot remove yourself from the organization",
     "SearchUser": "Search user...",
     "SureDeleteUser": "Are you sure you want to delete {email}? This action cannot be undone.",
     "UpdateUser": "Update user - {email}",
@@ -2469,7 +2475,6 @@
     }
   },
   "UserListPage": {
-    "Action": "Action",
     "Country": "Country",
     "Email": "Email",
     "FirstName": "First name",
@@ -2488,14 +2493,12 @@
     "Roles": "Roles",
     "Status": "Status",
     "TabTitle": "Users",
-    "Title": "Users list",
     "UserForm": {
       "Email": "Email",
       "Password": "Password",
       "SelectOrganization": "Select an organization",
       "SelectRoles": "Select roles"
-    },
-    "Capability": "Capability"
+    }
   },
   "Utils": {
     "Cancel": "Cancel",

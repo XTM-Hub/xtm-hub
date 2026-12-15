@@ -16,6 +16,7 @@ import * as React from 'react';
 interface AppProps {
   children: React.ReactNode;
   gaMeasurementId?: string;
+  clarityProjectId?: string;
 }
 
 const THEME_SWITCHABLE_PATHS = [`/${APP_PATH}`];
@@ -27,7 +28,11 @@ const isThemeSwitchablePath = (pathname: string) => {
 };
 
 // Component
-const AppContext = ({ children, gaMeasurementId }: AppProps) => {
+const AppContext = ({
+  children,
+  gaMeasurementId,
+  clarityProjectId,
+}: AppProps) => {
   const locale = useLocale();
   const pathname = usePathname();
   const t = useTranslate();
@@ -63,7 +68,10 @@ const AppContext = ({ children, gaMeasurementId }: AppProps) => {
           enableSystem
           disableTransitionOnChange>
           <AppSnackbars>{children}</AppSnackbars>
-          <ManagedScripts gaMeasurementId={gaMeasurementId} />
+          <ManagedScripts
+            gaMeasurementId={gaMeasurementId}
+            clarityProjectId={clarityProjectId}
+          />
           <CookieConsent />
         </ThemeProvider>
       </body>

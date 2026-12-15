@@ -9,9 +9,13 @@ import {
 
 export const GA_MEASUREMENT_ID = 'G-9FC0TL0TH3';
 
-export const GA_PRODUCTION_HOST = 'hub.filigran.io';
+export const PRODUCTION_HOST = 'hub.filigran.io';
 
 export const GA_CONSENT_SERVICE_ID = 'google-analytics';
+
+export const CLARITY_PROJECT_ID = 'zj83upln12';
+
+export const CLARITY_CONSENT_SERVICE_ID = 'microsoft-clarity';
 
 export const GA_DEFAULT_CONSENT = {
   analytics_storage: 'granted',

@@ -12,7 +12,10 @@ import {
 import { logApp } from '../../../utils/app-logger.util';
 import { ErrorCode } from '../../../utils/error/error.code';
 import { ForbiddenAccess } from '../../../utils/error/error.util';
-import { buildPlatformUser } from '../../machine-user';
+import {
+  buildPlatformUser,
+  PLATFORM_REGISTRATION_CAPABILITIES,
+} from '../../machine-user';
 
 export const PLATFORM_TOKEN_DIRECTIVE_NAME = 'platform_token';
 
@@ -88,7 +91,10 @@ export const createPlatformTokenResolver = (
       portalContext.req,
       args
     );
-    const platformUser = buildPlatformUser(organization);
+    const platformUser = buildPlatformUser(
+      organization,
+      PLATFORM_REGISTRATION_CAPABILITIES
+    );
 
     // If token is valid, override context with the platform user
     const enhancedContext: PortalContext = {

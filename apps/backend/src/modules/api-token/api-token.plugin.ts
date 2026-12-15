@@ -20,20 +20,9 @@ import { getApiTokenAuthentication } from './api-token.auth';
 export const API_TOKEN_DENIED_FIELDS: ReadonlySet<string> = new Set<
   Exclude<keyof Mutation, '__typename'>
 >([
-  // Organization and sessions
-  'changeSelectedOrganization',
-  'login',
-  'logout',
   // Credentials
-  'addUser', // its password creates a local login that outlives the token
   'refreshUserPlatformToken',
   'registerPlatform',
-  'resetPassword',
-  // Profile and personal space
-  'editMeUser',
-  'uploadUserPicture',
-  'requestTransferPersonalSpace',
-  'transferPersonalSpace',
 ]);
 
 /**

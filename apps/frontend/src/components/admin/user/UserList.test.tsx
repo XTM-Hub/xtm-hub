@@ -3,13 +3,11 @@ import { USER_LIST_MY_TEAM_STORAGE_SCOPE } from '@/components/admin/user/user-li
 import { UsersListUser } from '@/components/admin/user/user-list.types';
 import { PortalContext } from '@/components/me/AppPortalContext';
 import { INVALIDATION_BATCH_DELAY_MS } from '@/hooks/use-batched-invalidation';
-import { useIsFeatureEnabled } from '@/hooks/use-is-feature-enabled';
 import { toCursor } from '@/hooks/use-table-pagination';
 import { formatName } from '@/utils/format/name';
 import testRender from '@/utils/test/test-render';
 import {
   AdminUserEventsDocument,
-  FeatureFlag,
   FilterKey,
   OrganizationCapability,
   OrganizationUserEventsDocument,
@@ -108,6 +106,7 @@ const mocks = vi.hoisted(() => ({
   // Lets each test decide how the server answers a resend (no answer by default)
   settleResendInvite: vi.fn<(options: ResendInviteMutationOptions) => void>(),
   showSnackbar: vi.fn(),
+  removeUser: vi.fn(),
 }));
 
 vi.mock('@/components/ui/snackbar/snackbar-store', () => ({
@@ -139,6 +138,7 @@ vi.mock('@graphql/generated', async (importOriginal) => {
       mocks.adminResendInvite,
       () => mocks.isAdminResendInvitePending
     ),
+    useUserOrganizationRemoveMutation: () => ({ mutate: mocks.removeUser }),
   };
 });
 
@@ -279,6 +279,15 @@ vi.mock('@/components/admin/user/forms/admin/AdminUserUpdateForm', () => ({
   AdminUserUpdateForm: () => <div>AdminUserUpdateForm</div>,
 }));
 
+// The cell is rendered outside the QueryClientProvider, as the other cells are.
+vi.mock('@/components/admin/user/use-refresh-users-list', () => ({
+  useRefreshUsersList: () => vi.fn(),
+}));
+
+vi.mock('@/components/admin/user/forms/UserUpdateForm', () => ({
+  UserUpdateForm: () => <div>UserUpdateForm</div>,
+}));
+
 const renderUserList = (organization?: string) => {
   const queryClient = new QueryClient();
   const invalidateQueries = vi
@@ -360,6 +369,14 @@ const renderUserCell = (columnId: string, node: UsersListUser) => {
     invalidateQueries,
     ...render(column.cell({ row: { original: node } })),
   };
+};
+
+// The actions cell as a node, to render it inside a custom wrapper
+const getActionsCell = (node: UsersListUser) => {
+  renderUserListWith(node);
+  return mocks.capturedColumns
+    .find(({ id }) => id === 'invitation_action')
+    ?.cell?.({ row: { original: node } });
 };
 
 describe('UserList', () => {
@@ -463,44 +480,6 @@ describe('UserList', () => {
 
     renderUserList();
 
-    expect(
-      mocks.capturedColumns.some((column) => column.id === 'actions')
-    ).toBe(false);
-  });
-
-  it('should include capability column outside the admin path', () => {
-    mocks.totalCount = 1;
-    mocks.isAdminPath = false;
-    mocks.edges = [
-      {
-        node: {
-          id: 'user-1',
-          email: 'user-1@test.io',
-          first_name: 'First',
-          last_name: 'Last',
-          disabled: false,
-          last_login: null,
-          country: null,
-          organization_capabilities: [
-            {
-              id: 'org-cap-1',
-              organization: {
-                id: 'organization-1',
-                name: 'Organization',
-                personal_space: false,
-              },
-              capabilities: ['ADMINISTRATE_ORGANIZATION'],
-            },
-          ],
-        },
-      },
-    ];
-
-    renderUserList();
-
-    expect(
-      mocks.capturedColumns.some((column) => column.id === 'capability')
-    ).toBe(true);
     expect(
       mocks.capturedColumns.some((column) => column.id === 'actions')
     ).toBe(false);
@@ -615,6 +594,151 @@ describe('UserList', () => {
     expect(
       mocks.capturedColumns.some((column) => column.id === 'actions')
     ).toBe(false);
+  });
+
+  describe('my team row actions', () => {
+    const REMOVE_TRIGGER_LABEL = 'UserActions.RemoveUser';
+    const REMOVE_CONFIRM_LABEL = 'MenuActions.Remove';
+
+    beforeEach(() => {
+      mocks.isAdminPath = false;
+    });
+
+    it('should show an edit and a remove button on each row', () => {
+      // Given a row of the org-admin list
+      const node = makeUserNode();
+
+      // When its actions cell is rendered
+      renderUserCell('invitation_action', node);
+
+      // Then both icon buttons are named
+      expect(screen.getByRole('button', { name: 'Utils.Edit' })).toBeVisible();
+      expect(
+        screen.getByRole('button', { name: REMOVE_TRIGGER_LABEL })
+      ).toBeVisible();
+    });
+
+    it('should leave the header of the actions column empty', () => {
+      // Given the org-admin list
+      renderUserListWith(makeUserNode());
+
+      // When the column is looked up
+      const column = mocks.capturedColumns.find(
+        ({ id }) => id === 'invitation_action'
+      );
+
+      // Then it has no title
+      expect(column).toBeDefined();
+      expect(column).not.toHaveProperty('header');
+    });
+
+    it('should open the edit sheet when the edit button is clicked', () => {
+      // Given the actions cell of a row
+      renderUserCell('invitation_action', makeUserNode());
+
+      // When the edit button is clicked
+      fireEvent.click(screen.getByRole('button', { name: 'Utils.Edit' }));
+
+      // Then the edit sheet is open
+      expect(
+        screen.getByRole('dialog', { name: EDIT_SHEET_TITLE })
+      ).toBeInTheDocument();
+    });
+
+    it('should not open the edit sheet from the row when a button is clicked', () => {
+      // Given the actions cell inside a clickable row
+      const onRowClick = vi.fn();
+      const cell = getActionsCell(makeUserNode());
+      render(<div onClick={onRowClick}>{cell}</div>);
+
+      // When the remove button is clicked
+      fireEvent.click(
+        screen.getByRole('button', { name: REMOVE_TRIGGER_LABEL })
+      );
+
+      // Then the row does not see the click
+      expect(onRowClick).not.toHaveBeenCalled();
+    });
+
+    it.each(['Utils.Cancel', REMOVE_CONFIRM_LABEL])(
+      'should not open the edit sheet from the row when %s is clicked in the confirmation',
+      (label) => {
+        // Given the confirmation of a removal inside a clickable row
+        const onRowClick = vi.fn();
+        const cell = getActionsCell(makeUserNode());
+        testRender(<div onClick={onRowClick}>{cell}</div>);
+        fireEvent.click(
+          screen.getByRole('button', { name: REMOVE_TRIGGER_LABEL })
+        );
+        onRowClick.mockClear();
+
+        // When the dialog button is clicked
+        fireEvent.click(
+          within(screen.getByRole('alertdialog')).getByRole('button', {
+            name: label,
+          })
+        );
+
+        // Then the row does not see the click
+        expect(onRowClick).not.toHaveBeenCalled();
+      }
+    );
+
+    it('should ask for confirmation without removing when the remove button is clicked', () => {
+      // Given the actions cell of a row
+      renderUserCell('invitation_action', makeUserNode());
+
+      // When the remove button is clicked
+      fireEvent.click(
+        screen.getByRole('button', { name: REMOVE_TRIGGER_LABEL })
+      );
+
+      // Then the confirmation is shown and nothing is removed yet
+      expect(screen.getByRole('alertdialog')).toBeInTheDocument();
+      expect(mocks.removeUser).not.toHaveBeenCalled();
+    });
+
+    it('should remove the user when the removal is confirmed', () => {
+      // Given the confirmation of a removal
+      const cell = getActionsCell(makeUserNode());
+      testRender(cell, {
+        me: { selected_organization_id: SELECTED_ORGANIZATION_ID },
+      });
+      fireEvent.click(
+        screen.getByRole('button', { name: REMOVE_TRIGGER_LABEL })
+      );
+
+      // When it is confirmed
+      fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', {
+          name: REMOVE_CONFIRM_LABEL,
+        })
+      );
+
+      // Then the user is removed from the organization
+      expect(mocks.removeUser).toHaveBeenCalledExactlyOnceWith({
+        user_id: makeUserNode().id,
+        organization_id: SELECTED_ORGANIZATION_ID,
+      });
+    });
+
+    it('should not remove the user when the removal is cancelled', () => {
+      // Given the confirmation of a removal
+      renderUserCell('invitation_action', makeUserNode());
+      fireEvent.click(
+        screen.getByRole('button', { name: REMOVE_TRIGGER_LABEL })
+      );
+
+      // When it is cancelled
+      fireEvent.click(
+        within(screen.getByRole('alertdialog')).getByRole('button', {
+          name: 'Utils.Cancel',
+        })
+      );
+
+      // Then nothing is removed
+      expect(mocks.removeUser).not.toHaveBeenCalled();
+    });
   });
 
   describe('invitation status cell', () => {
@@ -743,52 +867,6 @@ describe('UserList', () => {
 
       // Then it shows the full date, or a dash
       expect(screen.getByText(expectedText)).toBeInTheDocument();
-    });
-  });
-
-  describe('capability cell with MY_TEAM disabled', () => {
-    beforeEach(() => {
-      mocks.isAdminPath = false;
-    });
-
-    it('should show only the capabilities held in the selected organization', () => {
-      // Given a user with capabilities in the selected organization and in another one
-      const node = makeUserNode({
-        organization_capabilities: [
-          selectedOrganizationCapabilities,
-          {
-            id: 'organization-capabilities-3',
-            organization: {
-              id: OTHER_ORGANIZATION_ID,
-              name: 'Other organization',
-              personal_space: false,
-            },
-            capabilities: [OTHER_ORGANIZATION_CAPABILITY],
-          },
-        ],
-      });
-
-      // When the capability cell is rendered
-      renderUserCell('capability', node);
-
-      // Then only the selected organization's capability is shown
-      expect(
-        screen.getByText(formatName(SELECTED_ORGANIZATION_CAPABILITY))
-      ).toBeInTheDocument();
-      expect(
-        screen.queryByText(formatName(OTHER_ORGANIZATION_CAPABILITY))
-      ).not.toBeInTheDocument();
-    });
-
-    it('should render nothing when the user has no organization capabilities', () => {
-      // Given a user without organization capabilities
-      const node = makeUserNode({ organization_capabilities: null });
-
-      // When the capability cell is rendered
-      const { container } = renderUserCell('capability', node);
-
-      // Then no capability is shown
-      expect(container).toBeEmptyDOMElement();
     });
   });
 
@@ -1279,11 +1357,8 @@ describe('UserList', () => {
     });
   });
 
-  describe('when MY_TEAM is enabled', () => {
+  describe('by path', () => {
     beforeEach(() => {
-      vi.mocked(useIsFeatureEnabled).mockImplementation(
-        (flag) => flag === FeatureFlag.MyTeam
-      );
       mocks.isAdminPath = false;
       mocks.capturedStorageScope = undefined;
     });
@@ -1377,31 +1452,14 @@ describe('UserList', () => {
     });
   });
 
-  it.each<{ view: string; isAdminPath: boolean; enabledFlags: FeatureFlag[] }>([
-    {
-      view: 'MY_TEAM disabled on the org-admin manage/user path',
-      isAdminPath: false,
-      enabledFlags: [],
-    },
-    {
-      view: 'MY_TEAM enabled on the bypass admin path',
-      isAdminPath: true,
-      enabledFlags: [FeatureFlag.MyTeam],
-    },
-  ])(
-    'should store the list settings without a scope when $view',
-    ({ isAdminPath, enabledFlags }) => {
-      // Given
-      mocks.isAdminPath = isAdminPath;
-      vi.mocked(useIsFeatureEnabled).mockImplementation((flag) =>
-        enabledFlags.includes(flag)
-      );
+  it('should store the list settings without a scope on the bypass admin path', () => {
+    // Given
+    mocks.isAdminPath = true;
 
-      // When
-      renderUserListWith(makeUserNode());
+    // When
+    renderUserListWith(makeUserNode());
 
-      // Then
-      expect(mocks.capturedStorageScope).toBeUndefined();
-    }
-  );
+    // Then
+    expect(mocks.capturedStorageScope).toBeUndefined();
+  });
 });

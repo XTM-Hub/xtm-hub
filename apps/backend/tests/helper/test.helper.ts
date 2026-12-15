@@ -46,6 +46,13 @@ import Organization, {
   OrganizationInitializer,
   OrganizationMutator,
 } from '../../src/model/kanel/public/Organization';
+import ProductRelease, {
+  ProductReleaseInitializer,
+  ProductReleaseMutator,
+} from '../../src/model/kanel/public/ProductRelease';
+import ProductReleaseSection, {
+  ProductReleaseSectionInitializer,
+} from '../../src/model/kanel/public/ProductReleaseSection';
 import ProductVersion, {
   ProductVersionId,
   ProductVersionInitializer,
@@ -302,7 +309,7 @@ export const TestHelper = {
       const [row] = await db<Manifest>('Manifest')
         .insert({
           id: uuidv4() as ManifestId,
-          product: PlatformIdentifier.Opencti,
+          product: FiligranProduct.Opencti,
           version,
           version_padded:
             ManifestFragmentHelper.validateAndFormatManifestVersion(version),
@@ -376,6 +383,30 @@ export const TestHelper = {
       return db<VotableFeature[]>('VotableFeature').where(field).select('*');
     },
   },
+  productRelease: {
+    create: async (
+      data?: ProductReleaseInitializer
+    ): Promise<ProductRelease> => {
+      const [productRelease] = await db<ProductRelease>('ProductRelease')
+        .insert({ ...data })
+        .returning('*');
+      return productRelease!;
+    },
+    delete: async (field: ProductReleaseMutator): Promise<void> => {
+      await db<ProductRelease>('ProductRelease').where(field).del();
+    },
+  },
+  productReleaseSection: {
+    create: async (
+      data: Partial<ProductReleaseSectionInitializer> &
+        Pick<ProductReleaseSectionInitializer, 'product_release_id'>
+    ): Promise<ProductReleaseSection> => {
+      const [section] = await db<ProductReleaseSection>('ProductReleaseSection')
+        .insert({ product: FiligranProduct.Opencti, ...data })
+        .returning('*');
+      return section!;
+    },
+  },
   featureVote: {
     create: async (data: FeatureVoteInitializer): Promise<void> => {
       await db<FeatureVote>('FeatureVote').insert(data);
@@ -404,7 +435,7 @@ export const TestHelper = {
       const [row] = await db<ProductVersion>('ProductVersion')
         .insert({
           id: uuidv4() as ProductVersionId,
-          product: PlatformIdentifier.Opencti,
+          product: FiligranProduct.Opencti,
           version,
           version_padded:
             ManifestFragmentHelper.validateAndFormatManifestVersion(version),

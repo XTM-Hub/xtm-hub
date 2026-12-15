@@ -325,6 +325,7 @@ export const ANALYTICS_ELEMENT_IDS = {
   nav_opencti_section_toggle: { action: 'Expand or collapse OpenCTI section' },
   nav_product_about_open: { action: 'Open product page from navigation' },
   nav_production_open: { action: 'Go to production hub' },
+  nav_releases_open: { action: 'Open releases from navigation' },
   nav_roadmap_open: { action: 'Open roadmap from navigation' },
   nav_settings_section_toggle: {
     action: 'Expand or collapse settings section',
@@ -336,6 +337,9 @@ export const ANALYTICS_ELEMENT_IDS = {
   nav_users_open: { action: 'Open user management from navigation' },
   nav_xtm_one_section_toggle: { action: 'Expand or collapse XTM One section' },
   nav_xtm_platform_open: { action: 'Open XTM Platform page' },
+  nav_xtm_platform_section_toggle: {
+    action: 'Expand or collapse XTM Platform section',
+  },
 
   notification_panel_open: { action: 'Open notifications' },
   notification_pending_user_open: { action: 'Open pending user notification' },
@@ -370,6 +374,7 @@ export const ANALYTICS_ELEMENT_IDS = {
   organization_member_invite: { action: 'Resend member invitation' },
   organization_member_removal_confirm: { action: 'Confirm member removal' },
   organization_member_remove: { action: 'Remove member from organization' },
+  organization_member_row_edit: { action: 'Edit member from the row button' },
   organization_member_submit: { action: 'Save member' },
   organization_members_select: { action: 'Show organization members' },
   organization_workspaces_open: { action: 'Show workspace choices' },

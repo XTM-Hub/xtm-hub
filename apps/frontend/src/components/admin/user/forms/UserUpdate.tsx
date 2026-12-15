@@ -32,7 +32,8 @@ export const EditUser = ({
       title={t('UserActions.UpdateUser', { email: user.email })}
       open={openSheet}
       setOpen={handleOpenSheet}
-      trigger={trigger}>
+      trigger={trigger}
+      maskInClarity>
       {isAdminPath ? (
         <AdminUserUpdateForm
           user={user}

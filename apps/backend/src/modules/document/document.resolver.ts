@@ -1,11 +1,19 @@
 import {
   IntegrationType,
+  MutationCreateDocumentArgs,
+  MutationDeleteDocumentArgs,
+  MutationResolvers,
+  MutationUpdateDocumentArgs,
   Resolvers,
   ServiceInstance as ServiceInstanceModel,
+  ServiceRestriction,
   ShareableResource,
   SubscriptionModel,
 } from '../../__generated__/resolvers-types';
 import { DocumentId } from '../../model/kanel/public/Document';
+import { Guarded } from '../../security/guarded/guarded.decorator';
+import { serviceGuard } from '../../security/guarded/guards/service.guard';
+import { fromArg } from '../../security/guarded/sources';
 import { logApp } from '../../utils/app-logger.util';
 import { toError } from '../../utils/error/error-guard.util';
 import { ErrorCode, UnknownErrorCode } from '../../utils/error/error.code';
@@ -21,54 +29,81 @@ import { OPENCTI_PLAYBOOK_DOCUMENT_TYPE } from '../shareable-resource/opencti/pl
 import { DocumentApp } from './document.app';
 import { subscriptionByServiceInstanceLoaderKey } from './document.dataloader';
 
+class DocumentMutations {
+  @Guarded(
+    serviceGuard<MutationCreateDocumentArgs>({
+      serviceInstance: fromArg('serviceInstanceId'),
+      capabilities: [ServiceRestriction.Upload],
+    })
+  )
+  static readonly createDocument: NonNullable<
+    MutationResolvers['createDocument']
+  > = async (_, input) => {
+    try {
+      return await DocumentApp.createDocument({
+        ...stripNulls(input),
+        serviceInstanceId: input.serviceInstanceId,
+      });
+    } catch (error) {
+      const normalizedError = toError(error);
+      if (normalizedError.message.includes('document_type_slug_unique')) {
+        throw AlreadyExistsError(ErrorCode.DocumentUniqueSlugError, {
+          detail: normalizedError,
+        });
+      }
+      throw mapToGraphQLError(error, UnknownErrorCode.DocumentCreateError);
+    }
+  };
+
+  @Guarded(
+    serviceGuard<MutationUpdateDocumentArgs>({
+      serviceInstance: fromArg('serviceInstanceId'),
+      capabilities: [ServiceRestriction.Upload],
+    })
+  )
+  static readonly updateDocument: NonNullable<
+    MutationResolvers['updateDocument']
+  > = async (_, input) => {
+    try {
+      return await DocumentApp.updateDocument({
+        ...stripNulls(input),
+        parentDocumentId: input.documentId,
+        serviceInstanceId: input.serviceInstanceId,
+        existingImageIds: input.existingImageIds ?? [],
+      });
+    } catch (error) {
+      const normalizedError = toError(error);
+      if (normalizedError.message.includes('document_type_slug_unique')) {
+        throw AlreadyExistsError(ErrorCode.DocumentUniqueSlugError, {
+          detail: normalizedError,
+        });
+      }
+      throw mapToGraphQLError(error, UnknownErrorCode.DocumentUpdateError);
+    }
+  };
+
+  @Guarded(
+    serviceGuard<MutationDeleteDocumentArgs>({
+      serviceInstance: fromArg('service_instance_id'),
+      capabilities: [ServiceRestriction.Delete],
+    })
+  )
+  static readonly deleteDocument: NonNullable<
+    MutationResolvers['deleteDocument']
+  > = async (_, { documentId, service_instance_id }) => {
+    try {
+      return await DocumentApp.deleteDocument(documentId, service_instance_id);
+    } catch (error) {
+      throw mapToGraphQLError(error, UnknownErrorCode.DeleteDocumentError);
+    }
+  };
+}
+
 const resolvers: Resolvers = {
   DocumentId: createRelayIdScalar<DocumentId>('Document'),
 
   Mutation: {
-    createDocument: async (_, input) => {
-      try {
-        return await DocumentApp.createDocument({
-          ...stripNulls(input),
-          serviceInstanceId: input.serviceInstanceId,
-        });
-      } catch (error) {
-        const normalizedError = toError(error);
-        if (normalizedError.message.includes('document_type_slug_unique')) {
-          throw AlreadyExistsError(ErrorCode.DocumentUniqueSlugError, {
-            detail: normalizedError,
-          });
-        }
-        throw mapToGraphQLError(error, UnknownErrorCode.DocumentCreateError);
-      }
-    },
-    updateDocument: async (_, input) => {
-      try {
-        return await DocumentApp.updateDocument({
-          ...stripNulls(input),
-          parentDocumentId: input.documentId,
-          serviceInstanceId: input.serviceInstanceId,
-          existingImageIds: input.existingImageIds ?? [],
-        });
-      } catch (error) {
-        const normalizedError = toError(error);
-        if (normalizedError.message.includes('document_type_slug_unique')) {
-          throw AlreadyExistsError(ErrorCode.DocumentUniqueSlugError, {
-            detail: normalizedError,
-          });
-        }
-        throw mapToGraphQLError(error, UnknownErrorCode.DocumentUpdateError);
-      }
-    },
-    deleteDocument: async (_, { documentId, service_instance_id }) => {
-      try {
-        return await DocumentApp.deleteDocument(
-          documentId,
-          service_instance_id
-        );
-      } catch (error) {
-        throw mapToGraphQLError(error, UnknownErrorCode.DeleteDocumentError);
-      }
-    },
+    ...DocumentMutations,
     incrementShareNumberDocument: async (_, { documentId }) => {
       try {
         return await DocumentApp.shareDocument(documentId);

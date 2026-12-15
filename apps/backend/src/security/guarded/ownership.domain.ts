@@ -61,6 +61,11 @@ const OWNERSHIP: Partial<Record<DatabaseType, Ownership>> = {
     },
     organizationColumn: 'User_Organization.organization_id',
   },
+  // A pending user belongs to the organizations they wait to join: the ids are user ids
+  User_Organization_Pending: {
+    idColumn: 'User_Organization_Pending.user_id',
+    organizationColumn: 'User_Organization_Pending.organization_id',
+  },
 };
 
 export const ownershipOf = (table: DatabaseType): Ownership => {

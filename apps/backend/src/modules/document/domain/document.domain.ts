@@ -699,6 +699,7 @@ export const DocumentDomain = {
     const documents = await db<Document>('Document')
       .select('Document.*')
       .join(deployCounts, 'deploy_counts.resource_id', 'Document.id')
+      .tap(restrictDocumentToPublished)
       .tap(restrictDocumentToAccessibleServiceInstance)
       .groupBy(['Document.id'])
       .orderByRaw('MAX("deploy_counts"."deploy_count") DESC')

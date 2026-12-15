@@ -3,6 +3,7 @@ import { DeleteUser } from '@/components/admin/user/DeleteUser';
 import { AddUser } from '@/components/admin/user/forms/AddUser';
 import { AdminAddUser } from '@/components/admin/user/forms/admin/AdminAddUser';
 import { EditUser } from '@/components/admin/user/forms/UserUpdate';
+import { RemoveUserFromOrga } from '@/components/admin/user/RemoveUserFromOrga';
 import {
   USER_LIST_MY_TEAM_STORAGE_SCOPE,
   useUserListLocalstorage,
@@ -17,9 +18,6 @@ import {
 import { PortalContext } from '@/components/me/AppPortalContext';
 import { buildOrganizationMembersListColumns } from '@/components/organization/members/OrganizationMembersListColumns';
 import { OrganizationFilter } from '@/components/organization/OrganizationFilter';
-import BadgeOverflowCounter, {
-  BadgeOverflow,
-} from '@/components/ui/BadgeOverflowCounter';
 import {
   DataTable,
   DataTableHeadBarOptions,
@@ -35,7 +33,6 @@ import useAdminPath from '@/hooks/use-admin-path';
 import { useBatchedInvalidation } from '@/hooks/use-batched-invalidation';
 import { useDebouncedSearch } from '@/hooks/use-debounced-search';
 import { useGraphqlSubscription } from '@/hooks/use-graphql-subscription';
-import { useIsFeatureEnabled } from '@/hooks/use-is-feature-enabled';
 import { useAdminByPass } from '@/hooks/use-portal-capability';
 import { useTablePagination } from '@/hooks/use-table-pagination';
 import { useTranslate } from '@/hooks/use-translate';
@@ -43,12 +40,11 @@ import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import { useDateFormatter } from '@/utils/date';
 import { getDataTableLabels } from '@/utils/design-system/data-table';
-import { Button, Chip, SearchField } from '@filigran/design-system';
-import { MoreVertIcon } from '@filigran/icon';
+import { Button, Chip, IconButton, SearchField } from '@filigran/design-system';
+import { EditIcon, MoreVertIcon } from '@filigran/icon';
 import {
   AdminUserEventsDocument,
   AdminUserEventsSubscription,
-  FeatureFlag,
   FilterKey,
   OrganizationUserEventsDocument,
   OrganizationUserEventsSubscription,
@@ -80,7 +76,6 @@ const UserList = ({ organization }: UserListProps) => {
   const t = useTranslate();
   const formatDate = useDateFormatter();
   const isAdminPath = useAdminPath();
-  const isMyTeamView = useIsFeatureEnabled(FeatureFlag.MyTeam) && !isAdminPath;
   const {
     pageSize,
     setPageSize,
@@ -97,7 +92,7 @@ const UserList = ({ organization }: UserListProps) => {
     resetAll,
     removeOrder,
   } = useUserListLocalstorage(
-    isMyTeamView ? USER_LIST_MY_TEAM_STORAGE_SCOPE : undefined
+    isAdminPath ? undefined : USER_LIST_MY_TEAM_STORAGE_SCOPE
   );
 
   const canDeleteUser = useAdminByPass();
@@ -334,41 +329,16 @@ const UserList = ({ organization }: UserListProps) => {
         },
       },
     ];
-    const capabilityColumns: ColumnDef<UsersListUser>[] = [
-      {
-        accessorKey: 'capability',
-        id: 'capability',
-        header: t('UserListPage.Capability'),
-        cell: ({ row }: { row: { original: UsersListUser } }) => {
-          // As non-admin path, we should return only one organization
-          if (row.original.organization_capabilities) {
-            const capabilities = getOrganizationCapabilities(
-              row.original.organization_capabilities,
-              me?.selected_organization_id
-            ).map(
-              (capability) =>
-                ({
-                  id: capability,
-                  name: capability,
-                }) as BadgeOverflow
-            );
-            return <BadgeOverflowCounter badges={capabilities} />;
-          }
-          return null;
-        },
-      },
-    ];
-    const pathColumns = isAdminPath ? adminPathColumns : capabilityColumns;
-    const leadingColumns = isMyTeamView
-      ? buildOrganizationMembersListColumns<UsersListUser>({
+    const leadingColumns = isAdminPath
+      ? [...identityColumns, ...adminPathColumns]
+      : buildOrganizationMembersListColumns<UsersListUser>({
           t,
           getCapabilities: (row) =>
             getOrganizationCapabilities(
               row.organization_capabilities,
               me?.selected_organization_id
             ),
-        })
-      : [...identityColumns, ...pathColumns];
+        });
     return [
       ...leadingColumns,
       {
@@ -423,23 +393,35 @@ const UserList = ({ organization }: UserListProps) => {
         ? [
             {
               id: 'invitation_action',
+              size: 160,
               enableHiding: false,
               enableSorting: false,
               enableResizing: false,
-              header: t('UserListPage.Action'),
-              cell: ({ row }: { row: { original: UsersListUser } }) => {
-                if (!canResendInvite(row.original.status)) return null;
-                return (
-                  <Button
-                    {...analyticsId('organization_member_invite')}
-                    disabled={isResendingInvite}
-                    onClick={(event) =>
-                      handleResendInvite(event, row.original)
-                    }>
-                    {t('UserListPage.ResendInvite')}
-                  </Button>
-                );
-              },
+              cell: ({ row }: { row: { original: UsersListUser } }) => (
+                // eslint-disable-next-line no-restricted-syntax -- container whose children carry the IDs
+                <div
+                  className="flex items-center justify-end gap-1"
+                  onClick={(event) => event.stopPropagation()}>
+                  {canResendInvite(row.original.status) && (
+                    <Button
+                      {...analyticsId('organization_member_invite')}
+                      disabled={isResendingInvite}
+                      onClick={(event) =>
+                        handleResendInvite(event, row.original)
+                      }>
+                      {t('UserListPage.ResendInvite')}
+                    </Button>
+                  )}
+                  <IconButton
+                    {...analyticsId('organization_member_row_edit')}
+                    priority="tertiary"
+                    aria-label={t('Utils.Edit')}
+                    icon={<EditIcon className="h-4 w-4" />}
+                    onClick={() => setUserEdit(row.original)}
+                  />
+                  <RemoveUserFromOrga user={row.original} />
+                </div>
+              ),
             },
           ]
         : []),
@@ -494,7 +476,6 @@ const UserList = ({ organization }: UserListProps) => {
     hasResendButtonColumn,
     handleResendInvite,
     isAdminPath,
-    isMyTeamView,
     isResendingInvite,
     me?.id,
     me?.selected_organization_id,
@@ -602,7 +583,11 @@ const UserList = ({ organization }: UserListProps) => {
           columnOrder,
           columnVisibility,
           columnPinning: {
-            right: hasActionsColumn ? ['actions'] : [],
+            right: hasActionsColumn
+              ? ['actions']
+              : hasResendButtonColumn
+                ? ['invitation_action']
+                : [],
           },
         }}
       />

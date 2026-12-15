@@ -55,6 +55,7 @@ export const AddUser = () => {
       title={t('UserActions.AddUser')}
       setOpen={setOpenSheet}
       open={openSheet}
+      maskInClarity
       trigger={
         <Button {...analyticsId('organization_member_create')}>
           {t('UserActions.AddUser')}

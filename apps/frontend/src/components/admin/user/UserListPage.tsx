@@ -4,7 +4,6 @@ import Loader from '@/components/Loader';
 import { PortalContext } from '@/components/me/AppPortalContext';
 import { useNotificationPendingUsers } from '@/components/notification/use-notification-pending-users';
 import useAdminPath from '@/hooks/use-admin-path';
-import { useIsFeatureEnabled } from '@/hooks/use-is-feature-enabled';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import {
@@ -13,7 +12,6 @@ import {
   TabsList,
   TabsTrigger,
 } from '@filigran/design-system';
-import { FeatureFlag } from '@graphql/generated';
 import { useSearchParams } from 'next/navigation';
 import { useContext } from 'react';
 
@@ -24,7 +22,6 @@ interface UserListPageProps {
 const UserListPage = ({ organization }: UserListPageProps) => {
   const t = useTranslate();
   const isAdminPath = useAdminPath();
-  const isMyTeamEnabled = useIsFeatureEnabled(FeatureFlag.MyTeam);
   const { me } = useContext(PortalContext);
 
   const searchParams = useSearchParams();
@@ -49,8 +46,6 @@ const UserListPage = ({ organization }: UserListPageProps) => {
 
   return (
     <>
-      {/* My team: the page loader renders the page's only h1 */}
-      {!isAdminPath && !isMyTeamEnabled && <h1>{t('UserListPage.Title')}</h1>}
       {isAdminPath ? (
         <div>
           <UserList organization={organization} />

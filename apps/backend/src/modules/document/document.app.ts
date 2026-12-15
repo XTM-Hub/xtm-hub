@@ -20,6 +20,7 @@ import Document, {
 } from '../../model/kanel/public/Document';
 import { ObjectSolutionCategoryObjectId } from '../../model/kanel/public/ObjectSolutionCategory';
 import { ObjectUseCaseObjectId } from '../../model/kanel/public/ObjectUseCase';
+import { OrganizationId } from '../../model/kanel/public/Organization';
 import ServiceDefinition from '../../model/kanel/public/ServiceDefinition';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { SolutionCategoryId } from '../../model/kanel/public/SolutionCategory';
@@ -55,6 +56,10 @@ import {
   ServiceDefinitionIdentifiersByPlatformIdentifier,
 } from './document.helper';
 import { DocumentListOptions } from './document.model';
+import {
+  assertCanAttributeDocument,
+  assertOwnsDocument,
+} from './document.security';
 import { DocumentUploadsHelper, Upload } from './document.uploads.helper';
 import {
   DocumentChildrenDomain,
@@ -138,6 +143,9 @@ export const DocumentApp = {
     images?: Upload[];
   }) => {
     DocumentHelper.assertCreationStatus(input.status);
+    await assertCanAttributeDocument(requestContext.requireUser(), {
+      uploaderId: input.uploader_id,
+    });
 
     const serviceDefinition =
       await ServiceDefinitionDomain.loadServiceDefinitionByServiceInstance(
@@ -322,6 +330,8 @@ export const DocumentApp = {
     images?: Upload[];
     input: MutationUpdateDocumentArgsResolverType['input'];
   }) => {
+    const user = requestContext.requireUser();
+
     const serviceDefinition =
       await ServiceDefinitionDomain.loadServiceDefinitionByServiceInstance(
         serviceInstanceId
@@ -341,6 +351,12 @@ export const DocumentApp = {
     if (documentBeforeUpdate.service_instance_id !== serviceInstanceId) {
       throw new Error(ErrorCode.DocumentNotFound);
     }
+
+    assertOwnsDocument(user, documentBeforeUpdate);
+    await assertCanAttributeDocument(user, {
+      uploaderId: input.uploader_id,
+      uploaderOrganizationId: input.uploader_organization_id,
+    });
 
     const metaDescription = DocumentHelper.validateUpdatedMetaDescription({
       serviceDefinitionIdentifier:
@@ -428,9 +444,11 @@ export const DocumentApp = {
     );
 
     const updatedDocument = await withTransaction(async () => {
-      const user = requestContext.requireUser();
-      const uploader_organization_id = input.uploader_organization_id ?? null;
-      const uploader_id = input.uploader_id ?? user.id;
+      // Attribution not asked for keeps the stored publisher
+      const uploader_organization_id = (input.uploader_organization_id ??
+        documentBeforeUpdate.uploader_organization_id) as OrganizationId | null;
+      const uploader_id =
+        input.uploader_id ?? documentBeforeUpdate.uploader_id ?? user.id;
 
       const file = DocumentHelper.isDocumentFileRequired({
         documentType,
@@ -753,6 +771,7 @@ export const DocumentApp = {
     documentId: DocumentId,
     serviceInstanceId: ServiceInstanceId
   ): Promise<T> => {
+    const user = requestContext.requireUser();
     const documentFromDb = await DocumentDomain.loadDocumentBy({
       id: documentId,
       service_instance_id: serviceInstanceId,
@@ -761,6 +780,7 @@ export const DocumentApp = {
     if (!documentFromDb) {
       throw new Error('Document not found');
     }
+    assertOwnsDocument(user, documentFromDb);
 
     const childIds = await DocumentChildrenDomain.loadChildrenIds(documentId);
     // Get all minio_name before their deletion

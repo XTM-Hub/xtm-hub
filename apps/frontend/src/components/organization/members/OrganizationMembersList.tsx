@@ -160,8 +160,11 @@ export const OrganizationMembersList = ({
     enableSorting: false,
   };
 
+  // Member names: masked in Clarity recordings. `contents` keeps the layout.
   return (
-    <>
+    <div
+      data-clarity-mask="true"
+      className="contents">
       <DataTable
         columns={columns}
         data={rows}
@@ -192,6 +195,6 @@ export const OrganizationMembersList = ({
           {t('UserListPage.NoUsers')}
         </p>
       )}
-    </>
+    </div>
   );
 };

@@ -14,6 +14,7 @@ vi.mock('@/components/ui/ConfirmDialog', () => ({
     title,
     confirmLabel,
     onConfirm,
+    maskInClarity,
     children,
   }: {
     open?: boolean;
@@ -21,10 +22,13 @@ vi.mock('@/components/ui/ConfirmDialog', () => ({
     title: string;
     confirmLabel: string;
     onConfirm?: () => void;
+    maskInClarity?: boolean;
     children: ReactNode;
   }) =>
     open ? (
-      <div role="alertdialog">
+      <div
+        role="alertdialog"
+        data-clarity-mask={maskInClarity ? 'true' : undefined}>
         <h2>{title}</h2>
         <div>{children}</div>
         <button onClick={onConfirm}>{confirmLabel}</button>
@@ -117,5 +121,20 @@ describe('PendingUserConfirmDialog', () => {
 
     expect(onConfirm).toHaveBeenCalledOnce();
     expect(onOpenChange).toHaveBeenCalledWith(false);
+  });
+
+  it('masks the dialog from Clarity recordings', () => {
+    testRender(
+      <PendingUserConfirmDialog
+        pendingUserDialog={{ action: 'approve', user: pendingUser }}
+        onOpenChange={vi.fn()}
+        onConfirm={vi.fn()}
+      />
+    );
+
+    expect(screen.getByRole('alertdialog')).toHaveAttribute(
+      'data-clarity-mask',
+      'true'
+    );
   });
 });

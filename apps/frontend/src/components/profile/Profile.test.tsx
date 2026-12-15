@@ -95,6 +95,16 @@ describe('Profile', () => {
     });
   });
 
+  it('should mask the profile from Clarity recordings', () => {
+    // Given / When
+    const { container } = testRender(<Profile />);
+
+    // Then
+    expect(
+      container.querySelector('section[data-clarity-mask="true"]')
+    ).toBeInTheDocument();
+  });
+
   it('should send the profile fields when the user updates the profile', async () => {
     // Given / When
     await submitProfile();

@@ -3,7 +3,6 @@ import {
   AdminEditUserInput,
   EditUserCapabilitiesInput,
   Filter,
-  OrganizationCapability,
 } from '../../../../__generated__/resolvers-types';
 import portalConfig from '../../../../config';
 import { withTransaction } from '../../../../context/database.context';
@@ -13,7 +12,6 @@ import User, { UserId } from '../../../../model/kanel/public/User';
 import { UserLoadUserBy } from '../../../../model/user';
 import { PROTECTED_USER_UUIDS } from '../../../../portal.const';
 import { dispatch } from '../../../../pub';
-import { isUserAdminPlatform } from '../../../../security/access';
 import { securityGuard } from '../../../../security/guard';
 import { destroyUserSessions } from '../../../../session-store-manager';
 import { auth0Client } from '../../../../thirdparty/auth0/client';
@@ -50,11 +48,8 @@ const isForeignKeyViolation = (error: unknown): boolean =>
 // unknown environment (a missing or misspelled NODE_ENV) refuses it too.
 const PASSWORD_SETTABLE_ENVIRONMENT = 'development';
 
-const assertCanSetUserPassword = (contextUser: UserLoadUserBy) => {
-  if (
-    !isUserAdminPlatform(contextUser) ||
-    portalConfig.environment !== PASSWORD_SETTABLE_ENVIRONMENT
-  ) {
+const assertCanSetUserPassword = () => {
+  if (portalConfig.environment !== PASSWORD_SETTABLE_ENVIRONMENT) {
     throw ForbiddenAccess(ErrorCode.SetUserPasswordNotAllowed);
   }
 };
@@ -96,32 +91,7 @@ export const UserAdminApp = {
     const contextUser = requestContext.requireUser();
     const { organization_capabilities, password, ...userInput } = input;
     if (password) {
-      assertCanSetUserPassword(contextUser);
-    }
-    if (!isUserAdminPlatform(contextUser)) {
-      await securityGuard.assertUserCapabilities(
-        [
-          OrganizationCapability.AdministrateOrganization,
-          OrganizationCapability.ManageAccess,
-        ],
-        contextUser.selected_organization_id
-      );
-      const targetUser = await UserDomain.loadUserBy({ 'User.id': userId });
-      if (!targetUser) {
-        throw new Error(ErrorCode.UserNotFound);
-      }
-      await securityGuard.assertUserIsInOrganization(
-        targetUser,
-        contextUser.selected_organization_id
-      );
-
-      const unauthorizedOrg = (input.organization_capabilities ?? []).find(
-        (orgCapa) =>
-          orgCapa.organization_id !== contextUser.selected_organization_id
-      );
-      if (unauthorizedOrg) {
-        throw ForbiddenAccess(ErrorCode.MissingCapabilityOnOrganization);
-      }
+      assertCanSetUserPassword();
     }
     // Setting an e-mail or attaching the user to an organization needs a valid address, for the stored one too
     if (userInput.email || organization_capabilities?.length) {
@@ -204,14 +174,6 @@ export const UserAdminApp = {
   }) => {
     const organizationId =
       requestContext.requireUser().selected_organization_id;
-    await securityGuard.assertUserCapabilities(
-      [
-        OrganizationCapability.AdministrateOrganization,
-        OrganizationCapability.ManageAccess,
-      ],
-      organizationId
-    );
-
     const [userOrganization] =
       await UserOrganizationDomain.loadUserOrganization({
         user_id: userId,
@@ -260,14 +222,6 @@ export const UserAdminApp = {
     filters: Filter[],
     excludedIds: UserId[]
   ) => {
-    await securityGuard.assertUserCapabilities(
-      [
-        OrganizationCapability.AdministrateOrganization,
-        OrganizationCapability.ManageAccess,
-      ],
-      organizationId
-    );
-
     const userIds =
       await UserOrganizationPendingDomain.bulkLoadUserIdsFromOrganizationPending(
         organizationId,
@@ -303,14 +257,6 @@ export const UserAdminApp = {
     filters: Filter[],
     excludedIds: UserId[]
   ) => {
-    await securityGuard.assertUserCapabilities(
-      [
-        OrganizationCapability.AdministrateOrganization,
-        OrganizationCapability.ManageAccess,
-      ],
-      organizationId
-    );
-
     await UserOrganizationPendingDomain.bulkRemoveUserFromOrganizationPending(
       organizationId,
       ids,
