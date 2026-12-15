@@ -1,10 +1,16 @@
+import type { S3ClientConfig } from '@aws-sdk/client-s3';
 import config from 'config';
 import path from 'node:path';
+import { logApp } from '../../utils/app-logger.util';
 
 // Object storage settings: `s3` section, S3_* environment variables. The former `minio` section and its MINIO_*
 // variables are read as an alias too.
+// TODO(#4703): remove the alias once production runs on the RustFS instance with the S3_* names.
 const SECTION = 's3';
 const LEGACY_SECTION = 'minio';
+
+// node-config names its packaged default files `default.<ext>`: every other source is set by the deployment
+const PACKAGED_DEFAULTS_PREFIX = 'default.';
 
 const STORAGE_SETTINGS = [
   { key: 'bucketName', variable: 'BUCKET_NAME' },
@@ -20,17 +26,19 @@ export type StorageSettingKey = (typeof STORAGE_SETTINGS)[number]['key'];
 
 export interface StorageConfigSource {
   name: string;
-  parsed: unknown;
+  parsed: Record<string, unknown> | null | undefined;
 }
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null;
 
 const isSetIn = (
   source: StorageConfigSource,
   section: string,
   key: string
 ): boolean => {
-  const parsed = source.parsed as
-    Record<string, Record<string, unknown> | undefined> | undefined;
-  return parsed?.[section]?.[key] !== undefined;
+  const settings = source.parsed?.[section];
+  return isRecord(settings) && settings[key] !== undefined;
 };
 
 const configSources = (): StorageConfigSource[] =>
@@ -52,13 +60,33 @@ export const resolveStorageSection = (
 export const getStorageConfig = <T>(key: StorageSettingKey): T =>
   config.get<T>(`${resolveStorageSection(key)}.${key}`);
 
+// Options of the S3 client, shared by the storage client and the scripts that talk to the bucket
+export const getS3ClientConfig = (): S3ClientConfig => {
+  const useSsl = getStorageConfig('useSsl') === 'true';
+  const endpoint = getStorageConfig<string>('endpoint');
+  return {
+    region: getStorageConfig('region'),
+    // If using AWS S3, unset the endpoint to let the library choose the best endpoint
+    endpoint:
+      endpoint === 's3.amazonaws.com'
+        ? undefined
+        : `${useSsl ? 'https' : 'http'}://${endpoint}:${getStorageConfig('port')}`,
+    forcePathStyle: true,
+    credentials: {
+      accessKeyId: getStorageConfig('accessKeyId'),
+      secretAccessKey: getStorageConfig('secretAccessKey'),
+    },
+    tls: useSsl,
+  };
+};
+
 // Former names read (used), former names hidden by a new name (ignored), new names hidden by a former name of higher
 // priority (shadowed). Names only, never values.
 export const storageConfigDeprecations = (
   sources: StorageConfigSource[] = configSources()
 ) => {
-  const userSources = sources.filter(
-    (s) => !path.basename(s.name).startsWith('default.')
+  const deploymentSources = sources.filter(
+    (s) => !path.basename(s.name).startsWith(PACKAGED_DEFAULTS_PREFIX)
   );
   const used: string[] = [];
   const ignored: string[] = [];
@@ -68,7 +96,7 @@ export const storageConfigDeprecations = (
     const legacyName = `${LEGACY_SECTION}.${key} / MINIO_${variable}`;
     if (resolveStorageSection(key, sources) === LEGACY_SECTION) {
       used.push(legacyName);
-      if (userSources.some((s) => isSetIn(s, SECTION, key))) {
+      if (deploymentSources.some((s) => isSetIn(s, SECTION, key))) {
         shadowed.push(`${SECTION}.${key} / S3_${variable}`);
       }
     } else if (sources.some((s) => isSetIn(s, LEGACY_SECTION, key))) {
@@ -76,4 +104,26 @@ export const storageConfigDeprecations = (
     }
   });
   return { used, ignored, shadowed };
+};
+
+export const logStorageConfigDeprecations = (
+  sources: StorageConfigSource[] = configSources()
+) => {
+  const { used, ignored, shadowed } = storageConfigDeprecations(sources);
+  if (used.length > 0) {
+    logApp.warn('[S3] The minio configuration is deprecated, rename it to s3', {
+      keys: used,
+    });
+  }
+  if (ignored.length > 0) {
+    logApp.warn('[S3] Former minio configuration ignored, the s3 name is set', {
+      keys: ignored,
+    });
+  }
+  if (shadowed.length > 0) {
+    logApp.warn(
+      '[S3] s3 configuration ignored, a minio name of higher priority is set',
+      { keys: shadowed }
+    );
+  }
 };
