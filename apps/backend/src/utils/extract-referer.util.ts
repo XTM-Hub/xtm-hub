@@ -2,6 +2,9 @@ import { logApp } from './app-logger.util';
 
 // Matches any URI scheme per RFC 3986: letter followed by letters/digits/+/-/. then colon
 const ABSOLUTE_URL_RE = /^[a-zA-Z][a-zA-Z0-9+\-.]*:/;
+// A normalised path starting with two slashes (or slash-backslash) is read as
+// scheme-relative by a Location header, so it points to another host
+const SCHEME_RELATIVE_RE = /^\/[\\/]/;
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F]/;
 // Any host works: the check is that resolving the candidate keeps this origin
@@ -43,14 +46,19 @@ export const toSafeRedirectPath = (url: string): string | undefined => {
     return undefined;
   }
 
-  if (resolved.origin !== PROBE_ORIGIN) {
+  const normalized = `${resolved.pathname}${resolved.search}${resolved.hash}`;
+
+  // A dot-segment path can normalise to a scheme-relative form (leading double
+  // slash) that a Location header reads as another host, while still resolving
+  // against the probe origin.
+  if (resolved.origin !== PROBE_ORIGIN || SCHEME_RELATIVE_RE.test(normalized)) {
     logApp.warn('Unsafe redirect path rejected (CWE-601)', {
       url: forLog(url),
     });
     return undefined;
   }
 
-  return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+  return normalized;
 };
 
 export const resolveSessionReferer = (redirect: string): string | undefined => {
