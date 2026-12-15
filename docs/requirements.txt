@@ -34,7 +34,7 @@ packaging==24.2
 paginate==0.5.7
 pandas==2.3.3
 pathspec==0.12.1
-pillow==12.3.0
+pillow==13.0.0
 platformdirs==4.14.10
 Pygments==2.21.0
 pymdown-extensions==11.0.2
