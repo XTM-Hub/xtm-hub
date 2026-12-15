@@ -242,7 +242,7 @@ describe('storageConfigDeprecations', () => {
         source(ENV_VARIABLES, { minio: { endpoint: FORMER_ENDPOINT } }),
       ],
       expected: {
-        used: ['minio.endpoint (MINIO_ENDPOINT)'],
+        used: ['minio.endpoint / MINIO_ENDPOINT'],
         ignored: [],
         shadowed: [],
       },
@@ -256,7 +256,7 @@ describe('storageConfigDeprecations', () => {
       ],
       expected: {
         used: [],
-        ignored: ['minio.accessKeyId (MINIO_ACCESS_KEY)'],
+        ignored: ['minio.accessKeyId / MINIO_ACCESS_KEY'],
         shadowed: [],
       },
     },
@@ -271,7 +271,7 @@ describe('storageConfigDeprecations', () => {
       ],
       expected: {
         used: [],
-        ignored: ['minio.endpoint (MINIO_ENDPOINT)'],
+        ignored: ['minio.endpoint / MINIO_ENDPOINT'],
         shadowed: [],
       },
     },
@@ -283,9 +283,9 @@ describe('storageConfigDeprecations', () => {
         source(ENV_VARIABLES, { minio: { endpoint: FORMER_ENDPOINT } }),
       ],
       expected: {
-        used: ['minio.endpoint (MINIO_ENDPOINT)'],
+        used: ['minio.endpoint / MINIO_ENDPOINT'],
         ignored: [],
-        shadowed: ['s3.endpoint (S3_ENDPOINT)'],
+        shadowed: ['s3.endpoint / S3_ENDPOINT'],
       },
     },
     {
@@ -296,9 +296,9 @@ describe('storageConfigDeprecations', () => {
         source(ENV_VARIABLES, { minio: { endpoint: FORMER_ENDPOINT } }),
       ],
       expected: {
-        used: ['minio.endpoint (MINIO_ENDPOINT)'],
+        used: ['minio.endpoint / MINIO_ENDPOINT'],
         ignored: [],
-        shadowed: ['s3.endpoint (S3_ENDPOINT)'],
+        shadowed: ['s3.endpoint / S3_ENDPOINT'],
       },
     },
     {
@@ -309,9 +309,9 @@ describe('storageConfigDeprecations', () => {
         source(ENV_VARIABLES, { minio: { port: FORMER_PORT } }),
       ],
       expected: {
-        used: ['minio.port (MINIO_PORT)'],
+        used: ['minio.port / MINIO_PORT'],
         ignored: [],
-        shadowed: ['s3.port (S3_PORT)'],
+        shadowed: ['s3.port / S3_PORT'],
       },
     },
     {
@@ -323,23 +323,23 @@ describe('storageConfigDeprecations', () => {
       ],
       expected: {
         used: [
-          'minio.bucketName (MINIO_BUCKET_NAME)',
-          'minio.region (MINIO_REGION)',
-          'minio.endpoint (MINIO_ENDPOINT)',
-          'minio.port (MINIO_PORT)',
-          'minio.accessKeyId (MINIO_ACCESS_KEY)',
-          'minio.secretAccessKey (MINIO_SECRET_KEY)',
-          'minio.useSsl (MINIO_USE_SSL)',
+          'minio.bucketName / MINIO_BUCKET_NAME',
+          'minio.region / MINIO_REGION',
+          'minio.endpoint / MINIO_ENDPOINT',
+          'minio.port / MINIO_PORT',
+          'minio.accessKeyId / MINIO_ACCESS_KEY',
+          'minio.secretAccessKey / MINIO_SECRET_KEY',
+          'minio.useSsl / MINIO_USE_SSL',
         ],
         ignored: [],
         shadowed: [
-          's3.bucketName (S3_BUCKET_NAME)',
-          's3.region (S3_REGION)',
-          's3.endpoint (S3_ENDPOINT)',
-          's3.port (S3_PORT)',
-          's3.accessKeyId (S3_ACCESS_KEY)',
-          's3.secretAccessKey (S3_SECRET_KEY)',
-          's3.useSsl (S3_USE_SSL)',
+          's3.bucketName / S3_BUCKET_NAME',
+          's3.region / S3_REGION',
+          's3.endpoint / S3_ENDPOINT',
+          's3.port / S3_PORT',
+          's3.accessKeyId / S3_ACCESS_KEY',
+          's3.secretAccessKey / S3_SECRET_KEY',
+          's3.useSsl / S3_USE_SSL',
         ],
       },
     },
@@ -370,7 +370,7 @@ describe('storageConfigDeprecations without sources', () => {
     const deprecations = storageConfigDeprecations();
 
     // Then
-    expect(deprecations.used).toEqual(['minio.endpoint (MINIO_ENDPOINT)']);
+    expect(deprecations.used).toEqual(['minio.endpoint / MINIO_ENDPOINT']);
   });
 });
 

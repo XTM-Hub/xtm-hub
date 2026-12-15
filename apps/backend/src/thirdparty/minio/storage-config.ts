@@ -2,7 +2,7 @@ import config from 'config';
 import path from 'node:path';
 
 // Object storage settings: `s3` section, S3_* environment variables. The former `minio` section and its MINIO_*
-// variables are still read as an alias.
+// variables are read as an alias too.
 const SECTION = 's3';
 const LEGACY_SECTION = 'minio';
 
@@ -64,11 +64,12 @@ export const storageConfigDeprecations = (
   const ignored: string[] = [];
   const shadowed: string[] = [];
   STORAGE_SETTINGS.forEach(({ key, variable }) => {
-    const legacyName = `${LEGACY_SECTION}.${key} (MINIO_${variable})`;
+    // Both spellings, without the source: the former name may come from a file or NODE_CONFIG, not the variable
+    const legacyName = `${LEGACY_SECTION}.${key} / MINIO_${variable}`;
     if (resolveStorageSection(key, sources) === LEGACY_SECTION) {
       used.push(legacyName);
       if (userSources.some((s) => isSetIn(s, SECTION, key))) {
-        shadowed.push(`${SECTION}.${key} (S3_${variable})`);
+        shadowed.push(`${SECTION}.${key} / S3_${variable}`);
       }
     } else if (sources.some((s) => isSetIn(s, LEGACY_SECTION, key))) {
       ignored.push(legacyName);
