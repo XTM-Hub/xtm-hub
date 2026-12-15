@@ -90,6 +90,9 @@ Create a local configuration file at `apps/backend/config/local.json`:
 > each setting, the source of highest priority that sets either name decides
 > (environment variables over `local.json`), and `s3` wins when a same source sets both. An empty environment variable
 > counts as unset, as for every setting.
+> A database that has not applied migration `20260119162707_add-integration-feed-url` yet (it first shipped in XTM Hub
+> v1.18.0) must first be upgraded to a release from v1.18.0 up to the one before 3.26XXXX.0: that migration reads only the former `minio` names, without their
+> default values, and otherwise leaves the feed documents without their `feed_url` metadata.
 
 ### 4. Start development environment
 
@@ -105,7 +108,10 @@ This starts:
 - **PostgreSQL** on port `5434`
 - **RustFS** (S3 object storage) on port `9002` (console on `8902`). Since XTM Hub 3.26XXXX.0 it replaces Silo and
   keeps its data in the `rustfsdata` volume: files stored by Silo, in the `xtm-hub-dev_minio` volume, are not carried
-  over. Remove that volume with `docker volume rm xtm-hub-dev_minio` once you no longer need them
+  over. The former storage container (`portal-minio` service) keeps its ports and its volume: start the stack once with
+  `docker compose -f ./xtm-hub-dev/docker-compose.yml up --remove-orphans` to remove it. Then remove its volume with
+  `docker volume rm xtm-hub-dev_minio` once you no longer need the files (`docker volume rm` fails while a container
+  uses it)
 - **PgAdmin** on port `8888`
 - **Elasticsearch** on port `9204`
 - **Kibana** on port `5603`
@@ -253,8 +259,8 @@ yarn test:e2e
 ### Reset development environment
 
 ```bash
-# Stop and remove all containers
-docker compose -f ./xtm-hub-dev/docker-compose.yml down -v
+# Stop and remove all containers, including the ones of former services
+docker compose -f ./xtm-hub-dev/docker-compose.yml down -v --remove-orphans
 
 # Restart services
 docker compose -f ./xtm-hub-dev/docker-compose.yml up -d

@@ -33,6 +33,7 @@ vi.mock('config', async (importOriginal) => {
           ? configuredPrefix.value
           : mod.default.get(key),
       has: mod.default.has.bind(mod.default),
+      util: mod.default.util,
     },
   };
 });
