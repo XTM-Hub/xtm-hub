@@ -42,6 +42,7 @@
     "@uiw/react-md-editor": "4.2.6",
     "apexcharts": "4.7.0",
     "clsx": "2.1.1",
+    "dompurify": "3.5.1",
     "embla-carousel": "8.6.0",
     "embla-carousel-react": "8.6.0",
     "graphql": "catalog:",
