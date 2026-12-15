@@ -32,13 +32,16 @@ jobs:
 
       - name: Compute new version (MAJOR.YYMMDD.SEQ)
         run: |
-          # Determine current major from the latest tag
-          LATEST_TAG=$(git tag -l "v*" --sort=-v:refname | head -1)
-          if [ -z "$LATEST_TAG" ]; then
-            CURRENT_MAJOR=1
-          else
-            CURRENT_MAJOR=$(echo "$LATEST_TAG" | sed 's/^v//' | cut -d. -f1)
+          # Release tags are X.Y.Z, highest first
+          VERSIONS=$(git tag -l '[0-9]*' --sort=-v:refname | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' || true)
+
+          # Determine current major from the latest release
+          LATEST_VERSION=$(echo "$VERSIONS" | head -1)
+          if [ -z "$LATEST_VERSION" ]; then
+            echo "::error::No release tag X.Y.Z found, refusing to restart the versions at 1"
+            exit 1
           fi
+          CURRENT_MAJOR=$(echo "$LATEST_VERSION" | cut -d. -f1)
 
           if [ "${{ github.event.inputs.bump_major }}" == "true" ]; then
             MAJOR=$((CURRENT_MAJOR + 1))
@@ -48,13 +51,13 @@ jobs:
 
           YYMMDD=$(date -u +%y%m%d)
 
-          SEQ=0
-          for tag in $(git tag -l "v${MAJOR}.${YYMMDD}.*"); do
-            TAG_SEQ=$(echo "$tag" | cut -d. -f3)
-            if [ "$TAG_SEQ" -ge "$SEQ" ]; then
-              SEQ=$((TAG_SEQ + 1))
-            fi
-          done
+          # Next sequence of the day: the highest one already released, plus one
+          LAST_SEQ=$(echo "$VERSIONS" | awk -F. -v major="$MAJOR" -v day="$YYMMDD" '$1 == major && $2 == day { print $3; exit }')
+          if [ -z "$LAST_SEQ" ]; then
+            SEQ=0
+          else
+            SEQ=$((LAST_SEQ + 1))
+          fi
 
           NEW_VERSION="${MAJOR}.${YYMMDD}.${SEQ}"
           echo "NEW_VERSION=$NEW_VERSION" >> $GITHUB_ENV
@@ -62,42 +65,8 @@ jobs:
 
       - name: Create and push tag
         run: |
-          git tag "v${{ env.NEW_VERSION }}"
-          git push origin "v${{ env.NEW_VERSION }}"
-
-      - name: Store release requested event
-        env:
-          N8N_DELIVERY_FILE_WRITER_URL: ${{ secrets.N8N_DELIVERY_FILE_WRITER_URL }}
-          N8N_DELIVERY_WEBHOOK_TOKEN: ${{ secrets.N8N_DELIVERY_WEBHOOK_TOKEN }}
-        run: |
-          NOW=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          SHA=$(git rev-parse HEAD)
-          TAG_NAME="v${{ env.NEW_VERSION }}"
-          DEPLOYMENT_KEY="${{ github.repository }}:production:${TAG_NAME}"
-
-          curl -sS -X POST "$N8N_DELIVERY_FILE_WRITER_URL" \
-            -H "Content-Type: application/json" \
-            -H "x-delivery-token: $N8N_DELIVERY_WEBHOOK_TOKEN" \
-            -d @- <<EOF || true
-          {
-            "category": "deployments",
-            "event_type": "release_requested",
-            "occurred_at": "$NOW",
-            "payload": {
-              "deployment_key": "$DEPLOYMENT_KEY",
-              "repository": "${{ github.repository }}",
-              "environment": "production",
-              "version": "$TAG_NAME",
-              "sha": "$SHA",
-              "status": "requested",
-              "requested_at": "$NOW",
-              "workflow": "${{ github.workflow }}",
-              "github_run_id": "${{ github.run_id }}",
-              "github_run_attempt": "${{ github.run_attempt }}",
-              "actor": "${{ github.actor }}"
-            }
-          }
-          EOF
+          git tag "${{ env.NEW_VERSION }}"
+          git push origin "${{ env.NEW_VERSION }}"
 
       - name: Trigger Docker Build Workflow
         env:
@@ -109,7 +78,7 @@ jobs:
             -H "Authorization: token $GITHUB_TOKEN" \
             -H "X-GitHub-Api-Version: 2022-11-28" \
             https://api.github.com/repos/${{ github.repository }}/actions/workflows/dockerbuild-ci.yml/dispatches \
-            -d '{"ref":"v${{ env.NEW_VERSION }}"}'
+            -d '{"ref":"${{ env.NEW_VERSION }}"}'
           echo "✅ Docker build workflow triggered successfully"
 
       - name: Send n8n Webhook Notification
@@ -118,7 +87,7 @@ jobs:
           response=$(curl -X POST \
             -w "\n%{http_code}" \
             -o /tmp/webhook_response.txt \
-            "${{ secrets.N8N_NOTIF_DEPLOYMENT_WEBHOOK }}?version=v${{ env.NEW_VERSION }}&status=requested")
+            "${{ secrets.N8N_NOTIF_DEPLOYMENT_WEBHOOK }}?version=${{ env.NEW_VERSION }}&status=requested")
           
           http_code=$(echo "$response" | tail -n1)
           response_body=$(cat /tmp/webhook_response.txt)
@@ -147,16 +116,16 @@ jobs:
             -H "Authorization: token $GITHUB_TOKEN" \
             -H "X-GitHub-Api-Version: 2022-11-28" \
             https://api.github.com/repos/${{ github.repository }}/actions/workflows/docs-deploy.yml/dispatches \
-            -d '{"ref":"main","inputs":{"tag":"v${{ env.NEW_VERSION }}"}}'
+            -d '{"ref":"main","inputs":{"tag":"${{ env.NEW_VERSION }}"}}'
           echo "✅ Documentation deployment workflow triggered successfully"
 
       - name: Summary
         run: |
           echo "## Deployment Summary 🚀" >> $GITHUB_STEP_SUMMARY
-          echo "- **New Version:** v${{ env.NEW_VERSION }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **New Version:** ${{ env.NEW_VERSION }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Major Bumped:** ${{ github.event.inputs.bump_major }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Format:** MAJOR.YYMMDD.SEQ" >> $GITHUB_STEP_SUMMARY
-          echo "- **Tag Created:** v${{ env.NEW_VERSION }}" >> $GITHUB_STEP_SUMMARY
+          echo "- **Tag Created:** ${{ env.NEW_VERSION }}" >> $GITHUB_STEP_SUMMARY
           echo "- **Deployment Workflow:** Triggered automatically" >> $GITHUB_STEP_SUMMARY
           echo "- **Documentation Workflow:** Triggered automatically (skipped if \`docs/\` is unchanged)" >> $GITHUB_STEP_SUMMARY
           echo "" >> $GITHUB_STEP_SUMMARY
