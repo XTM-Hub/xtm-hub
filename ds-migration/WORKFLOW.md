@@ -26,7 +26,7 @@ Use them by name; do not restate or override them.
 | Step | Skill or agent | Why |
 | --- | --- | --- |
 | Analyse, spec | `change-delivery`, `.claude/rules/frontend.md`, `.claude/rules/graphql.md`, `.claude/rules/testing.md`, `.claude/rules/e2e.md` | Scope posture and the frontend stack, UI, i18n, data-layer and e2e rules |
-| Analyse, spec | Design system consumer skill (`node_modules/@filigran/design-system/skills/consumer/design-system-usage/SKILL.md`) and the target's usage contract | How the package must be used; the shipped files win over memory |
+| Analyse, spec | Design system consumer skill (`node_modules/@filigran/design-system/skills/consumer/fds-code/SKILL.md`) and the target's usage contract | How the package must be used; the shipped files win over memory |
 | Implement | `frontend-code-writer` agent | Applies `coding-conventions`, `testing-validation`, `change-delivery` and a `performance-security-review` self-check |
 | Implement, backend | `backend-code-writer` agent, with `knex-migration` or `elasticsearch-migration` | Not expected in this epic: `validate.mjs` rejects changes outside `apps/frontend/`. A spec that needs the backend is `NEEDS_HUMAN` |
 | Compare | `ds-migration/screenshot.mjs`, then Read on the images | The rendering before and after, in both themes; the CI checks no pixel |
