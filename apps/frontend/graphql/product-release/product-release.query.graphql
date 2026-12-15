@@ -1,0 +1,33 @@
+fragment ProductReleaseEpicFields on Epic {
+  id
+  title
+}
+
+fragment ProductReleaseSectionFields on ProductReleaseSection {
+  id
+  product
+  description
+  shared_at
+  epics {
+    ...ProductReleaseEpicFields
+  }
+}
+
+fragment ProductReleaseFields on ProductRelease {
+  id
+  sections {
+    ...ProductReleaseSectionFields
+  }
+}
+
+query DraftProductRelease {
+  draftProductRelease {
+    ...ProductReleaseFields
+  }
+}
+
+query ProductReleaseEpics($product: FiligranProduct!) {
+  productReleaseEpics(product: $product) {
+    ...ProductReleaseEpicFields
+  }
+}
