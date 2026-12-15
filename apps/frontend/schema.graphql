@@ -215,7 +215,7 @@ type Mutation {
   deleteVotableFeature(id: VotableFeatureId!): VotableFeature!
   frontendErrorLog(message: String!, codeStack: String, componentStack: String): Boolean
   newProductVersion(
-    product: PlatformIdentifier!
+    product: FiligranProduct!
     version: String!
 
     """
@@ -1101,7 +1101,7 @@ input UpdateVotableFeatureInput {
 }
 
 type RegisteredProductVersion {
-  product: PlatformIdentifier!
+  product: FiligranProduct!
   version: String!
   created_at: Date!
 }
