@@ -3961,7 +3961,7 @@ export type AdminRegisteredPlatformRowFragment = { service_instance_id: any, pla
 
 export type AdminRegisteredPlatformsQueryVariables = Exact<{
   first: number;
-  after: string | number | null | undefined;
+  after: string | null | undefined;
   orderBy: Types.AdminRegisteredPlatformOrdering;
   orderMode: Types.OrderingMode;
   searchTerm: string | null | undefined;
@@ -4030,7 +4030,7 @@ export type CompetitorRowFragment = { id: string, name: string, domain: string, 
 
 export type CompetitorsListQueryVariables = Exact<{
   count: number;
-  cursor: string | number | null | undefined;
+  cursor: string | null | undefined;
   orderBy: Types.CompetitorOrdering;
   orderMode: Types.OrderingMode;
 }>;
@@ -4116,7 +4116,7 @@ export type TrialsQuotaFragment = { id: string, region: Types.DeploymentRequestP
 
 export type TrialsListQueryVariables = Exact<{
   count: number;
-  cursor: string | number | null | undefined;
+  cursor: string | null | undefined;
   orderBy: Types.DeploymentRequestOrdering;
   orderMode: Types.OrderingMode;
   filters: Array<Types.DeploymentRequestFilter> | Types.DeploymentRequestFilter | null | undefined;
@@ -4406,7 +4406,7 @@ export type LastDeployedOverviewQueryQuery = { lastDeployedOverview: { resources
 
 export type DocumentsListQueryVariables = Exact<{
   count: number;
-  cursor: string | number | null | undefined;
+  cursor: string | null | undefined;
   orderBy: Types.DocumentOrdering;
   orderMode: Types.OrderingMode;
   logicalFilters: Types.LogicalFilterInput | null | undefined;
@@ -4560,7 +4560,7 @@ export type PublicDocumentsByServiceSlugSitemapQueryQuery = { publicDocumentSlug
 export type PublicDocumentsQueryVariables = Exact<{
   slug: string;
   count: number;
-  cursor: string | number | null | undefined;
+  cursor: string | null | undefined;
   orderBy: Types.DocumentOrdering;
   orderMode: Types.OrderingMode;
   logicalFilters: Types.LogicalFilterInput | null | undefined;
@@ -4681,7 +4681,7 @@ export type MePersonalSpaceTransferRequestMutationVariables = Exact<{
 export type MePersonalSpaceTransferRequestMutation = { requestTransferPersonalSpace: { success: boolean } };
 
 export type MePersonalSpaceTransferMutationVariables = Exact<{
-  requestId: string | number;
+  requestId: string;
 }>;
 
 
@@ -4742,14 +4742,14 @@ export type NewsFeedItemRowFragment = { id: string, title: string, type: Types.N
 
 export type NewsFeedListQueryVariables = Exact<{
   count: number;
-  cursor: string | number | null | undefined;
+  cursor: string | null | undefined;
 }>;
 
 
 export type NewsFeedListQuery = { newsFeedItems: { totalCount: number, edges: Array<{ node: { id: string, title: string, type: Types.NewsFeedItemType, creation_date: any, tags: Array<string>, is_deleted: boolean, metadata: Array<{ key: Types.NewsFeedItemMetadataKey, value: string | null }> } }> } };
 
 export type OrganizationSubscribedServicesBreadcrumbQueryVariables = Exact<{
-  id: string | number;
+  id: string;
 }>;
 
 
@@ -4759,7 +4759,7 @@ export type OrganizationSubscribedServiceRowFragment = { id: string, start_date:
 
 export type OrganizationSubscribedServicesListQueryVariables = Exact<{
   count: number;
-  after: string | number | null | undefined;
+  after: string | null | undefined;
   orderBy: Types.SubscriptionOrdering;
   orderMode: Types.OrderingMode;
   searchTerm: string | null | undefined;
@@ -4777,7 +4777,7 @@ export type OrganizationCreateMutationVariables = Exact<{
 export type OrganizationCreateMutation = { addOrganization: { id: string, name: string, domains: Array<string> | null, personal_space: boolean } | null };
 
 export type OrganizationEditMutationVariables = Exact<{
-  id: string | number;
+  id: string;
   input: Types.OrganizationInput;
 }>;
 
@@ -4785,7 +4785,7 @@ export type OrganizationEditMutationVariables = Exact<{
 export type OrganizationEditMutation = { editOrganization: { id: string, name: string, domains: Array<string> | null, personal_space: boolean } | null };
 
 export type OrganizationDeleteMutationVariables = Exact<{
-  id: string | number;
+  id: string;
 }>;
 
 
@@ -4795,7 +4795,7 @@ export type OrganizationItemFragment = { id: string, name: string, domains: Arra
 
 export type OrganizationsListQueryVariables = Exact<{
   count: number | null | undefined;
-  cursor: string | number | null | undefined;
+  cursor: string | null | undefined;
   orderBy: Types.OrganizationOrdering;
   orderMode: Types.OrderingMode;
   searchTerm: string | null | undefined;
@@ -4806,7 +4806,7 @@ export type OrganizationsListQuery = { organizations: { totalCount: number, edge
 
 export type OrganizationsAdminListQueryVariables = Exact<{
   count: number | null | undefined;
-  cursor: string | number | null | undefined;
+  cursor: string | null | undefined;
   orderBy: Types.OrganizationOrdering;
   orderMode: Types.OrderingMode;
   searchTerm: string | null | undefined;
@@ -4823,7 +4823,7 @@ export type UserOrganizationsQuery = { userOrganizations: Array<{ id: string, na
 export type OrganizationMembersQueryVariables = Exact<{
   organizationId: any;
   first: number;
-  after: string | number | null | undefined;
+  after: string | null | undefined;
   searchTerm: string | null | undefined;
 }>;
 
@@ -4967,7 +4967,7 @@ export type SaasPlatformRowFragment = { id: string, product: Types.SaasProduct |
 
 export type SaasManagerPlatformsListQueryVariables = Exact<{
   first: number;
-  after: string | number | null | undefined;
+  after: string | null | undefined;
   orderBy: Types.SaasPlatformOrdering;
   orderMode: Types.OrderingMode;
   searchTerm: string | null | undefined;
@@ -5179,7 +5179,7 @@ export type SolutionCategoryAddMutationVariables = Exact<{
 export type SolutionCategoryAddMutation = { addSolutionCategory: { id: string, name: string, product: Array<Types.FiligranProduct> } };
 
 export type SolutionCategoryEditMutationVariables = Exact<{
-  id: string | number;
+  id: string;
   input: Types.EditSolutionCategoryInput;
 }>;
 
@@ -5187,7 +5187,7 @@ export type SolutionCategoryEditMutationVariables = Exact<{
 export type SolutionCategoryEditMutation = { editSolutionCategory: { id: string, name: string, product: Array<Types.FiligranProduct> } };
 
 export type SolutionCategoryDeleteMutationVariables = Exact<{
-  id: string | number;
+  id: string;
 }>;
 
 
@@ -5197,7 +5197,7 @@ export type SolutionCategoryRowFragment = { id: string, name: string, product: A
 
 export type SolutionCategoriesListQueryVariables = Exact<{
   count: number;
-  cursor: string | number | null | undefined;
+  cursor: string | null | undefined;
   orderBy: Types.SolutionCategoryOrdering;
   orderMode: Types.OrderingMode;
   product: Types.FiligranProduct | null | undefined;
@@ -5239,7 +5239,7 @@ export type SubscriptionItemFragment = { id: string, start_date: any, end_date: 
 
 export type SubscriptionsListQueryVariables = Exact<{
   count: number;
-  cursor: string | number | null | undefined;
+  cursor: string | null | undefined;
   orderBy: Types.SubscriptionOrdering;
   orderMode: Types.OrderingMode;
   filters: Array<Types.SubscriptionFilter> | Types.SubscriptionFilter | null | undefined;
@@ -5280,7 +5280,7 @@ export type ReachSalesMutation = { contactUs: { success: boolean } };
 
 export type ReachSalesAboutPlatformMutationVariables = Exact<{
   message: string | null | undefined;
-  platformId: string | number | null | undefined;
+  platformId: string | null | undefined;
   platformIdentifier: Types.PlatformIdentifier | null | undefined;
 }>;
 
@@ -5302,7 +5302,7 @@ export type UseCaseAddMutationVariables = Exact<{
 export type UseCaseAddMutation = { addUseCase: { id: string, name: string, color: string, product: Array<Types.FiligranProduct> } };
 
 export type UseCaseEditMutationVariables = Exact<{
-  id: string | number;
+  id: string;
   input: Types.EditUseCaseInput;
 }>;
 
@@ -5310,7 +5310,7 @@ export type UseCaseEditMutationVariables = Exact<{
 export type UseCaseEditMutation = { editUseCase: { id: string, name: string, color: string, product: Array<Types.FiligranProduct> } };
 
 export type UseCaseDeleteMutationVariables = Exact<{
-  id: string | number;
+  id: string;
 }>;
 
 
@@ -5365,7 +5365,7 @@ export type UserServiceItemFragment = { id: string, user: { id: string, first_na
 
 export type UserServicesFromSubscriptionQueryVariables = Exact<{
   count: number;
-  cursor: string | number | null | undefined;
+  cursor: string | null | undefined;
   orderBy: Types.UserServiceOrdering;
   orderMode: Types.OrderingMode;
   subscriptionId: any;
@@ -5375,7 +5375,7 @@ export type UserServicesFromSubscriptionQueryVariables = Exact<{
 export type UserServicesFromSubscriptionQuery = { userServiceFromSubscription: { totalCount: number, edges: Array<{ node: { id: string, user: { id: string, first_name: string | null, last_name: string | null, email: string } | null, subscription: { service_instance: { id: string, name: string, service_definition: { identifier: Types.ServiceDefinitionIdentifier } | null } } | null, user_service_capability: Array<{ id: string, generic_service_capability: { id: string, name: string | null } | null, subscription_capability: { id: string, service_capability: { id: string, name: string | null } | null } | null } | null> | null } | null }> } | null };
 
 export type UserDeleteMutationVariables = Exact<{
-  id: string | number;
+  id: string;
 }>;
 
 
@@ -5439,7 +5439,7 @@ export type PendingUsersBulkRemoveMutationVariables = Exact<{
 export type PendingUsersBulkRemoveMutation = { bulkRemovePendingUserFromOrganization: { success: boolean } | null };
 
 export type UserCapabilitiesEditMutationVariables = Exact<{
-  id: string | number;
+  id: string;
   input: Types.EditUserCapabilitiesInput;
 }>;
 
@@ -5447,7 +5447,7 @@ export type UserCapabilitiesEditMutationVariables = Exact<{
 export type UserCapabilitiesEditMutation = { editUserCapabilities: { id: string } };
 
 export type UserAdminEditMutationVariables = Exact<{
-  id: string | number;
+  id: string;
   input: Types.AdminEditUserInput;
 }>;
 
@@ -5463,14 +5463,14 @@ export type UserOrganizationRemoveMutationVariables = Exact<{
 export type UserOrganizationRemoveMutation = { removeUserFromOrganization: { id: string } | null };
 
 export type PendingUserEventsSubscriptionVariables = Exact<{
-  organizationId: string | number;
+  organizationId: string;
 }>;
 
 
 export type PendingUserEventsSubscription = { UserPending: { delete: { id: string } | null, invalidate: { id: string } | null } | null };
 
 export type OrganizationUserEventsSubscriptionVariables = Exact<{
-  organizationId: string | number;
+  organizationId: string;
 }>;
 
 
@@ -5501,7 +5501,7 @@ export type UsersQuery = { users: { edges: Array<{ node: { id: string, email: st
 
 export type PendingUsersQueryVariables = Exact<{
   first: number;
-  after: string | number | null | undefined;
+  after: string | null | undefined;
   orderBy: Types.UserOrdering;
   orderMode: Types.OrderingMode;
   filters: Array<Types.Filter> | Types.Filter | null | undefined;
@@ -5513,7 +5513,7 @@ export type PendingUsersQuery = { pendingUsers: { totalCount: number, edges: Arr
 
 export type UsersListQueryVariables = Exact<{
   first: number;
-  after: string | number | null | undefined;
+  after: string | null | undefined;
   orderBy: Types.UserOrdering;
   orderMode: Types.OrderingMode;
   filters: Array<Types.Filter> | Types.Filter | null | undefined;
@@ -5608,7 +5608,7 @@ export type EpicCreateMutationVariables = Exact<{
 export type EpicCreateMutation = { createEpic: { id: string, short_description: string, description: string, problem_to_solve: string, proposed_solution: string, expected_value: string, title: string, timeline: Types.Timeline, edition_type: Types.EditionType, products: Array<Types.FiligranProduct>, slack_link: string | null, active: boolean, epic_type: Types.EpicType, created_at: any, updated_at: any } };
 
 export type EpicUpdateMutationVariables = Exact<{
-  id: string | number;
+  id: string;
   input: Types.UpdateEpicInput;
 }>;
 
@@ -5616,7 +5616,7 @@ export type EpicUpdateMutationVariables = Exact<{
 export type EpicUpdateMutation = { updateEpic: { id: string, short_description: string, description: string, problem_to_solve: string, proposed_solution: string, expected_value: string, title: string, timeline: Types.Timeline, edition_type: Types.EditionType, products: Array<Types.FiligranProduct>, slack_link: string | null, active: boolean, epic_type: Types.EpicType, created_at: any, updated_at: any } };
 
 export type EpicDeleteMutationVariables = Exact<{
-  id: string | number;
+  id: string;
 }>;
 
 
