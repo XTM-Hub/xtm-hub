@@ -81,6 +81,12 @@ describe('resolveAnalyticsPage', () => {
       '/app/service/xtm_platform_roadmap/[serviceInstanceId]',
     ],
     [
+      `/app/service/xtm_platform_releases/${SERVICE_INSTANCE_ID}`,
+      { serviceInstanceId: SERVICE_INSTANCE_ID },
+      'Releases',
+      '/app/service/xtm_platform_releases/[serviceInstanceId]',
+    ],
+    [
       '/en/cybersecurity-solutions/xtm-platform-trial',
       { locale: 'en' },
       'Trial',
