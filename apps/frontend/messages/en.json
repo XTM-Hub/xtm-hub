@@ -2893,6 +2893,10 @@
     "OpensInNewTab": "(opens in a new tab)"
   },
   "ProductRelease": {
+    "Create": {
+      "MissingCapability": "You need a product manager role (Manage OpenCTI, Manage OpenAEV, Manage XTM Hub or Manage XTM One) on XTM Platform Releases to create a release.",
+      "DraftExists": "A draft release already exists."
+    },
     "Form": {
       "SheetTitle": "Create a release",
       "SaveDraft": "Save draft",

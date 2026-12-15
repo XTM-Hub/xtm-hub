@@ -33,6 +33,7 @@ const ENCODED_SERVICE_INSTANCE_ID = 'releases%201';
 const SUBSCRIPTION_ID = 'subscription-1';
 const TITLE = 'Service.Cards.xtm-platform-releases.Name';
 const MANAGE_ACCESS = 'Service.Capabilities.ManageAccessName';
+const CREATE_RELEASE = 'Utils.Create';
 const SERVICE_INSTANCE: ServiceInstanceItemFragment = {
   id: SERVICE_INSTANCE_ID,
   name: 'XTM Platform Releases',
@@ -188,5 +189,15 @@ describe('XTM platform releases page', () => {
     expect(
       screen.queryByRole('link', { name: MANAGE_ACCESS })
     ).not.toBeInTheDocument();
+  });
+
+  it('should offer the release creation when the user opens the releases page', async () => {
+    // When
+    await renderPage();
+
+    // Then
+    expect(
+      screen.getByRole('button', { name: CREATE_RELEASE })
+    ).toBeInTheDocument();
   });
 });

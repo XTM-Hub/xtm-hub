@@ -2893,6 +2893,10 @@
     "OpensInNewTab": "(s’ouvre dans un nouvel onglet)"
   },
   "ProductRelease": {
+    "Create": {
+      "MissingCapability": "Vous devez avoir un rôle de product manager (Manage OpenCTI, Manage OpenAEV, Manage XTM Hub ou Manage XTM One) sur XTM Platform Releases pour créer une release.",
+      "DraftExists": "Un brouillon de release existe déjà."
+    },
     "Form": {
       "SheetTitle": "Créer une release",
       "SaveDraft": "Enregistrer le brouillon",

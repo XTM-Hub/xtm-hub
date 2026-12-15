@@ -2893,6 +2893,10 @@
     "OpensInNewTab": "（新しいタブで開きます）"
   },
   "ProductRelease": {
+    "Create": {
+      "MissingCapability": "リリースを作成するには、XTM Platform Releases でプロダクトマネージャーのロール (Manage OpenCTI、Manage OpenAEV、Manage XTM Hub、Manage XTM One のいずれか) が必要です。",
+      "DraftExists": "リリースの下書きがすでに存在します。"
+    },
     "Form": {
       "SheetTitle": "リリースを作成",
       "SaveDraft": "下書きを保存",
