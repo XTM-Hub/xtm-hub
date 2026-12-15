@@ -31,7 +31,7 @@ export const DeleteEpic = ({ epic, open, setOpen }: DeleteEpicProps) => {
       // Removes the card at once; the refetch then brings the lists in line with the server.
       queryClient.setQueriesData<EpicsQuery>(
         { queryKey: epicKeys.all() },
-        removeFromQueryCache('epics', id)
+        removeFromQueryCache('epics', String(id))
       );
       await queryClient.invalidateQueries({ queryKey: epicKeys.all() });
     },

@@ -8,14 +8,29 @@ if (!fs.existsSync(generatedPath)) {
 }
 
 const generatedContent = fs.readFileSync(generatedPath, 'utf8');
-const lines = generatedContent.split('\n');
+// The plugin imports GraphQLClient as a value: keep it a type import, so that the generated file never loads
+// graphql-request, and expose the headers type the hooks use.
+const withTypeImports = generatedContent.replace(
+  /^import \{ GraphQLClient \} from 'graphql-request';$/m,
+  'import type { GraphQLClient, RequestOptions } from "graphql-request";\n' +
+    'type GraphQLClientRequestHeaders = RequestOptions["requestHeaders"];'
+);
 
-lines[0] =
-  'import type { GraphQLClient, RequestOptions } from "graphql-request";';
-lines[1] =
-  'type GraphQLClientRequestHeaders = RequestOptions["requestHeaders"];';
+// graphql-request 7 has no `dist/types.dom`: the hooks take the global DOM RequestInit, as before.
+const withoutDomImport = withTypeImports.replace(
+  /^import \{ RequestInit \} from 'graphql-request\/dist\/types\.dom';\n/m,
+  ''
+);
 
-const withHeaderFix = lines.join('\n');
+// The plugin types the document as TypedDocumentString<unknown, unknown>, so request() would resolve to unknown.
+const withHeaderFix = withoutDomImport.replace(
+  /client\.request\(\{\s*document: query,\s*variables,\s*requestHeaders\s*\}\)/,
+  'client.request<TData, TVariables>({\n' +
+    '    document: query as TypedDocumentString<TData, TVariables>,\n' +
+    '    variables,\n' +
+    '    requestHeaders\n' +
+    '  } as unknown as RequestOptions<TVariables, TData>)'
+);
 
 // Make reruns idempotent by removing previous injected getRootKey lines.
 const withoutPreviousRootKeys = withHeaderFix.replace(

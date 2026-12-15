@@ -23,6 +23,8 @@ const config: CodegenConfig = {
         addInfiniteQuery: true,
         reactQueryVersion: 5,
         avoidOptionals: true,
+        defaultScalarType: 'any',
+        importSchemaTypesFrom: 'graphql/generated',
       },
     },
     'graphql/mocks.ts': {
