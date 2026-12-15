@@ -37,10 +37,7 @@ const EditVotableFeature = ({
 }) => {
   const t = useTranslate();
   const queryClient = useQueryClient();
-  const [openSheet, handleOpenSheet, handleExited] = useSheetOpenState(
-    open,
-    onClose
-  );
+  const sheet = useSheetOpenState(open, onClose);
 
   const handleError = (error: unknown) => {
     const errorMessage =
@@ -55,17 +52,23 @@ const EditVotableFeature = ({
   const handleSuccess = () => {
     showSnackbar({ severity: 'success', title: t('Utils.Success') });
     invalidateVotingRoundQueries(queryClient);
-    handleOpenSheet(false);
+    sheet.setOpen(false);
   };
 
-  const { mutate: updateVotableFeature } = useVotableFeatureUpdateMutation(
-    portalGraphqlClient,
-    { onSuccess: handleSuccess, onError: handleError }
-  );
+  const {
+    mutate: updateVotableFeature,
+    isPending: updateVotableFeaturePending,
+  } = useVotableFeatureUpdateMutation(portalGraphqlClient, {
+    onSuccess: handleSuccess,
+    onError: handleError,
+  });
 
   // An illustration cannot travel through graphql-request, which serialises
   // every variable as JSON, so it goes through a multipart request instead.
-  const { mutate: updateVotableFeatureWithIllustration } = useMutation({
+  const {
+    mutate: updateVotableFeatureWithIllustration,
+    isPending: updateVotableFeatureWithIllustrationPending,
+  } = useMutation({
     mutationFn: ({
       variables,
       files,
@@ -82,10 +85,13 @@ const EditVotableFeature = ({
     onError: handleError,
   });
 
-  const { mutate: deleteVotableFeature } = useVotableFeatureDeleteMutation(
-    portalGraphqlClient,
-    { onSuccess: handleSuccess, onError: handleError }
-  );
+  const {
+    mutate: deleteVotableFeature,
+    isPending: deleteVotableFeaturePending,
+  } = useVotableFeatureDeleteMutation(portalGraphqlClient, {
+    onSuccess: handleSuccess,
+    onError: handleError,
+  });
 
   const onUpdate = (values: VotableFeatureFormValues) => {
     const files = extractIllustrationFiles(values);
@@ -110,15 +116,18 @@ const EditVotableFeature = ({
 
   return (
     <SheetWithPreventingDialog
+      busy={
+        updateVotableFeaturePending ||
+        updateVotableFeatureWithIllustrationPending ||
+        deleteVotableFeaturePending
+      }
       title={t('VotingRound.Feature.Actions.Edit')}
-      setOpen={handleOpenSheet}
-      open={openSheet}
-      onExited={handleExited}>
+      {...sheet}>
       <VotableFeatureForm
         key={feature.id}
         feature={feature}
         serviceInstanceId={serviceInstanceId}
-        onClose={() => handleOpenSheet(false)}
+        onClose={() => sheet.setOpen(false)}
         handleDelete={() => deleteVotableFeature({ id: feature.id })}
         handleSubmit={onUpdate}
       />

@@ -17,7 +17,10 @@ import { useUserListLocalstorage } from '@/components/admin/user/user-list-local
 import Loader from '@/components/Loader';
 import { PortalContext } from '@/components/me/AppPortalContext';
 import { Form, FormField } from '@/components/ui/form';
-import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
+import {
+  useDialogContext,
+  useReportBusy,
+} from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useKeepSelectedOptions } from '@/hooks/use-keep-selected-options';
 import { useTranslate } from '@/hooks/use-translate';
@@ -100,6 +103,7 @@ export const UserServiceForm = ({
         });
       },
     });
+  useReportBusy(isEditInFlight || isCreateInFlight);
   const isUserCreation = !userService?.id;
 
   const organizationId = subscription.subscriptionById?.organization?.id;

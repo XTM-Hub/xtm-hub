@@ -4,7 +4,10 @@ import {
 } from '@/components/organization/Organization.service';
 import { AppCombobox } from '@/components/ui/AppCombobox';
 import { DrawerForm } from '@/components/ui/DrawerForm';
-import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
+import {
+  useDialogContext,
+  useReportBusy,
+} from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import {
@@ -160,6 +163,7 @@ export const ServiceSlugOrgaForm = ({
         onSubscriptionSaved(subscriptionToEdit?.organization.name ?? ''),
       onError: onSubscriptionError,
     });
+  useReportBusy(isCreating || isUpdating);
 
   useEffect(() => {
     setIsDirty(form.formState.isDirty);

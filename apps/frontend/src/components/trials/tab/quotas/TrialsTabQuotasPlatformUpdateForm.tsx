@@ -2,7 +2,10 @@ import { trialsRegionKey } from '@/components/trials/trials.const';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DrawerForm } from '@/components/ui/DrawerForm';
 import { Form, FormField } from '@/components/ui/form';
-import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
+import {
+  useDialogContext,
+  useReportBusy,
+} from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
@@ -48,7 +51,7 @@ export const TrialsTabQuotasPlatformUpdateForm = ({
   setIsDirty(!isEmpty(form.formState.dirtyFields));
 
   const queryClient = useQueryClient();
-  const { mutate: updateQuotaMutation } =
+  const { mutate: updateQuotaMutation, isPending: updateQuotaMutationPending } =
     useTrialsUpdateDeploymentQuotaCapacityMutation(portalGraphqlClient, {
       onSuccess: async () => {
         await queryClient.invalidateQueries({
@@ -71,6 +74,7 @@ export const TrialsTabQuotasPlatformUpdateForm = ({
         });
       },
     });
+  useReportBusy(updateQuotaMutationPending);
   const [values, setValues] = useState<z.infer<typeof formSchema>>();
   const updateQuota = () => {
     if (!values) {

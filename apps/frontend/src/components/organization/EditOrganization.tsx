@@ -24,15 +24,12 @@ export const EditOrganization = ({
 }: EditOrganizationProps) => {
   const t = useTranslate();
   const queryClient = useQueryClient();
-  const [openSheet, handleOpenSheet, handleExited] = useSheetOpenState(
-    true,
-    onClose
-  );
+  const sheet = useSheetOpenState(true, onClose);
   const { mutate: editOrganization, isPending } = useOrganizationEditMutation(
     portalGraphqlClient,
     {
       onSuccess: async (_data, { input }) => {
-        handleOpenSheet(false);
+        sheet.setOpen(false);
         showSnackbar({
           severity: 'success',
           title: t('Utils.Success'),
@@ -64,9 +61,8 @@ export const EditOrganization = ({
   };
   return (
     <SheetWithPreventingDialog
-      open={openSheet}
-      setOpen={handleOpenSheet}
-      onExited={handleExited}
+      busy={isPending}
+      {...sheet}
       title={t('OrganizationForm.EditOrganization')}>
       <OrganizationForm
         organization={organization}

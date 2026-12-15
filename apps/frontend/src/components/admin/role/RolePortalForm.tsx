@@ -1,7 +1,7 @@
-import RoleSheetFormFooter from '@/components/admin/role/RoleSheetFormFooter';
 import { AppCombobox } from '@/components/ui/AppCombobox';
 import { AutoForm } from '@/components/ui/auto-form';
 import { useFormField } from '@/components/ui/form';
+import { SheetFormFooter } from '@/components/ui/SheetFormFooter';
 import { useTranslate } from '@/hooks/use-translate';
 import { toComboboxOptionIds } from '@/utils/design-system/combobox';
 import { PortalCapability } from '@graphql/generated';
@@ -82,8 +82,9 @@ const RolePortalForm = ({
         },
       }}>
       {({ isDirty }) => (
-        <RoleSheetFormFooter
+        <SheetFormFooter
           isDirty={isDirty}
+          submitLabel={t('Utils.Validate')}
           submitAnalyticsId="admin_role_submit"
         />
       )}

@@ -25,15 +25,11 @@ const EditRolePortal = ({
 }: EditRolePortalProps) => {
   const t = useTranslate();
   const queryClient = useQueryClient();
-  const [openSheet, handleOpenSheet, handleExited] = useSheetOpenState(
-    true,
-    onClose
-  );
-  const { mutate: updateRolePortal } = useUpdateRolePortalMutation(
-    portalGraphqlClient,
-    {
+  const sheet = useSheetOpenState(true, onClose);
+  const { mutate: updateRolePortal, isPending: updateRolePortalPending } =
+    useUpdateRolePortalMutation(portalGraphqlClient, {
       onSuccess: async () => {
-        handleOpenSheet(false);
+        sheet.setOpen(false);
         // A rename cascades to the SSO group mappings.
         await Promise.all([
           queryClient.invalidateQueries({
@@ -57,15 +53,13 @@ const EditRolePortal = ({
           description: <>{t(`Error.Server.${errorMessage}`)}</>,
         });
       },
-    }
-  );
+    });
 
   return (
     <SheetWithPreventingDialog
+      busy={updateRolePortalPending}
       title={t('RoleListPage.EditRole')}
-      setOpen={handleOpenSheet}
-      open={openSheet}
-      onExited={handleExited}>
+      {...sheet}>
       <RolePortalForm
         rolePortal={{ name: rolePortal, capabilities }}
         handleSubmit={(input) => updateRolePortal({ name: rolePortal, input })}

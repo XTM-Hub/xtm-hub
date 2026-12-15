@@ -12,7 +12,10 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DrawerForm } from '@/components/ui/DrawerForm';
 import { Form, FormField } from '@/components/ui/form';
 import { Label } from '@/components/ui/label';
-import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
+import {
+  useDialogContext,
+  useReportBusy,
+} from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
@@ -96,9 +99,8 @@ export const AdminUserUpdateForm = ({
   const refreshUsersList = useRefreshUsersList();
   // One mutation for the update and the status change, as before: both report
   // the same way.
-  const { mutate: updateUserMutation } = useUserAdminEditMutation<Error>(
-    portalGraphqlClient,
-    {
+  const { mutate: updateUserMutation, isPending: updateUserMutationPending } =
+    useUserAdminEditMutation<Error>(portalGraphqlClient, {
       // On the hook, not on mutate: the outcome is handled even if
       // the form is gone by then.
       onSuccess: () => {
@@ -117,8 +119,8 @@ export const AdminUserUpdateForm = ({
           description: t(`Error.Server.${error.message}`),
         });
       },
-    }
-  );
+    });
+  useReportBusy(updateUserMutationPending);
 
   // The API handles a null field like a field left out, so an unset field is sent as null.
   const updateUser = ({

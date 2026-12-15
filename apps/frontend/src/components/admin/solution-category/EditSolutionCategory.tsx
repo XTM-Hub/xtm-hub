@@ -30,10 +30,7 @@ const EditSolutionCategory = ({
 }) => {
   const t = useTranslate();
   const queryClient = useQueryClient();
-  const [openSheet, handleOpenSheet, handleExited] = useSheetOpenState(
-    open,
-    onClose
-  );
+  const sheet = useSheetOpenState(open, onClose);
 
   const handleError = (error: unknown) => {
     const errorMessage =
@@ -45,44 +42,44 @@ const EditSolutionCategory = ({
     });
   };
 
-  const { mutate: editSolutionCategory } = useSolutionCategoryEditMutation(
-    portalGraphqlClient,
-    {
-      onSuccess: (data: SolutionCategoryEditMutation) => {
-        showSnackbar({
-          severity: 'success',
-          title: t('Utils.Success'),
-        });
-        queryClient.setQueriesData<SolutionCategoriesListQuery>(
-          { queryKey: solutionCategoryListKeys.all() },
-          updateInQueryCache('solutionCategories', data.editSolutionCategory)
-        );
-        handleOpenSheet(false);
-      },
-      onError: handleError,
-    }
-  );
+  const {
+    mutate: editSolutionCategory,
+    isPending: editSolutionCategoryPending,
+  } = useSolutionCategoryEditMutation(portalGraphqlClient, {
+    onSuccess: (data: SolutionCategoryEditMutation) => {
+      showSnackbar({
+        severity: 'success',
+        title: t('Utils.Success'),
+      });
+      queryClient.setQueriesData<SolutionCategoriesListQuery>(
+        { queryKey: solutionCategoryListKeys.all() },
+        updateInQueryCache('solutionCategories', data.editSolutionCategory)
+      );
+      sheet.setOpen(false);
+    },
+    onError: handleError,
+  });
 
-  const { mutate: deleteSolutionCategory } = useSolutionCategoryDeleteMutation(
-    portalGraphqlClient,
-    {
-      onSuccess: (data: SolutionCategoryDeleteMutation) => {
-        showSnackbar({
-          severity: 'success',
-          title: t('Utils.Success'),
-        });
-        queryClient.setQueriesData<SolutionCategoriesListQuery>(
-          { queryKey: solutionCategoryListKeys.all() },
-          removeFromQueryCache(
-            'solutionCategories',
-            data.deleteSolutionCategory.id
-          )
-        );
-        handleOpenSheet(false);
-      },
-      onError: handleError,
-    }
-  );
+  const {
+    mutate: deleteSolutionCategory,
+    isPending: deleteSolutionCategoryPending,
+  } = useSolutionCategoryDeleteMutation(portalGraphqlClient, {
+    onSuccess: (data: SolutionCategoryDeleteMutation) => {
+      showSnackbar({
+        severity: 'success',
+        title: t('Utils.Success'),
+      });
+      queryClient.setQueriesData<SolutionCategoriesListQuery>(
+        { queryKey: solutionCategoryListKeys.all() },
+        removeFromQueryCache(
+          'solutionCategories',
+          data.deleteSolutionCategory.id
+        )
+      );
+      sheet.setOpen(false);
+    },
+    onError: handleError,
+  });
 
   const onUpdate = (input: z.infer<typeof solutionCategoryFormSchema>) => {
     editSolutionCategory({
@@ -99,14 +96,13 @@ const EditSolutionCategory = ({
 
   return (
     <SheetWithPreventingDialog
+      busy={editSolutionCategoryPending || deleteSolutionCategoryPending}
       title={t('SolutionCategory.Actions.Add')}
-      setOpen={handleOpenSheet}
-      open={openSheet}
-      onExited={handleExited}>
+      {...sheet}>
       <SolutionCategoryForm
         key={solutionCategory.id}
         solutionCategory={solutionCategory}
-        onClose={() => handleOpenSheet(false)}
+        onClose={() => sheet.setOpen(false)}
         handleDelete={onDelete}
         handleSubmit={onUpdate}
       />

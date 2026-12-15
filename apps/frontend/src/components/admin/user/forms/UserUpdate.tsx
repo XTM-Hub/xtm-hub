@@ -21,29 +21,24 @@ export const EditUser = ({
   defaultStateOpen = false,
 }: EditUserProps) => {
   const isAdminPath = useAdminPath();
-  const [openSheet, handleOpenSheet, handleExited] = useSheetOpenState(
-    defaultStateOpen,
-    onCloseSheet
-  );
+  const sheet = useSheetOpenState(defaultStateOpen, onCloseSheet);
   const t = useTranslate();
 
   return (
     <SheetWithPreventingDialog
       title={t('UserActions.UpdateUser', { email: user.email })}
-      open={openSheet}
-      setOpen={handleOpenSheet}
-      onExited={handleExited}
+      {...sheet}
       trigger={trigger}
       maskInClarity>
       {isAdminPath ? (
         <AdminUserUpdateForm
           user={user}
-          callback={() => handleOpenSheet(false)}
+          callback={() => sheet.setOpen(false)}
         />
       ) : (
         <UserUpdateForm
           user={user}
-          callback={() => handleOpenSheet(false)}
+          callback={() => sheet.setOpen(false)}
         />
       )}
     </SheetWithPreventingDialog>

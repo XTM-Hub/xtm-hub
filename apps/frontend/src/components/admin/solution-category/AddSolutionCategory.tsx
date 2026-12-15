@@ -23,9 +23,8 @@ const AddSolutionCategory = () => {
   const [openSheet, setOpenSheet] = useState(false);
   const queryClient = useQueryClient();
 
-  const { mutate: addSolutionCategory } = useSolutionCategoryAddMutation(
-    portalGraphqlClient,
-    {
+  const { mutate: addSolutionCategory, isPending: addSolutionCategoryPending } =
+    useSolutionCategoryAddMutation(portalGraphqlClient, {
       onSuccess: (data: SolutionCategoryAddMutation) => {
         setOpenSheet(false);
         const newSolutionCategory = data.addSolutionCategory;
@@ -51,8 +50,7 @@ const AddSolutionCategory = () => {
           description: <>{t(`Error.Server.${errorMessage}`)}</>,
         });
       },
-    }
-  );
+    });
 
   const onSubmit = (input: z.infer<typeof solutionCategoryFormSchema>) => {
     addSolutionCategory({ input });
@@ -60,6 +58,7 @@ const AddSolutionCategory = () => {
 
   return (
     <SheetWithPreventingDialog
+      busy={addSolutionCategoryPending}
       title={t('SolutionCategory.Actions.Add')}
       setOpen={setOpenSheet}
       open={openSheet}

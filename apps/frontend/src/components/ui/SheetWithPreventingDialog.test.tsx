@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   SheetWithPreventingDialog,
   useDialogContext,
+  useReportBusy,
 } from './SheetWithPreventingDialog';
 
 const TITLE = 'Add user';
@@ -53,6 +54,11 @@ const CancelButton = () => {
   );
 };
 
+const SavingForm = () => {
+  useReportBusy(true);
+  return <CancelButton />;
+};
+
 const FormActions = () => (
   <>
     <EditButton />
@@ -60,11 +66,12 @@ const FormActions = () => (
   </>
 );
 
-const renderSheet = (children: ReactNode = <EditButton />) => {
+const renderSheet = (children: ReactNode = <EditButton />, busy = false) => {
   const setOpen = vi.fn();
   testRender(
     <SheetWithPreventingDialog
       open
+      busy={busy}
       setOpen={setOpen}
       title={TITLE}>
       {children}
@@ -286,5 +293,71 @@ describe('SheetWithPreventingDialog', () => {
       screen.queryByRole('alertdialog', { name: PREVENT_TITLE })
     ).not.toBeInTheDocument();
     expect(screen.getByRole('dialog', { name: TITLE })).toBeInTheDocument();
+  });
+
+  it.each<[string, (user: UserEvent) => Promise<void>]>([
+    ['Escape is pressed', pressEscape],
+    ['an outside press happens', pressOutside],
+    ['the cross is clicked', pressCross],
+    [
+      'Cancel is clicked',
+      (user) => user.click(screen.getByRole('button', { name: CANCEL_LABEL })),
+    ],
+  ])(
+    'should not close the sheet when %s while a save is in flight',
+    async (_gesture, close) => {
+      // Given
+      const { setOpen, user } = renderSheet(<FormActions />, true);
+
+      // When
+      await close(user);
+
+      // Then
+      expect(setOpen).not.toHaveBeenCalled();
+      expect(screen.getByRole('dialog', { name: TITLE })).toHaveAttribute(
+        'aria-busy',
+        'true'
+      );
+    }
+  );
+
+  it('should not close the sheet when Cancel is clicked while the form reports a save in flight', async () => {
+    // Given
+    const { setOpen, user } = renderSheet(<SavingForm />);
+
+    // When
+    await user.click(screen.getByRole('button', { name: CANCEL_LABEL }));
+
+    // Then
+    expect(setOpen).not.toHaveBeenCalled();
+    expect(screen.getByRole('dialog', { name: TITLE })).toHaveAttribute(
+      'aria-busy',
+      'true'
+    );
+  });
+
+  it('should close the sheet again once the save has settled', async () => {
+    // Given
+    const setOpen = vi.fn();
+    const sheet = (busy: boolean) => (
+      <SheetWithPreventingDialog
+        open
+        busy={busy}
+        setOpen={setOpen}
+        title={TITLE}>
+        <CancelButton />
+      </SheetWithPreventingDialog>
+    );
+    const { rerender } = testRender(sheet(true));
+    const user = userEvent.setup({
+      pointerEventsCheck: PointerEventsCheckLevel.Never,
+    });
+
+    // When
+    rerender(sheet(false));
+    await user.click(screen.getByRole('button', { name: CANCEL_LABEL }));
+
+    // Then
+    expect(setOpen).toHaveBeenCalledWith(false);
   });
 });

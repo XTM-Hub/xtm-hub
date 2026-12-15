@@ -13,7 +13,11 @@ import {
   type AdminServiceInstanceItemFragment,
 } from '@graphql/generated';
 import { adminServiceInstancesKeys } from '@graphql/service-instances/service-instances.keys';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  useIsMutating,
+  useMutation,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { z } from 'zod';
 
 interface EditServiceProps {
@@ -28,6 +32,8 @@ interface ServicePictureUpload {
   isLogo: boolean;
 }
 
+const ADD_SERVICE_PICTURE_MUTATION_KEY = ['addServicePicture'];
+
 export const EditService = ({ service, open, setOpen }: EditServiceProps) => {
   const t = useTranslate();
   const queryClient = useQueryClient();
@@ -35,6 +41,7 @@ export const EditService = ({ service, open, setOpen }: EditServiceProps) => {
   // The logo and the illustration are two uploads of the same mutation: the
   // hook callbacks run for each of them, `mutate` ones only for the last one.
   const { mutate: addServicePicture } = useMutation({
+    mutationKey: ADD_SERVICE_PICTURE_MUTATION_KEY,
     mutationFn: ({
       serviceInstanceId,
       picture,
@@ -72,6 +79,10 @@ export const EditService = ({ service, open, setOpen }: EditServiceProps) => {
     },
   });
 
+  // Both uploads are in flight at once: a hook's `isPending` follows the last one only
+  const isUploading =
+    useIsMutating({ mutationKey: ADD_SERVICE_PICTURE_MUTATION_KEY }) > 0;
+
   const pictureMutation = (document: FileList | undefined, isLogo: boolean) => {
     const [picture] = Array.from(document ?? []);
     if (!service || !picture) {
@@ -85,6 +96,7 @@ export const EditService = ({ service, open, setOpen }: EditServiceProps) => {
   };
   return (
     <SheetWithPreventingDialog
+      busy={isUploading}
       open={open}
       setOpen={setOpen}
       title={t('ServiceForm.EditService')}>

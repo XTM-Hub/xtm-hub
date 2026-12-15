@@ -1,16 +1,24 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 
+export interface SheetOpenState {
+  open: boolean;
+  setOpen: (open: boolean) => void;
+  onExited: () => void;
+}
+
 /**
  * Open state of a sheet that notifies its parent once the sheet is gone.
- * `onClose` runs from `handleExited` (wired to the sheet's `onExited`), not when
- * `open` turns false: a parent that unmounts the sheet in `onClose` then lets the
- * exit animation finish. It runs once per open-to-closed transition, however many
- * closes follow, and not at all when the component using the hook is unmounting.
+ * It returns the props to spread onto the sheet (`<SheetWithPreventingDialog
+ * {...sheet} />`), so `onExited` cannot be left out. `onClose` runs from
+ * `onExited`, not when `open` turns false: a parent that unmounts the sheet in
+ * `onClose` then lets the exit animation finish. It runs once per
+ * open-to-closed transition, however many closes follow, and not at all when
+ * the component using the hook is unmounting.
  */
 export const useSheetOpenState = (
   initialOpen: boolean,
   onClose?: () => void
-): [boolean, (open: boolean) => void, () => void] => {
+): SheetOpenState => {
   const [openSheet, setOpenSheet] = useState(initialOpen);
   // Shared by every closure, so a repeated or late close notifies once.
   const openSheetRef = useRef(initialOpen);
@@ -51,5 +59,5 @@ export const useSheetOpenState = (
     onCloseRef.current?.();
   }, []);
 
-  return [openSheet, handleOpenSheet, handleExited];
+  return { open: openSheet, setOpen: handleOpenSheet, onExited: handleExited };
 };

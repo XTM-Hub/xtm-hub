@@ -23,39 +23,37 @@ const EditSsoGroupRolePortal = ({
 }: EditSsoGroupRolePortalProps) => {
   const t = useTranslate();
   const queryClient = useQueryClient();
-  const [openSheet, handleOpenSheet, handleExited] = useSheetOpenState(
-    true,
-    onClose
-  );
-  const { mutate: updateSsoGroupRolePortal } =
-    useUpdateSsoGroupRolePortalMutation(portalGraphqlClient, {
-      onSuccess: async () => {
-        handleOpenSheet(false);
-        await queryClient.invalidateQueries({
-          queryKey: useSsoGroupRolePortalsQuery.getKey(),
-        });
-        showSnackbar({
-          severity: 'success',
-          title: t('Utils.Success'),
-        });
-      },
-      onError: (error: unknown) => {
-        const errorMessage =
-          error instanceof Error ? error.message : 'UnknownError';
-        showSnackbar({
-          severity: 'error',
-          title: t('Utils.Error'),
-          description: <>{t(`Error.Server.${errorMessage}`)}</>,
-        });
-      },
-    });
+  const sheet = useSheetOpenState(true, onClose);
+  const {
+    mutate: updateSsoGroupRolePortal,
+    isPending: updateSsoGroupRolePortalPending,
+  } = useUpdateSsoGroupRolePortalMutation(portalGraphqlClient, {
+    onSuccess: async () => {
+      sheet.setOpen(false);
+      await queryClient.invalidateQueries({
+        queryKey: useSsoGroupRolePortalsQuery.getKey(),
+      });
+      showSnackbar({
+        severity: 'success',
+        title: t('Utils.Success'),
+      });
+    },
+    onError: (error: unknown) => {
+      const errorMessage =
+        error instanceof Error ? error.message : 'UnknownError';
+      showSnackbar({
+        severity: 'error',
+        title: t('Utils.Error'),
+        description: <>{t(`Error.Server.${errorMessage}`)}</>,
+      });
+    },
+  });
 
   return (
     <SheetWithPreventingDialog
+      busy={updateSsoGroupRolePortalPending}
       title={t('RoleListPage.EditMapping')}
-      setOpen={handleOpenSheet}
-      open={openSheet}
-      onExited={handleExited}>
+      {...sheet}>
       <SsoGroupRolePortalForm
         ssoGroupRolePortal={{ ssoGroup, rolePortal }}
         handleSubmit={(input) =>

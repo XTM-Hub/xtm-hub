@@ -121,6 +121,11 @@ vi.mock('@graphql/generated', async (importOriginal) => {
   };
 });
 
+// The form runs in a panel: it reports its save to it
+vi.mock('@/components/ui/SheetWithPreventingDialog', () => ({
+  useReportBusy: vi.fn(),
+}));
+
 vi.mock('@/components/Loader', () => ({
   default: () => <div data-testid="loader" />,
 }));

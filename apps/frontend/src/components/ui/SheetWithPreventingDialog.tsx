@@ -36,12 +36,16 @@ interface UserFormSheetProps {
   onExited?: () => void;
   // The sheet is portaled out of the page: it must carry its own Clarity mask
   maskInClarity?: boolean;
+  // A save is in flight: no way of closing the panel works until it settles.
+  // A form that owns its mutation reports it with `useReportBusy` instead.
+  busy?: boolean;
 }
 
 interface DialogContextProps {
   handleCloseSheet: (e: React.MouseEvent<HTMLButtonElement>) => void;
   setIsDirty: (isDirty: boolean) => void;
   setUploadsDirty: (uploadsDirty: boolean) => void;
+  setBusy: (busy: boolean) => void;
   setOpenSheet: (open: boolean) => void;
 }
 const DialogContext = createContext<DialogContextProps | undefined>(undefined);
@@ -52,6 +56,16 @@ export const useDialogContext = () => {
     throw new Error('useDialogContext must be used within a DialogProvider');
   }
   return context;
+};
+
+// Reports that a save of the form is in flight, so the panel cannot be closed
+// until it settles. The cleanup lifts it when the form goes away.
+export const useReportBusy = (busy: boolean) => {
+  const { setBusy } = useDialogContext();
+  useEffect(() => {
+    setBusy(busy);
+    return () => setBusy(false);
+  }, [busy, setBusy]);
 };
 
 // Rendered inside the Drawer content, which the Drawer unmounts when its exit
@@ -73,6 +87,7 @@ export const SheetWithPreventingDialog = ({
   analyticsContext,
   onExited,
   maskInClarity = false,
+  busy = false,
 }: UserFormSheetProps) => {
   const t = useTranslate();
   const openRef = useRef(open);
@@ -93,8 +108,16 @@ export const SheetWithPreventingDialog = ({
   const [isDirty, setIsDirty] = useState(false);
   // Raised by the file fields: an upload is not in the form state, so reverting a field cannot undo it
   const [uploadsDirty, setUploadsDirty] = useState(false);
+  // Raised by a form that owns its mutation, next to the `busy` prop of a parent that owns it
+  const [formBusy, setFormBusy] = useState(false);
+  const isBusy = busy || formBusy;
 
   const closeOrAsk = () => {
+    // The Drawer ignores Escape, an outside press and its own controls while
+    // busy; Cancel and the confirmation reach this code without it
+    if (isBusy) {
+      return;
+    }
     if (isDirty || uploadsDirty) {
       setOpenDialog(true);
     } else {
@@ -123,6 +146,7 @@ export const SheetWithPreventingDialog = ({
           {...analyticsPanelClose(closeLabel)}
           data-clarity-mask={maskInClarity ? 'true' : undefined}
           size={size}
+          busy={isBusy}
           // The Drawer has no description slot
           aria-describedby={undefined}
           onEscapeKeyDown={(e) => {
@@ -141,6 +165,7 @@ export const SheetWithPreventingDialog = ({
               handleCloseSheet,
               setIsDirty,
               setUploadsDirty,
+              setBusy: setFormBusy,
               setOpenSheet: setOpen,
             }}>
             <ExitNotifier onExit={handleExit} />
@@ -155,7 +180,7 @@ export const SheetWithPreventingDialog = ({
         confirmLabel={t('MenuActions.Continue')}
         open={openDialog}
         onOpenChange={setOpenDialog}
-        onConfirm={() => setOpen(false)}>
+        onConfirm={() => !isBusy && setOpen(false)}>
         {t('DialogActions.PreventSheetSentence')}
       </ConfirmDialog>
     </>

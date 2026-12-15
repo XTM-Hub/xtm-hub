@@ -25,9 +25,8 @@ const AddVotingRound = ({
   const queryClient = useQueryClient();
   const serviceInstances = useRoadmapServiceInstances();
 
-  const { mutate: createVotingRound } = useVotingRoundCreateMutation(
-    portalGraphqlClient,
-    {
+  const { mutate: createVotingRound, isPending: createVotingRoundPending } =
+    useVotingRoundCreateMutation(portalGraphqlClient, {
       onSuccess: () => {
         setOpenSheet(false);
         invalidateVotingRoundQueries(queryClient);
@@ -42,8 +41,7 @@ const AddVotingRound = ({
           description: <>{t(`Error.Server.${errorMessage}`)}</>,
         });
       },
-    }
-  );
+    });
 
   const onSubmit = (values: z.infer<typeof votingRoundFormSchema>) => {
     createVotingRound({
@@ -59,6 +57,7 @@ const AddVotingRound = ({
 
   return (
     <SheetWithPreventingDialog
+      busy={createVotingRoundPending}
       title={t('VotingRound.Actions.Add')}
       setOpen={setOpenSheet}
       open={openSheet}

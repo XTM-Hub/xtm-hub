@@ -34,8 +34,8 @@ describe('useSheetOpenState', () => {
       const { result } = renderSheetOpenState({ initialOpen, onClose });
 
       // When
-      changes.forEach((open) => act(() => result.current[1](open)));
-      act(() => result.current[2]());
+      changes.forEach((open) => act(() => result.current.setOpen(open)));
+      act(() => result.current.onExited());
 
       // Then
       expect(onClose).toHaveBeenCalledTimes(expectedCalls);
@@ -48,7 +48,7 @@ describe('useSheetOpenState', () => {
     const { result } = renderSheetOpenState({ initialOpen: OPEN, onClose });
 
     // When
-    act(() => result.current[1](CLOSED));
+    act(() => result.current.setOpen(CLOSED));
 
     // Then
     expect(onClose).not.toHaveBeenCalled();
@@ -58,11 +58,11 @@ describe('useSheetOpenState', () => {
     // Given
     const onClose = vi.fn();
     const { result } = renderSheetOpenState({ initialOpen: OPEN, onClose });
-    act(() => result.current[1](CLOSED));
+    act(() => result.current.setOpen(CLOSED));
 
     // When
-    act(() => result.current[2]());
-    act(() => result.current[2]());
+    act(() => result.current.onExited());
+    act(() => result.current.onExited());
 
     // Then
     expect(onClose).toHaveBeenCalledTimes(1);
@@ -74,7 +74,7 @@ describe('useSheetOpenState', () => {
     const { result } = renderSheetOpenState({ initialOpen: OPEN, onClose });
 
     // When
-    act(() => result.current[2]());
+    act(() => result.current.onExited());
 
     // Then
     expect(onClose).not.toHaveBeenCalled();
@@ -84,13 +84,13 @@ describe('useSheetOpenState', () => {
     // Given
     const onClose = vi.fn();
     const { result } = renderSheetOpenState({ initialOpen: OPEN, onClose });
-    act(() => result.current[1](CLOSED));
-    act(() => result.current[2]());
+    act(() => result.current.setOpen(CLOSED));
+    act(() => result.current.onExited());
 
     // When
-    act(() => result.current[1](OPEN));
-    act(() => result.current[1](CLOSED));
-    act(() => result.current[2]());
+    act(() => result.current.setOpen(OPEN));
+    act(() => result.current.setOpen(CLOSED));
+    act(() => result.current.onExited());
 
     // Then
     expect(onClose).toHaveBeenCalledTimes(2);
@@ -103,8 +103,8 @@ describe('useSheetOpenState', () => {
       initialOpen: OPEN,
       onClose,
     });
-    const handleExited = result.current[2];
-    act(() => result.current[1](CLOSED));
+    const handleExited = result.current.onExited;
+    act(() => result.current.setOpen(CLOSED));
 
     // When
     unmount();
@@ -122,10 +122,10 @@ describe('useSheetOpenState', () => {
     });
 
     // When
-    act(() => result.current[1](CLOSED));
+    act(() => result.current.setOpen(CLOSED));
 
     // Then
-    expect(result.current[0]).toBe(CLOSED);
+    expect(result.current.open).toBe(CLOSED);
   });
 
   it('should call the latest onClose when the sheet exits after a re-render with a new callback', () => {
@@ -135,8 +135,8 @@ describe('useSheetOpenState', () => {
       initialOpen: OPEN,
       onClose: () => notified.push('first'),
     });
-    const handleOpenSheet = result.current[1];
-    const handleExited = result.current[2];
+    const handleOpenSheet = result.current.setOpen;
+    const handleExited = result.current.onExited;
     rerender({ initialOpen: OPEN, onClose: () => notified.push('latest') });
 
     // When

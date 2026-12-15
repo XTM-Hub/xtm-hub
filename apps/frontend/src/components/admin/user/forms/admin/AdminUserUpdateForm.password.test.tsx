@@ -20,6 +20,8 @@ vi.mock('@/components/ui/SheetWithPreventingDialog', () => ({
     setIsDirty: vi.fn(),
     setOpenSheet: vi.fn(),
   }),
+
+  useReportBusy: vi.fn(),
 }));
 
 vi.mock('@/components/ui/snackbar/snackbar-store', () => ({

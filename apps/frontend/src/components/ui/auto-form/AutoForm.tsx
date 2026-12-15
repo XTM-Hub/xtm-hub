@@ -39,6 +39,11 @@ export type AutoFormProps<SchemaType extends ZodObjectOrWrapped> = {
   drawer?: boolean;
 };
 
+// One key per field of the schema, all unset: the shape both the values and the
+// default values start from, so the two cannot drift
+const emptyValues = (schema: { shape: Record<string, unknown> }) =>
+  Object.fromEntries(Object.keys(schema.shape).map((key) => [key, undefined]));
+
 const AutoForm = <SchemaType extends ZodObjectOrWrapped>({
   formSchema,
   values: valuesProp,
@@ -58,9 +63,7 @@ const AutoForm = <SchemaType extends ZodObjectOrWrapped>({
   const values = useMemo(
     () =>
       valuesProp && {
-        ...(Object.fromEntries(
-          Object.keys(objectFormSchema.shape).map((key) => [key, undefined])
-        ) as Partial<z.infer<SchemaType>>),
+        ...(emptyValues(objectFormSchema) as Partial<z.infer<SchemaType>>),
         ...valuesProp,
       },
     [objectFormSchema, valuesProp]
@@ -70,9 +73,7 @@ const AutoForm = <SchemaType extends ZodObjectOrWrapped>({
   // makes any later change, even to the value it already holds, report the
   // form as dirty.
   const defaultValues = {
-    ...Object.fromEntries(
-      Object.keys(objectFormSchema.shape).map((key) => [key, undefined])
-    ),
+    ...emptyValues(objectFormSchema),
     ...getDefaultValues(
       objectFormSchema,
       fieldConfig as FieldConfig<Record<string, unknown>>

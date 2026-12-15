@@ -7,13 +7,18 @@ import {
 import { Button, DrawerFooter } from '@filigran/design-system';
 import { useEffect } from 'react';
 
-const RoleSheetFormFooter = ({
-  isDirty,
-  submitAnalyticsId,
-}: {
+interface SheetFormFooterProps {
   isDirty: boolean;
+  submitLabel: string;
   submitAnalyticsId: AnalyticsElementId;
-}) => {
+}
+
+// Cancel and submit of a panel form, and the form's dirty state reported to the panel
+export const SheetFormFooter = ({
+  isDirty,
+  submitLabel,
+  submitAnalyticsId,
+}: SheetFormFooterProps) => {
   const t = useTranslate();
   const { handleCloseSheet, setIsDirty } = useDialogContext();
 
@@ -36,10 +41,8 @@ const RoleSheetFormFooter = ({
       <Button
         {...analyticsId(submitAnalyticsId)}
         type="submit">
-        {t('Utils.Validate')}
+        {submitLabel}
       </Button>
     </DrawerFooter>
   );
 };
-
-export default RoleSheetFormFooter;

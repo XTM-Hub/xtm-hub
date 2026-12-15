@@ -32,6 +32,7 @@ const TITLE = 'Edit playbook';
 const CLOSE_LABEL = 'Close the panel';
 const NESTED_TITLE = 'Nested dialog';
 const NESTED_BUTTON = 'Nested button';
+const BODY_BUTTON = 'Body button';
 const OTHER_LABEL = 'Other label';
 const CANCEL_LABEL = 'Cancel';
 const PAGE_TYPE = 'Library';
@@ -161,6 +162,36 @@ describe('findTrackedElement', () => {
 
     // When
     const tracked = findTrackedElement(nested);
+
+    // Then
+    expect(tracked).toBeNull();
+  });
+
+  it('should track nothing for a same-named button of the panel body', () => {
+    // Given
+    testRender(
+      <Drawer open>
+        <DrawerContent
+          aria-describedby={undefined}
+          {...analyticsPanelClose(CLOSE_LABEL)}>
+          <DrawerHeader
+            title={TITLE}
+            closeLabel={CLOSE_LABEL}
+          />
+          <DrawerBody>
+            <button
+              type="button"
+              aria-label={CLOSE_LABEL}>
+              {BODY_BUTTON}
+            </button>
+          </DrawerBody>
+        </DrawerContent>
+      </Drawer>
+    );
+    const bodyButton = screen.getByText(BODY_BUTTON).closest('button')!;
+
+    // When
+    const tracked = findTrackedElement(bodyButton);
 
     // Then
     expect(tracked).toBeNull();

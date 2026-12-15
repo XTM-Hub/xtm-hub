@@ -68,6 +68,9 @@ Use them instead of deep relative paths.
 what it lacks, is in [`design-system.md`](design-system.md).
 
 - Icons: the design system's `<Icon name>` in new code; `@filigran/icon` remains in existing code until it migrates
+- Side panels: `SheetWithPreventingDialog` (`src/components/ui/`) wraps the design system `Drawer` and asks before
+  closing a dirty form. While a save is in flight no way of closing the panel may work (the Drawer's `busy`, RULE-07):
+  the wrapper that owns the mutation passes `busy={isPending}`, a form that owns it calls `useReportBusy(isPending)`.
 - Styling: TailwindCSS 4, themed by `@filigran/design-system/tokens/theme.css`, imported in `styles/globals.css`
 - Forms: `react-hook-form` + `zod` (v4)
 - Markdown: `@uiw/react-md-editor`
@@ -169,6 +172,11 @@ The code lives in `src/lib/analytics/`; GA only loads on `hub.filigran.io`, afte
   `_open` (`list_page_sizes_open`); the options are not tracked. The action label is imperative, sentence case,
   unique, and never starts with "Click". The registry validator test checks the key format, both closed lists, unique
   labels and the "Click" ban; the rest is on review.
+- **The close control of a design system `Drawer`** is drawn by `DrawerHeader` and cannot take an `analyticsId`. The
+  panel names it instead: it spreads `analyticsPanelClose(closeLabel)` (`analytics.ids.ts`) on its `DrawerContent`, and a
+  click on the button of the panel's header carrying that label is `common_panel_close` (`isPanelCloseControl` in
+  `analytics.click.ts`). A stopgap until the design system accepts an id on that control; a new Drawer wrapper must pass
+  it. `SheetWithPreventingDialog` does.
 - **Never rename or remove an existing ID, nor change its action label, unless explicitly asked**: GA dashboards and
   history are keyed on them. A new element gets a new key.
 - **Click context** comes from the nearest annotated container (`analyticsResource`, `analyticsSection`,

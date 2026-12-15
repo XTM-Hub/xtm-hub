@@ -124,6 +124,7 @@ const EeLearnMoreSheet = ({
       open={open}
       onOpenChange={setOpen}>
       <DrawerContent
+        busy={isInFlight}
         {...analyticsResource(resource)}
         {...analyticsProduct(platformIdentifier)}
         {...analyticsPanelClose(closeLabel)}

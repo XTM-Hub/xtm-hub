@@ -56,7 +56,7 @@ export const PlatformUpdateSheet = ({
 
   // Hook-level callbacks still run when the sheet unmounts before the request
   // settles, unlike the per-call ones, so the caches never keep the old name.
-  const { mutate: updatePlatformMetadata } =
+  const { mutate: updatePlatformMetadata, isPending } =
     useUpdatePlatformServiceMetadataMutation(portalGraphqlClient, {
       onSuccess: () => {
         invalidatePrivateNavigationQueries(queryClient);
@@ -117,6 +117,7 @@ export const PlatformUpdateSheet = ({
 
   return (
     <SheetWithPreventingDialog
+      busy={isPending}
       open={open}
       setOpen={setOpen}
       size="md"
@@ -150,6 +151,7 @@ export const PlatformUpdateSheet = ({
               {...analyticsId('platform_name_cancel')}
               type="button"
               priority="secondary"
+              disabled={isPending}
               onClick={() => setOpen(false)}>
               {t('Utils.Cancel')}
             </Button>

@@ -3,6 +3,7 @@ import Loader from '@/components/Loader';
 import { AppCombobox } from '@/components/ui/AppCombobox';
 import { DrawerForm } from '@/components/ui/DrawerForm';
 import { Form, FormField } from '@/components/ui/form';
+import { useReportBusy } from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useKeepSelectedOptions } from '@/hooks/use-keep-selected-options';
 import { useTranslate } from '@/hooks/use-translate';
@@ -155,6 +156,7 @@ const TrialsManageUsersFormContent = ({
         });
       },
     });
+  useReportBusy(isInFlight);
 
   const onSubmit = (input: z.infer<typeof formSchema>) => {
     updateServiceGroups({

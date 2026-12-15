@@ -26,10 +26,7 @@ const EditVotingRound = ({
 }) => {
   const t = useTranslate();
   const queryClient = useQueryClient();
-  const [openSheet, handleOpenSheet, handleExited] = useSheetOpenState(
-    open,
-    onClose
-  );
+  const sheet = useSheetOpenState(open, onClose);
 
   const handleError = (error: unknown) => {
     const errorMessage =
@@ -41,29 +38,25 @@ const EditVotingRound = ({
     });
   };
 
-  const { mutate: updateVotingRound } = useVotingRoundUpdateMutation(
-    portalGraphqlClient,
-    {
+  const { mutate: updateVotingRound, isPending: updateVotingRoundPending } =
+    useVotingRoundUpdateMutation(portalGraphqlClient, {
       onSuccess: () => {
         showSnackbar({ severity: 'success', title: t('Utils.Success') });
         invalidateVotingRoundQueries(queryClient);
-        handleOpenSheet(false);
+        sheet.setOpen(false);
       },
       onError: handleError,
-    }
-  );
+    });
 
-  const { mutate: deleteVotingRound } = useVotingRoundDeleteMutation(
-    portalGraphqlClient,
-    {
+  const { mutate: deleteVotingRound, isPending: deleteVotingRoundPending } =
+    useVotingRoundDeleteMutation(portalGraphqlClient, {
       onSuccess: () => {
         showSnackbar({ severity: 'success', title: t('Utils.Success') });
         invalidateVotingRoundQueries(queryClient);
-        handleOpenSheet(false);
+        sheet.setOpen(false);
       },
       onError: handleError,
-    }
-  );
+    });
 
   const onUpdate = (values: z.infer<typeof votingRoundFormSchema>) => {
     updateVotingRound({
@@ -78,14 +71,13 @@ const EditVotingRound = ({
 
   return (
     <SheetWithPreventingDialog
+      busy={updateVotingRoundPending || deleteVotingRoundPending}
       title={t('VotingRound.Actions.Edit')}
-      setOpen={handleOpenSheet}
-      open={openSheet}
-      onExited={handleExited}>
+      {...sheet}>
       <VotingRoundForm
         key={votingRound.id}
         votingRound={votingRound}
-        onClose={() => handleOpenSheet(false)}
+        onClose={() => sheet.setOpen(false)}
         handleDelete={() => deleteVotingRound({ id: votingRound.id })}
         handleSubmit={onUpdate}
       />

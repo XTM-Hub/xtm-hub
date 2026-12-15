@@ -20,10 +20,7 @@ export const TrialsTabQuotasPlatformUpdate = ({
   quota,
 }: TrialsTabQuotasPlatformUpdateProps) => {
   const t = useTranslate();
-  const [openSheet, handleOpenSheet, handleExited] = useSheetOpenState(
-    defaultStateOpen ?? false,
-    onCloseSheet
-  );
+  const sheet = useSheetOpenState(defaultStateOpen ?? false, onCloseSheet);
 
   const translatedRegion = t(trialsRegionKey(quota.region));
 
@@ -32,13 +29,11 @@ export const TrialsTabQuotasPlatformUpdate = ({
       title={t('TrialsDashboard.UpdateQuotasForm.BundleTitle', {
         region: translatedRegion,
       })}
-      open={openSheet}
-      setOpen={handleOpenSheet}
-      onExited={handleExited}
+      {...sheet}
       trigger={trigger}>
       <TrialsTabQuotasPlatformUpdateForm
         quota={quota}
-        callback={() => handleOpenSheet(false)}
+        callback={() => sheet.setOpen(false)}
       />
     </SheetWithPreventingDialog>
   );
