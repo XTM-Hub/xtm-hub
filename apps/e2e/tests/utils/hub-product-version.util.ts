@@ -6,7 +6,7 @@ import { expect } from '../fixtures/baseFixtures';
 const SYSTEM_TOKEN_HEADER = 'x-xtm-hub-token';
 
 const NEW_PRODUCT_VERSION_MUTATION = `
-  mutation NewProductVersionE2e($product: PlatformIdentifier!, $version: String!, $releasedAt: Date) {
+  mutation NewProductVersionE2e($product: FiligranProduct!, $version: String!, $releasedAt: Date) {
     newProductVersion(product: $product, version: $version, releasedAt: $releasedAt) {
       success
     }
