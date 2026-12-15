@@ -1,4 +1,4 @@
-import { Page, Route } from '@playwright/test';
+import { Page, Request, Route } from '@playwright/test';
 import { expect } from '../../fixtures/baseFixtures';
 import OpenaevPage from './openaev.pageModel';
 
@@ -78,7 +78,9 @@ export default class OpenaevNewsFeedPage {
   }
 
   // Opens the link of an item, which sends the browser to XTM Hub, then on to a site outside of it. No test visits that
-  // site: its requests are answered here, and the url the browser asked for is returned.
+  // site: its requests are answered here. The destination is the address the browser navigated to, not the first request
+  // to that site: the page it loads asks for more (a prefetch of another blogpost, the manifest of GitHub), and the
+  // navigation of a new tab can start before this route applies to it, so only the request events see it.
   async openItemLink(
     tab: OpenaevNewsFeedTab,
     title: string,
@@ -86,14 +88,19 @@ export default class OpenaevNewsFeedPage {
   ): Promise<URL> {
     const context = this.page.context();
     const reached: URL[] = [];
-    const answer = (route: Route) => {
-      reached.push(new URL(route.request().url()));
-      return route.fulfill({
+    const record = (request: Request) => {
+      const url = new URL(request.url());
+      if (request.isNavigationRequest() && isDestination(url)) {
+        reached.push(url);
+      }
+    };
+    const answer = (route: Route) =>
+      route.fulfill({
         status: 200,
         contentType: 'text/html',
         body: 'The destination of the link',
       });
-    };
+    context.on('request', record);
     await context.route(isDestination, answer);
     try {
       await this.getItemLink(tab, title).click();
@@ -104,6 +111,7 @@ export default class OpenaevNewsFeedPage {
         })
         .toBeGreaterThan(0);
     } finally {
+      context.off('request', record);
       await context.unroute(isDestination, answer);
     }
     const [destination] = reached;
