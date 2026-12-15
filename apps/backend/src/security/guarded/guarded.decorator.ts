@@ -28,7 +28,10 @@ const machineContext = (principal: Principal): MachineContext | undefined => {
       };
     case 'platform':
       return {
-        user: buildPlatformUser(principal.organization),
+        user: buildPlatformUser(
+          principal.organization,
+          principal.organizationCapabilities
+        ),
         platformCaller: principal,
       };
     default:

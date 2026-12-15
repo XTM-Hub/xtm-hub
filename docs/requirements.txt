@@ -5,13 +5,13 @@ click==8.5.1
 colorama==0.4.6
 contourpy==1.4.0
 cycler==0.12.1
-distlib==0.4.4
+distlib==0.4.5
 filelock==3.32.7
 fonttools==4.69.1
 ghp-import==2.1.0
 gitdb==4.0.12
 GitPython==3.2.1
-idna==3.20
+idna==3.21
 importlib_metadata==8.9.0
 importlib_resources==6.5.2
 Jinja2==3.1.6
@@ -35,7 +35,7 @@ paginate==0.5.7
 pandas==2.3.3
 pathspec==0.12.1
 pillow==12.3.0
-platformdirs==4.14.9
+platformdirs==4.14.10
 Pygments==2.21.0
 pymdown-extensions==11.0.2
 pyparsing==3.3.3

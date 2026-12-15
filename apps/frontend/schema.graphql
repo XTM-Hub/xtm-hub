@@ -136,6 +136,7 @@ type Query {
   pendingUsers(first: Int!, after: ID, orderBy: UserOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [Filter!]): UserConnection!
   registeredSaasPlatformData(input: RegisteredSaasPlatformDataInput!): SaasPlatformData
   saasManagerPlatforms(first: Int!, after: ID, orderBy: SaasPlatformOrdering!, orderMode: OrderingMode!, searchTerm: String, products: [SaasProduct!], plans: [SaasPlatformPlan!], contractEnds: [SaasPlatformContractEnd!], contractEndRange: SaasPlatformContractEndRangeInput, hubConnections: [SaasPlatformHubConnection!], health: [SaasPlatformHealth!], quickFilter: SaasPlatformQuickFilter): SaasPlatformConnection!
+  draftProductRelease: ProductRelease
   openCTIPlatformRegistrationStatus(input: OpenCTIPlatformRegistrationStatusInput!): OpenCTIPlatformRegistrationStatusResponse! @deprecated(reason: "Use `refreshPlatformRegistrationConnectivityStatus` instead. This field is no longer used in the OpenCTI platform due to refactoring and the addition of a version value in the endpoint.")
   isPlatformRegistered(input: IsPlatformRegisteredInput!): IsPlatformRegisteredResponse!
   canUnregisterPlatform(input: CanUnregisterPlatformInput!): CanUnregisterResponse!
@@ -1578,6 +1579,26 @@ input RegisteredSaasPlatformDataInput {
   metrics_period: SaasPlatformMetricsPeriod!
 }
 
+enum ProductReleaseStatus {
+  draft
+  published
+}
+
+type ProductRelease implements Node {
+  id: ID!
+  title: String
+  description: String
+  date: Date!
+  sections: [ProductReleaseSection!]!
+}
+
+type ProductReleaseSection implements Node {
+  id: ID!
+  product: FiligranProduct!
+  description: String!
+  shared_at: Date
+}
+
 enum PlatformConfigurationStatus {
   active
   inactive
@@ -2043,6 +2064,7 @@ enum ServiceDefinitionIdentifier {
   openaev_registration
   xtmone_registration
   xtm_platform_roadmap
+  xtm_platform_releases
   xtm_platform_bundle
 }
 
@@ -2174,6 +2196,7 @@ type SubscribedServiceInstanceConfiguration {
 enum FeatureFlag {
   DUMMY
   DECOUPLING_CONNECTORS
+  PRODUCT_RELEASE
 }
 
 type PlatformProvider {
@@ -2937,6 +2960,11 @@ enum ServiceRestriction {
   UPLOAD
   DELETE
   UPSERT
+  MANAGE_OPENCTI
+  MANAGE_OPENAEV
+  MANAGE_XTMHUB
+  MANAGE_XTMONE
+  MANAGE_MARKETING
 }
 
 interface Node {

@@ -1004,7 +1004,8 @@ export type FacetBucket = {
 
 export enum FeatureFlag {
   DecouplingConnectors = 'DECOUPLING_CONNECTORS',
-  Dummy = 'DUMMY'
+  Dummy = 'DUMMY',
+  ProductRelease = 'PRODUCT_RELEASE'
 }
 
 export enum FiligranProduct {
@@ -2222,6 +2223,28 @@ export enum PortalCapability {
   ReadTrials = 'READ_TRIALS'
 }
 
+export type ProductRelease = Node & {
+  __typename?: 'ProductRelease';
+  date: Scalars['Date']['output'];
+  description: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  sections: Array<ProductReleaseSection>;
+  title: Maybe<Scalars['String']['output']>;
+};
+
+export type ProductReleaseSection = Node & {
+  __typename?: 'ProductReleaseSection';
+  description: Scalars['String']['output'];
+  id: Scalars['ID']['output'];
+  product: FiligranProduct;
+  shared_at: Maybe<Scalars['Date']['output']>;
+};
+
+export enum ProductReleaseStatus {
+  Draft = 'draft',
+  Published = 'published'
+}
+
 export type ProductUseCaseInput = {
   platform_identifier: PlatformIdentifier;
   use_case: DeploymentRequestUseCase;
@@ -2271,6 +2294,7 @@ export type Query = {
   document: Maybe<Document>;
   documentFacets: Maybe<Facet>;
   documents: DocumentConnection;
+  draftProductRelease: Maybe<ProductRelease>;
   epics: Maybe<EpicConnection>;
   isPlatformRegistered: IsPlatformRegisteredResponse;
   lastDeployedOverview: LastDeployedOverview;
@@ -3176,6 +3200,7 @@ export enum ServiceDefinitionIdentifier {
   OpenctiPlaybooks = 'opencti_playbooks',
   OpenctiRegistration = 'opencti_registration',
   XtmPlatformBundle = 'xtm_platform_bundle',
+  XtmPlatformReleases = 'xtm_platform_releases',
   XtmPlatformRoadmap = 'xtm_platform_roadmap',
   XtmoneRegistration = 'xtmone_registration'
 }
@@ -3269,6 +3294,11 @@ export enum ServiceRestriction {
   AccessUser = 'ACCESS_USER',
   Delete = 'DELETE',
   ManageAccess = 'MANAGE_ACCESS',
+  ManageMarketing = 'MANAGE_MARKETING',
+  ManageOpenaev = 'MANAGE_OPENAEV',
+  ManageOpencti = 'MANAGE_OPENCTI',
+  ManageXtmhub = 'MANAGE_XTMHUB',
+  ManageXtmone = 'MANAGE_XTMONE',
   Upload = 'UPLOAD',
   Upsert = 'UPSERT'
 }

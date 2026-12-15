@@ -37,6 +37,10 @@ export class ApiClient {
       .filter((h) => h.name.toLowerCase() === 'set-cookie')
       .map((h) => h.value.split(';')[0])
       .join('; ');
+
+    if (!this.authCookie) {
+      throw new Error(`Login failed for ${email}: no session cookie returned`);
+    }
   }
 
   async callGraphQL(

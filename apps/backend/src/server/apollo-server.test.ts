@@ -532,7 +532,7 @@ describe('createApolloServer', () => {
     it.each([
       {
         scope: ApiTokenScope.Admin,
-        query: 'mutation { logout }',
+        query: 'mutation { refreshUserPlatformToken { token } }',
         code: ForbiddenErrorCode.NotAllowedWithApiToken,
       },
       {

@@ -1,5 +1,13 @@
 import {
+  MutationAcceptPendingUserInOrganizationArgs,
+  MutationChangeSelectedOrganizationArgs,
+  MutationRemovePendingUserFromOrganizationArgs,
+  MutationRemoveUserFromOrganizationArgs,
+  MutationResolvers,
+  MutationTransferPersonalSpaceArgs,
   OrganizationCapability,
+  QueryResolvers,
+  QueryUsersWithCapabilitiesInOrganizationArgs,
   Resolvers,
   User,
   UserPendingSubscription,
@@ -15,6 +23,20 @@ import { requestContext } from '../../../context/request.context';
 import { UserTransferRequestId } from '../../../model/kanel/public/UserTransferRequest';
 import { PortalContext } from '../../../model/portal-context';
 import { securityGuard } from '../../../security/guard';
+import { Guarded, Public } from '../../../security/guarded/guarded.decorator';
+import {
+  callerIsGuard,
+  sessionCallerGuard,
+} from '../../../security/guarded/guards/caller.guard';
+import { allOf } from '../../../security/guarded/guards/combinators';
+import { sessionOrPlatformCallerGuard } from '../../../security/guarded/guards/custom/session-or-platform.guard';
+import { orgGuard } from '../../../security/guarded/guards/organization.guard';
+import {
+  bypassOnlyGuard,
+  loggedInGuard,
+} from '../../../security/guarded/guards/portal.guard';
+import { belongTo } from '../../../security/guarded/ownership';
+import { fromArg } from '../../../security/guarded/sources';
 import { ErrorCode, UnknownErrorCode } from '../../../utils/error/error.code';
 import { mapToGraphQLError } from '../../../utils/error/error.mapping';
 import {
@@ -25,13 +47,7 @@ import { createRelayIdScalar } from '../../../utils/scalar.util';
 import { extractId } from '../../../utils/utils';
 import { assertUuid } from '../../../utils/uuid.util';
 import { AuthHelper } from '../../security-management/capability/auth.helper';
-import {
-  authenticatePlatform,
-  buildPlatformAuthenticationError,
-  handlePlatformAuthentication,
-  isPlatformAuthenticationError,
-  PlatformAuthenticationOutcome,
-} from '../../security-management/token/platform-authentication.util';
+import { isPlatformAuthenticationError } from '../../security-management/token/platform-authentication.util';
 import { extractPlatformToken } from '../../security-management/token/platform-token.util';
 import { UserAdminApp } from './user-admin/user.admin.app';
 import { UserContactApp } from './user-contact/user-contact.app';
@@ -41,6 +57,10 @@ import { UserOrganizationPendingDomain } from './user-pending/user-organization-
 import { userProfileApp } from './user-profile/user.profile.app';
 import { UserAuthApp } from './user.auth.app';
 import { UserHelper } from './user.helper';
+import {
+  manageOrganizationUsers,
+  recipientOfTransferRequest,
+} from './user.security';
 
 const assertCanListenOrganizationUsers = (organizationId: string) =>
   securityGuard.assertUserIsAllowedOnOrganization(
@@ -51,33 +71,54 @@ const assertCanListenOrganizationUsers = (organizationId: string) =>
     }
   );
 
-const resolvers: Resolvers = {
-  UserId: createRelayIdScalar<UserId>('User'),
-  User: {
-    // For the caller of a request authenticated by an API token, the readers keep only what the token reaches
-    organizations: ({ id }, _) => UserDomain.getOrganizations(id),
-    capabilities: ({ id }, _) => UserDomain.getCapabilities(id),
-    roles_portal: ({ id }, _) => UserDomain.getRolesPortal(id),
-  },
-  Query: {
-    me: async (_, __, context) => {
-      // User is not logged in
-      if (!context.user) {
-        return null;
-      }
-      return UserHelper.mapUserToGraphqlUser(context.user);
-    },
+class UserQueries {
+  @Public()
+  static readonly me: NonNullable<QueryResolvers['me']> = async (
+    _,
+    __,
+    context
+  ) => {
+    // User is not logged in
+    if (!context.user) {
+      return null;
+    }
+    return UserHelper.mapUserToGraphqlUser(context.user);
+  };
 
-    usersWithCapabilitiesInOrganization: async (_, { input }) =>
-      UserOrganizationApp.loadOrganizationMemberContactsByCapabilities({
-        organizationId: input.organizationId,
-        capabilities: input.capabilities,
-      }),
-    users: async (
-      _,
-      { first, after, orderMode, orderBy, searchTerm, filters }
-    ) => {
-      return UserDomain.loadUserConnection({
+  // Membership only, even for a platform administrator who is not a member
+  @Guarded(
+    orgGuard<QueryUsersWithCapabilitiesInOrganizationArgs>({
+      organization: (_, { input }) => input.organizationId,
+      capabilities: [],
+      bypass: false,
+    })
+  )
+  static readonly usersWithCapabilitiesInOrganization: NonNullable<
+    QueryResolvers['usersWithCapabilitiesInOrganization']
+  > = async (_, { input }) =>
+    UserOrganizationApp.loadOrganizationMemberContactsByCapabilities({
+      organizationId: input.organizationId,
+      capabilities: input.capabilities,
+    });
+
+  @Guarded(loggedInGuard())
+  static readonly users: NonNullable<QueryResolvers['users']> = async (
+    _,
+    { first, after, orderMode, orderBy, searchTerm, filters }
+  ) =>
+    UserDomain.loadUserConnection({
+      first,
+      after,
+      orderMode,
+      orderBy,
+      filters,
+      searchTerm,
+    });
+
+  @Guarded(manageOrganizationUsers())
+  static readonly pendingUsers: NonNullable<QueryResolvers['pendingUsers']> =
+    async (_, { first, after, orderMode, orderBy, searchTerm, filters }) =>
+      UserOrganizationPendingDomain.loadPendingUsers({
         first,
         after,
         orderMode,
@@ -85,35 +126,29 @@ const resolvers: Resolvers = {
         filters,
         searchTerm,
       });
-    },
-    pendingUsers: async (
-      _,
-      { first, after, orderMode, orderBy, searchTerm, filters }
-    ) => {
-      return UserOrganizationPendingDomain.loadPendingUsers({
-        first,
-        after,
-        orderMode,
-        orderBy,
-        filters,
-        searchTerm,
-      });
-    },
-  },
-  Mutation: {
-    // Management
-    addUser: async (_, { input }) => {
-      try {
-        const user = await UserOrganizationApp.addUserToOrganization(input);
+}
 
-        return UserHelper.mapUserToGraphqlUser(user);
-      } catch (error) {
-        throw mapToGraphQLError(error, UnknownErrorCode.AddingUserError);
-      }
-    },
+class UserMutations {
+  // Management
+  // Its password creates a local login that outlives a token
+  @Guarded(allOf(sessionCallerGuard(), manageOrganizationUsers()))
+  static readonly addUser: NonNullable<MutationResolvers['addUser']> = async (
+    _,
+    { input }
+  ) => {
+    try {
+      const user = await UserOrganizationApp.addUserToOrganization(input);
 
-    // Admin
-    adminAddUser: async (_, { input }) => {
+      return UserHelper.mapUserToGraphqlUser(user);
+    } catch (error) {
+      throw mapToGraphQLError(error, UnknownErrorCode.AddingUserError);
+    }
+  };
+
+  // Admin
+  @Guarded(bypassOnlyGuard())
+  static readonly adminAddUser: NonNullable<MutationResolvers['adminAddUser']> =
+    async (_, { input }) => {
       try {
         const user = await UserAdminApp.addUser(input);
         return UserHelper.mapUserToGraphqlUser(user);
@@ -125,270 +160,324 @@ const resolvers: Resolvers = {
 
         throw mapToGraphQLError(error, UnknownErrorCode.AddingUserError);
       }
-    },
-    editUserCapabilities: async (_, { id, input }) => {
-      try {
-        return await UserAdminApp.editUserCapabilities({
-          userId: assertUuid<UserId>(id),
-          input,
-        });
-      } catch (error) {
-        throw mapToGraphQLError(error, UnknownErrorCode.EditUserError);
-      }
-    },
-    adminEditUser: async (_, { id, input }) => {
-      try {
-        return await UserAdminApp.editUser({
-          userId: id as UserId,
-          input,
-        });
-      } catch (error) {
-        throw mapToGraphQLError(error, UnknownErrorCode.EditUserError);
-      }
-    },
-    deleteUser: async (_, { id }) => {
+    };
+
+  @Guarded(manageOrganizationUsers())
+  static readonly editUserCapabilities: NonNullable<
+    MutationResolvers['editUserCapabilities']
+  > = async (_, { id, input }) => {
+    try {
+      return await UserAdminApp.editUserCapabilities({
+        userId: assertUuid<UserId>(id),
+        input,
+      });
+    } catch (error) {
+      throw mapToGraphQLError(error, UnknownErrorCode.EditUserError);
+    }
+  };
+
+  @Guarded(bypassOnlyGuard())
+  static readonly adminEditUser: NonNullable<
+    MutationResolvers['adminEditUser']
+  > = async (_, { id, input }) => {
+    try {
+      return await UserAdminApp.editUser({
+        userId: id as UserId,
+        input,
+      });
+    } catch (error) {
+      throw mapToGraphQLError(error, UnknownErrorCode.EditUserError);
+    }
+  };
+
+  @Guarded(bypassOnlyGuard())
+  static readonly deleteUser: NonNullable<MutationResolvers['deleteUser']> =
+    async (_, { id }) => {
       try {
         const deletedUser = await UserAdminApp.deleteUser(id as UserId);
         return UserHelper.mapUserToGraphqlUser(deletedUser);
       } catch (error) {
         throw mapToGraphQLError(error, UnknownErrorCode.DeleteUserError);
       }
-    },
+    };
 
-    editMeUser: async (_, { input }, context) => {
+  @Guarded(sessionCallerGuard())
+  static readonly editMeUser: NonNullable<MutationResolvers['editMeUser']> =
+    async (_, { input }, context) => {
       try {
         return await userProfileApp.editMeUser(context.user, input);
       } catch (error) {
         throw mapToGraphQLError(error, UnknownErrorCode.EditMeUserError);
       }
-    },
-    uploadUserPicture: async (_, { document }, context) => {
-      try {
-        return await userProfileApp.uploadUserPicture(context.user, document);
-      } catch (error) {
-        throw mapToGraphQLError(error, UnknownErrorCode.UploadUserPictureError);
-      }
-    },
-    resetPassword: async (_, __) => {
-      await UserDomain.resetPassword();
+    };
+
+  @Guarded(sessionCallerGuard())
+  static readonly uploadUserPicture: NonNullable<
+    MutationResolvers['uploadUserPicture']
+  > = async (_, { document }, context) => {
+    try {
+      return await userProfileApp.uploadUserPicture(context.user, document);
+    } catch (error) {
+      throw mapToGraphQLError(error, UnknownErrorCode.UploadUserPictureError);
+    }
+  };
+
+  @Guarded(sessionCallerGuard())
+  static readonly resetPassword: NonNullable<
+    MutationResolvers['resetPassword']
+  > = async () => {
+    await UserDomain.resetPassword();
+    return { success: true };
+  };
+
+  @Guarded(sessionCallerGuard())
+  static readonly requestTransferPersonalSpace: NonNullable<
+    MutationResolvers['requestTransferPersonalSpace']
+  > = async (_, { new_email }, context) => {
+    try {
+      await userProfileApp.requestTransferPersonalSpace(
+        context.user,
+        new_email
+      );
+
       return { success: true };
-    },
-    requestTransferPersonalSpace: async (_, { new_email }, context) => {
-      try {
-        await userProfileApp.requestTransferPersonalSpace(
-          context.user,
-          new_email
-        );
+    } catch (error) {
+      throw mapToGraphQLError(error, UnknownErrorCode.TransferMeError);
+    }
+  };
 
-        return { success: true };
-      } catch (error) {
-        throw mapToGraphQLError(error, UnknownErrorCode.TransferMeError);
+  // Only the recipient of the request: BYPASS does not pass
+  @Guarded(
+    allOf(
+      sessionCallerGuard(),
+      callerIsGuard<MutationTransferPersonalSpaceArgs>({
+        user: recipientOfTransferRequest,
+      })
+    )
+  )
+  static readonly transferPersonalSpace: NonNullable<
+    MutationResolvers['transferPersonalSpace']
+  > = async (_, { requestId }) => {
+    try {
+      await userProfileApp.transferPersonalSpace(
+        requestId as UserTransferRequestId
+      );
+
+      return { success: true };
+    } catch (error) {
+      throw mapToGraphQLError(error, UnknownErrorCode.TransferMeError);
+    }
+  };
+
+  // Membership only, even for a platform administrator who is not a member
+  @Guarded(
+    allOf(
+      sessionCallerGuard(),
+      orgGuard<MutationChangeSelectedOrganizationArgs>({
+        organization: fromArg('organization_id'),
+        capabilities: [],
+        bypass: false,
+      })
+    )
+  )
+  static readonly changeSelectedOrganization: NonNullable<
+    MutationResolvers['changeSelectedOrganization']
+  > = async (_, { organization_id }, portalContext) => {
+    try {
+      const user =
+        await UserOrganizationApp.changeSelectedOrganization(organization_id);
+
+      portalContext.req.session.user = user;
+      portalContext.req.session.save();
+      portalContext.user = user;
+
+      return UserHelper.mapUserToGraphqlUser(user);
+    } catch (error) {
+      throw mapToGraphQLError(error);
+    }
+  };
+
+  @Guarded(
+    manageOrganizationUsers<MutationRemoveUserFromOrganizationArgs>(
+      fromArg('organization_id')
+    )
+  )
+  static readonly removeUserFromOrganization: NonNullable<
+    MutationResolvers['removeUserFromOrganization']
+  > = async (_, { user_id, organization_id }) => {
+    try {
+      const user = await UserOrganizationApp.removeUserFromOrganization({
+        userId: user_id,
+        organizationId: organization_id,
+      });
+      return UserHelper.mapUserToGraphqlUser(user);
+    } catch (error) {
+      throw mapToGraphQLError(error, UnknownErrorCode.RemoveUserFromOrgaError);
+    }
+  };
+
+  // The ids are scoped to the pending users of the selected organization by the query itself
+  @Guarded(manageOrganizationUsers())
+  static readonly bulkRemovePendingUserFromOrganization: NonNullable<
+    MutationResolvers['bulkRemovePendingUserFromOrganization']
+  > = async (_, { input }, context: PortalContext) => {
+    try {
+      const { ids, searchTerm, filters, excludedIds } = input;
+      await UserAdminApp.bulkRemovePendingUserFromOrganization(
+        context.user.selected_organization_id,
+        ids ?? [],
+        searchTerm ?? undefined,
+        filters ?? [],
+        excludedIds ?? []
+      );
+
+      return { success: true };
+    } catch (error) {
+      throw mapToGraphQLError(
+        error,
+        UnknownErrorCode.RemoveUserFromPendingOrgaError
+      );
+    }
+  };
+
+  @Guarded(manageOrganizationUsers())
+  static readonly bulkAcceptPendingUserInOrganization: NonNullable<
+    MutationResolvers['bulkAcceptPendingUserInOrganization']
+  > = async (_, { input }, context: PortalContext) => {
+    try {
+      const { ids, searchTerm, filters, excludedIds } = input;
+
+      await UserAdminApp.bulkAcceptPendingUserInOrganization(
+        context.user.selected_organization_id,
+        ids ?? [],
+        searchTerm ?? undefined,
+        filters ?? [],
+        excludedIds ?? []
+      );
+      return { success: true };
+    } catch (error) {
+      throw mapToGraphQLError(
+        error,
+        UnknownErrorCode.AcceptUserInPendingOrgaError
+      );
+    }
+  };
+
+  @Guarded(
+    manageOrganizationUsers<MutationAcceptPendingUserInOrganizationArgs>(
+      fromArg('organization_id')
+    ).targets(belongTo('User_Organization_Pending', ({ user_id }) => [user_id]))
+  )
+  static readonly acceptPendingUserInOrganization: NonNullable<
+    MutationResolvers['acceptPendingUserInOrganization']
+  > = async (_, { user_id, organization_id }) => {
+    try {
+      const user = await UserOrganizationApp.acceptPendingUserInOrganization({
+        userId: user_id,
+        organizationId: organization_id,
+      });
+
+      if (!user) {
+        return null;
       }
-    },
-    transferPersonalSpace: async (_, { requestId }) => {
-      try {
-        await userProfileApp.transferPersonalSpace(
-          requestId as UserTransferRequestId
-        );
 
-        return { success: true };
-      } catch (error) {
-        throw mapToGraphQLError(error, UnknownErrorCode.TransferMeError);
+      return UserHelper.mapUserToGraphqlUser(user);
+    } catch (error) {
+      throw mapToGraphQLError(
+        error,
+        UnknownErrorCode.AcceptUserInPendingOrgaError
+      );
+    }
+  };
+
+  @Guarded(
+    manageOrganizationUsers<MutationRemovePendingUserFromOrganizationArgs>(
+      fromArg('organization_id')
+    ).targets(belongTo('User_Organization_Pending', ({ user_id }) => [user_id]))
+  )
+  static readonly removePendingUserFromOrganization: NonNullable<
+    MutationResolvers['removePendingUserFromOrganization']
+  > = async (_, { user_id, organization_id }) => {
+    try {
+      const user = await UserOrganizationApp.removePendingUserFromOrganization({
+        userId: user_id,
+        organizationId: organization_id,
+      });
+
+      const graphQLUser = UserHelper.mapUserToGraphqlUser(user);
+      await dispatch(
+        'UserPending',
+        'delete',
+        {
+          ...graphQLUser,
+          pending_organization_id: organization_id,
+        } as User,
+        'User'
+      );
+
+      return graphQLUser;
+    } catch (error) {
+      throw mapToGraphQLError(
+        error,
+        UnknownErrorCode.RemoveUserFromPendingOrgaError
+      );
+    }
+  };
+
+  @Public()
+  static readonly login: NonNullable<MutationResolvers['login']> = async (
+    _,
+    args,
+    { req, res }
+  ) => {
+    try {
+      const loggedUser = await UserAuthApp.login(req, res, args);
+      if (loggedUser) {
+        return UserHelper.mapUserToGraphqlUser(loggedUser);
       }
-    },
-    changeSelectedOrganization: async (
-      _,
-      { organization_id },
-      portalContext
-    ) => {
-      try {
-        const user =
-          await UserOrganizationApp.changeSelectedOrganization(organization_id);
 
-        portalContext.req.session.user = user;
-        portalContext.req.session.save();
-        portalContext.user = user;
-
-        return UserHelper.mapUserToGraphqlUser(user);
-      } catch (error) {
-        throw mapToGraphQLError(error);
+      return undefined;
+    } catch (error) {
+      if (getErrorMessage(error).includes(ErrorCode.UserDisabled)) {
+        throw ForbiddenAccess(ErrorCode.YouCanNotLogin);
       }
-    },
-    removeUserFromOrganization: async (_, { user_id, organization_id }) => {
-      try {
-        const user = await UserOrganizationApp.removeUserFromOrganization({
-          userId: user_id,
-          organizationId: organization_id,
-        });
-        return UserHelper.mapUserToGraphqlUser(user);
-      } catch (error) {
-        throw mapToGraphQLError(
-          error,
-          UnknownErrorCode.RemoveUserFromOrgaError
-        );
-      }
-    },
-    bulkRemovePendingUserFromOrganization: async (
-      _,
-      { input },
-      context: PortalContext
-    ) => {
-      try {
-        const { ids, searchTerm, filters, excludedIds } = input;
-        await UserAdminApp.bulkRemovePendingUserFromOrganization(
-          context.user.selected_organization_id,
-          ids ?? [],
-          searchTerm ?? undefined,
-          filters ?? [],
-          excludedIds ?? []
-        );
 
-        return { success: true };
-      } catch (error) {
-        throw mapToGraphQLError(
-          error,
-          UnknownErrorCode.RemoveUserFromPendingOrgaError
-        );
-      }
-    },
-    bulkAcceptPendingUserInOrganization: async (
-      _,
-      { input },
-      context: PortalContext
-    ) => {
-      try {
-        const { ids, searchTerm, filters, excludedIds } = input;
+      throw mapToGraphQLError(error);
+    }
+  };
 
-        await UserAdminApp.bulkAcceptPendingUserInOrganization(
-          context.user.selected_organization_id,
-          ids ?? [],
-          searchTerm ?? undefined,
-          filters ?? [],
-          excludedIds ?? []
-        );
-        return { success: true };
-      } catch (error) {
-        throw mapToGraphQLError(
-          error,
-          UnknownErrorCode.AcceptUserInPendingOrgaError
-        );
-      }
-    },
-    acceptPendingUserInOrganization: async (
-      _,
-      { user_id, organization_id }
-    ) => {
-      try {
-        const user = await UserOrganizationApp.acceptPendingUserInOrganization({
-          userId: user_id,
-          organizationId: organization_id,
-        });
+  @Guarded(sessionCallerGuard())
+  static readonly logout: NonNullable<MutationResolvers['logout']> = async (
+    _,
+    __,
+    { user, req, res }
+  ) => UserAuthApp.logout(user, req, res);
 
-        if (!user) {
-          return null;
-        }
-
-        return UserHelper.mapUserToGraphqlUser(user);
-      } catch (error) {
-        throw mapToGraphQLError(
-          error,
-          UnknownErrorCode.AcceptUserInPendingOrgaError
-        );
-      }
-    },
-    removePendingUserFromOrganization: async (
-      _,
-      { user_id, organization_id }
-    ) => {
-      try {
-        const user =
-          await UserOrganizationApp.removePendingUserFromOrganization({
-            userId: user_id,
-            organizationId: organization_id,
-          });
-
-        const graphQLUser = UserHelper.mapUserToGraphqlUser(user);
-        await dispatch(
-          'UserPending',
-          'delete',
-          {
-            ...graphQLUser,
-            pending_organization_id: organization_id,
-          } as User,
-          'User'
-        );
-
-        return graphQLUser;
-      } catch (error) {
-        throw mapToGraphQLError(
-          error,
-          UnknownErrorCode.RemoveUserFromPendingOrgaError
-        );
-      }
-    },
-    login: async (_, args, { req, res }) => {
-      try {
-        const loggedUser = await UserAuthApp.login(req, res, args);
-        if (loggedUser) {
-          return UserHelper.mapUserToGraphqlUser(loggedUser);
-        }
-
-        return undefined;
-      } catch (error) {
-        if (getErrorMessage(error).includes(ErrorCode.UserDisabled)) {
-          throw ForbiddenAccess(ErrorCode.YouCanNotLogin);
-        }
-
-        throw mapToGraphQLError(error);
-      }
-    },
-    logout: async (_, __, { user, req, res }) => {
-      return UserAuthApp.logout(user, req, res);
-    },
-    contactUs: async (
+  // The guard lets in a session or a platform with its id and token, which the resolver tells apart by platformCaller
+  @Guarded(sessionOrPlatformCallerGuard())
+  static readonly contactUs: NonNullable<MutationResolvers['contactUs']> =
+    async (
       _,
       { message, platformIdentifier, platformId, deploymentRequestType },
       portalContext
     ) => {
       try {
-        const platformToken = extractPlatformToken(portalContext.req);
-
-        if (portalContext.user) {
-          await UserContactApp.contactSales({
+        const { platformCaller } = portalContext;
+        if (platformCaller) {
+          await UserContactApp.contactSalesFromPlatform({
             message: message ?? undefined,
-            platformToken: platformToken ?? undefined,
-            platformId: platformId ?? undefined,
-            platformIdentifier: platformIdentifier ?? undefined,
-            deploymentRequestType: deploymentRequestType ?? undefined,
+            match: platformCaller,
           });
           return { success: true };
         }
 
-        // Without a Hub session, only a platform calling with its own assertion, or its own id and token, can send a
-        // message. The platform id argument is the Hub user's choice of trial: a platform is known by its headers. A
-        // trial that has not registered yet is known by its token alone.
-        await handlePlatformAuthentication(
-          await authenticatePlatform(portalContext.req, {
-            activeOnly: true,
-            allowUnboundTrial: true,
-          }),
-          {
-            [PlatformAuthenticationOutcome.MISSING]: () => {
-              throw new Error(ErrorCode.InvalidPlatformToken);
-            },
-            [PlatformAuthenticationOutcome.REFUSED]: ({ code }) => {
-              throw buildPlatformAuthenticationError(code);
-            },
-            [PlatformAuthenticationOutcome.REJECTED]: () => {
-              throw new Error(ErrorCode.InvalidPlatformToken);
-            },
-            [PlatformAuthenticationOutcome.AUTHENTICATED]: ({ match }) =>
-              UserContactApp.contactSalesFromPlatform({
-                message: message ?? undefined,
-                match,
-              }),
-          }
-        );
+        await UserContactApp.contactSales({
+          message: message ?? undefined,
+          platformToken: extractPlatformToken(portalContext.req) ?? undefined,
+          platformId: platformId ?? undefined,
+          platformIdentifier: platformIdentifier ?? undefined,
+          deploymentRequestType: deploymentRequestType ?? undefined,
+        });
         return { success: true };
       } catch (error) {
         // Its own code tells the platform to reconnect: mapping it would leave only UNAUTHENTICATED.
@@ -397,8 +486,19 @@ const resolvers: Resolvers = {
         }
         throw mapToGraphQLError(error, UnknownErrorCode.HubspotError);
       }
-    },
+    };
+}
+
+const resolvers: Resolvers = {
+  UserId: createRelayIdScalar<UserId>('User'),
+  User: {
+    // For the caller of a request authenticated by an API token, the readers keep only what the token reaches
+    organizations: ({ id }, _) => UserDomain.getOrganizations(id),
+    capabilities: ({ id }, _) => UserDomain.getCapabilities(id),
+    roles_portal: ({ id }, _) => UserDomain.getRolesPortal(id),
   },
+  Query: { ...UserQueries },
+  Mutation: { ...UserMutations },
   Subscription: {
     User: {
       subscribe: async (_, args, context, info) => {

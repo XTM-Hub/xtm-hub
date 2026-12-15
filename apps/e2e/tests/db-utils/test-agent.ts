@@ -3,6 +3,13 @@ import { expect } from '../fixtures/baseFixtures';
 import { getUserOrganizationCapabilityNames } from './capability.helper';
 import { DocumentNode } from 'graphql/language';
 
+// What an operation answers when it refuses the caller: the `@auth` directive, or the code of a guard that denied
+const DENIAL_MARKERS = [
+  'Not authorized',
+  'MISSING_CAPABILITY_ON_ORGANIZATION',
+  'FORBIDDEN_ACCESS',
+];
+
 export class TestAgent {
   private constructor(
     private userEmail: string,
@@ -57,7 +64,9 @@ export class TestAgent {
     const response = await this.apiClient.callGraphQL(query, variables);
 
     const responseBody = (await response.body()).toString();
-    const isAuthorized = !responseBody.includes('Not authorized');
+    const isAuthorized = !DENIAL_MARKERS.some((marker) =>
+      responseBody.includes(marker)
+    );
     expect(isAuthorized).toBe(shouldBeAuthorized ?? true);
   }
 }

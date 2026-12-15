@@ -46,6 +46,13 @@ import Organization, {
   OrganizationInitializer,
   OrganizationMutator,
 } from '../../src/model/kanel/public/Organization';
+import ProductRelease, {
+  ProductReleaseInitializer,
+  ProductReleaseMutator,
+} from '../../src/model/kanel/public/ProductRelease';
+import ProductReleaseSection, {
+  ProductReleaseSectionInitializer,
+} from '../../src/model/kanel/public/ProductReleaseSection';
 import ProductVersion, {
   ProductVersionId,
   ProductVersionInitializer,
@@ -374,6 +381,30 @@ export const TestHelper = {
       field: VotableFeatureMutator
     ): Promise<VotableFeature[]> => {
       return db<VotableFeature[]>('VotableFeature').where(field).select('*');
+    },
+  },
+  productRelease: {
+    create: async (
+      data?: ProductReleaseInitializer
+    ): Promise<ProductRelease> => {
+      const [productRelease] = await db<ProductRelease>('ProductRelease')
+        .insert({ ...data })
+        .returning('*');
+      return productRelease!;
+    },
+    delete: async (field: ProductReleaseMutator): Promise<void> => {
+      await db<ProductRelease>('ProductRelease').where(field).del();
+    },
+  },
+  productReleaseSection: {
+    create: async (
+      data: Partial<ProductReleaseSectionInitializer> &
+        Pick<ProductReleaseSectionInitializer, 'product_release_id'>
+    ): Promise<ProductReleaseSection> => {
+      const [section] = await db<ProductReleaseSection>('ProductReleaseSection')
+        .insert({ product: FiligranProduct.Opencti, ...data })
+        .returning('*');
+      return section!;
     },
   },
   featureVote: {

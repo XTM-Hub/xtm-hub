@@ -3,12 +3,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { db } from '../../../knexfile';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
-  contextAdminSecondOrgaForGuards,
+  contextAdminSecondOrga,
   contextRegistererUserSecondOrga,
   contextSimpleUserFiligran2,
   contextSystemToken,
   GRAPHQL_RESOLVE_INFO,
-  requestContextAdminSecondOrgaForGuards,
+  requestContextAdminSecondOrga,
   requestContextSystemUserManageDeployment,
   TEST_ORGANIZATIONS,
 } from '../../../tests/tests.const';
@@ -60,7 +60,7 @@ describe('deployment resolver', () => {
   });
   describe('createDeploymentRequest', () => {
     beforeEach(() => {
-      requestContext.set(requestContextAdminSecondOrgaForGuards);
+      requestContext.set(requestContextAdminSecondOrga);
     });
     it('should return the bundle deployment request created', async () => {
       const deployment = await resolver.Mutation!.createDeploymentRequest!(
@@ -84,7 +84,7 @@ describe('deployment resolver', () => {
             source: DeploymentRequestSource.Xtmhub,
           },
         },
-        contextAdminSecondOrgaForGuards,
+        contextAdminSecondOrga,
         GRAPHQL_RESOLVE_INFO
       );
       expect(deployment).toMatchObject({
@@ -374,7 +374,7 @@ describe('deployment resolver — unit tests', () => {
           deploymentRequestId,
           cancellationReason: 'reason',
         },
-        contextAdminSecondOrgaForGuards,
+        contextAdminSecondOrga,
         GRAPHQL_RESOLVE_INFO
       );
 
@@ -397,7 +397,7 @@ describe('deployment resolver — unit tests', () => {
           deploymentRequestId,
           cancellationReason: 'reason',
         },
-        contextAdminSecondOrgaForGuards,
+        contextAdminSecondOrga,
         GRAPHQL_RESOLVE_INFO
       );
 

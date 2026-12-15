@@ -88,6 +88,12 @@ const COLUMN_ENUM_MAP = {
   ProductVersion: {
     product: 'FiligranProduct',
   },
+  ProductRelease: {
+    status: 'ProductReleaseStatus',
+  },
+  ProductReleaseSection: {
+    product: 'FiligranProduct',
+  },
   SaasManagerInstance: {
     health_issues: 'SaasPlatformHealthIssue',
   },
