@@ -138,6 +138,29 @@ describe('renderEmail', () => {
       expect(html.match(/>\s*Approve\s*</g)).toHaveLength(2);
     });
 
+    it('should explain who is waiting, what each action does and when the reminder stops', async () => {
+      const html = await renderEmail('organization_pending_user_digest', {
+        adminName: 'Admin',
+        adminEmail: 'admin@test.com',
+        organizationName: 'Acme',
+        users: [
+          buildDigestUser({
+            firstName: 'Solo',
+            lastName: 'User',
+            email: 'solo@test.com',
+          }),
+        ],
+        userCount: 1,
+        requestLabel: 'request',
+      });
+      const text = html.replace(/\s+/g, ' ');
+      expect(text).toContain('administrator of the');
+      expect(text).toContain('1 person is waiting to join');
+      expect(text).toContain('Acme');
+      expect(text).toContain('email address from your organization’s domain');
+      expect(text).toContain('It stops as soon as every request has been');
+    });
+
     it('should render an empty list when users array is empty', async () => {
       const html = await renderEmail('organization_pending_user_digest', {
         adminName: 'Admin',

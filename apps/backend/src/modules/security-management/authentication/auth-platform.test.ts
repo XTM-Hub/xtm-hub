@@ -143,6 +143,7 @@ describe('initAuthPlatform', () => {
       ${btoa('https://evil.test')}                 | ${'/app'}                              | ${'absolute url rejected'}
       ${btoa('//evil.test')}                       | ${'/app'}                              | ${'protocol-relative url rejected'}
       ${btoa('/\\evil.test')}                      | ${'/app'}                              | ${'backslash url rejected'}
+      ${btoa('/.//evil.test')}                     | ${'/app'}                              | ${'dot-segment path normalised to a double slash rejected'}
       ${btoa('/app\r\nx: y')}                      | ${'/app'}                              | ${'CRLF payload rejected'}
       ${'not-base64-!!'}                           | ${'/app'}                              | ${'malformed base64 redirect'}
       ${''}                                        | ${'/app'}                              | ${'empty redirect param'}

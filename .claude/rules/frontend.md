@@ -64,8 +64,8 @@ Use them instead of deep relative paths.
 
 ## UI components
 
-`@filigran/design-system` is Filigran's design system and the library for all UI. How to use it, and how to rebuild
-what it lacks, is in [`design-system.md`](design-system.md).
+`@filigran/design-system` is Filigran's design system and the library for all UI. How to use it, and what to do when
+it lacks a component, is in [`design-system.md`](design-system.md).
 
 - Icons: the design system's `<Icon name>` in new code; `@filigran/icon` remains in existing code until it migrates
 - Styling: TailwindCSS 4, themed by `@filigran/design-system/tokens/theme.css`, imported in `styles/globals.css`

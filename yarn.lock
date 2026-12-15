@@ -2848,9 +2848,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@filigran/design-system@npm:1.14.0":
-  version: 1.14.0
-  resolution: "@filigran/design-system@npm:1.14.0"
+"@filigran/design-system@npm:1.16.0":
+  version: 1.16.0
+  resolution: "@filigran/design-system@npm:1.16.0"
   dependencies:
     "@dnd-kit/core": "npm:^6.3.1"
     "@dnd-kit/sortable": "npm:^10.0.0"
@@ -2891,7 +2891,7 @@ __metadata:
     react-dom: ^19.0.0
   bin:
     filigran-design-system: bin/install-skills.mjs
-  checksum: 10/fad8dc28e65fc18191e92c51112a8caca2b8d2af811eb8ecdf071043f8e7125116acc0005e396403d286d93d43d4261aab12feb39efc98e2a79c9bcb511b5f5f
+  checksum: 10/29938e838039767d277adbaa6df41e8252e3759622dfdff1794c025b41ff6ee7d56439e158328c65a8e1350565b3ec452c0f66ca75afb1481e2dc83ad6c3c1c8
   languageName: node
   linkType: hard
 
@@ -9713,7 +9713,7 @@ __metadata:
     knex: "catalog:"
     migrate: "npm:^2.1.0"
     node-cron: "npm:4.6.0"
-    nodemailer: "npm:9.0.5"
+    nodemailer: "npm:10.1.4"
     openid-client: "npm:6.8.9"
     passport: "npm:0.7.0"
     pg: "catalog:"
@@ -9740,7 +9740,7 @@ __metadata:
     "@dnd-kit/modifiers": "npm:9.0.0"
     "@dnd-kit/sortable": "npm:10.0.0"
     "@dnd-kit/utilities": "npm:3.2.2"
-    "@filigran/design-system": "npm:1.14.0"
+    "@filigran/design-system": "npm:1.16.0"
     "@filigran/icon": "npm:0.24.3"
     "@graphql-codegen/cli": "catalog:"
     "@graphql-codegen/typescript": "catalog:"
@@ -17142,10 +17142,10 @@ __metadata:
   languageName: node
   linkType: hard
 
-"nodemailer@npm:9.0.5":
-  version: 9.0.5
-  resolution: "nodemailer@npm:9.0.5"
-  checksum: 10/22a56ec9585d3239dadc603f52e2d1da8194603f44dbba0de9c2291e180c7109a95c29e68e0e54e5fa586e38674e4e11d29e73f440fb338fd1d7e9bccbe6e497
+"nodemailer@npm:10.1.4":
+  version: 10.1.4
+  resolution: "nodemailer@npm:10.1.4"
+  checksum: 10/512356b0eae46b08a146c4f3f54d4f863928a9403e95d0c32aff4cb3948e24aab0fbf2819cd3c3404ccb817e2e3d8ff4c16e36d8212bc33c0ea86bf55fee97d3
   languageName: node
   linkType: hard
 

@@ -1,4 +1,4 @@
-# Adds a real OpenAEV (rolling image) to docker-compose-ci.yml for the platform registration e2e tests.
+# Adds a real OpenAEV (rolling image) to docker-compose-ci.yml for the platform registration and news feed e2e tests.
 # Usage: docker compose -f docker-compose-ci.yml -f docker-compose-ci-openaev.yml run e2e ...
 services:
   openaev:
@@ -49,6 +49,10 @@ services:
       - OPENAEV_XTM_HUB_ENABLE=true
       - OPENAEV_XTM_HUB_URL=http://frontend:3000
       - OPENAEV_XTM_HUB_CONNECTIVITY-EMAIL-ENABLE=false
+      # OpenAEV pulls the XTM Hub news feed only from its XTM Hub collector, disabled and hourly by default: enabled,
+      # and every second for the news feed test.
+      - OPENAEV_XTM_HUB_COLLECTOR_ENABLE=true
+      - OPENAEV_XTM_HUB_COLLECTOR_NEWS-FEED-INTERVAL=1
     healthcheck:
       # The image has no curl or wget: request the health endpoint over bash's /dev/tcp.
       test:

@@ -95,6 +95,47 @@ describe('toSafeRedirectPath', () => {
     });
   });
 
+  describe('paths that resolve to a scheme-relative form', () => {
+    it.each`
+      url                    | description
+      ${'/.//evil.com'}      | ${'dot segment followed by a double slash'}
+      ${'/./\\evil.com'}     | ${'dot segment followed by a slash-backslash'}
+      ${'/..//evil.com'}     | ${'parent segment followed by a double slash'}
+      ${'/a/..//evil.com'}   | ${'parent segment collapsing into a double slash'}
+      ${'/%2e//evil.com'}    | ${'percent-encoded dot segment (lowercase)'}
+      ${'/%2E//evil.com'}    | ${'percent-encoded dot segment (uppercase)'}
+      ${'/%2e%2e//evil.com'} | ${'percent-encoded parent segment'}
+      ${'/%2e/\\evil.com'}   | ${'percent-encoded dot segment then slash-backslash'}
+      ${'/./\\\\evil.com'}   | ${'dot segment followed by a double backslash'}
+      ${'/.//'}              | ${'dot segment collapsing into a bare double slash'}
+      ${'/.//evil.com?x#y'}  | ${'dot-segment path with a query and a fragment'}
+    `('rejects $description', ({ url }) => {
+      expect(toSafeRedirectPath(url)).toBeUndefined();
+      expect(logApp.warn).toHaveBeenCalledWith(
+        'Unsafe redirect path rejected (CWE-601)',
+        { url }
+      );
+    });
+  });
+
+  describe('dot-segment paths that stay on the same site', () => {
+    it.each`
+      url                 | expected            | description
+      ${'/app/./x'}       | ${'/app/x'}         | ${'current-directory segment removed'}
+      ${'/a/../b'}        | ${'/b'}             | ${'parent segment resolved'}
+      ${'/.'}             | ${'/'}              | ${'lone current-directory segment'}
+      ${'/..'}            | ${'/'}              | ${'lone parent segment'}
+      ${'/app//x'}        | ${'/app//x'}        | ${'non-leading double slash kept'}
+      ${'/a//b'}          | ${'/a//b'}          | ${'non-leading double slash kept'}
+      ${'/%2fevil.com'}   | ${'/%2fevil.com'}   | ${'percent-encoded slash kept'}
+      ${'/.%2F/evil.com'} | ${'/.%2F/evil.com'} | ${'dot followed by an encoded slash'}
+      ${'/.\\evil.com'}   | ${'/evil.com'}      | ${'dot segment with a backslash'}
+    `('keeps $description', ({ url, expected }) => {
+      expect(toSafeRedirectPath(url)).toBe(expected);
+      expect(logApp.warn).not.toHaveBeenCalled();
+    });
+  });
+
   describe('control characters', () => {
     it.each`
       url                          | description
@@ -182,6 +223,15 @@ describe('resolveSessionReferer', () => {
       'Unsafe redirect path rejected (CWE-601)',
       { url: '//evil.com' }
     );
+  });
+
+  it('returns undefined and warns for a base64-encoded dot-segment path that normalises to a double slash', () => {
+    expect(resolveSessionReferer(btoa('/.//evil.com'))).toBeUndefined();
+    expect(logApp.warn).toHaveBeenCalledWith(
+      'Unsafe redirect path rejected (CWE-601)',
+      { url: '/.//evil.com' }
+    );
+    expect(logApp.error).not.toHaveBeenCalled();
   });
 
   it('returns undefined and warns for a base64-encoded javascript: URL', () => {

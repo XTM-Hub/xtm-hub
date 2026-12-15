@@ -191,8 +191,10 @@ export const templateSubjects: {
     } free trial!`,
   free_trial_bundle_user_added: () =>
     `You’ve Been Added to an ${BUNDLE_PLATFORM_NAME} Trial`,
-  organization_pending_user_digest: () =>
-    'XTM Hub - Users Requesting to Join Your Organization',
+  organization_pending_user_digest: (
+    params: OrganizationPendingUserDigestModel
+  ) =>
+    `XTM Hub - ${params.userCount} pending ${params.requestLabel} to join ${params.organizationName}`,
   admin_saas_bundle_requested: (params: AdminSaasBundleRequestedModel) => {
     return `New ${BUNDLE_PLATFORM_NAME} Trial Has Been Launched on XTM Hub by ${params.organizationName}`;
   },
