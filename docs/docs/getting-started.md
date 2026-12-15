@@ -89,10 +89,8 @@ Create a local configuration file at `apps/backend/config/local.json`:
 > They were named `minio` (`MINIO_*`) before; the backend reads the former names too, with a warning at startup. For
 > each setting, the source of highest priority that sets either name decides
 > (environment variables over `local.json`), and `s3` wins when a same source sets both. An empty environment variable
-> counts as unset, as for every setting.
-> A database that has not applied migration `20260119162707_add-integration-feed-url` yet (it first shipped in XTM Hub
-> v1.18.0) must first be upgraded to a release from v1.18.0 up to the one before 3.26XXXX.0: that migration reads only the former `minio` names, without their
-> default values, and otherwise leaves the feed documents without their `feed_url` metadata.
+> counts as unset, as for every setting. A generic `S3_*` variable already present in a deployment's environment for
+> another purpose therefore takes precedence over the `MINIO_*` value of the same setting.
 
 ### 4. Start development environment
 

@@ -2,29 +2,49 @@ import * as s3 from '@aws-sdk/client-s3';
 import { S3Client } from '@aws-sdk/client-s3';
 import config from 'config';
 
+// Storage settings: the `s3` section, or the former `minio` names (the Helm chart passes MINIO_*), resolved with the
+// rule of src/thirdparty/minio/storage-config.ts: the highest node-config source setting either name decides, and `s3`
+// wins inside a same source. Plain JS: knex migrations run outside the bundle and cannot import that TypeScript module.
+const isSetIn = (source, section, key) => {
+  const settings = source.parsed?.[section];
+  return (
+    typeof settings === 'object' &&
+    settings !== null &&
+    settings[key] !== undefined
+  );
+};
+
+const storageConfig = (key) => {
+  const source = [...config.util.getConfigSources()]
+    .reverse()
+    .find((s) => isSetIn(s, 's3', key) || isSetIn(s, 'minio', key));
+  const section = source && !isSetIn(source, 's3', key) ? 'minio' : 's3';
+  return config.get(`${section}.${key}`);
+};
+
 const getEndpoint = () => {
   // If using AWS S3, unset the endpoint to let the library choose the best endpoint
-  if (config.get('minio.endpoint') === 's3.amazonaws.com') {
+  if (storageConfig('endpoint') === 's3.amazonaws.com') {
     return undefined;
   }
-  return `${config.get('minio.useSsl') === 'true' ? 'https' : 'http'}://${config.get('minio.endpoint')}:${config.get('minio.port')}`;
+  return `${storageConfig('useSsl') === 'true' ? 'https' : 'http'}://${storageConfig('endpoint')}:${storageConfig('port')}`;
 };
 
 const downloadFile = async (minio_name) => {
   const s3Client = new S3Client({
-    region: config.get('minio.region'),
+    region: storageConfig('region'),
     endpoint: getEndpoint(),
     forcePathStyle: true,
     credentials: {
-      accessKeyId: config.get('minio.accessKeyId'),
-      secretAccessKey: config.get('minio.secretAccessKey'),
+      accessKeyId: storageConfig('accessKeyId'),
+      secretAccessKey: storageConfig('secretAccessKey'),
     },
-    tls: config.get('minio.useSsl') === 'true',
+    tls: storageConfig('useSsl') === 'true',
   });
 
   const object = await s3Client.send(
     new s3.GetObjectCommand({
-      Bucket: config.get('minio.bucketName'),
+      Bucket: storageConfig('bucketName'),
       Key: minio_name,
     })
   );

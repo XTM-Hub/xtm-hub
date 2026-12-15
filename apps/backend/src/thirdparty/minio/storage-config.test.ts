@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   getStorageConfig,
+  logStorageConfigDeprecations,
   resolveStorageSection,
   storageConfigDeprecations,
   StorageConfigSource,
@@ -10,6 +11,12 @@ import {
 const configMock = vi.hoisted(() => ({
   sources: [] as { name: string; parsed: unknown }[],
   values: {} as Record<string, unknown>,
+}));
+
+const loggerMock = vi.hoisted(() => ({ warn: vi.fn() }));
+
+vi.mock('../../utils/app-logger.util', () => ({
+  logApp: { warn: loggerMock.warn },
 }));
 
 vi.mock('config', () => ({
@@ -71,6 +78,7 @@ const allSettings = (value: string) => ({
 beforeEach(() => {
   configMock.sources = [];
   configMock.values = {};
+  loggerMock.warn.mockReset();
 });
 
 describe('resolveStorageSection', () => {
@@ -371,6 +379,54 @@ describe('storageConfigDeprecations without sources', () => {
 
     // Then
     expect(deprecations.used).toEqual(['minio.endpoint / MINIO_ENDPOINT']);
+  });
+});
+
+const USED_MESSAGE =
+  '[S3] The minio configuration is deprecated, rename it to s3';
+const IGNORED_MESSAGE =
+  '[S3] Former minio configuration ignored, the s3 name is set';
+const SHADOWED_MESSAGE =
+  '[S3] s3 configuration ignored, a minio name of higher priority is set';
+
+describe('logStorageConfigDeprecations', () => {
+  it('should log each list of names under its own message', () => {
+    // Given
+    const sources = [
+      packagedDefaults,
+      source(LOCAL_FILE, {
+        s3: { endpoint: NEW_ENDPOINT },
+        minio: { port: FORMER_PORT },
+      }),
+      source(ENV_VARIABLES, {
+        s3: { port: NEW_PORT },
+        minio: { endpoint: FORMER_ENDPOINT },
+      }),
+    ];
+
+    // When
+    logStorageConfigDeprecations(sources);
+
+    // Then
+    expect(loggerMock.warn.mock.calls).toEqual([
+      [USED_MESSAGE, { keys: ['minio.endpoint / MINIO_ENDPOINT'] }],
+      [IGNORED_MESSAGE, { keys: ['minio.port / MINIO_PORT'] }],
+      [SHADOWED_MESSAGE, { keys: ['s3.endpoint / S3_ENDPOINT'] }],
+    ]);
+  });
+
+  it('should log nothing when only the new names are set', () => {
+    // Given
+    const sources = [
+      packagedDefaults,
+      source(ENV_VARIABLES, { s3: { endpoint: NEW_ENDPOINT } }),
+    ];
+
+    // When
+    logStorageConfigDeprecations(sources);
+
+    // Then
+    expect(loggerMock.warn).not.toHaveBeenCalled();
   });
 });
 

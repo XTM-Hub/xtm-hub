@@ -13,31 +13,14 @@ import { DocumentHelper } from '../../modules/document/document.helper';
 import { Upload } from '../../modules/document/document.uploads.helper';
 import { logApp } from '../../utils/app-logger.util';
 import { getErrorMessage, toError } from '../../utils/error/error-guard.util';
-import { getStorageConfig } from './storage-config';
+import { getS3ClientConfig, getStorageConfig } from './storage-config';
 import {
   isObjectNotFoundError,
   StorageUnavailableError,
 } from './storage-error';
 import { MinioFile, UploadedFile } from './types';
 
-const getEndpoint = () => {
-  // If using AWS S3, unset the endpoint to let the library choose the best endpoint
-  if (getStorageConfig('endpoint') === 's3.amazonaws.com') {
-    return undefined;
-  }
-  return `${getStorageConfig('useSsl') === 'true' ? 'https' : 'http'}://${getStorageConfig('endpoint')}:${getStorageConfig('port')}`;
-};
-
-const s3Client = new S3Client({
-  region: getStorageConfig('region'),
-  endpoint: getEndpoint(),
-  forcePathStyle: true,
-  credentials: {
-    accessKeyId: getStorageConfig('accessKeyId'),
-    secretAccessKey: getStorageConfig('secretAccessKey'),
-  },
-  tls: getStorageConfig('useSsl') === 'true' ? true : false,
-});
+const s3Client = new S3Client(getS3ClientConfig());
 
 const getStoredObject = async (minioName: string) => {
   try {

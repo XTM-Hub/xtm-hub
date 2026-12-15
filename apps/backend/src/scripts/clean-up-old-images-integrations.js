@@ -1,8 +1,11 @@
-// Run from apps/backend with tsx (it imports TypeScript): npx tsx src/scripts/clean-up-old-images-integrations.js
+// Run with tsx (it imports TypeScript): yarn workspace @xtm-hub/backend tsx src/scripts/clean-up-old-images-integrations.js
 import { DeleteObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import config from 'config';
 import Knex from 'knex';
-import { getStorageConfig } from '../thirdparty/minio/storage-config';
+import {
+  getS3ClientConfig,
+  getStorageConfig,
+} from '../thirdparty/minio/storage-config';
 
 const knex = Knex({
   client: 'pg',
@@ -19,18 +22,7 @@ const knex = Knex({
   pool: { min: 0, max: 5 },
 });
 
-const s3Client = new S3Client({
-  region: getStorageConfig('region'),
-  endpoint:
-    getStorageConfig('endpoint') === 's3.amazonaws.com'
-      ? undefined
-      : `${getStorageConfig('useSsl') === 'true' ? 'https' : 'http'}://${getStorageConfig('endpoint')}:${getStorageConfig('port')}`,
-  credentials: {
-    accessKeyId: getStorageConfig('accessKeyId'),
-    secretAccessKey: getStorageConfig('secretAccessKey'),
-  },
-  forcePathStyle: true,
-});
+const s3Client = new S3Client(getS3ClientConfig());
 
 async function run() {
   const documents = await knex('Document')
