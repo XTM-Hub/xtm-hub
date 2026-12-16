@@ -2269,6 +2269,7 @@ export type PublicDocumentSlugInfo = {
 
 export type Query = {
   __typename?: 'Query';
+  activeUnfinishedEpics: Array<Epic>;
   /** Every platform registration, whatever its organization. searchTerm matches the title, URL, ids, tenant, organization and registerer. */
   adminRegisteredPlatforms: AdminRegisteredPlatformConnection;
   /** The current user's API tokens, revoked and expired ones included */
@@ -2315,7 +2316,6 @@ export type Query = {
   pendingUsers: UserConnection;
   platformAssociatedOrganization?: Maybe<Organization>;
   platformTrialStatus: PlatformTrialStatus;
-  productReleaseEpics: Array<Epic>;
   publicDocumentBySlug?: Maybe<Document>;
   publicDocumentSlugsByServiceSlug: Array<PublicDocumentSlugInfo>;
   publicDocuments: DocumentConnection;
@@ -2358,6 +2358,11 @@ export type Query = {
   votingRounds: Array<VotingRound>;
   xtmPlatformBundle?: Maybe<DeploymentRequest>;
   xtmonePlatformIntegrationStatus?: Maybe<XtmoneIntegrationStatus>;
+};
+
+
+export type QueryActiveUnfinishedEpicsArgs = {
+  product: FiligranProduct;
 };
 
 
@@ -2534,11 +2539,6 @@ export type QueryPlatformAssociatedOrganizationArgs = {
 
 export type QueryPlatformTrialStatusArgs = {
   organizationId: Scalars['OrganizationId']['input'];
-};
-
-
-export type QueryProductReleaseEpicsArgs = {
-  product: FiligranProduct;
 };
 
 
@@ -5613,6 +5613,7 @@ export type PublicDocumentSlugInfoResolvers<ContextType = PortalContext, ParentT
 }>;
 
 export type QueryResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['Query'] = ResolversParentTypes['Query']> = ResolversObject<{
+  activeUnfinishedEpics?: Resolver<Array<ResolversTypes['Epic']>, ParentType, ContextType, RequireFields<QueryActiveUnfinishedEpicsArgs, 'product'>>;
   adminRegisteredPlatforms?: Resolver<ResolversTypes['AdminRegisteredPlatformConnection'], ParentType, ContextType, RequireFields<QueryAdminRegisteredPlatformsArgs, 'first'>>;
   apiTokens?: Resolver<Array<ResolversTypes['ApiToken']>, ParentType, ContextType>;
   bundleProducts?: Resolver<Array<ResolversTypes['PlatformIdentifier']>, ParentType, ContextType, RequireFields<QueryBundleProductsArgs, 'serviceInstanceId'>>;
@@ -5646,7 +5647,6 @@ export type QueryResolvers<ContextType = PortalContext, ParentType extends Resol
   pendingUsers?: Resolver<ResolversTypes['UserConnection'], ParentType, ContextType, RequireFields<QueryPendingUsersArgs, 'first' | 'orderBy' | 'orderMode'>>;
   platformAssociatedOrganization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType, RequireFields<QueryPlatformAssociatedOrganizationArgs, 'platformId'>>;
   platformTrialStatus?: Resolver<ResolversTypes['PlatformTrialStatus'], ParentType, ContextType, RequireFields<QueryPlatformTrialStatusArgs, 'organizationId'>>;
-  productReleaseEpics?: Resolver<Array<ResolversTypes['Epic']>, ParentType, ContextType, RequireFields<QueryProductReleaseEpicsArgs, 'product'>>;
   publicDocumentBySlug?: Resolver<Maybe<ResolversTypes['Document']>, ParentType, ContextType, RequireFields<QueryPublicDocumentBySlugArgs, 'serviceInstanceId' | 'slug'>>;
   publicDocumentSlugsByServiceSlug?: Resolver<Array<ResolversTypes['PublicDocumentSlugInfo']>, ParentType, ContextType, RequireFields<QueryPublicDocumentSlugsByServiceSlugArgs, 'serviceInstanceSlug'>>;
   publicDocuments?: Resolver<ResolversTypes['DocumentConnection'], ParentType, ContextType, RequireFields<QueryPublicDocumentsArgs, 'first' | 'orderBy' | 'orderMode' | 'serviceInstanceId' | 'slug'>>;

@@ -3,7 +3,7 @@ import testRender from '@/utils/test/test-render';
 import { Drawer } from '@filigran/design-system';
 import {
   FiligranProduct,
-  useProductReleaseEpicsQuery,
+  useActiveUnfinishedEpicsQuery,
   useUpdateProductReleaseSectionMutation,
 } from '@graphql/generated';
 import { screen } from '@testing-library/react';
@@ -22,8 +22,8 @@ vi.mock('@graphql/generated', async (importOriginal) => {
   return {
     ...actual,
     useUpdateProductReleaseSectionMutation: vi.fn(),
-    useProductReleaseEpicsQuery: Object.assign(vi.fn(), {
-      getKey: actual.useProductReleaseEpicsQuery.getKey,
+    useActiveUnfinishedEpicsQuery: Object.assign(vi.fn(), {
+      getKey: actual.useActiveUnfinishedEpicsQuery.getKey,
     }),
   };
 });
@@ -60,10 +60,10 @@ describe('ProductReleaseForm', () => {
       vi.mocked(useUpdateProductReleaseSectionMutation),
       'success'
     );
-    vi.mocked(useProductReleaseEpicsQuery).mockReturnValue({
-      data: { productReleaseEpics: [EPIC] },
+    vi.mocked(useActiveUnfinishedEpicsQuery).mockReturnValue({
+      data: { activeUnfinishedEpics: [EPIC] },
       isLoading: false,
-    } as ReturnType<typeof useProductReleaseEpicsQuery>);
+    } as ReturnType<typeof useActiveUnfinishedEpicsQuery>);
   });
 
   it('should let the user edit the tab when they manage its product and it is not shared', () => {

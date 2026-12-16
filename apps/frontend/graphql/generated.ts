@@ -2278,6 +2278,7 @@ export type PublicDocumentSlugInfo = {
 
 export type Query = {
   __typename?: 'Query';
+  activeUnfinishedEpics: Array<Epic>;
   /** Every platform registration, whatever its organization. searchTerm matches the title, URL, ids, tenant, organization and registerer. */
   adminRegisteredPlatforms: AdminRegisteredPlatformConnection;
   /** The current user's API tokens, revoked and expired ones included */
@@ -2324,7 +2325,6 @@ export type Query = {
   pendingUsers: UserConnection;
   platformAssociatedOrganization: Maybe<Organization>;
   platformTrialStatus: PlatformTrialStatus;
-  productReleaseEpics: Array<Epic>;
   publicDocumentBySlug: Maybe<Document>;
   publicDocumentSlugsByServiceSlug: Array<PublicDocumentSlugInfo>;
   publicDocuments: DocumentConnection;
@@ -2367,6 +2367,11 @@ export type Query = {
   votingRounds: Array<VotingRound>;
   xtmPlatformBundle: Maybe<DeploymentRequest>;
   xtmonePlatformIntegrationStatus: Maybe<XtmoneIntegrationStatus>;
+};
+
+
+export type QueryActiveUnfinishedEpicsArgs = {
+  product: FiligranProduct;
 };
 
 
@@ -2543,11 +2548,6 @@ export type QueryPlatformAssociatedOrganizationArgs = {
 
 export type QueryPlatformTrialStatusArgs = {
   organizationId: Scalars['OrganizationId']['input'];
-};
-
-
-export type QueryProductReleaseEpicsArgs = {
-  product: FiligranProduct;
 };
 
 
@@ -4878,12 +4878,12 @@ export type DraftProductReleaseQueryVariables = Exact<{ [key: string]: never; }>
 
 export type DraftProductReleaseQuery = { draftProductRelease: { id: string, sections: Array<{ id: string, product: Types.FiligranProduct, description: string, shared_at: any, epics: Array<{ id: string, title: string }> }> } | null };
 
-export type ProductReleaseEpicsQueryVariables = Exact<{
+export type ActiveUnfinishedEpicsQueryVariables = Exact<{
   product: Types.FiligranProduct;
 }>;
 
 
-export type ProductReleaseEpicsQuery = { productReleaseEpics: Array<{ id: string, title: string }> };
+export type ActiveUnfinishedEpicsQuery = { activeUnfinishedEpics: Array<{ id: string, title: string }> };
 
 export type RegisteredPlatformsListQueryVariables = Exact<{
   input: Types.RegisteredPlatformsInput;
@@ -11001,9 +11001,9 @@ useInfiniteDraftProductReleaseQuery.getKey = (variables?: DraftProductReleaseQue
 useInfiniteDraftProductReleaseQuery.getRootKey = () => ['DraftProductRelease.infinite'] as const;
 useDraftProductReleaseQuery.fetcher = (client: GraphQLClient, variables?: DraftProductReleaseQueryVariables, headers?: RequestInit['headers']) => fetcher<DraftProductReleaseQuery, DraftProductReleaseQueryVariables>(client, DraftProductReleaseDocument, variables, headers);
 
-export const ProductReleaseEpicsDocument = new TypedDocumentString(`
-    query ProductReleaseEpics($product: FiligranProduct!) {
-  productReleaseEpics(product: $product) {
+export const ActiveUnfinishedEpicsDocument = new TypedDocumentString(`
+    query ActiveUnfinishedEpics($product: FiligranProduct!) {
+  activeUnfinishedEpics(product: $product) {
     ...ProductReleaseEpicFields
   }
 }
@@ -11012,50 +11012,50 @@ export const ProductReleaseEpicsDocument = new TypedDocumentString(`
   title
 }`);
 
-export const useProductReleaseEpicsQuery = <
-      TData = ProductReleaseEpicsQuery,
+export const useActiveUnfinishedEpicsQuery = <
+      TData = ActiveUnfinishedEpicsQuery,
       TError = unknown
     >(
       client: GraphQLClient,
-      variables: ProductReleaseEpicsQueryVariables,
-      options?: Omit<UseQueryOptions<ProductReleaseEpicsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<ProductReleaseEpicsQuery, TError, TData>['queryKey'] },
+      variables: ActiveUnfinishedEpicsQueryVariables,
+      options?: Omit<UseQueryOptions<ActiveUnfinishedEpicsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<ActiveUnfinishedEpicsQuery, TError, TData>['queryKey'] },
       headers?: RequestInit['headers']
     ) => {
     
-    return useQuery<ProductReleaseEpicsQuery, TError, TData>(
+    return useQuery<ActiveUnfinishedEpicsQuery, TError, TData>(
       {
-    queryKey: ['ProductReleaseEpics', variables],
-    queryFn: fetcher<ProductReleaseEpicsQuery, ProductReleaseEpicsQueryVariables>(client, ProductReleaseEpicsDocument, variables, headers),
+    queryKey: ['ActiveUnfinishedEpics', variables],
+    queryFn: fetcher<ActiveUnfinishedEpicsQuery, ActiveUnfinishedEpicsQueryVariables>(client, ActiveUnfinishedEpicsDocument, variables, headers),
     ...options
   }
     )};
 
-useProductReleaseEpicsQuery.getKey = (variables: ProductReleaseEpicsQueryVariables) => ['ProductReleaseEpics', variables];
-useProductReleaseEpicsQuery.getRootKey = () => ['ProductReleaseEpics'] as const;
-export const useInfiniteProductReleaseEpicsQuery = <
-      TData = InfiniteData<ProductReleaseEpicsQuery>,
+useActiveUnfinishedEpicsQuery.getKey = (variables: ActiveUnfinishedEpicsQueryVariables) => ['ActiveUnfinishedEpics', variables];
+useActiveUnfinishedEpicsQuery.getRootKey = () => ['ActiveUnfinishedEpics'] as const;
+export const useInfiniteActiveUnfinishedEpicsQuery = <
+      TData = InfiniteData<ActiveUnfinishedEpicsQuery>,
       TError = unknown
     >(
       client: GraphQLClient,
-      variables: ProductReleaseEpicsQueryVariables,
-      options: Omit<UseInfiniteQueryOptions<ProductReleaseEpicsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<ProductReleaseEpicsQuery, TError, TData>['queryKey'] },
+      variables: ActiveUnfinishedEpicsQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<ActiveUnfinishedEpicsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<ActiveUnfinishedEpicsQuery, TError, TData>['queryKey'] },
       headers?: RequestInit['headers']
     ) => {
     
-    return useInfiniteQuery<ProductReleaseEpicsQuery, TError, TData>(
+    return useInfiniteQuery<ActiveUnfinishedEpicsQuery, TError, TData>(
       (() => {
     const { queryKey: optionsQueryKey, ...restOptions } = options;
     return {
-      queryKey: optionsQueryKey ?? ['ProductReleaseEpics.infinite', variables],
-      queryFn: (metaData) => fetcher<ProductReleaseEpicsQuery, ProductReleaseEpicsQueryVariables>(client, ProductReleaseEpicsDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      queryKey: optionsQueryKey ?? ['ActiveUnfinishedEpics.infinite', variables],
+      queryFn: (metaData) => fetcher<ActiveUnfinishedEpicsQuery, ActiveUnfinishedEpicsQueryVariables>(client, ActiveUnfinishedEpicsDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
       ...restOptions
     }
   })()
     )};
 
-useInfiniteProductReleaseEpicsQuery.getKey = (variables: ProductReleaseEpicsQueryVariables) => ['ProductReleaseEpics.infinite', variables];
-useInfiniteProductReleaseEpicsQuery.getRootKey = () => ['ProductReleaseEpics.infinite'] as const;
-useProductReleaseEpicsQuery.fetcher = (client: GraphQLClient, variables: ProductReleaseEpicsQueryVariables, headers?: RequestInit['headers']) => fetcher<ProductReleaseEpicsQuery, ProductReleaseEpicsQueryVariables>(client, ProductReleaseEpicsDocument, variables, headers);
+useInfiniteActiveUnfinishedEpicsQuery.getKey = (variables: ActiveUnfinishedEpicsQueryVariables) => ['ActiveUnfinishedEpics.infinite', variables];
+useInfiniteActiveUnfinishedEpicsQuery.getRootKey = () => ['ActiveUnfinishedEpics.infinite'] as const;
+useActiveUnfinishedEpicsQuery.fetcher = (client: GraphQLClient, variables: ActiveUnfinishedEpicsQueryVariables, headers?: RequestInit['headers']) => fetcher<ActiveUnfinishedEpicsQuery, ActiveUnfinishedEpicsQueryVariables>(client, ActiveUnfinishedEpicsDocument, variables, headers);
 
 export const RegisteredPlatformsListDocument = new TypedDocumentString(`
     query RegisteredPlatformsList($input: RegisteredPlatformsInput!) {

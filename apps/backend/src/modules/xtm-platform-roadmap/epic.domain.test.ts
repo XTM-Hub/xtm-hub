@@ -164,7 +164,7 @@ describe('epicDomain', () => {
     });
   });
 
-  describe('loadProductReleaseEpics', () => {
+  describe('loadActiveUnfinishedEpics', () => {
     it('should return only the active unfinished epics of the product when inactive, finished and other product epics exist', async () => {
       // Given
       const releaseEpic = await givenEpic({
@@ -182,7 +182,7 @@ describe('epicDomain', () => {
       const createdIds = [releaseEpic.id, ...hidden.map(({ id }) => id)];
 
       // When
-      const result = await EpicDomain.loadProductReleaseEpics(
+      const result = await EpicDomain.loadActiveUnfinishedEpics(
         FiligranProduct.Opencti
       );
 

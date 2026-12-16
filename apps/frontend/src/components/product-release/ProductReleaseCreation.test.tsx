@@ -4,9 +4,9 @@ import {
   type DraftProductReleaseQuery,
   FiligranProduct,
   ServiceRestriction,
+  useActiveUnfinishedEpicsQuery,
   useCreateProductReleaseMutation,
   useDraftProductReleaseQuery,
-  useProductReleaseEpicsQuery,
   useServiceUserCapabilitiesQuery,
   useUpdateProductReleaseSectionMutation,
 } from '@graphql/generated';
@@ -31,8 +31,8 @@ vi.mock('@graphql/generated', async (importOriginal) => {
     }),
     useCreateProductReleaseMutation: vi.fn(),
     useUpdateProductReleaseSectionMutation: vi.fn(),
-    useProductReleaseEpicsQuery: Object.assign(vi.fn(), {
-      getKey: actual.useProductReleaseEpicsQuery.getKey,
+    useActiveUnfinishedEpicsQuery: Object.assign(vi.fn(), {
+      getKey: actual.useActiveUnfinishedEpicsQuery.getKey,
     }),
   };
 });
@@ -83,10 +83,10 @@ describe('ProductReleaseCreation', () => {
       vi.mocked(useUpdateProductReleaseSectionMutation),
       'success'
     );
-    vi.mocked(useProductReleaseEpicsQuery).mockReturnValue({
-      data: { productReleaseEpics: [] },
+    vi.mocked(useActiveUnfinishedEpicsQuery).mockReturnValue({
+      data: { activeUnfinishedEpics: [] },
       isLoading: false,
-    } as unknown as ReturnType<typeof useProductReleaseEpicsQuery>);
+    } as unknown as ReturnType<typeof useActiveUnfinishedEpicsQuery>);
   });
 
   it.each([
@@ -166,10 +166,10 @@ describe('ProductReleaseCreation', () => {
     // Given
     givenServiceCapabilities([ServiceRestriction.ManageOpencti]);
     givenCreationSucceeds();
-    vi.mocked(useProductReleaseEpicsQuery).mockReturnValue({
-      data: { productReleaseEpics: [EPIC] },
+    vi.mocked(useActiveUnfinishedEpicsQuery).mockReturnValue({
+      data: { activeUnfinishedEpics: [EPIC] },
       isLoading: false,
-    } as ReturnType<typeof useProductReleaseEpicsQuery>);
+    } as ReturnType<typeof useActiveUnfinishedEpicsQuery>);
     const { user } = renderCreation();
     await user.click(screen.getByRole('button', { name: CREATE }));
     await user.click(

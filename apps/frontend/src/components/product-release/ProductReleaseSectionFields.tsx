@@ -11,7 +11,7 @@ import { Chip, Text } from '@filigran/design-system';
 import { RichTextField } from '@filigran/design-system/rich-text-field';
 import {
   ProductReleaseSectionFieldsFragment,
-  useProductReleaseEpicsQuery,
+  useActiveUnfinishedEpicsQuery,
 } from '@graphql/generated';
 import { useId, useMemo } from 'react';
 import { useFormContext } from 'react-hook-form';
@@ -28,14 +28,17 @@ const SelectableEpics = ({
 }: Pick<ProductReleaseSectionFieldsProps, 'section'>) => {
   const t = useTranslate();
   const { control } = useFormContext<ProductReleaseFormValues>();
-  const { data, isLoading } = useProductReleaseEpicsQuery(portalGraphqlClient, {
-    product: section.product,
-  });
+  const { data, isLoading } = useActiveUnfinishedEpicsQuery(
+    portalGraphqlClient,
+    {
+      product: section.product,
+    }
+  );
 
   const epicOptions = useMemo(
     () =>
       toComboboxOptionIds(
-        [...section.epics, ...(data?.productReleaseEpics ?? [])],
+        [...section.epics, ...(data?.activeUnfinishedEpics ?? [])],
         (epic) => epic.id,
         (epic) => epic.title
       ),

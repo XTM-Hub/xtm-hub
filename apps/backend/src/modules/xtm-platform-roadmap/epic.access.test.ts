@@ -10,8 +10,8 @@ import { NotFoundErrorCode } from '../../utils/error/error.code';
 import * as FeatureFlagUtil from '../../utils/feature-flag.util';
 import { EpicDomain } from './epic.domain';
 
-const PRODUCT_RELEASE_EPICS =
-  'query ($product: FiligranProduct!) { productReleaseEpics(product: $product) { id } }';
+const ACTIVE_UNFINISHED_EPICS =
+  'query ($product: FiligranProduct!) { activeUnfinishedEpics(product: $product) { id } }';
 
 const buildEpicsScene = async () => {
   const scene = await TestHelper.releasesScene.create();
@@ -28,7 +28,7 @@ const buildEpicsScene = async () => {
       ...scene,
       variables: { product: FiligranProduct.Xtmone },
       expectedData: {
-        productReleaseEpics: [{ id: toGlobalId('Epic', epic.id) }],
+        activeUnfinishedEpics: [{ id: toGlobalId('Epic', epic.id) }],
       },
     };
   } catch (error) {
@@ -37,8 +37,8 @@ const buildEpicsScene = async () => {
   }
 };
 
-const spyOnProductReleaseEpics = () =>
-  vi.spyOn(EpicDomain, 'loadProductReleaseEpics');
+const spyOnActiveUnfinishedEpics = () =>
+  vi.spyOn(EpicDomain, 'loadActiveUnfinishedEpics');
 
 beforeEach(() => {
   vi.spyOn(FeatureFlagUtil, 'isFeatureEnabled').mockImplementation(
@@ -50,10 +50,10 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
-describe('productReleaseEpics query', () => {
+describe('activeUnfinishedEpics query', () => {
   TestHelper.expectAccessMatrix({
-    operation: PRODUCT_RELEASE_EPICS,
-    guarded: spyOnProductReleaseEpics,
+    operation: ACTIVE_UNFINISHED_EPICS,
+    guarded: spyOnActiveUnfinishedEpics,
     expected: TestHelper.releasesScene.refusedOutsideTheService,
     prepare: async () => {
       const scene = await buildEpicsScene();
@@ -66,7 +66,7 @@ describe('productReleaseEpics query', () => {
   });
 });
 
-describe('productReleaseEpics query as a member of the releases service', () => {
+describe('activeUnfinishedEpics query as a member of the releases service', () => {
   const executeAsUser = TestHelper.useGraphqlAsUser();
   const cleanups: Cleanup[] = [];
 
@@ -90,7 +90,7 @@ describe('productReleaseEpics query as a member of the releases service', () => 
       // When
       const { data, errors } = await executeAsUser(
         userId,
-        PRODUCT_RELEASE_EPICS,
+        ACTIVE_UNFINISHED_EPICS,
         scene.variables
       );
 
@@ -101,18 +101,22 @@ describe('productReleaseEpics query as a member of the releases service', () => 
   );
 });
 
-describe('productReleaseEpics query when PRODUCT_RELEASE is disabled', () => {
+describe('activeUnfinishedEpics query when PRODUCT_RELEASE is disabled', () => {
   const executeAs = TestHelper.useGraphqlAs();
 
   it('should refuse with NOT_FOUND when the caller is a platform admin', async () => {
     // Given
     vi.spyOn(FeatureFlagUtil, 'isFeatureEnabled').mockReturnValue(false);
-    const guarded = spyOnProductReleaseEpics();
+    const guarded = spyOnActiveUnfinishedEpics();
 
     // When
-    const { errors } = await executeAs('platformAdmin', PRODUCT_RELEASE_EPICS, {
-      product: FiligranProduct.Opencti,
-    });
+    const { errors } = await executeAs(
+      'platformAdmin',
+      ACTIVE_UNFINISHED_EPICS,
+      {
+        product: FiligranProduct.Opencti,
+      }
+    );
 
     // Then
     expect(errors?.[0]?.message).toBe(NotFoundErrorCode.NotFound);

@@ -26,9 +26,9 @@ class EpicQueries {
       })
     )
   )
-  static readonly productReleaseEpics: NonNullable<
-    QueryResolvers['productReleaseEpics']
-  > = (_, { product }) => EpicApp.loadProductReleaseEpics(product);
+  static readonly activeUnfinishedEpics: NonNullable<
+    QueryResolvers['activeUnfinishedEpics']
+  > = (_, { product }) => EpicApp.loadActiveUnfinishedEpics(product);
 }
 
 const resolvers: Resolvers = {

@@ -1,5 +1,5 @@
 meta {
-  name: ProductReleaseEpics
+  name: ActiveUnfinishedEpics
   type: graphql
   seq: 2
 }
@@ -15,8 +15,8 @@ headers {
 }
 
 body:graphql {
-  query ProductReleaseEpics($product: FiligranProduct!) {
-    productReleaseEpics(product: $product) {
+  query ActiveUnfinishedEpics($product: FiligranProduct!) {
+    activeUnfinishedEpics(product: $product) {
       id
       title
       timeline
