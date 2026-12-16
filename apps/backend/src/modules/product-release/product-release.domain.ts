@@ -4,6 +4,7 @@ import {
   ProductReleaseStatus,
 } from '../../__generated__/resolvers-types';
 import { withTransaction } from '../../context/database.context';
+import { DocumentId } from '../../model/kanel/public/Document';
 import { EpicId } from '../../model/kanel/public/Epic';
 import ProductRelease, {
   ProductReleaseId,
@@ -104,4 +105,30 @@ export const ProductReleaseDomain = {
           .ignore();
       }
     }),
+
+  loadStatusOfReleaseOfImage: async (
+    documentId: DocumentId
+  ): Promise<ProductReleaseStatus | undefined> => {
+    const release = await db<ProductRelease>('ProductRelease')
+      .select('ProductRelease.status')
+      .whereIn('ProductRelease.id', (releaseIds) =>
+        releaseIds
+          .select('ProductRelease_Document.product_release_id')
+          .from('ProductRelease_Document')
+          .where('ProductRelease_Document.document_id', documentId)
+          .union((sectionReleaseIds) =>
+            sectionReleaseIds
+              .select('ProductReleaseSection.product_release_id')
+              .from('ProductReleaseSection')
+              .join(
+                'ProductReleaseSection_Document',
+                'ProductReleaseSection_Document.product_release_section_id',
+                'ProductReleaseSection.id'
+              )
+              .where('ProductReleaseSection_Document.document_id', documentId)
+          )
+      )
+      .first();
+    return release?.status;
+  },
 };

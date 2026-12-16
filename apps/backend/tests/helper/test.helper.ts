@@ -12,6 +12,9 @@ import Competitor, {
   CompetitorId,
   CompetitorMutator,
 } from '../../src/model/kanel/public/Competitor';
+import Document, {
+  DocumentMutator,
+} from '../../src/model/kanel/public/Document';
 import Epic, { EpicId, EpicMutator } from '../../src/model/kanel/public/Epic';
 import FeatureVote, {
   FeatureVoteInitializer,
@@ -47,13 +50,21 @@ import Organization, {
   OrganizationMutator,
 } from '../../src/model/kanel/public/Organization';
 import ProductRelease, {
+  ProductReleaseId,
   ProductReleaseInitializer,
   ProductReleaseMutator,
 } from '../../src/model/kanel/public/ProductRelease';
+import ProductReleaseDocument, {
+  ProductReleaseDocumentInitializer,
+} from '../../src/model/kanel/public/ProductReleaseDocument';
 import ProductReleaseSection, {
+  ProductReleaseSectionId,
   ProductReleaseSectionInitializer,
   ProductReleaseSectionMutator,
 } from '../../src/model/kanel/public/ProductReleaseSection';
+import ProductReleaseSectionDocument, {
+  ProductReleaseSectionDocumentInitializer,
+} from '../../src/model/kanel/public/ProductReleaseSectionDocument';
 import ProductReleaseSectionEpic, {
   ProductReleaseSectionEpicInitializer,
   ProductReleaseSectionEpicMutator,
@@ -78,8 +89,10 @@ import VotingRound, {
   VotingRoundInitializer,
   VotingRoundMutator,
 } from '../../src/model/kanel/public/VotingRound';
+import { PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE } from '../../src/modules/product-release/product-release.const';
 import { ManifestFragmentHelper } from '../../src/modules/shareable-resource/manifest-fragment/manifest-fragment.helper';
 import { ManifestRebuildQueueStatus } from '../../src/modules/shareable-resource/manifest/manifest.consts';
+import { XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID } from '../../src/portal.const';
 import { TEST_ORGANIZATIONS } from '../tests.const';
 import {
   mockPlatformConfig,
@@ -436,6 +449,56 @@ export const TestHelper = {
       return db<ProductReleaseSectionEpic[]>('ProductReleaseSection_Epic')
         .where(field)
         .select('*');
+    },
+  },
+  productReleaseDocument: {
+    create: async (
+      data: ProductReleaseDocumentInitializer
+    ): Promise<ProductReleaseDocument> => {
+      const [link] = await db<ProductReleaseDocument>('ProductRelease_Document')
+        .insert(data)
+        .returning('*');
+      return link!;
+    },
+  },
+  productReleaseSectionDocument: {
+    create: async (
+      data: ProductReleaseSectionDocumentInitializer
+    ): Promise<ProductReleaseSectionDocument> => {
+      const [link] = await db<ProductReleaseSectionDocument>(
+        'ProductReleaseSection_Document'
+      )
+        .insert(data)
+        .returning('*');
+      return link!;
+    },
+  },
+  productReleaseImage: {
+    create: async (
+      owner:
+        | { product_release_id: ProductReleaseId }
+        | { product_release_section_id: ProductReleaseSectionId },
+      data?: DocumentMutator
+    ): Promise<Document> => {
+      const image = await TestDocumentHelper.document.create({
+        type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+        mime_type: 'image/png',
+        minio_name: `product-release-image-${uuidv4()}`,
+        service_instance_id: XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID,
+        ...data,
+      });
+      if ('product_release_id' in owner) {
+        await TestHelper.productReleaseDocument.create({
+          ...owner,
+          document_id: image.id,
+        });
+      } else {
+        await TestHelper.productReleaseSectionDocument.create({
+          ...owner,
+          document_id: image.id,
+        });
+      }
+      return image;
     },
   },
   featureVote: {
