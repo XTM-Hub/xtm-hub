@@ -53,14 +53,45 @@ export const ProductReleaseDomain = {
       )
     ),
 
-  loadSectionsByReleaseId: (
-    productReleaseId: ProductReleaseId
+  loadSectionsByReleaseIds: (
+    productReleaseIds: readonly ProductReleaseId[]
   ): Promise<ProductReleaseSection[]> =>
     db<ProductReleaseSection>('ProductReleaseSection')
-      .where({ product_release_id: productReleaseId })
-      .orderByRaw('array_position(?::text[], "product"::text)', [
-        [...ProductReleaseProducts],
-      ]),
+      .whereIn('ProductReleaseSection.product_release_id', [
+        ...productReleaseIds,
+      ])
+      .orderByRaw(
+        'array_position(?::text[], "ProductReleaseSection"."product"::text)',
+        [[...ProductReleaseProducts]]
+      ),
+
+  loadLatestVersionsBySectionIds: (
+    sectionIds: readonly ProductReleaseSectionId[]
+  ): Promise<{ section_id: ProductReleaseSectionId; version: string }[]> =>
+    db('ProductReleaseSection_ProductVersion')
+      .join(
+        'ProductVersion',
+        'ProductVersion.id',
+        'ProductReleaseSection_ProductVersion.product_version_id'
+      )
+      .join(
+        'ProductReleaseSection',
+        'ProductReleaseSection.id',
+        'ProductReleaseSection_ProductVersion.section_id'
+      )
+      .whereIn('ProductReleaseSection_ProductVersion.section_id', [
+        ...sectionIds,
+      ])
+      .whereRaw('"ProductVersion".product = "ProductReleaseSection".product')
+      .distinctOn('ProductReleaseSection_ProductVersion.section_id')
+      .orderBy([
+        { column: 'ProductReleaseSection_ProductVersion.section_id' },
+        { column: 'ProductVersion.version_padded', order: 'desc' },
+      ])
+      .select(
+        'ProductReleaseSection_ProductVersion.section_id',
+        'ProductVersion.version'
+      ),
 
   loadSectionById: (
     id: ProductReleaseSectionId

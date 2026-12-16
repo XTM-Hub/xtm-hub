@@ -2253,6 +2253,7 @@ export type ProductReleaseSection = Node & {
   description: Scalars['String']['output'];
   epics: Array<Epic>;
   id: Scalars['ID']['output'];
+  latestVersion?: Maybe<Scalars['String']['output']>;
   product: FiligranProduct;
   shared_at?: Maybe<Scalars['Date']['output']>;
 };
@@ -5642,6 +5643,7 @@ export type ProductReleaseSectionResolvers<ContextType = PortalContext, ParentTy
   description?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   epics?: Resolver<Array<ResolversTypes['Epic']>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  latestVersion?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   product?: Resolver<ResolversTypes['FiligranProduct'], ParentType, ContextType>;
   shared_at?: Resolver<Maybe<ResolversTypes['Date']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;

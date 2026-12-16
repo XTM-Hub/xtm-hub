@@ -115,10 +115,17 @@ class ProductReleaseMutations {
 const resolvers: Resolvers = {
   ProductRelease: {
     date: (productRelease) => ProductReleaseApp.getDate(productRelease),
-    sections: ({ id }) => ProductReleaseApp.loadSections(id),
+    sections: ({ id }, _args, context) =>
+      context.dataLoaders.productRelease.sectionsByProductReleaseIdLoader.load(
+        id
+      ),
   },
 
   ProductReleaseSection: {
+    latestVersion: ({ id }, _args, context) =>
+      context.dataLoaders.productRelease.latestVersionBySectionIdLoader.load(
+        id
+      ),
     epics: ({ id }) => EpicApp.loadProductReleaseSectionEpics(id),
   },
 

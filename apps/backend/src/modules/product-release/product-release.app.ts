@@ -5,9 +5,7 @@ import {
 } from '../../__generated__/resolvers-types';
 import { withTransaction } from '../../context/database.context';
 import { EpicId } from '../../model/kanel/public/Epic';
-import ProductRelease, {
-  ProductReleaseId,
-} from '../../model/kanel/public/ProductRelease';
+import ProductRelease from '../../model/kanel/public/ProductRelease';
 import ProductReleaseSection, {
   ProductReleaseSectionId,
 } from '../../model/kanel/public/ProductReleaseSection';
@@ -75,9 +73,6 @@ export const ProductReleaseApp = {
     ProductReleaseDomain.loadPublishedProductReleases<ProductReleaseModelConnection>(
       args
     ),
-
-  loadSections: (productReleaseId: ProductReleaseId) =>
-    ProductReleaseDomain.loadSectionsByReleaseId(productReleaseId),
 
   createProductRelease: async (): Promise<ProductReleaseModel> => {
     try {

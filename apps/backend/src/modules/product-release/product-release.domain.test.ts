@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
   FiligranProduct,
-  PlatformIdentifier,
   ProductReleaseStatus,
 } from '../../__generated__/resolvers-types';
 import { EpicId, EpicMutator } from '../../model/kanel/public/Epic';
@@ -16,6 +15,7 @@ import { ProductReleaseDomain } from './product-release.domain';
 const EXTERNAL_PUBLISHED_AT = new Date('2026-12-20T10:00:00.000Z');
 
 const createdReleaseIds: ProductReleaseId[] = [];
+const createdVersionIds: ProductVersionId[] = [];
 const createdEpicIds: EpicId[] = [];
 
 const givenEpic = async (data: EpicMutator) => {
@@ -29,7 +29,6 @@ const givenEpic = async (data: EpicMutator) => {
   createdEpicIds.push(epic.id);
   return epic;
 };
-const createdVersionIds: ProductVersionId[] = [];
 
 const givenRelease = async (
   status: ProductReleaseStatus,
@@ -49,7 +48,7 @@ const givenRelease = async (
   return release;
 };
 
-const givenVersion = async (product: PlatformIdentifier, version: string) => {
+const givenVersion = async (product: FiligranProduct, version: string) => {
   const productVersion = await TestHelper.productVersion.create({
     product,
     version,
@@ -62,11 +61,11 @@ afterEach(async () => {
   for (const id of createdReleaseIds.splice(0)) {
     await TestHelper.productRelease.delete({ id });
   }
-  for (const id of createdEpicIds.splice(0)) {
-    await TestHelper.epic.delete({ id });
-  }
   for (const id of createdVersionIds.splice(0)) {
     await TestHelper.productVersion.delete({ id });
+  }
+  for (const id of createdEpicIds.splice(0)) {
+    await TestHelper.epic.delete({ id });
   }
 });
 
@@ -299,8 +298,8 @@ describe('loadPublishedProductReleases', () => {
   });
 });
 
-describe('loadSectionsByReleaseId', () => {
-  it('should return only the sections of the release when another release has sections too', async () => {
+describe('loadSectionsByReleaseIds', () => {
+  it('should return only the sections of the requested releases', async () => {
     // Given
     const release = await givenRelease(ProductReleaseStatus.Draft);
     const otherRelease = await givenRelease(ProductReleaseStatus.Published);
@@ -314,9 +313,9 @@ describe('loadSectionsByReleaseId', () => {
     });
 
     // When
-    const result = await ProductReleaseDomain.loadSectionsByReleaseId(
-      release.id
-    );
+    const result = await ProductReleaseDomain.loadSectionsByReleaseIds([
+      release.id,
+    ]);
 
     // Then
     expect(result).toMatchObject([
@@ -326,6 +325,113 @@ describe('loadSectionsByReleaseId', () => {
       },
     ]);
   });
+
+  it('should tag each section with its type, which the Node id is encoded from', async () => {
+    // Given
+    const release = await givenRelease(ProductReleaseStatus.Draft);
+    const section = await TestHelper.productReleaseSection.create({
+      product_release_id: release.id,
+      product: FiligranProduct.Opencti,
+    });
+
+    // When
+    const result = await ProductReleaseDomain.loadSectionsByReleaseIds([
+      release.id,
+    ]);
+
+    // Then
+    expect(result).toMatchObject([
+      { id: section.id, __typename: 'ProductReleaseSection' },
+    ]);
+  });
+
+  it('should return the sections of every requested release in one call', async () => {
+    // Given
+    const release = await givenRelease(ProductReleaseStatus.Draft);
+    const otherRelease = await givenRelease(ProductReleaseStatus.Published);
+    await TestHelper.productReleaseSection.create({
+      product_release_id: release.id,
+      product: FiligranProduct.Openaev,
+    });
+    await TestHelper.productReleaseSection.create({
+      product_release_id: otherRelease.id,
+      product: FiligranProduct.Opencti,
+    });
+
+    // When
+    const result = await ProductReleaseDomain.loadSectionsByReleaseIds([
+      release.id,
+      otherRelease.id,
+    ]);
+
+    // Then
+    expect(result).toHaveLength(2);
+    expect(result).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          product_release_id: release.id,
+          product: FiligranProduct.Openaev,
+        }),
+        expect.objectContaining({
+          product_release_id: otherRelease.id,
+          product: FiligranProduct.Opencti,
+        }),
+      ])
+    );
+  });
+
+  it('should ignore an attached version of another product than the section', async () => {
+    // Given
+    const release = await givenRelease(ProductReleaseStatus.Published);
+    const section = await TestHelper.productReleaseSection.create({
+      product_release_id: release.id,
+      product: FiligranProduct.Opencti,
+    });
+    const openaevVersion = await givenVersion(FiligranProduct.Openaev, '2.0.0');
+    await TestHelper.productReleaseSectionProductVersion.create({
+      section_id: section.id,
+      product_version_id: openaevVersion.id,
+    });
+
+    // When
+    const result = await ProductReleaseDomain.loadLatestVersionsBySectionIds([
+      section.id,
+    ]);
+
+    // Then
+    expect(result).toEqual([]);
+  });
+
+  it('should return the newest attached version of the product as latest version', async () => {
+    // Given
+    const release = await givenRelease(ProductReleaseStatus.Published);
+    const section = await TestHelper.productReleaseSection.create({
+      product_release_id: release.id,
+      product: FiligranProduct.Opencti,
+    });
+    const older = await givenVersion(FiligranProduct.Opencti, '91.9.2');
+    const newer = await givenVersion(FiligranProduct.Opencti, '91.10.1');
+    await givenVersion(FiligranProduct.Opencti, '92.0.0');
+    await TestHelper.productReleaseSectionProductVersion.create({
+      section_id: section.id,
+      product_version_id: older.id,
+    });
+    await TestHelper.productReleaseSectionProductVersion.create({
+      section_id: section.id,
+      product_version_id: newer.id,
+    });
+
+    // When
+    const result = await ProductReleaseDomain.loadLatestVersionsBySectionIds([
+      section.id,
+    ]);
+
+    // Then
+    expect(result).toMatchObject([
+      { section_id: section.id, version: '91.10.1' },
+    ]);
+  });
+
   it('should return the sections in the display order when they were created in another order', async () => {
     // Given
     const release = await givenRelease(ProductReleaseStatus.Draft);
@@ -337,9 +443,9 @@ describe('loadSectionsByReleaseId', () => {
     }
 
     // When
-    const result = await ProductReleaseDomain.loadSectionsByReleaseId(
-      release.id
-    );
+    const result = await ProductReleaseDomain.loadSectionsByReleaseIds([
+      release.id,
+    ]);
 
     // Then
     expect(result.map(({ product }) => product)).toEqual([
@@ -348,6 +454,38 @@ describe('loadSectionsByReleaseId', () => {
       FiligranProduct.Openaev,
       FiligranProduct.Xtmhub,
     ]);
+  });
+});
+
+describe('section version link', () => {
+  const UNIQUE_VIOLATION = '23505';
+
+  it('should refuse to attach a version to a second section', async () => {
+    // Given
+    const release = await givenRelease(ProductReleaseStatus.Draft);
+    const openctiSection = await TestHelper.productReleaseSection.create({
+      product_release_id: release.id,
+      product: FiligranProduct.Opencti,
+    });
+    const otherRelease = await givenRelease(ProductReleaseStatus.Published);
+    const otherSection = await TestHelper.productReleaseSection.create({
+      product_release_id: otherRelease.id,
+      product: FiligranProduct.Opencti,
+    });
+    const version = await givenVersion(FiligranProduct.Opencti, '91.9.2');
+    await TestHelper.productReleaseSectionProductVersion.create({
+      section_id: openctiSection.id,
+      product_version_id: version.id,
+    });
+
+    // When
+    const secondLink = TestHelper.productReleaseSectionProductVersion.create({
+      section_id: otherSection.id,
+      product_version_id: version.id,
+    });
+
+    // Then
+    await expect(secondLink).rejects.toMatchObject({ code: UNIQUE_VIOLATION });
   });
 });
 
@@ -385,37 +523,5 @@ describe('replaceSectionEpics', () => {
       product_release_section_id: section.id,
     });
     expect(links).toEqual([]);
-  });
-});
-
-describe('section version link', () => {
-  const UNIQUE_VIOLATION = '23505';
-
-  it('should refuse to attach a version to a second section', async () => {
-    // Given
-    const release = await givenRelease(ProductReleaseStatus.Draft);
-    const openctiSection = await TestHelper.productReleaseSection.create({
-      product_release_id: release.id,
-      product: FiligranProduct.Opencti,
-    });
-    const otherRelease = await givenRelease(ProductReleaseStatus.Published);
-    const otherSection = await TestHelper.productReleaseSection.create({
-      product_release_id: otherRelease.id,
-      product: FiligranProduct.Opencti,
-    });
-    const version = await givenVersion(PlatformIdentifier.Opencti, '91.9.2');
-    await TestHelper.productReleaseSectionProductVersion.create({
-      section_id: openctiSection.id,
-      product_version_id: version.id,
-    });
-
-    // When
-    const secondLink = TestHelper.productReleaseSectionProductVersion.create({
-      section_id: otherSection.id,
-      product_version_id: version.id,
-    });
-
-    // Then
-    await expect(secondLink).rejects.toMatchObject({ code: UNIQUE_VIOLATION });
   });
 });

@@ -16,6 +16,7 @@ type ProductReleaseSection implements Node {
   product: FiligranProduct!
   description: String!
   shared_at: Date
+  latestVersion: String
   epics: [Epic!]!
 }
 
