@@ -72,7 +72,9 @@ what it lacks, is in [`design-system.md`](design-system.md).
   closing a dirty form. While a save is in flight no way of closing the panel may work, Cancel included (the Drawer's
   `busy`, RULE-07 of the design system Drawer usage contract): the wrapper that owns the mutation passes
   `busy={isPending}`, a form that owns it calls `useReportBusy(isPending)`, and a Cancel button closes through
-  `handleCloseSheet` from `useDialogContext`, never through a direct `setOpen(false)`.
+  `handleCloseSheet` from `useDialogContext`, never through a direct `setOpen(false)`. The exception is a wrapper that
+  renders the form itself, so it cannot call `useDialogContext` (`PlatformUpdateSheet`): its Cancel is `disabled` while
+  the save is pending.
 - Styling: TailwindCSS 4, themed by `@filigran/design-system/tokens/theme.css`, imported in `styles/globals.css`
 - Forms: `react-hook-form` + `zod` (v4)
 - Markdown: `@uiw/react-md-editor`

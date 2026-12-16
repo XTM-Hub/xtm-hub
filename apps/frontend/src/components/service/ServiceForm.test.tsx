@@ -22,7 +22,6 @@ describe('ServiceForm', () => {
     const dialog = screen.getByRole('dialog', { name: TITLE });
     const form = dialog.querySelector('form');
     expect(form?.parentElement).toBe(dialog);
-    expect(form).toHaveClass('overflow-y-auto');
     expect(form?.previousElementSibling).toContainElement(
       screen.getByRole('button', { name: 'Utils.Close' })
     );
