@@ -2,6 +2,7 @@ import { AppCombobox } from '@/components/ui/AppCombobox';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DrawerForm } from '@/components/ui/DrawerForm';
 import { Form, FormField } from '@/components/ui/form';
+import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { toComboboxOptionIds } from '@/utils/design-system/combobox';
@@ -48,14 +49,13 @@ const UseCaseForm = ({
   useCase,
   handleSubmit,
   handleDelete,
-  onClose,
 }: {
   useCase?: UseCaseFormModel;
   handleDelete?: () => void;
   handleSubmit: (values: z.infer<typeof useCaseFormSchema>) => void;
-  onClose: () => void;
 }) => {
   const t = useTranslate();
+  const { handleCloseSheet } = useDialogContext();
 
   const form = useForm<z.infer<typeof useCaseFormSchema>>({
     resolver: zodResolver(useCaseFormSchema),
@@ -137,7 +137,7 @@ const UseCaseForm = ({
             priority="secondary"
             type="button"
             {...analyticsId('admin_form_cancel')}
-            onClick={onClose}>
+            onClick={(e) => handleCloseSheet(e)}>
             {t('Utils.Cancel')}
           </Button>
           <Button

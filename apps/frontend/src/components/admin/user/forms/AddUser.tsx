@@ -17,8 +17,9 @@ export const AddUser = () => {
 
   const refreshUsersList = useRefreshUsersList();
   // The resend operation makes the same addUser call as a creation.
-  const { mutate: createUser, isPending: createUserPending } =
-    useUserResendInviteMutation<Error>(portalGraphqlClient, {
+  const { mutate: createUser, isPending } = useUserResendInviteMutation<Error>(
+    portalGraphqlClient,
+    {
       // On the hook, not on mutate: the outcome is handled even if
       // the form is gone by then.
       onSuccess: (_data, { input }) => {
@@ -37,7 +38,8 @@ export const AddUser = () => {
           description: t(`Error.Server.${error.message}`),
         });
       },
-    });
+    }
+  );
 
   const handleSubmit = (values: z.infer<typeof userFormSchema>) => {
     createUser({
@@ -50,7 +52,7 @@ export const AddUser = () => {
 
   return (
     <SheetWithPreventingDialog
-      busy={createUserPending}
+      busy={isPending}
       title={t('UserActions.AddUser')}
       setOpen={setOpenSheet}
       open={openSheet}

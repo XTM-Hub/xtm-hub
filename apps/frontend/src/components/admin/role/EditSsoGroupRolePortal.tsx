@@ -24,34 +24,32 @@ const EditSsoGroupRolePortal = ({
   const t = useTranslate();
   const queryClient = useQueryClient();
   const sheet = useSheetOpenState(true, onClose);
-  const {
-    mutate: updateSsoGroupRolePortal,
-    isPending: updateSsoGroupRolePortalPending,
-  } = useUpdateSsoGroupRolePortalMutation(portalGraphqlClient, {
-    onSuccess: async () => {
-      sheet.setOpen(false);
-      await queryClient.invalidateQueries({
-        queryKey: useSsoGroupRolePortalsQuery.getKey(),
-      });
-      showSnackbar({
-        severity: 'success',
-        title: t('Utils.Success'),
-      });
-    },
-    onError: (error: unknown) => {
-      const errorMessage =
-        error instanceof Error ? error.message : 'UnknownError';
-      showSnackbar({
-        severity: 'error',
-        title: t('Utils.Error'),
-        description: <>{t(`Error.Server.${errorMessage}`)}</>,
-      });
-    },
-  });
+  const { mutate: updateSsoGroupRolePortal, isPending } =
+    useUpdateSsoGroupRolePortalMutation(portalGraphqlClient, {
+      onSuccess: async () => {
+        sheet.setOpen(false);
+        await queryClient.invalidateQueries({
+          queryKey: useSsoGroupRolePortalsQuery.getKey(),
+        });
+        showSnackbar({
+          severity: 'success',
+          title: t('Utils.Success'),
+        });
+      },
+      onError: (error: unknown) => {
+        const errorMessage =
+          error instanceof Error ? error.message : 'UnknownError';
+        showSnackbar({
+          severity: 'error',
+          title: t('Utils.Error'),
+          description: <>{t(`Error.Server.${errorMessage}`)}</>,
+        });
+      },
+    });
 
   return (
     <SheetWithPreventingDialog
-      busy={updateSsoGroupRolePortalPending}
+      busy={isPending}
       title={t('RoleListPage.EditMapping')}
       {...sheet}>
       <SsoGroupRolePortalForm

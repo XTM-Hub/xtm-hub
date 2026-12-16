@@ -12,6 +12,7 @@ import {
 } from '@/components/ui/form';
 import MarkdownInput from '@/components/ui/MarkdownInput';
 import { SelectField } from '@/components/ui/SelectField';
+import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import {
@@ -75,17 +76,16 @@ export type VotableFeatureFormValues = z.infer<typeof votableFeatureFormSchema>;
 const VotableFeatureForm = ({
   feature,
   serviceInstanceId,
-  onClose,
   handleDelete,
   handleSubmit,
 }: {
   feature?: VotableFeatureFormModel;
   serviceInstanceId: string;
-  onClose: () => void;
   handleDelete?: () => void;
   handleSubmit: (values: VotableFeatureFormValues) => void;
 }) => {
   const t = useTranslate();
+  const { handleCloseSheet } = useDialogContext();
   const formSchema = useMemo(() => buildVotableFeatureFormSchema(t), [t]);
   const form = useForm<VotableFeatureFormValues>({
     resolver: zodResolver(formSchema),
@@ -292,7 +292,7 @@ const VotableFeatureForm = ({
             priority="secondary"
             type="button"
             {...analyticsId('admin_form_cancel')}
-            onClick={onClose}>
+            onClick={(e) => handleCloseSheet(e)}>
             {t('Utils.Cancel')}
           </Button>
           <Button

@@ -1,12 +1,29 @@
 import UseCaseForm from '@/components/admin/use-case/UseCaseForm';
+import { SheetWithPreventingDialog } from '@/components/ui/SheetWithPreventingDialog';
 import testRender from '@/utils/test/test-render';
 import { FiligranProduct, UseCaseRowFragment } from '@graphql/generated';
 import { screen } from '@testing-library/react';
+import { type ReactNode } from 'react';
+import { type Mock } from 'vitest';
+
+// The form runs in a panel: Cancel closes it through the panel
+const renderInSheet = (
+  form: ReactNode,
+  { busy = false, setOpen = vi.fn() }: { busy?: boolean; setOpen?: Mock } = {}
+) =>
+  testRender(
+    <SheetWithPreventingDialog
+      open
+      busy={busy}
+      setOpen={setOpen}
+      title="UseCase">
+      {form}
+    </SheetWithPreventingDialog>
+  );
 
 describe('UseCaseForm', () => {
   describe('form validation', () => {
     const mockHandleSubmit = vi.fn();
-    const mockOnClose = vi.fn();
 
     beforeEach(() => {
       vi.clearAllMocks();
@@ -19,11 +36,8 @@ describe('UseCaseForm', () => {
       name: string;
       color: string;
     }) => {
-      const { user } = testRender(
-        <UseCaseForm
-          handleSubmit={mockHandleSubmit}
-          onClose={mockOnClose}
-        />
+      const { user } = renderInSheet(
+        <UseCaseForm handleSubmit={mockHandleSubmit} />
       );
 
       const colorInput = screen.getByRole('textbox', {
@@ -92,7 +106,6 @@ describe('UseCaseForm', () => {
   describe('actions', () => {
     const mockHandleSubmit = vi.fn();
     const mockHandleDelete = vi.fn();
-    const mockOnClose = vi.fn();
 
     const useCase: UseCaseRowFragment = {
       id: 'use-case-id',
@@ -106,26 +119,36 @@ describe('UseCaseForm', () => {
       vi.clearAllMocks();
     });
 
-    it('should call onClose when clicking cancel', async () => {
-      const { user } = testRender(
-        <UseCaseForm
-          handleSubmit={mockHandleSubmit}
-          onClose={mockOnClose}
-        />
+    it('should close the panel when clicking cancel', async () => {
+      const setOpen = vi.fn();
+      const { user } = renderInSheet(
+        <UseCaseForm handleSubmit={mockHandleSubmit} />,
+        { setOpen }
       );
 
       await user.click(screen.getByRole('button', { name: 'Utils.Cancel' }));
 
-      expect(mockOnClose).toHaveBeenCalledTimes(1);
+      expect(setOpen).toHaveBeenCalledWith(false);
+    });
+
+    it('should not close the panel when clicking cancel while the save is in flight', async () => {
+      const setOpen = vi.fn();
+      const { user } = renderInSheet(
+        <UseCaseForm handleSubmit={mockHandleSubmit} />,
+        { busy: true, setOpen }
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Utils.Cancel' }));
+
+      expect(setOpen).not.toHaveBeenCalled();
     });
 
     it('should call handleDelete on delete confirmation', async () => {
-      const { user } = testRender(
+      const { user } = renderInSheet(
         <UseCaseForm
           useCase={useCase}
           handleSubmit={mockHandleSubmit}
           handleDelete={mockHandleDelete}
-          onClose={mockOnClose}
         />
       );
 

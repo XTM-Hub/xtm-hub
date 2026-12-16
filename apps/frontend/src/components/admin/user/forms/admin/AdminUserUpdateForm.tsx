@@ -99,7 +99,7 @@ export const AdminUserUpdateForm = ({
   const refreshUsersList = useRefreshUsersList();
   // One mutation for the update and the status change, as before: both report
   // the same way.
-  const { mutate: updateUserMutation, isPending: updateUserMutationPending } =
+  const { mutate: updateUserMutation, isPending } =
     useUserAdminEditMutation<Error>(portalGraphqlClient, {
       // On the hook, not on mutate: the outcome is handled even if
       // the form is gone by then.
@@ -120,7 +120,7 @@ export const AdminUserUpdateForm = ({
         });
       },
     });
-  useReportBusy(updateUserMutationPending);
+  useReportBusy(isPending);
 
   // The API handles a null field like a field left out, so an unset field is sent as null.
   const updateUser = ({

@@ -3,6 +3,7 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DrawerForm } from '@/components/ui/DrawerForm';
 import { Form, FormField } from '@/components/ui/form';
 import { SelectField } from '@/components/ui/SelectField';
+import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { Button, DrawerFooter, Input, Textarea } from '@filigran/design-system';
@@ -47,18 +48,17 @@ const VotingRoundForm = ({
   votingRound,
   copySources = [],
   serviceInstances = [],
-  onClose,
   handleDelete,
   handleSubmit,
 }: {
   votingRound?: VotingRoundFormModel;
   copySources?: VotingRoundCopySource[];
   serviceInstances?: RoadmapServiceInstance[];
-  onClose: () => void;
   handleDelete?: () => void;
   handleSubmit: (values: z.infer<typeof votingRoundFormSchema>) => void;
 }) => {
   const t = useTranslate();
+  const { handleCloseSheet } = useDialogContext();
   const form = useForm<z.infer<typeof votingRoundFormSchema>>({
     resolver: zodResolver(votingRoundFormSchema),
     defaultValues: {
@@ -191,7 +191,7 @@ const VotingRoundForm = ({
             priority="secondary"
             type="button"
             {...analyticsId('admin_form_cancel')}
-            onClick={onClose}>
+            onClick={(e) => handleCloseSheet(e)}>
             {t('Utils.Cancel')}
           </Button>
           <Button

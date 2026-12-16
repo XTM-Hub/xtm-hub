@@ -3,7 +3,10 @@ import Loader from '@/components/Loader';
 import { AppCombobox } from '@/components/ui/AppCombobox';
 import { DrawerForm } from '@/components/ui/DrawerForm';
 import { Form, FormField } from '@/components/ui/form';
-import { useReportBusy } from '@/components/ui/SheetWithPreventingDialog';
+import {
+  useDialogContext,
+  useReportBusy,
+} from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useKeepSelectedOptions } from '@/hooks/use-keep-selected-options';
 import { useTranslate } from '@/hooks/use-translate';
@@ -38,7 +41,6 @@ const formSchema = z.object({
 });
 
 interface TrialsManageUsersFormProps {
-  onCancel: () => void;
   onCompleted: () => void;
   organizationId?: string;
   serviceInstanceId: string;
@@ -47,7 +49,6 @@ interface TrialsManageUsersFormProps {
 const getUserOptionValue = ({ value }: { value: string }) => value;
 
 export const TrialsManageUsersForm = ({
-  onCancel,
   organizationId,
   serviceInstanceId,
   onCompleted,
@@ -114,7 +115,6 @@ export const TrialsManageUsersForm = ({
     <TrialsManageUsersFormContent
       availableUsers={availableUsers}
       serviceGroups={openedServiceGroups}
-      onCancel={onCancel}
       onCompleted={onCompleted}
     />
   );
@@ -123,17 +123,16 @@ export const TrialsManageUsersForm = ({
 interface TrialsManageUsersFormContentProps {
   availableUsers: UsersQuery;
   serviceGroups: ServiceGroupsQuery;
-  onCancel: () => void;
   onCompleted: () => void;
 }
 
 const TrialsManageUsersFormContent = ({
   availableUsers,
   serviceGroups,
-  onCancel,
   onCompleted,
 }: TrialsManageUsersFormContentProps) => {
   const t = useTranslate();
+  const { handleCloseSheet } = useDialogContext();
   const queryClient = useQueryClient();
 
   const { mutate: updateServiceGroups, isPending: isInFlight } =
@@ -260,7 +259,7 @@ const TrialsManageUsersFormContent = ({
             {...analyticsId('trial_users_cancel')}
             priority="secondary"
             type="button"
-            onClick={onCancel}>
+            onClick={(e) => handleCloseSheet(e)}>
             {t('Utils.Cancel')}
           </Button>
           <Button

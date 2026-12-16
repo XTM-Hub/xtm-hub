@@ -38,7 +38,7 @@ const EditVotingRound = ({
     });
   };
 
-  const { mutate: updateVotingRound, isPending: updateVotingRoundPending } =
+  const { mutate: updateVotingRound, isPending: isUpdating } =
     useVotingRoundUpdateMutation(portalGraphqlClient, {
       onSuccess: () => {
         showSnackbar({ severity: 'success', title: t('Utils.Success') });
@@ -48,7 +48,7 @@ const EditVotingRound = ({
       onError: handleError,
     });
 
-  const { mutate: deleteVotingRound, isPending: deleteVotingRoundPending } =
+  const { mutate: deleteVotingRound, isPending: isDeleting } =
     useVotingRoundDeleteMutation(portalGraphqlClient, {
       onSuccess: () => {
         showSnackbar({ severity: 'success', title: t('Utils.Success') });
@@ -71,13 +71,12 @@ const EditVotingRound = ({
 
   return (
     <SheetWithPreventingDialog
-      busy={updateVotingRoundPending || deleteVotingRoundPending}
+      busy={isUpdating || isDeleting}
       title={t('VotingRound.Actions.Edit')}
       {...sheet}>
       <VotingRoundForm
         key={votingRound.id}
         votingRound={votingRound}
-        onClose={() => sheet.setOpen(false)}
         handleDelete={() => deleteVotingRound({ id: votingRound.id })}
         handleSubmit={onUpdate}
       />

@@ -19,8 +19,9 @@ const AddUseCase = () => {
   const t = useTranslate();
   const [openSheet, setOpenSheet] = useState(false);
   const queryClient = useQueryClient();
-  const { mutate: createUseCase, isPending: createUseCasePending } =
-    useUseCaseAddMutation(portalGraphqlClient, {
+  const { mutate: createUseCase, isPending } = useUseCaseAddMutation(
+    portalGraphqlClient,
+    {
       onSuccess: (data: UseCaseAddMutation) => {
         setOpenSheet(false);
         const newUseCase = data.addUseCase;
@@ -44,11 +45,12 @@ const AddUseCase = () => {
           description: <>{t(`Error.Server.${errorMessage}`)}</>,
         });
       },
-    });
+    }
+  );
 
   return (
     <SheetWithPreventingDialog
-      busy={createUseCasePending}
+      busy={isPending}
       title={t('UseCaseActions.AddUseCase')}
       setOpen={setOpenSheet}
       open={openSheet}
@@ -57,10 +59,7 @@ const AddUseCase = () => {
           {t('UseCaseActions.AddUseCase')}
         </Button>
       }>
-      <UseCaseForm
-        onClose={() => setOpenSheet(false)}
-        handleSubmit={(input) => createUseCase({ input })}
-      />
+      <UseCaseForm handleSubmit={(input) => createUseCase({ input })} />
     </SheetWithPreventingDialog>
   );
 };

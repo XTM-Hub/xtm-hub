@@ -17,7 +17,7 @@ export const AdminAddUser = () => {
 
   const refreshUsersList = useRefreshUsersList();
   // The resend operation makes the same adminAddUser call as a creation.
-  const { mutate: createUser, isPending: createUserPending } =
+  const { mutate: createUser, isPending } =
     useUserAdminResendInviteMutation<Error>(portalGraphqlClient, {
       // On the hook, not on mutate: the outcome is handled even if
       // the form is gone by then.
@@ -52,7 +52,7 @@ export const AdminAddUser = () => {
 
   return (
     <SheetWithPreventingDialog
-      busy={createUserPending}
+      busy={isPending}
       title={t('UserActions.AddUser')}
       setOpen={setOpenSheet}
       open={openSheet}

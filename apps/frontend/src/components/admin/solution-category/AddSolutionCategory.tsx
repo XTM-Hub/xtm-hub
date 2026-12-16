@@ -23,7 +23,7 @@ const AddSolutionCategory = () => {
   const [openSheet, setOpenSheet] = useState(false);
   const queryClient = useQueryClient();
 
-  const { mutate: addSolutionCategory, isPending: addSolutionCategoryPending } =
+  const { mutate: addSolutionCategory, isPending } =
     useSolutionCategoryAddMutation(portalGraphqlClient, {
       onSuccess: (data: SolutionCategoryAddMutation) => {
         setOpenSheet(false);
@@ -58,7 +58,7 @@ const AddSolutionCategory = () => {
 
   return (
     <SheetWithPreventingDialog
-      busy={addSolutionCategoryPending}
+      busy={isPending}
       title={t('SolutionCategory.Actions.Add')}
       setOpen={setOpenSheet}
       open={openSheet}
@@ -67,10 +67,7 @@ const AddSolutionCategory = () => {
           {t('SolutionCategory.Actions.Add')}
         </Button>
       }>
-      <SolutionCategoryForm
-        onClose={() => setOpenSheet(false)}
-        handleSubmit={onSubmit}
-      />
+      <SolutionCategoryForm handleSubmit={onSubmit} />
     </SheetWithPreventingDialog>
   );
 };

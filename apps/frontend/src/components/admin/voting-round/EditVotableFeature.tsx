@@ -55,19 +55,17 @@ const EditVotableFeature = ({
     sheet.setOpen(false);
   };
 
-  const {
-    mutate: updateVotableFeature,
-    isPending: updateVotableFeaturePending,
-  } = useVotableFeatureUpdateMutation(portalGraphqlClient, {
-    onSuccess: handleSuccess,
-    onError: handleError,
-  });
+  const { mutate: updateVotableFeature, isPending: isUpdating } =
+    useVotableFeatureUpdateMutation(portalGraphqlClient, {
+      onSuccess: handleSuccess,
+      onError: handleError,
+    });
 
   // An illustration cannot travel through graphql-request, which serialises
   // every variable as JSON, so it goes through a multipart request instead.
   const {
     mutate: updateVotableFeatureWithIllustration,
-    isPending: updateVotableFeatureWithIllustrationPending,
+    isPending: isUpdatingWithIllustration,
   } = useMutation({
     mutationFn: ({
       variables,
@@ -85,13 +83,11 @@ const EditVotableFeature = ({
     onError: handleError,
   });
 
-  const {
-    mutate: deleteVotableFeature,
-    isPending: deleteVotableFeaturePending,
-  } = useVotableFeatureDeleteMutation(portalGraphqlClient, {
-    onSuccess: handleSuccess,
-    onError: handleError,
-  });
+  const { mutate: deleteVotableFeature, isPending: isDeleting } =
+    useVotableFeatureDeleteMutation(portalGraphqlClient, {
+      onSuccess: handleSuccess,
+      onError: handleError,
+    });
 
   const onUpdate = (values: VotableFeatureFormValues) => {
     const files = extractIllustrationFiles(values);
@@ -116,18 +112,13 @@ const EditVotableFeature = ({
 
   return (
     <SheetWithPreventingDialog
-      busy={
-        updateVotableFeaturePending ||
-        updateVotableFeatureWithIllustrationPending ||
-        deleteVotableFeaturePending
-      }
+      busy={isUpdating || isUpdatingWithIllustration || isDeleting}
       title={t('VotingRound.Feature.Actions.Edit')}
       {...sheet}>
       <VotableFeatureForm
         key={feature.id}
         feature={feature}
         serviceInstanceId={serviceInstanceId}
-        onClose={() => sheet.setOpen(false)}
         handleDelete={() => deleteVotableFeature({ id: feature.id })}
         handleSubmit={onUpdate}
       />

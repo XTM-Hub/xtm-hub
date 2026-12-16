@@ -51,7 +51,7 @@ export const TrialsTabQuotasPlatformUpdateForm = ({
   setIsDirty(!isEmpty(form.formState.dirtyFields));
 
   const queryClient = useQueryClient();
-  const { mutate: updateQuotaMutation, isPending: updateQuotaMutationPending } =
+  const { mutate: updateQuotaMutation, isPending } =
     useTrialsUpdateDeploymentQuotaCapacityMutation(portalGraphqlClient, {
       onSuccess: async () => {
         await queryClient.invalidateQueries({
@@ -74,7 +74,7 @@ export const TrialsTabQuotasPlatformUpdateForm = ({
         });
       },
     });
-  useReportBusy(updateQuotaMutationPending);
+  useReportBusy(isPending);
   const [values, setValues] = useState<z.infer<typeof formSchema>>();
   const updateQuota = () => {
     if (!values) {

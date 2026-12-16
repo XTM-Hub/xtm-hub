@@ -31,8 +31,9 @@ const EditUseCase = ({
   const queryClient = useQueryClient();
   const sheet = useSheetOpenState(open, onClose);
 
-  const { mutate: editUseCase, isPending: editUseCasePending } =
-    useUseCaseEditMutation(portalGraphqlClient, {
+  const { mutate: editUseCase, isPending: isUpdating } = useUseCaseEditMutation(
+    portalGraphqlClient,
+    {
       onSuccess: (data: UseCaseEditMutation) => {
         showSnackbar({
           severity: 'success',
@@ -53,9 +54,10 @@ const EditUseCase = ({
           description: <>{t(`Error.Server.${errorMessage}`)}</>,
         });
       },
-    });
+    }
+  );
 
-  const { mutate: deleteUseCase, isPending: deleteUseCasePending } =
+  const { mutate: deleteUseCase, isPending: isDeleting } =
     useUseCaseDeleteMutation(portalGraphqlClient, {
       onSuccess: (data: UseCaseDeleteMutation) => {
         showSnackbar({
@@ -98,13 +100,12 @@ const EditUseCase = ({
 
   return (
     <SheetWithPreventingDialog
-      busy={editUseCasePending || deleteUseCasePending}
+      busy={isUpdating || isDeleting}
       title={t('UseCaseActions.AddUseCase')}
       {...sheet}>
       <UseCaseForm
         key={useCase.id}
         useCase={useCase}
-        onClose={() => sheet.setOpen(false)}
         handleDelete={onDeleteUseCase}
         handleSubmit={onUpdateUseCase}
       />

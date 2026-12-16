@@ -26,8 +26,9 @@ const EditRolePortal = ({
   const t = useTranslate();
   const queryClient = useQueryClient();
   const sheet = useSheetOpenState(true, onClose);
-  const { mutate: updateRolePortal, isPending: updateRolePortalPending } =
-    useUpdateRolePortalMutation(portalGraphqlClient, {
+  const { mutate: updateRolePortal, isPending } = useUpdateRolePortalMutation(
+    portalGraphqlClient,
+    {
       onSuccess: async () => {
         sheet.setOpen(false);
         // A rename cascades to the SSO group mappings.
@@ -53,11 +54,12 @@ const EditRolePortal = ({
           description: <>{t(`Error.Server.${errorMessage}`)}</>,
         });
       },
-    });
+    }
+  );
 
   return (
     <SheetWithPreventingDialog
-      busy={updateRolePortalPending}
+      busy={isPending}
       title={t('RoleListPage.EditRole')}
       {...sheet}>
       <RolePortalForm

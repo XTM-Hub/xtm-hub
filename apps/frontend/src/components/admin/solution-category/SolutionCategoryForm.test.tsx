@@ -1,23 +1,37 @@
 import SolutionCategoryForm from '@/components/admin/solution-category/SolutionCategoryForm';
+import { SheetWithPreventingDialog } from '@/components/ui/SheetWithPreventingDialog';
 import testRender from '@/utils/test/test-render';
 import { FiligranProduct } from '@graphql/generated';
 import { screen, waitFor } from '@testing-library/react';
+import { type ReactNode } from 'react';
+import { type Mock } from 'vitest';
+
+// The form runs in a panel: Cancel closes it through the panel
+const renderInSheet = (
+  form: ReactNode,
+  { busy = false, setOpen = vi.fn() }: { busy?: boolean; setOpen?: Mock } = {}
+) =>
+  testRender(
+    <SheetWithPreventingDialog
+      open
+      busy={busy}
+      setOpen={setOpen}
+      title="SolutionCategory">
+      {form}
+    </SheetWithPreventingDialog>
+  );
 
 describe('SolutionCategoryForm', () => {
   describe('form validation', () => {
     const mockHandleSubmit = vi.fn();
-    const mockOnClose = vi.fn();
 
     beforeEach(() => {
       vi.clearAllMocks();
     });
 
     it('should reject name shorter than 2 characters', async () => {
-      const { user } = testRender(
-        <SolutionCategoryForm
-          handleSubmit={mockHandleSubmit}
-          onClose={mockOnClose}
-        />
+      const { user } = renderInSheet(
+        <SolutionCategoryForm handleSubmit={mockHandleSubmit} />
       );
 
       await user.type(
@@ -30,11 +44,8 @@ describe('SolutionCategoryForm', () => {
     });
 
     it('should submit form when values are valid', async () => {
-      const { user } = testRender(
-        <SolutionCategoryForm
-          handleSubmit={mockHandleSubmit}
-          onClose={mockOnClose}
-        />
+      const { user } = renderInSheet(
+        <SolutionCategoryForm handleSubmit={mockHandleSubmit} />
       );
 
       await user.type(
@@ -56,27 +67,37 @@ describe('SolutionCategoryForm', () => {
   describe('actions', () => {
     const mockHandleSubmit = vi.fn();
     const mockHandleDelete = vi.fn();
-    const mockOnClose = vi.fn();
 
     beforeEach(() => {
       vi.clearAllMocks();
     });
 
-    it('should call onClose when clicking cancel', async () => {
-      const { user } = testRender(
-        <SolutionCategoryForm
-          handleSubmit={mockHandleSubmit}
-          onClose={mockOnClose}
-        />
+    it('should close the panel when clicking cancel', async () => {
+      const setOpen = vi.fn();
+      const { user } = renderInSheet(
+        <SolutionCategoryForm handleSubmit={mockHandleSubmit} />,
+        { setOpen }
       );
 
       await user.click(screen.getByRole('button', { name: 'Utils.Cancel' }));
 
-      expect(mockOnClose).toHaveBeenCalledTimes(1);
+      expect(setOpen).toHaveBeenCalledWith(false);
+    });
+
+    it('should not close the panel when clicking cancel while the save is in flight', async () => {
+      const setOpen = vi.fn();
+      const { user } = renderInSheet(
+        <SolutionCategoryForm handleSubmit={mockHandleSubmit} />,
+        { busy: true, setOpen }
+      );
+
+      await user.click(screen.getByRole('button', { name: 'Utils.Cancel' }));
+
+      expect(setOpen).not.toHaveBeenCalled();
     });
 
     it('should call handleDelete on delete confirmation', async () => {
-      const { user } = testRender(
+      const { user } = renderInSheet(
         <SolutionCategoryForm
           solutionCategory={{
             id: 'solution-category-id',
@@ -85,7 +106,6 @@ describe('SolutionCategoryForm', () => {
           }}
           handleSubmit={mockHandleSubmit}
           handleDelete={mockHandleDelete}
-          onClose={mockOnClose}
         />
       );
 

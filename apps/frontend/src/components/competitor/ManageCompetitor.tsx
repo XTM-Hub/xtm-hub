@@ -47,7 +47,7 @@ const ManageCompetitor = ({
     });
   };
 
-  const { mutate: createCompetitor, isPending: createCompetitorPending } =
+  const { mutate: createCompetitor, isPending: isCreating } =
     useCompetitorAddMutation(portalGraphqlClient, {
       onSuccess: async (data: CompetitorAddMutation) => {
         setOpen(false);
@@ -66,7 +66,7 @@ const ManageCompetitor = ({
       onError: handleError,
     });
 
-  const { mutate: editCompetitor, isPending: editCompetitorPending } =
+  const { mutate: editCompetitor, isPending: isUpdating } =
     useCompetitorEditMutation(portalGraphqlClient, {
       onSuccess: (data: CompetitorEditMutation) => {
         setOpen(false);
@@ -98,7 +98,7 @@ const ManageCompetitor = ({
 
   return (
     <SheetWithPreventingDialog
-      busy={createCompetitorPending || editCompetitorPending}
+      busy={isCreating || isUpdating}
       title={title}
       setOpen={setOpen}
       open={open}>

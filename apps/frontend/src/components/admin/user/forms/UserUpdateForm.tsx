@@ -53,7 +53,7 @@ export const UserUpdateForm = ({ user, callback }: UserUpdateFormProps) => {
   setIsDirty(!isEmpty(form.formState.dirtyFields));
 
   const refreshUsersList = useRefreshUsersList();
-  const { mutate: updateUserMutation, isPending: updateUserMutationPending } =
+  const { mutate: updateUserMutation, isPending } =
     useUserCapabilitiesEditMutation<Error>(portalGraphqlClient, {
       // On the hook, not on mutate: the outcome is handled even if
       // the form is gone by then.
@@ -74,7 +74,7 @@ export const UserUpdateForm = ({ user, callback }: UserUpdateFormProps) => {
         });
       },
     });
-  useReportBusy(updateUserMutationPending);
+  useReportBusy(isPending);
 
   const updateUser = (values: z.infer<typeof userEditFormSchema>) => {
     const input: EditUserCapabilitiesInput = isAdminPath

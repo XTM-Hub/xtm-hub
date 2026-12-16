@@ -32,16 +32,21 @@ interface ServicePictureUpload {
   isLogo: boolean;
 }
 
-const ADD_SERVICE_PICTURE_MUTATION_KEY = ['addServicePicture'];
+// Scoped to the service: another panel uploading a picture of another service is not this panel's save
+const addServicePictureMutationKey = (serviceInstanceId?: string) => [
+  'addServicePicture',
+  serviceInstanceId,
+];
 
 export const EditService = ({ service, open, setOpen }: EditServiceProps) => {
   const t = useTranslate();
   const queryClient = useQueryClient();
+  const mutationKey = addServicePictureMutationKey(service?.id);
 
   // The logo and the illustration are two uploads of the same mutation: the
   // hook callbacks run for each of them, `mutate` ones only for the last one.
   const { mutate: addServicePicture } = useMutation({
-    mutationKey: ADD_SERVICE_PICTURE_MUTATION_KEY,
+    mutationKey,
     mutationFn: ({
       serviceInstanceId,
       picture,
@@ -80,8 +85,7 @@ export const EditService = ({ service, open, setOpen }: EditServiceProps) => {
   });
 
   // Both uploads are in flight at once: a hook's `isPending` follows the last one only
-  const isUploading =
-    useIsMutating({ mutationKey: ADD_SERVICE_PICTURE_MUTATION_KEY }) > 0;
+  const isUploading = useIsMutating({ mutationKey }) > 0;
 
   const pictureMutation = (document: FileList | undefined, isLogo: boolean) => {
     const [picture] = Array.from(document ?? []);

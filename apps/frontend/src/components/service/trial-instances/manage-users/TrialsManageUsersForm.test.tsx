@@ -1,4 +1,5 @@
 import { TrialsManageUsersForm } from '@/components/service/trial-instances/manage-users/TrialsManageUsersForm';
+import { SheetWithPreventingDialog } from '@/components/ui/SheetWithPreventingDialog';
 import { mockMutationHook } from '@/utils/test/mock-mutation-hook';
 import testRender from '@/utils/test/test-render';
 import {
@@ -121,11 +122,6 @@ vi.mock('@graphql/generated', async (importOriginal) => {
   };
 });
 
-// The form runs in a panel: it reports its save to it
-vi.mock('@/components/ui/SheetWithPreventingDialog', () => ({
-  useReportBusy: vi.fn(),
-}));
-
 vi.mock('@/components/Loader', () => ({
   default: () => <div data-testid="loader" />,
 }));
@@ -142,19 +138,26 @@ const renderTrialsManageUsersForm = () => {
     .spyOn(queryClient, 'invalidateQueries')
     .mockResolvedValue();
   const onCompleted = vi.fn();
+  const setOpen = vi.fn();
+  // The form runs in a panel: it reports its save to it and Cancel closes through it
   const buildForm = () => (
-    <TrialsManageUsersForm
-      onCancel={vi.fn()}
-      onCompleted={onCompleted}
-      organizationId={ORGANIZATION_ID}
-      serviceInstanceId={SERVICE_INSTANCE_ID}
-    />
+    <SheetWithPreventingDialog
+      open
+      setOpen={setOpen}
+      title="TrialsManageUsers">
+      <TrialsManageUsersForm
+        onCompleted={onCompleted}
+        organizationId={ORGANIZATION_ID}
+        serviceInstanceId={SERVICE_INSTANCE_ID}
+      />
+    </SheetWithPreventingDialog>
   );
   const rendered = testRender(buildForm(), { queryClient });
   return {
     ...rendered,
     invalidateQueries,
     onCompleted,
+    setOpen,
     // Renders the groups query in a new state.
     updateServiceGroupsQuery: (
       result: ReturnType<typeof fetchedServiceGroups>
@@ -206,6 +209,31 @@ describe('TrialsManageUsersForm', () => {
     expect(
       screen.getByRole('button', { name: new RegExp(`^${VALIDATE_LABEL}`) })
     ).toBeDisabled();
+  });
+
+  it('should close the panel when cancelling', async () => {
+    // Given
+    const { user, setOpen } = renderTrialsManageUsersForm();
+
+    // When
+    await user.click(screen.getByRole('button', { name: 'Utils.Cancel' }));
+
+    // Then
+    expect(setOpen).toHaveBeenCalledWith(false);
+  });
+
+  it('should not close the panel when cancelling while the service groups update is in flight', async () => {
+    // Given a service groups update in flight
+    mockMutationHook(mocks.useUpdateServiceGroupsMutation, 'success', {
+      isPending: true,
+    });
+    const { user, setOpen } = renderTrialsManageUsersForm();
+
+    // When
+    await user.click(screen.getByRole('button', { name: 'Utils.Cancel' }));
+
+    // Then
+    expect(setOpen).not.toHaveBeenCalled();
   });
 
   it('should load the users of the trial organization', () => {
