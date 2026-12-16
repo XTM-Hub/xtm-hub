@@ -1,6 +1,6 @@
 import { toGlobalId } from 'graphql-relay/node/node.js';
 import { v4 as uuidv4 } from 'uuid';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import { SERVICES, TEST_ORGANIZATIONS } from '../../../tests/tests.const';
 import {
@@ -14,14 +14,19 @@ import {
   NotFoundErrorCode,
   UnauthenticatedErrorCode,
 } from '../../utils/error/error.code';
+import { ErrorType } from '../../utils/error/error.type';
+import { shareCountRateLimiter } from '../../utils/rate-limit.util';
 import { GenericServiceCapabilityIds } from '../security-management/service-capability/generic-service-capability.const';
 import { OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE } from '../shareable-resource/opencti/custom-dashboard/custom-dashboard.model';
+import { TelemetryApp } from '../telemetry/telemetry.app';
 import { DocumentApp } from './document.app';
+import { DocumentUploadsHelper } from './document.uploads.helper';
 
 type Cleanup = () => Promise<void>;
 
-// A service the Filigran organization subscribes to, where no persona of the matrix has an access row
-const buildScene = async () => {
+// A service the Filigran organization subscribes to, where no persona of the matrix has an access row. Public unless
+// `isPublic` is false: then only the members of a subscribing organization see it
+const buildScene = async ({ isPublic = true }: { isPublic?: boolean } = {}) => {
   const cleanups: Cleanup[] = [];
   const cleanup = async () => {
     for (const run of cleanups.splice(0).reverse()) {
@@ -32,6 +37,7 @@ const buildScene = async () => {
     const serviceInstance = await TestHelper.serviceInstance.create({
       name: `document-access-${uuidv4()}`,
       service_definition_id: SERVICES.DEFINITIONS.OPENCTI_INTEGRATIONS.ID,
+      public: isPublic,
     });
     cleanups.push(() =>
       TestHelper.serviceInstance.delete({ id: serviceInstance.id })
@@ -278,4 +284,311 @@ describe('document mutations as a member of the service', () => {
       expect(guarded).not.toHaveBeenCalled();
     }
   );
+});
+
+// The documents of a service whose drafts only the holders of UPLOAD see
+describe('document visibility by id', () => {
+  const executeAsUser = TestHelper.useGraphqlAsUser();
+  const executeAs = TestHelper.useGraphqlAs();
+  const cleanups: Cleanup[] = [];
+
+  const DOCUMENT_QUERY = `query ($documentId: DocumentId!, $serviceInstanceId: ServiceInstanceId!) {
+    document(documentId: $documentId, serviceInstanceId: $serviceInstanceId) { name status }
+  }`;
+  const SHARE_MUTATION = `mutation ($documentId: DocumentId!) {
+    incrementShareNumberDocument(documentId: $documentId) { name share_number }
+  }`;
+
+  let sendTelemetryEventSpy: ReturnType<typeof vi.spyOn>;
+
+  beforeEach(async () => {
+    await shareCountRateLimiter.reset();
+    vi.spyOn(DocumentUploadsHelper, 'processUploads').mockResolvedValue([]);
+    vi.spyOn(TelemetryApp, 'countEventsByDocumentId').mockResolvedValue(0);
+    sendTelemetryEventSpy = vi
+      .spyOn(TelemetryApp, 'sendTelemetryEvent')
+      .mockResolvedValue(undefined);
+  });
+
+  afterEach(async () => {
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      await cleanup();
+    }
+  });
+
+  const givenScene = async ({
+    isPublic = true,
+  }: { isPublic?: boolean } = {}) => {
+    const scene = await buildScene({ isPublic });
+    cleanups.push(scene.cleanup);
+    // Runs before the cleanup of the scene: a document references its service instance
+    scene.onCleanup(() =>
+      TestHelper.document.delete({
+        service_instance_id: scene.serviceInstanceId,
+      })
+    );
+    const draft = await TestHelper.document.createWholeDocument({
+      name: 'draft document',
+      slug: `draft-${uuidv4()}`,
+      status: DocumentStatus.Draft,
+      serviceInstanceId: scene.serviceInstanceId,
+    });
+    const published = await TestHelper.document.createWholeDocument({
+      name: 'published document',
+      slug: `published-${uuidv4()}`,
+      status: DocumentStatus.Published,
+      serviceInstanceId: scene.serviceInstanceId,
+    });
+    // Creating the documents sends their own events: only the shares count below
+    sendTelemetryEventSpy.mockClear();
+    return { scene, draft, published };
+  };
+
+  const documentVariables = (
+    documentId: string,
+    serviceInstanceId: string
+  ) => ({
+    documentId: toGlobalId('Document', documentId),
+    serviceInstanceId: toGlobalId('ServiceInstance', serviceInstanceId),
+  });
+
+  const shareVariables = (documentId: string) => ({
+    documentId: toGlobalId('Document', documentId),
+  });
+
+  describe('document query', () => {
+    it.each([DocumentStatus.Draft, DocumentStatus.Published])(
+      'should not return a %s document requested under another service instance, even to a platform admin',
+      async (status) => {
+        // Given
+        const { draft, published } = await givenScene();
+        const document = status === DocumentStatus.Draft ? draft : published;
+
+        // When
+        const { data, errors } = await executeAs(
+          'platformAdmin',
+          DOCUMENT_QUERY,
+          documentVariables(document.id, SERVICES.INSTANCES.INTEGRATIONS.ID)
+        );
+
+        // Then
+        expect(errors?.[0]).toMatchObject({
+          message: NotFoundErrorCode.DocumentNotFound,
+          extensions: { code: ErrorType.NotFound },
+        });
+        expect(data?.document ?? null).toBeNull();
+      }
+    );
+
+    it('should not return a draft to a member without UPLOAD, who still gets the published document', async () => {
+      // Given
+      const { scene, draft, published } = await givenScene();
+      const userId = await givenServiceUser(scene, 'ACCESS_ONLY');
+
+      // When
+      const draftResult = await executeAsUser(
+        userId,
+        DOCUMENT_QUERY,
+        documentVariables(draft.id, scene.serviceInstanceId)
+      );
+      const publishedResult = await executeAsUser(
+        userId,
+        DOCUMENT_QUERY,
+        documentVariables(published.id, scene.serviceInstanceId)
+      );
+
+      // Then
+      expect(draftResult.errors?.[0]).toMatchObject({
+        message: NotFoundErrorCode.DocumentNotFound,
+        extensions: { code: ErrorType.NotFound },
+      });
+      expect(draftResult.data?.document ?? null).toBeNull();
+      expect(publishedResult.errors).toBeUndefined();
+      expect(publishedResult.data).toMatchObject({
+        document: {
+          name: 'published document',
+          status: DocumentStatus.Published,
+        },
+      });
+    });
+
+    it('should return a published document of a private service instance to a subscriber only', async () => {
+      // Given a published document, which only the service instance's visibility can hide
+      const { scene, published } = await givenScene({ isPublic: false });
+      const subscriberId = await givenServiceUser(scene, 'ACCESS_ONLY');
+      const variables = documentVariables(
+        published.id,
+        scene.serviceInstanceId
+      );
+
+      // When
+      const outsiderResult = await executeAs(
+        'secondOrgaAdmin',
+        DOCUMENT_QUERY,
+        variables
+      );
+      const subscriberResult = await executeAsUser(
+        subscriberId,
+        DOCUMENT_QUERY,
+        variables
+      );
+
+      // Then
+      expect(outsiderResult.errors?.[0]).toMatchObject({
+        message: NotFoundErrorCode.DocumentNotFound,
+        extensions: { code: ErrorType.NotFound },
+      });
+      expect(outsiderResult.data?.document ?? null).toBeNull();
+      expect(subscriberResult.errors).toBeUndefined();
+      expect(subscriberResult.data).toMatchObject({
+        document: {
+          name: 'published document',
+          status: DocumentStatus.Published,
+        },
+      });
+    });
+
+    it('should return a draft to a member holding UPLOAD', async () => {
+      // Given
+      const { scene, draft } = await givenScene();
+      const userId = await givenServiceUser(scene, 'UPLOAD_AND_DELETE');
+
+      // When
+      const { data, errors } = await executeAsUser(
+        userId,
+        DOCUMENT_QUERY,
+        documentVariables(draft.id, scene.serviceInstanceId)
+      );
+
+      // Then
+      expect(errors).toBeUndefined();
+      expect(data).toMatchObject({
+        document: { name: 'draft document', status: DocumentStatus.Draft },
+      });
+    });
+
+    it('should answer an unknown service instance like a hidden document', async () => {
+      // Given a user who is not a platform admin, whose restrictions depend on the service instance
+      const { published } = await givenScene();
+
+      // When
+      const { data, errors } = await executeAs(
+        'filigranMember',
+        DOCUMENT_QUERY,
+        documentVariables(published.id, uuidv4())
+      );
+
+      // Then
+      expect(errors?.[0]).toMatchObject({
+        message: NotFoundErrorCode.DocumentNotFound,
+        extensions: { code: ErrorType.NotFound },
+      });
+      expect(data?.document ?? null).toBeNull();
+    });
+  });
+
+  describe('incrementShareNumberDocument mutation', () => {
+    it('should refuse a draft without a session, before counting the share', async () => {
+      // Given
+      const { draft } = await givenScene();
+
+      // When
+      const { data, errors } = await executeAs(
+        'anonymous',
+        SHARE_MUTATION,
+        shareVariables(draft.id)
+      );
+
+      // Then
+      expect(errors?.[0]?.message).toBe(NotFoundErrorCode.DocumentNotFound);
+      expect(data?.incrementShareNumberDocument ?? null).toBeNull();
+      expect(sendTelemetryEventSpy).not.toHaveBeenCalled();
+    });
+
+    it('should share a published document without a session', async () => {
+      // Given
+      const { published } = await givenScene();
+
+      // When
+      const { data, errors } = await executeAs(
+        'anonymous',
+        SHARE_MUTATION,
+        shareVariables(published.id)
+      );
+
+      // Then
+      expect(errors).toBeUndefined();
+      expect(data).toMatchObject({
+        incrementShareNumberDocument: {
+          name: 'published document',
+          share_number: 0,
+        },
+      });
+      expect(sendTelemetryEventSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it.each(['ACCESS_ONLY', 'UPLOAD_AND_DELETE'] as const)(
+      'should refuse a draft to a member holding %s, before counting the share',
+      async (capabilities) => {
+        // Given
+        const { scene, draft } = await givenScene();
+        const userId = await givenServiceUser(scene, capabilities);
+
+        // When
+        const { data, errors } = await executeAsUser(
+          userId,
+          SHARE_MUTATION,
+          shareVariables(draft.id)
+        );
+
+        // Then
+        expect(errors?.[0]?.message).toBe(NotFoundErrorCode.DocumentNotFound);
+        expect(data?.incrementShareNumberDocument ?? null).toBeNull();
+        expect(sendTelemetryEventSpy).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each(['anonymous', 'secondOrgaAdmin'] as const)(
+      'should refuse %s a published document of a private service instance, before counting the share',
+      async (persona) => {
+        // Given
+        const { published } = await givenScene({ isPublic: false });
+
+        // When
+        const { data, errors } = await executeAs(
+          persona,
+          SHARE_MUTATION,
+          shareVariables(published.id)
+        );
+
+        // Then
+        expect(errors?.[0]?.message).toBe(NotFoundErrorCode.DocumentNotFound);
+        expect(data?.incrementShareNumberDocument ?? null).toBeNull();
+        expect(sendTelemetryEventSpy).not.toHaveBeenCalled();
+      }
+    );
+
+    it('should share a published document of a private service instance with a subscriber', async () => {
+      // Given
+      const { scene, published } = await givenScene({ isPublic: false });
+      const userId = await givenServiceUser(scene, 'ACCESS_ONLY');
+
+      // When
+      const { data, errors } = await executeAsUser(
+        userId,
+        SHARE_MUTATION,
+        shareVariables(published.id)
+      );
+
+      // Then
+      expect(errors).toBeUndefined();
+      expect(data).toMatchObject({
+        incrementShareNumberDocument: {
+          name: 'published document',
+          share_number: 0,
+        },
+      });
+      expect(sendTelemetryEventSpy).toHaveBeenCalledTimes(1);
+    });
+  });
 });

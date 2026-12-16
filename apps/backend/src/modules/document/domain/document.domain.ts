@@ -231,20 +231,19 @@ export const DocumentDomain = {
       .first();
   },
 
-  loadDocumentWithMetadataById: async <T extends Document>(
-    id: string,
-    include_metadata: DocumentMetadataKeyCode[] = []
-  ): Promise<T> => {
-    const document = await db<T>('Document')
-      .where('Document.id', '=', id)
+  /**
+   * The document, once published and on a service instance the caller of the request may see: a public one, or one
+   * the selected organization of the user subscribes to. A caller without a session only sees public ones.
+   */
+  loadShareableDocumentById: async (
+    id: DocumentId
+  ): Promise<Document | undefined> =>
+    db<Document>('Document')
       .select('Document.*')
-      .first();
-
-    return DocumentMetadataDomain.hydrateMetadataOne(
-      document,
-      include_metadata
-    );
-  },
+      .where('Document.id', '=', id)
+      .tap(restrictDocumentToPublished)
+      .tap(restrictDocumentToAccessibleServiceInstance)
+      .first(),
 
   loadDocumentsWithMetadataByIds: async <T extends Document>(
     ids: string[],

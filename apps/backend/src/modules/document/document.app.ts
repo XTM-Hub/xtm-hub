@@ -30,7 +30,11 @@ import {
   type TeamsNotificationJobData,
 } from '../../thirdparty/pgboss/teams-notification.jobs';
 import { logApp } from '../../utils/app-logger.util';
-import { ErrorCode, UnknownErrorCode } from '../../utils/error/error.code';
+import {
+  ErrorCode,
+  NotFoundErrorCode,
+  UnknownErrorCode,
+} from '../../utils/error/error.code';
 import { ForbiddenAccess } from '../../utils/error/error.util';
 import { shareCountRateLimiter } from '../../utils/rate-limit.util';
 import { NewsFeedApp } from '../news-feed/news-feed.app';
@@ -1047,14 +1051,29 @@ export const DocumentApp = {
     return { resources };
   },
 
+  /**
+   * The document, once published and on a service instance the caller of the request may see. An unknown service
+   * instance answers like a hidden document, the same as one the caller may not see.
+   */
   loadReadableDocument: async (
     documentId: DocumentId,
     serviceInstanceId: ServiceInstanceId
   ) => {
-    const publishedOnly = await isUserRestrictedToPublishedDocument(
-      requestContext.requireUser(),
-      serviceInstanceId
-    );
+    let publishedOnly: boolean;
+    try {
+      publishedOnly = await isUserRestrictedToPublishedDocument(
+        requestContext.requireUser(),
+        serviceInstanceId
+      );
+    } catch (error) {
+      if (
+        error instanceof Error &&
+        error.message === NotFoundErrorCode.ServiceDefinitionNotFound
+      ) {
+        throw new Error(ErrorCode.DocumentNotFound, { cause: error });
+      }
+      throw error;
+    }
     const document = await DocumentDomain.loadDocumentBy(
       { id: documentId, service_instance_id: serviceInstanceId },
       { accessibleOnly: true, publishedOnly }
@@ -1086,14 +1105,12 @@ export const DocumentApp = {
    * Records a share of the document and returns it with its counters. The share counter is public and the mutation
    * needs no session, so an address counts one share per document per hour: later calls return the document without
    * counting. The address comes from the request context, which holds the Express `req.ip` on `/graphql-api` and
-   * `/graphql-sse` alike.
+   * `/graphql-sse` alike. A document the caller may not see (unpublished, or on a service instance hidden from them)
+   * answers like one that does not exist, before anything is counted.
    */
   shareDocument: async (documentId: DocumentId) => {
-    const document = await DocumentDomain.loadDocumentWithMetadataById(
-      documentId,
-      []
-    );
-    if (document.type === PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE) {
+    const document = await DocumentDomain.loadShareableDocumentById(documentId);
+    if (!document || document.type === PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE) {
       throw new Error(ErrorCode.DocumentNotFound);
     }
     const documentWithCounters =
