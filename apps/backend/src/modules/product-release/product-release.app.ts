@@ -4,6 +4,7 @@ import {
   QueryProductReleasesArgs,
 } from '../../__generated__/resolvers-types';
 import { withTransaction } from '../../context/database.context';
+import { DocumentId } from '../../model/kanel/public/Document';
 import { EpicId } from '../../model/kanel/public/Epic';
 import ProductRelease from '../../model/kanel/public/ProductRelease';
 import ProductReleaseSection, {
@@ -16,8 +17,10 @@ import {
   NotFoundErrorCode,
 } from '../../utils/error/error.code';
 import { isUuid } from '../../utils/uuid.util';
+import { DocumentDomain } from '../document/domain/document.domain';
 import { EpicApp } from '../xtm-platform-roadmap/epic.app';
 import {
+  PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
   ProductReleaseProducts,
   ProductReleaseSectionDescriptionMaxLength,
 } from './product-release.const';
@@ -154,4 +157,13 @@ export const ProductReleaseApp = {
     'status' | 'created_at' | 'external_published_at'
   >) =>
     status === ProductReleaseStatus.Draft ? created_at : external_published_at,
+
+  loadImage: (documentId: DocumentId) =>
+    DocumentDomain.loadDocumentBy({
+      id: documentId,
+      type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+    }),
+
+  loadStatusOfReleaseOfImage: (documentId: DocumentId) =>
+    ProductReleaseDomain.loadStatusOfReleaseOfImage(documentId),
 };

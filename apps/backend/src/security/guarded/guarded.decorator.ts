@@ -39,7 +39,7 @@ const machineContext = (principal: Principal): MachineContext | undefined => {
   }
 };
 
-const runGuard = async (
+export const runGuard = async (
   guard: Guard,
   principal: Principal,
   args: unknown
