@@ -1,4 +1,5 @@
 import type { Application, Request, Response } from 'express';
+import { toGlobalId } from 'graphql-relay/node/node.js';
 import { Readable } from 'stream';
 import { v4 as uuidv4 } from 'uuid';
 import {
@@ -17,13 +18,16 @@ import {
 } from '../../../../tests/tests.const';
 import { requestContext } from '../../../context/request.context';
 import { UserLoadUserBy } from '../../../model/user';
-import { DocumentDomain } from '../../../modules/document/domain/document.domain';
+import { DocumentApp } from '../../../modules/document/document.app';
 import {
   PLATFORM_ASSERTION_HEADER,
   PLATFORM_TOKEN_HEADER,
 } from '../../../modules/security-management/token/platform-headers.const';
 import { ServiceInstanceDomain } from '../../../modules/service/instance/service-instance.domain';
-import { UnauthenticatedErrorCode } from '../../../utils/error/error.code';
+import {
+  ErrorCode,
+  UnauthenticatedErrorCode,
+} from '../../../utils/error/error.code';
 import { USER_PLATFORM_TOKEN_HEADER } from '../../../utils/rate-limit.util';
 import { documentDownloadEndpoint } from './document-download-endpoint';
 
@@ -65,7 +69,10 @@ const buildRequest = ({
     Object.entries(headers).map(([name, value]) => [name.toLowerCase(), value])
   );
   return {
-    params: { serviceInstanceId: SERVICE_INSTANCE_ID, filename: DOCUMENT_ID },
+    params: {
+      serviceInstanceId: toGlobalId('ServiceInstance', SERVICE_INSTANCE_ID),
+      filename: toGlobalId('Document', DOCUMENT_ID),
+    },
     query: {},
     path: DOCUMENT_PATH,
     headers: lowerCaseHeaders,
@@ -146,12 +153,12 @@ describe('documentDownloadEndpoint platform checks', () => {
       { id: REGISTERER_ID },
       { platform_token: USER_PLATFORM_TOKEN }
     );
-    vi.spyOn(DocumentDomain, 'loadDocumentBy').mockResolvedValue({
+    vi.spyOn(DocumentApp, 'loadReadableDocument').mockResolvedValue({
       id: DOCUMENT_ID,
       minio_name: MINIO_NAME,
-      file_name: 'report.pdf',
+      file_name: 'diagram.png',
       service_instance_id: SERVICE_INSTANCE_ID,
-    } as Awaited<ReturnType<typeof DocumentDomain.loadDocumentBy>>);
+    } as Awaited<ReturnType<typeof DocumentApp.loadReadableDocument>>);
     vi.spyOn(
       ServiceInstanceDomain,
       'loadServiceDefinitionByServiceInstance'
@@ -303,5 +310,79 @@ describe('documentDownloadEndpoint platform checks', () => {
       expect(res.status).toHaveBeenCalledWith(401);
       expect(downloadFileMock).not.toHaveBeenCalled();
     });
+  });
+});
+
+describe('documentDownloadEndpoint document access', () => {
+  const withAttach = (req: Request) => {
+    (req as { query: Record<string, string> }).query = { attach: '1' };
+    return req;
+  };
+
+  beforeEach(() => {
+    vi.spyOn(
+      ServiceInstanceDomain,
+      'loadServiceDefinitionByServiceInstance'
+    ).mockResolvedValue({ identifier: 'not_tracked' } as Awaited<
+      ReturnType<
+        typeof ServiceInstanceDomain.loadServiceDefinitionByServiceInstance
+      >
+    >);
+    downloadFileMock.mockReset();
+    downloadFileMock.mockResolvedValue(Readable.from(['content']));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('should load the document of the path for the user of the session', async () => {
+    // Given
+    const loadReadableDocument = vi
+      .spyOn(DocumentApp, 'loadReadableDocument')
+      .mockResolvedValue({
+        id: DOCUMENT_ID,
+        minio_name: MINIO_NAME,
+        file_name: 'diagram.png',
+        service_instance_id: SERVICE_INSTANCE_ID,
+      } as Awaited<ReturnType<typeof DocumentApp.loadReadableDocument>>);
+
+    // When
+    const res = await download(
+      withAttach(
+        buildRequest({ sessionUser: contextRegistererUserSecondOrga.user })
+      )
+    );
+
+    // Then
+    expect(loadReadableDocument).toHaveBeenCalledExactlyOnceWith(
+      DOCUMENT_ID,
+      SERVICE_INSTANCE_ID
+    );
+    expectDownloaded(res);
+    expect(res.attachment).toHaveBeenCalledExactlyOnceWith('diagram.png');
+  });
+
+  it('should answer 404 without header, attachment or file read when the document is refused', async () => {
+    // Given
+    vi.spyOn(DocumentApp, 'loadReadableDocument').mockRejectedValue(
+      new Error(ErrorCode.DocumentNotFound)
+    );
+
+    // When
+    const res = await download(
+      withAttach(
+        buildRequest({ sessionUser: contextRegistererUserSecondOrga.user })
+      )
+    );
+
+    // Then
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledExactlyOnceWith({
+      message: 'Document not found',
+    });
+    expect(res.setHeader).not.toHaveBeenCalled();
+    expect(res.attachment).not.toHaveBeenCalled();
+    expect(downloadFileMock).not.toHaveBeenCalled();
   });
 });

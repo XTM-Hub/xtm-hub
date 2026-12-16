@@ -3,8 +3,9 @@ import { Express, Request } from 'express';
 import { Readable } from 'stream';
 import { requestContext } from '../../../context/request.context';
 import { DocumentId } from '../../../model/kanel/public/Document';
+import { ServiceInstanceId } from '../../../model/kanel/public/ServiceInstance';
 import { UserLoadUserBy } from '../../../model/user';
-import { DocumentDomain } from '../../../modules/document/domain/document.domain';
+import { DocumentApp } from '../../../modules/document/document.app';
 import { OrganizationDomain } from '../../../modules/organization-management/organization/organization.domain';
 import { UserDomain } from '../../../modules/organization-management/user/user-domain/user.domain';
 import {
@@ -22,7 +23,6 @@ import { TelemetryHelper } from '../../../modules/telemetry/telemetry.helper';
 import { MinIOClient } from '../../../thirdparty/minio/client';
 import { logApp } from '../../../utils/app-logger.util';
 import { ErrorCode } from '../../../utils/error/error.code';
-import { NotFoundError } from '../../../utils/error/error.util';
 import {
   documentDownloadIpRateLimiter,
   documentDownloadUserRateLimiter,
@@ -133,20 +133,28 @@ export const documentDownloadEndpoint = (app: Express) => {
           return;
         }
 
+        const serviceInstanceIdParam = Array.isArray(
+          req.params.serviceInstanceId
+        )
+          ? req.params.serviceInstanceId[0]
+          : req.params.serviceInstanceId;
+        if (!serviceInstanceIdParam) {
+          res
+            .status(400)
+            .json({ message: 'Missing serviceInstanceId parameter' });
+          return;
+        }
+
         logApp.info('Downloading file:', { filename });
 
         try {
-          const document = await DocumentDomain.loadDocumentBy({
-            id: extractId<DocumentId>(filename),
-          });
-
-          if (!document) {
-            logApp.error(
-              'Error while retrieving document: document not found.'
-            );
-            res.status(404).json({ message: 'Document not found' });
-            throw NotFoundError('DOCUMENT_NOT_FOUND_ERROR');
-          }
+          const serviceInstanceId = extractId<ServiceInstanceId>(
+            serviceInstanceIdParam
+          );
+          const document = await DocumentApp.loadReadableDocument(
+            extractId<DocumentId>(filename),
+            serviceInstanceId
+          );
 
           if (!document.minio_name) {
             logApp.error(
@@ -155,21 +163,19 @@ export const documentDownloadEndpoint = (app: Express) => {
             return res.status(404).json({ message: 'Invalid document' });
           }
 
+          const serviceDefinition =
+            await ServiceInstanceDomain.loadServiceDefinitionByServiceInstance(
+              serviceInstanceId
+            );
+          if (!serviceDefinition) {
+            throw new Error(ErrorCode.ServiceDefinitionNotFound);
+          }
+
           const stream = (await MinIOClient.downloadFile(
             document.minio_name
           )) as Readable;
           if (attach) {
             res.attachment(document.file_name ?? undefined);
-          }
-          if (!document.service_instance_id) {
-            throw new Error(ErrorCode.ServiceInstanceNotFound);
-          }
-          const serviceDefinition =
-            await ServiceInstanceDomain.loadServiceDefinitionByServiceInstance(
-              document.service_instance_id
-            );
-          if (!serviceDefinition) {
-            throw new Error(ErrorCode.ServiceDefinitionNotFound);
           }
           try {
             if (
