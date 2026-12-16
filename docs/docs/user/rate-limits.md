@@ -26,9 +26,28 @@ refused.
 
 ### Size of an operation
 
-The API refuses an operation, before running it, when it goes deeper than 10 levels of fields or uses more than 10
-aliases. Fragments count as if their fields were written in place; `__typename` and introspection fields do not count.
-The answer lists the error, for example `Query depth 12 exceeds the limit of 10`.
+The API refuses an operation, before running it, when it goes deeper than 10 levels of fields, uses more than 10
+aliases, or costs more than 100,000. Fragments count as if their fields were written in place; `__typename` and
+introspection fields do not count. The answer lists the error, for example `Query depth 12 exceeds the limit of 10`.
+
+The cost estimates how much the operation can make the API read. Each field costs 1, plus the cost of its fields once
+per item of the page it returns. The page size is the `first`, `last` or `limit` argument of the field, or its default
+when the argument is left out. A list nested in another list therefore adds up fast: 500 items each holding a page of
+500 is refused. The lists of the public resources of a service, which have no page size, count at least 20,000 each,
+whatever you select in them: an operation that reads six of them is refused.
+
+### Page size
+
+A list returns 500 items at most. A `first`, `last` or `limit` written in the operation outside 0 to 500 is refused, for
+example `Page size 1000 of "first" is not between 0 and 500`. A value sent in a variable is brought back between 0 and
+500.
+
+### Malformed operations
+
+A client (an API token, a user or a network address) that sends more than 20 operations in a minute that the schema
+refuses (an unknown field, a value of the wrong type, a malformed document) gets `429 Too Many Requests` with a
+`Retry-After` header for its next malformed operations, until the minute is over. Its valid operations are still
+served.
 
 ### Operations with their own limit
 
