@@ -128,6 +128,177 @@ describe('published date check', () => {
   });
 });
 
+describe('loadPublishedProductReleases', () => {
+  const countPublished = async (searchTerm?: string) =>
+    Number(
+      (
+        await ProductReleaseDomain.loadPublishedProductReleases({
+          first: 1,
+          searchTerm,
+        })
+      ).totalCount
+    );
+
+  const NEWEST = new Date('2026-12-30T10:00:00.000Z');
+  const MIDDLE = new Date('2026-12-20T10:00:00.000Z');
+  const OLDEST = new Date('2026-12-10T10:00:00.000Z');
+
+  it('should return the published releases newest first and never the draft', async () => {
+    // Given
+    const publishedBefore = await countPublished();
+    await givenRelease(ProductReleaseStatus.Draft);
+    const oldest = await givenRelease(ProductReleaseStatus.Published, {
+      external_published_at: OLDEST,
+    });
+    const newest = await givenRelease(ProductReleaseStatus.Published, {
+      external_published_at: NEWEST,
+    });
+    const middle = await givenRelease(ProductReleaseStatus.Published, {
+      external_published_at: MIDDLE,
+    });
+
+    // When
+    const result = await ProductReleaseDomain.loadPublishedProductReleases({
+      first: 10,
+    });
+
+    // Then
+    expect(result.totalCount).toBe(String(publishedBefore + 3));
+    expect(result.edges).toMatchObject([
+      { node: { id: newest.id, status: ProductReleaseStatus.Published } },
+      { node: { id: middle.id } },
+      { node: { id: oldest.id } },
+    ]);
+  });
+
+  it('should serve releases published at the same time once each, in the same order, across pages', async () => {
+    // Given
+    // Later than any other release, so that the two are the first two of the list
+    const TIED_NEWEST = new Date('2099-01-01T00:00:00.000Z');
+    const first = await givenRelease(ProductReleaseStatus.Published, {
+      external_published_at: TIED_NEWEST,
+    });
+    const second = await givenRelease(ProductReleaseStatus.Published, {
+      external_published_at: TIED_NEWEST,
+    });
+    const publishedBefore = await countPublished();
+    const loadPages = async () => {
+      const firstPage = await ProductReleaseDomain.loadPublishedProductReleases(
+        { first: 1 }
+      );
+      const secondPage =
+        await ProductReleaseDomain.loadPublishedProductReleases({
+          first: 1,
+          after: firstPage.pageInfo.endCursor,
+        });
+      return [firstPage, secondPage].flatMap(({ edges }) =>
+        edges.map(({ node }) => node.id)
+      );
+    };
+
+    // When
+    const firstRun = await loadPages();
+    const secondRun = await loadPages();
+
+    // Then
+    expect(publishedBefore).toBeGreaterThanOrEqual(2);
+    expect(firstRun).toHaveLength(2);
+    expect(new Set(firstRun)).toEqual(new Set([first.id, second.id]));
+    expect(secondRun).toEqual(firstRun);
+    expect(firstRun).toEqual([first.id, second.id].sort().reverse());
+  });
+
+  it('should page through the releases with the cursor', async () => {
+    // Given
+    const publishedBefore = await countPublished();
+    const newest = await givenRelease(ProductReleaseStatus.Published, {
+      external_published_at: NEWEST,
+    });
+    const middle = await givenRelease(ProductReleaseStatus.Published, {
+      external_published_at: MIDDLE,
+    });
+    const oldest = await givenRelease(ProductReleaseStatus.Published, {
+      external_published_at: OLDEST,
+    });
+
+    // When
+    const firstPage = await ProductReleaseDomain.loadPublishedProductReleases({
+      first: 2,
+    });
+    const secondPage = await ProductReleaseDomain.loadPublishedProductReleases({
+      first: 2,
+      after: firstPage.pageInfo.endCursor,
+    });
+
+    // Then
+    expect(firstPage).toMatchObject({
+      totalCount: String(publishedBefore + 3),
+      edges: [{ node: { id: newest.id } }, { node: { id: middle.id } }],
+      pageInfo: { hasNextPage: true },
+    });
+    expect(secondPage).toMatchObject({
+      totalCount: String(publishedBefore + 3),
+      edges: [{ node: { id: oldest.id } }],
+      pageInfo: { hasNextPage: false },
+    });
+  });
+
+  it.each([
+    { label: 'title', searchTerm: 'zebra' },
+    { label: 'description', searchTerm: 'giraffe' },
+  ])(
+    'should return only the releases whose $label matches the search',
+    async ({ searchTerm }) => {
+      // Given
+      const matchesBefore = await countPublished(searchTerm);
+      const byTitle = await givenRelease(ProductReleaseStatus.Published, {
+        title: 'Release zebra',
+        description: 'Plain text',
+        external_published_at: NEWEST,
+      });
+      const byDescription = await givenRelease(ProductReleaseStatus.Published, {
+        title: 'Release plain',
+        description: 'Now with a giraffe',
+        external_published_at: MIDDLE,
+      });
+      await givenRelease(ProductReleaseStatus.Published, {
+        title: 'Release other',
+        description: 'Nothing',
+        external_published_at: OLDEST,
+      });
+      const expected = searchTerm === 'zebra' ? byTitle : byDescription;
+
+      // When
+      const result = await ProductReleaseDomain.loadPublishedProductReleases({
+        first: 10,
+        searchTerm,
+      });
+
+      // Then
+      expect(result.totalCount).toBe(String(matchesBefore + 1));
+      expect(result.edges).toMatchObject([{ node: { id: expected.id } }]);
+    }
+  );
+
+  it('should not return the draft when its title matches the search', async () => {
+    // Given
+    const matchesBefore = await countPublished('zebra');
+    const draft = await givenRelease(ProductReleaseStatus.Draft, {
+      title: 'Release zebra',
+    });
+
+    // When
+    const result = await ProductReleaseDomain.loadPublishedProductReleases({
+      first: 10,
+      searchTerm: 'zebra',
+    });
+
+    // Then
+    expect(result.totalCount).toBe(String(matchesBefore));
+    expect(result.edges.map(({ node }) => node.id)).not.toContain(draft.id);
+  });
+});
+
 describe('loadSectionsByReleaseId', () => {
   it('should return only the sections of the release when another release has sections too', async () => {
     // Given

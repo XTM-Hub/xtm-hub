@@ -8,9 +8,13 @@ import {
 import { ProductReleaseSectionId } from '../../model/kanel/public/ProductReleaseSection';
 import { XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID } from '../../portal.const';
 import { Guarded } from '../../security/guarded/guarded.decorator';
-import { allOf } from '../../security/guarded/guards/combinators';
+import { allOf, anyOf } from '../../security/guarded/guards/combinators';
 import { productReleaseSectionWriterGuard } from '../../security/guarded/guards/custom/product-release-section.guard';
 import { featureFlagGuard } from '../../security/guarded/guards/feature-flag.guard';
+import {
+  publicServiceInstance,
+  subscribedGuard,
+} from '../../security/guarded/guards/service-instance.guard';
 import { serviceGuard } from '../../security/guarded/guards/service.guard';
 import { fromRecord } from '../../security/guarded/sources';
 import { mapToGraphQLError } from '../../utils/error/error.mapping';
@@ -59,6 +63,19 @@ class ProductReleaseQueries {
   static readonly draftProductRelease: NonNullable<
     QueryResolvers['draftProductRelease']
   > = () => ProductReleaseApp.loadDraftProductRelease();
+
+  @Guarded(
+    allOf(
+      featureFlagGuard(FeatureFlag.ProductRelease),
+      anyOf(
+        publicServiceInstance({ serviceInstance: releasesServiceInstance }),
+        subscribedGuard({ serviceInstance: releasesServiceInstance })
+      )
+    )
+  )
+  static readonly productReleases: NonNullable<
+    QueryResolvers['productReleases']
+  > = (_, args) => ProductReleaseApp.loadPublishedProductReleases(args);
 }
 
 class ProductReleaseMutations {

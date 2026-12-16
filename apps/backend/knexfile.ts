@@ -612,10 +612,17 @@ const getFilterHandler = (scope: string, key: string): FilterHandler => {
 // The news feed has no GraphQL ordering enum: loadPaginatedNewsFeedItems sets this value itself, the list below maps it
 export const NEWS_FEED_CREATION_DATE_ORDERING = 'creation_date';
 
+// Same for the product releases: loadPublishedProductReleases sets this value itself, the list below maps it
+export const PRODUCT_RELEASE_PUBLICATION_ORDERING = 'external_published_at';
+
 // What a request may order on, per entity: the `orderBy` of the request (a value of a GraphQL ordering enum) mapped to
 // the column it sorts, qualified with its table or the alias of the query. An `orderBy` that is not listed is refused
 // (getOrderColumn); nothing falls back to using the value as a column. An entity with no list refuses every `orderBy`.
 // One list per table: the two queries backed by `User` sort on the same columns, so they share it.
+// An entry is a column, or a column with the columns that break its ties in the same direction, so that pages by offset
+// neither repeat nor skip rows that share the sorted value
+type OrderEntry = string | { column: string; tieBreak: readonly string[] };
+
 const ORDER_ALLOW_LISTS = {
   Competitor: {
     [CompetitorOrdering.Name]: 'Competitor.name',
@@ -652,6 +659,12 @@ const ORDER_ALLOW_LISTS = {
   },
   Organization: {
     [OrganizationOrdering.Name]: 'Organization.name',
+  },
+  ProductRelease: {
+    [PRODUCT_RELEASE_PUBLICATION_ORDERING]: {
+      column: 'ProductRelease.external_published_at',
+      tieBreak: ['ProductRelease.id'],
+    },
   },
   ServiceInstance: {
     [ServiceInstanceOrdering.Name]: 'ServiceInstance.name',
@@ -691,23 +704,33 @@ const ORDER_ALLOW_LISTS = {
     [UserServiceOrdering.LastName]: 'user.last_name',
     [UserServiceOrdering.Email]: 'user.email',
   },
-} satisfies Record<string, Record<string, string>>;
+} satisfies Record<string, Record<string, OrderEntry>>;
 
 // Maps rather than the objects themselves: a value such as `constructor` must not find anything
-const ORDER_COLUMNS_BY_SCOPE = new Map<string, Map<string, string>>(
+interface OrderColumns {
+  column: string;
+  tieBreak: readonly string[];
+}
+
+const ORDER_COLUMNS_BY_SCOPE = new Map<string, Map<string, OrderColumns>>(
   Object.entries(ORDER_ALLOW_LISTS).map(([scope, allowList]) => [
     scope,
-    new Map<string, string>(Object.entries(allowList)),
+    new Map<string, OrderColumns>(
+      Object.entries<OrderEntry>(allowList).map(([orderBy, entry]) => [
+        orderBy,
+        typeof entry === 'string' ? { column: entry, tieBreak: [] } : entry,
+      ])
+    ),
   ])
 );
 
 // Throws before any query is built, with a client error that carries neither the value nor anything of the database
-const getOrderColumn = (scope: string, orderBy: string): string => {
-  const column = ORDER_COLUMNS_BY_SCOPE.get(scope)?.get(orderBy);
-  if (!column) {
+const getOrderColumn = (scope: string, orderBy: string): OrderColumns => {
+  const orderColumns = ORDER_COLUMNS_BY_SCOPE.get(scope)?.get(orderBy);
+  if (!orderColumns) {
     throw refusedRequestError(BadRequestErrorCode.InvalidOrderBy);
   }
-  return column;
+  return orderColumns;
 };
 
 export const applyFilter = (
@@ -937,9 +960,13 @@ export const paginate = async <T extends object, U>(
     .first();
 
   if (orderColumn) {
-    queryContext.orderBy([
-      { column: orderColumn, order: orderMode ?? undefined, nulls: 'last' },
-    ]);
+    queryContext.orderBy(
+      [orderColumn.column, ...orderColumn.tieBreak].map((column) => ({
+        column,
+        order: orderMode ?? undefined,
+        nulls: 'last' as const,
+      }))
+    );
   }
   queryContext.offset(currentOffset).select(`${type}.*`);
 

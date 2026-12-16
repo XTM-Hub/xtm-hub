@@ -1,12 +1,14 @@
 import { toGlobalId } from 'graphql-relay/node/node.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper, type Cleanup } from '../../../tests/helper/test.helper';
+import { TEST_ORGANIZATIONS } from '../../../tests/tests.const';
 import {
   FeatureFlag,
   FiligranProduct,
   ProductReleaseStatus,
   ServiceRestriction,
 } from '../../__generated__/resolvers-types';
+import { XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID } from '../../portal.const';
 import {
   ForbiddenErrorCode,
   NotFoundErrorCode,
@@ -456,6 +458,216 @@ describe('new product release operations when PRODUCT_RELEASE is disabled', () =
       // Then
       expect(errors?.[0]?.message).toBe(NotFoundErrorCode.NotFound);
       expect(spy).not.toHaveBeenCalled();
+    }
+  );
+});
+
+const PRODUCT_RELEASES = `{
+  productReleases(first: 10) { edges { node { id } } }
+}`;
+
+const PUBLISHED_AT = new Date('2026-12-20T10:00:00.000Z');
+
+// A scene of the releases service the organization does not subscribe to
+const buildUnsubscribedScene = () => {
+  const cleanups: Cleanup[] = [];
+  return {
+    onCleanup: (run: Cleanup) => cleanups.push(run),
+    cleanup: async () => {
+      for (const run of cleanups.splice(0).reverse()) {
+        await run();
+      }
+    },
+  };
+};
+
+const buildPublishedScene = async ({ subscribed = true } = {}) => {
+  const scene = subscribed
+    ? await TestHelper.releasesScene.create()
+    : buildUnsubscribedScene();
+  try {
+    const published = await TestHelper.productRelease.create({
+      status: ProductReleaseStatus.Published,
+      external_published_at: PUBLISHED_AT,
+    });
+    scene.onCleanup(() =>
+      TestHelper.productRelease.delete({ id: published.id })
+    );
+    return {
+      ...scene,
+      publishedExpectedData: {
+        productReleases: {
+          edges: [{ node: { id: toGlobalId('ProductRelease', published.id) } }],
+        },
+      },
+    };
+  } catch (error) {
+    await scene.cleanup();
+    throw error;
+  }
+};
+
+const setReleasesServicePublic = (scene: {
+  onCleanup: (run: Cleanup) => number;
+}) =>
+  TestHelper.serviceInstance
+    .update({ id: XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID }, { public: true })
+    .then(() =>
+      scene.onCleanup(() =>
+        TestHelper.serviceInstance.update(
+          { id: XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID },
+          { public: false }
+        )
+      )
+    );
+
+const spyOnPublished = () =>
+  vi.spyOn(ProductReleaseDomain, 'loadPublishedProductReleases');
+
+describe('productReleases query while the service is hidden and the organization subscribes to it', () => {
+  TestHelper.expectAccessMatrix({
+    operation: PRODUCT_RELEASES,
+    guarded: spyOnPublished,
+    expected: {
+      anonymous: UnauthenticatedErrorCode.Unauthenticated,
+      filigranMember: 'allowed',
+      'filigranMember.token': 'allowed',
+      secondOrgaAdmin: NotFoundErrorCode.NotFound,
+      'secondOrgaAdmin.token': NotFoundErrorCode.NotFound,
+      platformAdmin: 'allowed',
+      ...TestHelper.expectedAccess.MACHINES_REFUSED,
+      otherPortalCapabilitiesHolder: 'allowed',
+      otherOrganizationCapabilitiesHolder: 'allowed',
+    },
+    prepare: async () => {
+      const scene = await buildPublishedScene();
+      return {
+        variables: {},
+        expectedData: scene.publishedExpectedData,
+        cleanup: scene.cleanup,
+      };
+    },
+  });
+});
+
+describe('productReleases query while the service is hidden and nobody subscribes to it', () => {
+  TestHelper.expectAccessMatrix({
+    operation: PRODUCT_RELEASES,
+    guarded: spyOnPublished,
+    expected: {
+      anonymous: UnauthenticatedErrorCode.Unauthenticated,
+      filigranMember: NotFoundErrorCode.NotFound,
+      'filigranMember.token': NotFoundErrorCode.NotFound,
+      secondOrgaAdmin: NotFoundErrorCode.NotFound,
+      'secondOrgaAdmin.token': NotFoundErrorCode.NotFound,
+      platformAdmin: 'allowed',
+      ...TestHelper.expectedAccess.MACHINES_REFUSED,
+      otherPortalCapabilitiesHolder: NotFoundErrorCode.NotFound,
+      otherOrganizationCapabilitiesHolder: NotFoundErrorCode.NotFound,
+    },
+    prepare: async () => {
+      const scene = await buildPublishedScene({ subscribed: false });
+      return {
+        variables: {},
+        expectedData: scene.publishedExpectedData,
+        cleanup: scene.cleanup,
+      };
+    },
+  });
+});
+
+describe('productReleases query once the service is public', () => {
+  TestHelper.expectAccessMatrix({
+    operation: PRODUCT_RELEASES,
+    guarded: spyOnPublished,
+    expected: {
+      anonymous: 'allowed',
+      filigranMember: 'allowed',
+      'filigranMember.token': 'allowed',
+      secondOrgaAdmin: 'allowed',
+      'secondOrgaAdmin.token': 'allowed',
+      platformAdmin: 'allowed',
+      system: 'allowed',
+      platform: 'allowed',
+      'platform.assertion': 'allowed',
+      'platform.refusedAssertion': 'allowed',
+      otherPortalCapabilitiesHolder: 'allowed',
+      otherOrganizationCapabilitiesHolder: 'allowed',
+    },
+    prepare: async () => {
+      const scene = await buildPublishedScene();
+      try {
+        await setReleasesServicePublic(scene);
+      } catch (error) {
+        await scene.cleanup();
+        throw error;
+      }
+      return {
+        variables: {},
+        expectedData: scene.publishedExpectedData,
+        cleanup: scene.cleanup,
+      };
+    },
+  });
+});
+
+describe('productReleases query as a member of the hidden releases service', () => {
+  const executeAsUser = TestHelper.useGraphqlAsUser();
+  const cleanups: Cleanup[] = [];
+
+  afterEach(async () => {
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      await cleanup();
+    }
+  });
+
+  it('should answer the published releases when the member holds no capability on the service', async () => {
+    // Given
+    const scene = await buildPublishedScene();
+    cleanups.push(scene.cleanup);
+    const { user } = await TestHelper.user.insertInOrganization(
+      TEST_ORGANIZATIONS.FILIGRAN.ID
+    );
+    scene.onCleanup(async () => {
+      await TestHelper.user_Organization.delete({ user_id: user.id });
+      await TestHelper.user.delete({ id: user.id });
+    });
+
+    // When
+    const { data, errors } = await executeAsUser(user.id, PRODUCT_RELEASES, {});
+
+    // Then
+    expect(errors).toBeUndefined();
+    expect(data).toMatchObject(scene.publishedExpectedData);
+  });
+});
+
+describe('productReleases query when PRODUCT_RELEASE is disabled', () => {
+  const executeAs = TestHelper.useGraphqlAs();
+  const cleanups: Cleanup[] = [];
+
+  afterEach(async () => {
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      await cleanup();
+    }
+  });
+
+  it.each(['platformAdmin', 'anonymous'] as const)(
+    'should refuse with NOT_FOUND when the caller is %s, even on a public service',
+    async (persona) => {
+      // Given
+      vi.spyOn(FeatureFlagUtil, 'isFeatureEnabled').mockReturnValue(false);
+      const scene = await buildScene();
+      cleanups.push(scene.cleanup);
+      await setReleasesServicePublic(scene);
+      const guarded = spyOnPublished();
+
+      // When
+      const { errors } = await executeAs(persona, PRODUCT_RELEASES, {});
+
+      // Then
+      expect(errors?.[0]?.message).toBe(NotFoundErrorCode.NotFound);
+      expect(guarded).not.toHaveBeenCalled();
     }
   );
 });

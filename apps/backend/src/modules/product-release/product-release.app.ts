@@ -1,4 +1,8 @@
-import { ProductReleaseStatus } from '../../__generated__/resolvers-types';
+import {
+  ProductReleaseConnection,
+  ProductReleaseStatus,
+  QueryProductReleasesArgs,
+} from '../../__generated__/resolvers-types';
 import { withTransaction } from '../../context/database.context';
 import { EpicId } from '../../model/kanel/public/Epic';
 import ProductRelease, {
@@ -54,8 +58,23 @@ export type ProductReleaseSectionModel = ProductReleaseSection & {
   __typename?: 'ProductReleaseSection';
 };
 
+export type ProductReleaseModelConnection = Omit<
+  ProductReleaseConnection,
+  'edges'
+> & {
+  edges: { cursor: string; node: ProductReleaseModel }[];
+};
+
 export const ProductReleaseApp = {
-  loadDraftProductRelease: () => ProductReleaseDomain.loadDraftProductRelease(),
+  loadDraftProductRelease: (): Promise<ProductReleaseModel | undefined> =>
+    ProductReleaseDomain.loadDraftProductRelease(),
+
+  loadPublishedProductReleases: (
+    args: QueryProductReleasesArgs
+  ): Promise<ProductReleaseModelConnection> =>
+    ProductReleaseDomain.loadPublishedProductReleases<ProductReleaseModelConnection>(
+      args
+    ),
 
   loadSections: (productReleaseId: ProductReleaseId) =>
     ProductReleaseDomain.loadSectionsByReleaseId(productReleaseId),

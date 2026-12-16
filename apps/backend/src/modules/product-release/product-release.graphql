@@ -19,8 +19,24 @@ type ProductReleaseSection implements Node {
   epics: [Epic!]!
 }
 
+type ProductReleaseEdge {
+  cursor: String!
+  node: ProductRelease!
+}
+
+type ProductReleaseConnection {
+  totalCount: Int!
+  edges: [ProductReleaseEdge!]!
+  pageInfo: PageInfo!
+}
+
 type Query {
   draftProductRelease: ProductRelease
+  productReleases(
+    first: Int!
+    after: ID
+    searchTerm: String
+  ): ProductReleaseConnection!
 }
 
 type Mutation {

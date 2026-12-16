@@ -1,4 +1,8 @@
-import { db } from '../../../knexfile';
+import {
+  db,
+  paginate,
+  PRODUCT_RELEASE_PUBLICATION_ORDERING,
+} from '../../../knexfile';
 import {
   FiligranProduct,
   ProductReleaseStatus,
@@ -14,6 +18,12 @@ import ProductReleaseSection, {
 import ProductReleaseSectionEpic from '../../model/kanel/public/ProductReleaseSectionEpic';
 import { ProductReleaseProducts } from './product-release.const';
 
+export interface PublishedProductReleasesArgs {
+  first: number;
+  after?: string | null;
+  searchTerm?: string | null;
+}
+
 export const SingleDraftIndexName = 'product_release_single_draft';
 
 export const ProductReleaseDomain = {
@@ -21,6 +31,27 @@ export const ProductReleaseDomain = {
     db<ProductRelease>('ProductRelease')
       .where({ status: ProductReleaseStatus.Draft })
       .first(),
+
+  loadPublishedProductReleases: <Page>({
+    first,
+    after,
+    searchTerm,
+  }: PublishedProductReleasesArgs): Promise<Page> =>
+    paginate<ProductRelease, Page>(
+      'ProductRelease',
+      {
+        first,
+        after,
+        searchTerm,
+        orderBy: PRODUCT_RELEASE_PUBLICATION_ORDERING,
+        orderMode: 'desc',
+      },
+      undefined,
+      db<ProductRelease>('ProductRelease').where(
+        'ProductRelease.status',
+        ProductReleaseStatus.Published
+      )
+    ),
 
   loadSectionsByReleaseId: (
     productReleaseId: ProductReleaseId
