@@ -400,6 +400,84 @@ describe('registration app, enrollPlatformKey', () => {
         });
       });
 
+      it('should enroll the key of a registration holding no token once it was unregistered', async () => {
+        // Given
+        const platformId = uuidv4();
+        const key = await createKey({ platformId });
+        const holder = await createKeyedCaller(platformId, key);
+        await TestHelper.platformConfiguration.update(
+          { service_instance_id: holder.serviceInstanceId },
+          { token: null }
+        );
+        await PlatformConfigurationDomain.deactivateConfiguration(
+          holder.serviceInstanceId,
+          { explicit: true }
+        );
+        const enrolling = await createCaller({
+          platformConfiguration: { platform_id: platformId },
+        });
+
+        // When
+        const result = await enrollInstanceKey({
+          platformId,
+          token: enrolling.token,
+          key,
+        });
+
+        // Then
+        expect(result).toEqual({
+          status: PlatformKeyEnrollmentStatus.Enrolled,
+        });
+        expect(
+          await PlatformConfigurationDomain.loadResolvedConfigurationByPlatformAndKeyId(
+            {
+              platform_id: platformId,
+              tenant_id: null,
+              public_key_id: key.publicJwk.kid,
+            }
+          )
+        ).toMatchObject({
+          platformConfiguration: {
+            service_instance_id: enrolling.serviceInstanceId,
+          },
+        });
+      });
+
+      it('should answer conflict when a registration holding no token, deactivated by the Hub, holds the key', async () => {
+        // Given
+        const platformId = uuidv4();
+        const key = await createKey({ platformId });
+        const holder = await createKeyedCaller(platformId, key);
+        await TestHelper.platformConfiguration.update(
+          { service_instance_id: holder.serviceInstanceId },
+          { token: null }
+        );
+        await PlatformConfigurationDomain.deactivateConfiguration(
+          holder.serviceInstanceId,
+          { explicit: false }
+        );
+        const enrolling = await createCaller({
+          platformConfiguration: { platform_id: platformId },
+        });
+
+        // When
+        const result = await enrollInstanceKey({
+          platformId,
+          token: enrolling.token,
+          key,
+        });
+
+        // Then
+        expect(result).toEqual({
+          status: PlatformKeyEnrollmentStatus.Conflict,
+        });
+        expect(
+          await PlatformConfigurationDomain.loadConfigurationByServiceInstance(
+            enrolling.serviceInstanceId
+          )
+        ).toMatchObject({ token: enrolling.token, public_key_id: null });
+      });
+
       it('should let any other database error through', async () => {
         // Given
         const caller = await createCaller();

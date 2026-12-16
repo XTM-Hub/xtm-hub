@@ -98,7 +98,7 @@ export type PlatformPublicKey = {
 };
 
 // The partial unique index on (platform_id, tenant, public_key_id): a key is enrolled on one registration of a
-// platform and tenant at most.
+// platform and tenant at most, a registration unregistered on purpose left aside.
 export const PLATFORM_KEY_UNIQUE_CONSTRAINT =
   'platformconfiguration_platform_tenant_key_unique';
 
@@ -278,7 +278,9 @@ export const PlatformConfigurationDomain = {
 
     const qb = buildJoinedConfigurationQuery()
       .where('PlatformConfiguration.platform_id', '=', platform_id)
-      .where('PlatformConfiguration.public_key_id', '=', public_key_id);
+      .where('PlatformConfiguration.public_key_id', '=', public_key_id)
+      // An unregistered registration no longer reserves its key: the one that holds it now is the registration.
+      .whereNull('PlatformConfiguration.unregistered_at');
 
     const row = (await whereTenant(
       qb,

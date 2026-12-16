@@ -68,6 +68,18 @@ describe('parsePublicKeyParameter', () => {
       name: 'with a numeric x',
       value: JSON.stringify({ ...PUBLIC_KEY, x: 1 }),
     },
+    {
+      name: 'with an empty alg',
+      value: JSON.stringify({ ...PUBLIC_KEY, alg: '' }),
+    },
+    {
+      name: 'with a null alg',
+      value: JSON.stringify({ ...PUBLIC_KEY, alg: null }),
+    },
+    {
+      name: 'with a numeric use',
+      value: JSON.stringify({ ...PUBLIC_KEY, use: 123 }),
+    },
   ])('should return undefined for a parameter $name', ({ value }) => {
     expect(parsePublicKeyParameter(value)).toBeUndefined();
   });

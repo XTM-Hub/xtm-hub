@@ -106,6 +106,20 @@ const loadRegistration = async (
   );
 };
 
+// OpenAEV signs with one key per tenant: a registration holding its key without a tenant could never authenticate,
+// whatever the version the platform states.
+const requiresTenantId = (
+  identifier: PlatformIdentifier,
+  version: string | null | undefined,
+  storedPublicKey: PlatformPublicKey | null
+): boolean =>
+  RegistrationHelper.isTenantIdRequired(identifier, version) ||
+  (!!storedPublicKey && identifier === PlatformIdentifier.Openaev);
+
+// The advisory lock hashes the text of the platform id while PostgreSQL reads it as a uuid: every spelling of one
+// platform must take the same lock.
+const toPlatformLockKey = (platformId: string) => platformId.toLowerCase();
+
 // Another registration of this platform and tenant holds the key.
 const toPlatformKeyAlreadyEnrolledError = (error: unknown) =>
   isUniqueConstraintViolation(error, PLATFORM_KEY_UNIQUE_CONSTRAINT)
@@ -369,7 +383,7 @@ export const RegistrationApp = {
     }
 
     if (
-      RegistrationHelper.isTenantIdRequired(identifier, platform.version) &&
+      requiresTenantId(identifier, platform.version, storedPublicKey) &&
       !platform.tenantId
     ) {
       throw new Error(BadRequestErrorCode.TenantIdMandatory);
@@ -411,7 +425,7 @@ export const RegistrationApp = {
       // The registration is read under the lock: a concurrent registration of the platform has committed by then.
       takeover = await withAdvisoryLock(
         PLATFORM_REGISTRATION_LOCK_NAMESPACE,
-        platform.id,
+        toPlatformLockKey(platform.id),
         async () => {
           // A platform_id belongs to one product, whatever the tenant of its registrations.
           const anyRegistration =
@@ -856,9 +870,10 @@ export const RegistrationApp = {
     }
 
     if (
-      RegistrationHelper.isTenantIdRequired(
+      requiresTenantId(
         platformIdentifier,
-        input.platform.version
+        input.platform.version,
+        storedPublicKey
       ) &&
       !input.platform.tenantId
     ) {
@@ -875,8 +890,21 @@ export const RegistrationApp = {
     try {
       await withAdvisoryLock(
         PLATFORM_REGISTRATION_LOCK_NAMESPACE,
-        input.platform.id,
+        toPlatformLockKey(input.platform.id),
         async () => {
+          // One registration per platform and tenant: one made from the register page, with its own credential, is
+          // never doubled by the trial's. Read under the lock, so a register page registration has committed by then.
+          const platformRegistration = await loadRegistration(
+            input.platform.id,
+            input.platform.tenantId
+          );
+          if (
+            platformRegistration &&
+            platformRegistration.platformConfiguration.service_instance_id !==
+              deploymentRequest.service_instance_id
+          ) {
+            throw new Error(AlreadyExistsErrorCode.PlatformAlreadyRegistered);
+          }
           // With a key, the deployment token is used once: of two concurrent registrations with it, the second is refused
           // and writes nothing.
           if (
@@ -916,37 +944,36 @@ export const RegistrationApp = {
                 : NotFoundErrorCode.DeploymentRequestNotFound
             );
           }
+          // In the transaction: the queue keeps the registration event with the registration, or neither.
+          try {
+            const selectedOrga = await OrganizationDomain.loadOrganizationBy({
+              id: deploymentRequest.organization_requester_id,
+            });
+
+            if (!selectedOrga) {
+              throw new Error(NotFoundErrorCode.OrganizationNotFound);
+            }
+            const registerEvent = TelemetryHelper.buildRegisterEvent(
+              selectedOrga,
+              deploymentRequest.user_requester_id,
+              platformIdentifier,
+              input.platform.id,
+              input.platform.contract,
+              input.platform.version,
+              input.platform.url,
+              input.existing_users_count ?? undefined,
+              input.platform.tenantId ?? undefined
+            );
+            await TelemetryApp.sendTelemetryEvent(registerEvent);
+          } catch (error) {
+            logApp.error('Unable to send telemetry event for registration', {
+              error,
+            });
+          }
         }
       );
     } catch (error) {
       throw toPlatformKeyAlreadyEnrolledError(error);
-    }
-
-    // After the commit: a slow telemetry call must not hold the lock of the platform.
-    try {
-      const selectedOrga = await OrganizationDomain.loadOrganizationBy({
-        id: deploymentRequest.organization_requester_id,
-      });
-
-      if (!selectedOrga) {
-        throw new Error(NotFoundErrorCode.OrganizationNotFound);
-      }
-      const registerEvent = TelemetryHelper.buildRegisterEvent(
-        selectedOrga,
-        deploymentRequest.user_requester_id,
-        platformIdentifier,
-        input.platform.id,
-        input.platform.contract,
-        input.platform.version,
-        input.platform.url,
-        input.existing_users_count ?? undefined,
-        input.platform.tenantId ?? undefined
-      );
-      await TelemetryApp.sendTelemetryEvent(registerEvent);
-    } catch (error) {
-      logApp.error('Unable to send telemetry event for registration', {
-        error,
-      });
     }
 
     // After the commit, fire and forget: it never throws and must not delay nor break the registration

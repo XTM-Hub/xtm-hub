@@ -6,6 +6,12 @@ import {
 const isNonEmptyString = (value: unknown): value is string =>
   typeof value === 'string' && value.length > 0;
 
+// An optional member is absent, or a non-empty string: any other value makes the key unreadable, never dropped.
+const isAbsentOrNonEmptyString = (
+  value: unknown
+): value is string | undefined =>
+  value === undefined || isNonEmptyString(value);
+
 const isJsonObject = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -34,7 +40,9 @@ export const parsePublicKeyParameter = (
     !isNonEmptyString(kty) ||
     !isNonEmptyString(crv) ||
     !isNonEmptyString(x) ||
-    !isNonEmptyString(kid)
+    !isNonEmptyString(kid) ||
+    !isAbsentOrNonEmptyString(alg) ||
+    !isAbsentOrNonEmptyString(use)
   ) {
     return undefined;
   }
@@ -43,8 +51,8 @@ export const parsePublicKeyParameter = (
     crv,
     x,
     kid,
-    alg: isNonEmptyString(alg) ? alg : null,
-    use: isNonEmptyString(use) ? use : null,
+    alg: alg ?? null,
+    use: use ?? null,
   };
 };
 

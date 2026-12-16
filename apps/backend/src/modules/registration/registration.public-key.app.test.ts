@@ -452,6 +452,55 @@ describe('registration app, registering with a public key', () => {
           (registration?.public_key_id === null)
       ).toBe(true);
     });
+
+    it('should create one registration when two first registrations of a platform race with its id in different cases', async () => {
+      // Given
+      const platformId = newPlatformId();
+      const key = await createKey(platformId);
+      const registerNewPlatform = RegistrationDomain.registerNewPlatform;
+      let isFirstCreation = true;
+      vi.spyOn(RegistrationDomain, 'registerNewPlatform').mockImplementation(
+        async (args) => {
+          if (isFirstCreation) {
+            isFirstCreation = false;
+            await new Promise((resolve) => setTimeout(resolve, 300));
+          }
+          return registerNewPlatform(args);
+        }
+      );
+
+      // When
+      const results = await Promise.allSettled([
+        register({ platformId, publicKey: key.publicJwk }),
+        register({ platformId: platformId.toUpperCase() }),
+      ]);
+
+      // Then
+      expect(results.map(({ status }) => status).sort()).toEqual([
+        'fulfilled',
+        'rejected',
+      ]);
+      expect(await loadRegistrations(platformId)).toHaveLength(1);
+    });
+
+    it('should refuse an OpenAEV registration with a key and no tenant, whatever its version', async () => {
+      // Given
+      const platformId = newPlatformId();
+      const key = await createKey(platformId);
+      requestContext.set(requestContextAdminSecondOrga);
+
+      // When
+      const call = RegistrationApp.registerPlatform({
+        organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        platform: { ...openctiPlatform(platformId), version: '1.0.0' },
+        identifier: PlatformIdentifier.Openaev,
+        publicKey: key.publicJwk,
+      });
+
+      // Then
+      await expect(call).rejects.toThrow(BadRequestErrorCode.TenantIdMandatory);
+      expect(await loadRegistrations(platformId)).toEqual([]);
+    });
   });
 
   describe('registerPlatform, after the Hub deactivated the registration', () => {
@@ -706,10 +755,13 @@ describe('registration app, registering with a public key', () => {
 
   describe('autoRegisterPlatform', () => {
     // A trial deployed by the Hub, waiting for its platform to register with the deployment token.
-    const createTrial = async () => {
+    const createTrial = async (
+      platformIdentifier: PlatformIdentifier = PlatformIdentifier.Opencti
+    ) => {
       const trial =
         await TestHelper.deploymentRequest.createWithServiceInstanceAndSubscription(
           {
+            platform_identifier: platformIdentifier,
             organization_requester_id:
               TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
             user_requester_id:
@@ -862,25 +914,105 @@ describe('registration app, registering with a public key', () => {
       expect(registrations[0]?.token).toBeNull();
     });
 
-    it('should refuse a key another registration of the platform holds, and keep the deployment token', async () => {
+    it.each([
+      { name: 'both with a key', pageWithKey: true, trialWithKey: true },
+      {
+        name: 'with a key, the trial with a token',
+        pageWithKey: true,
+        trialWithKey: false,
+      },
+      {
+        name: 'with a token, the trial with a key',
+        pageWithKey: false,
+        trialWithKey: true,
+      },
+    ])(
+      'should refuse a trial whose platform registered from its register page first, $name, and keep the deployment token',
+      async ({ pageWithKey, trialWithKey }) => {
+        // Given
+        const trial = await createTrial();
+        const platformId = newPlatformId();
+        const key = await createKey(platformId);
+        await register({
+          platformId,
+          publicKey: pageWithKey ? key.publicJwk : undefined,
+        });
+
+        // When
+        const call = autoRegister(
+          trial,
+          platformId,
+          trialWithKey ? key.publicJwk : undefined
+        );
+
+        // Then
+        await expect(call).rejects.toThrow(
+          AlreadyExistsErrorCode.PlatformAlreadyRegistered
+        );
+        const registrations = await loadRegistrations(platformId);
+        expect(registrations).toHaveLength(1);
+        expect(registrations[0]?.service_instance_id).not.toEqual(
+          trial.service_instance_id
+        );
+        const [deploymentRequest] = await TestHelper.deploymentRequest.loadMany(
+          { id: trial.id }
+        );
+        expect(deploymentRequest?.platform_token_consumed_at).toBeNull();
+      }
+    );
+
+    it.each([
+      { name: 'with a key', trialWithKey: true },
+      { name: 'with a token', trialWithKey: false },
+    ])(
+      'should refuse a register page registration with a key of a trial registered first $name',
+      async ({ trialWithKey }) => {
+        // Given
+        const trial = await createTrial();
+        const platformId = newPlatformId();
+        const trialKey = await createKey(platformId);
+        const pageKey = await createKey(platformId);
+        await autoRegister(
+          trial,
+          platformId,
+          trialWithKey ? trialKey.publicJwk : undefined
+        );
+
+        // When
+        const call = register({ platformId, publicKey: pageKey.publicJwk });
+
+        // Then
+        await expect(call).rejects.toThrow(
+          AlreadyExistsErrorCode.PlatformAlreadyRegistered
+        );
+        expect(await loadRegistrations(platformId)).toEqual([
+          expect.objectContaining({
+            service_instance_id: trial.service_instance_id,
+            public_key_id: trialWithKey ? trialKey.publicJwk.kid : null,
+          }),
+        ]);
+      }
+    );
+
+    it('should refuse an OpenAEV trial registering with a key and no tenant, and keep the deployment token', async () => {
       // Given
-      const trial = await createTrial();
+      const trial = await createTrial(PlatformIdentifier.Openaev);
       const platformId = newPlatformId();
       const key = await createKey(platformId);
-      await register({ platformId, publicKey: key.publicJwk });
 
       // When
-      const call = autoRegister(trial, platformId, key.publicJwk);
+      const call = RegistrationApp.autoRegisterPlatform(trial.platform_token, {
+        platform: {
+          ...openctiPlatform(platformId),
+          version: '1.0.0',
+          contract: PlatformContract.Trial,
+        },
+        publicKey: key.publicJwk,
+      });
 
       // Then
-      await expect(call).rejects.toThrow(
-        AlreadyExistsErrorCode.PlatformPublicKeyAlreadyEnrolled
-      );
-      expect(await loadRegistrations(platformId)).toEqual([
-        expect.objectContaining({
-          public_key_id: key.publicJwk.kid,
-        }),
-      ]);
+      await expect(call).rejects.toThrow(BadRequestErrorCode.TenantIdMandatory);
+      expect(await loadRegistrations(platformId)).toEqual([]);
       const [deploymentRequest] = await TestHelper.deploymentRequest.loadMany({
         id: trial.id,
       });
