@@ -1,5 +1,4 @@
 import { serverGraphqlFetch } from '@/lib/server-graphql-fetch';
-import { ServerSettingsDocument } from '@graphql/generated';
 import { mockPlatformProvider, mockSettings } from '@graphql/mocks';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -24,6 +23,8 @@ describe('fetchServerSettings', () => {
     const settings = mockSettings({ base_url_front: BASE_URL_FRONT });
     vi.mocked(serverGraphqlFetch).mockResolvedValue({ settings });
     const { fetchServerSettings } = await loadService();
+    // The generated documents are objects: take the one of the module the service just loaded
+    const { ServerSettingsDocument } = await import('@graphql/generated');
 
     // When
     const result = await fetchServerSettings();

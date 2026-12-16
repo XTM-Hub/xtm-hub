@@ -1,4 +1,5 @@
 import type { ServiceFormValues } from '@/components/service/components/subscribable-services.types';
+import type { GraphqlDocument } from '@/lib/graphql-fetch.utils';
 import {
   type GraphqlUploads,
   requestGraphqlWithUploads,
@@ -136,7 +137,7 @@ export const sendDocumentMutation = <
   TData,
   TVariables extends Record<string, unknown>,
 >(
-  document: string,
+  document: GraphqlDocument,
   { variables, uploads }: DocumentMutationPayload<TVariables>,
   sendPlain: () => Promise<TData>
 ): Promise<TData> =>

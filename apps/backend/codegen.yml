@@ -8,6 +8,8 @@ generates:
       - 'typescript-resolvers'
     config:
       useTypeImports: true
+      defaultScalarType: any
+      addInterfaceFieldResolverTypes: true
       useIndexSignature: true
       maybeValue: T | null | undefined
       inputMaybeValue: T | null
