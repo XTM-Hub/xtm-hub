@@ -6,6 +6,7 @@ import unicorn from 'eslint-plugin-unicorn';
 import { defineConfig, globalIgnores } from 'eslint/config';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
+import tableOwner from './eslint-rules/table-owner.mjs';
 export default defineConfig([
   {
     languageOptions: { globals: globals.node },
@@ -52,6 +53,19 @@ export default defineConfig([
         },
       ],
     },
+  },
+  {
+    files: ['src/**/*.ts'],
+    ignores: [
+      '**/*.test.ts',
+      '**/*.test.utils.ts',
+      'src/security/**',
+      'src/server/initialize.helper.ts',
+      'src/migrations/**',
+      'src/seeds/**',
+    ],
+    plugins: { local: { rules: { 'table-owner': tableOwner } } },
+    rules: { 'local/table-owner': 'error' },
   },
   {
     // Guarded resolvers are typed static properties of a class
