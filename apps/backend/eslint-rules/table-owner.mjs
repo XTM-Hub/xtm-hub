@@ -118,6 +118,11 @@ export default {
           node,
           message: `Table "${table}" can only be queried in ${owner}.`,
         });
+      } else if (!file.endsWith('.domain.ts')) {
+        context.report({
+          node,
+          message: `Table "${table}" can only be queried in a .domain.ts file.`,
+        });
       }
     };
 
