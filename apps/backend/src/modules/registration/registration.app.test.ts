@@ -40,6 +40,7 @@ import {
   PlatformContract,
   PlatformIdentifier,
   PlatformInput,
+  PlatformKeyEnrollmentStatus,
   PlatformRegistrationConnectivityStatus,
   PlatformRegistrationStatus,
   RegisteredPlatformCredentialKind,
@@ -75,6 +76,10 @@ import { NewsFeedDomain } from '../news-feed/news-feed.domain';
 import { OrganizationDomain } from '../organization-management/organization/organization.domain';
 import { SaasManagerInstanceDomain } from '../saas-manager-instance/saas-manager-instance.domain';
 import { AuthHelper } from '../security-management/capability/auth.helper';
+import {
+  authenticatePlatform,
+  PlatformAuthenticationOutcome,
+} from '../security-management/token/platform-authentication.util';
 import { SubscriptionDomain } from '../subscription/subscription.domain';
 import { TelemetryApp } from '../telemetry/telemetry.app';
 import {
@@ -90,6 +95,7 @@ import {
   ADMIN_REGISTERED_PLATFORMS_SEARCH_TERM_MAX_LENGTH,
   RegistrationDomain,
 } from './registration.domain';
+import { RegistrationEnrollKeyApp } from './registration.enroll-key.app';
 import { OPENAEV_DEFAULT_TENANT_ID } from './registration.helper';
 
 const BLOGPOST_REQUIRED_VERSION = '7.260901.0';
@@ -1881,6 +1887,101 @@ describe('registration app', () => {
           'Platform taken over by another organization',
           expect.anything()
         );
+      });
+
+      describe('a platform that enrolled a key', () => {
+        let signedJtis: string[];
+
+        // The platform replaces its token with a key, the way a product enrolls it.
+        const enrollKey = async () => {
+          const key = await TestHelper.platformKey.create({ platformId });
+          signedJtis = key.signedJtis;
+          const result = await RegistrationEnrollKeyApp.enrollPlatformKey({
+            input: { publicKey: key.publicJwk },
+            credentials: {
+              platformId,
+              token: ownerToken,
+              assertion: await key.sign(),
+            },
+          });
+          expect(result).toEqual({
+            status: PlatformKeyEnrollmentStatus.Enrolled,
+          });
+          return key;
+        };
+
+        beforeEach(() => {
+          signedJtis = [];
+        });
+
+        afterEach(async () => {
+          await TestHelper.platformAssertionJti.deleteAll(signedJtis);
+        });
+
+        it.each(unregistrations)(
+          'should unregister the platform and clear its key when $name unregisters it',
+          async ({ unregister }) => {
+            // Given
+            await enrollKey();
+
+            // When
+            await unregister();
+
+            // Then
+            const registration = await loadRegistration();
+            expect(registration).toMatchObject({
+              status: PlatformConfigurationStatus.Inactive,
+              unregistered_at: expect.any(Date),
+              public_key: null,
+              public_key_id: null,
+              key_enrolled_at: null,
+            });
+            expect(registration?.token).toEqual(expect.any(String));
+            expect(registration?.token).not.toBe(ownerToken);
+          }
+        );
+
+        it.each(unregistrations)(
+          'should no longer authenticate the platform with its key after $name unregistered it',
+          async ({ unregister }) => {
+            // Given
+            const key = await enrollKey();
+            await unregister();
+
+            // When
+            const authentication = await authenticatePlatform({
+              headers: TestHelper.keyedPlatformCaller.assertionHeaders(
+                await key.sign()
+              ),
+            });
+
+            // Then
+            expect(authentication.outcome).toBe(
+              PlatformAuthenticationOutcome.REFUSED
+            );
+          }
+        );
+
+        it('should let the owner organization connect the platform again with a new token', async () => {
+          // Given
+          await enrollKey();
+          await unregisterAsOwnerOrganization();
+
+          // When
+          const { token } = await RegistrationApp.registerPlatform({
+            organizationId: OWNER_ORGANIZATION_ID,
+            platform: buildPlatform(),
+            identifier: PlatformIdentifier.Opencti,
+          });
+
+          // Then
+          expect(await loadRegistration()).toMatchObject({
+            status: PlatformConfigurationStatus.Active,
+            token,
+            public_key_id: null,
+            unregistered_at: null,
+          });
+        });
       });
 
       describe('a trial', () => {
