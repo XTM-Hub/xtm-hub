@@ -146,7 +146,8 @@ architecture or tech-debt work, CI and build changes, tests and performance work
 - [ ] Title follows `type(scope?)!?: description` (lowercase, no trailing period)
 - [ ] Pull request titles end with the `(#issue)` reference
 - [ ] **Issues only:** exactly one primary type label (`feature` / `bug` /
-      `documentation`) matches the title prefix, and the GitHub **Type** field
+      `documentation`; in `XTM-Hub/xtm-hub` also `technical improvement` for
+      `chore:`, `refactor:`, `test:`, `ci:`, `build:` and `perf:`) matches the title prefix, and the GitHub **Type** field
       (Feature / Bug / Task) is set to match
 - [ ] **Pull requests:** one ownership label (`filigran team` / `community`),
       optionally `vibe-coded` and the automatic language / `dependencies` labels —
