@@ -193,7 +193,7 @@ export const ProductReleaseForm = ({
       <DrawerHeader
         title={t('ProductRelease.Form.SheetTitle')}
         closeLabel={t('Utils.Close')}
-        badge={
+        actions={
           <Chip
             label={t('ProductRelease.Form.DraftStatus')}
             severity="info"
@@ -205,7 +205,6 @@ export const ProductReleaseForm = ({
           <form onSubmit={form.handleSubmit(handleSubmit)}>
             {activeSection && (
               <section className="flex flex-col gap-4">
-                <Separator className="my-1" />
                 <Text
                   as="h3"
                   variant="title-sm"
@@ -244,8 +243,8 @@ export const ProductReleaseForm = ({
                 </Tabs>
               </section>
             )}
-            <Separator />
-            <DrawerFooter>
+            <Separator className="mt-auto" />
+            <DrawerFooter className="mt-0">
               {activeSection && sectionsToSave.length === 0 ? (
                 <DisabledActionTooltip reason={readOnlyReason(activeSection)}>
                   {saveButton}

@@ -8,7 +8,7 @@ import { DisabledActionTooltip } from '@/components/ui/DisabledActionTooltip';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
-import { Button, Drawer } from '@filigran/design-system';
+import { Button, Drawer, Icon } from '@filigran/design-system';
 import {
   DraftProductReleaseQuery,
   ServiceInstanceItemFragment,
@@ -72,6 +72,8 @@ export const ProductReleaseCreation = ({
   const createButton = (
     <Button
       {...analyticsId('release_create')}
+      priority="secondary"
+      startIcon={<Icon name="plus" />}
       disabled={!!disabledReason || isLoading || isPending}
       onClick={() => createRelease({})}>
       {t('Utils.Create')}
