@@ -64,6 +64,7 @@ const TABLE_OWNERS = {
     'ManifestRebuildQueue',
   ],
   'product-release': ['ProductRelease', 'ProductReleaseSection'],
+  'saas-manager-instance': ['SaasManagerInstance'],
   'xtm-platform-roadmap': ['Epic'],
 };
 
@@ -83,10 +84,29 @@ const RAW_METHODS = new Set([
   'orderByRaw',
 ]);
 
-const RAW_QUERY_ROOT = /\b(?:FROM|INTO|UPDATE)\s+"?([A-Za-z_]+)"?/gi;
+const RAW_QUERY_ROOT = /(?<!DISTINCT\s+)\b(?:FROM|INTO|UPDATE)\s+"([^"]+)"/gi;
 
 const calleeName = ({ callee }) =>
   callee.type === 'Identifier' ? callee.name : callee.property?.name;
+
+const constantText = (context, node) => {
+  if (node?.type !== 'Identifier') return null;
+  let scope = context.sourceCode.getScope(node);
+  while (scope) {
+    const variable = scope.set.get(node.name);
+    if (variable) {
+      const [definition] = variable.defs;
+      const init = definition?.node?.init;
+      return definition?.parent?.kind === 'const' &&
+        init?.type === 'Literal' &&
+        typeof init.value === 'string'
+        ? init.value
+        : null;
+    }
+    scope = scope.upper;
+  }
+  return null;
+};
 
 const staticText = (node) => {
   if (node?.type === 'Literal' && typeof node.value === 'string') {
@@ -130,11 +150,17 @@ export default {
       CallExpression(node) {
         const name = calleeName(node);
         const [first] = node.arguments;
+        const isQueryFrom =
+          node.callee.type === 'MemberExpression' &&
+          name === 'from' &&
+          !/^[A-Z]/.test(node.callee.object.name ?? '');
         const isRoot =
-          (node.callee.type === 'Identifier' && name === 'db') ||
-          (node.callee.type === 'MemberExpression' && name === 'from');
+          (node.callee.type === 'Identifier' && name === 'db') || isQueryFrom;
         if (isRoot) {
-          const text = first?.type === 'Literal' ? staticText(first) : null;
+          const text =
+            first?.type === 'Literal'
+              ? staticText(first)
+              : constantText(context, first);
           if (text) check(first, text.split(/\s+as\s+/i)[0]);
           return;
         }
@@ -142,7 +168,7 @@ export default {
           const sql = staticText(first);
           if (!sql) return;
           for (const [, table] of sql.matchAll(RAW_QUERY_ROOT)) {
-            if (OWNER_BY_TABLE[table]) check(first, table);
+            check(first, table);
           }
         }
       },
