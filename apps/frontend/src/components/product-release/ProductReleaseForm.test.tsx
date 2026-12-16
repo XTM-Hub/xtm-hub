@@ -105,6 +105,19 @@ describe('ProductReleaseForm', () => {
     }
   );
 
+  it('should list the linked epics under the completed epics heading when the tab is read-only', () => {
+    // When
+    renderForm(
+      [makeSection(FiligranProduct.Opencti, { epics: [EPIC] })],
+      [FiligranProduct.Openaev]
+    );
+
+    // Then
+    expect(
+      screen.getByRole('list', { name: COMPLETED_EPICS })
+    ).toHaveTextContent(EPIC.title);
+  });
+
   it('should save the section of the active tab when no tab has unsaved changes', async () => {
     // Given
     const updateSection = mockMutationHook(

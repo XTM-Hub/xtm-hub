@@ -13,7 +13,7 @@ import {
   ProductReleaseSectionFieldsFragment,
   useProductReleaseEpicsQuery,
 } from '@graphql/generated';
-import { useMemo } from 'react';
+import { useId, useMemo } from 'react';
 import { useFormContext } from 'react-hook-form';
 
 const DescriptionHeight = 88;
@@ -74,18 +74,20 @@ const ReadOnlyEpics = ({
   section,
 }: Pick<ProductReleaseSectionFieldsProps, 'section'>) => {
   const t = useTranslate();
+  const headingId = useId();
 
   return (
     <div className="flex flex-col gap-2">
       <Text
         as="h3"
+        id={headingId}
         variant="content-compact-medium"
         className="text-input-label">
         {t('ProductRelease.Section.CompletedEpics')}
       </Text>
       {section.epics.length > 0 ? (
         <ul
-          aria-label={t('ProductRelease.Section.CompletedEpics')}
+          aria-labelledby={headingId}
           className="flex flex-wrap gap-2">
           {section.epics.map((epic) => (
             <li key={epic.id}>
