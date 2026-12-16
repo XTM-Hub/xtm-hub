@@ -65,12 +65,13 @@ export const EpicApp = {
   countEpicsPerTimeline: async (): Promise<EpicCountPerTimeline[]> => {
     return EpicDomain.countEpicsPerTimeline();
   },
-  loadSelectableEpics: (product: FiligranProduct): Promise<Epic[]> =>
-    EpicDomain.loadSelectableEpics(product),
-  countSelectableEpics: (
+  loadProductReleaseEpics: (product: FiligranProduct): Promise<Epic[]> =>
+    EpicDomain.loadProductReleaseEpics(product),
+  countValidProductReleaseSectionEpics: (
     section: Pick<ProductReleaseSection, 'id' | 'product'>,
     epicIds: readonly EpicId[]
-  ): Promise<number> => EpicDomain.countSelectableEpics(section, epicIds),
+  ): Promise<number> =>
+    EpicDomain.countValidProductReleaseSectionEpics(section, epicIds),
   loadProductReleaseSectionEpics: (
     sectionId: ProductReleaseSectionId
   ): Promise<Epic[]> => EpicDomain.loadProductReleaseSectionEpics(sectionId),

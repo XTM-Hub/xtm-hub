@@ -37,7 +37,8 @@ const buildEpicsScene = async () => {
   }
 };
 
-const spyOnSelectableEpics = () => vi.spyOn(EpicDomain, 'loadSelectableEpics');
+const spyOnProductReleaseEpics = () =>
+  vi.spyOn(EpicDomain, 'loadProductReleaseEpics');
 
 beforeEach(() => {
   vi.spyOn(FeatureFlagUtil, 'isFeatureEnabled').mockImplementation(
@@ -52,7 +53,7 @@ afterEach(() => {
 describe('productReleaseEpics query', () => {
   TestHelper.expectAccessMatrix({
     operation: PRODUCT_RELEASE_EPICS,
-    guarded: spyOnSelectableEpics,
+    guarded: spyOnProductReleaseEpics,
     expected: TestHelper.releasesScene.refusedOutsideTheService,
     prepare: async () => {
       const scene = await buildEpicsScene();
@@ -106,7 +107,7 @@ describe('productReleaseEpics query when PRODUCT_RELEASE is disabled', () => {
   it('should refuse with NOT_FOUND when the caller is a platform admin', async () => {
     // Given
     vi.spyOn(FeatureFlagUtil, 'isFeatureEnabled').mockReturnValue(false);
-    const guarded = spyOnSelectableEpics();
+    const guarded = spyOnProductReleaseEpics();
 
     // When
     const { errors } = await executeAs('platformAdmin', PRODUCT_RELEASE_EPICS, {

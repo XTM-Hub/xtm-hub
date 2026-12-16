@@ -22,7 +22,7 @@ class EpicQueries {
   )
   static readonly productReleaseEpics: NonNullable<
     QueryResolvers['productReleaseEpics']
-  > = (_, { product }) => EpicApp.loadSelectableEpics(product);
+  > = (_, { product }) => EpicApp.loadProductReleaseEpics(product);
 }
 
 const resolvers: Resolvers = {

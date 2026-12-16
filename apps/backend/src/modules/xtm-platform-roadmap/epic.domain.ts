@@ -14,7 +14,7 @@ import { UserId } from '../../model/kanel/public/User';
 import { SYSTEM_USER_UUID } from '../../portal.const';
 import { UnknownErrorCode } from '../../utils/error/error.code';
 
-const selectableEpicsOf = (product: FiligranProduct) =>
+const productReleaseEpicsOf = (product: FiligranProduct) =>
   db<Epic>('Epic')
     .where('Epic.active', true)
     .whereNot('Epic.timeline', Timeline.Finished)
@@ -75,9 +75,9 @@ export const EpicDomain = {
       count: Number(row.count ?? 0),
     }));
   },
-  loadSelectableEpics: (product: FiligranProduct): Promise<Epic[]> =>
-    selectableEpicsOf(product).select('Epic.*').orderBy('Epic.title'),
-  countSelectableEpics: async (
+  loadProductReleaseEpics: (product: FiligranProduct): Promise<Epic[]> =>
+    productReleaseEpicsOf(product).select('Epic.*').orderBy('Epic.title'),
+  countValidProductReleaseSectionEpics: async (
     section: Pick<ProductReleaseSection, 'id' | 'product'>,
     epicIds: readonly EpicId[]
   ): Promise<number> => {
@@ -95,7 +95,7 @@ export const EpicDomain = {
         accepted
           .whereIn(
             'Epic.id',
-            selectableEpicsOf(section.product).select('Epic.id')
+            productReleaseEpicsOf(section.product).select('Epic.id')
           )
           .orWhereNotNull('ProductReleaseSection_Epic.epic_id')
       )

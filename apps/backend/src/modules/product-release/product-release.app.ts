@@ -24,7 +24,7 @@ import {
 } from './product-release.domain';
 import { sanitizeSectionDescription } from './product-release.helper';
 
-const assertSelectableEpics = async (
+const validateProductReleaseSectionEpicIds = async (
   section: Pick<ProductReleaseSection, 'id' | 'product'>,
   epicIds: readonly string[]
 ): Promise<EpicId[]> => {
@@ -35,8 +35,11 @@ const assertSelectableEpics = async (
   if (uniqueIds.length === 0) {
     return uniqueIds;
   }
-  const selectable = await EpicApp.countSelectableEpics(section, uniqueIds);
-  if (selectable !== uniqueIds.length) {
+  const validCount = await EpicApp.countValidProductReleaseSectionEpics(
+    section,
+    uniqueIds
+  );
+  if (validCount !== uniqueIds.length) {
     throw new Error(BadRequestErrorCode.InvalidProductReleaseEpic);
   }
   return uniqueIds;
@@ -101,7 +104,10 @@ export const ProductReleaseApp = {
             : NotFoundErrorCode.NotFound
         );
       }
-      const selectedEpicIds = await assertSelectableEpics(updated, epicIds);
+      const selectedEpicIds = await validateProductReleaseSectionEpicIds(
+        updated,
+        epicIds
+      );
       await ProductReleaseDomain.replaceSectionEpics(id, selectedEpicIds);
       return updated;
     });

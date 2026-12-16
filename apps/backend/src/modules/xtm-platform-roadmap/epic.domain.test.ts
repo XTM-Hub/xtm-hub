@@ -164,10 +164,10 @@ describe('epicDomain', () => {
     });
   });
 
-  describe('loadSelectableEpics', () => {
+  describe('loadProductReleaseEpics', () => {
     it('should return only the active unfinished epics of the product when inactive, finished and other product epics exist', async () => {
       // Given
-      const selectable = await givenEpic({
+      const releaseEpic = await givenEpic({
         products: [FiligranProduct.Openaev, FiligranProduct.Opencti],
         timeline: Timeline.Next,
       });
@@ -179,17 +179,17 @@ describe('epicDomain', () => {
         }),
         await givenEpic({ products: [FiligranProduct.Openaev] }),
       ];
-      const createdIds = [selectable.id, ...hidden.map(({ id }) => id)];
+      const createdIds = [releaseEpic.id, ...hidden.map(({ id }) => id)];
 
       // When
-      const result = await EpicDomain.loadSelectableEpics(
+      const result = await EpicDomain.loadProductReleaseEpics(
         FiligranProduct.Opencti
       );
 
       // Then
       expect(
         result.map(({ id }) => id).filter((id) => createdIds.includes(id))
-      ).toEqual([selectable.id]);
+      ).toEqual([releaseEpic.id]);
     });
   });
 

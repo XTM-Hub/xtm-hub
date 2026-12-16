@@ -288,14 +288,14 @@ describe('updateSection', () => {
     async ({ epic: epicData }) => {
       // Given
       const section = await givenSection();
-      const selectable = await givenEpic();
+      const valid = await givenEpic();
       const invalid = await givenEpic(epicData);
 
       // When
       const update = ProductReleaseApp.updateSection({
         id: section.id,
         description: SAVED_DESCRIPTION,
-        epicIds: [selectable.id, invalid.id],
+        epicIds: [valid.id, invalid.id],
       });
 
       // Then
