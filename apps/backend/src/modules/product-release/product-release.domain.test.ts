@@ -3,10 +3,10 @@ import { TestHelper } from '../../../tests/helper/test.helper';
 import {
   FiligranProduct,
   ProductReleaseStatus,
-  Timeline,
 } from '../../__generated__/resolvers-types';
 import { EpicId, EpicMutator } from '../../model/kanel/public/Epic';
 import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
+import { ProductReleaseSectionId } from '../../model/kanel/public/ProductReleaseSection';
 import { ADMIN_UUID } from '../../portal.const';
 import { ProductReleaseProducts } from './product-release.const';
 import { ProductReleaseDomain } from './product-release.domain';
@@ -157,76 +157,39 @@ describe('loadSectionsByReleaseId', () => {
   });
 });
 
-describe('loadSelectableEpics', () => {
-  it('should return only the active unfinished epics of the product when inactive, finished and other product epics exist', async () => {
-    // Given
-    const selectable = await givenEpic({
-      products: [FiligranProduct.Openaev, FiligranProduct.Opencti],
-      timeline: Timeline.Next,
+describe('replaceSectionEpics', () => {
+  const givenLinkedEpic = async (
+    sectionId: ProductReleaseSectionId
+  ): Promise<EpicId> => {
+    const epic = await givenEpic({ products: [FiligranProduct.Opencti] });
+    await TestHelper.productReleaseSectionEpic.create({
+      product_release_section_id: sectionId,
+      epic_id: epic.id,
     });
-    const hidden = [
-      await givenEpic({ products: [FiligranProduct.Opencti], active: false }),
-      await givenEpic({
-        products: [FiligranProduct.Opencti],
-        timeline: Timeline.Finished,
-      }),
-      await givenEpic({ products: [FiligranProduct.Openaev] }),
-    ];
-    const createdIds = [selectable.id, ...hidden.map(({ id }) => id)];
+    return epic.id;
+  };
 
-    // When
-    const result = await ProductReleaseDomain.loadSelectableEpics(
-      FiligranProduct.Opencti
-    );
-
-    // Then
-    expect(
-      result.map(({ id }) => id).filter((id) => createdIds.includes(id))
-    ).toEqual([selectable.id]);
-  });
-});
-
-describe('loadSectionEpics', () => {
-  it('should return every epic linked to the section, inactive and finished included, when another section has links too', async () => {
-    // Given
+  const givenSection = async () => {
     const release = await givenRelease(ProductReleaseStatus.Draft);
-    const section = await TestHelper.productReleaseSection.create({
+    return TestHelper.productReleaseSection.create({
       product_release_id: release.id,
       product: FiligranProduct.Opencti,
     });
-    const otherSection = await TestHelper.productReleaseSection.create({
-      product_release_id: release.id,
-      product: FiligranProduct.Openaev,
-    });
-    const linked = await givenEpic({ products: [FiligranProduct.Opencti] });
-    const inactive = await givenEpic({
-      products: [FiligranProduct.Opencti],
-      active: false,
-    });
-    const finished = await givenEpic({
-      products: [FiligranProduct.Opencti],
-      timeline: Timeline.Finished,
-    });
-    const linkedElsewhere = await givenEpic({
-      products: [FiligranProduct.Opencti, FiligranProduct.Openaev],
-    });
-    for (const epic of [linked, inactive, finished]) {
-      await TestHelper.productReleaseSectionEpic.create({
-        product_release_section_id: section.id,
-        epic_id: epic.id,
-      });
-    }
-    await TestHelper.productReleaseSectionEpic.create({
-      product_release_section_id: otherSection.id,
-      epic_id: linkedElsewhere.id,
-    });
+  };
+
+  it('should unlink every epic of the section when the list is empty', async () => {
+    // Given
+    const section = await givenSection();
+    await givenLinkedEpic(section.id);
+    await givenLinkedEpic(section.id);
 
     // When
-    const result = await ProductReleaseDomain.loadSectionEpics(section.id);
+    await ProductReleaseDomain.replaceSectionEpics(section.id, []);
 
     // Then
-    expect(result.map(({ id }) => id).sort()).toEqual(
-      [linked.id, inactive.id, finished.id].sort()
-    );
+    const links = await TestHelper.productReleaseSectionEpic.loadAll({
+      product_release_section_id: section.id,
+    });
+    expect(links).toEqual([]);
   });
 });

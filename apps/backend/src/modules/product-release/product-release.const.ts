@@ -2,32 +2,26 @@ import {
   FiligranProduct,
   ServiceRestriction,
 } from '../../__generated__/resolvers-types';
+import { toNonEmpty } from '../../utils/typescript';
 
-export const ProductReleaseProducts = [
-  FiligranProduct.Xtmone,
-  FiligranProduct.Opencti,
-  FiligranProduct.Openaev,
-  FiligranProduct.Xtmhub,
-] as const;
-
-export type ProductReleaseProduct = (typeof ProductReleaseProducts)[number];
-
-export const ProductReleaseManageCapability: Record<
-  ProductReleaseProduct,
-  ServiceRestriction
-> = {
+export const ProductReleaseManageCapability = {
+  [FiligranProduct.Xtmone]: ServiceRestriction.ManageXtmone,
   [FiligranProduct.Opencti]: ServiceRestriction.ManageOpencti,
   [FiligranProduct.Openaev]: ServiceRestriction.ManageOpenaev,
   [FiligranProduct.Xtmhub]: ServiceRestriction.ManageXtmhub,
-  [FiligranProduct.Xtmone]: ServiceRestriction.ManageXtmone,
-};
+} as const satisfies Partial<Record<FiligranProduct, ServiceRestriction>>;
 
-export const ProductReleaseWriteCapabilities = [
-  ServiceRestriction.ManageOpencti,
-  ServiceRestriction.ManageOpenaev,
-  ServiceRestriction.ManageXtmhub,
-  ServiceRestriction.ManageXtmone,
-] as const;
+export type ProductReleaseProduct = keyof typeof ProductReleaseManageCapability;
+
+const isProductReleaseProduct = (key: string): key is ProductReleaseProduct =>
+  Object.hasOwn(ProductReleaseManageCapability, key);
+
+export const ProductReleaseProducts: readonly ProductReleaseProduct[] =
+  Object.keys(ProductReleaseManageCapability).filter(isProductReleaseProduct);
+
+export const ProductReleaseWriteCapabilities = toNonEmpty(
+  Object.values(ProductReleaseManageCapability)
+);
 
 export const ProductReleaseReadCapabilities = [
   ...ProductReleaseWriteCapabilities,

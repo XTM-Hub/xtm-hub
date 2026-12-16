@@ -2,9 +2,9 @@ import { db } from '../../../knexfile';
 import {
   FiligranProduct,
   ProductReleaseStatus,
-  Timeline,
 } from '../../__generated__/resolvers-types';
-import Epic, { EpicId } from '../../model/kanel/public/Epic';
+import { withTransaction } from '../../context/database.context';
+import { EpicId } from '../../model/kanel/public/Epic';
 import ProductRelease, {
   ProductReleaseId,
 } from '../../model/kanel/public/ProductRelease';
@@ -22,19 +22,7 @@ export type ProductReleaseSectionModel = ProductReleaseSection & {
   __typename?: 'ProductReleaseSection';
 };
 
-type ProductReleaseSectionForUpdate = Pick<
-  ProductReleaseSection,
-  'id' | 'product' | 'shared_at'
-> &
-  Pick<ProductRelease, 'status'>;
-
 export const SingleDraftIndexName = 'product_release_single_draft';
-
-const selectableEpicsOf = (product: FiligranProduct) =>
-  db<Epic>('Epic')
-    .where('Epic.active', true)
-    .whereNot('Epic.timeline', Timeline.Finished)
-    .whereRaw('"Epic"."products"::text[] @> ARRAY[?]::text[]', [product]);
 
 export const ProductReleaseDomain = {
   loadDraftProductRelease: (): Promise<ProductReleaseModel | undefined> =>
@@ -78,91 +66,42 @@ export const ProductReleaseDomain = {
     );
   },
 
-  lockSectionForUpdate: (
-    id: ProductReleaseSectionId
-  ): Promise<ProductReleaseSectionForUpdate | undefined> =>
-    db<ProductReleaseSection>('ProductReleaseSection')
-      .join(
-        'ProductRelease',
-        'ProductRelease.id',
-        'ProductReleaseSection.product_release_id'
-      )
-      .where('ProductReleaseSection.id', id)
-      .select(
-        'ProductReleaseSection.id',
-        'ProductReleaseSection.product',
-        'ProductReleaseSection.shared_at',
-        'ProductRelease.status'
-      )
-      .forNoKeyUpdate()
-      .first(),
-
-  updateSectionDescription: async (
+  updateEditableSectionDescription: async (
     id: ProductReleaseSectionId,
     description: string
-  ): Promise<ProductReleaseSectionModel> => {
+  ): Promise<ProductReleaseSectionModel | undefined> => {
     const [section] = await db<ProductReleaseSection>('ProductReleaseSection')
-      .where({ id })
+      .where({ id, shared_at: null })
+      .whereIn(
+        'product_release_id',
+        db<ProductRelease>('ProductRelease')
+          .where({ status: ProductReleaseStatus.Draft })
+          .select('id')
+      )
       .update({ description })
       .returning('*');
-    if (!section) {
-      throw new Error('ProductReleaseSection update returned no row');
-    }
     return section;
   },
 
-  replaceSectionEpics: async (
+  replaceSectionEpics: (
     id: ProductReleaseSectionId,
     epicIds: readonly EpicId[]
-  ): Promise<void> => {
-    await db<ProductReleaseSectionEpic>('ProductReleaseSection_Epic')
-      .where({ product_release_section_id: id })
-      .delete();
-    if (epicIds.length > 0) {
-      await db<ProductReleaseSectionEpic>('ProductReleaseSection_Epic').insert(
-        epicIds.map((epicId) => ({
-          product_release_section_id: id,
-          epic_id: epicId,
-        }))
-      );
-    }
-  },
-
-  loadSelectableEpics: (product: FiligranProduct): Promise<Epic[]> =>
-    selectableEpicsOf(product).select('Epic.*').orderBy('Epic.title'),
-
-  countSelectableEpics: async (
-    section: Pick<ProductReleaseSection, 'id' | 'product'>,
-    epicIds: readonly EpicId[]
-  ): Promise<number> => {
-    const row = await db<Epic>('Epic')
-      .whereIn('Epic.id', epicIds)
-      .where((accepted) =>
-        accepted
-          .whereIn(
-            'Epic.id',
-            selectableEpicsOf(section.product).select('Epic.id')
+  ): Promise<void> =>
+    withTransaction(async () => {
+      await db<ProductReleaseSectionEpic>('ProductReleaseSection_Epic')
+        .where({ product_release_section_id: id })
+        .whereNotIn('epic_id', epicIds)
+        .delete();
+      if (epicIds.length > 0) {
+        await db<ProductReleaseSectionEpic>('ProductReleaseSection_Epic')
+          .insert(
+            epicIds.map((epicId) => ({
+              product_release_section_id: id,
+              epic_id: epicId,
+            }))
           )
-          .orWhereIn(
-            'Epic.id',
-            db<ProductReleaseSectionEpic>('ProductReleaseSection_Epic')
-              .where('product_release_section_id', section.id)
-              .select('epic_id')
-          )
-      )
-      .count<{ count: string }>({ count: '*' })
-      .first();
-    return Number(row?.count ?? 0);
-  },
-
-  loadSectionEpics: (id: ProductReleaseSectionId): Promise<Epic[]> =>
-    db<Epic>('Epic')
-      .join(
-        'ProductReleaseSection_Epic',
-        'ProductReleaseSection_Epic.epic_id',
-        'Epic.id'
-      )
-      .where('ProductReleaseSection_Epic.product_release_section_id', id)
-      .select('Epic.*')
-      .orderBy('Epic.title'),
+          .onConflict(['product_release_section_id', 'epic_id'])
+          .ignore();
+      }
+    }),
 };

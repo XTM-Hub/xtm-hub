@@ -4,6 +4,7 @@ import {
   isRecord,
   mapWithConcurrency,
   readNonEmptyString,
+  toNonEmpty,
 } from './typescript';
 
 describe('isRecord', () => {
@@ -24,6 +25,30 @@ describe('isRecord', () => {
     ${'a number'}  | ${1}
   `('should return false for $case', ({ input }) => {
     expect(isRecord(input)).toBe(false);
+  });
+});
+
+describe('toNonEmpty', () => {
+  it('should return the items in their order when the list has items', () => {
+    // Given
+    const items = ['first', 'second'];
+
+    // When
+    const result = toNonEmpty(items);
+
+    // Then
+    expect(result).toEqual(items);
+  });
+
+  it('should throw when the list is empty', () => {
+    // Given
+    const items: string[] = [];
+
+    // When
+    const conversion = () => toNonEmpty(items);
+
+    // Then
+    expect(conversion).toThrow('The list is empty');
   });
 });
 

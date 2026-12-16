@@ -21,7 +21,6 @@ type ProductReleaseSection implements Node {
 
 type Query {
   draftProductRelease: ProductRelease
-  productReleaseEpics(product: FiligranProduct!): [Epic!]!
 }
 
 type Mutation {

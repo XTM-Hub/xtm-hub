@@ -95,6 +95,7 @@ import { TestGuardFixturesHelper } from './test.guard-fixtures.helper';
 import { TestNewsfeedHelper } from './test.newsfeed.helper';
 import { TestPlatformAssertionHelper } from './test.platform-assertion.helper';
 import { TestPlatformCallerHelper } from './test.platform-caller.helper';
+import { TestReleasesSceneHelper } from './test.releases-scene.helper';
 import { TestSaasManagerInstanceHelper } from './test.saas-manager-instance.helper';
 import { TestServiceInstanceSceneHelper } from './test.service-instance-scene.helper';
 import { TestServiceHelper } from './test.service.helper';
@@ -108,6 +109,7 @@ export type {
   SeedDocumentsResult,
 } from './perf/test.document.perf.helper';
 export { measureAvgDuration } from './perf/test.perf.helper';
+export type { Cleanup } from './test.releases-scene.helper';
 export { mockPlatformConfig };
 
 export const DEFAULT_ONE_CLICK_PLATFORM_ID =
@@ -131,6 +133,7 @@ export const TestHelper = {
   ...TestApiTokenHelper,
   ...TestGuardFixturesHelper,
   ...TestSaasManagerInstanceHelper,
+  ...TestReleasesSceneHelper,
   organization: {
     create: async (
       data?: Partial<OrganizationInitializer>

@@ -2,11 +2,10 @@ import {
   ProductReleaseManageCapability,
   ProductReleaseProduct,
 } from '../../../../modules/product-release/product-release.const';
-import { XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID } from '../../../../portal.const';
+import { releasesGuard } from '../../../../modules/product-release/product-release.guard';
 import { NotFoundErrorCode } from '../../../../utils/error/error.code';
 import { deny, forCaller, TargetedGuard } from '../../guard.types';
 import { AsyncSource } from '../../sources';
-import { serviceGuard } from '../service.guard';
 
 export const productReleaseSectionWriterGuard = <Args>({
   product,
@@ -18,8 +17,7 @@ export const productReleaseSectionWriterGuard = <Args>({
     if (!sectionProduct) {
       return deny(NotFoundErrorCode.NotFound);
     }
-    return serviceGuard<Args>({
-      serviceInstance: () => XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID,
-      capabilities: [ProductReleaseManageCapability[sectionProduct]],
-    }).check(user, args);
+    return releasesGuard<Args>([
+      ProductReleaseManageCapability[sectionProduct],
+    ]).check(user, args);
   });

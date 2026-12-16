@@ -89,6 +89,7 @@ type Query {
     searchTerm: String
   ): EpicConnection
   countEpicsPerTimeline: [EpicCountPerTimeline!]!
+  productReleaseEpics(product: FiligranProduct!): [Epic!]!
 }
 
 type Mutation {

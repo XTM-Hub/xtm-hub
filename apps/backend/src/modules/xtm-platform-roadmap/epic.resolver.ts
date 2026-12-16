@@ -1,11 +1,33 @@
-import { Resolvers } from '../../__generated__/resolvers-types';
+import {
+  FeatureFlag,
+  QueryResolvers,
+  Resolvers,
+} from '../../__generated__/resolvers-types';
 import { EpicId } from '../../model/kanel/public/Epic';
+import { Guarded } from '../../security/guarded/guarded.decorator';
+import { allOf } from '../../security/guarded/guards/combinators';
+import { featureFlagGuard } from '../../security/guarded/guards/feature-flag.guard';
 import { UnknownErrorCode } from '../../utils/error/error.code';
 import { mapToGraphQLError } from '../../utils/error/error.mapping';
+import { ProductReleaseReadCapabilities } from '../product-release/product-release.const';
+import { releasesGuard } from '../product-release/product-release.guard';
 import { EpicApp } from './epic.app';
+
+class EpicQueries {
+  @Guarded(
+    allOf(
+      featureFlagGuard(FeatureFlag.ProductRelease),
+      releasesGuard(ProductReleaseReadCapabilities)
+    )
+  )
+  static readonly productReleaseEpics: NonNullable<
+    QueryResolvers['productReleaseEpics']
+  > = (_, { product }) => EpicApp.loadSelectableEpics(product);
+}
 
 const resolvers: Resolvers = {
   Query: {
+    ...EpicQueries,
     epics: async (_parent, opts, _context) => {
       return EpicApp.loadEpics(opts);
     },

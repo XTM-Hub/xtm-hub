@@ -1,7 +1,4 @@
-import {
-  FiligranProduct,
-  ProductReleaseStatus,
-} from '../../__generated__/resolvers-types';
+import { ProductReleaseStatus } from '../../__generated__/resolvers-types';
 import { withTransaction } from '../../context/database.context';
 import { EpicId } from '../../model/kanel/public/Epic';
 import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
@@ -15,6 +12,7 @@ import {
   NotFoundErrorCode,
 } from '../../utils/error/error.code';
 import { isUuid } from '../../utils/uuid.util';
+import { EpicApp } from '../xtm-platform-roadmap/epic.app';
 import {
   ProductReleaseProducts,
   ProductReleaseSectionDescriptionMaxLength,
@@ -31,21 +29,17 @@ const assertSelectableEpics = async (
   epicIds: readonly string[]
 ): Promise<EpicId[]> => {
   const uniqueIds = [...new Set(epicIds)];
-  const validIds = uniqueIds.filter((id): id is EpicId => isUuid(id));
-  if (validIds.length !== uniqueIds.length) {
+  if (!uniqueIds.every((id): id is EpicId => isUuid(id))) {
     throw new Error(BadRequestErrorCode.InvalidProductReleaseEpic);
   }
-  if (validIds.length === 0) {
-    return validIds;
+  if (uniqueIds.length === 0) {
+    return uniqueIds;
   }
-  const selectable = await ProductReleaseDomain.countSelectableEpics(
-    section,
-    validIds
-  );
-  if (selectable !== validIds.length) {
+  const selectable = await EpicApp.countSelectableEpics(section, uniqueIds);
+  if (selectable !== uniqueIds.length) {
     throw new Error(BadRequestErrorCode.InvalidProductReleaseEpic);
   }
-  return validIds;
+  return uniqueIds;
 };
 
 export const ProductReleaseApp = {
@@ -53,12 +47,6 @@ export const ProductReleaseApp = {
 
   loadSections: (productReleaseId: ProductReleaseId) =>
     ProductReleaseDomain.loadSectionsByReleaseId(productReleaseId),
-
-  loadSelectableEpics: (product: FiligranProduct) =>
-    ProductReleaseDomain.loadSelectableEpics(product),
-
-  loadSectionEpics: (id: ProductReleaseSectionId) =>
-    ProductReleaseDomain.loadSectionEpics(id),
 
   createProductRelease: async (): Promise<ProductReleaseModel> => {
     try {
@@ -100,21 +88,20 @@ export const ProductReleaseApp = {
       );
     }
     return withTransaction(async () => {
-      const section = await ProductReleaseDomain.lockSectionForUpdate(id);
-      if (!section) {
-        throw new Error(NotFoundErrorCode.NotFound);
+      const updated =
+        await ProductReleaseDomain.updateEditableSectionDescription(
+          id,
+          sanitized
+        );
+      if (!updated) {
+        const section = await ProductReleaseDomain.loadSectionById(id);
+        throw new Error(
+          section
+            ? BadRequestErrorCode.ProductReleaseSectionShared
+            : NotFoundErrorCode.NotFound
+        );
       }
-      if (
-        section.shared_at !== null ||
-        section.status !== ProductReleaseStatus.Draft
-      ) {
-        throw new Error(BadRequestErrorCode.ProductReleaseSectionShared);
-      }
-      const selectedEpicIds = await assertSelectableEpics(section, epicIds);
-      const updated = await ProductReleaseDomain.updateSectionDescription(
-        id,
-        sanitized
-      );
+      const selectedEpicIds = await assertSelectableEpics(updated, epicIds);
       await ProductReleaseDomain.replaceSectionEpics(id, selectedEpicIds);
       return updated;
     });

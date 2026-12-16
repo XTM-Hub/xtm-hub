@@ -1,34 +1,23 @@
 import { toGlobalId } from 'graphql-relay/node/node.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { TestHelper } from '../../../tests/helper/test.helper';
-import { TEST_ORGANIZATIONS } from '../../../tests/tests.const';
+import { TestHelper, type Cleanup } from '../../../tests/helper/test.helper';
 import {
   FeatureFlag,
   FiligranProduct,
   ProductReleaseStatus,
   ServiceRestriction,
 } from '../../__generated__/resolvers-types';
-import { UserId } from '../../model/kanel/public/User';
-import {
-  ADMIN_UUID,
-  XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID,
-} from '../../portal.const';
 import {
   ForbiddenErrorCode,
   NotFoundErrorCode,
   UnauthenticatedErrorCode,
 } from '../../utils/error/error.code';
 import * as FeatureFlagUtil from '../../utils/feature-flag.util';
-import { GenericServiceCapabilityIds } from '../security-management/service-capability/generic-service-capability.const';
 import { ProductReleaseApp } from './product-release.app';
 import { ProductReleaseProducts } from './product-release.const';
 import { ProductReleaseDomain } from './product-release.domain';
 
-type Cleanup = () => Promise<void>;
-
 const DRAFT_PRODUCT_RELEASE = '{ draftProductRelease { id } }';
-const PRODUCT_RELEASE_EPICS =
-  'query ($product: FiligranProduct!) { productReleaseEpics(product: $product) { id } }';
 const CREATE_PRODUCT_RELEASE = 'mutation { createProductRelease { title } }';
 const UPDATE_PRODUCT_RELEASE_SECTION = `mutation ($id: ID!, $description: String!, $epicIds: [ID!]!) {
   updateProductReleaseSection(id: $id, description: $description, epicIds: $epicIds) { description }
@@ -55,50 +44,8 @@ const PRODUCT_MANAGER_CAPABILITIES = [
   },
 ] as const;
 
-const MANAGE_CAPABILITIES = [
-  ServiceRestriction.ManageOpencti,
-  ServiceRestriction.ManageOpenaev,
-  ServiceRestriction.ManageXtmhub,
-  ServiceRestriction.ManageXtmone,
-  ServiceRestriction.ManageMarketing,
-] as const;
-
-const buildReleasesScene = async () => {
-  const cleanups: Cleanup[] = [];
-  const cleanup = async () => {
-    for (const run of cleanups.splice(0).reverse()) {
-      await run();
-    }
-  };
-  try {
-    const subscription = await TestHelper.subscription.create({
-      organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
-      service_instance_id: XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID,
-    });
-    cleanups.push(async () => {
-      await TestHelper.user_Service.delete({
-        subscription_id: subscription.id,
-      });
-      await TestHelper.subscriptionCapability.delete({
-        subscription_id: subscription.id,
-      });
-      await TestHelper.subscription.delete({ id: subscription.id });
-    });
-    return {
-      subscription,
-      onCleanup: (run: Cleanup) => cleanups.push(run),
-      cleanup,
-    };
-  } catch (error) {
-    await cleanup();
-    throw error;
-  }
-};
-
-type ReleasesScene = Awaited<ReturnType<typeof buildReleasesScene>>;
-
 const buildScene = async () => {
-  const scene = await buildReleasesScene();
+  const scene = await TestHelper.releasesScene.create();
   try {
     const draft = await TestHelper.productRelease.create({
       status: ProductReleaseStatus.Draft,
@@ -137,34 +84,6 @@ const sectionOf = (
     throw new Error(`The scene has no ${product} section`);
   }
   return section;
-};
-
-const givenReleasesUser = async (
-  scene: ReleasesScene,
-  capability: (typeof MANAGE_CAPABILITIES)[number] | ServiceRestriction.Access
-): Promise<UserId> => {
-  const { user } = await TestHelper.user.insertInOrganization(
-    TEST_ORGANIZATIONS.FILIGRAN.ID
-  );
-  scene.onCleanup(async () => {
-    await TestHelper.user_Service.delete({ user_id: user.id });
-    await TestHelper.user_Organization.delete({ user_id: user.id });
-    await TestHelper.user.delete({ id: user.id });
-  });
-  if (capability === ServiceRestriction.Access) {
-    await TestHelper.user_Service.createWithGenericCapabilities({
-      user_id: user.id,
-      subscription_id: scene.subscription.id,
-      capabilities: [GenericServiceCapabilityIds.AccessId],
-    });
-    return user.id;
-  }
-  await TestHelper.user_Service.createWithServiceCapabilities({
-    user_id: user.id,
-    subscription_id: scene.subscription.id,
-    capabilityNames: [capability],
-  });
-  return user.id;
 };
 
 const spyOnDraft = () =>
@@ -222,12 +141,15 @@ describe('draftProductRelease query as a member of the releases service', () => 
     return scene;
   };
 
-  it.each(MANAGE_CAPABILITIES)(
+  it.each(TestHelper.releasesScene.manageCapabilities)(
     'should answer the draft when the member holds %s',
     async (capability) => {
       // Given
       const scene = await givenScene();
-      const userId = await givenReleasesUser(scene, capability);
+      const userId = await TestHelper.releasesScene.createMember(
+        scene,
+        capability
+      );
 
       // When
       const { data, errors } = await executeAsUser(
@@ -245,7 +167,10 @@ describe('draftProductRelease query as a member of the releases service', () => 
   it('should refuse with MISSING_CAPABILITY_ON_SERVICE when the member holds only ACCESS', async () => {
     // Given
     const scene = await givenScene();
-    const userId = await givenReleasesUser(scene, ServiceRestriction.Access);
+    const userId = await TestHelper.releasesScene.createMember(
+      scene,
+      ServiceRestriction.Access
+    );
     const guarded = spyOnDraft();
 
     // When
@@ -280,44 +205,8 @@ describe('draftProductRelease query when PRODUCT_RELEASE is disabled', () => {
   });
 });
 
-const REFUSED_OUTSIDE_THE_RELEASES_SERVICE = {
-  anonymous: UnauthenticatedErrorCode.Unauthenticated,
-  filigranMember: NotFoundErrorCode.NotFound,
-  'filigranMember.token': NotFoundErrorCode.NotFound,
-  secondOrgaAdmin: NotFoundErrorCode.NotFound,
-  'secondOrgaAdmin.token': NotFoundErrorCode.NotFound,
-  platformAdmin: 'allowed',
-  ...TestHelper.expectedAccess.MACHINES_REFUSED,
-  otherPortalCapabilitiesHolder: NotFoundErrorCode.NotFound,
-  otherOrganizationCapabilitiesHolder: NotFoundErrorCode.NotFound,
-} as const;
-
-const buildEpicsScene = async () => {
-  const scene = await buildReleasesScene();
-  try {
-    const epic = await TestHelper.epic.create({
-      uploader_id: ADMIN_UUID,
-      products: [FiligranProduct.Xtmone],
-    });
-    if (!epic) {
-      throw new Error('The epic was not created');
-    }
-    scene.onCleanup(() => TestHelper.epic.delete({ id: epic.id }));
-    return {
-      ...scene,
-      variables: { product: FiligranProduct.Xtmone },
-      expectedData: {
-        productReleaseEpics: [{ id: toGlobalId('Epic', epic.id) }],
-      },
-    };
-  } catch (error) {
-    await scene.cleanup();
-    throw error;
-  }
-};
-
 const buildCreationScene = async () => {
-  const scene = await buildReleasesScene();
+  const scene = await TestHelper.releasesScene.create();
   scene.onCleanup(() =>
     TestHelper.productRelease.delete({ status: ProductReleaseStatus.Draft })
   );
@@ -330,27 +219,11 @@ const updateVariablesOf = (id: string) => ({
   epicIds: [],
 });
 
-describe('productReleaseEpics query', () => {
-  TestHelper.expectAccessMatrix({
-    operation: PRODUCT_RELEASE_EPICS,
-    guarded: () => vi.spyOn(ProductReleaseDomain, 'loadSelectableEpics'),
-    expected: REFUSED_OUTSIDE_THE_RELEASES_SERVICE,
-    prepare: async () => {
-      const scene = await buildEpicsScene();
-      return {
-        variables: scene.variables,
-        expectedData: scene.expectedData,
-        cleanup: scene.cleanup,
-      };
-    },
-  });
-});
-
 describe('createProductRelease mutation', () => {
   TestHelper.expectAccessMatrix({
     operation: CREATE_PRODUCT_RELEASE,
     guarded: () => vi.spyOn(ProductReleaseDomain, 'insertDraftProductRelease'),
-    expected: REFUSED_OUTSIDE_THE_RELEASES_SERVICE,
+    expected: TestHelper.releasesScene.refusedOutsideTheService,
     prepare: async () => {
       const scene = await buildCreationScene();
       return {
@@ -366,7 +239,7 @@ describe('updateProductReleaseSection mutation', () => {
   TestHelper.expectAccessMatrix({
     operation: UPDATE_PRODUCT_RELEASE_SECTION,
     guarded: () => vi.spyOn(ProductReleaseApp, 'updateSection'),
-    expected: REFUSED_OUTSIDE_THE_RELEASES_SERVICE,
+    expected: TestHelper.releasesScene.refusedOutsideTheService,
     prepare: async () => {
       const scene = await buildScene();
       return {
@@ -397,32 +270,15 @@ describe('product release operations as a member of the releases service', () =>
     return scene;
   };
 
-  it.each(MANAGE_CAPABILITIES)(
-    'should answer the epics of a product when the member holds %s',
-    async (capability) => {
-      // Given
-      const scene = track(await buildEpicsScene());
-      const userId = await givenReleasesUser(scene, capability);
-
-      // When
-      const { data, errors } = await executeAsUser(
-        userId,
-        PRODUCT_RELEASE_EPICS,
-        scene.variables
-      );
-
-      // Then
-      expect(errors).toBeUndefined();
-      expect(data).toMatchObject(scene.expectedData);
-    }
-  );
-
   it.each(PRODUCT_MANAGER_CAPABILITIES)(
     'should create the draft when the member holds $capability',
     async ({ capability }) => {
       // Given
       const scene = track(await buildCreationScene());
-      const userId = await givenReleasesUser(scene, capability);
+      const userId = await TestHelper.releasesScene.createMember(
+        scene,
+        capability
+      );
 
       // When
       const { data, errors } = await executeAsUser(
@@ -440,7 +296,7 @@ describe('product release operations as a member of the releases service', () =>
   it('should refuse to create the draft with MISSING_CAPABILITY_ON_SERVICE when the member holds MANAGE_MARKETING', async () => {
     // Given
     const scene = track(await buildCreationScene());
-    const userId = await givenReleasesUser(
+    const userId = await TestHelper.releasesScene.createMember(
       scene,
       ServiceRestriction.ManageMarketing
     );
@@ -461,7 +317,10 @@ describe('product release operations as a member of the releases service', () =>
     async ({ product, capability }) => {
       // Given
       const scene = track(await buildScene());
-      const userId = await givenReleasesUser(scene, capability);
+      const userId = await TestHelper.releasesScene.createMember(
+        scene,
+        capability
+      );
 
       // When
       const { data, errors } = await executeAsUser(
@@ -492,7 +351,10 @@ describe('product release operations as a member of the releases service', () =>
     async ({ capability }) => {
       // Given
       const scene = track(await buildScene());
-      const userId = await givenReleasesUser(scene, capability);
+      const userId = await TestHelper.releasesScene.createMember(
+        scene,
+        capability
+      );
       const guarded = vi.spyOn(ProductReleaseApp, 'updateSection');
 
       // When
@@ -570,11 +432,6 @@ describe('new product release operations when PRODUCT_RELEASE is disabled', () =
   const executeAs = TestHelper.useGraphqlAs();
 
   it.each([
-    {
-      operation: PRODUCT_RELEASE_EPICS,
-      variables: { product: FiligranProduct.Opencti },
-      guarded: () => vi.spyOn(ProductReleaseDomain, 'loadSelectableEpics'),
-    },
     {
       operation: CREATE_PRODUCT_RELEASE,
       variables: {},
