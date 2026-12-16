@@ -2222,6 +2222,7 @@ export enum PortalCapability {
   ModifyTrials = 'MODIFY_TRIALS',
   ModifyTrialsQuota = 'MODIFY_TRIALS_QUOTA',
   ReadOrganizationMembers = 'READ_ORGANIZATION_MEMBERS',
+  ReadProductReleaseImages = 'READ_PRODUCT_RELEASE_IMAGES',
   ReadSaasMetrics = 'READ_SAAS_METRICS',
   ReadTrials = 'READ_TRIALS'
 }

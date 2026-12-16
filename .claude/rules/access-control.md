@@ -220,6 +220,19 @@ static readonly consumeProvisionedNewsFeedItems: NonNullable<MutationResolvers['
   };
 ```
 
+## REST endpoints
+
+A REST endpoint has no decorator. One that needs a guard declares it like a resolver would and evaluates it with the
+guard's own `principalFrom` and `runGuard` (`src/security/guarded/guarded.decorator.ts`), never with its own lookup of
+the session, the token or the capabilities. `GET /productRelease/images/:documentId`
+(`src/server/endpoints/product-release-image/`) is the example: with the `x-xtm-hub-token` header it uses
+`systemCallerGuard([PortalCapability.ReadProductReleaseImages])`, a system scope with no `CapabilityPortal` row. Without
+it, the guard follows the status of the image's release: published, a public service instance or a member of a
+subscribed organization (`anyOf(publicServiceInstance, subscribedGuard)` on the releases service); draft or none, the
+`serviceGuard` of the releases service with `ProductReleaseReadCapabilities`
+(`src/modules/product-release/product-release.const.ts`). A refused anonymous principal answers 401, any other refusal
+404.
+
 ## Personal API tokens
 
 A request with `Authorization: Bearer xhp_…` runs as the token's user, narrowed by `narrowUserToToken`

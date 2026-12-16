@@ -95,6 +95,7 @@ describe('manageRequest backend proxy', () => {
     ],
     ['/document/get/document-1', '/document/get/document-1'],
     ['/user/picture/user-1', '/user/picture/user-1'],
+    [`/productRelease/images/${ITEM_ID}`, `/productRelease/images/${ITEM_ID}`],
     [
       '/opencti/6.8.0/connectors/manifests',
       '/opencti/6.8.0/connectors/manifests',
@@ -127,6 +128,8 @@ describe('manageRequest backend proxy', () => {
     ['/'],
     ['/en/cybersecurity-solutions'],
     ['/user/profile'],
+    ['/productRelease/images'],
+    [`/productRelease/images/${ITEM_ID}/extra`],
     ['/opencti/6.8.0/manifests'],
     ['/opencti/6.8.0/connectors/manifests-archive'],
     ['/versions-matrix'],
