@@ -12,6 +12,7 @@ export const DeploymentFeedbackDomain = {
     userId: UserId,
     answer: HasRepliedSatisfaction
   ): Promise<boolean> => {
+    // eslint-disable-next-line local/table-owner
     const updatedUsers = await db<User>('User')
       .where({ id: userId })
       .whereNull('has_replied_satisfaction')

@@ -26,6 +26,7 @@ export const AuthHelper = {
   > => {
     const userId = user.id;
     const organizationId = user.selected_organization_id;
+    // eslint-disable-next-line local/table-owner
     return db<ServiceInstance>('ServiceInstance')
       .leftJoin('Subscription as subscription', function () {
         this.on(

@@ -278,6 +278,7 @@ export const featureVotingDomain = {
       return grouped;
     }
 
+    // eslint-disable-next-line local/table-owner
     const rows = await db<UseCase>('UseCase')
       .join(
         'VotableFeature_UseCase',

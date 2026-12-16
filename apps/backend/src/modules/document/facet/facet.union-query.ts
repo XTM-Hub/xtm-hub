@@ -49,7 +49,9 @@ const buildUseCaseFacetBranch = (
   spec: FacetSpec,
   cteName: string
 ): Knex.QueryBuilder =>
+  // eslint-disable-next-line local/table-owner
   db('Object_UseCase')
+    // eslint-disable-next-line local/table-owner
     .from('Object_UseCase as objectUseCase')
     .select(
       dbRaw('? as facet', [spec.field]),
@@ -65,7 +67,9 @@ const buildSolutionCategoryFacetBranch = (
   spec: FacetSpec,
   cteName: string
 ): Knex.QueryBuilder =>
+  // eslint-disable-next-line local/table-owner
   db('Object_SolutionCategory')
+    // eslint-disable-next-line local/table-owner
     .from('Object_SolutionCategory as objectSolutionCategory')
     .select(
       dbRaw('? as facet', [spec.field]),

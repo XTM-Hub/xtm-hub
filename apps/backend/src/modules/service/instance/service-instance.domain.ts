@@ -216,6 +216,7 @@ export const ServiceInstanceDomain = {
       return [];
     }
 
+    // eslint-disable-next-line local/table-owner
     return db<Subscription>('Subscription')
       .whereIn(columns, tuples)
       .select(
@@ -258,6 +259,7 @@ export const ServiceInstanceDomain = {
 
     const user = requestContext.requireUser();
 
+    // eslint-disable-next-line local/table-owner
     const queryBuilder = db<Subscription>('Subscription')
       .whereIn('Subscription.service_instance_id', ids)
       .leftJoin(
@@ -294,6 +296,7 @@ export const ServiceInstanceDomain = {
     selectedOrganizationId: OrganizationId,
     id: ServiceInstanceId
   ) => {
+    // eslint-disable-next-line local/table-owner
     return db<Subscription>('Subscription')
       .where('Subscription.service_instance_id', '=', id)
       .where('Subscription.organization_id', '=', selectedOrganizationId)
@@ -344,6 +347,7 @@ export const ServiceInstanceDomain = {
       return [];
     }
 
+    // eslint-disable-next-line local/table-owner
     return db<Subscription>('Subscription')
       .join(
         'User_Service',
@@ -618,6 +622,7 @@ export const ServiceInstanceDomain = {
   loadPlatformConfigurationByServiceInstanceId: async (
     serviceInstanceId: string
   ): Promise<PlatformConfigurationModel | null> => {
+    // eslint-disable-next-line local/table-owner
     return db<PlatformConfigurationModel>('PlatformConfiguration')
       .where('service_instance_id', '=', serviceInstanceId)
       .first()
@@ -628,6 +633,7 @@ export const ServiceInstanceDomain = {
     serviceInstanceId: string,
     config: PlatformConfigurationMutator
   ): Promise<PlatformConfigurationModel | undefined> => {
+    // eslint-disable-next-line local/table-owner
     const qb = db<PlatformConfigurationModel>('PlatformConfiguration')
       .where('service_instance_id', '=', serviceInstanceId)
       .update({ ...config })

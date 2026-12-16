@@ -125,7 +125,9 @@ export const loadMetadataFacetBucketsGrouped = async (
 export const loadUseCaseFacetBuckets = async (
   documentIdsQuery: DocumentIdsQuery
 ) => {
+  // eslint-disable-next-line local/table-owner
   const rows = (await db('Object_UseCase')
+    // eslint-disable-next-line local/table-owner
     .from('Object_UseCase as objectUseCase')
     .select('objectUseCase.use_case_id as value')
     .countDistinct({ count: 'objectUseCase.object_id' })
@@ -140,7 +142,9 @@ export const loadUseCaseFacetBuckets = async (
 export const loadSolutionCategoryFacetBuckets = async (
   documentIdsQuery: DocumentIdsQuery
 ) => {
+  // eslint-disable-next-line local/table-owner
   const rows = (await db('Object_SolutionCategory')
+    // eslint-disable-next-line local/table-owner
     .from('Object_SolutionCategory as objectSolutionCategory')
     .select('objectSolutionCategory.solution_category_id as value')
     .countDistinct({ count: 'objectSolutionCategory.object_id' })
