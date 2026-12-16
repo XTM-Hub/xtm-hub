@@ -1,13 +1,22 @@
 import { type AnalyticsElementId } from '@/lib/analytics/analytics.ids';
 import { type AnalyticsLinkType } from '@/lib/analytics/analytics.types';
+import { FiligranProductMapping } from '@/utils/filigran-product';
 import {
   DescriptionOutlinedIcon,
   GroupIcon,
   InfoIcon,
   SchoolIcon,
 } from '@filigran/icon';
-import { PlatformIdentifier } from '@graphql/generated';
+import { FiligranProduct, PlatformIdentifier } from '@graphql/generated';
 import { ComponentType } from 'react';
+
+const githubReleasesUrl = (product: FiligranProduct): string => {
+  const url = FiligranProductMapping[product].githubReleasesUrl;
+  if (!url) {
+    throw new Error(`No GitHub releases page for ${product}`);
+  }
+  return url;
+};
 
 export interface TrialGuideResourceCardContent {
   id: string;
@@ -77,7 +86,7 @@ export const TRIAL_GUIDE_CONTENT: Record<
         titleKey: 'Service.TrialGuide.Opencti.ResourceCards.ReleaseNotes.Title',
         descriptionKey:
           'Service.TrialGuide.Opencti.ResourceCards.ReleaseNotes.Description',
-        url: 'https://github.com/OpenCTI-Platform/opencti/releases',
+        url: githubReleasesUrl(FiligranProduct.Opencti),
       },
     ],
     checklistItems: [
@@ -205,7 +214,7 @@ export const TRIAL_GUIDE_CONTENT: Record<
         titleKey: 'Service.TrialGuide.Openaev.ResourceCards.ReleaseNotes.Title',
         descriptionKey:
           'Service.TrialGuide.Openaev.ResourceCards.ReleaseNotes.Description',
-        url: 'https://github.com/OpenAEV-Platform/openaev/releases',
+        url: githubReleasesUrl(FiligranProduct.Openaev),
       },
     ],
     checklistItems: [

@@ -1,4 +1,4 @@
-import { FiligranProductMapping } from '@/components/epic/epic-item/FiligranProductMapping';
+import { FiligranProductMapping } from '@/utils/filigran-product';
 import {
   LogoFiligranIcon,
   LogoXtmOneIcon,
@@ -56,4 +56,28 @@ describe('FiligranProductMapping', () => {
       expect(logo.props['aria-hidden']).toBe(true);
     }
   );
+
+  it.each([
+    [
+      FiligranProduct.Opencti,
+      'https://github.com/OpenCTI-Platform/opencti/releases',
+    ],
+    [
+      FiligranProduct.Openaev,
+      'https://github.com/OpenAEV-Platform/openaev/releases',
+    ],
+    [
+      FiligranProduct.Xtmone,
+      'https://github.com/XTM-One-Platform/xtm-one/releases',
+    ],
+    [FiligranProduct.Xtmhub, 'https://github.com/XTM-Hub/xtm-hub/releases'],
+  ])('gives the GitHub releases page of %s', (product, url) => {
+    expect(FiligranProductMapping[product].githubReleasesUrl).toBe(url);
+  });
+
+  it('gives no GitHub releases page to a product without one', () => {
+    expect(
+      FiligranProductMapping[FiligranProduct.Opencrq].githubReleasesUrl
+    ).toBeUndefined();
+  });
 });

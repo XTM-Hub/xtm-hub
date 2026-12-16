@@ -11,6 +11,7 @@ import { ReactNode } from 'react';
 export interface FiligranProductMetadata {
   name: string;
   logo: ReactNode;
+  githubReleasesUrl?: string;
 }
 
 export const FiligranProductMapping: Record<
@@ -25,6 +26,7 @@ export const FiligranProductMapping: Record<
         className="w-5 h-5"
       />
     ),
+    githubReleasesUrl: 'https://github.com/XTM-Hub/xtm-hub/releases',
   },
   [FiligranProduct.Opencti]: {
     name: 'OpenCTI',
@@ -34,6 +36,7 @@ export const FiligranProductMapping: Record<
         className="w-5 h-5"
       />
     ),
+    githubReleasesUrl: 'https://github.com/OpenCTI-Platform/opencti/releases',
   },
   [FiligranProduct.Openaev]: {
     name: 'OpenAEV',
@@ -43,6 +46,7 @@ export const FiligranProductMapping: Record<
         className="w-5 h-5"
       />
     ),
+    githubReleasesUrl: 'https://github.com/OpenAEV-Platform/openaev/releases',
   },
   [FiligranProduct.Xtmone]: {
     name: 'XTM One',
@@ -52,6 +56,7 @@ export const FiligranProductMapping: Record<
         className="w-5 h-5"
       />
     ),
+    githubReleasesUrl: 'https://github.com/XTM-One-Platform/xtm-one/releases',
   },
   // OpenGRC is OpenCRQ's former name: its icon is still exported as OpenGrcIcon.
   [FiligranProduct.Opencrq]: {
