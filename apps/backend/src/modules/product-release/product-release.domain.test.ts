@@ -2,11 +2,13 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
   FiligranProduct,
+  PlatformIdentifier,
   ProductReleaseStatus,
 } from '../../__generated__/resolvers-types';
 import { EpicId, EpicMutator } from '../../model/kanel/public/Epic';
 import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
 import { ProductReleaseSectionId } from '../../model/kanel/public/ProductReleaseSection';
+import { ProductVersionId } from '../../model/kanel/public/ProductVersion';
 import { ADMIN_UUID } from '../../portal.const';
 import { ProductReleaseProducts } from './product-release.const';
 import { ProductReleaseDomain } from './product-release.domain';
@@ -27,15 +29,33 @@ const givenEpic = async (data: EpicMutator) => {
   createdEpicIds.push(epic.id);
   return epic;
 };
+const createdVersionIds: ProductVersionId[] = [];
 
-const givenRelease = async (status: ProductReleaseStatus) => {
+const givenRelease = async (
+  status: ProductReleaseStatus,
+  data: {
+    title?: string;
+    description?: string;
+    external_published_at?: Date;
+  } = {}
+) => {
   const release = await TestHelper.productRelease.create({
     status,
     external_published_at:
       status === ProductReleaseStatus.Published ? EXTERNAL_PUBLISHED_AT : null,
+    ...data,
   });
   createdReleaseIds.push(release.id);
   return release;
+};
+
+const givenVersion = async (product: PlatformIdentifier, version: string) => {
+  const productVersion = await TestHelper.productVersion.create({
+    product,
+    version,
+  });
+  createdVersionIds.push(productVersion.id);
+  return productVersion;
 };
 
 afterEach(async () => {
@@ -44,6 +64,9 @@ afterEach(async () => {
   }
   for (const id of createdEpicIds.splice(0)) {
     await TestHelper.epic.delete({ id });
+  }
+  for (const id of createdVersionIds.splice(0)) {
+    await TestHelper.productVersion.delete({ id });
   }
 });
 
@@ -191,5 +214,37 @@ describe('replaceSectionEpics', () => {
       product_release_section_id: section.id,
     });
     expect(links).toEqual([]);
+  });
+});
+
+describe('section version link', () => {
+  const UNIQUE_VIOLATION = '23505';
+
+  it('should refuse to attach a version to a second section', async () => {
+    // Given
+    const release = await givenRelease(ProductReleaseStatus.Draft);
+    const openctiSection = await TestHelper.productReleaseSection.create({
+      product_release_id: release.id,
+      product: FiligranProduct.Opencti,
+    });
+    const otherRelease = await givenRelease(ProductReleaseStatus.Published);
+    const otherSection = await TestHelper.productReleaseSection.create({
+      product_release_id: otherRelease.id,
+      product: FiligranProduct.Opencti,
+    });
+    const version = await givenVersion(PlatformIdentifier.Opencti, '91.9.2');
+    await TestHelper.productReleaseSectionProductVersion.create({
+      section_id: openctiSection.id,
+      product_version_id: version.id,
+    });
+
+    // When
+    const secondLink = TestHelper.productReleaseSectionProductVersion.create({
+      section_id: otherSection.id,
+      product_version_id: version.id,
+    });
+
+    // Then
+    await expect(secondLink).rejects.toMatchObject({ code: UNIQUE_VIOLATION });
   });
 });

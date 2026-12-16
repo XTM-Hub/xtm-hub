@@ -124,7 +124,8 @@ type BaseDatabaseType =
   | 'SaasManagerInstance'
   | 'ProductRelease'
   | 'ProductReleaseSection'
-  | 'ProductReleaseSection_Epic';
+  | 'ProductReleaseSection_Epic'
+  | 'ProductReleaseSection_ProductVersion';
 
 export type DatabaseType =
   | BaseDatabaseType

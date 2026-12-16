@@ -58,6 +58,9 @@ import ProductReleaseSectionEpic, {
   ProductReleaseSectionEpicInitializer,
   ProductReleaseSectionEpicMutator,
 } from '../../src/model/kanel/public/ProductReleaseSectionEpic';
+import ProductReleaseSectionProductVersion, {
+  ProductReleaseSectionProductVersionInitializer,
+} from '../../src/model/kanel/public/ProductReleaseSectionProductVersion';
 import ProductVersion, {
   ProductVersionId,
   ProductVersionInitializer,
@@ -436,6 +439,15 @@ export const TestHelper = {
       return db<ProductReleaseSectionEpic[]>('ProductReleaseSection_Epic')
         .where(field)
         .select('*');
+    },
+  },
+  productReleaseSectionProductVersion: {
+    create: async (
+      data: ProductReleaseSectionProductVersionInitializer
+    ): Promise<void> => {
+      await db<ProductReleaseSectionProductVersion>(
+        'ProductReleaseSection_ProductVersion'
+      ).insert(data);
     },
   },
   featureVote: {
