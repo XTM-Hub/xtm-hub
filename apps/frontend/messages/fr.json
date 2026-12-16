@@ -402,6 +402,7 @@
       "CONTACT_TOO_LONG": "Le contact est trop long",
       "CREATE_DEPLOYMENT_REQUEST_ERROR": "Erreur lors de la création de la demande de déploiement",
       "DELETE_DOCUMENT_ERROR": "Erreur lors de la suppression du document",
+      "DELETE_EPIC_BLOCKED_BY_PRODUCT_RELEASE": "Cet epic est utilisé dans une release et ne peut pas être supprimé.",
       "DELETE_EPIC_ERROR": "Une erreur s'est produite lors de la suppression de l'epic.",
       "DELETE_ORGANIZATION_BLOCKED_BY_CONNECTED_PRODUCT": "Cette organisation ne peut pas être supprimée car elle possède un produit connecté.",
       "DELETE_ORGANIZATION_ERROR": "Erreur lors de la suppression de l'organisation",

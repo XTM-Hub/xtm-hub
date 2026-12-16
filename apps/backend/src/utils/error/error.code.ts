@@ -55,6 +55,7 @@ export enum ForbiddenErrorCode {
   VotingRoundClosed = 'VOTING_ROUND_CLOSED',
   DeleteVotingRoundBlockedByVotes = 'DELETE_VOTING_ROUND_BLOCKED_BY_VOTES',
   DeleteVotableFeatureBlockedByVotes = 'DELETE_VOTABLE_FEATURE_BLOCKED_BY_VOTES',
+  DeleteEpicBlockedByProductRelease = 'DELETE_EPIC_BLOCKED_BY_PRODUCT_RELEASE',
   VotableFeatureProductLocked = 'VOTABLE_FEATURE_PRODUCT_LOCKED',
   CopyFeaturesFromAnotherRoadmap = 'COPY_FEATURES_FROM_ANOTHER_ROADMAP',
   OpenVotingRoundWithoutActiveFeature = 'OPEN_VOTING_ROUND_WITHOUT_ACTIVE_FEATURE',

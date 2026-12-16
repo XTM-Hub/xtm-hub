@@ -15,7 +15,7 @@ export async function up(knex) {
       .notNullable()
       .references('id')
       .inTable('Epic')
-      .onDelete('CASCADE');
+      .onDelete('RESTRICT');
     table.primary(['product_release_section_id', 'epic_id']);
   });
 }

@@ -402,6 +402,7 @@
       "CONTACT_TOO_LONG": "連絡先が長すぎます",
       "CREATE_DEPLOYMENT_REQUEST_ERROR": "配備要求の作成中にエラーが発生しました",
       "DELETE_DOCUMENT_ERROR": "ドキュメントの削除中にエラーが発生した",
+      "DELETE_EPIC_BLOCKED_BY_PRODUCT_RELEASE": "このエピックはリリースで使用されているため削除できません。",
       "DELETE_EPIC_ERROR": "エピックの削除中にエラーが発生した。",
       "DELETE_ORGANIZATION_BLOCKED_BY_CONNECTED_PRODUCT": "この組織は接続された製品があるため削除できません。",
       "DELETE_ORGANIZATION_ERROR": "組織削除時のエラー",

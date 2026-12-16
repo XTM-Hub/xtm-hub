@@ -16,7 +16,10 @@ import { securityGuard } from '../../../../security/guard';
 import { destroyUserSessions } from '../../../../session-store-manager';
 import { auth0Client } from '../../../../thirdparty/auth0/client';
 import { logApp } from '../../../../utils/app-logger.util';
-import { toError } from '../../../../utils/error/error-guard.util';
+import {
+  isForeignKeyViolation,
+  toError,
+} from '../../../../utils/error/error-guard.util';
 import { ErrorCode } from '../../../../utils/error/error.code';
 import { ForbiddenAccess } from '../../../../utils/error/error.util';
 import { hashPassword } from '../../../../utils/hash-password.util';
@@ -32,16 +35,6 @@ import { UserOrganizationPendingDomain } from '../user-pending/user-organization
 import { UserProvisioningApp } from '../user-provisioning/user-provisioning.app';
 import { UserHelper } from '../user.helper';
 import { UserAdminGuard } from './user.admin.guard';
-
-// PostgreSQL error code for foreign_key_violation
-// (see https://www.postgresql.org/docs/current/errcodes-appendix.html).
-const FOREIGN_KEY_VIOLATION_CODE = '23503';
-
-const isForeignKeyViolation = (error: unknown): boolean =>
-  typeof error === 'object' &&
-  error !== null &&
-  'code' in error &&
-  (error as { code?: string }).code === FOREIGN_KEY_VIOLATION_CODE;
 
 // Setting a password by hand is a convenience for development and feature environments, the only ones with local
 // sign-in: staging and production accounts sign in through the identity provider. Allowed in development only, so an

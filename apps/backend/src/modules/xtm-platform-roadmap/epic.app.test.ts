@@ -20,11 +20,13 @@ import {
   EpicType,
   FiligranProduct,
   OrderingMode,
+  ProductReleaseStatus,
   ServiceRestriction,
   Timeline,
 } from '../../__generated__/resolvers-types';
 import { requestContext } from '../../context/request.context';
 import { EpicId } from '../../model/kanel/public/Epic';
+import { ForbiddenErrorCode } from '../../utils/error/error.code';
 
 const guardMock = vi.hoisted(() => ({
   assertUserHasCapaOnService: vi.fn().mockResolvedValue(undefined),
@@ -366,6 +368,12 @@ describe('epicApp', () => {
   });
 
   describe('deleteEpic', () => {
+    afterEach(async () => {
+      await TestHelper.productRelease.delete({
+        status: ProductReleaseStatus.Draft,
+      });
+    });
+
     it('should delete the specified epic and return the deleted epic', async () => {
       // Given
       const createdEpic = await EpicApp.createEpic(basicInput);
@@ -379,6 +387,29 @@ describe('epicApp', () => {
       expect(deletedEpic).toMatchObject({
         id: createdEpic.id,
       });
+    });
+
+    it('should refuse with DELETE_EPIC_BLOCKED_BY_PRODUCT_RELEASE when the epic is linked to a release section', async () => {
+      // Given
+      const epic = await EpicApp.createEpic(basicInput);
+      const release = await TestHelper.productRelease.create({
+        status: ProductReleaseStatus.Draft,
+      });
+      const section = await TestHelper.productReleaseSection.create({
+        product_release_id: release.id,
+      });
+      await TestHelper.productReleaseSectionEpic.create({
+        product_release_section_id: section.id,
+        epic_id: epic.id,
+      });
+
+      // When
+      const deletion = EpicApp.deleteEpic(epic.id);
+
+      // Then
+      await expect(deletion).rejects.toThrow(
+        ForbiddenErrorCode.DeleteEpicBlockedByProductRelease
+      );
     });
   });
 
