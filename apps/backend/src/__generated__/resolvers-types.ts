@@ -15,7 +15,7 @@ import type { VotableFeatureId } from '../model/kanel/public/VotableFeature.js';
 import type { VotingRoundId } from '../model/kanel/public/VotingRound.js';
 import type { GraphQLResolveInfo, GraphQLScalarType, GraphQLScalarTypeConfig } from 'graphql';
 import type { VotingRoundModel, VotableFeatureModel } from '../modules/feature-voting/feature-voting.app.js';
-import type { ProductReleaseModel, ProductReleaseSectionModel } from '../modules/product-release/product-release.domain.js';
+import type { ProductReleaseModel, ProductReleaseSectionModel } from '../modules/product-release/product-release.app.js';
 import type { PortalContext } from '../model/portal-context.js';
 export type Maybe<T> = T | null | undefined;
 export type InputMaybe<T> = T | null;

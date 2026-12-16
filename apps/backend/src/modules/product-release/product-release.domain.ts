@@ -14,18 +14,10 @@ import ProductReleaseSection, {
 import ProductReleaseSectionEpic from '../../model/kanel/public/ProductReleaseSectionEpic';
 import { ProductReleaseProducts } from './product-release.const';
 
-export type ProductReleaseModel = ProductRelease & {
-  __typename?: 'ProductRelease';
-};
-
-export type ProductReleaseSectionModel = ProductReleaseSection & {
-  __typename?: 'ProductReleaseSection';
-};
-
 export const SingleDraftIndexName = 'product_release_single_draft';
 
 export const ProductReleaseDomain = {
-  loadDraftProductRelease: (): Promise<ProductReleaseModel | undefined> =>
+  loadDraftProductRelease: (): Promise<ProductRelease | undefined> =>
     db<ProductRelease>('ProductRelease')
       .where({ status: ProductReleaseStatus.Draft })
       .first(),
@@ -44,7 +36,7 @@ export const ProductReleaseDomain = {
   ): Promise<ProductReleaseSection | undefined> =>
     db<ProductReleaseSection>('ProductReleaseSection').where({ id }).first(),
 
-  insertDraftProductRelease: async (): Promise<ProductReleaseModel> => {
+  insertDraftProductRelease: async (): Promise<ProductRelease> => {
     const [productRelease] = await db<ProductRelease>('ProductRelease')
       .insert({ status: ProductReleaseStatus.Draft })
       .returning('*');
@@ -69,7 +61,7 @@ export const ProductReleaseDomain = {
   updateEditableSectionDescription: async (
     id: ProductReleaseSectionId,
     description: string
-  ): Promise<ProductReleaseSectionModel | undefined> => {
+  ): Promise<ProductReleaseSection | undefined> => {
     const [section] = await db<ProductReleaseSection>('ProductReleaseSection')
       .where({ id, shared_at: null })
       .whereIn(

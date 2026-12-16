@@ -1,7 +1,9 @@
 import { ProductReleaseStatus } from '../../__generated__/resolvers-types';
 import { withTransaction } from '../../context/database.context';
 import { EpicId } from '../../model/kanel/public/Epic';
-import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
+import ProductRelease, {
+  ProductReleaseId,
+} from '../../model/kanel/public/ProductRelease';
 import ProductReleaseSection, {
   ProductReleaseSectionId,
 } from '../../model/kanel/public/ProductReleaseSection';
@@ -19,7 +21,6 @@ import {
 } from './product-release.const';
 import {
   ProductReleaseDomain,
-  ProductReleaseModel,
   SingleDraftIndexName,
 } from './product-release.domain';
 import { sanitizeSectionDescription } from './product-release.helper';
@@ -43,6 +44,14 @@ const validateProductReleaseSectionEpicIds = async (
     throw new Error(BadRequestErrorCode.InvalidProductReleaseEpic);
   }
   return uniqueIds;
+};
+
+export type ProductReleaseModel = ProductRelease & {
+  __typename?: 'ProductRelease';
+};
+
+export type ProductReleaseSectionModel = ProductReleaseSection & {
+  __typename?: 'ProductReleaseSection';
 };
 
 export const ProductReleaseApp = {
