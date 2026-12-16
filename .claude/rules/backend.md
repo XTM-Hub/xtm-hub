@@ -89,6 +89,11 @@ Knex 3 as a query builder — **not** an ORM. `db()` from `knexfile.ts` is the p
 `DatabaseType` (table name), supports `paginate()`, and reads `databaseContext` (AsyncLocalStorage) so it joins the
 ambient transaction implicitly. Do not open your own connection.
 
+Each table has one owner, declared in `eslint-rules/table-owner.mjs`: a module, or `src/stores/` for `sessions`. Only
+the owner may query it with `db('X')`, `database('X')`, `.from('X')` or raw `FROM`/`INTO`/`UPDATE "X"`, and in a module
+only from a `.domain.ts` file; joins may appear in any module. Lint fails on a table without an owner. Tests,
+migrations (SQL and Elasticsearch), seeds, `src/security/` and `src/server/initialize.helper.ts` are exempt.
+
 A check followed by a write can race with another request, and a transaction alone does not prevent it. For anything
 that must happen once, stay unique, keep at least one of something, respect a limit or quota, or update a counter, and
 before adding a lock, read [`.claude/skills/postgres-concurrency/SKILL.md`](../skills/postgres-concurrency/SKILL.md).

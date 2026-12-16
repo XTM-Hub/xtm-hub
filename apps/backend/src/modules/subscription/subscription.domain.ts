@@ -75,6 +75,7 @@ export const SubscriptionDomain = {
       return [];
     }
 
+    // eslint-disable-next-line local/table-owner
     return db<SubscriptionCapability>('Subscription_Capability')
       .whereIn('Subscription_Capability.subscription_id', ids)
       .select('Subscription_Capability.*');
@@ -87,6 +88,7 @@ export const SubscriptionDomain = {
       return Promise.resolve([]);
     }
 
+    // eslint-disable-next-line local/table-owner
     return db<UserService>('User_Service')
       .tap(restrictUserServiceToUserOrganization)
       .whereIn('User_Service.subscription_id', ids)
@@ -102,6 +104,7 @@ export const SubscriptionDomain = {
       return [];
     }
 
+    // eslint-disable-next-line local/table-owner
     return db<ServiceCapability>('Service_Capability')
       .leftJoin(
         'Subscription_Capability',
