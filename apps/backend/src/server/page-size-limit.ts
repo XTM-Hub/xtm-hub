@@ -1,5 +1,10 @@
 import { MapperKind, mapSchema } from '@graphql-tools/utils';
-import { defaultFieldResolver, type GraphQLSchema } from 'graphql';
+import {
+  defaultFieldResolver,
+  type GraphQLSchema,
+  valueFromASTUntyped,
+  type ValueNode,
+} from 'graphql';
 
 // The largest page any list field serves: the biggest list the frontend asks for (the subscriptions of a service)
 // holds 500 items. The cost limit counts a page at this size, so it measures what a request can really make the API
@@ -17,9 +22,20 @@ export const PAGE_SIZE_ARGUMENTS: ReadonlySet<string> = new Set([
 ]);
 
 // By name, not with `getNamedType` and `GraphQLInt`: those test the class of the type, which fails for a schema built
-// by the other copy of graphql the API loads (see graphql-query-limits.ts)
+// by another copy of graphql (see graphql-query-limits.ts)
 export const isIntType = (type: unknown) =>
   String(type).replaceAll(/[[\]!]/g, '') === 'Int';
+
+// graphql 17 keeps an argument's default in `default`, as a runtime value (a schema built in code) or as a literal (a
+// schema built from SDL). Its `defaultValue` is always undefined, so it is not read.
+export interface ArgumentWithDefault {
+  default?: { value?: unknown; literal?: ValueNode } | undefined;
+}
+
+export const argumentDefault = (argument: ArgumentWithDefault): unknown =>
+  argument.default?.literal
+    ? valueFromASTUntyped(argument.default.literal)
+    : argument.default?.value;
 
 /**
  * The page size an argument left out or sent as null stands for: its schema default when it has one, else the largest
@@ -52,7 +68,7 @@ export const limitPageSizes = (schema: GraphQLSchema): GraphQLSchema =>
         )
         .map(([name, argument]) => ({
           name,
-          whenMissing: pageSizeWhenMissing(argument.defaultValue),
+          whenMissing: pageSizeWhenMissing(argumentDefault(argument)),
         }))
         .sort(
           (a, b) =>

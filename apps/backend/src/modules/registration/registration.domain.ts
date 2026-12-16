@@ -223,6 +223,7 @@ const applyAdminRegisteredPlatformsFilters = (
 // list and the unregister refusal both use this definition.
 const selectIsTrialRegistration = () =>
   dbRaw(
+    // eslint-disable-next-line local/table-owner
     `("PlatformConfiguration"."platform_contract" = ? OR EXISTS (
       SELECT 1 FROM "DeploymentRequest"
       WHERE "DeploymentRequest"."service_instance_id" = "PlatformConfiguration"."service_instance_id"
@@ -434,6 +435,7 @@ export const RegistrationDomain = {
     if (serviceInstanceIds.length === 0) {
       return [];
     }
+    // eslint-disable-next-line local/table-owner
     return db<Organization>('Organization')
       .join(
         getPlatformOwnerSubscriptionsQuery()
@@ -523,6 +525,7 @@ export const RegistrationDomain = {
     const serviceDefinitionIdentifier =
       serviceDefinitionIdentifierMappedByPlatformIdentifier[platformIdentifier];
 
+    // eslint-disable-next-line local/table-owner
     return db<ServiceInstance>('ServiceInstance')
       .leftJoin(
         'PlatformConfiguration',
@@ -618,6 +621,7 @@ export const RegistrationDomain = {
       .where(function () {
         if (hasDeployedResources) {
           this.whereExists(function () {
+            // eslint-disable-next-line local/table-owner
             this.from('OneClickDeployment')
               .whereRaw(
                 '"OneClickDeployment".platform_id = "PlatformConfiguration".platform_id'
@@ -713,6 +717,7 @@ const moveRegistrationToTargetOrganization = async ({
 };
 
 const getPlatformOwnerSubscriptionsQuery = () =>
+  // eslint-disable-next-line local/table-owner
   db<Subscription>('Subscription')
     .distinctOn('service_instance_id')
     .orderBy([
@@ -722,6 +727,7 @@ const getPlatformOwnerSubscriptionsQuery = () =>
     ]);
 
 const getRegisteredPlatformsBaseQuery = () =>
+  // eslint-disable-next-line local/table-owner
   db<ServiceInstance>('ServiceInstance')
     .leftJoin(
       'PlatformConfiguration',

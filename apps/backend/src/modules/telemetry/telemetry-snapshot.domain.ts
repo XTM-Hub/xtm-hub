@@ -64,6 +64,7 @@ export const GAUGES: GaugeDefinition[] = [
   {
     name: 'xtm_hub_total_users_count',
     description: 'Total number of users',
+    // eslint-disable-next-line local/table-owner
     collect: () => single(database('User').count({ value: '*' })),
   },
   {
@@ -71,6 +72,7 @@ export const GAUGES: GaugeDefinition[] = [
     description: `Number of users with a login in the last ${ACTIVE_USER_WINDOW_DAYS} days`,
     collect: () =>
       single(
+        // eslint-disable-next-line local/table-owner
         database('User')
           .where(
             'last_login',
@@ -84,17 +86,20 @@ export const GAUGES: GaugeDefinition[] = [
     name: 'xtm_hub_disabled_users_count',
     description: 'Number of disabled users',
     collect: () =>
+      // eslint-disable-next-line local/table-owner
       single(database('User').where({ disabled: true }).count({ value: '*' })),
   },
   {
     name: 'xtm_hub_pending_users_count',
     description: 'Number of pending organization memberships',
     collect: () =>
+      // eslint-disable-next-line local/table-owner
       single(database('User_Organization_Pending').count({ value: '*' })),
   },
   {
     name: 'xtm_hub_organizations_count',
     description: 'Total number of organizations',
+    // eslint-disable-next-line local/table-owner
     collect: () => single(database('Organization').count({ value: '*' })),
   },
   {
@@ -102,6 +107,7 @@ export const GAUGES: GaugeDefinition[] = [
     description:
       'Organizations broken down by type (personal space vs professional)',
     collect: async () => {
+      // eslint-disable-next-line local/table-owner
       const rows = (await database('Organization')
         .select('personal_space')
         .groupBy('personal_space')
@@ -121,6 +127,7 @@ export const GAUGES: GaugeDefinition[] = [
     description:
       'Registered platforms broken down by product, contract and current status - the current-state registration gauge',
     collect: async () => {
+      // eslint-disable-next-line local/table-owner
       const rows = (await database('PlatformConfiguration as pc')
         .join('ServiceInstance as si', 'pc.service_instance_id', 'si.id')
         .join('ServiceDefinition as sd', 'si.service_definition_id', 'sd.id')
@@ -151,6 +158,7 @@ export const GAUGES: GaugeDefinition[] = [
     description:
       'Trial deployment requests broken down by hub status and target product (ongoing = non-terminal statuses; rows persist, so the sum is the all-time total)',
     collect: async () => {
+      // eslint-disable-next-line local/table-owner
       const rows = (await database('DeploymentRequest')
         .select('hub_status', 'platform_identifier')
         .groupBy('hub_status', 'platform_identifier')
@@ -174,6 +182,7 @@ export const GAUGES: GaugeDefinition[] = [
     description:
       'Active subscriptions (started, not ended) broken down by service definition identifier',
     collect: async () => {
+      // eslint-disable-next-line local/table-owner
       const rows = (await database('Subscription as s')
         .join('ServiceInstance as si', 's.service_instance_id', 'si.id')
         .join('ServiceDefinition as sd', 'si.service_definition_id', 'sd.id')
@@ -195,6 +204,7 @@ export const GAUGES: GaugeDefinition[] = [
   {
     name: 'xtm_hub_service_instances_count',
     description: 'Total number of service instances',
+    // eslint-disable-next-line local/table-owner
     collect: () => single(database('ServiceInstance').count({ value: '*' })),
   },
   {
@@ -202,6 +212,7 @@ export const GAUGES: GaugeDefinition[] = [
     description:
       'Published, non-decommissioned library documents broken down by type (dashboards, CSV feeds, scenarios, ...)',
     collect: async () => {
+      // eslint-disable-next-line local/table-owner
       const rows = (await database('Document')
         .where({ status: DocumentStatus.Published, is_decommissioned: false })
         .select('type')

@@ -121,6 +121,7 @@ nav:
         - Integrations library: libraries/integrations.md
         - Playbooks library: libraries/opencti-playbooks.md
       - OpenAEV:
+        - News Feed: user/openaev-news-feed.md
         - Connection: user/openaev-connection.md
         - Scenarios library: libraries/openaev-scenarios.md
   - Developer Guide:

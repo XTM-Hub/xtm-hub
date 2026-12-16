@@ -22,6 +22,7 @@ an `alterTable` will do.
   an enum type, add/update its entry in `COLUMN_ENUM_MAP` in `kanel.config.cjs` first.
 - If you created a new table, add its `DatabaseType` entry in `knexfile.ts`,
   then update any affected GraphQL schema, resolvers, and models.
+- Also give the new table an owner module in `eslint-rules/table-owner.mjs`.
 
 ## Scope
 - Keep Knex migrations Postgres-only. Don't call `esDbClient` or otherwise

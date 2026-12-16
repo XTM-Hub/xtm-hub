@@ -1,6 +1,8 @@
+import { TypedDocumentString } from '@graphql/generated';
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildCookieHeader,
+  documentToString,
   extractClientAddress,
   extractOperationName,
   extractOperationType,
@@ -328,4 +330,28 @@ describe('extractClientAddress', () => {
       expect(address).toBe(expected);
     }
   );
+});
+
+describe('documentToString', () => {
+  const QUERY = 'query Epics { epics { totalCount } }';
+
+  it('should return a plain document unchanged', () => {
+    // Given a document sent as text
+    // When it is turned into the text of the request
+    // Then the text is the same
+    expect(documentToString(QUERY)).toBe(QUERY);
+  });
+
+  it('should return the text of a generated document', () => {
+    // Given a document the way codegen emits it: an object, not a string
+    const document = new TypedDocumentString<unknown, unknown>(QUERY);
+
+    // When it is turned into the text of the request
+    const text = documentToString(document);
+
+    // Then the wire text is the query, and the operation helpers can read it
+    expect(typeof text).toBe('string');
+    expect(text).toBe(QUERY);
+    expect(findOperationName(text)).toBe('Epics');
+  });
 });

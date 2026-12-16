@@ -14,6 +14,7 @@ export const ServiceCapabilityHelper = {
   insertServiceCapability: async (
     genericServiceCapabilityData: UserServiceCapabilityInitializer[]
   ) => {
+    // eslint-disable-next-line local/table-owner
     return db<UserServiceCapability>('UserService_Capability')
       .insert(genericServiceCapabilityData)
       .returning('*');

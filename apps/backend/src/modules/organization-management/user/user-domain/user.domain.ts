@@ -131,6 +131,7 @@ export const UserDomain = {
 
   getCapabilities: async (id: string) => {
     const capabilities = await db<UserLoadUserBy['capabilities']>(
+      // eslint-disable-next-line local/table-owner
       'CapabilityPortal'
     )
       .leftJoin(
@@ -161,6 +162,7 @@ export const UserDomain = {
   },
 
   getRolesPortal: (id: string) => {
+    // eslint-disable-next-line local/table-owner
     return db<UserLoadUserBy['capabilities']>('RolePortal')
       .leftJoin(
         'User_RolePortal as user_RolePortal',

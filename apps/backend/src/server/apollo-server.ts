@@ -75,6 +75,8 @@ export const createApolloServer = ({
     schema,
     csrfPrevention: true,
     validationRules: QUERY_LIMIT_RULES,
+    // Covers the variable coercion errors too, which graphql 17 also fills with "Did you mean" hints
+    validationOptions: { hideSuggestions: !exposeSchemaDetails },
     introspection: exposeSchemaDetails,
     includeStacktraceInErrorResponses: exposeSchemaDetails,
     formatError: (formattedError, error) => {

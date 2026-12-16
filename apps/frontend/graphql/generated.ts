@@ -1,20 +1,18 @@
+import type * as Types from './generated';
+
 import type { GraphQLClient, RequestOptions } from "graphql-request";
 type GraphQLClientRequestHeaders = RequestOptions["requestHeaders"];
+import { DocumentTypeDecoration } from '@graphql-typed-document-node/core';
 import { useMutation, useQuery, useInfiniteQuery, UseMutationOptions, UseQueryOptions, UseInfiniteQueryOptions, InfiniteData } from '@tanstack/react-query';
 export type Maybe<T> = T | null;
 export type InputMaybe<T> = Maybe<T>;
-export type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
-export type MakeOptional<T, K extends keyof T> = Omit<T, K> & { [SubKey in K]?: Maybe<T[SubKey]> };
-export type MakeMaybe<T, K extends keyof T> = Omit<T, K> & { [SubKey in K]: Maybe<T[SubKey]> };
-export type MakeEmpty<T extends { [key: string]: unknown }, K extends keyof T> = { [_ in K]?: never };
-export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
 
-function fetcher<TData, TVariables extends { [key: string]: any }>(client: GraphQLClient, query: string, variables?: TVariables, requestHeaders?: RequestInit['headers']) {
-  return async (): Promise<TData> => client.request({
-    document: query,
+function fetcher<TData, TVariables extends { [key: string]: any }>(client: GraphQLClient, query: TypedDocumentString<unknown, unknown>, variables?: TVariables, requestHeaders?: RequestInit['headers']) {
+  return async (): Promise<TData> => client.request<TData, TVariables>({
+    document: query as TypedDocumentString<TData, TVariables>,
     variables,
     requestHeaders
-  });
+  } as unknown as RequestOptions<TVariables, TData>);
 }
 /** All built-in and custom scalars, mapped to their actual values */
 export type Scalars = {
@@ -3964,1511 +3962,1719 @@ export type XtmoneIntegrationStatusEntry = {
   status: Scalars['String']['output'];
 };
 
+/** Internal type. DO NOT USE DIRECTLY. */
+type Exact<T extends { [key: string]: unknown }> = { [K in keyof T]: T[K] };
+/** Internal type. DO NOT USE DIRECTLY. */
+export type Incremental<T> = T | { [P in keyof T]?: P extends ' $fragmentName' | '__typename' ? T[P] : never };
 export type AdminUnregisterPlatformMutationVariables = Exact<{
-  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
+  serviceInstanceId: any;
 }>;
 
 
-export type AdminUnregisterPlatformMutation = { __typename?: 'Mutation', adminUnregisterPlatform: { __typename?: 'Success', success: boolean } };
+export type AdminUnregisterPlatformMutation = { adminUnregisterPlatform: { success: boolean } };
 
-export type AdminRegisteredPlatformRowFragment = { __typename?: 'AdminRegisteredPlatform', service_instance_id: any, platform_id: string, title: string, url: string, identifier: PlatformIdentifier, version: string | null, contract: PlatformContract, commercial_model: CommercialModel, tenant_id: string | null, tenant_name: string | null, status: PlatformConfigurationStatus, last_connectivity_check: any | null, is_trial: boolean, organization: { __typename?: 'AdminRegisteredPlatformOrganization', id: any, name: string } | null, registerer: { __typename?: 'AdminRegisteredPlatformRegisterer', id: any, email: string, first_name: string | null, last_name: string | null } | null, credential: { __typename?: 'RegisteredPlatformCredential', kind: RegisteredPlatformCredentialKind } };
+export type AdminRegisteredPlatformRowFragment = { service_instance_id: any, platform_id: string, title: string, url: string, identifier: Types.PlatformIdentifier, version: string | null, contract: Types.PlatformContract, commercial_model: Types.CommercialModel, tenant_id: string | null, tenant_name: string | null, status: Types.PlatformConfigurationStatus, last_connectivity_check: any, is_trial: boolean, organization: { id: any, name: string } | null, registerer: { id: any, email: string, first_name: string | null, last_name: string | null } | null, credential: { kind: Types.RegisteredPlatformCredentialKind } };
 
 export type AdminRegisteredPlatformsQueryVariables = Exact<{
-  first: Scalars['Int']['input'];
-  after: InputMaybe<Scalars['ID']['input']>;
-  orderBy: AdminRegisteredPlatformOrdering;
-  orderMode: OrderingMode;
-  searchTerm: InputMaybe<Scalars['String']['input']>;
-  filter: InputMaybe<AdminRegisteredPlatformsFilter>;
+  first: number;
+  after: string | null | undefined;
+  orderBy: Types.AdminRegisteredPlatformOrdering;
+  orderMode: Types.OrderingMode;
+  searchTerm: string | null | undefined;
+  filter: Types.AdminRegisteredPlatformsFilter | null | undefined;
 }>;
 
 
-export type AdminRegisteredPlatformsQuery = { __typename?: 'Query', adminRegisteredPlatforms: { __typename?: 'AdminRegisteredPlatformConnection', totalCount: number, edges: Array<{ __typename?: 'AdminRegisteredPlatformEdge', node: { __typename?: 'AdminRegisteredPlatform', service_instance_id: any, platform_id: string, title: string, url: string, identifier: PlatformIdentifier, version: string | null, contract: PlatformContract, commercial_model: CommercialModel, tenant_id: string | null, tenant_name: string | null, status: PlatformConfigurationStatus, last_connectivity_check: any | null, is_trial: boolean, organization: { __typename?: 'AdminRegisteredPlatformOrganization', id: any, name: string } | null, registerer: { __typename?: 'AdminRegisteredPlatformRegisterer', id: any, email: string, first_name: string | null, last_name: string | null } | null, credential: { __typename?: 'RegisteredPlatformCredential', kind: RegisteredPlatformCredentialKind } } }> } };
+export type AdminRegisteredPlatformsQuery = { adminRegisteredPlatforms: { totalCount: number, edges: Array<{ node: { service_instance_id: any, platform_id: string, title: string, url: string, identifier: Types.PlatformIdentifier, version: string | null, contract: Types.PlatformContract, commercial_model: Types.CommercialModel, tenant_id: string | null, tenant_name: string | null, status: Types.PlatformConfigurationStatus, last_connectivity_check: any, is_trial: boolean, organization: { id: any, name: string } | null, registerer: { id: any, email: string, first_name: string | null, last_name: string | null } | null, credential: { kind: Types.RegisteredPlatformCredentialKind } } }> } };
 
 export type ApiTokenCreateMutationVariables = Exact<{
-  input: CreateApiTokenInput;
+  input: Types.CreateApiTokenInput;
 }>;
 
 
-export type ApiTokenCreateMutation = { __typename?: 'Mutation', createApiToken: { __typename?: 'CreatedApiToken', token: string, api_token: { __typename?: 'ApiToken', id: string, name: string, token_prefix: string, scope: ApiTokenScope, organization_id: string, organization_name: string, expires_at: any, last_used_at: any | null, created_at: any, revoked_at: any | null } } };
+export type ApiTokenCreateMutation = { createApiToken: { token: string, api_token: { id: string, name: string, token_prefix: string, scope: Types.ApiTokenScope, organization_id: string, organization_name: string, expires_at: any, last_used_at: any, created_at: any, revoked_at: any } } };
 
 export type ApiTokenRevokeMutationVariables = Exact<{
-  id: Scalars['ApiTokenId']['input'];
+  id: any;
 }>;
 
 
-export type ApiTokenRevokeMutation = { __typename?: 'Mutation', revokeApiToken: { __typename?: 'ApiToken', id: string, name: string, token_prefix: string, scope: ApiTokenScope, organization_id: string, organization_name: string, expires_at: any, last_used_at: any | null, created_at: any, revoked_at: any | null } };
+export type ApiTokenRevokeMutation = { revokeApiToken: { id: string, name: string, token_prefix: string, scope: Types.ApiTokenScope, organization_id: string, organization_name: string, expires_at: any, last_used_at: any, created_at: any, revoked_at: any } };
 
-export type ApiTokenRowFragment = { __typename?: 'ApiToken', id: string, name: string, token_prefix: string, scope: ApiTokenScope, organization_id: string, organization_name: string, expires_at: any, last_used_at: any | null, created_at: any, revoked_at: any | null };
+export type ApiTokenRowFragment = { id: string, name: string, token_prefix: string, scope: Types.ApiTokenScope, organization_id: string, organization_name: string, expires_at: any, last_used_at: any, created_at: any, revoked_at: any };
 
 export type ApiTokensQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type ApiTokensQuery = { __typename?: 'Query', apiTokens: Array<{ __typename?: 'ApiToken', id: string, name: string, token_prefix: string, scope: ApiTokenScope, organization_id: string, organization_name: string, expires_at: any, last_used_at: any | null, created_at: any, revoked_at: any | null }> };
+export type ApiTokensQuery = { apiTokens: Array<{ id: string, name: string, token_prefix: string, scope: Types.ApiTokenScope, organization_id: string, organization_name: string, expires_at: any, last_used_at: any, created_at: any, revoked_at: any }> };
 
 export type LoginMutationVariables = Exact<{
-  email: Scalars['String']['input'];
-  password: Scalars['String']['input'];
+  email: string;
+  password: string;
 }>;
 
 
-export type LoginMutation = { __typename?: 'Mutation', login: { __typename?: 'User', id: string } | null };
+export type LoginMutation = { login: { id: string } | null };
 
 export type LogoutMutationVariables = Exact<{ [key: string]: never; }>;
 
 
-export type LogoutMutation = { __typename?: 'Mutation', logout: string };
+export type LogoutMutation = { logout: string };
 
 export type CompetitorAddMutationVariables = Exact<{
-  input: CreateCompetitorInput;
+  input: Types.CreateCompetitorInput;
 }>;
 
 
-export type CompetitorAddMutation = { __typename?: 'Mutation', createCompetitor: { __typename?: 'Competitor', id: string, name: string, domain: string, tier: CompetitorTier } };
+export type CompetitorAddMutation = { createCompetitor: { id: string, name: string, domain: string, tier: Types.CompetitorTier } };
 
 export type CompetitorEditMutationVariables = Exact<{
-  input: UpdateCompetitorInput;
+  input: Types.UpdateCompetitorInput;
 }>;
 
 
-export type CompetitorEditMutation = { __typename?: 'Mutation', updateCompetitor: { __typename?: 'Competitor', id: string, name: string, domain: string, tier: CompetitorTier } };
+export type CompetitorEditMutation = { updateCompetitor: { id: string, name: string, domain: string, tier: Types.CompetitorTier } };
 
 export type CompetitorDeleteMutationVariables = Exact<{
-  id: Scalars['CompetitorId']['input'];
+  id: any;
 }>;
 
 
-export type CompetitorDeleteMutation = { __typename?: 'Mutation', deleteCompetitor: { __typename?: 'Competitor', id: string } };
+export type CompetitorDeleteMutation = { deleteCompetitor: { id: string } };
 
-export type CompetitorRowFragment = { __typename?: 'Competitor', id: string, name: string, domain: string, tier: CompetitorTier };
+export type CompetitorRowFragment = { id: string, name: string, domain: string, tier: Types.CompetitorTier };
 
 export type CompetitorsListQueryVariables = Exact<{
-  count: Scalars['Int']['input'];
-  cursor: InputMaybe<Scalars['ID']['input']>;
-  orderBy: CompetitorOrdering;
-  orderMode: OrderingMode;
+  count: number;
+  cursor: string | null | undefined;
+  orderBy: Types.CompetitorOrdering;
+  orderMode: Types.OrderingMode;
 }>;
 
 
-export type CompetitorsListQuery = { __typename?: 'Query', competitors: { __typename?: 'CompetitorConnection', totalCount: number, edges: Array<{ __typename?: 'CompetitorEdge', node: { __typename?: 'Competitor', id: string, name: string, domain: string, tier: CompetitorTier } }> } };
+export type CompetitorsListQuery = { competitors: { totalCount: number, edges: Array<{ node: { id: string, name: string, domain: string, tier: Types.CompetitorTier } }> } };
 
 export type SaveContentTranslationDraftMutationVariables = Exact<{
-  input: UpsertContentTranslationInput;
+  input: Types.UpsertContentTranslationInput;
 }>;
 
 
-export type SaveContentTranslationDraftMutation = { __typename?: 'Mutation', saveContentTranslationDraft: Array<{ __typename?: 'ContentTranslationEntry', key: string, locale: Locale, value: string }> };
+export type SaveContentTranslationDraftMutation = { saveContentTranslationDraft: Array<{ key: string, locale: Types.Locale, value: string }> };
 
 export type PublishContentTranslationDraftsMutationVariables = Exact<{ [key: string]: never; }>;
 
 
-export type PublishContentTranslationDraftsMutation = { __typename?: 'Mutation', publishContentTranslationDrafts: Array<{ __typename?: 'ContentTranslationEntry', key: string, locale: Locale }> };
+export type PublishContentTranslationDraftsMutation = { publishContentTranslationDrafts: Array<{ key: string, locale: Types.Locale }> };
 
 export type DiscardContentTranslationDraftsMutationVariables = Exact<{ [key: string]: never; }>;
 
 
-export type DiscardContentTranslationDraftsMutation = { __typename?: 'Mutation', discardContentTranslationDrafts: number };
+export type DiscardContentTranslationDraftsMutation = { discardContentTranslationDrafts: number };
 
 export type ContentTranslationsByLocaleQueryVariables = Exact<{
-  locale: InputMaybe<Locale>;
+  locale: Types.Locale | null | undefined;
 }>;
 
 
-export type ContentTranslationsByLocaleQuery = { __typename?: 'Query', contentTranslations: Array<{ __typename?: 'ContentTranslationEntry', key: string, value: string }> };
+export type ContentTranslationsByLocaleQuery = { contentTranslations: Array<{ key: string, value: string }> };
 
 export type ContentTranslationKeysQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type ContentTranslationKeysQuery = { __typename?: 'Query', contentTranslations: Array<{ __typename?: 'ContentTranslationEntry', key: string }> };
+export type ContentTranslationKeysQuery = { contentTranslations: Array<{ key: string }> };
 
 export type ContentTranslationForKeyQueryVariables = Exact<{
-  keys: InputMaybe<Array<Scalars['String']['input']> | Scalars['String']['input']>;
+  keys: Array<string> | string | null | undefined;
 }>;
 
 
-export type ContentTranslationForKeyQuery = { __typename?: 'Query', contentTranslations: Array<{ __typename?: 'ContentTranslationEntry', key: string, locale: Locale, value: string }>, contentTranslationDrafts: Array<{ __typename?: 'ContentTranslationEntry', key: string, locale: Locale, value: string }> };
+export type ContentTranslationForKeyQuery = { contentTranslations: Array<{ key: string, locale: Types.Locale, value: string }>, contentTranslationDrafts: Array<{ key: string, locale: Types.Locale, value: string }> };
 
 export type ContentTranslationDraftsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type ContentTranslationDraftsQuery = { __typename?: 'Query', contentTranslationDrafts: Array<{ __typename?: 'ContentTranslationEntry', key: string, locale: Locale, value: string }> };
+export type ContentTranslationDraftsQuery = { contentTranslationDrafts: Array<{ key: string, locale: Types.Locale, value: string }> };
 
 export type TrialsAdminCancelDeploymentRequestMutationVariables = Exact<{
-  deploymentRequestId: Scalars['DeploymentRequestId']['input'];
+  deploymentRequestId: any;
 }>;
 
 
-export type TrialsAdminCancelDeploymentRequestMutation = { __typename?: 'Mutation', adminCancelDeploymentRequest: { __typename?: 'DeploymentRequest', id: string } | null };
+export type TrialsAdminCancelDeploymentRequestMutation = { adminCancelDeploymentRequest: { id: string } | null };
 
 export type TrialsCancelDeploymentRequestMutationVariables = Exact<{
-  deploymentRequestId: Scalars['DeploymentRequestId']['input'];
-  cancellationReason: InputMaybe<Scalars['String']['input']>;
+  deploymentRequestId: any;
+  cancellationReason: string | null | undefined;
 }>;
 
 
-export type TrialsCancelDeploymentRequestMutation = { __typename?: 'Mutation', cancelDeploymentRequest: { __typename?: 'DeploymentRequest', id: string, region: DeploymentRequestPlatformRegion, type: DeploymentRequestDeploymentType, platform_identifier: PlatformIdentifier | null, hub_status: DeploymentRequestHubStatus, counts_in_orga_quota: boolean } | null };
+export type TrialsCancelDeploymentRequestMutation = { cancelDeploymentRequest: { id: string, region: Types.DeploymentRequestPlatformRegion, type: Types.DeploymentRequestDeploymentType, platform_identifier: Types.PlatformIdentifier | null, hub_status: Types.DeploymentRequestHubStatus, counts_in_orga_quota: boolean } | null };
 
 export type TrialsReorderDeploymentRequestInQueueMutationVariables = Exact<{
-  input: ReorderDeploymentRequestInQueueInput;
+  input: Types.ReorderDeploymentRequestInQueueInput;
 }>;
 
 
-export type TrialsReorderDeploymentRequestInQueueMutation = { __typename?: 'Mutation', reorderDeploymentRequestInQueue: { __typename?: 'Success', success: boolean } };
+export type TrialsReorderDeploymentRequestInQueueMutation = { reorderDeploymentRequestInQueue: { success: boolean } };
 
 export type TrialsUpdateDeploymentQuotaCapacityMutationVariables = Exact<{
-  input: UpdateDeploymentQuotaCapacityInput;
+  input: Types.UpdateDeploymentQuotaCapacityInput;
 }>;
 
 
-export type TrialsUpdateDeploymentQuotaCapacityMutation = { __typename?: 'Mutation', updateDeploymentQuotaCapacity: { __typename?: 'Success', success: boolean } };
+export type TrialsUpdateDeploymentQuotaCapacityMutation = { updateDeploymentQuotaCapacity: { success: boolean } };
 
-export type TrialsProductFragment = { __typename?: 'DeploymentRequest', id: string, platform_identifier: PlatformIdentifier | null, hub_status: DeploymentRequestHubStatus, platform_id: string | null, platform_url: string | null, url: string | null };
+export type TrialsProductFragment = { id: string, platform_identifier: Types.PlatformIdentifier | null, hub_status: Types.DeploymentRequestHubStatus, platform_id: string | null, platform_url: string | null, url: string | null };
 
-export type TrialsRowFragment = { __typename?: 'DeploymentRequest', id: string, service_instance_id: any, ordering: number, hub_status: DeploymentRequestHubStatus, requester_email: string | null, organization_name: string | null, region: DeploymentRequestPlatformRegion, request_date: any, start_date: any | null, end_date: any | null, cancellation_date: any | null, cancellation_user_email: string | null, cancellation_reason: string | null, children: Array<{ __typename?: 'DeploymentRequest', id: string, platform_identifier: PlatformIdentifier | null, hub_status: DeploymentRequestHubStatus, platform_id: string | null, platform_url: string | null, url: string | null }> | null };
+export type TrialsRowFragment = { id: string, service_instance_id: any, ordering: number, hub_status: Types.DeploymentRequestHubStatus, requester_email: string | null, organization_name: string | null, region: Types.DeploymentRequestPlatformRegion, request_date: any, start_date: any, end_date: any, cancellation_date: any, cancellation_user_email: string | null, cancellation_reason: string | null, children: Array<{ id: string, platform_identifier: Types.PlatformIdentifier | null, hub_status: Types.DeploymentRequestHubStatus, platform_id: string | null, platform_url: string | null, url: string | null }> | null };
 
-export type TrialsQuotaFragment = { __typename?: 'DeploymentAvailability', id: string, region: DeploymentRequestPlatformRegion, availableCount: number, capacity: number };
+export type TrialsQuotaFragment = { id: string, region: Types.DeploymentRequestPlatformRegion, availableCount: number, capacity: number };
 
 export type TrialsListQueryVariables = Exact<{
-  count: Scalars['Int']['input'];
-  cursor: InputMaybe<Scalars['ID']['input']>;
-  orderBy: DeploymentRequestOrdering;
-  orderMode: OrderingMode;
-  filters: InputMaybe<Array<DeploymentRequestFilter> | DeploymentRequestFilter>;
-  searchTerm: InputMaybe<Scalars['String']['input']>;
-  searchRegions: InputMaybe<Array<DeploymentRequestPlatformRegion> | DeploymentRequestPlatformRegion>;
+  count: number;
+  cursor: string | null | undefined;
+  orderBy: Types.DeploymentRequestOrdering;
+  orderMode: Types.OrderingMode;
+  filters: Array<Types.DeploymentRequestFilter> | Types.DeploymentRequestFilter | null | undefined;
+  searchTerm: string | null | undefined;
+  searchRegions: Array<Types.DeploymentRequestPlatformRegion> | Types.DeploymentRequestPlatformRegion | null | undefined;
 }>;
 
 
-export type TrialsListQuery = { __typename?: 'Query', deploymentRequestsList: { __typename?: 'DeploymentRequestConnection', totalCount: number, edges: Array<{ __typename?: 'DeploymentRequestEdge', node: { __typename?: 'DeploymentRequest', id: string, service_instance_id: any, ordering: number, hub_status: DeploymentRequestHubStatus, requester_email: string | null, organization_name: string | null, region: DeploymentRequestPlatformRegion, request_date: any, start_date: any | null, end_date: any | null, cancellation_date: any | null, cancellation_user_email: string | null, cancellation_reason: string | null, children: Array<{ __typename?: 'DeploymentRequest', id: string, platform_identifier: PlatformIdentifier | null, hub_status: DeploymentRequestHubStatus, platform_id: string | null, platform_url: string | null, url: string | null }> | null } }> } };
+export type TrialsListQuery = { deploymentRequestsList: { totalCount: number, edges: Array<{ node: { id: string, service_instance_id: any, ordering: number, hub_status: Types.DeploymentRequestHubStatus, requester_email: string | null, organization_name: string | null, region: Types.DeploymentRequestPlatformRegion, request_date: any, start_date: any, end_date: any, cancellation_date: any, cancellation_user_email: string | null, cancellation_reason: string | null, children: Array<{ id: string, platform_identifier: Types.PlatformIdentifier | null, hub_status: Types.DeploymentRequestHubStatus, platform_id: string | null, platform_url: string | null, url: string | null }> | null } }> } };
 
 export type TrialsQuotasQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type TrialsQuotasQuery = { __typename?: 'Query', deploymentRequestsAvailable: Array<{ __typename?: 'DeploymentAvailability', id: string, region: DeploymentRequestPlatformRegion, availableCount: number, capacity: number }> };
+export type TrialsQuotasQuery = { deploymentRequestsAvailable: Array<{ id: string, region: Types.DeploymentRequestPlatformRegion, availableCount: number, capacity: number }> };
 
-export type XtmPlatformBundleProductFragment = { __typename?: 'DeploymentRequest', platform_identifier: PlatformIdentifier | null, service_instance_id: any, url: string | null, service_instance: { __typename?: 'ServiceInstance', name: string } | null, registered_platform: { __typename?: 'RegisteredPlatform', status: PlatformConfigurationStatus | null, last_connectivity_check: any | null, url: string, myGroups: Array<{ __typename?: 'ServiceGroup', id: string, name: ServiceGroupName }> | null } | null };
+export type XtmPlatformBundleProductFragment = { platform_identifier: Types.PlatformIdentifier | null, service_instance_id: any, url: string | null, service_instance: { name: string } | null, registered_platform: { status: Types.PlatformConfigurationStatus | null, last_connectivity_check: any, url: string, myGroups: Array<{ id: string, name: Types.ServiceGroupName }> | null } | null };
 
-export type XtmPlatformBundleDetailsFragment = { __typename?: 'DeploymentRequest', id: string, service_instance_id: any, organization_name: string | null, start_date: any | null, end_date: any | null, hub_status: DeploymentRequestHubStatus, requester_email: string | null, request_date: any, cancellation_date: any | null, children: Array<{ __typename?: 'DeploymentRequest', platform_identifier: PlatformIdentifier | null, service_instance_id: any, url: string | null, service_instance: { __typename?: 'ServiceInstance', name: string } | null, registered_platform: { __typename?: 'RegisteredPlatform', status: PlatformConfigurationStatus | null, last_connectivity_check: any | null, url: string, myGroups: Array<{ __typename?: 'ServiceGroup', id: string, name: ServiceGroupName }> | null } | null }> | null };
+export type XtmPlatformBundleDetailsFragment = { id: string, service_instance_id: any, organization_name: string | null, start_date: any, end_date: any, hub_status: Types.DeploymentRequestHubStatus, requester_email: string | null, request_date: any, cancellation_date: any, children: Array<{ platform_identifier: Types.PlatformIdentifier | null, service_instance_id: any, url: string | null, service_instance: { name: string } | null, registered_platform: { status: Types.PlatformConfigurationStatus | null, last_connectivity_check: any, url: string, myGroups: Array<{ id: string, name: Types.ServiceGroupName }> | null } | null }> | null };
 
 export type XtmPlatformBundleQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type XtmPlatformBundleQuery = { __typename?: 'Query', xtmPlatformBundle: { __typename?: 'DeploymentRequest', id: string, service_instance_id: any, organization_name: string | null, start_date: any | null, end_date: any | null, hub_status: DeploymentRequestHubStatus, requester_email: string | null, request_date: any, cancellation_date: any | null, children: Array<{ __typename?: 'DeploymentRequest', platform_identifier: PlatformIdentifier | null, service_instance_id: any, url: string | null, service_instance: { __typename?: 'ServiceInstance', name: string } | null, registered_platform: { __typename?: 'RegisteredPlatform', status: PlatformConfigurationStatus | null, last_connectivity_check: any | null, url: string, myGroups: Array<{ __typename?: 'ServiceGroup', id: string, name: ServiceGroupName }> | null } | null }> | null } | null };
+export type XtmPlatformBundleQuery = { xtmPlatformBundle: { id: string, service_instance_id: any, organization_name: string | null, start_date: any, end_date: any, hub_status: Types.DeploymentRequestHubStatus, requester_email: string | null, request_date: any, cancellation_date: any, children: Array<{ platform_identifier: Types.PlatformIdentifier | null, service_instance_id: any, url: string | null, service_instance: { name: string } | null, registered_platform: { status: Types.PlatformConfigurationStatus | null, last_connectivity_check: any, url: string, myGroups: Array<{ id: string, name: Types.ServiceGroupName }> | null } | null }> | null } | null };
 
-export type XtmoneIntegrationStatusEntryFragment = { __typename?: 'XtmoneIntegrationStatusEntry', status: string, connected: boolean, last_checked_at: string | null };
+export type XtmoneIntegrationStatusEntryFragment = { status: string, connected: boolean, last_checked_at: string | null };
 
-export type XtmoneIntegrationStatusFragment = { __typename?: 'XtmoneIntegrationStatus', linked: boolean, last_checked_at: string | null, opencti: { __typename?: 'XtmoneIntegrationStatusEntry', status: string, connected: boolean, last_checked_at: string | null }, openaev: { __typename?: 'XtmoneIntegrationStatusEntry', status: string, connected: boolean, last_checked_at: string | null } };
+export type XtmoneIntegrationStatusFragment = { linked: boolean, last_checked_at: string | null, opencti: { status: string, connected: boolean, last_checked_at: string | null }, openaev: { status: string, connected: boolean, last_checked_at: string | null } };
 
 export type XtmonePlatformIntegrationStatusQueryVariables = Exact<{
-  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
+  serviceInstanceId: any;
 }>;
 
 
-export type XtmonePlatformIntegrationStatusQuery = { __typename?: 'Query', xtmonePlatformIntegrationStatus: { __typename?: 'XtmoneIntegrationStatus', linked: boolean, last_checked_at: string | null, opencti: { __typename?: 'XtmoneIntegrationStatusEntry', status: string, connected: boolean, last_checked_at: string | null }, openaev: { __typename?: 'XtmoneIntegrationStatusEntry', status: string, connected: boolean, last_checked_at: string | null } } | null };
+export type XtmonePlatformIntegrationStatusQuery = { xtmonePlatformIntegrationStatus: { linked: boolean, last_checked_at: string | null, opencti: { status: string, connected: boolean, last_checked_at: string | null }, openaev: { status: string, connected: boolean, last_checked_at: string | null } } | null };
 
 export type DocumentFacetsQueryVariables = Exact<{
-  input: LoadDocumentFacetInput;
+  input: Types.LoadDocumentFacetInput;
 }>;
 
 
-export type DocumentFacetsQuery = { __typename?: 'Query', documentFacets: { __typename?: 'Facet', integration_type: Array<{ __typename?: 'FacetBucket', value: string, count: number }>, license_type: Array<{ __typename?: 'FacetBucket', value: string, count: number }>, manager_supported: Array<{ __typename?: 'FacetBucket', value: string, count: number }>, verified: Array<{ __typename?: 'FacetBucket', value: string, count: number }>, solution_category: Array<{ __typename?: 'FacetBucket', value: string, count: number }>, use_case: Array<{ __typename?: 'FacetBucket', value: string, count: number }>, entity_type: Array<{ __typename?: 'FacetBucket', value: string, count: number }> } | null };
+export type DocumentFacetsQuery = { documentFacets: { integration_type: Array<{ value: string, count: number }>, license_type: Array<{ value: string, count: number }>, manager_supported: Array<{ value: string, count: number }>, verified: Array<{ value: string, count: number }>, solution_category: Array<{ value: string, count: number }>, use_case: Array<{ value: string, count: number }>, entity_type: Array<{ value: string, count: number }> } | null };
 
 export type IncrementShareNumberDocumentMutationVariables = Exact<{
-  documentId: Scalars['DocumentId']['input'];
+  documentId: any;
 }>;
 
 
-export type IncrementShareNumberDocumentMutation = { __typename?: 'Mutation', incrementShareNumberDocument: { __typename?: 'Connector', share_number: number | null } | { __typename?: 'CsvFeed', share_number: number | null } | { __typename?: 'CustomDashboard', share_number: number | null } | { __typename?: 'CustomView', share_number: number | null } | { __typename?: 'DefaultDocument', share_number: number | null } | { __typename?: 'IntegrationHack', share_number: number | null } | { __typename?: 'OpenAEVScenario', share_number: number | null } | { __typename?: 'OpenCTIPlaybook', share_number: number | null } | { __typename?: 'RssFeed', share_number: number | null } | { __typename?: 'Stream', share_number: number | null } | { __typename?: 'TaxiiFeed', share_number: number | null } | { __typename?: 'ThirdPartyIntegration', share_number: number | null } };
+export type IncrementShareNumberDocumentMutation = { incrementShareNumberDocument: { share_number: number | null } };
 
 export type DocumentCreateMutationVariables = Exact<{
-  input: CreateDocumentInput;
-  metadata: Array<DocumentMetadata> | DocumentMetadata;
-  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
-  sourceDocument: InputMaybe<Scalars['Upload']['input']>;
-  logo: InputMaybe<Scalars['Upload']['input']>;
-  images: InputMaybe<Array<Scalars['Upload']['input']> | Scalars['Upload']['input']>;
+  input: Types.CreateDocumentInput;
+  metadata: Array<Types.DocumentMetadata> | Types.DocumentMetadata;
+  serviceInstanceId: any;
+  sourceDocument: any;
+  logo: any;
+  images: Array<any> | any | null | undefined;
 }>;
 
 
-export type DocumentCreateMutation = { __typename?: 'Mutation', createDocument: { __typename: 'Connector', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'CsvFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'CustomDashboard', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'DefaultDocument', id: string, type: string, file_name: string | null, created_at: any, name: string | null, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'IntegrationHack', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'OpenAEVScenario', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'OpenCTIPlaybook', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'RssFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'Stream', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'TaxiiFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'ThirdPartyIntegration', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } };
+export type DocumentCreateMutation = { createDocument:
+    | { __typename: 'Connector', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'CsvFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'CustomDashboard', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'DefaultDocument', id: string, type: string, file_name: string | null, created_at: any, name: string | null, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'IntegrationHack', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'OpenAEVScenario', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'OpenCTIPlaybook', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'RssFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'Stream', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'TaxiiFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'ThirdPartyIntegration', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+   };
 
 export type DocumentUpdateMutationVariables = Exact<{
-  documentId: Scalars['DocumentId']['input'];
-  input: UpdateDocumentInput;
-  metadata: Array<DocumentMetadata> | DocumentMetadata;
-  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
-  sourceDocument: InputMaybe<Scalars['Upload']['input']>;
-  logo: InputMaybe<Scalars['Upload']['input']>;
-  images: InputMaybe<Array<Scalars['Upload']['input']> | Scalars['Upload']['input']>;
-  existingImageIds: InputMaybe<Array<Scalars['DocumentId']['input']> | Scalars['DocumentId']['input']>;
+  documentId: any;
+  input: Types.UpdateDocumentInput;
+  metadata: Array<Types.DocumentMetadata> | Types.DocumentMetadata;
+  serviceInstanceId: any;
+  sourceDocument: any;
+  logo: any;
+  images: Array<any> | any | null | undefined;
+  existingImageIds: Array<any> | any | null | undefined;
 }>;
 
 
-export type DocumentUpdateMutation = { __typename?: 'Mutation', updateDocument: { __typename: 'Connector', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'CsvFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'CustomDashboard', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'DefaultDocument', id: string, type: string, file_name: string | null, created_at: any, name: string | null, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'IntegrationHack', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'OpenAEVScenario', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'OpenCTIPlaybook', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'RssFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'Stream', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'TaxiiFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'ThirdPartyIntegration', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } };
+export type DocumentUpdateMutation = { updateDocument:
+    | { __typename: 'Connector', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'CsvFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'CustomDashboard', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'DefaultDocument', id: string, type: string, file_name: string | null, created_at: any, name: string | null, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'IntegrationHack', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'OpenAEVScenario', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'OpenCTIPlaybook', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'RssFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'Stream', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'TaxiiFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'ThirdPartyIntegration', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+   };
 
 export type DocumentDeleteMutationVariables = Exact<{
-  documentId: Scalars['DocumentId']['input'];
-  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
+  documentId: any;
+  serviceInstanceId: any;
 }>;
 
 
-export type DocumentDeleteMutation = { __typename?: 'Mutation', deleteDocument: { __typename?: 'Connector', id: string } | { __typename?: 'CsvFeed', id: string } | { __typename?: 'CustomDashboard', id: string } | { __typename?: 'CustomView', id: string } | { __typename?: 'DefaultDocument', id: string } | { __typename?: 'IntegrationHack', id: string } | { __typename?: 'OpenAEVScenario', id: string } | { __typename?: 'OpenCTIPlaybook', id: string } | { __typename?: 'RssFeed', id: string } | { __typename?: 'Stream', id: string } | { __typename?: 'TaxiiFeed', id: string } | { __typename?: 'ThirdPartyIntegration', id: string } };
+export type DocumentDeleteMutation = { deleteDocument: { id: string } };
 
 export type OneClickDeployMutationVariables = Exact<{
-  input: OneClickDeployInput;
+  input: Types.OneClickDeployInput;
 }>;
 
 
-export type OneClickDeployMutation = { __typename?: 'Mutation', sendTelemetryEvent: { __typename?: 'SendTelemetryMutation', oneClickDeploy: { __typename?: 'TelemetryResponse', result: boolean, message: string | null } | null } | null };
+export type OneClickDeployMutation = { sendTelemetryEvent: { oneClickDeploy: { result: boolean, message: string | null } | null } | null };
 
-type DocumentItem_Connector_Fragment = { __typename: 'Connector', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null };
+type DocumentItem_Connector_Fragment = { __typename: 'Connector', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_CsvFeed_Fragment = { __typename: 'CsvFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null };
+type DocumentItem_CsvFeed_Fragment = { __typename: 'CsvFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_CustomDashboard_Fragment = { __typename: 'CustomDashboard', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null };
+type DocumentItem_CustomDashboard_Fragment = { __typename: 'CustomDashboard', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_CustomView_Fragment = { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null };
+type DocumentItem_CustomView_Fragment = { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_DefaultDocument_Fragment = { __typename: 'DefaultDocument', id: string, type: string, file_name: string | null, created_at: any, name: string | null, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null };
+type DocumentItem_DefaultDocument_Fragment = { __typename: 'DefaultDocument', id: string, type: string, file_name: string | null, created_at: any, name: string | null, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_IntegrationHack_Fragment = { __typename: 'IntegrationHack', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null };
+type DocumentItem_IntegrationHack_Fragment = { __typename: 'IntegrationHack', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_OpenAevScenario_Fragment = { __typename: 'OpenAEVScenario', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null };
+type DocumentItem_OpenAevScenario_Fragment = { __typename: 'OpenAEVScenario', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_OpenCtiPlaybook_Fragment = { __typename: 'OpenCTIPlaybook', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null };
+type DocumentItem_OpenCtiPlaybook_Fragment = { __typename: 'OpenCTIPlaybook', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_RssFeed_Fragment = { __typename: 'RssFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null };
+type DocumentItem_RssFeed_Fragment = { __typename: 'RssFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_Stream_Fragment = { __typename: 'Stream', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null };
+type DocumentItem_Stream_Fragment = { __typename: 'Stream', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_TaxiiFeed_Fragment = { __typename: 'TaxiiFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null };
+type DocumentItem_TaxiiFeed_Fragment = { __typename: 'TaxiiFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_ThirdPartyIntegration_Fragment = { __typename: 'ThirdPartyIntegration', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null };
+type DocumentItem_ThirdPartyIntegration_Fragment = { __typename: 'ThirdPartyIntegration', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-export type DocumentItemFragment = DocumentItem_Connector_Fragment | DocumentItem_CsvFeed_Fragment | DocumentItem_CustomDashboard_Fragment | DocumentItem_CustomView_Fragment | DocumentItem_DefaultDocument_Fragment | DocumentItem_IntegrationHack_Fragment | DocumentItem_OpenAevScenario_Fragment | DocumentItem_OpenCtiPlaybook_Fragment | DocumentItem_RssFeed_Fragment | DocumentItem_Stream_Fragment | DocumentItem_TaxiiFeed_Fragment | DocumentItem_ThirdPartyIntegration_Fragment;
+export type DocumentItemFragment =
+  | DocumentItem_Connector_Fragment
+  | DocumentItem_CsvFeed_Fragment
+  | DocumentItem_CustomDashboard_Fragment
+  | DocumentItem_CustomView_Fragment
+  | DocumentItem_DefaultDocument_Fragment
+  | DocumentItem_IntegrationHack_Fragment
+  | DocumentItem_OpenAevScenario_Fragment
+  | DocumentItem_OpenCtiPlaybook_Fragment
+  | DocumentItem_RssFeed_Fragment
+  | DocumentItem_Stream_Fragment
+  | DocumentItem_TaxiiFeed_Fragment
+  | DocumentItem_ThirdPartyIntegration_Fragment
+;
 
-type HomepageResourceDocument_Connector_Fragment = { __typename: 'Connector', service_instance_id: any | null, integration_type: IntegrationType, product_version: string | null, verified: boolean, manager_supported: boolean, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type HomepageResourceDocument_Connector_Fragment = { __typename: 'Connector', service_instance_id: any, integration_type: Types.IntegrationType, product_version: string | null, verified: boolean, manager_supported: boolean, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type HomepageResourceDocument_CsvFeed_Fragment = { __typename: 'CsvFeed', service_instance_id: any | null, integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type HomepageResourceDocument_CsvFeed_Fragment = { __typename: 'CsvFeed', service_instance_id: any, integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type HomepageResourceDocument_CustomDashboard_Fragment = { __typename: 'CustomDashboard', service_instance_id: any | null, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type HomepageResourceDocument_CustomDashboard_Fragment = { __typename: 'CustomDashboard', service_instance_id: any, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type HomepageResourceDocument_CustomView_Fragment = { __typename: 'CustomView', service_instance_id: any | null, entity_types: Array<string> | null, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type HomepageResourceDocument_CustomView_Fragment = { __typename: 'CustomView', service_instance_id: any, entity_types: Array<string> | null, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type HomepageResourceDocument_DefaultDocument_Fragment = { __typename: 'DefaultDocument', service_instance_id: any | null, id: string, name: string | null, short_description: string | null, slug: string | null, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type HomepageResourceDocument_DefaultDocument_Fragment = { __typename: 'DefaultDocument', service_instance_id: any, id: string, name: string | null, short_description: string | null, slug: string | null, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type HomepageResourceDocument_IntegrationHack_Fragment = { __typename: 'IntegrationHack', service_instance_id: any | null, integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type HomepageResourceDocument_IntegrationHack_Fragment = { __typename: 'IntegrationHack', service_instance_id: any, integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type HomepageResourceDocument_OpenAevScenario_Fragment = { __typename: 'OpenAEVScenario', service_instance_id: any | null, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type HomepageResourceDocument_OpenAevScenario_Fragment = { __typename: 'OpenAEVScenario', service_instance_id: any, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type HomepageResourceDocument_OpenCtiPlaybook_Fragment = { __typename: 'OpenCTIPlaybook', service_instance_id: any | null, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type HomepageResourceDocument_OpenCtiPlaybook_Fragment = { __typename: 'OpenCTIPlaybook', service_instance_id: any, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type HomepageResourceDocument_RssFeed_Fragment = { __typename: 'RssFeed', service_instance_id: any | null, integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type HomepageResourceDocument_RssFeed_Fragment = { __typename: 'RssFeed', service_instance_id: any, integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type HomepageResourceDocument_Stream_Fragment = { __typename: 'Stream', service_instance_id: any | null, integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type HomepageResourceDocument_Stream_Fragment = { __typename: 'Stream', service_instance_id: any, integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type HomepageResourceDocument_TaxiiFeed_Fragment = { __typename: 'TaxiiFeed', service_instance_id: any | null, integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type HomepageResourceDocument_TaxiiFeed_Fragment = { __typename: 'TaxiiFeed', service_instance_id: any, integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type HomepageResourceDocument_ThirdPartyIntegration_Fragment = { __typename: 'ThirdPartyIntegration', service_instance_id: any | null, integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type HomepageResourceDocument_ThirdPartyIntegration_Fragment = { __typename: 'ThirdPartyIntegration', service_instance_id: any, integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-export type HomepageResourceDocumentFragment = HomepageResourceDocument_Connector_Fragment | HomepageResourceDocument_CsvFeed_Fragment | HomepageResourceDocument_CustomDashboard_Fragment | HomepageResourceDocument_CustomView_Fragment | HomepageResourceDocument_DefaultDocument_Fragment | HomepageResourceDocument_IntegrationHack_Fragment | HomepageResourceDocument_OpenAevScenario_Fragment | HomepageResourceDocument_OpenCtiPlaybook_Fragment | HomepageResourceDocument_RssFeed_Fragment | HomepageResourceDocument_Stream_Fragment | HomepageResourceDocument_TaxiiFeed_Fragment | HomepageResourceDocument_ThirdPartyIntegration_Fragment;
+export type HomepageResourceDocumentFragment =
+  | HomepageResourceDocument_Connector_Fragment
+  | HomepageResourceDocument_CsvFeed_Fragment
+  | HomepageResourceDocument_CustomDashboard_Fragment
+  | HomepageResourceDocument_CustomView_Fragment
+  | HomepageResourceDocument_DefaultDocument_Fragment
+  | HomepageResourceDocument_IntegrationHack_Fragment
+  | HomepageResourceDocument_OpenAevScenario_Fragment
+  | HomepageResourceDocument_OpenCtiPlaybook_Fragment
+  | HomepageResourceDocument_RssFeed_Fragment
+  | HomepageResourceDocument_Stream_Fragment
+  | HomepageResourceDocument_TaxiiFeed_Fragment
+  | HomepageResourceDocument_ThirdPartyIntegration_Fragment
+;
 
-type HomepageDocument_Connector_Fragment = { __typename?: 'Connector', verified: boolean, manager_supported: boolean, id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null };
+type HomepageDocument_Connector_Fragment = { verified: boolean, manager_supported: boolean, id: string, name: string, short_description: string | null, type: string, status: Types.DocumentStatus, slug: string, service_instance_id: any, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string }> | null };
 
-type HomepageDocument_CsvFeed_Fragment = { __typename?: 'CsvFeed', id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null };
+type HomepageDocument_CsvFeed_Fragment = { id: string, name: string, short_description: string | null, type: string, status: Types.DocumentStatus, slug: string, service_instance_id: any, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string }> | null };
 
-type HomepageDocument_CustomDashboard_Fragment = { __typename?: 'CustomDashboard', id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null };
+type HomepageDocument_CustomDashboard_Fragment = { id: string, name: string, short_description: string | null, type: string, status: Types.DocumentStatus, slug: string, service_instance_id: any, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string }> | null };
 
-type HomepageDocument_CustomView_Fragment = { __typename?: 'CustomView', id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null };
+type HomepageDocument_CustomView_Fragment = { id: string, name: string, short_description: string | null, type: string, status: Types.DocumentStatus, slug: string, service_instance_id: any, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string }> | null };
 
-type HomepageDocument_DefaultDocument_Fragment = { __typename?: 'DefaultDocument', id: string, name: string | null, short_description: string | null, type: string, status: DocumentStatus, slug: string | null, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null };
+type HomepageDocument_DefaultDocument_Fragment = { id: string, name: string | null, short_description: string | null, type: string, status: Types.DocumentStatus, slug: string | null, service_instance_id: any, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string }> | null };
 
-type HomepageDocument_IntegrationHack_Fragment = { __typename?: 'IntegrationHack', id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null };
+type HomepageDocument_IntegrationHack_Fragment = { id: string, name: string, short_description: string | null, type: string, status: Types.DocumentStatus, slug: string, service_instance_id: any, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string }> | null };
 
-type HomepageDocument_OpenAevScenario_Fragment = { __typename?: 'OpenAEVScenario', id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null };
+type HomepageDocument_OpenAevScenario_Fragment = { id: string, name: string, short_description: string | null, type: string, status: Types.DocumentStatus, slug: string, service_instance_id: any, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string }> | null };
 
-type HomepageDocument_OpenCtiPlaybook_Fragment = { __typename?: 'OpenCTIPlaybook', id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null };
+type HomepageDocument_OpenCtiPlaybook_Fragment = { id: string, name: string, short_description: string | null, type: string, status: Types.DocumentStatus, slug: string, service_instance_id: any, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string }> | null };
 
-type HomepageDocument_RssFeed_Fragment = { __typename?: 'RssFeed', id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null };
+type HomepageDocument_RssFeed_Fragment = { id: string, name: string, short_description: string | null, type: string, status: Types.DocumentStatus, slug: string, service_instance_id: any, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string }> | null };
 
-type HomepageDocument_Stream_Fragment = { __typename?: 'Stream', id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null };
+type HomepageDocument_Stream_Fragment = { id: string, name: string, short_description: string | null, type: string, status: Types.DocumentStatus, slug: string, service_instance_id: any, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string }> | null };
 
-type HomepageDocument_TaxiiFeed_Fragment = { __typename?: 'TaxiiFeed', id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null };
+type HomepageDocument_TaxiiFeed_Fragment = { id: string, name: string, short_description: string | null, type: string, status: Types.DocumentStatus, slug: string, service_instance_id: any, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string }> | null };
 
-type HomepageDocument_ThirdPartyIntegration_Fragment = { __typename?: 'ThirdPartyIntegration', id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null };
+type HomepageDocument_ThirdPartyIntegration_Fragment = { id: string, name: string, short_description: string | null, type: string, status: Types.DocumentStatus, slug: string, service_instance_id: any, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string }> | null };
 
-export type HomepageDocumentFragment = HomepageDocument_Connector_Fragment | HomepageDocument_CsvFeed_Fragment | HomepageDocument_CustomDashboard_Fragment | HomepageDocument_CustomView_Fragment | HomepageDocument_DefaultDocument_Fragment | HomepageDocument_IntegrationHack_Fragment | HomepageDocument_OpenAevScenario_Fragment | HomepageDocument_OpenCtiPlaybook_Fragment | HomepageDocument_RssFeed_Fragment | HomepageDocument_Stream_Fragment | HomepageDocument_TaxiiFeed_Fragment | HomepageDocument_ThirdPartyIntegration_Fragment;
+export type HomepageDocumentFragment =
+  | HomepageDocument_Connector_Fragment
+  | HomepageDocument_CsvFeed_Fragment
+  | HomepageDocument_CustomDashboard_Fragment
+  | HomepageDocument_CustomView_Fragment
+  | HomepageDocument_DefaultDocument_Fragment
+  | HomepageDocument_IntegrationHack_Fragment
+  | HomepageDocument_OpenAevScenario_Fragment
+  | HomepageDocument_OpenCtiPlaybook_Fragment
+  | HomepageDocument_RssFeed_Fragment
+  | HomepageDocument_Stream_Fragment
+  | HomepageDocument_TaxiiFeed_Fragment
+  | HomepageDocument_ThirdPartyIntegration_Fragment
+;
 
 export type MostDeployedDocumentsQueryQueryVariables = Exact<{
-  limit: Scalars['Int']['input'];
-  platformIdentifiers: InputMaybe<Array<PlatformIdentifier> | PlatformIdentifier>;
+  limit: number;
+  platformIdentifiers: Array<Types.PlatformIdentifier> | Types.PlatformIdentifier | null | undefined;
 }>;
 
 
-export type MostDeployedDocumentsQueryQuery = { __typename?: 'Query', mostDeployedDocuments: Array<{ __typename: 'Connector', service_instance_id: any | null, integration_type: IntegrationType, product_version: string | null, verified: boolean, manager_supported: boolean, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'CsvFeed', service_instance_id: any | null, integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'CustomDashboard', service_instance_id: any | null, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'CustomView', service_instance_id: any | null, entity_types: Array<string> | null, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'DefaultDocument', service_instance_id: any | null, id: string, name: string | null, short_description: string | null, slug: string | null, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'IntegrationHack', service_instance_id: any | null, integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'OpenAEVScenario', service_instance_id: any | null, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'OpenCTIPlaybook', service_instance_id: any | null, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'RssFeed', service_instance_id: any | null, integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'Stream', service_instance_id: any | null, integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'TaxiiFeed', service_instance_id: any | null, integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'ThirdPartyIntegration', service_instance_id: any | null, integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null }> };
+export type MostDeployedDocumentsQueryQuery = { mostDeployedDocuments: Array<
+    | { __typename: 'Connector', service_instance_id: any, integration_type: Types.IntegrationType, product_version: string | null, verified: boolean, manager_supported: boolean, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'CsvFeed', service_instance_id: any, integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'CustomDashboard', service_instance_id: any, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'CustomView', service_instance_id: any, entity_types: Array<string> | null, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'DefaultDocument', service_instance_id: any, id: string, name: string | null, short_description: string | null, slug: string | null, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'IntegrationHack', service_instance_id: any, integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'OpenAEVScenario', service_instance_id: any, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'OpenCTIPlaybook', service_instance_id: any, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'RssFeed', service_instance_id: any, integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'Stream', service_instance_id: any, integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'TaxiiFeed', service_instance_id: any, integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'ThirdPartyIntegration', service_instance_id: any, integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+  > };
 
 export type NewestDocumentsQueryQueryVariables = Exact<{
-  limit: Scalars['Int']['input'];
-  platformIdentifiers: InputMaybe<Array<PlatformIdentifier> | PlatformIdentifier>;
+  limit: number;
+  platformIdentifiers: Array<Types.PlatformIdentifier> | Types.PlatformIdentifier | null | undefined;
 }>;
 
 
-export type NewestDocumentsQueryQuery = { __typename?: 'Query', newestDocuments: Array<{ __typename: 'Connector', service_instance_id: any | null, integration_type: IntegrationType, product_version: string | null, verified: boolean, manager_supported: boolean, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'CsvFeed', service_instance_id: any | null, integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'CustomDashboard', service_instance_id: any | null, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'CustomView', service_instance_id: any | null, entity_types: Array<string> | null, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'DefaultDocument', service_instance_id: any | null, id: string, name: string | null, short_description: string | null, slug: string | null, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'IntegrationHack', service_instance_id: any | null, integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'OpenAEVScenario', service_instance_id: any | null, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'OpenCTIPlaybook', service_instance_id: any | null, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'RssFeed', service_instance_id: any | null, integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'Stream', service_instance_id: any | null, integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'TaxiiFeed', service_instance_id: any | null, integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'ThirdPartyIntegration', service_instance_id: any | null, integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null }> };
+export type NewestDocumentsQueryQuery = { newestDocuments: Array<
+    | { __typename: 'Connector', service_instance_id: any, integration_type: Types.IntegrationType, product_version: string | null, verified: boolean, manager_supported: boolean, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'CsvFeed', service_instance_id: any, integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'CustomDashboard', service_instance_id: any, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'CustomView', service_instance_id: any, entity_types: Array<string> | null, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'DefaultDocument', service_instance_id: any, id: string, name: string | null, short_description: string | null, slug: string | null, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'IntegrationHack', service_instance_id: any, integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'OpenAEVScenario', service_instance_id: any, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'OpenCTIPlaybook', service_instance_id: any, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'RssFeed', service_instance_id: any, integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'Stream', service_instance_id: any, integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'TaxiiFeed', service_instance_id: any, integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+    | { __typename: 'ThirdPartyIntegration', service_instance_id: any, integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+  > };
 
 export type LastDeployedOverviewQueryQueryVariables = Exact<{
-  limit: Scalars['Int']['input'];
-  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
+  limit: number;
+  serviceInstanceId: any;
 }>;
 
 
-export type LastDeployedOverviewQueryQuery = { __typename?: 'Query', lastDeployedOverview: { __typename?: 'LastDeployedOverview', resources: Array<{ __typename?: 'DeployedResource', deployedAt: any, document: { __typename?: 'Connector', verified: boolean, manager_supported: boolean, id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null } | { __typename?: 'CsvFeed', id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null } | { __typename?: 'CustomDashboard', id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null } | { __typename?: 'CustomView', id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null } | { __typename?: 'DefaultDocument', id: string, name: string | null, short_description: string | null, type: string, status: DocumentStatus, slug: string | null, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null } | { __typename?: 'IntegrationHack', id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null } | { __typename?: 'OpenAEVScenario', id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null } | { __typename?: 'OpenCTIPlaybook', id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null } | { __typename?: 'RssFeed', id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null } | { __typename?: 'Stream', id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null } | { __typename?: 'TaxiiFeed', id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null } | { __typename?: 'ThirdPartyIntegration', id: string, name: string, short_description: string | null, type: string, status: DocumentStatus, slug: string, service_instance_id: any | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string }> | null }, deployedBy: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, email: string, picture: string | null } | null }> } };
+export type LastDeployedOverviewQueryQuery = { lastDeployedOverview: { resources: Array<{ deployedAt: any, document:
+        | { verified: boolean, manager_supported: boolean, id: string, name: string, short_description: string | null, type: string, status: Types.DocumentStatus, slug: string, service_instance_id: any, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string }> | null }
+        | { id: string, name: string, short_description: string | null, type: string, status: Types.DocumentStatus, slug: string, service_instance_id: any, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string }> | null }
+        | { id: string, name: string | null, short_description: string | null, type: string, status: Types.DocumentStatus, slug: string | null, service_instance_id: any, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string }> | null }
+      , deployedBy: { id: string, first_name: string | null, last_name: string | null, email: string, picture: string | null } | null }> } };
 
 export type DocumentsListQueryVariables = Exact<{
-  count: Scalars['Int']['input'];
-  cursor: InputMaybe<Scalars['ID']['input']>;
-  orderBy: DocumentOrdering;
-  orderMode: OrderingMode;
-  logicalFilters: InputMaybe<LogicalFilterInput>;
-  searchTerm: InputMaybe<Scalars['String']['input']>;
-  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
-  parentsOnly: InputMaybe<Scalars['Boolean']['input']>;
+  count: number;
+  cursor: string | null | undefined;
+  orderBy: Types.DocumentOrdering;
+  orderMode: Types.OrderingMode;
+  logicalFilters: Types.LogicalFilterInput | null | undefined;
+  searchTerm: string | null | undefined;
+  serviceInstanceId: any;
+  parentsOnly: boolean | null | undefined;
 }>;
 
 
-export type DocumentsListQuery = { __typename?: 'Query', documents: { __typename?: 'DocumentConnection', totalCount: number, edges: Array<{ __typename?: 'DocumentEdge', node: { __typename: 'Connector', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'CsvFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'CustomDashboard', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'DefaultDocument', id: string, type: string, file_name: string | null, created_at: any, name: string | null, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'IntegrationHack', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'OpenAEVScenario', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'OpenCTIPlaybook', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'RssFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'Stream', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'TaxiiFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'ThirdPartyIntegration', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } }> } };
+export type DocumentsListQuery = { documents: { totalCount: number, edges: Array<{ node:
+        | { __typename: 'Connector', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'CsvFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'CustomDashboard', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'DefaultDocument', id: string, type: string, file_name: string | null, created_at: any, name: string | null, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'IntegrationHack', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'OpenAEVScenario', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'OpenCTIPlaybook', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'RssFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'Stream', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'TaxiiFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'ThirdPartyIntegration', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+       }> } };
 
 export type DocumentDetailQueryVariables = Exact<{
-  documentId: Scalars['DocumentId']['input'];
-  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
+  documentId: any;
+  serviceInstanceId: any;
 }>;
 
 
-export type DocumentDetailQuery = { __typename?: 'Query', document: { __typename: 'Connector', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'CsvFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'CustomDashboard', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'DefaultDocument', id: string, type: string, file_name: string | null, created_at: any, name: string | null, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'IntegrationHack', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'OpenAEVScenario', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'OpenCTIPlaybook', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'RssFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'Stream', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'TaxiiFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | { __typename: 'ThirdPartyIntegration', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, updated_at: any | null, slug: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: DocumentStatus, source_type: DocumentSourceType, image_type: DocumentImageType | null }> | null, service_instance: { __typename?: 'ServiceInstance', id: string, slug: string | null } | null, subscription: { __typename?: 'SubscriptionModel', id: string } | null } | null };
+export type DocumentDetailQuery = { document:
+    | { __typename: 'Connector', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'CsvFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'CustomDashboard', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'DefaultDocument', id: string, type: string, file_name: string | null, created_at: any, name: string | null, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'IntegrationHack', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'OpenAEVScenario', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'OpenCTIPlaybook', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'RssFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'Stream', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'TaxiiFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'ThirdPartyIntegration', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+   | null };
 
-type PublicDocumentListItem_Connector_Fragment = { __typename: 'Connector', integration_type: IntegrationType, product_version: string | null, verified: boolean, manager_supported: boolean, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type PublicDocumentListItem_Connector_Fragment = { __typename: 'Connector', integration_type: Types.IntegrationType, product_version: string | null, verified: boolean, manager_supported: boolean, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type PublicDocumentListItem_CsvFeed_Fragment = { __typename: 'CsvFeed', integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type PublicDocumentListItem_CsvFeed_Fragment = { __typename: 'CsvFeed', integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type PublicDocumentListItem_CustomDashboard_Fragment = { __typename: 'CustomDashboard', id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type PublicDocumentListItem_CustomDashboard_Fragment = { __typename: 'CustomDashboard', id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type PublicDocumentListItem_CustomView_Fragment = { __typename: 'CustomView', entity_types: Array<string> | null, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type PublicDocumentListItem_CustomView_Fragment = { __typename: 'CustomView', entity_types: Array<string> | null, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type PublicDocumentListItem_DefaultDocument_Fragment = { __typename: 'DefaultDocument', id: string, name: string | null, short_description: string | null, slug: string | null, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type PublicDocumentListItem_DefaultDocument_Fragment = { __typename: 'DefaultDocument', id: string, name: string | null, short_description: string | null, slug: string | null, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type PublicDocumentListItem_IntegrationHack_Fragment = { __typename: 'IntegrationHack', integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type PublicDocumentListItem_IntegrationHack_Fragment = { __typename: 'IntegrationHack', integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type PublicDocumentListItem_OpenAevScenario_Fragment = { __typename: 'OpenAEVScenario', id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type PublicDocumentListItem_OpenAevScenario_Fragment = { __typename: 'OpenAEVScenario', id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type PublicDocumentListItem_OpenCtiPlaybook_Fragment = { __typename: 'OpenCTIPlaybook', id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type PublicDocumentListItem_OpenCtiPlaybook_Fragment = { __typename: 'OpenCTIPlaybook', id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type PublicDocumentListItem_RssFeed_Fragment = { __typename: 'RssFeed', integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type PublicDocumentListItem_RssFeed_Fragment = { __typename: 'RssFeed', integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type PublicDocumentListItem_Stream_Fragment = { __typename: 'Stream', integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type PublicDocumentListItem_Stream_Fragment = { __typename: 'Stream', integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type PublicDocumentListItem_TaxiiFeed_Fragment = { __typename: 'TaxiiFeed', integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type PublicDocumentListItem_TaxiiFeed_Fragment = { __typename: 'TaxiiFeed', integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-type PublicDocumentListItem_ThirdPartyIntegration_Fragment = { __typename: 'ThirdPartyIntegration', integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null };
+type PublicDocumentListItem_ThirdPartyIntegration_Fragment = { __typename: 'ThirdPartyIntegration', integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
 
-export type PublicDocumentListItemFragment = PublicDocumentListItem_Connector_Fragment | PublicDocumentListItem_CsvFeed_Fragment | PublicDocumentListItem_CustomDashboard_Fragment | PublicDocumentListItem_CustomView_Fragment | PublicDocumentListItem_DefaultDocument_Fragment | PublicDocumentListItem_IntegrationHack_Fragment | PublicDocumentListItem_OpenAevScenario_Fragment | PublicDocumentListItem_OpenCtiPlaybook_Fragment | PublicDocumentListItem_RssFeed_Fragment | PublicDocumentListItem_Stream_Fragment | PublicDocumentListItem_TaxiiFeed_Fragment | PublicDocumentListItem_ThirdPartyIntegration_Fragment;
+export type PublicDocumentListItemFragment =
+  | PublicDocumentListItem_Connector_Fragment
+  | PublicDocumentListItem_CsvFeed_Fragment
+  | PublicDocumentListItem_CustomDashboard_Fragment
+  | PublicDocumentListItem_CustomView_Fragment
+  | PublicDocumentListItem_DefaultDocument_Fragment
+  | PublicDocumentListItem_IntegrationHack_Fragment
+  | PublicDocumentListItem_OpenAevScenario_Fragment
+  | PublicDocumentListItem_OpenCtiPlaybook_Fragment
+  | PublicDocumentListItem_RssFeed_Fragment
+  | PublicDocumentListItem_Stream_Fragment
+  | PublicDocumentListItem_TaxiiFeed_Fragment
+  | PublicDocumentListItem_ThirdPartyIntegration_Fragment
+;
 
-type PublicDocumentByServiceSlugItem_Connector_Fragment = { __typename: 'Connector', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null };
+type PublicDocumentByServiceSlugItem_Connector_Fragment = { __typename: 'Connector', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, solution_categories: Array<{ id: string, name: string }> | null, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null };
 
-type PublicDocumentByServiceSlugItem_CsvFeed_Fragment = { __typename: 'CsvFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null };
+type PublicDocumentByServiceSlugItem_CsvFeed_Fragment = { __typename: 'CsvFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, solution_categories: Array<{ id: string, name: string }> | null, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null };
 
-type PublicDocumentByServiceSlugItem_CustomDashboard_Fragment = { __typename: 'CustomDashboard', product_version: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null };
+type PublicDocumentByServiceSlugItem_CustomDashboard_Fragment = { __typename: 'CustomDashboard', product_version: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null };
 
-type PublicDocumentByServiceSlugItem_CustomView_Fragment = { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null };
+type PublicDocumentByServiceSlugItem_CustomView_Fragment = { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null };
 
-type PublicDocumentByServiceSlugItem_DefaultDocument_Fragment = { __typename: 'DefaultDocument', id: string, name: string | null, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null };
+type PublicDocumentByServiceSlugItem_DefaultDocument_Fragment = { __typename: 'DefaultDocument', id: string, name: string | null, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null };
 
-type PublicDocumentByServiceSlugItem_IntegrationHack_Fragment = { __typename: 'IntegrationHack', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null };
+type PublicDocumentByServiceSlugItem_IntegrationHack_Fragment = { __typename: 'IntegrationHack', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, solution_categories: Array<{ id: string, name: string }> | null, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null };
 
-type PublicDocumentByServiceSlugItem_OpenAevScenario_Fragment = { __typename: 'OpenAEVScenario', product_version: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null };
+type PublicDocumentByServiceSlugItem_OpenAevScenario_Fragment = { __typename: 'OpenAEVScenario', product_version: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null };
 
-type PublicDocumentByServiceSlugItem_OpenCtiPlaybook_Fragment = { __typename: 'OpenCTIPlaybook', id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null };
+type PublicDocumentByServiceSlugItem_OpenCtiPlaybook_Fragment = { __typename: 'OpenCTIPlaybook', id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null };
 
-type PublicDocumentByServiceSlugItem_RssFeed_Fragment = { __typename: 'RssFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null };
+type PublicDocumentByServiceSlugItem_RssFeed_Fragment = { __typename: 'RssFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, solution_categories: Array<{ id: string, name: string }> | null, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null };
 
-type PublicDocumentByServiceSlugItem_Stream_Fragment = { __typename: 'Stream', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null };
+type PublicDocumentByServiceSlugItem_Stream_Fragment = { __typename: 'Stream', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, solution_categories: Array<{ id: string, name: string }> | null, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null };
 
-type PublicDocumentByServiceSlugItem_TaxiiFeed_Fragment = { __typename: 'TaxiiFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null };
+type PublicDocumentByServiceSlugItem_TaxiiFeed_Fragment = { __typename: 'TaxiiFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, solution_categories: Array<{ id: string, name: string }> | null, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null };
 
-type PublicDocumentByServiceSlugItem_ThirdPartyIntegration_Fragment = { __typename: 'ThirdPartyIntegration', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null };
+type PublicDocumentByServiceSlugItem_ThirdPartyIntegration_Fragment = { __typename: 'ThirdPartyIntegration', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, solution_categories: Array<{ id: string, name: string }> | null, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null };
 
-export type PublicDocumentByServiceSlugItemFragment = PublicDocumentByServiceSlugItem_Connector_Fragment | PublicDocumentByServiceSlugItem_CsvFeed_Fragment | PublicDocumentByServiceSlugItem_CustomDashboard_Fragment | PublicDocumentByServiceSlugItem_CustomView_Fragment | PublicDocumentByServiceSlugItem_DefaultDocument_Fragment | PublicDocumentByServiceSlugItem_IntegrationHack_Fragment | PublicDocumentByServiceSlugItem_OpenAevScenario_Fragment | PublicDocumentByServiceSlugItem_OpenCtiPlaybook_Fragment | PublicDocumentByServiceSlugItem_RssFeed_Fragment | PublicDocumentByServiceSlugItem_Stream_Fragment | PublicDocumentByServiceSlugItem_TaxiiFeed_Fragment | PublicDocumentByServiceSlugItem_ThirdPartyIntegration_Fragment;
+export type PublicDocumentByServiceSlugItemFragment =
+  | PublicDocumentByServiceSlugItem_Connector_Fragment
+  | PublicDocumentByServiceSlugItem_CsvFeed_Fragment
+  | PublicDocumentByServiceSlugItem_CustomDashboard_Fragment
+  | PublicDocumentByServiceSlugItem_CustomView_Fragment
+  | PublicDocumentByServiceSlugItem_DefaultDocument_Fragment
+  | PublicDocumentByServiceSlugItem_IntegrationHack_Fragment
+  | PublicDocumentByServiceSlugItem_OpenAevScenario_Fragment
+  | PublicDocumentByServiceSlugItem_OpenCtiPlaybook_Fragment
+  | PublicDocumentByServiceSlugItem_RssFeed_Fragment
+  | PublicDocumentByServiceSlugItem_Stream_Fragment
+  | PublicDocumentByServiceSlugItem_TaxiiFeed_Fragment
+  | PublicDocumentByServiceSlugItem_ThirdPartyIntegration_Fragment
+;
 
 export type PublicDocumentsByServiceSlugQueryQueryVariables = Exact<{
-  serviceInstanceSlug: Scalars['String']['input'];
+  serviceInstanceSlug: string;
 }>;
 
 
-export type PublicDocumentsByServiceSlugQueryQuery = { __typename?: 'Query', publicDocumentsByServiceSlug: Array<{ __typename: 'Connector', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'CsvFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'CustomDashboard', product_version: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'DefaultDocument', id: string, name: string | null, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'IntegrationHack', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'OpenAEVScenario', product_version: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'OpenCTIPlaybook', id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'RssFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'Stream', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'TaxiiFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'ThirdPartyIntegration', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null }> };
+export type PublicDocumentsByServiceSlugQueryQuery = { publicDocumentsByServiceSlug: Array<
+    | { __typename: 'Connector', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, solution_categories: Array<{ id: string, name: string }> | null, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'CsvFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, solution_categories: Array<{ id: string, name: string }> | null, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'CustomDashboard', product_version: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'DefaultDocument', id: string, name: string | null, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'IntegrationHack', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, solution_categories: Array<{ id: string, name: string }> | null, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'OpenAEVScenario', product_version: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'OpenCTIPlaybook', id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'RssFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, solution_categories: Array<{ id: string, name: string }> | null, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'Stream', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, solution_categories: Array<{ id: string, name: string }> | null, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'TaxiiFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, solution_categories: Array<{ id: string, name: string }> | null, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'ThirdPartyIntegration', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, solution_categories: Array<{ id: string, name: string }> | null, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+  > };
 
 export type PublicDocumentsByServiceSlugSitemapQueryQueryVariables = Exact<{
-  serviceInstanceSlug: Scalars['String']['input'];
+  serviceInstanceSlug: string;
 }>;
 
 
-export type PublicDocumentsByServiceSlugSitemapQueryQuery = { __typename?: 'Query', publicDocumentSlugsByServiceSlug: Array<{ __typename?: 'PublicDocumentSlugInfo', slug: string | null, created_at: any, updated_at: any | null }> };
+export type PublicDocumentsByServiceSlugSitemapQueryQuery = { publicDocumentSlugsByServiceSlug: Array<{ slug: string | null, created_at: any, updated_at: any }> };
 
 export type PublicDocumentsQueryVariables = Exact<{
-  slug: Scalars['String']['input'];
-  count: Scalars['Int']['input'];
-  cursor: InputMaybe<Scalars['ID']['input']>;
-  orderBy: DocumentOrdering;
-  orderMode: OrderingMode;
-  logicalFilters: InputMaybe<LogicalFilterInput>;
-  searchTerm: InputMaybe<Scalars['String']['input']>;
-  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
+  slug: string;
+  count: number;
+  cursor: string | null | undefined;
+  orderBy: Types.DocumentOrdering;
+  orderMode: Types.OrderingMode;
+  logicalFilters: Types.LogicalFilterInput | null | undefined;
+  searchTerm: string | null | undefined;
+  serviceInstanceId: any;
 }>;
 
 
-export type PublicDocumentsQuery = { __typename?: 'Query', publicDocuments: { __typename?: 'DocumentConnection', totalCount: number, edges: Array<{ __typename?: 'DocumentEdge', node: { __typename: 'Connector', integration_type: IntegrationType, product_version: string | null, verified: boolean, manager_supported: boolean, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'CsvFeed', integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'CustomDashboard', id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'CustomView', entity_types: Array<string> | null, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'DefaultDocument', id: string, name: string | null, short_description: string | null, slug: string | null, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'IntegrationHack', integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'OpenAEVScenario', id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'OpenCTIPlaybook', id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'RssFeed', integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'Stream', integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'TaxiiFeed', integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } | { __typename: 'ThirdPartyIntegration', integration_type: IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', first_name: string | null, last_name: string | null, picture: string | null } | null } }> } };
+export type PublicDocumentsQuery = { publicDocuments: { totalCount: number, edges: Array<{ node:
+        | { __typename: 'Connector', integration_type: Types.IntegrationType, product_version: string | null, verified: boolean, manager_supported: boolean, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+        | { __typename: 'CsvFeed', integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+        | { __typename: 'CustomDashboard', id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+        | { __typename: 'CustomView', entity_types: Array<string> | null, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+        | { __typename: 'DefaultDocument', id: string, name: string | null, short_description: string | null, slug: string | null, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+        | { __typename: 'IntegrationHack', integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+        | { __typename: 'OpenAEVScenario', id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+        | { __typename: 'OpenCTIPlaybook', id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+        | { __typename: 'RssFeed', integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+        | { __typename: 'Stream', integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+        | { __typename: 'TaxiiFeed', integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+        | { __typename: 'ThirdPartyIntegration', integration_type: Types.IntegrationType, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null }
+       }> } };
 
 export type PublicDocumentBySlugQueryVariables = Exact<{
-  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
-  slug: Scalars['String']['input'];
+  serviceInstanceId: any;
+  slug: string;
 }>;
 
 
-export type PublicDocumentBySlugQuery = { __typename?: 'Query', publicDocumentBySlug: { __typename: 'Connector', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'CsvFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'CustomDashboard', product_version: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'DefaultDocument', id: string, name: string | null, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string | null, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'IntegrationHack', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'OpenAEVScenario', product_version: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'OpenCTIPlaybook', id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'RssFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'Stream', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'TaxiiFeed', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | { __typename: 'ThirdPartyIntegration', integration_type: IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any | null, slug: string, download_number: number | null, share_number: number | null, status: DocumentStatus, type: string, solution_categories: Array<{ __typename?: 'SolutionCategory', id: string, name: string }> | null, children_documents: Array<{ __typename?: 'ShareableResource', id: string, image_type: DocumentImageType | null, source_type: DocumentSourceType }> | null, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> | null, uploader: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { __typename?: 'Organization', id: string, personal_space: boolean, name: string } | null } | null };
+export type PublicDocumentBySlugQuery = { publicDocumentBySlug:
+    | { __typename: 'Connector', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, solution_categories: Array<{ id: string, name: string }> | null, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'CsvFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, solution_categories: Array<{ id: string, name: string }> | null, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'CustomDashboard', product_version: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'DefaultDocument', id: string, name: string | null, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'IntegrationHack', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, solution_categories: Array<{ id: string, name: string }> | null, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'OpenAEVScenario', product_version: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'OpenCTIPlaybook', id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'RssFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, solution_categories: Array<{ id: string, name: string }> | null, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'Stream', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, solution_categories: Array<{ id: string, name: string }> | null, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'TaxiiFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, solution_categories: Array<{ id: string, name: string }> | null, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+    | { __typename: 'ThirdPartyIntegration', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, name: string, description: string | null, short_description: string | null, meta_description: string | null, created_at: any, updated_at: any, slug: string, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, type: string, solution_categories: Array<{ id: string, name: string }> | null, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null, source_type: Types.DocumentSourceType }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, personal_space: boolean, name: string } | null }
+   | null };
 
 export type FeatureVoteMutationVariables = Exact<{
-  feature_id: Scalars['VotableFeatureId']['input'];
+  feature_id: any;
 }>;
 
 
-export type FeatureVoteMutation = { __typename?: 'Mutation', voteForFeature: Array<{ __typename?: 'VotableFeature', id: string, has_my_vote: boolean }> };
+export type FeatureVoteMutation = { voteForFeature: Array<{ id: string, has_my_vote: boolean }> };
 
-export type VotableFeaturePublicFragment = { __typename?: 'VotableFeature', id: string, title: string, short_description: string, description: string, product: FiligranProduct, illustration_document_id: any | null, position: number, has_my_vote: boolean, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> };
+export type VotableFeaturePublicFragment = { id: string, title: string, short_description: string, description: string, product: Types.FiligranProduct, illustration_document_id: any, position: number, has_my_vote: boolean, use_cases: Array<{ id: string, name: string, color: string }> };
 
 export type CurrentVotingRoundQueryVariables = Exact<{
-  service_instance_id: Scalars['ServiceInstanceId']['input'];
+  service_instance_id: any;
 }>;
 
 
-export type CurrentVotingRoundQuery = { __typename?: 'Query', me: { __typename?: 'User', id: string } | null, currentVotingRound: { __typename?: 'VotingRound', id: string, service_instance_id: any, name: string, description: string | null, features: Array<{ __typename?: 'VotableFeature', id: string, title: string, short_description: string, description: string, product: FiligranProduct, illustration_document_id: any | null, position: number, has_my_vote: boolean, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> }> } | null };
+export type CurrentVotingRoundQuery = { me: { id: string } | null, currentVotingRound: { id: string, service_instance_id: any, name: string, description: string | null, features: Array<{ id: string, title: string, short_description: string, description: string, product: Types.FiligranProduct, illustration_document_id: any, position: number, has_my_vote: boolean, use_cases: Array<{ id: string, name: string, color: string }> }> } | null };
 
 export type CurrentVotingRoundCalloutQueryVariables = Exact<{
-  service_instance_id: Scalars['ServiceInstanceId']['input'];
+  service_instance_id: any;
 }>;
 
 
-export type CurrentVotingRoundCalloutQuery = { __typename?: 'Query', currentVotingRound: { __typename?: 'VotingRound', id: string, name: string, description: string | null, theme: VotingRoundTheme } | null };
+export type CurrentVotingRoundCalloutQuery = { currentVotingRound: { id: string, name: string, description: string | null, theme: Types.VotingRoundTheme } | null };
 
 export type FrontendErrorLogMutationVariables = Exact<{
-  message: Scalars['String']['input'];
-  codeStack: InputMaybe<Scalars['String']['input']>;
-  componentStack: InputMaybe<Scalars['String']['input']>;
+  message: string;
+  codeStack: string | null | undefined;
+  componentStack: string | null | undefined;
 }>;
 
 
-export type FrontendErrorLogMutation = { __typename?: 'Mutation', frontendErrorLog: boolean | null };
+export type FrontendErrorLogMutation = { frontendErrorLog: boolean | null };
 
 export type IntegrationProductVersionFilterQueryVariables = Exact<{
-  product: PlatformIdentifier;
-  search: InputMaybe<Scalars['String']['input']>;
+  product: Types.PlatformIdentifier;
+  search: string | null | undefined;
 }>;
 
 
-export type IntegrationProductVersionFilterQuery = { __typename?: 'Query', registeredProductVersions: Array<{ __typename?: 'RegisteredProductVersion', version: string }> };
+export type IntegrationProductVersionFilterQuery = { registeredProductVersions: Array<{ version: string }> };
 
 export type MeProfileEditMutationVariables = Exact<{
-  first_name: InputMaybe<Scalars['String']['input']>;
-  last_name: InputMaybe<Scalars['String']['input']>;
-  country: InputMaybe<Scalars['String']['input']>;
+  first_name: string | null | undefined;
+  last_name: string | null | undefined;
+  country: string | null | undefined;
 }>;
 
 
-export type MeProfileEditMutation = { __typename?: 'Mutation', editMeUser: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, country: string | null, picture: string | null, selected_organization_id: any | null, selected_org_capabilities: Array<OrganizationCapability> | null, has_replied_satisfaction: HasRepliedSatisfaction | null, capabilities: Array<{ __typename?: 'Capability', name: PortalCapability }> | null, organizations: Array<{ __typename?: 'Organization', id: string, name: string, personal_space: boolean }> | null } };
+export type MeProfileEditMutation = { editMeUser: { id: string, email: string, first_name: string | null, last_name: string | null, country: string | null, picture: string | null, selected_organization_id: any, selected_org_capabilities: Array<Types.OrganizationCapability> | null, has_replied_satisfaction: Types.HasRepliedSatisfaction | null, capabilities: Array<{ name: Types.PortalCapability }> | null, organizations: Array<{ id: string, name: string, personal_space: boolean }> | null } };
 
 export type MeLanguageEditMutationVariables = Exact<{
-  selected_language: Scalars['String']['input'];
+  selected_language: string;
 }>;
 
 
-export type MeLanguageEditMutation = { __typename?: 'Mutation', editMeUser: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, country: string | null, picture: string | null, selected_organization_id: any | null, selected_org_capabilities: Array<OrganizationCapability> | null, has_replied_satisfaction: HasRepliedSatisfaction | null, capabilities: Array<{ __typename?: 'Capability', name: PortalCapability }> | null, organizations: Array<{ __typename?: 'Organization', id: string, name: string, personal_space: boolean }> | null } };
+export type MeLanguageEditMutation = { editMeUser: { id: string, email: string, first_name: string | null, last_name: string | null, country: string | null, picture: string | null, selected_organization_id: any, selected_org_capabilities: Array<Types.OrganizationCapability> | null, has_replied_satisfaction: Types.HasRepliedSatisfaction | null, capabilities: Array<{ name: Types.PortalCapability }> | null, organizations: Array<{ id: string, name: string, personal_space: boolean }> | null } };
 
 export type MePictureUploadMutationVariables = Exact<{
-  document: Scalars['Upload']['input'];
+  document: any;
 }>;
 
 
-export type MePictureUploadMutation = { __typename?: 'Mutation', uploadUserPicture: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, country: string | null, picture: string | null, selected_organization_id: any | null, selected_org_capabilities: Array<OrganizationCapability> | null, has_replied_satisfaction: HasRepliedSatisfaction | null, capabilities: Array<{ __typename?: 'Capability', name: PortalCapability }> | null, organizations: Array<{ __typename?: 'Organization', id: string, name: string, personal_space: boolean }> | null } };
+export type MePictureUploadMutation = { uploadUserPicture: { id: string, email: string, first_name: string | null, last_name: string | null, country: string | null, picture: string | null, selected_organization_id: any, selected_org_capabilities: Array<Types.OrganizationCapability> | null, has_replied_satisfaction: Types.HasRepliedSatisfaction | null, capabilities: Array<{ name: Types.PortalCapability }> | null, organizations: Array<{ id: string, name: string, personal_space: boolean }> | null } };
 
 export type MePasswordResetMutationVariables = Exact<{ [key: string]: never; }>;
 
 
-export type MePasswordResetMutation = { __typename?: 'Mutation', resetPassword: { __typename?: 'Success', success: boolean } };
+export type MePasswordResetMutation = { resetPassword: { success: boolean } };
 
 export type MePersonalSpaceTransferRequestMutationVariables = Exact<{
-  new_email: Scalars['String']['input'];
+  new_email: string;
 }>;
 
 
-export type MePersonalSpaceTransferRequestMutation = { __typename?: 'Mutation', requestTransferPersonalSpace: { __typename?: 'Success', success: boolean } };
+export type MePersonalSpaceTransferRequestMutation = { requestTransferPersonalSpace: { success: boolean } };
 
 export type MePersonalSpaceTransferMutationVariables = Exact<{
-  requestId: Scalars['ID']['input'];
+  requestId: string;
 }>;
 
 
-export type MePersonalSpaceTransferMutation = { __typename?: 'Mutation', transferPersonalSpace: { __typename?: 'Success', success: boolean } };
+export type MePersonalSpaceTransferMutation = { transferPersonalSpace: { success: boolean } };
 
-export type CurrentUserFragment = { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, country: string | null, picture: string | null, selected_organization_id: any | null, selected_org_capabilities: Array<OrganizationCapability> | null, has_replied_satisfaction: HasRepliedSatisfaction | null, capabilities: Array<{ __typename?: 'Capability', name: PortalCapability }> | null, organizations: Array<{ __typename?: 'Organization', id: string, name: string, personal_space: boolean }> | null };
+export type CurrentUserFragment = { id: string, email: string, first_name: string | null, last_name: string | null, country: string | null, picture: string | null, selected_organization_id: any, selected_org_capabilities: Array<Types.OrganizationCapability> | null, has_replied_satisfaction: Types.HasRepliedSatisfaction | null, capabilities: Array<{ name: Types.PortalCapability }> | null, organizations: Array<{ id: string, name: string, personal_space: boolean }> | null };
 
 export type MeCheckQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type MeCheckQuery = { __typename?: 'Query', me: { __typename?: 'User', id: string } | null };
+export type MeCheckQuery = { me: { id: string } | null };
 
 export type MeFirstNameQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type MeFirstNameQuery = { __typename?: 'Query', me: { __typename?: 'User', first_name: string | null } | null };
+export type MeFirstNameQuery = { me: { first_name: string | null } | null };
 
 export type MeOrganizationDomainsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type MeOrganizationDomainsQuery = { __typename?: 'Query', me: { __typename?: 'User', organizations: Array<{ __typename?: 'Organization', id: string, domains: Array<string> | null }> | null } | null };
+export type MeOrganizationDomainsQuery = { me: { organizations: Array<{ id: string, domains: Array<string> | null }> | null } | null };
 
 export type MeOrganizationsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type MeOrganizationsQuery = { __typename?: 'Query', me: { __typename?: 'User', id: string, selected_organization_id: any | null, organizations: Array<{ __typename?: 'Organization', id: string, name: string, personal_space: boolean }> | null } | null };
+export type MeOrganizationsQuery = { me: { id: string, selected_organization_id: any, organizations: Array<{ id: string, name: string, personal_space: boolean }> | null } | null };
 
 export type MeAnalyticsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type MeAnalyticsQuery = { __typename?: 'Query', me: { __typename?: 'User', email: string, selected_organization_id: any | null, selected_org_capabilities: Array<OrganizationCapability> | null, organizations: Array<{ __typename?: 'Organization', id: string, personal_space: boolean }> | null, capabilities: Array<{ __typename?: 'Capability', name: PortalCapability }> | null } | null };
+export type MeAnalyticsQuery = { me: { email: string, selected_organization_id: any, selected_org_capabilities: Array<Types.OrganizationCapability> | null, organizations: Array<{ id: string, personal_space: boolean }> | null, capabilities: Array<{ name: Types.PortalCapability }> | null } | null };
 
 export type MeQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type MeQuery = { __typename?: 'Query', me: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, country: string | null, picture: string | null, selected_organization_id: any | null, selected_org_capabilities: Array<OrganizationCapability> | null, has_replied_satisfaction: HasRepliedSatisfaction | null, capabilities: Array<{ __typename?: 'Capability', name: PortalCapability }> | null, organizations: Array<{ __typename?: 'Organization', id: string, name: string, personal_space: boolean }> | null } | null };
+export type MeQuery = { me: { id: string, email: string, first_name: string | null, last_name: string | null, country: string | null, picture: string | null, selected_organization_id: any, selected_org_capabilities: Array<Types.OrganizationCapability> | null, has_replied_satisfaction: Types.HasRepliedSatisfaction | null, capabilities: Array<{ name: Types.PortalCapability }> | null, organizations: Array<{ id: string, name: string, personal_space: boolean }> | null } | null };
 
 export type MeUserEventsSubscriptionVariables = Exact<{ [key: string]: never; }>;
 
 
-export type MeUserEventsSubscription = { __typename?: 'Subscription', MeUser: { __typename?: 'MeUserSubscription', delete: { __typename?: 'User', id: string } | null, edit: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null, country: string | null, picture: string | null, selected_organization_id: any | null, selected_org_capabilities: Array<OrganizationCapability> | null, has_replied_satisfaction: HasRepliedSatisfaction | null, capabilities: Array<{ __typename?: 'Capability', name: PortalCapability }> | null, organizations: Array<{ __typename?: 'Organization', id: string, name: string, personal_space: boolean }> | null } | null } | null };
+export type MeUserEventsSubscription = { MeUser: { delete: { id: string } | null, edit: { id: string, email: string, first_name: string | null, last_name: string | null, country: string | null, picture: string | null, selected_organization_id: any, selected_org_capabilities: Array<Types.OrganizationCapability> | null, has_replied_satisfaction: Types.HasRepliedSatisfaction | null, capabilities: Array<{ name: Types.PortalCapability }> | null, organizations: Array<{ id: string, name: string, personal_space: boolean }> | null } | null } | null };
 
 export type NewsFeedDeleteItemMutationVariables = Exact<{
-  id: Scalars['NewsFeedItemId']['input'];
+  id: any;
 }>;
 
 
-export type NewsFeedDeleteItemMutation = { __typename?: 'Mutation', deleteNewsFeedItem: boolean };
+export type NewsFeedDeleteItemMutation = { deleteNewsFeedItem: boolean };
 
 export type SendNewsFeedRedirectTelemetryMutationVariables = Exact<{
-  input: NewsFeedRedirectInput;
+  input: Types.NewsFeedRedirectInput;
 }>;
 
 
-export type SendNewsFeedRedirectTelemetryMutation = { __typename?: 'Mutation', sendTelemetryEvent: { __typename?: 'SendTelemetryMutation', newsFeedRedirect: { __typename?: 'TelemetryResponse', result: boolean, message: string | null } | null } | null };
+export type SendNewsFeedRedirectTelemetryMutation = { sendTelemetryEvent: { newsFeedRedirect: { result: boolean, message: string | null } | null } | null };
 
-export type NewsFeedItemRowFragment = { __typename?: 'NewsFeedItem', id: string, title: string, type: NewsFeedItemType, creation_date: any, tags: Array<string>, is_deleted: boolean, metadata: Array<{ __typename?: 'NewsFeedItemMetadata', key: NewsFeedItemMetadataKey, value: string | null }> };
+export type NewsFeedItemRowFragment = { id: string, title: string, type: Types.NewsFeedItemType, creation_date: any, tags: Array<string>, is_deleted: boolean, metadata: Array<{ key: Types.NewsFeedItemMetadataKey, value: string | null }> };
 
 export type NewsFeedListQueryVariables = Exact<{
-  count: Scalars['Int']['input'];
-  cursor: InputMaybe<Scalars['ID']['input']>;
+  count: number;
+  cursor: string | null | undefined;
 }>;
 
 
-export type NewsFeedListQuery = { __typename?: 'Query', newsFeedItems: { __typename?: 'NewsFeedItemConnection', totalCount: number, edges: Array<{ __typename?: 'NewsFeedItemEdge', node: { __typename?: 'NewsFeedItem', id: string, title: string, type: NewsFeedItemType, creation_date: any, tags: Array<string>, is_deleted: boolean, metadata: Array<{ __typename?: 'NewsFeedItemMetadata', key: NewsFeedItemMetadataKey, value: string | null }> } }> } };
+export type NewsFeedListQuery = { newsFeedItems: { totalCount: number, edges: Array<{ node: { id: string, title: string, type: Types.NewsFeedItemType, creation_date: any, tags: Array<string>, is_deleted: boolean, metadata: Array<{ key: Types.NewsFeedItemMetadataKey, value: string | null }> } }> } };
 
 export type OrganizationSubscribedServicesBreadcrumbQueryVariables = Exact<{
-  id: Scalars['ID']['input'];
+  id: string;
 }>;
 
 
-export type OrganizationSubscribedServicesBreadcrumbQuery = { __typename?: 'Query', organization: { __typename?: 'Organization', id: string, name: string } | null };
+export type OrganizationSubscribedServicesBreadcrumbQuery = { organization: { id: string, name: string } | null };
 
-export type OrganizationSubscribedServiceRowFragment = { __typename?: 'SubscriptionModel', id: string, start_date: any | null, service_instance: { __typename?: 'ServiceInstance', id: string, name: string, creation_status: ServiceInstanceCreationStatus | null, tags: Array<ServiceInstanceTag> | null, service_definition: { __typename?: 'ServiceDefinition', id: string, name: string, identifier: ServiceDefinitionIdentifier } | null } };
+export type OrganizationSubscribedServiceRowFragment = { id: string, start_date: any, service_instance: { id: string, name: string, creation_status: Types.ServiceInstanceCreationStatus | null, tags: Array<Types.ServiceInstanceTag> | null, service_definition: { id: string, name: string, identifier: Types.ServiceDefinitionIdentifier } | null } };
 
 export type OrganizationSubscribedServicesListQueryVariables = Exact<{
-  count: Scalars['Int']['input'];
-  after: InputMaybe<Scalars['ID']['input']>;
-  orderBy: SubscriptionOrdering;
-  orderMode: OrderingMode;
-  searchTerm: InputMaybe<Scalars['String']['input']>;
-  filters: InputMaybe<Array<SubscriptionFilter> | SubscriptionFilter>;
+  count: number;
+  after: string | null | undefined;
+  orderBy: Types.SubscriptionOrdering;
+  orderMode: Types.OrderingMode;
+  searchTerm: string | null | undefined;
+  filters: Array<Types.SubscriptionFilter> | Types.SubscriptionFilter | null | undefined;
 }>;
 
 
-export type OrganizationSubscribedServicesListQuery = { __typename?: 'Query', subscriptions: { __typename?: 'SubscriptionConnection', totalCount: number, edges: Array<{ __typename?: 'SubscriptionEdge', node: { __typename?: 'SubscriptionModel', id: string, start_date: any | null, service_instance: { __typename?: 'ServiceInstance', id: string, name: string, creation_status: ServiceInstanceCreationStatus | null, tags: Array<ServiceInstanceTag> | null, service_definition: { __typename?: 'ServiceDefinition', id: string, name: string, identifier: ServiceDefinitionIdentifier } | null } } }>, pageInfo: { __typename?: 'PageInfo', hasNextPage: boolean, hasPreviousPage: boolean, startCursor: string | null, endCursor: string | null } } };
+export type OrganizationSubscribedServicesListQuery = { subscriptions: { totalCount: number, edges: Array<{ node: { id: string, start_date: any, service_instance: { id: string, name: string, creation_status: Types.ServiceInstanceCreationStatus | null, tags: Array<Types.ServiceInstanceTag> | null, service_definition: { id: string, name: string, identifier: Types.ServiceDefinitionIdentifier } | null } } }>, pageInfo: { hasNextPage: boolean, hasPreviousPage: boolean, startCursor: string | null, endCursor: string | null } } };
 
 export type OrganizationCreateMutationVariables = Exact<{
-  input: OrganizationInput;
+  input: Types.OrganizationInput;
 }>;
 
 
-export type OrganizationCreateMutation = { __typename?: 'Mutation', addOrganization: { __typename?: 'Organization', id: string, name: string, domains: Array<string> | null, personal_space: boolean } | null };
+export type OrganizationCreateMutation = { addOrganization: { id: string, name: string, domains: Array<string> | null, personal_space: boolean } | null };
 
 export type OrganizationEditMutationVariables = Exact<{
-  id: Scalars['ID']['input'];
-  input: OrganizationInput;
+  id: string;
+  input: Types.OrganizationInput;
 }>;
 
 
-export type OrganizationEditMutation = { __typename?: 'Mutation', editOrganization: { __typename?: 'Organization', id: string, name: string, domains: Array<string> | null, personal_space: boolean } | null };
+export type OrganizationEditMutation = { editOrganization: { id: string, name: string, domains: Array<string> | null, personal_space: boolean } | null };
 
 export type OrganizationDeleteMutationVariables = Exact<{
-  id: Scalars['ID']['input'];
+  id: string;
 }>;
 
 
-export type OrganizationDeleteMutation = { __typename?: 'Mutation', deleteOrganization: { __typename?: 'Organization', id: string } | null };
+export type OrganizationDeleteMutation = { deleteOrganization: { id: string } | null };
 
-export type OrganizationItemFragment = { __typename?: 'Organization', id: string, name: string, domains: Array<string> | null, personal_space: boolean };
+export type OrganizationItemFragment = { id: string, name: string, domains: Array<string> | null, personal_space: boolean };
 
 export type OrganizationsListQueryVariables = Exact<{
-  count: InputMaybe<Scalars['Int']['input']>;
-  cursor: InputMaybe<Scalars['ID']['input']>;
-  orderBy: OrganizationOrdering;
-  orderMode: OrderingMode;
-  searchTerm: InputMaybe<Scalars['String']['input']>;
+  count: number | null | undefined;
+  cursor: string | null | undefined;
+  orderBy: Types.OrganizationOrdering;
+  orderMode: Types.OrderingMode;
+  searchTerm: string | null | undefined;
 }>;
 
 
-export type OrganizationsListQuery = { __typename?: 'Query', organizations: { __typename?: 'OrganizationConnection', totalCount: number, edges: Array<{ __typename?: 'OrganizationEdge', node: { __typename?: 'Organization', id: string, name: string, domains: Array<string> | null, personal_space: boolean } }> } };
+export type OrganizationsListQuery = { organizations: { totalCount: number, edges: Array<{ node: { id: string, name: string, domains: Array<string> | null, personal_space: boolean } }> } };
 
 export type OrganizationsAdminListQueryVariables = Exact<{
-  count: InputMaybe<Scalars['Int']['input']>;
-  cursor: InputMaybe<Scalars['ID']['input']>;
-  orderBy: OrganizationOrdering;
-  orderMode: OrderingMode;
-  searchTerm: InputMaybe<Scalars['String']['input']>;
+  count: number | null | undefined;
+  cursor: string | null | undefined;
+  orderBy: Types.OrganizationOrdering;
+  orderMode: Types.OrderingMode;
+  searchTerm: string | null | undefined;
 }>;
 
 
-export type OrganizationsAdminListQuery = { __typename?: 'Query', organizations: { __typename?: 'OrganizationConnection', totalCount: number, edges: Array<{ __typename?: 'OrganizationEdge', node: { __typename?: 'Organization', administrator_emails: Array<string> | null, members_count: number | null, id: string, name: string, domains: Array<string> | null, personal_space: boolean } }> } };
+export type OrganizationsAdminListQuery = { organizations: { totalCount: number, edges: Array<{ node: { administrator_emails: Array<string> | null, members_count: number | null, id: string, name: string, domains: Array<string> | null, personal_space: boolean } }> } };
 
 export type UserOrganizationsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type UserOrganizationsQuery = { __typename?: 'Query', userOrganizations: Array<{ __typename?: 'Organization', id: string, name: string, personal_space: boolean }> };
+export type UserOrganizationsQuery = { userOrganizations: Array<{ id: string, name: string, personal_space: boolean }> };
 
 export type OrganizationMembersQueryVariables = Exact<{
-  organizationId: Scalars['OrganizationId']['input'];
-  first: Scalars['Int']['input'];
-  after: InputMaybe<Scalars['ID']['input']>;
-  searchTerm: InputMaybe<Scalars['String']['input']>;
+  organizationId: any;
+  first: number;
+  after: string | null | undefined;
+  searchTerm: string | null | undefined;
 }>;
 
 
-export type OrganizationMembersQuery = { __typename?: 'Query', organizationMembers: { __typename?: 'OrganizationMemberConnection', totalCount: number, edges: Array<{ __typename?: 'OrganizationMemberEdge', node: { __typename?: 'OrganizationMember', id: any, email: string, first_name: string | null, last_name: string | null, capabilities: Array<OrganizationCapability> } }> } };
+export type OrganizationMembersQuery = { organizationMembers: { totalCount: number, edges: Array<{ node: { id: any, email: string, first_name: string | null, last_name: string | null, capabilities: Array<Types.OrganizationCapability> } }> } };
 
 export type RegisteredSaasPlatformDataQueryVariables = Exact<{
-  input: RegisteredSaasPlatformDataInput;
+  input: Types.RegisteredSaasPlatformDataInput;
 }>;
 
 
-export type RegisteredSaasPlatformDataQuery = { __typename?: 'Query', registeredSaasPlatformData: { __typename?: 'SaasPlatformData', metadata: { __typename?: 'SaasPlatformMetadata', hostname: string | null, plan: string | null, start_date: any | null, end_date: any | null, region: string | null }, metrics: { __typename?: 'SaasPlatformMetrics', start: any, end: any, resolution: SaasPlatformResolution, series: Array<{ __typename?: 'SaasPlatformMetricSeries', metric_type: MetricType, points: Array<{ __typename?: 'SaasPlatformMetricPoint', timestamp: any, value: number | null }> }> } | null, storage: { __typename?: 'SaasPlatformStorage', es_used_size: { __typename?: 'SaasPlatformStorageUsage', percent: number | null, used: number | null, limit: number | null } | null, s3_used_size: { __typename?: 'SaasPlatformStorageUsage', percent: number | null, used: number | null, limit: number | null } | null, postgres_used_size: { __typename?: 'SaasPlatformStorageUsage', percent: number | null, used: number | null, limit: number | null } | null } | null, sla: { __typename?: 'SaasPlatformSla', target: number, months: Array<{ __typename?: 'SaasPlatformMonthlySla', month: any, availability: number | null, days: Array<{ __typename?: 'SaasPlatformDailySla', day: any, availability: number | null }> }> } | null } | null };
+export type RegisteredSaasPlatformDataQuery = { registeredSaasPlatformData: { metadata: { hostname: string | null, plan: string | null, start_date: any, end_date: any, region: string | null }, metrics: { start: any, end: any, resolution: Types.SaasPlatformResolution, series: Array<{ metric_type: Types.MetricType, points: Array<{ timestamp: any, value: number | null }> }> } | null, storage: { es_used_size: { percent: number | null, used: number | null, limit: number | null } | null, s3_used_size: { percent: number | null, used: number | null, limit: number | null } | null, postgres_used_size: { percent: number | null, used: number | null, limit: number | null } | null } | null, sla: { target: number, months: Array<{ month: any, availability: number | null, days: Array<{ day: any, availability: number | null }> }> } | null } | null };
 
 export type RegisteredPlatformsListQueryVariables = Exact<{
-  input: RegisteredPlatformsInput;
+  input: Types.RegisteredPlatformsInput;
 }>;
 
 
-export type RegisteredPlatformsListQuery = { __typename?: 'Query', registeredPlatforms: Array<{ __typename?: 'RegisteredPlatform', id: string, platform_id: string, title: string, url: string, contract: PlatformContract, version: string | null, identifier: ServiceDefinitionIdentifier, deployment_request: { __typename?: 'DeploymentRequest', parent_id: any | null } | null, subscription: { __typename?: 'SubscriptionModel', end_date: any | null, start_date: any | null, service_instance: { __typename?: 'ServiceInstance', id: string, name: string } } | null }> };
+export type RegisteredPlatformsListQuery = { registeredPlatforms: Array<{ id: string, platform_id: string, title: string, url: string, contract: Types.PlatformContract, version: string | null, identifier: Types.ServiceDefinitionIdentifier, deployment_request: { parent_id: any } | null, subscription: { end_date: any, start_date: any, service_instance: { id: string, name: string } } | null }> };
 
 export type RefreshUserPlatformTokenMutationVariables = Exact<{ [key: string]: never; }>;
 
 
-export type RefreshUserPlatformTokenMutation = { __typename?: 'Mutation', refreshUserPlatformToken: { __typename?: 'RefreshUserPlatformTokenResponse', token: string } };
+export type RefreshUserPlatformTokenMutation = { refreshUserPlatformToken: { token: string } };
 
 export type UnregisterPlatformMutationVariables = Exact<{
-  input: UnregisterPlatformInput;
+  input: Types.UnregisterPlatformInput;
 }>;
 
 
-export type UnregisterPlatformMutation = { __typename?: 'Mutation', unregisterPlatform: { __typename?: 'Success', success: boolean } };
+export type UnregisterPlatformMutation = { unregisterPlatform: { success: boolean } };
 
 export type RegisterPlatformMutationVariables = Exact<{
-  input: RegisterPlatformInput;
+  input: Types.RegisterPlatformInput;
 }>;
 
 
-export type RegisterPlatformMutation = { __typename?: 'Mutation', registerPlatform: { __typename?: 'RegistrationResponse', token: string | null, organizationName: string | null } };
+export type RegisterPlatformMutation = { registerPlatform: { token: string | null, organizationName: string | null } };
 
 export type RegisteredPlatformsQueryVariables = Exact<{
-  input: RegisteredPlatformsInput;
+  input: Types.RegisteredPlatformsInput;
 }>;
 
 
-export type RegisteredPlatformsQuery = { __typename?: 'Query', registeredPlatforms: Array<{ __typename?: 'RegisteredPlatform', id: string, identifier: ServiceDefinitionIdentifier, title: string, contract: PlatformContract, deployment_request: { __typename?: 'DeploymentRequest', parent_id: any | null } | null, subscription: { __typename?: 'SubscriptionModel', start_date: any | null, end_date: any | null, service_instance_id: any } | null }> };
+export type RegisteredPlatformsQuery = { registeredPlatforms: Array<{ id: string, identifier: Types.ServiceDefinitionIdentifier, title: string, contract: Types.PlatformContract, deployment_request: { parent_id: any } | null, subscription: { start_date: any, end_date: any, service_instance_id: any } | null }> };
 
 export type PlatformAssociatedOrganizationQueryVariables = Exact<{
-  platformId: Scalars['String']['input'];
-  tenantId: InputMaybe<Scalars['String']['input']>;
+  platformId: string;
+  tenantId: string | null | undefined;
 }>;
 
 
-export type PlatformAssociatedOrganizationQuery = { __typename?: 'Query', platformAssociatedOrganization: { __typename?: 'Organization', id: string } | null };
+export type PlatformAssociatedOrganizationQuery = { platformAssociatedOrganization: { id: string } | null };
 
 export type RegisteredPlatformRedirectTargetQueryVariables = Exact<{
-  input: RegisteredPlatformByPlatformIdInput;
+  input: Types.RegisteredPlatformByPlatformIdInput;
 }>;
 
 
-export type RegisteredPlatformRedirectTargetQuery = { __typename?: 'Query', registeredPlatformByPlatformId: { __typename?: 'RegisteredPlatform', service_instance_id: any, identifier: ServiceDefinitionIdentifier, deployment_request: { __typename?: 'DeploymentRequest', parent_id: any | null } | null } | null };
+export type RegisteredPlatformRedirectTargetQuery = { registeredPlatformByPlatformId: { service_instance_id: any, identifier: Types.ServiceDefinitionIdentifier, deployment_request: { parent_id: any } | null } | null };
 
-export type RegisteredPlatformDetailsFragment = { __typename?: 'RegisteredPlatform', id: string, service_instance_id: any, platform_id: string, last_connectivity_check: any | null, commercial_model: CommercialModel | null, tenant_id: string | null, title: string, contract: PlatformContract, url: string, version: string | null, identifier: ServiceDefinitionIdentifier, subscription: { __typename?: 'SubscriptionModel', start_date: any | null, end_date: any | null, service_instance: { __typename?: 'ServiceInstance', id: string }, organization: { __typename?: 'Organization', id: string } } | null, organization: { __typename?: 'Organization', name: string } | null, deployment_request: { __typename?: 'DeploymentRequest', id: string, hub_status: DeploymentRequestHubStatus, region: DeploymentRequestPlatformRegion, counts_in_orga_quota: boolean, platform_identifier: PlatformIdentifier | null, requester_email: string | null } | null, myGroups: Array<{ __typename?: 'ServiceGroup', name: ServiceGroupName }> | null };
+export type RegisteredPlatformDetailsFragment = { id: string, service_instance_id: any, platform_id: string, last_connectivity_check: any, commercial_model: Types.CommercialModel | null, tenant_id: string | null, title: string, contract: Types.PlatformContract, url: string, version: string | null, identifier: Types.ServiceDefinitionIdentifier, subscription: { start_date: any, end_date: any, service_instance: { id: string }, organization: { id: string } } | null, organization: { name: string } | null, deployment_request: { id: string, hub_status: Types.DeploymentRequestHubStatus, region: Types.DeploymentRequestPlatformRegion, counts_in_orga_quota: boolean, platform_identifier: Types.PlatformIdentifier | null, requester_email: string | null } | null, myGroups: Array<{ name: Types.ServiceGroupName }> | null };
 
 export type RegisteredPlatformByServiceInstanceQueryVariables = Exact<{
-  input: RegisteredPlatformInput;
+  input: Types.RegisteredPlatformInput;
 }>;
 
 
-export type RegisteredPlatformByServiceInstanceQuery = { __typename?: 'Query', registeredPlatform: { __typename?: 'RegisteredPlatform', id: string, service_instance_id: any, platform_id: string, last_connectivity_check: any | null, commercial_model: CommercialModel | null, tenant_id: string | null, title: string, contract: PlatformContract, url: string, version: string | null, identifier: ServiceDefinitionIdentifier, subscription: { __typename?: 'SubscriptionModel', start_date: any | null, end_date: any | null, service_instance: { __typename?: 'ServiceInstance', id: string }, organization: { __typename?: 'Organization', id: string } } | null, organization: { __typename?: 'Organization', name: string } | null, deployment_request: { __typename?: 'DeploymentRequest', id: string, hub_status: DeploymentRequestHubStatus, region: DeploymentRequestPlatformRegion, counts_in_orga_quota: boolean, platform_identifier: PlatformIdentifier | null, requester_email: string | null } | null, myGroups: Array<{ __typename?: 'ServiceGroup', name: ServiceGroupName }> | null } | null };
+export type RegisteredPlatformByServiceInstanceQuery = { registeredPlatform: { id: string, service_instance_id: any, platform_id: string, last_connectivity_check: any, commercial_model: Types.CommercialModel | null, tenant_id: string | null, title: string, contract: Types.PlatformContract, url: string, version: string | null, identifier: Types.ServiceDefinitionIdentifier, subscription: { start_date: any, end_date: any, service_instance: { id: string }, organization: { id: string } } | null, organization: { name: string } | null, deployment_request: { id: string, hub_status: Types.DeploymentRequestHubStatus, region: Types.DeploymentRequestPlatformRegion, counts_in_orga_quota: boolean, platform_identifier: Types.PlatformIdentifier | null, requester_email: string | null } | null, myGroups: Array<{ name: Types.ServiceGroupName }> | null } | null };
 
 export type IsPlatformRegisteredQueryVariables = Exact<{
-  input: IsPlatformRegisteredInput;
+  input: Types.IsPlatformRegisteredInput;
 }>;
 
 
-export type IsPlatformRegisteredQuery = { __typename?: 'Query', isPlatformRegistered: { __typename?: 'IsPlatformRegisteredResponse', status: PlatformRegistrationStatus, platformTitle: string | null, organization: { __typename?: 'IsPlatformRegisteredOrganization', id: string } | null } };
+export type IsPlatformRegisteredQuery = { isPlatformRegistered: { status: Types.PlatformRegistrationStatus, platformTitle: string | null, organization: { id: string } | null } };
 
 export type CanUnregisterPlatformQueryVariables = Exact<{
-  input: CanUnregisterPlatformInput;
+  input: Types.CanUnregisterPlatformInput;
 }>;
 
 
-export type CanUnregisterPlatformQuery = { __typename?: 'Query', canUnregisterPlatform: { __typename?: 'CanUnregisterResponse', isPlatformRegistered: boolean, isAllowed: boolean | null, isInOrganization: boolean | null, organizationId: any | null, organizationName: string | null } };
+export type CanUnregisterPlatformQuery = { canUnregisterPlatform: { isPlatformRegistered: boolean, isAllowed: boolean | null, isInOrganization: boolean | null, organizationId: any, organizationName: string | null } };
 
 export type AddRolePortalMutationVariables = Exact<{
-  input: AddRolePortalInput;
+  input: Types.AddRolePortalInput;
 }>;
 
 
-export type AddRolePortalMutation = { __typename?: 'Mutation', addRolePortal: { __typename?: 'RolePortal', id: string, name: string, capabilities: Array<{ __typename?: 'Capability', id: string, name: PortalCapability } | null> | null } };
+export type AddRolePortalMutation = { addRolePortal: { id: string, name: string, capabilities: Array<{ id: string, name: Types.PortalCapability } | null> | null } };
 
 export type UpdateRolePortalMutationVariables = Exact<{
-  name: Scalars['String']['input'];
-  input: UpdateRolePortalInput;
+  name: string;
+  input: Types.UpdateRolePortalInput;
 }>;
 
 
-export type UpdateRolePortalMutation = { __typename?: 'Mutation', updateRolePortal: { __typename?: 'RolePortal', id: string, name: string, capabilities: Array<{ __typename?: 'Capability', id: string, name: PortalCapability } | null> | null } };
+export type UpdateRolePortalMutation = { updateRolePortal: { id: string, name: string, capabilities: Array<{ id: string, name: Types.PortalCapability } | null> | null } };
 
 export type DeleteRolePortalMutationVariables = Exact<{
-  name: Scalars['String']['input'];
+  name: string;
 }>;
 
 
-export type DeleteRolePortalMutation = { __typename?: 'Mutation', deleteRolePortal: { __typename?: 'RolePortal', id: string, name: string } };
+export type DeleteRolePortalMutation = { deleteRolePortal: { id: string, name: string } };
 
 export type AddSsoGroupRolePortalMutationVariables = Exact<{
-  input: AddSsoGroupRolePortalInput;
+  input: Types.AddSsoGroupRolePortalInput;
 }>;
 
 
-export type AddSsoGroupRolePortalMutation = { __typename?: 'Mutation', addSSOGroupRolePortal: { __typename?: 'SSOGroupRolePortal', ssoGroup: string, rolePortal: { __typename?: 'RolePortal', id: string, name: string } } };
+export type AddSsoGroupRolePortalMutation = { addSSOGroupRolePortal: { ssoGroup: string, rolePortal: { id: string, name: string } } };
 
 export type UpdateSsoGroupRolePortalMutationVariables = Exact<{
-  ssoGroup: Scalars['String']['input'];
-  rolePortal: Scalars['String']['input'];
-  input: UpdateSsoGroupRolePortalInput;
+  ssoGroup: string;
+  rolePortal: string;
+  input: Types.UpdateSsoGroupRolePortalInput;
 }>;
 
 
-export type UpdateSsoGroupRolePortalMutation = { __typename?: 'Mutation', updateSSOGroupRolePortal: { __typename?: 'SSOGroupRolePortal', ssoGroup: string, rolePortal: { __typename?: 'RolePortal', id: string, name: string } } };
+export type UpdateSsoGroupRolePortalMutation = { updateSSOGroupRolePortal: { ssoGroup: string, rolePortal: { id: string, name: string } } };
 
 export type DeleteSsoGroupRolePortalMutationVariables = Exact<{
-  input: DeleteSsoGroupRolePortalInput;
+  input: Types.DeleteSsoGroupRolePortalInput;
 }>;
 
 
-export type DeleteSsoGroupRolePortalMutation = { __typename?: 'Mutation', deleteSSOGroupRolePortal: { __typename?: 'SSOGroupRolePortal', ssoGroup: string, rolePortal: { __typename?: 'RolePortal', id: string, name: string } } };
+export type DeleteSsoGroupRolePortalMutation = { deleteSSOGroupRolePortal: { ssoGroup: string, rolePortal: { id: string, name: string } } };
 
 export type RolePortalsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type RolePortalsQuery = { __typename?: 'Query', rolePortals: Array<{ __typename?: 'RolePortal', id: string, name: string, capabilities: Array<{ __typename?: 'Capability', id: string, name: PortalCapability } | null> | null }> };
+export type RolePortalsQuery = { rolePortals: Array<{ id: string, name: string, capabilities: Array<{ id: string, name: Types.PortalCapability } | null> | null }> };
 
 export type SsoGroupRolePortalsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type SsoGroupRolePortalsQuery = { __typename?: 'Query', ssoGroupRolePortals: Array<{ __typename?: 'SSOGroupRolePortal', ssoGroup: string, rolePortal: { __typename?: 'RolePortal', id: string, name: string } }> };
+export type SsoGroupRolePortalsQuery = { ssoGroupRolePortals: Array<{ ssoGroup: string, rolePortal: { id: string, name: string } }> };
 
-export type SaasPlatformRowFragment = { __typename?: 'SaasPlatform', id: string, product: SaasProduct | null, customer: string | null, sla_cmtd: number | null, health_issues: Array<SaasPlatformHealthIssue> | null, contract_status: SaasPlatformContractStatus | null, metadata: { __typename?: 'SaasPlatformMetadata', plan: string | null, end_date: any | null }, storage: { __typename?: 'SaasPlatformStorage', es_used_size: { __typename?: 'SaasPlatformStorageUsage', percent: number | null } | null, s3_used_size: { __typename?: 'SaasPlatformStorageUsage', percent: number | null } | null, postgres_used_size: { __typename?: 'SaasPlatformStorageUsage', percent: number | null } | null } | null, registered_platform: { __typename?: 'RegisteredPlatform', id: string, service_instance_id: any, identifier: ServiceDefinitionIdentifier, version: string | null, organization: { __typename?: 'Organization', id: string, name: string, administrator_emails: Array<string> | null } | null } | null };
+export type SaasPlatformRowFragment = { id: string, product: Types.SaasProduct | null, customer: string | null, sla_cmtd: number | null, health_issues: Array<Types.SaasPlatformHealthIssue> | null, contract_status: Types.SaasPlatformContractStatus | null, metadata: { plan: string | null, end_date: any }, storage: { es_used_size: { percent: number | null } | null, s3_used_size: { percent: number | null } | null, postgres_used_size: { percent: number | null } | null } | null, registered_platform: { id: string, service_instance_id: any, identifier: Types.ServiceDefinitionIdentifier, version: string | null, organization: { id: string, name: string, administrator_emails: Array<string> | null } | null } | null };
 
 export type SaasManagerPlatformsListQueryVariables = Exact<{
-  first: Scalars['Int']['input'];
-  after: InputMaybe<Scalars['ID']['input']>;
-  orderBy: SaasPlatformOrdering;
-  orderMode: OrderingMode;
-  searchTerm: InputMaybe<Scalars['String']['input']>;
-  products: InputMaybe<Array<SaasProduct> | SaasProduct>;
-  plans: InputMaybe<Array<SaasPlatformPlan> | SaasPlatformPlan>;
-  contractEnds: InputMaybe<Array<SaasPlatformContractEnd> | SaasPlatformContractEnd>;
-  contractEndRange: InputMaybe<SaasPlatformContractEndRangeInput>;
-  hubConnections: InputMaybe<Array<SaasPlatformHubConnection> | SaasPlatformHubConnection>;
-  health: InputMaybe<Array<SaasPlatformHealth> | SaasPlatformHealth>;
-  quickFilter: InputMaybe<SaasPlatformQuickFilter>;
+  first: number;
+  after: string | null | undefined;
+  orderBy: Types.SaasPlatformOrdering;
+  orderMode: Types.OrderingMode;
+  searchTerm: string | null | undefined;
+  products: Array<Types.SaasProduct> | Types.SaasProduct | null | undefined;
+  plans: Array<Types.SaasPlatformPlan> | Types.SaasPlatformPlan | null | undefined;
+  contractEnds: Array<Types.SaasPlatformContractEnd> | Types.SaasPlatformContractEnd | null | undefined;
+  contractEndRange: Types.SaasPlatformContractEndRangeInput | null | undefined;
+  hubConnections: Array<Types.SaasPlatformHubConnection> | Types.SaasPlatformHubConnection | null | undefined;
+  health: Array<Types.SaasPlatformHealth> | Types.SaasPlatformHealth | null | undefined;
+  quickFilter: Types.SaasPlatformQuickFilter | null | undefined;
 }>;
 
 
-export type SaasManagerPlatformsListQuery = { __typename?: 'Query', saasManagerPlatforms: { __typename?: 'SaasPlatformConnection', totalCount: number, edges: Array<{ __typename?: 'SaasPlatformEdge', node: { __typename?: 'SaasPlatform', id: string, product: SaasProduct | null, customer: string | null, sla_cmtd: number | null, health_issues: Array<SaasPlatformHealthIssue> | null, contract_status: SaasPlatformContractStatus | null, metadata: { __typename?: 'SaasPlatformMetadata', plan: string | null, end_date: any | null }, storage: { __typename?: 'SaasPlatformStorage', es_used_size: { __typename?: 'SaasPlatformStorageUsage', percent: number | null } | null, s3_used_size: { __typename?: 'SaasPlatformStorageUsage', percent: number | null } | null, postgres_used_size: { __typename?: 'SaasPlatformStorageUsage', percent: number | null } | null } | null, registered_platform: { __typename?: 'RegisteredPlatform', id: string, service_instance_id: any, identifier: ServiceDefinitionIdentifier, version: string | null, organization: { __typename?: 'Organization', id: string, name: string, administrator_emails: Array<string> | null } | null } | null } }> } };
+export type SaasManagerPlatformsListQuery = { saasManagerPlatforms: { totalCount: number, edges: Array<{ node: { id: string, product: Types.SaasProduct | null, customer: string | null, sla_cmtd: number | null, health_issues: Array<Types.SaasPlatformHealthIssue> | null, contract_status: Types.SaasPlatformContractStatus | null, metadata: { plan: string | null, end_date: any }, storage: { es_used_size: { percent: number | null } | null, s3_used_size: { percent: number | null } | null, postgres_used_size: { percent: number | null } | null } | null, registered_platform: { id: string, service_instance_id: any, identifier: Types.ServiceDefinitionIdentifier, version: string | null, organization: { id: string, name: string, administrator_emails: Array<string> | null } | null } | null } }> } };
 
 export type SaasManagerPlatformFacetsQueryVariables = Exact<{
-  searchTerm: InputMaybe<Scalars['String']['input']>;
-  products: InputMaybe<Array<SaasProduct> | SaasProduct>;
-  plans: InputMaybe<Array<SaasPlatformPlan> | SaasPlatformPlan>;
-  contractEnds: InputMaybe<Array<SaasPlatformContractEnd> | SaasPlatformContractEnd>;
-  contractEndRange: InputMaybe<SaasPlatformContractEndRangeInput>;
-  hubConnections: InputMaybe<Array<SaasPlatformHubConnection> | SaasPlatformHubConnection>;
-  health: InputMaybe<Array<SaasPlatformHealth> | SaasPlatformHealth>;
-  quickFilter: InputMaybe<SaasPlatformQuickFilter>;
+  searchTerm: string | null | undefined;
+  products: Array<Types.SaasProduct> | Types.SaasProduct | null | undefined;
+  plans: Array<Types.SaasPlatformPlan> | Types.SaasPlatformPlan | null | undefined;
+  contractEnds: Array<Types.SaasPlatformContractEnd> | Types.SaasPlatformContractEnd | null | undefined;
+  contractEndRange: Types.SaasPlatformContractEndRangeInput | null | undefined;
+  hubConnections: Array<Types.SaasPlatformHubConnection> | Types.SaasPlatformHubConnection | null | undefined;
+  health: Array<Types.SaasPlatformHealth> | Types.SaasPlatformHealth | null | undefined;
+  quickFilter: Types.SaasPlatformQuickFilter | null | undefined;
 }>;
 
 
-export type SaasManagerPlatformFacetsQuery = { __typename?: 'Query', saasManagerPlatformFacets: { __typename?: 'SaasManagerInstanceFacets', products: Array<{ __typename?: 'FacetBucket', value: string, count: number }>, plans: Array<{ __typename?: 'FacetBucket', value: string, count: number }>, contract_ends: Array<{ __typename?: 'FacetBucket', value: string, count: number }>, hub_connections: Array<{ __typename?: 'FacetBucket', value: string, count: number }>, health: Array<{ __typename?: 'FacetBucket', value: string, count: number }> } };
+export type SaasManagerPlatformFacetsQuery = { saasManagerPlatformFacets: { products: Array<{ value: string, count: number }>, plans: Array<{ value: string, count: number }>, contract_ends: Array<{ value: string, count: number }>, hub_connections: Array<{ value: string, count: number }>, health: Array<{ value: string, count: number }> } };
 
-export type SaasPlatformQuickFilterCountFragment = { __typename?: 'FacetBucket', value: string, count: number };
+export type SaasPlatformQuickFilterCountFragment = { value: string, count: number };
 
 export type SaasManagerPlatformQuickFilterCountsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type SaasManagerPlatformQuickFilterCountsQuery = { __typename?: 'Query', saasManagerPlatformQuickFilterCounts: Array<{ __typename?: 'FacetBucket', value: string, count: number }> };
+export type SaasManagerPlatformQuickFilterCountsQuery = { saasManagerPlatformQuickFilterCounts: Array<{ value: string, count: number }> };
 
 export type AddUsersToBundleGroupsMutationVariables = Exact<{
-  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
-  input: AddUsersToBundleGroupsInput;
+  serviceInstanceId: any;
+  input: Types.AddUsersToBundleGroupsInput;
 }>;
 
 
-export type AddUsersToBundleGroupsMutation = { __typename?: 'Mutation', addUsersToBundleGroups: Array<{ __typename?: 'BundleUserServiceGroup', user: { __typename?: 'User', id: string, email: string }, groups: Array<{ __typename?: 'UserPlatformGroup', platformIdentifier: PlatformIdentifier, name: ServiceGroupName }> }> };
+export type AddUsersToBundleGroupsMutation = { addUsersToBundleGroups: Array<{ user: { id: string, email: string }, groups: Array<{ platformIdentifier: Types.PlatformIdentifier, name: Types.ServiceGroupName }> }> };
 
 export type RemoveUsersFromBundleGroupsMutationVariables = Exact<{
-  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
-  userIds: Array<Scalars['UserId']['input']> | Scalars['UserId']['input'];
+  serviceInstanceId: any;
+  userIds: Array<any> | any;
 }>;
 
 
-export type RemoveUsersFromBundleGroupsMutation = { __typename?: 'Mutation', removeUsersFromBundleGroups: Array<any> };
+export type RemoveUsersFromBundleGroupsMutation = { removeUsersFromBundleGroups: Array<any> };
 
 export type UpdateBundleUserGroupsMutationVariables = Exact<{
-  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
-  input: UpdateBundleUserGroupsInput;
+  serviceInstanceId: any;
+  input: Types.UpdateBundleUserGroupsInput;
 }>;
 
 
-export type UpdateBundleUserGroupsMutation = { __typename?: 'Mutation', updateBundleUserGroups: Array<{ __typename?: 'BundleUserServiceGroup', user: { __typename?: 'User', id: string, email: string }, groups: Array<{ __typename?: 'UserPlatformGroup', platformIdentifier: PlatformIdentifier, name: ServiceGroupName }> }> };
+export type UpdateBundleUserGroupsMutation = { updateBundleUserGroups: Array<{ user: { id: string, email: string }, groups: Array<{ platformIdentifier: Types.PlatformIdentifier, name: Types.ServiceGroupName }> }> };
 
 export type UpdateServiceGroupsMutationVariables = Exact<{
-  input: UpdateServiceGroupsInput;
+  input: Types.UpdateServiceGroupsInput;
 }>;
 
 
-export type UpdateServiceGroupsMutation = { __typename?: 'Mutation', updateServiceGroups: Array<{ __typename?: 'ServiceGroup', id: string }> };
+export type UpdateServiceGroupsMutation = { updateServiceGroups: Array<{ id: string }> };
 
 export type BundleUserServiceGroupsQueryVariables = Exact<{
-  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
+  serviceInstanceId: any;
 }>;
 
 
-export type BundleUserServiceGroupsQuery = { __typename?: 'Query', bundleUserServiceGroups: Array<{ __typename?: 'BundleUserServiceGroup', user: { __typename?: 'User', id: string, email: string }, groups: Array<{ __typename?: 'UserPlatformGroup', platformIdentifier: PlatformIdentifier, name: ServiceGroupName }> }> };
+export type BundleUserServiceGroupsQuery = { bundleUserServiceGroups: Array<{ user: { id: string, email: string }, groups: Array<{ platformIdentifier: Types.PlatformIdentifier, name: Types.ServiceGroupName }> }> };
 
 export type BundleProductsQueryVariables = Exact<{
-  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
+  serviceInstanceId: any;
 }>;
 
 
-export type BundleProductsQuery = { __typename?: 'Query', bundleProducts: Array<PlatformIdentifier> };
+export type BundleProductsQuery = { bundleProducts: Array<Types.PlatformIdentifier> };
 
 export type ServiceGroupsQueryVariables = Exact<{
-  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
+  serviceInstanceId: any;
 }>;
 
 
-export type ServiceGroupsQuery = { __typename?: 'Query', serviceGroups: Array<{ __typename?: 'ServiceGroup', id: string, name: ServiceGroupName, users: Array<{ __typename?: 'User', id: string, email: string }> | null }> };
+export type ServiceGroupsQuery = { serviceGroups: Array<{ id: string, name: Types.ServiceGroupName, users: Array<{ id: string, email: string }> | null }> };
 
 export type ServiceInstancesListQueryVariables = Exact<{
-  count: Scalars['Int']['input'];
-  orderBy: ServiceInstanceOrdering;
-  orderMode: OrderingMode;
-  filters: InputMaybe<Array<ServiceInstanceFilter> | ServiceInstanceFilter>;
-  searchTerm: InputMaybe<Scalars['String']['input']>;
+  count: number;
+  orderBy: Types.ServiceInstanceOrdering;
+  orderMode: Types.OrderingMode;
+  filters: Array<Types.ServiceInstanceFilter> | Types.ServiceInstanceFilter | null | undefined;
+  searchTerm: string | null | undefined;
 }>;
 
 
-export type ServiceInstancesListQuery = { __typename?: 'Query', serviceInstances: { __typename?: 'ServiceConnection', edges: Array<{ __typename?: 'ServiceInstanceEdge', node: { __typename?: 'ServiceInstance', id: string, name: string, service_definition: { __typename?: 'ServiceDefinition', identifier: ServiceDefinitionIdentifier } | null } | null }> } };
+export type ServiceInstancesListQuery = { serviceInstances: { edges: Array<{ node: { id: string, name: string, service_definition: { identifier: Types.ServiceDefinitionIdentifier } | null } | null }> } };
 
-export type SeoServiceInstanceItemFragment = { __typename?: 'SeoServiceInstance', id: string, name: string, slug: string | null, description: string | null, logo_document_id: any | null, illustration_document_id: any | null, tags: Array<ServiceInstanceTag> | null, service_definition: { __typename?: 'ServiceDefinition', identifier: ServiceDefinitionIdentifier }, links: Array<{ __typename?: 'ServiceLink', url: string | null, name: string | null } | null> | null };
+export type SeoServiceInstanceItemFragment = { id: string, name: string, slug: string | null, description: string | null, logo_document_id: any, illustration_document_id: any, tags: Array<Types.ServiceInstanceTag> | null, service_definition: { identifier: Types.ServiceDefinitionIdentifier }, links: Array<{ url: string | null, name: string | null } | null> | null };
 
 export type SeoServiceInstancesQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type SeoServiceInstancesQuery = { __typename?: 'Query', seoServiceInstances: Array<{ __typename?: 'SeoServiceInstance', id: string, name: string, slug: string | null, description: string | null, logo_document_id: any | null, illustration_document_id: any | null, tags: Array<ServiceInstanceTag> | null, service_definition: { __typename?: 'ServiceDefinition', identifier: ServiceDefinitionIdentifier }, links: Array<{ __typename?: 'ServiceLink', url: string | null, name: string | null } | null> | null }> };
+export type SeoServiceInstancesQuery = { seoServiceInstances: Array<{ id: string, name: string, slug: string | null, description: string | null, logo_document_id: any, illustration_document_id: any, tags: Array<Types.ServiceInstanceTag> | null, service_definition: { identifier: Types.ServiceDefinitionIdentifier }, links: Array<{ url: string | null, name: string | null } | null> | null }> };
 
 export type SeoServiceInstanceBySlugQueryVariables = Exact<{
-  slug: Scalars['String']['input'];
+  slug: string;
 }>;
 
 
-export type SeoServiceInstanceBySlugQuery = { __typename?: 'Query', seoServiceInstance: { __typename?: 'SeoServiceInstance', id: string, name: string, slug: string | null, description: string | null, logo_document_id: any | null, illustration_document_id: any | null, tags: Array<ServiceInstanceTag> | null, service_definition: { __typename?: 'ServiceDefinition', identifier: ServiceDefinitionIdentifier }, links: Array<{ __typename?: 'ServiceLink', url: string | null, name: string | null } | null> | null } };
+export type SeoServiceInstanceBySlugQuery = { seoServiceInstance: { id: string, name: string, slug: string | null, description: string | null, logo_document_id: any, illustration_document_id: any, tags: Array<Types.ServiceInstanceTag> | null, service_definition: { identifier: Types.ServiceDefinitionIdentifier }, links: Array<{ url: string | null, name: string | null } | null> | null } };
 
 export type ServiceInstanceLinksByTagsQueryVariables = Exact<{
-  tags: Array<ServiceInstanceTag> | ServiceInstanceTag;
+  tags: Array<Types.ServiceInstanceTag> | Types.ServiceInstanceTag;
 }>;
 
 
-export type ServiceInstanceLinksByTagsQuery = { __typename?: 'Query', serviceInstanceLinksByTags: Array<{ __typename?: 'SeoServiceInstance', id: string, name: string, slug: string | null, description: string | null, logo_document_id: any | null, illustration_document_id: any | null, tags: Array<ServiceInstanceTag> | null, service_definition: { __typename?: 'ServiceDefinition', identifier: ServiceDefinitionIdentifier }, links: Array<{ __typename?: 'ServiceLink', url: string | null, name: string | null } | null> | null }> };
+export type ServiceInstanceLinksByTagsQuery = { serviceInstanceLinksByTags: Array<{ id: string, name: string, slug: string | null, description: string | null, logo_document_id: any, illustration_document_id: any, tags: Array<Types.ServiceInstanceTag> | null, service_definition: { identifier: Types.ServiceDefinitionIdentifier }, links: Array<{ url: string | null, name: string | null } | null> | null }> };
 
-export type SeoServiceInstanceMetadataItemFragment = { __typename?: 'SeoServiceInstanceMetadata', service_instance_id: any, language: Locale, meta_title: string, meta_description: string };
+export type SeoServiceInstanceMetadataItemFragment = { service_instance_id: any, language: Types.Locale, meta_title: string, meta_description: string };
 
 export type ServiceInstanceSeoMetadataByIdQueryVariables = Exact<{
-  service_instance_id: Scalars['ServiceInstanceId']['input'];
+  service_instance_id: any;
 }>;
 
 
-export type ServiceInstanceSeoMetadataByIdQuery = { __typename?: 'Query', seoServiceInstanceMetadata: Array<{ __typename?: 'SeoServiceInstanceMetadata', service_instance_id: any, language: Locale, meta_title: string, meta_description: string }> };
+export type ServiceInstanceSeoMetadataByIdQuery = { seoServiceInstanceMetadata: Array<{ service_instance_id: any, language: Types.Locale, meta_title: string, meta_description: string }> };
 
-export type ServiceInstanceItemFragment = { __typename?: 'ServiceInstance', id: string, name: string, description: string | null, slug: string | null, capabilities: Array<string | null>, service_definition: { __typename?: 'ServiceDefinition', identifier: ServiceDefinitionIdentifier } | null };
+export type ServiceInstanceItemFragment = { id: string, name: string, description: string | null, slug: string | null, capabilities: Array<string | null>, service_definition: { identifier: Types.ServiceDefinitionIdentifier } | null };
 
 export type ServiceInstanceByIdQueryVariables = Exact<{
-  service_instance_id: Scalars['ServiceInstanceId']['input'];
+  service_instance_id: any;
 }>;
 
 
-export type ServiceInstanceByIdQuery = { __typename?: 'Query', serviceInstanceById: { __typename?: 'ServiceInstance', id: string, name: string, description: string | null, slug: string | null, capabilities: Array<string | null>, service_definition: { __typename?: 'ServiceDefinition', identifier: ServiceDefinitionIdentifier } | null } | null };
+export type ServiceInstanceByIdQuery = { serviceInstanceById: { id: string, name: string, description: string | null, slug: string | null, capabilities: Array<string | null>, service_definition: { identifier: Types.ServiceDefinitionIdentifier } | null } | null };
 
-export type ServiceInstanceWithCapabilitiesItemFragment = { __typename?: 'ServiceInstance', id: string, name: string, description: string | null, tags: Array<ServiceInstanceTag> | null, service_definition: { __typename?: 'ServiceDefinition', service_capability: Array<{ __typename?: 'ServiceCapability', id: string, description: string | null, name: string | null } | null> | null } | null };
+export type ServiceInstanceWithCapabilitiesItemFragment = { id: string, name: string, description: string | null, tags: Array<Types.ServiceInstanceTag> | null, service_definition: { service_capability: Array<{ id: string, description: string | null, name: string | null } | null> | null } | null };
 
 export type ServiceInstanceWithCapabilitiesByIdQueryVariables = Exact<{
-  service_instance_id: Scalars['ServiceInstanceId']['input'];
+  service_instance_id: any;
 }>;
 
 
-export type ServiceInstanceWithCapabilitiesByIdQuery = { __typename?: 'Query', serviceInstanceById: { __typename?: 'ServiceInstance', id: string, name: string, description: string | null, tags: Array<ServiceInstanceTag> | null, service_definition: { __typename?: 'ServiceDefinition', service_capability: Array<{ __typename?: 'ServiceCapability', id: string, description: string | null, name: string | null } | null> | null } | null } | null };
+export type ServiceInstanceWithCapabilitiesByIdQuery = { serviceInstanceById: { id: string, name: string, description: string | null, tags: Array<Types.ServiceInstanceTag> | null, service_definition: { service_capability: Array<{ id: string, description: string | null, name: string | null } | null> | null } | null } | null };
 
-export type AdminServiceInstanceItemFragment = { __typename?: 'ServiceInstance', id: string, name: string, description: string | null, creation_status: ServiceInstanceCreationStatus | null, capabilities: Array<string | null>, public: boolean | null, tags: Array<ServiceInstanceTag> | null, logo_document_id: any | null, illustration_document_id: any | null, slug: string | null, ordering: number, links: Array<{ __typename?: 'ServiceLink', name: string | null, url: string | null } | null> | null, service_definition: { __typename?: 'ServiceDefinition', id: string, name: string, identifier: ServiceDefinitionIdentifier } | null };
+export type AdminServiceInstanceItemFragment = { id: string, name: string, description: string | null, creation_status: Types.ServiceInstanceCreationStatus | null, capabilities: Array<string | null>, public: boolean | null, tags: Array<Types.ServiceInstanceTag> | null, logo_document_id: any, illustration_document_id: any, slug: string | null, ordering: number, links: Array<{ name: string | null, url: string | null } | null> | null, service_definition: { id: string, name: string, identifier: Types.ServiceDefinitionIdentifier } | null };
 
 export type AdminServiceInstancesListQueryVariables = Exact<{
-  count: Scalars['Int']['input'];
-  orderBy: ServiceInstanceOrdering;
-  orderMode: OrderingMode;
-  filters: InputMaybe<Array<ServiceInstanceFilter> | ServiceInstanceFilter>;
-  searchTerm: InputMaybe<Scalars['String']['input']>;
-  includeInaccessible: InputMaybe<Scalars['Boolean']['input']>;
+  count: number;
+  orderBy: Types.ServiceInstanceOrdering;
+  orderMode: Types.OrderingMode;
+  filters: Array<Types.ServiceInstanceFilter> | Types.ServiceInstanceFilter | null | undefined;
+  searchTerm: string | null | undefined;
+  includeInaccessible: boolean | null | undefined;
 }>;
 
 
-export type AdminServiceInstancesListQuery = { __typename?: 'Query', serviceInstances: { __typename?: 'ServiceConnection', edges: Array<{ __typename?: 'ServiceInstanceEdge', node: { __typename?: 'ServiceInstance', id: string, name: string, description: string | null, creation_status: ServiceInstanceCreationStatus | null, capabilities: Array<string | null>, public: boolean | null, tags: Array<ServiceInstanceTag> | null, logo_document_id: any | null, illustration_document_id: any | null, slug: string | null, ordering: number, links: Array<{ __typename?: 'ServiceLink', name: string | null, url: string | null } | null> | null, service_definition: { __typename?: 'ServiceDefinition', id: string, name: string, identifier: ServiceDefinitionIdentifier } | null } | null }> } };
+export type AdminServiceInstancesListQuery = { serviceInstances: { edges: Array<{ node: { id: string, name: string, description: string | null, creation_status: Types.ServiceInstanceCreationStatus | null, capabilities: Array<string | null>, public: boolean | null, tags: Array<Types.ServiceInstanceTag> | null, logo_document_id: any, illustration_document_id: any, slug: string | null, ordering: number, links: Array<{ name: string | null, url: string | null } | null> | null, service_definition: { id: string, name: string, identifier: Types.ServiceDefinitionIdentifier } | null } | null }> } };
 
 export type EditSeoServiceInstanceMetadataMutationVariables = Exact<{
-  service_instance_id: Scalars['ServiceInstanceId']['input'];
-  language: Locale;
-  input: EditSeoServiceInstanceInput;
+  service_instance_id: any;
+  language: Types.Locale;
+  input: Types.EditSeoServiceInstanceInput;
 }>;
 
 
-export type EditSeoServiceInstanceMetadataMutation = { __typename?: 'Mutation', editSeoServiceInstance: { __typename?: 'SeoServiceInstanceMetadata', service_instance_id: any, language: Locale, meta_title: string, meta_description: string } };
+export type EditSeoServiceInstanceMetadataMutation = { editSeoServiceInstance: { service_instance_id: any, language: Types.Locale, meta_title: string, meta_description: string } };
 
 export type UpdatePlatformServiceMetadataMutationVariables = Exact<{
-  input: UpdatePlatformServiceMetadataInput;
+  input: Types.UpdatePlatformServiceMetadataInput;
 }>;
 
 
-export type UpdatePlatformServiceMetadataMutation = { __typename?: 'Mutation', updatePlatformServiceMetadata: { __typename?: 'RegisteredPlatform', id: string, title: string } | null };
+export type UpdatePlatformServiceMetadataMutation = { updatePlatformServiceMetadata: { id: string, title: string } | null };
 
 export type AddServicePictureMutationVariables = Exact<{
-  serviceInstanceId: Scalars['ServiceInstanceId']['input'];
-  document: InputMaybe<Scalars['Upload']['input']>;
-  isLogo: Scalars['Boolean']['input'];
+  serviceInstanceId: any;
+  document: any;
+  isLogo: boolean;
 }>;
 
 
-export type AddServicePictureMutation = { __typename?: 'Mutation', addServicePicture: { __typename?: 'ServiceInstance', id: string, name: string } | null };
+export type AddServicePictureMutation = { addServicePicture: { id: string, name: string } | null };
 
 export type ServiceUserCapabilitiesQueryVariables = Exact<{
-  service_instance_id: Scalars['ServiceInstanceId']['input'];
+  service_instance_id: any;
 }>;
 
 
-export type ServiceUserCapabilitiesQuery = { __typename?: 'Query', userServiceCapabilities: { __typename?: 'UserServiceCapabilitiesResponse', subscription_id: any | null, userServiceCapabilities: Array<{ __typename?: 'UserServiceCapability', id: string, user_service_id: string, generic_service_capability: { __typename?: 'GenericServiceCapability', id: string, name: string | null } | null, subscription_capability: { __typename?: 'SubscriptionCapability', id: string, service_capability: { __typename?: 'ServiceCapability', name: string | null, id: string } | null } | null }> } };
+export type ServiceUserCapabilitiesQuery = { userServiceCapabilities: { subscription_id: any, userServiceCapabilities: Array<{ id: string, user_service_id: string, generic_service_capability: { id: string, name: string | null } | null, subscription_capability: { id: string, service_capability: { name: string | null, id: string } | null } | null }> } };
 
 export type SettingsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type SettingsQuery = { __typename?: 'Query', settings: { __typename?: 'Settings', environment: string, base_url_front: string, platform_feature_flags: Array<FeatureFlag>, platform_providers: Array<{ __typename?: 'PlatformProvider', name: string, provider: string, type: string }> } };
+export type SettingsQuery = { settings: { environment: string, base_url_front: string, platform_feature_flags: Array<Types.FeatureFlag>, platform_providers: Array<{ name: string, provider: string, type: string }> } };
 
 export type ServerSettingsQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type ServerSettingsQuery = { __typename?: 'Query', settings: { __typename?: 'Settings', base_url_front: string, platform_feature_flags: Array<FeatureFlag>, platform_providers: Array<{ __typename?: 'PlatformProvider', provider: string }> } };
+export type ServerSettingsQuery = { settings: { base_url_front: string, platform_feature_flags: Array<Types.FeatureFlag>, platform_providers: Array<{ provider: string }> } };
 
 export type SolutionCategoryAddMutationVariables = Exact<{
-  input: AddSolutionCategoryInput;
+  input: Types.AddSolutionCategoryInput;
 }>;
 
 
-export type SolutionCategoryAddMutation = { __typename?: 'Mutation', addSolutionCategory: { __typename?: 'SolutionCategory', id: string, name: string, product: Array<FiligranProduct> } };
+export type SolutionCategoryAddMutation = { addSolutionCategory: { id: string, name: string, product: Array<Types.FiligranProduct> } };
 
 export type SolutionCategoryEditMutationVariables = Exact<{
-  id: Scalars['ID']['input'];
-  input: EditSolutionCategoryInput;
+  id: string;
+  input: Types.EditSolutionCategoryInput;
 }>;
 
 
-export type SolutionCategoryEditMutation = { __typename?: 'Mutation', editSolutionCategory: { __typename?: 'SolutionCategory', id: string, name: string, product: Array<FiligranProduct> } };
+export type SolutionCategoryEditMutation = { editSolutionCategory: { id: string, name: string, product: Array<Types.FiligranProduct> } };
 
 export type SolutionCategoryDeleteMutationVariables = Exact<{
-  id: Scalars['ID']['input'];
+  id: string;
 }>;
 
 
-export type SolutionCategoryDeleteMutation = { __typename?: 'Mutation', deleteSolutionCategory: { __typename?: 'SolutionCategory', id: string } };
+export type SolutionCategoryDeleteMutation = { deleteSolutionCategory: { id: string } };
 
-export type SolutionCategoryRowFragment = { __typename?: 'SolutionCategory', id: string, name: string, product: Array<FiligranProduct> };
+export type SolutionCategoryRowFragment = { id: string, name: string, product: Array<Types.FiligranProduct> };
 
 export type SolutionCategoriesListQueryVariables = Exact<{
-  count: Scalars['Int']['input'];
-  cursor: InputMaybe<Scalars['ID']['input']>;
-  orderBy: SolutionCategoryOrdering;
-  orderMode: OrderingMode;
-  product: InputMaybe<FiligranProduct>;
+  count: number;
+  cursor: string | null | undefined;
+  orderBy: Types.SolutionCategoryOrdering;
+  orderMode: Types.OrderingMode;
+  product: Types.FiligranProduct | null | undefined;
 }>;
 
 
-export type SolutionCategoriesListQuery = { __typename?: 'Query', solutionCategories: { __typename?: 'SolutionCategoryConnection', totalCount: number, edges: Array<{ __typename?: 'SolutionCategoryEdge', node: { __typename?: 'SolutionCategory', id: string, name: string, product: Array<FiligranProduct> } }> } | null };
+export type SolutionCategoriesListQuery = { solutionCategories: { totalCount: number, edges: Array<{ node: { id: string, name: string, product: Array<Types.FiligranProduct> } }> } | null };
 
 export type CreateSubscriptionsMutationVariables = Exact<{
-  input: CreateSubscriptionsInput;
+  input: Types.CreateSubscriptionsInput;
 }>;
 
 
-export type CreateSubscriptionsMutation = { __typename?: 'Mutation', createSubscriptions: Array<{ __typename?: 'SubscriptionModel', id: string }> };
+export type CreateSubscriptionsMutation = { createSubscriptions: Array<{ id: string }> };
 
 export type UpdateSubscriptionMutationVariables = Exact<{
-  subscription_id: Scalars['SubscriptionId']['input'];
-  input: UpdateSubscriptionInput;
+  subscription_id: any;
+  input: Types.UpdateSubscriptionInput;
 }>;
 
 
-export type UpdateSubscriptionMutation = { __typename?: 'Mutation', updateSubscription: { __typename?: 'SubscriptionModel', id: string } | null };
+export type UpdateSubscriptionMutation = { updateSubscription: { id: string } | null };
 
 export type DeleteSubscriptionsMutationVariables = Exact<{
-  subscription_ids: Array<Scalars['SubscriptionId']['input']> | Scalars['SubscriptionId']['input'];
+  subscription_ids: Array<any> | any;
 }>;
 
 
-export type DeleteSubscriptionsMutation = { __typename?: 'Mutation', deleteSubscriptions: Array<{ __typename?: 'SubscriptionModel', id: string }> };
+export type DeleteSubscriptionsMutation = { deleteSubscriptions: Array<{ id: string }> };
 
 export type AddSubscriptionCapabilityMutationVariables = Exact<{
-  input: AddSubscriptionCapabilityInput;
+  input: Types.AddSubscriptionCapabilityInput;
 }>;
 
 
-export type AddSubscriptionCapabilityMutation = { __typename?: 'Mutation', addSubscriptionCapability: Array<{ __typename?: 'SubscriptionModel', id: string }> };
+export type AddSubscriptionCapabilityMutation = { addSubscriptionCapability: Array<{ id: string }> };
 
-export type SubscriptionItemFragment = { __typename?: 'SubscriptionModel', id: string, start_date: any | null, end_date: any | null, organization: { __typename?: 'Organization', name: string, id: string, personal_space: boolean }, subscription_capability: Array<{ __typename?: 'SubscriptionCapability', id: string, service_capability: { __typename?: 'ServiceCapability', id: string, description: string | null, name: string | null } | null } | null> | null, service_instance: { __typename?: 'ServiceInstance', id: string, name: string } };
+export type SubscriptionItemFragment = { id: string, start_date: any, end_date: any, organization: { name: string, id: string, personal_space: boolean }, subscription_capability: Array<{ id: string, service_capability: { id: string, description: string | null, name: string | null } | null } | null> | null, service_instance: { id: string, name: string } };
 
 export type SubscriptionsListQueryVariables = Exact<{
-  count: Scalars['Int']['input'];
-  cursor: InputMaybe<Scalars['ID']['input']>;
-  orderBy: SubscriptionOrdering;
-  orderMode: OrderingMode;
-  filters: InputMaybe<Array<SubscriptionFilter> | SubscriptionFilter>;
-  searchTerm: InputMaybe<Scalars['String']['input']>;
+  count: number;
+  cursor: string | null | undefined;
+  orderBy: Types.SubscriptionOrdering;
+  orderMode: Types.OrderingMode;
+  filters: Array<Types.SubscriptionFilter> | Types.SubscriptionFilter | null | undefined;
+  searchTerm: string | null | undefined;
 }>;
 
 
-export type SubscriptionsListQuery = { __typename?: 'Query', subscriptions: { __typename?: 'SubscriptionConnection', totalCount: number, edges: Array<{ __typename?: 'SubscriptionEdge', node: { __typename?: 'SubscriptionModel', id: string, start_date: any | null, end_date: any | null, organization: { __typename?: 'Organization', name: string, id: string, personal_space: boolean }, subscription_capability: Array<{ __typename?: 'SubscriptionCapability', id: string, service_capability: { __typename?: 'ServiceCapability', id: string, description: string | null, name: string | null } | null } | null> | null, service_instance: { __typename?: 'ServiceInstance', id: string, name: string } } }> } };
+export type SubscriptionsListQuery = { subscriptions: { totalCount: number, edges: Array<{ node: { id: string, start_date: any, end_date: any, organization: { name: string, id: string, personal_space: boolean }, subscription_capability: Array<{ id: string, service_capability: { id: string, description: string | null, name: string | null } | null } | null> | null, service_instance: { id: string, name: string } } }> } };
 
 export type SubscriptionByIdQueryVariables = Exact<{
-  subscriptionId: InputMaybe<Scalars['SubscriptionId']['input']>;
+  subscriptionId: any;
 }>;
 
 
-export type SubscriptionByIdQuery = { __typename?: 'Query', subscriptionById: { __typename?: 'SubscriptionModel', id: string, organization: { __typename?: 'Organization', id: string, name: string }, service_instance: { __typename?: 'ServiceInstance', id: string, name: string, description: string | null, tags: Array<ServiceInstanceTag> | null, service_definition: { __typename?: 'ServiceDefinition', service_capability: Array<{ __typename?: 'ServiceCapability', id: string, name: string | null, description: string | null } | null> | null } | null }, subscription_capability: Array<{ __typename?: 'SubscriptionCapability', id: string, service_capability: { __typename?: 'ServiceCapability', id: string, name: string | null, description: string | null } | null } | null> | null } | null };
+export type SubscriptionByIdQuery = { subscriptionById: { id: string, organization: { id: string, name: string }, service_instance: { id: string, name: string, description: string | null, tags: Array<Types.ServiceInstanceTag> | null, service_definition: { service_capability: Array<{ id: string, name: string | null, description: string | null } | null> | null } | null }, subscription_capability: Array<{ id: string, service_capability: { id: string, name: string | null, description: string | null } | null } | null> | null } | null };
 
 export type CreateDeploymentRequestMutationVariables = Exact<{
-  input: CreateDeploymentRequestInput;
+  input: Types.CreateDeploymentRequestInput;
 }>;
 
 
-export type CreateDeploymentRequestMutation = { __typename?: 'Mutation', createDeploymentRequest: { __typename?: 'DeploymentRequest', id: string, service_instance_id: any } };
+export type CreateDeploymentRequestMutation = { createDeploymentRequest: { id: string, service_instance_id: any } };
 
 export type GiveDeploymentFeedbackMutationVariables = Exact<{
-  input: GiveDeploymentFeedbackInput;
+  input: Types.GiveDeploymentFeedbackInput;
 }>;
 
 
-export type GiveDeploymentFeedbackMutation = { __typename?: 'Mutation', giveDeploymentFeedback: { __typename?: 'Success', success: boolean } };
+export type GiveDeploymentFeedbackMutation = { giveDeploymentFeedback: { success: boolean } };
 
 export type ReachSalesMutationVariables = Exact<{
-  message: InputMaybe<Scalars['String']['input']>;
-  deploymentRequestType: InputMaybe<DeploymentRequestDeploymentType>;
+  message: string | null | undefined;
+  deploymentRequestType: Types.DeploymentRequestDeploymentType | null | undefined;
 }>;
 
 
-export type ReachSalesMutation = { __typename?: 'Mutation', contactUs: { __typename?: 'Success', success: boolean } };
+export type ReachSalesMutation = { contactUs: { success: boolean } };
 
 export type ReachSalesAboutPlatformMutationVariables = Exact<{
-  message: InputMaybe<Scalars['String']['input']>;
-  platformId: InputMaybe<Scalars['ID']['input']>;
-  platformIdentifier: InputMaybe<PlatformIdentifier>;
+  message: string | null | undefined;
+  platformId: string | null | undefined;
+  platformIdentifier: Types.PlatformIdentifier | null | undefined;
 }>;
 
 
-export type ReachSalesAboutPlatformMutation = { __typename?: 'Mutation', contactUs: { __typename?: 'Success', success: boolean } };
+export type ReachSalesAboutPlatformMutation = { contactUs: { success: boolean } };
 
 export type PlatformTrialStatusQueryVariables = Exact<{
-  organizationId: Scalars['OrganizationId']['input'];
+  organizationId: any;
 }>;
 
 
-export type PlatformTrialStatusQuery = { __typename?: 'Query', platformTrialStatus: { __typename?: 'PlatformTrialStatus', deploymentRequestId: any | null, isBlacklisted: boolean, hub_status: DeploymentRequestHubStatus | null, end_date: any | null } };
+export type PlatformTrialStatusQuery = { platformTrialStatus: { deploymentRequestId: any, isBlacklisted: boolean, hub_status: Types.DeploymentRequestHubStatus | null, end_date: any } };
 
 export type UseCaseAddMutationVariables = Exact<{
-  input: AddUseCaseInput;
+  input: Types.AddUseCaseInput;
 }>;
 
 
-export type UseCaseAddMutation = { __typename?: 'Mutation', addUseCase: { __typename?: 'UseCase', id: string, name: string, color: string, product: Array<FiligranProduct> } };
+export type UseCaseAddMutation = { addUseCase: { id: string, name: string, color: string, product: Array<Types.FiligranProduct> } };
 
 export type UseCaseEditMutationVariables = Exact<{
-  id: Scalars['ID']['input'];
-  input: EditUseCaseInput;
+  id: string;
+  input: Types.EditUseCaseInput;
 }>;
 
 
-export type UseCaseEditMutation = { __typename?: 'Mutation', editUseCase: { __typename?: 'UseCase', id: string, name: string, color: string, product: Array<FiligranProduct> } };
+export type UseCaseEditMutation = { editUseCase: { id: string, name: string, color: string, product: Array<Types.FiligranProduct> } };
 
 export type UseCaseDeleteMutationVariables = Exact<{
-  id: Scalars['ID']['input'];
+  id: string;
 }>;
 
 
-export type UseCaseDeleteMutation = { __typename?: 'Mutation', deleteUseCase: { __typename?: 'UseCase', id: string } };
+export type UseCaseDeleteMutation = { deleteUseCase: { id: string } };
 
-export type UseCaseRowFragment = { __typename?: 'UseCase', id: string, name: string, color: string, product: Array<FiligranProduct> };
+export type UseCaseRowFragment = { id: string, name: string, color: string, product: Array<Types.FiligranProduct> };
 
 export type UseCasesListQueryVariables = Exact<{
-  count: Scalars['Int']['input'];
-  orderBy: UseCaseOrdering;
-  orderMode: OrderingMode;
-  documentType: InputMaybe<Scalars['String']['input']>;
-  product: InputMaybe<FiligranProduct>;
+  count: number;
+  orderBy: Types.UseCaseOrdering;
+  orderMode: Types.OrderingMode;
+  documentType: string | null | undefined;
+  product: Types.FiligranProduct | null | undefined;
 }>;
 
 
-export type UseCasesListQuery = { __typename?: 'Query', useCases: { __typename?: 'UseCaseConnection', totalCount: number, edges: Array<{ __typename?: 'UseCaseEdge', node: { __typename?: 'UseCase', id: string, name: string, color: string, product: Array<FiligranProduct> } }> } | null };
+export type UseCasesListQuery = { useCases: { totalCount: number, edges: Array<{ node: { id: string, name: string, color: string, product: Array<Types.FiligranProduct> } }> } | null };
 
 export type AddUserServiceMutationVariables = Exact<{
-  input: UserServiceAddInput;
-  service_instance_id: Scalars['ServiceInstanceId']['input'];
+  input: Types.UserServiceAddInput;
+  service_instance_id: any;
 }>;
 
 
-export type AddUserServiceMutation = { __typename?: 'Mutation', addUserService: Array<{ __typename?: 'UserService', id: string } | null> | null };
+export type AddUserServiceMutation = { addUserService: Array<{ id: string } | null> | null };
 
 export type EditUserServiceMutationVariables = Exact<{
-  input: UserServiceEditInput;
-  service_instance_id: Scalars['ServiceInstanceId']['input'];
+  input: Types.UserServiceEditInput;
+  service_instance_id: any;
 }>;
 
 
-export type EditUserServiceMutation = { __typename?: 'Mutation', editUserService: { __typename?: 'UserService', id: string } | null };
+export type EditUserServiceMutation = { editUserService: { id: string } | null };
 
 export type DeleteUserServicesMutationVariables = Exact<{
-  input: UserServicesDeleteInput;
-  service_instance_id: Scalars['ServiceInstanceId']['input'];
+  input: Types.UserServicesDeleteInput;
+  service_instance_id: any;
 }>;
 
 
-export type DeleteUserServicesMutation = { __typename?: 'Mutation', deleteUserServices: Array<{ __typename?: 'UserService', id: string } | null> | null };
+export type DeleteUserServicesMutation = { deleteUserServices: Array<{ id: string } | null> | null };
 
 export type AddCapabilitiesToUserServicesMutationVariables = Exact<{
-  input: UserServicesAddCapabilitiesInput;
-  service_instance_id: Scalars['ServiceInstanceId']['input'];
+  input: Types.UserServicesAddCapabilitiesInput;
+  service_instance_id: any;
 }>;
 
 
-export type AddCapabilitiesToUserServicesMutation = { __typename?: 'Mutation', addCapabilitiesToUserServices: Array<{ __typename?: 'UserService', id: string } | null> | null };
+export type AddCapabilitiesToUserServicesMutation = { addCapabilitiesToUserServices: Array<{ id: string } | null> | null };
 
-export type UserServiceItemFragment = { __typename?: 'UserService', id: string, user: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, email: string } | null, subscription: { __typename?: 'SubscriptionModel', service_instance: { __typename?: 'ServiceInstance', id: string, name: string, service_definition: { __typename?: 'ServiceDefinition', identifier: ServiceDefinitionIdentifier } | null } } | null, user_service_capability: Array<{ __typename?: 'UserServiceCapability', id: string, generic_service_capability: { __typename?: 'GenericServiceCapability', id: string, name: string | null } | null, subscription_capability: { __typename?: 'SubscriptionCapability', id: string, service_capability: { __typename?: 'ServiceCapability', id: string, name: string | null } | null } | null } | null> | null };
+export type UserServiceItemFragment = { id: string, user: { id: string, first_name: string | null, last_name: string | null, email: string } | null, subscription: { service_instance: { id: string, name: string, service_definition: { identifier: Types.ServiceDefinitionIdentifier } | null } } | null, user_service_capability: Array<{ id: string, generic_service_capability: { id: string, name: string | null } | null, subscription_capability: { id: string, service_capability: { id: string, name: string | null } | null } | null } | null> | null };
 
 export type UserServicesFromSubscriptionQueryVariables = Exact<{
-  count: Scalars['Int']['input'];
-  cursor: InputMaybe<Scalars['ID']['input']>;
-  orderBy: UserServiceOrdering;
-  orderMode: OrderingMode;
-  subscriptionId: Scalars['SubscriptionId']['input'];
+  count: number;
+  cursor: string | null | undefined;
+  orderBy: Types.UserServiceOrdering;
+  orderMode: Types.OrderingMode;
+  subscriptionId: any;
 }>;
 
 
-export type UserServicesFromSubscriptionQuery = { __typename?: 'Query', userServiceFromSubscription: { __typename?: 'UserServiceConnection', totalCount: number, edges: Array<{ __typename?: 'UserServiceEdge', node: { __typename?: 'UserService', id: string, user: { __typename?: 'User', id: string, first_name: string | null, last_name: string | null, email: string } | null, subscription: { __typename?: 'SubscriptionModel', service_instance: { __typename?: 'ServiceInstance', id: string, name: string, service_definition: { __typename?: 'ServiceDefinition', identifier: ServiceDefinitionIdentifier } | null } } | null, user_service_capability: Array<{ __typename?: 'UserServiceCapability', id: string, generic_service_capability: { __typename?: 'GenericServiceCapability', id: string, name: string | null } | null, subscription_capability: { __typename?: 'SubscriptionCapability', id: string, service_capability: { __typename?: 'ServiceCapability', id: string, name: string | null } | null } | null } | null> | null } | null }> } | null };
+export type UserServicesFromSubscriptionQuery = { userServiceFromSubscription: { totalCount: number, edges: Array<{ node: { id: string, user: { id: string, first_name: string | null, last_name: string | null, email: string } | null, subscription: { service_instance: { id: string, name: string, service_definition: { identifier: Types.ServiceDefinitionIdentifier } | null } } | null, user_service_capability: Array<{ id: string, generic_service_capability: { id: string, name: string | null } | null, subscription_capability: { id: string, service_capability: { id: string, name: string | null } | null } | null } | null> | null } | null }> } | null };
 
 export type UserDeleteMutationVariables = Exact<{
-  id: Scalars['ID']['input'];
+  id: string;
 }>;
 
 
-export type UserDeleteMutation = { __typename?: 'Mutation', deleteUser: { __typename?: 'User', id: string } };
+export type UserDeleteMutation = { deleteUser: { id: string } };
 
 export type ChangeSelectedOrganizationMutationVariables = Exact<{
-  organization_id: Scalars['OrganizationId']['input'];
+  organization_id: any;
 }>;
 
 
-export type ChangeSelectedOrganizationMutation = { __typename?: 'Mutation', changeSelectedOrganization: { __typename?: 'User', id: string, selected_organization_id: any | null, selected_org_capabilities: Array<OrganizationCapability> | null } | null };
+export type ChangeSelectedOrganizationMutation = { changeSelectedOrganization: { id: string, selected_organization_id: any, selected_org_capabilities: Array<Types.OrganizationCapability> | null } | null };
 
 export type UserResendInviteMutationVariables = Exact<{
-  input: AddUserInput;
+  input: Types.AddUserInput;
 }>;
 
 
-export type UserResendInviteMutation = { __typename?: 'Mutation', addUser: { __typename?: 'User', id: string } | null };
+export type UserResendInviteMutation = { addUser: { id: string } | null };
 
 export type UserAdminResendInviteMutationVariables = Exact<{
-  input: AdminAddUserInput;
+  input: Types.AdminAddUserInput;
 }>;
 
 
-export type UserAdminResendInviteMutation = { __typename?: 'Mutation', adminAddUser: { __typename?: 'User', id: string } | null };
+export type UserAdminResendInviteMutation = { adminAddUser: { id: string } | null };
 
 export type PendingUserAcceptMutationVariables = Exact<{
-  user_id: Scalars['UserId']['input'];
-  organization_id: Scalars['OrganizationId']['input'];
+  user_id: any;
+  organization_id: any;
 }>;
 
 
-export type PendingUserAcceptMutation = { __typename?: 'Mutation', acceptPendingUserInOrganization: { __typename?: 'User', id: string } | null };
+export type PendingUserAcceptMutation = { acceptPendingUserInOrganization: { id: string } | null };
 
 export type PendingUserRemoveMutationVariables = Exact<{
-  user_id: Scalars['UserId']['input'];
-  organization_id: Scalars['OrganizationId']['input'];
+  user_id: any;
+  organization_id: any;
 }>;
 
 
-export type PendingUserRemoveMutation = { __typename?: 'Mutation', removePendingUserFromOrganization: { __typename?: 'User', id: string } | null };
+export type PendingUserRemoveMutation = { removePendingUserFromOrganization: { id: string } | null };
 
 export type PendingUsersBulkAcceptMutationVariables = Exact<{
-  ids: InputMaybe<Array<Scalars['UserId']['input']> | Scalars['UserId']['input']>;
-  searchTerm: InputMaybe<Scalars['String']['input']>;
-  filters: InputMaybe<Array<Filter> | Filter>;
-  excludedIds: InputMaybe<Array<Scalars['UserId']['input']> | Scalars['UserId']['input']>;
+  ids: Array<any> | any | null | undefined;
+  searchTerm: string | null | undefined;
+  filters: Array<Types.Filter> | Types.Filter | null | undefined;
+  excludedIds: Array<any> | any | null | undefined;
 }>;
 
 
-export type PendingUsersBulkAcceptMutation = { __typename?: 'Mutation', bulkAcceptPendingUserInOrganization: { __typename?: 'Success', success: boolean } | null };
+export type PendingUsersBulkAcceptMutation = { bulkAcceptPendingUserInOrganization: { success: boolean } | null };
 
 export type PendingUsersBulkRemoveMutationVariables = Exact<{
-  ids: InputMaybe<Array<Scalars['UserId']['input']> | Scalars['UserId']['input']>;
-  searchTerm: InputMaybe<Scalars['String']['input']>;
-  filters: InputMaybe<Array<Filter> | Filter>;
-  excludedIds: InputMaybe<Array<Scalars['UserId']['input']> | Scalars['UserId']['input']>;
+  ids: Array<any> | any | null | undefined;
+  searchTerm: string | null | undefined;
+  filters: Array<Types.Filter> | Types.Filter | null | undefined;
+  excludedIds: Array<any> | any | null | undefined;
 }>;
 
 
-export type PendingUsersBulkRemoveMutation = { __typename?: 'Mutation', bulkRemovePendingUserFromOrganization: { __typename?: 'Success', success: boolean } | null };
+export type PendingUsersBulkRemoveMutation = { bulkRemovePendingUserFromOrganization: { success: boolean } | null };
 
 export type UserCapabilitiesEditMutationVariables = Exact<{
-  id: Scalars['ID']['input'];
-  input: EditUserCapabilitiesInput;
+  id: string;
+  input: Types.EditUserCapabilitiesInput;
 }>;
 
 
-export type UserCapabilitiesEditMutation = { __typename?: 'Mutation', editUserCapabilities: { __typename?: 'User', id: string } };
+export type UserCapabilitiesEditMutation = { editUserCapabilities: { id: string } };
 
 export type UserAdminEditMutationVariables = Exact<{
-  id: Scalars['ID']['input'];
-  input: AdminEditUserInput;
+  id: string;
+  input: Types.AdminEditUserInput;
 }>;
 
 
-export type UserAdminEditMutation = { __typename?: 'Mutation', adminEditUser: { __typename?: 'User', id: string } };
+export type UserAdminEditMutation = { adminEditUser: { id: string } };
 
 export type UserOrganizationRemoveMutationVariables = Exact<{
-  user_id: Scalars['UserId']['input'];
-  organization_id: Scalars['OrganizationId']['input'];
+  user_id: any;
+  organization_id: any;
 }>;
 
 
-export type UserOrganizationRemoveMutation = { __typename?: 'Mutation', removeUserFromOrganization: { __typename?: 'User', id: string } | null };
+export type UserOrganizationRemoveMutation = { removeUserFromOrganization: { id: string } | null };
 
 export type PendingUserEventsSubscriptionVariables = Exact<{
-  organizationId: Scalars['ID']['input'];
+  organizationId: string;
 }>;
 
 
-export type PendingUserEventsSubscription = { __typename?: 'Subscription', UserPending: { __typename?: 'UserPendingSubscription', delete: { __typename?: 'User', id: string } | null, invalidate: { __typename?: 'OrganizationRef', id: string } | null } | null };
+export type PendingUserEventsSubscription = { UserPending: { delete: { id: string } | null, invalidate: { id: string } | null } | null };
 
 export type OrganizationUserEventsSubscriptionVariables = Exact<{
-  organizationId: Scalars['ID']['input'];
+  organizationId: string;
 }>;
 
 
-export type OrganizationUserEventsSubscription = { __typename?: 'Subscription', User: { __typename?: 'UserSubscription', add: { __typename?: 'User', id: string } | null } | null };
+export type OrganizationUserEventsSubscription = { User: { add: { id: string } | null } | null };
 
 export type AdminUserEventsSubscriptionVariables = Exact<{ [key: string]: never; }>;
 
 
-export type AdminUserEventsSubscription = { __typename?: 'Subscription', AdminUser: { __typename?: 'UserSubscription', add: { __typename?: 'User', id: string } | null } | null };
+export type AdminUserEventsSubscription = { AdminUser: { add: { id: string } | null } | null };
 
 export type UsersWithCapabilitiesInOrganizationQueryVariables = Exact<{
-  input: UsersWithCapabilitiesInOrganizationInput;
+  input: Types.UsersWithCapabilitiesInOrganizationInput;
 }>;
 
 
-export type UsersWithCapabilitiesInOrganizationQuery = { __typename?: 'Query', usersWithCapabilitiesInOrganization: Array<{ __typename?: 'OrganizationMemberContact', id: string, email: string, first_name: string | null, last_name: string | null }> };
+export type UsersWithCapabilitiesInOrganizationQuery = { usersWithCapabilitiesInOrganization: Array<{ id: string, email: string, first_name: string | null, last_name: string | null }> };
 
 export type UsersQueryVariables = Exact<{
-  first: Scalars['Int']['input'];
-  orderBy: UserOrdering;
-  orderMode: OrderingMode;
-  filters: InputMaybe<Array<Filter> | Filter>;
-  searchTerm: InputMaybe<Scalars['String']['input']>;
+  first: number;
+  orderBy: Types.UserOrdering;
+  orderMode: Types.OrderingMode;
+  filters: Array<Types.Filter> | Types.Filter | null | undefined;
+  searchTerm: string | null | undefined;
 }>;
 
 
-export type UsersQuery = { __typename?: 'Query', users: { __typename?: 'UserConnection', edges: Array<{ __typename?: 'UserEdge', node: { __typename?: 'User', id: string, email: string, status: UserAccountStatus | null } }> } };
+export type UsersQuery = { users: { edges: Array<{ node: { id: string, email: string, status: Types.UserAccountStatus | null } }> } };
 
 export type PendingUsersQueryVariables = Exact<{
-  first: Scalars['Int']['input'];
-  after: InputMaybe<Scalars['ID']['input']>;
-  orderBy: UserOrdering;
-  orderMode: OrderingMode;
-  filters: InputMaybe<Array<Filter> | Filter>;
-  searchTerm: InputMaybe<Scalars['String']['input']>;
+  first: number;
+  after: string | null | undefined;
+  orderBy: Types.UserOrdering;
+  orderMode: Types.OrderingMode;
+  filters: Array<Types.Filter> | Types.Filter | null | undefined;
+  searchTerm: string | null | undefined;
 }>;
 
 
-export type PendingUsersQuery = { __typename?: 'Query', pendingUsers: { __typename?: 'UserConnection', totalCount: number, edges: Array<{ __typename?: 'UserEdge', node: { __typename?: 'User', id: string, email: string, first_name: string | null, last_name: string | null } }> } };
+export type PendingUsersQuery = { pendingUsers: { totalCount: number, edges: Array<{ node: { id: string, email: string, first_name: string | null, last_name: string | null } }> } };
 
 export type UsersListQueryVariables = Exact<{
-  first: Scalars['Int']['input'];
-  after: InputMaybe<Scalars['ID']['input']>;
-  orderBy: UserOrdering;
-  orderMode: OrderingMode;
-  filters: InputMaybe<Array<Filter> | Filter>;
-  searchTerm: InputMaybe<Scalars['String']['input']>;
+  first: number;
+  after: string | null | undefined;
+  orderBy: Types.UserOrdering;
+  orderMode: Types.OrderingMode;
+  filters: Array<Types.Filter> | Types.Filter | null | undefined;
+  searchTerm: string | null | undefined;
 }>;
 
 
-export type UsersListQuery = { __typename?: 'Query', users: { __typename?: 'UserConnection', totalCount: number, edges: Array<{ __typename?: 'UserEdge', node: { __typename?: 'User', id: string, email: string, last_name: string | null, first_name: string | null, disabled: boolean | null, last_login: any | null, country: string | null, status: UserAccountStatus | null, invitation_date: any | null, organization_capabilities: Array<{ __typename?: 'OrganizationCapabilities', id: string, capabilities: Array<OrganizationCapability> | null, organization: { __typename?: 'Organization', id: string, name: string, personal_space: boolean } }> | null } }> } };
+export type UsersListQuery = { users: { totalCount: number, edges: Array<{ node: { id: string, email: string, last_name: string | null, first_name: string | null, disabled: boolean | null, last_login: any, country: string | null, status: Types.UserAccountStatus | null, invitation_date: any, organization_capabilities: Array<{ id: string, capabilities: Array<Types.OrganizationCapability> | null, organization: { id: string, name: string, personal_space: boolean } }> | null } }> } };
 
 export type VotingRoundCreateMutationVariables = Exact<{
-  input: CreateVotingRoundInput;
+  input: Types.CreateVotingRoundInput;
 }>;
 
 
-export type VotingRoundCreateMutation = { __typename?: 'Mutation', createVotingRound: { __typename?: 'VotingRound', id: string, service_instance_id: any, name: string, description: string | null, status: VotingRoundStatus, theme: VotingRoundTheme, opened_at: any | null, closed_at: any | null, created_at: any } };
+export type VotingRoundCreateMutation = { createVotingRound: { id: string, service_instance_id: any, name: string, description: string | null, status: Types.VotingRoundStatus, theme: Types.VotingRoundTheme, opened_at: any, closed_at: any, created_at: any } };
 
 export type VotingRoundUpdateMutationVariables = Exact<{
-  id: Scalars['VotingRoundId']['input'];
-  input: UpdateVotingRoundInput;
+  id: any;
+  input: Types.UpdateVotingRoundInput;
 }>;
 
 
-export type VotingRoundUpdateMutation = { __typename?: 'Mutation', updateVotingRound: { __typename?: 'VotingRound', id: string, service_instance_id: any, name: string, description: string | null, status: VotingRoundStatus, theme: VotingRoundTheme, opened_at: any | null, closed_at: any | null, created_at: any } };
+export type VotingRoundUpdateMutation = { updateVotingRound: { id: string, service_instance_id: any, name: string, description: string | null, status: Types.VotingRoundStatus, theme: Types.VotingRoundTheme, opened_at: any, closed_at: any, created_at: any } };
 
 export type VotingRoundSetStatusMutationVariables = Exact<{
-  id: Scalars['VotingRoundId']['input'];
-  status: VotingRoundStatus;
+  id: any;
+  status: Types.VotingRoundStatus;
 }>;
 
 
-export type VotingRoundSetStatusMutation = { __typename?: 'Mutation', setVotingRoundStatus: Array<{ __typename?: 'VotingRound', id: string, service_instance_id: any, name: string, description: string | null, status: VotingRoundStatus, theme: VotingRoundTheme, opened_at: any | null, closed_at: any | null, created_at: any }> };
+export type VotingRoundSetStatusMutation = { setVotingRoundStatus: Array<{ id: string, service_instance_id: any, name: string, description: string | null, status: Types.VotingRoundStatus, theme: Types.VotingRoundTheme, opened_at: any, closed_at: any, created_at: any }> };
 
 export type VotingRoundDeleteMutationVariables = Exact<{
-  id: Scalars['VotingRoundId']['input'];
+  id: any;
 }>;
 
 
-export type VotingRoundDeleteMutation = { __typename?: 'Mutation', deleteVotingRound: { __typename?: 'VotingRound', id: string } };
+export type VotingRoundDeleteMutation = { deleteVotingRound: { id: string } };
 
 export type VotableFeatureCreateMutationVariables = Exact<{
-  input: CreateVotableFeatureInput;
-  document: InputMaybe<Array<Scalars['Upload']['input']> | Scalars['Upload']['input']>;
+  input: Types.CreateVotableFeatureInput;
+  document: Array<any> | any | null | undefined;
 }>;
 
 
-export type VotableFeatureCreateMutation = { __typename?: 'Mutation', createVotableFeature: { __typename?: 'VotableFeature', id: string, voting_round_id: any, title: string, short_description: string, description: string, product: FiligranProduct, illustration_document_id: any | null, position: number, active: boolean, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> } };
+export type VotableFeatureCreateMutation = { createVotableFeature: { id: string, voting_round_id: any, title: string, short_description: string, description: string, product: Types.FiligranProduct, illustration_document_id: any, position: number, active: boolean, use_cases: Array<{ id: string, name: string, color: string }> } };
 
 export type VotableFeatureUpdateMutationVariables = Exact<{
-  id: Scalars['VotableFeatureId']['input'];
-  input: UpdateVotableFeatureInput;
-  document: InputMaybe<Array<Scalars['Upload']['input']> | Scalars['Upload']['input']>;
+  id: any;
+  input: Types.UpdateVotableFeatureInput;
+  document: Array<any> | any | null | undefined;
 }>;
 
 
-export type VotableFeatureUpdateMutation = { __typename?: 'Mutation', updateVotableFeature: { __typename?: 'VotableFeature', id: string, voting_round_id: any, title: string, short_description: string, description: string, product: FiligranProduct, illustration_document_id: any | null, position: number, active: boolean, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> } };
+export type VotableFeatureUpdateMutation = { updateVotableFeature: { id: string, voting_round_id: any, title: string, short_description: string, description: string, product: Types.FiligranProduct, illustration_document_id: any, position: number, active: boolean, use_cases: Array<{ id: string, name: string, color: string }> } };
 
 export type VotableFeatureDeleteMutationVariables = Exact<{
-  id: Scalars['VotableFeatureId']['input'];
+  id: any;
 }>;
 
 
-export type VotableFeatureDeleteMutation = { __typename?: 'Mutation', deleteVotableFeature: { __typename?: 'VotableFeature', id: string } };
+export type VotableFeatureDeleteMutation = { deleteVotableFeature: { id: string } };
 
-export type VotableFeatureAdminRowFragment = { __typename?: 'VotableFeature', id: string, voting_round_id: any, title: string, short_description: string, description: string, product: FiligranProduct, illustration_document_id: any | null, position: number, active: boolean, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> };
+export type VotableFeatureAdminRowFragment = { id: string, voting_round_id: any, title: string, short_description: string, description: string, product: Types.FiligranProduct, illustration_document_id: any, position: number, active: boolean, use_cases: Array<{ id: string, name: string, color: string }> };
 
-export type VotingRoundRowFragment = { __typename?: 'VotingRound', id: string, service_instance_id: any, name: string, description: string | null, status: VotingRoundStatus, theme: VotingRoundTheme, opened_at: any | null, closed_at: any | null, created_at: any };
+export type VotingRoundRowFragment = { id: string, service_instance_id: any, name: string, description: string | null, status: Types.VotingRoundStatus, theme: Types.VotingRoundTheme, opened_at: any, closed_at: any, created_at: any };
 
 export type VotingRoundsListQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type VotingRoundsListQuery = { __typename?: 'Query', votingRounds: Array<{ __typename?: 'VotingRound', feature_count: number, id: string, service_instance_id: any, name: string, description: string | null, status: VotingRoundStatus, theme: VotingRoundTheme, opened_at: any | null, closed_at: any | null, created_at: any }> };
+export type VotingRoundsListQuery = { votingRounds: Array<{ feature_count: number, id: string, service_instance_id: any, name: string, description: string | null, status: Types.VotingRoundStatus, theme: Types.VotingRoundTheme, opened_at: any, closed_at: any, created_at: any }> };
 
 export type VotingRoundDetailQueryVariables = Exact<{
-  id: Scalars['VotingRoundId']['input'];
+  id: any;
 }>;
 
 
-export type VotingRoundDetailQuery = { __typename?: 'Query', votingRound: { __typename?: 'VotingRound', id: string, service_instance_id: any, name: string, description: string | null, status: VotingRoundStatus, theme: VotingRoundTheme, opened_at: any | null, closed_at: any | null, created_at: any, features: Array<{ __typename?: 'VotableFeature', id: string, voting_round_id: any, title: string, short_description: string, description: string, product: FiligranProduct, illustration_document_id: any | null, position: number, active: boolean, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> }> } | null };
+export type VotingRoundDetailQuery = { votingRound: { id: string, service_instance_id: any, name: string, description: string | null, status: Types.VotingRoundStatus, theme: Types.VotingRoundTheme, opened_at: any, closed_at: any, created_at: any, features: Array<{ id: string, voting_round_id: any, title: string, short_description: string, description: string, product: Types.FiligranProduct, illustration_document_id: any, position: number, active: boolean, use_cases: Array<{ id: string, name: string, color: string }> }> } | null };
 
 export type VotingRoundRankingQueryVariables = Exact<{
-  id: Scalars['VotingRoundId']['input'];
+  id: any;
 }>;
 
 
-export type VotingRoundRankingQuery = { __typename?: 'Query', votingRoundResults: { __typename?: 'VotingRoundResults', total_voters: number, round: { __typename?: 'VotingRound', id: string, name: string, status: VotingRoundStatus }, results: Array<{ __typename?: 'VotableFeatureResult', vote_count: number, feature: { __typename?: 'VotableFeature', id: string, voting_round_id: any, title: string, short_description: string, description: string, product: FiligranProduct, illustration_document_id: any | null, position: number, active: boolean, use_cases: Array<{ __typename?: 'UseCase', id: string, name: string, color: string }> } }> } };
+export type VotingRoundRankingQuery = { votingRoundResults: { total_voters: number, round: { id: string, name: string, status: Types.VotingRoundStatus }, results: Array<{ vote_count: number, feature: { id: string, voting_round_id: any, title: string, short_description: string, description: string, product: Types.FiligranProduct, illustration_document_id: any, position: number, active: boolean, use_cases: Array<{ id: string, name: string, color: string }> } }> } };
 
 export type EpicCreateMutationVariables = Exact<{
-  input: CreateEpicInput;
+  input: Types.CreateEpicInput;
 }>;
 
 
-export type EpicCreateMutation = { __typename?: 'Mutation', createEpic: { __typename?: 'Epic', id: string, short_description: string, description: string, problem_to_solve: string, proposed_solution: string, expected_value: string, title: string, timeline: Timeline, edition_type: EditionType, products: Array<FiligranProduct>, slack_link: string | null, active: boolean, epic_type: EpicType, created_at: any, updated_at: any | null } };
+export type EpicCreateMutation = { createEpic: { id: string, short_description: string, description: string, problem_to_solve: string, proposed_solution: string, expected_value: string, title: string, timeline: Types.Timeline, edition_type: Types.EditionType, products: Array<Types.FiligranProduct>, slack_link: string | null, active: boolean, epic_type: Types.EpicType, created_at: any, updated_at: any } };
 
 export type EpicUpdateMutationVariables = Exact<{
-  id: Scalars['ID']['input'];
-  input: UpdateEpicInput;
+  id: string;
+  input: Types.UpdateEpicInput;
 }>;
 
 
-export type EpicUpdateMutation = { __typename?: 'Mutation', updateEpic: { __typename?: 'Epic', id: string, short_description: string, description: string, problem_to_solve: string, proposed_solution: string, expected_value: string, title: string, timeline: Timeline, edition_type: EditionType, products: Array<FiligranProduct>, slack_link: string | null, active: boolean, epic_type: EpicType, created_at: any, updated_at: any | null } };
+export type EpicUpdateMutation = { updateEpic: { id: string, short_description: string, description: string, problem_to_solve: string, proposed_solution: string, expected_value: string, title: string, timeline: Types.Timeline, edition_type: Types.EditionType, products: Array<Types.FiligranProduct>, slack_link: string | null, active: boolean, epic_type: Types.EpicType, created_at: any, updated_at: any } };
 
 export type EpicDeleteMutationVariables = Exact<{
-  id: Scalars['ID']['input'];
+  id: string;
 }>;
 
 
-export type EpicDeleteMutation = { __typename?: 'Mutation', deleteEpic: { __typename?: 'Epic', id: string } | null };
+export type EpicDeleteMutation = { deleteEpic: { id: string } | null };
 
-export type EpicFieldsFragment = { __typename?: 'Epic', id: string, short_description: string, description: string, problem_to_solve: string, proposed_solution: string, expected_value: string, title: string, timeline: Timeline, edition_type: EditionType, products: Array<FiligranProduct>, slack_link: string | null, active: boolean, epic_type: EpicType, created_at: any, updated_at: any | null };
+export type EpicFieldsFragment = { id: string, short_description: string, description: string, problem_to_solve: string, proposed_solution: string, expected_value: string, title: string, timeline: Types.Timeline, edition_type: Types.EditionType, products: Array<Types.FiligranProduct>, slack_link: string | null, active: boolean, epic_type: Types.EpicType, created_at: any, updated_at: any };
 
 export type EpicCountPerTimelineQueryQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type EpicCountPerTimelineQueryQuery = { __typename?: 'Query', countEpicsPerTimeline: Array<{ __typename?: 'EpicCountPerTimeline', timeline: Timeline, count: number }> };
+export type EpicCountPerTimelineQueryQuery = { countEpicsPerTimeline: Array<{ timeline: Types.Timeline, count: number }> };
 
 export type EpicsQueryVariables = Exact<{
-  count: Scalars['Int']['input'];
-  orderBy: EpicOrdering;
-  orderMode: OrderingMode;
-  searchTerm: InputMaybe<Scalars['String']['input']>;
+  count: number;
+  orderBy: Types.EpicOrdering;
+  orderMode: Types.OrderingMode;
+  searchTerm: string | null | undefined;
 }>;
 
 
-export type EpicsQuery = { __typename?: 'Query', epics: { __typename?: 'EpicConnection', totalCount: number, edges: Array<{ __typename?: 'EpicEdge', node: { __typename?: 'Epic', id: string, short_description: string, description: string, problem_to_solve: string, proposed_solution: string, expected_value: string, title: string, timeline: Timeline, edition_type: EditionType, products: Array<FiligranProduct>, slack_link: string | null, active: boolean, epic_type: EpicType, created_at: any, updated_at: any | null } }> } | null };
+export type EpicsQuery = { epics: { totalCount: number, edges: Array<{ node: { id: string, short_description: string, description: string, problem_to_solve: string, proposed_solution: string, expected_value: string, title: string, timeline: Types.Timeline, edition_type: Types.EditionType, products: Array<Types.FiligranProduct>, slack_link: string | null, active: boolean, epic_type: Types.EpicType, created_at: any, updated_at: any } }> } | null };
 
 
-export const AdminRegisteredPlatformRowFragmentDoc = `
+export class TypedDocumentString<TResult, TVariables>
+  extends String
+  implements DocumentTypeDecoration<TResult, TVariables>
+{
+  __apiType?: NonNullable<DocumentTypeDecoration<TResult, TVariables>['__apiType']>;
+  private value: string;
+  public __meta__?: Record<string, any> | undefined;
+
+  constructor(value: string, __meta__?: Record<string, any> | undefined) {
+    super(value);
+    this.value = value;
+    this.__meta__ = __meta__;
+  }
+
+  override toString(): string & DocumentTypeDecoration<TResult, TVariables> {
+    return this.value;
+  }
+}
+export const AdminRegisteredPlatformRowFragmentDoc = new TypedDocumentString(`
     fragment AdminRegisteredPlatformRow on AdminRegisteredPlatform {
   service_instance_id
   platform_id
@@ -5497,8 +5703,8 @@ export const AdminRegisteredPlatformRowFragmentDoc = `
   }
   is_trial
 }
-    `;
-export const ApiTokenRowFragmentDoc = `
+    `, {"fragmentName":"AdminRegisteredPlatformRow"});
+export const ApiTokenRowFragmentDoc = new TypedDocumentString(`
     fragment ApiTokenRow on ApiToken {
   id
   name
@@ -5511,16 +5717,16 @@ export const ApiTokenRowFragmentDoc = `
   created_at
   revoked_at
 }
-    `;
-export const CompetitorRowFragmentDoc = `
+    `, {"fragmentName":"ApiTokenRow"});
+export const CompetitorRowFragmentDoc = new TypedDocumentString(`
     fragment CompetitorRow on Competitor {
   id
   name
   domain
   tier
 }
-    `;
-export const TrialsProductFragmentDoc = `
+    `, {"fragmentName":"CompetitorRow"});
+export const TrialsProductFragmentDoc = new TypedDocumentString(`
     fragment TrialsProduct on DeploymentRequest {
   id
   platform_identifier
@@ -5529,8 +5735,8 @@ export const TrialsProductFragmentDoc = `
   platform_url
   url
 }
-    `;
-export const TrialsRowFragmentDoc = `
+    `, {"fragmentName":"TrialsProduct"});
+export const TrialsRowFragmentDoc = new TypedDocumentString(`
     fragment TrialsRow on DeploymentRequest {
   id
   service_instance_id
@@ -5549,16 +5755,23 @@ export const TrialsRowFragmentDoc = `
     ...TrialsProduct
   }
 }
-    ${TrialsProductFragmentDoc}`;
-export const TrialsQuotaFragmentDoc = `
+    fragment TrialsProduct on DeploymentRequest {
+  id
+  platform_identifier
+  hub_status
+  platform_id
+  platform_url
+  url
+}`, {"fragmentName":"TrialsRow"});
+export const TrialsQuotaFragmentDoc = new TypedDocumentString(`
     fragment TrialsQuota on DeploymentAvailability {
   id
   region
   availableCount
   capacity
 }
-    `;
-export const XtmPlatformBundleProductFragmentDoc = `
+    `, {"fragmentName":"TrialsQuota"});
+export const XtmPlatformBundleProductFragmentDoc = new TypedDocumentString(`
     fragment XtmPlatformBundleProduct on DeploymentRequest {
   platform_identifier
   service_instance_id
@@ -5576,8 +5789,8 @@ export const XtmPlatformBundleProductFragmentDoc = `
     }
   }
 }
-    `;
-export const XtmPlatformBundleDetailsFragmentDoc = `
+    `, {"fragmentName":"XtmPlatformBundleProduct"});
+export const XtmPlatformBundleDetailsFragmentDoc = new TypedDocumentString(`
     fragment XtmPlatformBundleDetails on DeploymentRequest {
   id
   service_instance_id
@@ -5592,15 +5805,31 @@ export const XtmPlatformBundleDetailsFragmentDoc = `
     ...XtmPlatformBundleProduct
   }
 }
-    ${XtmPlatformBundleProductFragmentDoc}`;
-export const XtmoneIntegrationStatusEntryFragmentDoc = `
+    fragment XtmPlatformBundleProduct on DeploymentRequest {
+  platform_identifier
+  service_instance_id
+  url
+  service_instance {
+    name
+  }
+  registered_platform {
+    status
+    last_connectivity_check
+    url
+    myGroups {
+      id
+      name
+    }
+  }
+}`, {"fragmentName":"XtmPlatformBundleDetails"});
+export const XtmoneIntegrationStatusEntryFragmentDoc = new TypedDocumentString(`
     fragment XtmoneIntegrationStatusEntry on XtmoneIntegrationStatusEntry {
   status
   connected
   last_checked_at
 }
-    `;
-export const XtmoneIntegrationStatusFragmentDoc = `
+    `, {"fragmentName":"XtmoneIntegrationStatusEntry"});
+export const XtmoneIntegrationStatusFragmentDoc = new TypedDocumentString(`
     fragment XtmoneIntegrationStatus on XtmoneIntegrationStatus {
   opencti {
     ...XtmoneIntegrationStatusEntry
@@ -5611,8 +5840,12 @@ export const XtmoneIntegrationStatusFragmentDoc = `
   linked
   last_checked_at
 }
-    ${XtmoneIntegrationStatusEntryFragmentDoc}`;
-export const DocumentItemFragmentDoc = `
+    fragment XtmoneIntegrationStatusEntry on XtmoneIntegrationStatusEntry {
+  status
+  connected
+  last_checked_at
+}`, {"fragmentName":"XtmoneIntegrationStatus"});
+export const DocumentItemFragmentDoc = new TypedDocumentString(`
     fragment DocumentItem on Document {
   __typename
   id
@@ -5716,8 +5949,8 @@ export const DocumentItemFragmentDoc = `
     entity_types
   }
 }
-    `;
-export const PublicDocumentListItemFragmentDoc = `
+    `, {"fragmentName":"DocumentItem"});
+export const PublicDocumentListItemFragmentDoc = new TypedDocumentString(`
     fragment PublicDocumentListItem on Document {
   __typename
   id
@@ -5752,14 +5985,47 @@ export const PublicDocumentListItemFragmentDoc = `
     entity_types
   }
 }
-    `;
-export const HomepageResourceDocumentFragmentDoc = `
+    `, {"fragmentName":"PublicDocumentListItem"});
+export const HomepageResourceDocumentFragmentDoc = new TypedDocumentString(`
     fragment HomepageResourceDocument on Document {
   ...PublicDocumentListItem
   service_instance_id
 }
-    ${PublicDocumentListItemFragmentDoc}`;
-export const HomepageDocumentFragmentDoc = `
+    fragment PublicDocumentListItem on Document {
+  __typename
+  id
+  name
+  short_description
+  slug
+  children_documents {
+    id
+    image_type
+  }
+  use_cases {
+    id
+    name
+    color
+  }
+  uploader {
+    first_name
+    last_name
+    picture
+  }
+  status
+  type
+  ... on Integration {
+    integration_type
+  }
+  ... on Connector {
+    product_version
+    verified
+    manager_supported
+  }
+  ... on CustomView {
+    entity_types
+  }
+}`, {"fragmentName":"HomepageResourceDocument"});
+export const HomepageDocumentFragmentDoc = new TypedDocumentString(`
     fragment HomepageDocument on Document {
   id
   name
@@ -5781,8 +6047,8 @@ export const HomepageDocumentFragmentDoc = `
     manager_supported
   }
 }
-    `;
-export const PublicDocumentByServiceSlugItemFragmentDoc = `
+    `, {"fragmentName":"HomepageDocument"});
+export const PublicDocumentByServiceSlugItemFragmentDoc = new TypedDocumentString(`
     fragment PublicDocumentByServiceSlugItem on Document {
   __typename
   id
@@ -5868,8 +6134,8 @@ export const PublicDocumentByServiceSlugItemFragmentDoc = `
     entity_types
   }
 }
-    `;
-export const VotableFeaturePublicFragmentDoc = `
+    `, {"fragmentName":"PublicDocumentByServiceSlugItem"});
+export const VotableFeaturePublicFragmentDoc = new TypedDocumentString(`
     fragment VotableFeaturePublic on VotableFeature {
   id
   title
@@ -5885,8 +6151,8 @@ export const VotableFeaturePublicFragmentDoc = `
   position
   has_my_vote
 }
-    `;
-export const CurrentUserFragmentDoc = `
+    `, {"fragmentName":"VotableFeaturePublic"});
+export const CurrentUserFragmentDoc = new TypedDocumentString(`
     fragment CurrentUser on User {
   id
   email
@@ -5906,8 +6172,8 @@ export const CurrentUserFragmentDoc = `
   selected_org_capabilities
   has_replied_satisfaction
 }
-    `;
-export const NewsFeedItemRowFragmentDoc = `
+    `, {"fragmentName":"CurrentUser"});
+export const NewsFeedItemRowFragmentDoc = new TypedDocumentString(`
     fragment NewsFeedItemRow on NewsFeedItem {
   id
   title
@@ -5920,8 +6186,8 @@ export const NewsFeedItemRowFragmentDoc = `
     value
   }
 }
-    `;
-export const OrganizationSubscribedServiceRowFragmentDoc = `
+    `, {"fragmentName":"NewsFeedItemRow"});
+export const OrganizationSubscribedServiceRowFragmentDoc = new TypedDocumentString(`
     fragment OrganizationSubscribedServiceRow on SubscriptionModel {
   id
   start_date
@@ -5937,16 +6203,16 @@ export const OrganizationSubscribedServiceRowFragmentDoc = `
     }
   }
 }
-    `;
-export const OrganizationItemFragmentDoc = `
+    `, {"fragmentName":"OrganizationSubscribedServiceRow"});
+export const OrganizationItemFragmentDoc = new TypedDocumentString(`
     fragment OrganizationItem on Organization {
   id
   name
   domains
   personal_space
 }
-    `;
-export const RegisteredPlatformDetailsFragmentDoc = `
+    `, {"fragmentName":"OrganizationItem"});
+export const RegisteredPlatformDetailsFragmentDoc = new TypedDocumentString(`
     fragment RegisteredPlatformDetails on RegisteredPlatform {
   id
   service_instance_id
@@ -5984,8 +6250,8 @@ export const RegisteredPlatformDetailsFragmentDoc = `
     name
   }
 }
-    `;
-export const SaasPlatformRowFragmentDoc = `
+    `, {"fragmentName":"RegisteredPlatformDetails"});
+export const SaasPlatformRowFragmentDoc = new TypedDocumentString(`
     fragment SaasPlatformRow on SaasPlatform {
   id
   product
@@ -6020,14 +6286,14 @@ export const SaasPlatformRowFragmentDoc = `
     }
   }
 }
-    `;
-export const SaasPlatformQuickFilterCountFragmentDoc = `
+    `, {"fragmentName":"SaasPlatformRow"});
+export const SaasPlatformQuickFilterCountFragmentDoc = new TypedDocumentString(`
     fragment SaasPlatformQuickFilterCount on FacetBucket {
   value
   count
 }
-    `;
-export const SeoServiceInstanceItemFragmentDoc = `
+    `, {"fragmentName":"SaasPlatformQuickFilterCount"});
+export const SeoServiceInstanceItemFragmentDoc = new TypedDocumentString(`
     fragment SeoServiceInstanceItem on SeoServiceInstance {
   id
   name
@@ -6044,16 +6310,16 @@ export const SeoServiceInstanceItemFragmentDoc = `
     name
   }
 }
-    `;
-export const SeoServiceInstanceMetadataItemFragmentDoc = `
+    `, {"fragmentName":"SeoServiceInstanceItem"});
+export const SeoServiceInstanceMetadataItemFragmentDoc = new TypedDocumentString(`
     fragment SeoServiceInstanceMetadataItem on SeoServiceInstanceMetadata {
   service_instance_id
   language
   meta_title
   meta_description
 }
-    `;
-export const ServiceInstanceItemFragmentDoc = `
+    `, {"fragmentName":"SeoServiceInstanceMetadataItem"});
+export const ServiceInstanceItemFragmentDoc = new TypedDocumentString(`
     fragment ServiceInstanceItem on ServiceInstance {
   id
   name
@@ -6064,8 +6330,8 @@ export const ServiceInstanceItemFragmentDoc = `
     identifier
   }
 }
-    `;
-export const ServiceInstanceWithCapabilitiesItemFragmentDoc = `
+    `, {"fragmentName":"ServiceInstanceItem"});
+export const ServiceInstanceWithCapabilitiesItemFragmentDoc = new TypedDocumentString(`
     fragment ServiceInstanceWithCapabilitiesItem on ServiceInstance {
   id
   name
@@ -6079,8 +6345,8 @@ export const ServiceInstanceWithCapabilitiesItemFragmentDoc = `
     }
   }
 }
-    `;
-export const AdminServiceInstanceItemFragmentDoc = `
+    `, {"fragmentName":"ServiceInstanceWithCapabilitiesItem"});
+export const AdminServiceInstanceItemFragmentDoc = new TypedDocumentString(`
     fragment AdminServiceInstanceItem on ServiceInstance {
   id
   name
@@ -6103,15 +6369,15 @@ export const AdminServiceInstanceItemFragmentDoc = `
   slug
   ordering
 }
-    `;
-export const SolutionCategoryRowFragmentDoc = `
+    `, {"fragmentName":"AdminServiceInstanceItem"});
+export const SolutionCategoryRowFragmentDoc = new TypedDocumentString(`
     fragment SolutionCategoryRow on SolutionCategory {
   id
   name
   product
 }
-    `;
-export const SubscriptionItemFragmentDoc = `
+    `, {"fragmentName":"SolutionCategoryRow"});
+export const SubscriptionItemFragmentDoc = new TypedDocumentString(`
     fragment SubscriptionItem on SubscriptionModel {
   id
   organization {
@@ -6134,16 +6400,16 @@ export const SubscriptionItemFragmentDoc = `
   start_date
   end_date
 }
-    `;
-export const UseCaseRowFragmentDoc = `
+    `, {"fragmentName":"SubscriptionItem"});
+export const UseCaseRowFragmentDoc = new TypedDocumentString(`
     fragment UseCaseRow on UseCase {
   id
   name
   color
   product
 }
-    `;
-export const UserServiceItemFragmentDoc = `
+    `, {"fragmentName":"UseCaseRow"});
+export const UserServiceItemFragmentDoc = new TypedDocumentString(`
     fragment UserServiceItem on UserService {
   id
   user {
@@ -6176,8 +6442,8 @@ export const UserServiceItemFragmentDoc = `
     }
   }
 }
-    `;
-export const VotableFeatureAdminRowFragmentDoc = `
+    `, {"fragmentName":"UserServiceItem"});
+export const VotableFeatureAdminRowFragmentDoc = new TypedDocumentString(`
     fragment VotableFeatureAdminRow on VotableFeature {
   id
   voting_round_id
@@ -6194,8 +6460,8 @@ export const VotableFeatureAdminRowFragmentDoc = `
   position
   active
 }
-    `;
-export const VotingRoundRowFragmentDoc = `
+    `, {"fragmentName":"VotableFeatureAdminRow"});
+export const VotingRoundRowFragmentDoc = new TypedDocumentString(`
     fragment VotingRoundRow on VotingRound {
   id
   service_instance_id
@@ -6207,8 +6473,8 @@ export const VotingRoundRowFragmentDoc = `
   closed_at
   created_at
 }
-    `;
-export const EpicFieldsFragmentDoc = `
+    `, {"fragmentName":"VotingRoundRow"});
+export const EpicFieldsFragmentDoc = new TypedDocumentString(`
     fragment EpicFields on Epic {
   id
   short_description
@@ -6226,14 +6492,14 @@ export const EpicFieldsFragmentDoc = `
   created_at
   updated_at
 }
-    `;
-export const AdminUnregisterPlatformDocument = `
+    `, {"fragmentName":"EpicFields"});
+export const AdminUnregisterPlatformDocument = new TypedDocumentString(`
     mutation AdminUnregisterPlatform($serviceInstanceId: ServiceInstanceId!) {
   adminUnregisterPlatform(serviceInstanceId: $serviceInstanceId) {
     success
   }
 }
-    `;
+    `);
 
 export const useAdminUnregisterPlatformMutation = <
       TError = unknown,
@@ -6256,7 +6522,7 @@ useAdminUnregisterPlatformMutation.getKey = () => ['AdminUnregisterPlatform'];
 useAdminUnregisterPlatformMutation.getRootKey = () => ['AdminUnregisterPlatform'] as const;
 useAdminUnregisterPlatformMutation.fetcher = (client: GraphQLClient, variables: AdminUnregisterPlatformMutationVariables, headers?: RequestInit['headers']) => fetcher<AdminUnregisterPlatformMutation, AdminUnregisterPlatformMutationVariables>(client, AdminUnregisterPlatformDocument, variables, headers);
 
-export const AdminRegisteredPlatformsDocument = `
+export const AdminRegisteredPlatformsDocument = new TypedDocumentString(`
     query AdminRegisteredPlatforms($first: Int!, $after: ID, $orderBy: AdminRegisteredPlatformOrdering!, $orderMode: OrderingMode!, $searchTerm: String, $filter: AdminRegisteredPlatformsFilter) {
   adminRegisteredPlatforms(
     first: $first
@@ -6274,7 +6540,34 @@ export const AdminRegisteredPlatformsDocument = `
     }
   }
 }
-    ${AdminRegisteredPlatformRowFragmentDoc}`;
+    fragment AdminRegisteredPlatformRow on AdminRegisteredPlatform {
+  service_instance_id
+  platform_id
+  title
+  url
+  identifier
+  version
+  contract
+  commercial_model
+  tenant_id
+  tenant_name
+  status
+  last_connectivity_check
+  organization {
+    id
+    name
+  }
+  registerer {
+    id
+    email
+    first_name
+    last_name
+  }
+  credential {
+    kind
+  }
+  is_trial
+}`);
 
 export const useAdminRegisteredPlatformsQuery = <
       TData = AdminRegisteredPlatformsQuery,
@@ -6321,7 +6614,7 @@ useInfiniteAdminRegisteredPlatformsQuery.getKey = (variables: AdminRegisteredPla
 useInfiniteAdminRegisteredPlatformsQuery.getRootKey = () => ['AdminRegisteredPlatforms.infinite'] as const;
 useAdminRegisteredPlatformsQuery.fetcher = (client: GraphQLClient, variables: AdminRegisteredPlatformsQueryVariables, headers?: RequestInit['headers']) => fetcher<AdminRegisteredPlatformsQuery, AdminRegisteredPlatformsQueryVariables>(client, AdminRegisteredPlatformsDocument, variables, headers);
 
-export const ApiTokenCreateDocument = `
+export const ApiTokenCreateDocument = new TypedDocumentString(`
     mutation ApiTokenCreate($input: CreateApiTokenInput!) {
   createApiToken(input: $input) {
     token
@@ -6330,7 +6623,18 @@ export const ApiTokenCreateDocument = `
     }
   }
 }
-    ${ApiTokenRowFragmentDoc}`;
+    fragment ApiTokenRow on ApiToken {
+  id
+  name
+  token_prefix
+  scope
+  organization_id
+  organization_name
+  expires_at
+  last_used_at
+  created_at
+  revoked_at
+}`);
 
 export const useApiTokenCreateMutation = <
       TError = unknown,
@@ -6353,13 +6657,24 @@ useApiTokenCreateMutation.getKey = () => ['ApiTokenCreate'];
 useApiTokenCreateMutation.getRootKey = () => ['ApiTokenCreate'] as const;
 useApiTokenCreateMutation.fetcher = (client: GraphQLClient, variables: ApiTokenCreateMutationVariables, headers?: RequestInit['headers']) => fetcher<ApiTokenCreateMutation, ApiTokenCreateMutationVariables>(client, ApiTokenCreateDocument, variables, headers);
 
-export const ApiTokenRevokeDocument = `
+export const ApiTokenRevokeDocument = new TypedDocumentString(`
     mutation ApiTokenRevoke($id: ApiTokenId!) {
   revokeApiToken(id: $id) {
     ...ApiTokenRow
   }
 }
-    ${ApiTokenRowFragmentDoc}`;
+    fragment ApiTokenRow on ApiToken {
+  id
+  name
+  token_prefix
+  scope
+  organization_id
+  organization_name
+  expires_at
+  last_used_at
+  created_at
+  revoked_at
+}`);
 
 export const useApiTokenRevokeMutation = <
       TError = unknown,
@@ -6382,13 +6697,24 @@ useApiTokenRevokeMutation.getKey = () => ['ApiTokenRevoke'];
 useApiTokenRevokeMutation.getRootKey = () => ['ApiTokenRevoke'] as const;
 useApiTokenRevokeMutation.fetcher = (client: GraphQLClient, variables: ApiTokenRevokeMutationVariables, headers?: RequestInit['headers']) => fetcher<ApiTokenRevokeMutation, ApiTokenRevokeMutationVariables>(client, ApiTokenRevokeDocument, variables, headers);
 
-export const ApiTokensDocument = `
+export const ApiTokensDocument = new TypedDocumentString(`
     query ApiTokens {
   apiTokens {
     ...ApiTokenRow
   }
 }
-    ${ApiTokenRowFragmentDoc}`;
+    fragment ApiTokenRow on ApiToken {
+  id
+  name
+  token_prefix
+  scope
+  organization_id
+  organization_name
+  expires_at
+  last_used_at
+  created_at
+  revoked_at
+}`);
 
 export const useApiTokensQuery = <
       TData = ApiTokensQuery,
@@ -6435,13 +6761,13 @@ useInfiniteApiTokensQuery.getKey = (variables?: ApiTokensQueryVariables) => vari
 useInfiniteApiTokensQuery.getRootKey = () => ['ApiTokens.infinite'] as const;
 useApiTokensQuery.fetcher = (client: GraphQLClient, variables?: ApiTokensQueryVariables, headers?: RequestInit['headers']) => fetcher<ApiTokensQuery, ApiTokensQueryVariables>(client, ApiTokensDocument, variables, headers);
 
-export const LoginDocument = `
+export const LoginDocument = new TypedDocumentString(`
     mutation Login($email: String!, $password: String!) {
   login(email: $email, password: $password) {
     id
   }
 }
-    `;
+    `);
 
 export const useLoginMutation = <
       TError = unknown,
@@ -6464,11 +6790,11 @@ useLoginMutation.getKey = () => ['Login'];
 useLoginMutation.getRootKey = () => ['Login'] as const;
 useLoginMutation.fetcher = (client: GraphQLClient, variables: LoginMutationVariables, headers?: RequestInit['headers']) => fetcher<LoginMutation, LoginMutationVariables>(client, LoginDocument, variables, headers);
 
-export const LogoutDocument = `
+export const LogoutDocument = new TypedDocumentString(`
     mutation Logout {
   logout
 }
-    `;
+    `);
 
 export const useLogoutMutation = <
       TError = unknown,
@@ -6491,13 +6817,18 @@ useLogoutMutation.getKey = () => ['Logout'];
 useLogoutMutation.getRootKey = () => ['Logout'] as const;
 useLogoutMutation.fetcher = (client: GraphQLClient, variables?: LogoutMutationVariables, headers?: RequestInit['headers']) => fetcher<LogoutMutation, LogoutMutationVariables>(client, LogoutDocument, variables, headers);
 
-export const CompetitorAddDocument = `
+export const CompetitorAddDocument = new TypedDocumentString(`
     mutation CompetitorAdd($input: CreateCompetitorInput!) {
   createCompetitor(input: $input) {
     ...CompetitorRow
   }
 }
-    ${CompetitorRowFragmentDoc}`;
+    fragment CompetitorRow on Competitor {
+  id
+  name
+  domain
+  tier
+}`);
 
 export const useCompetitorAddMutation = <
       TError = unknown,
@@ -6520,13 +6851,18 @@ useCompetitorAddMutation.getKey = () => ['CompetitorAdd'];
 useCompetitorAddMutation.getRootKey = () => ['CompetitorAdd'] as const;
 useCompetitorAddMutation.fetcher = (client: GraphQLClient, variables: CompetitorAddMutationVariables, headers?: RequestInit['headers']) => fetcher<CompetitorAddMutation, CompetitorAddMutationVariables>(client, CompetitorAddDocument, variables, headers);
 
-export const CompetitorEditDocument = `
+export const CompetitorEditDocument = new TypedDocumentString(`
     mutation CompetitorEdit($input: UpdateCompetitorInput!) {
   updateCompetitor(input: $input) {
     ...CompetitorRow
   }
 }
-    ${CompetitorRowFragmentDoc}`;
+    fragment CompetitorRow on Competitor {
+  id
+  name
+  domain
+  tier
+}`);
 
 export const useCompetitorEditMutation = <
       TError = unknown,
@@ -6549,13 +6885,13 @@ useCompetitorEditMutation.getKey = () => ['CompetitorEdit'];
 useCompetitorEditMutation.getRootKey = () => ['CompetitorEdit'] as const;
 useCompetitorEditMutation.fetcher = (client: GraphQLClient, variables: CompetitorEditMutationVariables, headers?: RequestInit['headers']) => fetcher<CompetitorEditMutation, CompetitorEditMutationVariables>(client, CompetitorEditDocument, variables, headers);
 
-export const CompetitorDeleteDocument = `
+export const CompetitorDeleteDocument = new TypedDocumentString(`
     mutation CompetitorDelete($id: CompetitorId!) {
   deleteCompetitor(id: $id) {
     id
   }
 }
-    `;
+    `);
 
 export const useCompetitorDeleteMutation = <
       TError = unknown,
@@ -6578,7 +6914,7 @@ useCompetitorDeleteMutation.getKey = () => ['CompetitorDelete'];
 useCompetitorDeleteMutation.getRootKey = () => ['CompetitorDelete'] as const;
 useCompetitorDeleteMutation.fetcher = (client: GraphQLClient, variables: CompetitorDeleteMutationVariables, headers?: RequestInit['headers']) => fetcher<CompetitorDeleteMutation, CompetitorDeleteMutationVariables>(client, CompetitorDeleteDocument, variables, headers);
 
-export const CompetitorsListDocument = `
+export const CompetitorsListDocument = new TypedDocumentString(`
     query CompetitorsList($count: Int!, $cursor: ID, $orderBy: CompetitorOrdering!, $orderMode: OrderingMode!) {
   competitors(
     first: $count
@@ -6594,7 +6930,12 @@ export const CompetitorsListDocument = `
     }
   }
 }
-    ${CompetitorRowFragmentDoc}`;
+    fragment CompetitorRow on Competitor {
+  id
+  name
+  domain
+  tier
+}`);
 
 export const useCompetitorsListQuery = <
       TData = CompetitorsListQuery,
@@ -6641,7 +6982,7 @@ useInfiniteCompetitorsListQuery.getKey = (variables: CompetitorsListQueryVariabl
 useInfiniteCompetitorsListQuery.getRootKey = () => ['CompetitorsList.infinite'] as const;
 useCompetitorsListQuery.fetcher = (client: GraphQLClient, variables: CompetitorsListQueryVariables, headers?: RequestInit['headers']) => fetcher<CompetitorsListQuery, CompetitorsListQueryVariables>(client, CompetitorsListDocument, variables, headers);
 
-export const SaveContentTranslationDraftDocument = `
+export const SaveContentTranslationDraftDocument = new TypedDocumentString(`
     mutation SaveContentTranslationDraft($input: UpsertContentTranslationInput!) {
   saveContentTranslationDraft(input: $input) {
     key
@@ -6649,7 +6990,7 @@ export const SaveContentTranslationDraftDocument = `
     value
   }
 }
-    `;
+    `);
 
 export const useSaveContentTranslationDraftMutation = <
       TError = unknown,
@@ -6672,14 +7013,14 @@ useSaveContentTranslationDraftMutation.getKey = () => ['SaveContentTranslationDr
 useSaveContentTranslationDraftMutation.getRootKey = () => ['SaveContentTranslationDraft'] as const;
 useSaveContentTranslationDraftMutation.fetcher = (client: GraphQLClient, variables: SaveContentTranslationDraftMutationVariables, headers?: RequestInit['headers']) => fetcher<SaveContentTranslationDraftMutation, SaveContentTranslationDraftMutationVariables>(client, SaveContentTranslationDraftDocument, variables, headers);
 
-export const PublishContentTranslationDraftsDocument = `
+export const PublishContentTranslationDraftsDocument = new TypedDocumentString(`
     mutation PublishContentTranslationDrafts {
   publishContentTranslationDrafts {
     key
     locale
   }
 }
-    `;
+    `);
 
 export const usePublishContentTranslationDraftsMutation = <
       TError = unknown,
@@ -6702,11 +7043,11 @@ usePublishContentTranslationDraftsMutation.getKey = () => ['PublishContentTransl
 usePublishContentTranslationDraftsMutation.getRootKey = () => ['PublishContentTranslationDrafts'] as const;
 usePublishContentTranslationDraftsMutation.fetcher = (client: GraphQLClient, variables?: PublishContentTranslationDraftsMutationVariables, headers?: RequestInit['headers']) => fetcher<PublishContentTranslationDraftsMutation, PublishContentTranslationDraftsMutationVariables>(client, PublishContentTranslationDraftsDocument, variables, headers);
 
-export const DiscardContentTranslationDraftsDocument = `
+export const DiscardContentTranslationDraftsDocument = new TypedDocumentString(`
     mutation DiscardContentTranslationDrafts {
   discardContentTranslationDrafts
 }
-    `;
+    `);
 
 export const useDiscardContentTranslationDraftsMutation = <
       TError = unknown,
@@ -6729,14 +7070,14 @@ useDiscardContentTranslationDraftsMutation.getKey = () => ['DiscardContentTransl
 useDiscardContentTranslationDraftsMutation.getRootKey = () => ['DiscardContentTranslationDrafts'] as const;
 useDiscardContentTranslationDraftsMutation.fetcher = (client: GraphQLClient, variables?: DiscardContentTranslationDraftsMutationVariables, headers?: RequestInit['headers']) => fetcher<DiscardContentTranslationDraftsMutation, DiscardContentTranslationDraftsMutationVariables>(client, DiscardContentTranslationDraftsDocument, variables, headers);
 
-export const ContentTranslationsByLocaleDocument = `
+export const ContentTranslationsByLocaleDocument = new TypedDocumentString(`
     query ContentTranslationsByLocale($locale: Locale) {
   contentTranslations(locale: $locale) {
     key
     value
   }
 }
-    `;
+    `);
 
 export const useContentTranslationsByLocaleQuery = <
       TData = ContentTranslationsByLocaleQuery,
@@ -6783,13 +7124,13 @@ useInfiniteContentTranslationsByLocaleQuery.getKey = (variables?: ContentTransla
 useInfiniteContentTranslationsByLocaleQuery.getRootKey = () => ['ContentTranslationsByLocale.infinite'] as const;
 useContentTranslationsByLocaleQuery.fetcher = (client: GraphQLClient, variables?: ContentTranslationsByLocaleQueryVariables, headers?: RequestInit['headers']) => fetcher<ContentTranslationsByLocaleQuery, ContentTranslationsByLocaleQueryVariables>(client, ContentTranslationsByLocaleDocument, variables, headers);
 
-export const ContentTranslationKeysDocument = `
+export const ContentTranslationKeysDocument = new TypedDocumentString(`
     query ContentTranslationKeys {
   contentTranslations {
     key
   }
 }
-    `;
+    `);
 
 export const useContentTranslationKeysQuery = <
       TData = ContentTranslationKeysQuery,
@@ -6836,7 +7177,7 @@ useInfiniteContentTranslationKeysQuery.getKey = (variables?: ContentTranslationK
 useInfiniteContentTranslationKeysQuery.getRootKey = () => ['ContentTranslationKeys.infinite'] as const;
 useContentTranslationKeysQuery.fetcher = (client: GraphQLClient, variables?: ContentTranslationKeysQueryVariables, headers?: RequestInit['headers']) => fetcher<ContentTranslationKeysQuery, ContentTranslationKeysQueryVariables>(client, ContentTranslationKeysDocument, variables, headers);
 
-export const ContentTranslationForKeyDocument = `
+export const ContentTranslationForKeyDocument = new TypedDocumentString(`
     query ContentTranslationForKey($keys: [String!]) {
   contentTranslations(keys: $keys) {
     key
@@ -6849,7 +7190,7 @@ export const ContentTranslationForKeyDocument = `
     value
   }
 }
-    `;
+    `);
 
 export const useContentTranslationForKeyQuery = <
       TData = ContentTranslationForKeyQuery,
@@ -6896,7 +7237,7 @@ useInfiniteContentTranslationForKeyQuery.getKey = (variables?: ContentTranslatio
 useInfiniteContentTranslationForKeyQuery.getRootKey = () => ['ContentTranslationForKey.infinite'] as const;
 useContentTranslationForKeyQuery.fetcher = (client: GraphQLClient, variables?: ContentTranslationForKeyQueryVariables, headers?: RequestInit['headers']) => fetcher<ContentTranslationForKeyQuery, ContentTranslationForKeyQueryVariables>(client, ContentTranslationForKeyDocument, variables, headers);
 
-export const ContentTranslationDraftsDocument = `
+export const ContentTranslationDraftsDocument = new TypedDocumentString(`
     query ContentTranslationDrafts {
   contentTranslationDrafts {
     key
@@ -6904,7 +7245,7 @@ export const ContentTranslationDraftsDocument = `
     value
   }
 }
-    `;
+    `);
 
 export const useContentTranslationDraftsQuery = <
       TData = ContentTranslationDraftsQuery,
@@ -6951,13 +7292,13 @@ useInfiniteContentTranslationDraftsQuery.getKey = (variables?: ContentTranslatio
 useInfiniteContentTranslationDraftsQuery.getRootKey = () => ['ContentTranslationDrafts.infinite'] as const;
 useContentTranslationDraftsQuery.fetcher = (client: GraphQLClient, variables?: ContentTranslationDraftsQueryVariables, headers?: RequestInit['headers']) => fetcher<ContentTranslationDraftsQuery, ContentTranslationDraftsQueryVariables>(client, ContentTranslationDraftsDocument, variables, headers);
 
-export const TrialsAdminCancelDeploymentRequestDocument = `
+export const TrialsAdminCancelDeploymentRequestDocument = new TypedDocumentString(`
     mutation TrialsAdminCancelDeploymentRequest($deploymentRequestId: DeploymentRequestId!) {
   adminCancelDeploymentRequest(deploymentRequestId: $deploymentRequestId) {
     id
   }
 }
-    `;
+    `);
 
 export const useTrialsAdminCancelDeploymentRequestMutation = <
       TError = unknown,
@@ -6980,7 +7321,7 @@ useTrialsAdminCancelDeploymentRequestMutation.getKey = () => ['TrialsAdminCancel
 useTrialsAdminCancelDeploymentRequestMutation.getRootKey = () => ['TrialsAdminCancelDeploymentRequest'] as const;
 useTrialsAdminCancelDeploymentRequestMutation.fetcher = (client: GraphQLClient, variables: TrialsAdminCancelDeploymentRequestMutationVariables, headers?: RequestInit['headers']) => fetcher<TrialsAdminCancelDeploymentRequestMutation, TrialsAdminCancelDeploymentRequestMutationVariables>(client, TrialsAdminCancelDeploymentRequestDocument, variables, headers);
 
-export const TrialsCancelDeploymentRequestDocument = `
+export const TrialsCancelDeploymentRequestDocument = new TypedDocumentString(`
     mutation TrialsCancelDeploymentRequest($deploymentRequestId: DeploymentRequestId!, $cancellationReason: String) {
   cancelDeploymentRequest(
     deploymentRequestId: $deploymentRequestId
@@ -6994,7 +7335,7 @@ export const TrialsCancelDeploymentRequestDocument = `
     counts_in_orga_quota
   }
 }
-    `;
+    `);
 
 export const useTrialsCancelDeploymentRequestMutation = <
       TError = unknown,
@@ -7017,13 +7358,13 @@ useTrialsCancelDeploymentRequestMutation.getKey = () => ['TrialsCancelDeployment
 useTrialsCancelDeploymentRequestMutation.getRootKey = () => ['TrialsCancelDeploymentRequest'] as const;
 useTrialsCancelDeploymentRequestMutation.fetcher = (client: GraphQLClient, variables: TrialsCancelDeploymentRequestMutationVariables, headers?: RequestInit['headers']) => fetcher<TrialsCancelDeploymentRequestMutation, TrialsCancelDeploymentRequestMutationVariables>(client, TrialsCancelDeploymentRequestDocument, variables, headers);
 
-export const TrialsReorderDeploymentRequestInQueueDocument = `
+export const TrialsReorderDeploymentRequestInQueueDocument = new TypedDocumentString(`
     mutation TrialsReorderDeploymentRequestInQueue($input: ReorderDeploymentRequestInQueueInput!) {
   reorderDeploymentRequestInQueue(input: $input) {
     success
   }
 }
-    `;
+    `);
 
 export const useTrialsReorderDeploymentRequestInQueueMutation = <
       TError = unknown,
@@ -7046,13 +7387,13 @@ useTrialsReorderDeploymentRequestInQueueMutation.getKey = () => ['TrialsReorderD
 useTrialsReorderDeploymentRequestInQueueMutation.getRootKey = () => ['TrialsReorderDeploymentRequestInQueue'] as const;
 useTrialsReorderDeploymentRequestInQueueMutation.fetcher = (client: GraphQLClient, variables: TrialsReorderDeploymentRequestInQueueMutationVariables, headers?: RequestInit['headers']) => fetcher<TrialsReorderDeploymentRequestInQueueMutation, TrialsReorderDeploymentRequestInQueueMutationVariables>(client, TrialsReorderDeploymentRequestInQueueDocument, variables, headers);
 
-export const TrialsUpdateDeploymentQuotaCapacityDocument = `
+export const TrialsUpdateDeploymentQuotaCapacityDocument = new TypedDocumentString(`
     mutation TrialsUpdateDeploymentQuotaCapacity($input: UpdateDeploymentQuotaCapacityInput!) {
   updateDeploymentQuotaCapacity(input: $input) {
     success
   }
 }
-    `;
+    `);
 
 export const useTrialsUpdateDeploymentQuotaCapacityMutation = <
       TError = unknown,
@@ -7075,7 +7416,7 @@ useTrialsUpdateDeploymentQuotaCapacityMutation.getKey = () => ['TrialsUpdateDepl
 useTrialsUpdateDeploymentQuotaCapacityMutation.getRootKey = () => ['TrialsUpdateDeploymentQuotaCapacity'] as const;
 useTrialsUpdateDeploymentQuotaCapacityMutation.fetcher = (client: GraphQLClient, variables: TrialsUpdateDeploymentQuotaCapacityMutationVariables, headers?: RequestInit['headers']) => fetcher<TrialsUpdateDeploymentQuotaCapacityMutation, TrialsUpdateDeploymentQuotaCapacityMutationVariables>(client, TrialsUpdateDeploymentQuotaCapacityDocument, variables, headers);
 
-export const TrialsListDocument = `
+export const TrialsListDocument = new TypedDocumentString(`
     query TrialsList($count: Int!, $cursor: ID, $orderBy: DeploymentRequestOrdering!, $orderMode: OrderingMode!, $filters: [DeploymentRequestFilter!], $searchTerm: String, $searchRegions: [DeploymentRequestPlatformRegion!]) {
   deploymentRequestsList(
     first: $count
@@ -7094,7 +7435,32 @@ export const TrialsListDocument = `
     }
   }
 }
-    ${TrialsRowFragmentDoc}`;
+    fragment TrialsProduct on DeploymentRequest {
+  id
+  platform_identifier
+  hub_status
+  platform_id
+  platform_url
+  url
+}
+fragment TrialsRow on DeploymentRequest {
+  id
+  service_instance_id
+  ordering
+  hub_status
+  requester_email
+  organization_name
+  region
+  request_date
+  start_date
+  end_date
+  cancellation_date
+  cancellation_user_email
+  cancellation_reason
+  children {
+    ...TrialsProduct
+  }
+}`);
 
 export const useTrialsListQuery = <
       TData = TrialsListQuery,
@@ -7141,13 +7507,18 @@ useInfiniteTrialsListQuery.getKey = (variables: TrialsListQueryVariables) => ['T
 useInfiniteTrialsListQuery.getRootKey = () => ['TrialsList.infinite'] as const;
 useTrialsListQuery.fetcher = (client: GraphQLClient, variables: TrialsListQueryVariables, headers?: RequestInit['headers']) => fetcher<TrialsListQuery, TrialsListQueryVariables>(client, TrialsListDocument, variables, headers);
 
-export const TrialsQuotasDocument = `
+export const TrialsQuotasDocument = new TypedDocumentString(`
     query TrialsQuotas {
   deploymentRequestsAvailable {
     ...TrialsQuota
   }
 }
-    ${TrialsQuotaFragmentDoc}`;
+    fragment TrialsQuota on DeploymentAvailability {
+  id
+  region
+  availableCount
+  capacity
+}`);
 
 export const useTrialsQuotasQuery = <
       TData = TrialsQuotasQuery,
@@ -7194,13 +7565,43 @@ useInfiniteTrialsQuotasQuery.getKey = (variables?: TrialsQuotasQueryVariables) =
 useInfiniteTrialsQuotasQuery.getRootKey = () => ['TrialsQuotas.infinite'] as const;
 useTrialsQuotasQuery.fetcher = (client: GraphQLClient, variables?: TrialsQuotasQueryVariables, headers?: RequestInit['headers']) => fetcher<TrialsQuotasQuery, TrialsQuotasQueryVariables>(client, TrialsQuotasDocument, variables, headers);
 
-export const XtmPlatformBundleDocument = `
+export const XtmPlatformBundleDocument = new TypedDocumentString(`
     query XtmPlatformBundle {
   xtmPlatformBundle {
     ...XtmPlatformBundleDetails
   }
 }
-    ${XtmPlatformBundleDetailsFragmentDoc}`;
+    fragment XtmPlatformBundleProduct on DeploymentRequest {
+  platform_identifier
+  service_instance_id
+  url
+  service_instance {
+    name
+  }
+  registered_platform {
+    status
+    last_connectivity_check
+    url
+    myGroups {
+      id
+      name
+    }
+  }
+}
+fragment XtmPlatformBundleDetails on DeploymentRequest {
+  id
+  service_instance_id
+  organization_name
+  start_date
+  end_date
+  hub_status
+  requester_email
+  request_date
+  cancellation_date
+  children {
+    ...XtmPlatformBundleProduct
+  }
+}`);
 
 export const useXtmPlatformBundleQuery = <
       TData = XtmPlatformBundleQuery,
@@ -7247,13 +7648,27 @@ useInfiniteXtmPlatformBundleQuery.getKey = (variables?: XtmPlatformBundleQueryVa
 useInfiniteXtmPlatformBundleQuery.getRootKey = () => ['XtmPlatformBundle.infinite'] as const;
 useXtmPlatformBundleQuery.fetcher = (client: GraphQLClient, variables?: XtmPlatformBundleQueryVariables, headers?: RequestInit['headers']) => fetcher<XtmPlatformBundleQuery, XtmPlatformBundleQueryVariables>(client, XtmPlatformBundleDocument, variables, headers);
 
-export const XtmonePlatformIntegrationStatusDocument = `
+export const XtmonePlatformIntegrationStatusDocument = new TypedDocumentString(`
     query XtmonePlatformIntegrationStatus($serviceInstanceId: ServiceInstanceId!) {
   xtmonePlatformIntegrationStatus(serviceInstanceId: $serviceInstanceId) {
     ...XtmoneIntegrationStatus
   }
 }
-    ${XtmoneIntegrationStatusFragmentDoc}`;
+    fragment XtmoneIntegrationStatusEntry on XtmoneIntegrationStatusEntry {
+  status
+  connected
+  last_checked_at
+}
+fragment XtmoneIntegrationStatus on XtmoneIntegrationStatus {
+  opencti {
+    ...XtmoneIntegrationStatusEntry
+  }
+  openaev {
+    ...XtmoneIntegrationStatusEntry
+  }
+  linked
+  last_checked_at
+}`);
 
 export const useXtmonePlatformIntegrationStatusQuery = <
       TData = XtmonePlatformIntegrationStatusQuery,
@@ -7300,7 +7715,7 @@ useInfiniteXtmonePlatformIntegrationStatusQuery.getKey = (variables: XtmonePlatf
 useInfiniteXtmonePlatformIntegrationStatusQuery.getRootKey = () => ['XtmonePlatformIntegrationStatus.infinite'] as const;
 useXtmonePlatformIntegrationStatusQuery.fetcher = (client: GraphQLClient, variables: XtmonePlatformIntegrationStatusQueryVariables, headers?: RequestInit['headers']) => fetcher<XtmonePlatformIntegrationStatusQuery, XtmonePlatformIntegrationStatusQueryVariables>(client, XtmonePlatformIntegrationStatusDocument, variables, headers);
 
-export const DocumentFacetsDocument = `
+export const DocumentFacetsDocument = new TypedDocumentString(`
     query DocumentFacets($input: LoadDocumentFacetInput!) {
   documentFacets(input: $input) {
     integration_type {
@@ -7333,7 +7748,7 @@ export const DocumentFacetsDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useDocumentFacetsQuery = <
       TData = DocumentFacetsQuery,
@@ -7380,13 +7795,13 @@ useInfiniteDocumentFacetsQuery.getKey = (variables: DocumentFacetsQueryVariables
 useInfiniteDocumentFacetsQuery.getRootKey = () => ['DocumentFacets.infinite'] as const;
 useDocumentFacetsQuery.fetcher = (client: GraphQLClient, variables: DocumentFacetsQueryVariables, headers?: RequestInit['headers']) => fetcher<DocumentFacetsQuery, DocumentFacetsQueryVariables>(client, DocumentFacetsDocument, variables, headers);
 
-export const IncrementShareNumberDocumentDocument = `
+export const IncrementShareNumberDocumentDocument = new TypedDocumentString(`
     mutation IncrementShareNumberDocument($documentId: DocumentId!) {
   incrementShareNumberDocument(documentId: $documentId) {
     share_number
   }
 }
-    `;
+    `);
 
 export const useIncrementShareNumberDocumentMutation = <
       TError = unknown,
@@ -7409,7 +7824,7 @@ useIncrementShareNumberDocumentMutation.getKey = () => ['IncrementShareNumberDoc
 useIncrementShareNumberDocumentMutation.getRootKey = () => ['IncrementShareNumberDocument'] as const;
 useIncrementShareNumberDocumentMutation.fetcher = (client: GraphQLClient, variables: IncrementShareNumberDocumentMutationVariables, headers?: RequestInit['headers']) => fetcher<IncrementShareNumberDocumentMutation, IncrementShareNumberDocumentMutationVariables>(client, IncrementShareNumberDocumentDocument, variables, headers);
 
-export const DocumentCreateDocument = `
+export const DocumentCreateDocument = new TypedDocumentString(`
     mutation DocumentCreate($input: CreateDocumentInput!, $metadata: [DocumentMetadata!]!, $serviceInstanceId: ServiceInstanceId!, $sourceDocument: Upload, $logo: Upload, $images: [Upload!]) {
   createDocument(
     input: $input
@@ -7422,7 +7837,109 @@ export const DocumentCreateDocument = `
     ...DocumentItem
   }
 }
-    ${DocumentItemFragmentDoc}`;
+    fragment DocumentItem on Document {
+  __typename
+  id
+  type
+  file_name
+  created_at
+  name
+  short_description
+  meta_description
+  description
+  download_number
+  share_number
+  status
+  updated_at
+  use_cases {
+    id
+    name
+    color
+  }
+  uploader {
+    id
+    email
+    first_name
+    last_name
+    picture
+  }
+  uploader_organization {
+    id
+    name
+    personal_space
+  }
+  children_documents {
+    id
+    file_name
+    created_at
+    name
+    description
+    download_number
+    status
+    source_type
+    image_type
+  }
+  slug
+  service_instance {
+    id
+    slug
+  }
+  subscription {
+    id
+  }
+  ... on CustomDashboard {
+    product_version
+  }
+  ... on Integration {
+    integration_type
+    datasheet_url
+    blogpost_url
+    demo_url
+    solution_categories {
+      id
+      name
+    }
+    license_type
+  }
+  ... on CsvFeed {
+    feed_url
+  }
+  ... on TaxiiFeed {
+    feed_url
+  }
+  ... on RssFeed {
+    feed_url
+  }
+  ... on Stream {
+    feed_url
+  }
+  ... on ThirdPartyIntegration {
+    product_version
+    vendor_url
+    github_url
+  }
+  ... on Connector {
+    product_version
+    container_image
+    verified
+    source_code
+    subscription_link
+    manager_supported
+    playbook_supported
+    minimum_deployable_version
+    contact
+  }
+  ... on OpenAEVScenario {
+    product_version
+  }
+  ... on OpenCTIPlaybook {
+    product_version
+  }
+  ... on CustomView {
+    product_version
+    entity_types
+  }
+}`);
 
 export const useDocumentCreateMutation = <
       TError = unknown,
@@ -7445,7 +7962,7 @@ useDocumentCreateMutation.getKey = () => ['DocumentCreate'];
 useDocumentCreateMutation.getRootKey = () => ['DocumentCreate'] as const;
 useDocumentCreateMutation.fetcher = (client: GraphQLClient, variables: DocumentCreateMutationVariables, headers?: RequestInit['headers']) => fetcher<DocumentCreateMutation, DocumentCreateMutationVariables>(client, DocumentCreateDocument, variables, headers);
 
-export const DocumentUpdateDocument = `
+export const DocumentUpdateDocument = new TypedDocumentString(`
     mutation DocumentUpdate($documentId: DocumentId!, $input: UpdateDocumentInput!, $metadata: [DocumentMetadata!]!, $serviceInstanceId: ServiceInstanceId!, $sourceDocument: Upload, $logo: Upload, $images: [Upload!], $existingImageIds: [DocumentId!]) {
   updateDocument(
     documentId: $documentId
@@ -7460,7 +7977,109 @@ export const DocumentUpdateDocument = `
     ...DocumentItem
   }
 }
-    ${DocumentItemFragmentDoc}`;
+    fragment DocumentItem on Document {
+  __typename
+  id
+  type
+  file_name
+  created_at
+  name
+  short_description
+  meta_description
+  description
+  download_number
+  share_number
+  status
+  updated_at
+  use_cases {
+    id
+    name
+    color
+  }
+  uploader {
+    id
+    email
+    first_name
+    last_name
+    picture
+  }
+  uploader_organization {
+    id
+    name
+    personal_space
+  }
+  children_documents {
+    id
+    file_name
+    created_at
+    name
+    description
+    download_number
+    status
+    source_type
+    image_type
+  }
+  slug
+  service_instance {
+    id
+    slug
+  }
+  subscription {
+    id
+  }
+  ... on CustomDashboard {
+    product_version
+  }
+  ... on Integration {
+    integration_type
+    datasheet_url
+    blogpost_url
+    demo_url
+    solution_categories {
+      id
+      name
+    }
+    license_type
+  }
+  ... on CsvFeed {
+    feed_url
+  }
+  ... on TaxiiFeed {
+    feed_url
+  }
+  ... on RssFeed {
+    feed_url
+  }
+  ... on Stream {
+    feed_url
+  }
+  ... on ThirdPartyIntegration {
+    product_version
+    vendor_url
+    github_url
+  }
+  ... on Connector {
+    product_version
+    container_image
+    verified
+    source_code
+    subscription_link
+    manager_supported
+    playbook_supported
+    minimum_deployable_version
+    contact
+  }
+  ... on OpenAEVScenario {
+    product_version
+  }
+  ... on OpenCTIPlaybook {
+    product_version
+  }
+  ... on CustomView {
+    product_version
+    entity_types
+  }
+}`);
 
 export const useDocumentUpdateMutation = <
       TError = unknown,
@@ -7483,13 +8102,13 @@ useDocumentUpdateMutation.getKey = () => ['DocumentUpdate'];
 useDocumentUpdateMutation.getRootKey = () => ['DocumentUpdate'] as const;
 useDocumentUpdateMutation.fetcher = (client: GraphQLClient, variables: DocumentUpdateMutationVariables, headers?: RequestInit['headers']) => fetcher<DocumentUpdateMutation, DocumentUpdateMutationVariables>(client, DocumentUpdateDocument, variables, headers);
 
-export const DocumentDeleteDocument = `
+export const DocumentDeleteDocument = new TypedDocumentString(`
     mutation DocumentDelete($documentId: DocumentId!, $serviceInstanceId: ServiceInstanceId!) {
   deleteDocument(documentId: $documentId, service_instance_id: $serviceInstanceId) {
     id
   }
 }
-    `;
+    `);
 
 export const useDocumentDeleteMutation = <
       TError = unknown,
@@ -7512,7 +8131,7 @@ useDocumentDeleteMutation.getKey = () => ['DocumentDelete'];
 useDocumentDeleteMutation.getRootKey = () => ['DocumentDelete'] as const;
 useDocumentDeleteMutation.fetcher = (client: GraphQLClient, variables: DocumentDeleteMutationVariables, headers?: RequestInit['headers']) => fetcher<DocumentDeleteMutation, DocumentDeleteMutationVariables>(client, DocumentDeleteDocument, variables, headers);
 
-export const OneClickDeployDocument = `
+export const OneClickDeployDocument = new TypedDocumentString(`
     mutation OneClickDeploy($input: OneClickDeployInput!) {
   sendTelemetryEvent {
     oneClickDeploy(input: $input) {
@@ -7521,7 +8140,7 @@ export const OneClickDeployDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useOneClickDeployMutation = <
       TError = unknown,
@@ -7544,13 +8163,50 @@ useOneClickDeployMutation.getKey = () => ['OneClickDeploy'];
 useOneClickDeployMutation.getRootKey = () => ['OneClickDeploy'] as const;
 useOneClickDeployMutation.fetcher = (client: GraphQLClient, variables: OneClickDeployMutationVariables, headers?: RequestInit['headers']) => fetcher<OneClickDeployMutation, OneClickDeployMutationVariables>(client, OneClickDeployDocument, variables, headers);
 
-export const MostDeployedDocumentsQueryDocument = `
+export const MostDeployedDocumentsQueryDocument = new TypedDocumentString(`
     query MostDeployedDocumentsQuery($limit: Int!, $platformIdentifiers: [PlatformIdentifier!]) {
   mostDeployedDocuments(limit: $limit, platformIdentifiers: $platformIdentifiers) {
     ...HomepageResourceDocument
   }
 }
-    ${HomepageResourceDocumentFragmentDoc}`;
+    fragment HomepageResourceDocument on Document {
+  ...PublicDocumentListItem
+  service_instance_id
+}
+fragment PublicDocumentListItem on Document {
+  __typename
+  id
+  name
+  short_description
+  slug
+  children_documents {
+    id
+    image_type
+  }
+  use_cases {
+    id
+    name
+    color
+  }
+  uploader {
+    first_name
+    last_name
+    picture
+  }
+  status
+  type
+  ... on Integration {
+    integration_type
+  }
+  ... on Connector {
+    product_version
+    verified
+    manager_supported
+  }
+  ... on CustomView {
+    entity_types
+  }
+}`);
 
 export const useMostDeployedDocumentsQueryQuery = <
       TData = MostDeployedDocumentsQueryQuery,
@@ -7597,13 +8253,50 @@ useInfiniteMostDeployedDocumentsQueryQuery.getKey = (variables: MostDeployedDocu
 useInfiniteMostDeployedDocumentsQueryQuery.getRootKey = () => ['MostDeployedDocumentsQuery.infinite'] as const;
 useMostDeployedDocumentsQueryQuery.fetcher = (client: GraphQLClient, variables: MostDeployedDocumentsQueryQueryVariables, headers?: RequestInit['headers']) => fetcher<MostDeployedDocumentsQueryQuery, MostDeployedDocumentsQueryQueryVariables>(client, MostDeployedDocumentsQueryDocument, variables, headers);
 
-export const NewestDocumentsQueryDocument = `
+export const NewestDocumentsQueryDocument = new TypedDocumentString(`
     query NewestDocumentsQuery($limit: Int!, $platformIdentifiers: [PlatformIdentifier!]) {
   newestDocuments(limit: $limit, platformIdentifiers: $platformIdentifiers) {
     ...HomepageResourceDocument
   }
 }
-    ${HomepageResourceDocumentFragmentDoc}`;
+    fragment HomepageResourceDocument on Document {
+  ...PublicDocumentListItem
+  service_instance_id
+}
+fragment PublicDocumentListItem on Document {
+  __typename
+  id
+  name
+  short_description
+  slug
+  children_documents {
+    id
+    image_type
+  }
+  use_cases {
+    id
+    name
+    color
+  }
+  uploader {
+    first_name
+    last_name
+    picture
+  }
+  status
+  type
+  ... on Integration {
+    integration_type
+  }
+  ... on Connector {
+    product_version
+    verified
+    manager_supported
+  }
+  ... on CustomView {
+    entity_types
+  }
+}`);
 
 export const useNewestDocumentsQueryQuery = <
       TData = NewestDocumentsQueryQuery,
@@ -7650,7 +8343,7 @@ useInfiniteNewestDocumentsQueryQuery.getKey = (variables: NewestDocumentsQueryQu
 useInfiniteNewestDocumentsQueryQuery.getRootKey = () => ['NewestDocumentsQuery.infinite'] as const;
 useNewestDocumentsQueryQuery.fetcher = (client: GraphQLClient, variables: NewestDocumentsQueryQueryVariables, headers?: RequestInit['headers']) => fetcher<NewestDocumentsQueryQuery, NewestDocumentsQueryQueryVariables>(client, NewestDocumentsQueryDocument, variables, headers);
 
-export const LastDeployedOverviewQueryDocument = `
+export const LastDeployedOverviewQueryDocument = new TypedDocumentString(`
     query LastDeployedOverviewQuery($limit: Int!, $serviceInstanceId: ServiceInstanceId!) {
   lastDeployedOverview(limit: $limit, serviceInstanceId: $serviceInstanceId) {
     resources {
@@ -7668,7 +8361,27 @@ export const LastDeployedOverviewQueryDocument = `
     }
   }
 }
-    ${HomepageDocumentFragmentDoc}`;
+    fragment HomepageDocument on Document {
+  id
+  name
+  short_description
+  type
+  status
+  slug
+  service_instance_id
+  children_documents {
+    id
+    image_type
+  }
+  use_cases {
+    id
+    name
+  }
+  ... on Connector {
+    verified
+    manager_supported
+  }
+}`);
 
 export const useLastDeployedOverviewQueryQuery = <
       TData = LastDeployedOverviewQueryQuery,
@@ -7715,7 +8428,7 @@ useInfiniteLastDeployedOverviewQueryQuery.getKey = (variables: LastDeployedOverv
 useInfiniteLastDeployedOverviewQueryQuery.getRootKey = () => ['LastDeployedOverviewQuery.infinite'] as const;
 useLastDeployedOverviewQueryQuery.fetcher = (client: GraphQLClient, variables: LastDeployedOverviewQueryQueryVariables, headers?: RequestInit['headers']) => fetcher<LastDeployedOverviewQueryQuery, LastDeployedOverviewQueryQueryVariables>(client, LastDeployedOverviewQueryDocument, variables, headers);
 
-export const DocumentsListDocument = `
+export const DocumentsListDocument = new TypedDocumentString(`
     query DocumentsList($count: Int!, $cursor: ID, $orderBy: DocumentOrdering!, $orderMode: OrderingMode!, $logicalFilters: LogicalFilterInput, $searchTerm: String, $serviceInstanceId: ServiceInstanceId!, $parentsOnly: Boolean) {
   documents(
     first: $count
@@ -7735,7 +8448,109 @@ export const DocumentsListDocument = `
     }
   }
 }
-    ${DocumentItemFragmentDoc}`;
+    fragment DocumentItem on Document {
+  __typename
+  id
+  type
+  file_name
+  created_at
+  name
+  short_description
+  meta_description
+  description
+  download_number
+  share_number
+  status
+  updated_at
+  use_cases {
+    id
+    name
+    color
+  }
+  uploader {
+    id
+    email
+    first_name
+    last_name
+    picture
+  }
+  uploader_organization {
+    id
+    name
+    personal_space
+  }
+  children_documents {
+    id
+    file_name
+    created_at
+    name
+    description
+    download_number
+    status
+    source_type
+    image_type
+  }
+  slug
+  service_instance {
+    id
+    slug
+  }
+  subscription {
+    id
+  }
+  ... on CustomDashboard {
+    product_version
+  }
+  ... on Integration {
+    integration_type
+    datasheet_url
+    blogpost_url
+    demo_url
+    solution_categories {
+      id
+      name
+    }
+    license_type
+  }
+  ... on CsvFeed {
+    feed_url
+  }
+  ... on TaxiiFeed {
+    feed_url
+  }
+  ... on RssFeed {
+    feed_url
+  }
+  ... on Stream {
+    feed_url
+  }
+  ... on ThirdPartyIntegration {
+    product_version
+    vendor_url
+    github_url
+  }
+  ... on Connector {
+    product_version
+    container_image
+    verified
+    source_code
+    subscription_link
+    manager_supported
+    playbook_supported
+    minimum_deployable_version
+    contact
+  }
+  ... on OpenAEVScenario {
+    product_version
+  }
+  ... on OpenCTIPlaybook {
+    product_version
+  }
+  ... on CustomView {
+    product_version
+    entity_types
+  }
+}`);
 
 export const useDocumentsListQuery = <
       TData = DocumentsListQuery,
@@ -7782,13 +8597,115 @@ useInfiniteDocumentsListQuery.getKey = (variables: DocumentsListQueryVariables) 
 useInfiniteDocumentsListQuery.getRootKey = () => ['DocumentsList.infinite'] as const;
 useDocumentsListQuery.fetcher = (client: GraphQLClient, variables: DocumentsListQueryVariables, headers?: RequestInit['headers']) => fetcher<DocumentsListQuery, DocumentsListQueryVariables>(client, DocumentsListDocument, variables, headers);
 
-export const DocumentDetailDocument = `
+export const DocumentDetailDocument = new TypedDocumentString(`
     query DocumentDetail($documentId: DocumentId!, $serviceInstanceId: ServiceInstanceId!) {
   document(documentId: $documentId, serviceInstanceId: $serviceInstanceId) {
     ...DocumentItem
   }
 }
-    ${DocumentItemFragmentDoc}`;
+    fragment DocumentItem on Document {
+  __typename
+  id
+  type
+  file_name
+  created_at
+  name
+  short_description
+  meta_description
+  description
+  download_number
+  share_number
+  status
+  updated_at
+  use_cases {
+    id
+    name
+    color
+  }
+  uploader {
+    id
+    email
+    first_name
+    last_name
+    picture
+  }
+  uploader_organization {
+    id
+    name
+    personal_space
+  }
+  children_documents {
+    id
+    file_name
+    created_at
+    name
+    description
+    download_number
+    status
+    source_type
+    image_type
+  }
+  slug
+  service_instance {
+    id
+    slug
+  }
+  subscription {
+    id
+  }
+  ... on CustomDashboard {
+    product_version
+  }
+  ... on Integration {
+    integration_type
+    datasheet_url
+    blogpost_url
+    demo_url
+    solution_categories {
+      id
+      name
+    }
+    license_type
+  }
+  ... on CsvFeed {
+    feed_url
+  }
+  ... on TaxiiFeed {
+    feed_url
+  }
+  ... on RssFeed {
+    feed_url
+  }
+  ... on Stream {
+    feed_url
+  }
+  ... on ThirdPartyIntegration {
+    product_version
+    vendor_url
+    github_url
+  }
+  ... on Connector {
+    product_version
+    container_image
+    verified
+    source_code
+    subscription_link
+    manager_supported
+    playbook_supported
+    minimum_deployable_version
+    contact
+  }
+  ... on OpenAEVScenario {
+    product_version
+  }
+  ... on OpenCTIPlaybook {
+    product_version
+  }
+  ... on CustomView {
+    product_version
+    entity_types
+  }
+}`);
 
 export const useDocumentDetailQuery = <
       TData = DocumentDetailQuery,
@@ -7835,13 +8752,97 @@ useInfiniteDocumentDetailQuery.getKey = (variables: DocumentDetailQueryVariables
 useInfiniteDocumentDetailQuery.getRootKey = () => ['DocumentDetail.infinite'] as const;
 useDocumentDetailQuery.fetcher = (client: GraphQLClient, variables: DocumentDetailQueryVariables, headers?: RequestInit['headers']) => fetcher<DocumentDetailQuery, DocumentDetailQueryVariables>(client, DocumentDetailDocument, variables, headers);
 
-export const PublicDocumentsByServiceSlugQueryDocument = `
+export const PublicDocumentsByServiceSlugQueryDocument = new TypedDocumentString(`
     query PublicDocumentsByServiceSlugQuery($serviceInstanceSlug: String!) {
   publicDocumentsByServiceSlug(serviceInstanceSlug: $serviceInstanceSlug) {
     ...PublicDocumentByServiceSlugItem
   }
 }
-    ${PublicDocumentByServiceSlugItemFragmentDoc}`;
+    fragment PublicDocumentByServiceSlugItem on Document {
+  __typename
+  id
+  name
+  description
+  short_description
+  meta_description
+  created_at
+  updated_at
+  slug
+  download_number
+  share_number
+  children_documents {
+    id
+    image_type
+    source_type
+  }
+  use_cases {
+    id
+    name
+    color
+  }
+  uploader {
+    id
+    first_name
+    last_name
+    picture
+  }
+  status
+  type
+  uploader_organization {
+    id
+    personal_space
+    name
+  }
+  ... on Integration {
+    integration_type
+    datasheet_url
+    blogpost_url
+    demo_url
+    solution_categories {
+      id
+      name
+    }
+    license_type
+  }
+  ... on CustomDashboard {
+    product_version
+  }
+  ... on CsvFeed {
+    feed_url
+  }
+  ... on TaxiiFeed {
+    feed_url
+  }
+  ... on RssFeed {
+    feed_url
+  }
+  ... on Stream {
+    feed_url
+  }
+  ... on ThirdPartyIntegration {
+    product_version
+    vendor_url
+    github_url
+  }
+  ... on Connector {
+    product_version
+    container_image
+    verified
+    source_code
+    subscription_link
+    manager_supported
+    playbook_supported
+    minimum_deployable_version
+    contact
+  }
+  ... on OpenAEVScenario {
+    product_version
+  }
+  ... on CustomView {
+    product_version
+    entity_types
+  }
+}`);
 
 export const usePublicDocumentsByServiceSlugQueryQuery = <
       TData = PublicDocumentsByServiceSlugQueryQuery,
@@ -7888,7 +8889,7 @@ useInfinitePublicDocumentsByServiceSlugQueryQuery.getKey = (variables: PublicDoc
 useInfinitePublicDocumentsByServiceSlugQueryQuery.getRootKey = () => ['PublicDocumentsByServiceSlugQuery.infinite'] as const;
 usePublicDocumentsByServiceSlugQueryQuery.fetcher = (client: GraphQLClient, variables: PublicDocumentsByServiceSlugQueryQueryVariables, headers?: RequestInit['headers']) => fetcher<PublicDocumentsByServiceSlugQueryQuery, PublicDocumentsByServiceSlugQueryQueryVariables>(client, PublicDocumentsByServiceSlugQueryDocument, variables, headers);
 
-export const PublicDocumentsByServiceSlugSitemapQueryDocument = `
+export const PublicDocumentsByServiceSlugSitemapQueryDocument = new TypedDocumentString(`
     query PublicDocumentsByServiceSlugSitemapQuery($serviceInstanceSlug: String!) {
   publicDocumentSlugsByServiceSlug(serviceInstanceSlug: $serviceInstanceSlug) {
     slug
@@ -7896,7 +8897,7 @@ export const PublicDocumentsByServiceSlugSitemapQueryDocument = `
     updated_at
   }
 }
-    `;
+    `);
 
 export const usePublicDocumentsByServiceSlugSitemapQueryQuery = <
       TData = PublicDocumentsByServiceSlugSitemapQueryQuery,
@@ -7943,7 +8944,7 @@ useInfinitePublicDocumentsByServiceSlugSitemapQueryQuery.getKey = (variables: Pu
 useInfinitePublicDocumentsByServiceSlugSitemapQueryQuery.getRootKey = () => ['PublicDocumentsByServiceSlugSitemapQuery.infinite'] as const;
 usePublicDocumentsByServiceSlugSitemapQueryQuery.fetcher = (client: GraphQLClient, variables: PublicDocumentsByServiceSlugSitemapQueryQueryVariables, headers?: RequestInit['headers']) => fetcher<PublicDocumentsByServiceSlugSitemapQueryQuery, PublicDocumentsByServiceSlugSitemapQueryQueryVariables>(client, PublicDocumentsByServiceSlugSitemapQueryDocument, variables, headers);
 
-export const PublicDocumentsDocument = `
+export const PublicDocumentsDocument = new TypedDocumentString(`
     query PublicDocuments($slug: String!, $count: Int!, $cursor: ID, $orderBy: DocumentOrdering!, $orderMode: OrderingMode!, $logicalFilters: LogicalFilterInput, $searchTerm: String, $serviceInstanceId: ServiceInstanceId!) {
   publicDocuments(
     slug: $slug
@@ -7963,7 +8964,40 @@ export const PublicDocumentsDocument = `
     }
   }
 }
-    ${PublicDocumentListItemFragmentDoc}`;
+    fragment PublicDocumentListItem on Document {
+  __typename
+  id
+  name
+  short_description
+  slug
+  children_documents {
+    id
+    image_type
+  }
+  use_cases {
+    id
+    name
+    color
+  }
+  uploader {
+    first_name
+    last_name
+    picture
+  }
+  status
+  type
+  ... on Integration {
+    integration_type
+  }
+  ... on Connector {
+    product_version
+    verified
+    manager_supported
+  }
+  ... on CustomView {
+    entity_types
+  }
+}`);
 
 export const usePublicDocumentsQuery = <
       TData = PublicDocumentsQuery,
@@ -8010,13 +9044,97 @@ useInfinitePublicDocumentsQuery.getKey = (variables: PublicDocumentsQueryVariabl
 useInfinitePublicDocumentsQuery.getRootKey = () => ['PublicDocuments.infinite'] as const;
 usePublicDocumentsQuery.fetcher = (client: GraphQLClient, variables: PublicDocumentsQueryVariables, headers?: RequestInit['headers']) => fetcher<PublicDocumentsQuery, PublicDocumentsQueryVariables>(client, PublicDocumentsDocument, variables, headers);
 
-export const PublicDocumentBySlugDocument = `
+export const PublicDocumentBySlugDocument = new TypedDocumentString(`
     query PublicDocumentBySlug($serviceInstanceId: ServiceInstanceId!, $slug: String!) {
   publicDocumentBySlug(serviceInstanceId: $serviceInstanceId, slug: $slug) {
     ...PublicDocumentByServiceSlugItem
   }
 }
-    ${PublicDocumentByServiceSlugItemFragmentDoc}`;
+    fragment PublicDocumentByServiceSlugItem on Document {
+  __typename
+  id
+  name
+  description
+  short_description
+  meta_description
+  created_at
+  updated_at
+  slug
+  download_number
+  share_number
+  children_documents {
+    id
+    image_type
+    source_type
+  }
+  use_cases {
+    id
+    name
+    color
+  }
+  uploader {
+    id
+    first_name
+    last_name
+    picture
+  }
+  status
+  type
+  uploader_organization {
+    id
+    personal_space
+    name
+  }
+  ... on Integration {
+    integration_type
+    datasheet_url
+    blogpost_url
+    demo_url
+    solution_categories {
+      id
+      name
+    }
+    license_type
+  }
+  ... on CustomDashboard {
+    product_version
+  }
+  ... on CsvFeed {
+    feed_url
+  }
+  ... on TaxiiFeed {
+    feed_url
+  }
+  ... on RssFeed {
+    feed_url
+  }
+  ... on Stream {
+    feed_url
+  }
+  ... on ThirdPartyIntegration {
+    product_version
+    vendor_url
+    github_url
+  }
+  ... on Connector {
+    product_version
+    container_image
+    verified
+    source_code
+    subscription_link
+    manager_supported
+    playbook_supported
+    minimum_deployable_version
+    contact
+  }
+  ... on OpenAEVScenario {
+    product_version
+  }
+  ... on CustomView {
+    product_version
+    entity_types
+  }
+}`);
 
 export const usePublicDocumentBySlugQuery = <
       TData = PublicDocumentBySlugQuery,
@@ -8063,14 +9181,14 @@ useInfinitePublicDocumentBySlugQuery.getKey = (variables: PublicDocumentBySlugQu
 useInfinitePublicDocumentBySlugQuery.getRootKey = () => ['PublicDocumentBySlug.infinite'] as const;
 usePublicDocumentBySlugQuery.fetcher = (client: GraphQLClient, variables: PublicDocumentBySlugQueryVariables, headers?: RequestInit['headers']) => fetcher<PublicDocumentBySlugQuery, PublicDocumentBySlugQueryVariables>(client, PublicDocumentBySlugDocument, variables, headers);
 
-export const FeatureVoteDocument = `
+export const FeatureVoteDocument = new TypedDocumentString(`
     mutation FeatureVote($feature_id: VotableFeatureId!) {
   voteForFeature(feature_id: $feature_id) {
     id
     has_my_vote
   }
 }
-    `;
+    `);
 
 export const useFeatureVoteMutation = <
       TError = unknown,
@@ -8093,7 +9211,7 @@ useFeatureVoteMutation.getKey = () => ['FeatureVote'];
 useFeatureVoteMutation.getRootKey = () => ['FeatureVote'] as const;
 useFeatureVoteMutation.fetcher = (client: GraphQLClient, variables: FeatureVoteMutationVariables, headers?: RequestInit['headers']) => fetcher<FeatureVoteMutation, FeatureVoteMutationVariables>(client, FeatureVoteDocument, variables, headers);
 
-export const CurrentVotingRoundDocument = `
+export const CurrentVotingRoundDocument = new TypedDocumentString(`
     query CurrentVotingRound($service_instance_id: ServiceInstanceId!) {
   me {
     id
@@ -8108,7 +9226,21 @@ export const CurrentVotingRoundDocument = `
     }
   }
 }
-    ${VotableFeaturePublicFragmentDoc}`;
+    fragment VotableFeaturePublic on VotableFeature {
+  id
+  title
+  short_description
+  description
+  product
+  use_cases {
+    id
+    name
+    color
+  }
+  illustration_document_id
+  position
+  has_my_vote
+}`);
 
 export const useCurrentVotingRoundQuery = <
       TData = CurrentVotingRoundQuery,
@@ -8155,7 +9287,7 @@ useInfiniteCurrentVotingRoundQuery.getKey = (variables: CurrentVotingRoundQueryV
 useInfiniteCurrentVotingRoundQuery.getRootKey = () => ['CurrentVotingRound.infinite'] as const;
 useCurrentVotingRoundQuery.fetcher = (client: GraphQLClient, variables: CurrentVotingRoundQueryVariables, headers?: RequestInit['headers']) => fetcher<CurrentVotingRoundQuery, CurrentVotingRoundQueryVariables>(client, CurrentVotingRoundDocument, variables, headers);
 
-export const CurrentVotingRoundCalloutDocument = `
+export const CurrentVotingRoundCalloutDocument = new TypedDocumentString(`
     query CurrentVotingRoundCallout($service_instance_id: ServiceInstanceId!) {
   currentVotingRound(service_instance_id: $service_instance_id) {
     id
@@ -8164,7 +9296,7 @@ export const CurrentVotingRoundCalloutDocument = `
     theme
   }
 }
-    `;
+    `);
 
 export const useCurrentVotingRoundCalloutQuery = <
       TData = CurrentVotingRoundCalloutQuery,
@@ -8211,7 +9343,7 @@ useInfiniteCurrentVotingRoundCalloutQuery.getKey = (variables: CurrentVotingRoun
 useInfiniteCurrentVotingRoundCalloutQuery.getRootKey = () => ['CurrentVotingRoundCallout.infinite'] as const;
 useCurrentVotingRoundCalloutQuery.fetcher = (client: GraphQLClient, variables: CurrentVotingRoundCalloutQueryVariables, headers?: RequestInit['headers']) => fetcher<CurrentVotingRoundCalloutQuery, CurrentVotingRoundCalloutQueryVariables>(client, CurrentVotingRoundCalloutDocument, variables, headers);
 
-export const FrontendErrorLogDocument = `
+export const FrontendErrorLogDocument = new TypedDocumentString(`
     mutation FrontendErrorLog($message: String!, $codeStack: String, $componentStack: String) {
   frontendErrorLog(
     message: $message
@@ -8219,7 +9351,7 @@ export const FrontendErrorLogDocument = `
     componentStack: $componentStack
   )
 }
-    `;
+    `);
 
 export const useFrontendErrorLogMutation = <
       TError = unknown,
@@ -8242,13 +9374,13 @@ useFrontendErrorLogMutation.getKey = () => ['FrontendErrorLog'];
 useFrontendErrorLogMutation.getRootKey = () => ['FrontendErrorLog'] as const;
 useFrontendErrorLogMutation.fetcher = (client: GraphQLClient, variables: FrontendErrorLogMutationVariables, headers?: RequestInit['headers']) => fetcher<FrontendErrorLogMutation, FrontendErrorLogMutationVariables>(client, FrontendErrorLogDocument, variables, headers);
 
-export const IntegrationProductVersionFilterDocument = `
+export const IntegrationProductVersionFilterDocument = new TypedDocumentString(`
     query IntegrationProductVersionFilter($product: PlatformIdentifier!, $search: String) {
   registeredProductVersions(product: $product, search: $search) {
     version
   }
 }
-    `;
+    `);
 
 export const useIntegrationProductVersionFilterQuery = <
       TData = IntegrationProductVersionFilterQuery,
@@ -8295,15 +9427,33 @@ useInfiniteIntegrationProductVersionFilterQuery.getKey = (variables: Integration
 useInfiniteIntegrationProductVersionFilterQuery.getRootKey = () => ['IntegrationProductVersionFilter.infinite'] as const;
 useIntegrationProductVersionFilterQuery.fetcher = (client: GraphQLClient, variables: IntegrationProductVersionFilterQueryVariables, headers?: RequestInit['headers']) => fetcher<IntegrationProductVersionFilterQuery, IntegrationProductVersionFilterQueryVariables>(client, IntegrationProductVersionFilterDocument, variables, headers);
 
-export const MeProfileEditDocument = `
+export const MeProfileEditDocument = new TypedDocumentString(`
     mutation MeProfileEdit($first_name: String, $last_name: String, $country: String) {
   editMeUser(
-    input: {first_name: $first_name, last_name: $last_name, country: $country}
+    input: { first_name: $first_name, last_name: $last_name, country: $country }
   ) {
     ...CurrentUser
   }
 }
-    ${CurrentUserFragmentDoc}`;
+    fragment CurrentUser on User {
+  id
+  email
+  first_name
+  last_name
+  country
+  picture
+  selected_organization_id
+  capabilities {
+    name
+  }
+  organizations {
+    id
+    name
+    personal_space
+  }
+  selected_org_capabilities
+  has_replied_satisfaction
+}`);
 
 export const useMeProfileEditMutation = <
       TError = unknown,
@@ -8326,13 +9476,31 @@ useMeProfileEditMutation.getKey = () => ['MeProfileEdit'];
 useMeProfileEditMutation.getRootKey = () => ['MeProfileEdit'] as const;
 useMeProfileEditMutation.fetcher = (client: GraphQLClient, variables?: MeProfileEditMutationVariables, headers?: RequestInit['headers']) => fetcher<MeProfileEditMutation, MeProfileEditMutationVariables>(client, MeProfileEditDocument, variables, headers);
 
-export const MeLanguageEditDocument = `
+export const MeLanguageEditDocument = new TypedDocumentString(`
     mutation MeLanguageEdit($selected_language: String!) {
-  editMeUser(input: {selected_language: $selected_language}) {
+  editMeUser(input: { selected_language: $selected_language }) {
     ...CurrentUser
   }
 }
-    ${CurrentUserFragmentDoc}`;
+    fragment CurrentUser on User {
+  id
+  email
+  first_name
+  last_name
+  country
+  picture
+  selected_organization_id
+  capabilities {
+    name
+  }
+  organizations {
+    id
+    name
+    personal_space
+  }
+  selected_org_capabilities
+  has_replied_satisfaction
+}`);
 
 export const useMeLanguageEditMutation = <
       TError = unknown,
@@ -8355,13 +9523,31 @@ useMeLanguageEditMutation.getKey = () => ['MeLanguageEdit'];
 useMeLanguageEditMutation.getRootKey = () => ['MeLanguageEdit'] as const;
 useMeLanguageEditMutation.fetcher = (client: GraphQLClient, variables: MeLanguageEditMutationVariables, headers?: RequestInit['headers']) => fetcher<MeLanguageEditMutation, MeLanguageEditMutationVariables>(client, MeLanguageEditDocument, variables, headers);
 
-export const MePictureUploadDocument = `
+export const MePictureUploadDocument = new TypedDocumentString(`
     mutation MePictureUpload($document: Upload!) {
   uploadUserPicture(document: $document) {
     ...CurrentUser
   }
 }
-    ${CurrentUserFragmentDoc}`;
+    fragment CurrentUser on User {
+  id
+  email
+  first_name
+  last_name
+  country
+  picture
+  selected_organization_id
+  capabilities {
+    name
+  }
+  organizations {
+    id
+    name
+    personal_space
+  }
+  selected_org_capabilities
+  has_replied_satisfaction
+}`);
 
 export const useMePictureUploadMutation = <
       TError = unknown,
@@ -8384,13 +9570,13 @@ useMePictureUploadMutation.getKey = () => ['MePictureUpload'];
 useMePictureUploadMutation.getRootKey = () => ['MePictureUpload'] as const;
 useMePictureUploadMutation.fetcher = (client: GraphQLClient, variables: MePictureUploadMutationVariables, headers?: RequestInit['headers']) => fetcher<MePictureUploadMutation, MePictureUploadMutationVariables>(client, MePictureUploadDocument, variables, headers);
 
-export const MePasswordResetDocument = `
+export const MePasswordResetDocument = new TypedDocumentString(`
     mutation MePasswordReset {
   resetPassword {
     success
   }
 }
-    `;
+    `);
 
 export const useMePasswordResetMutation = <
       TError = unknown,
@@ -8413,13 +9599,13 @@ useMePasswordResetMutation.getKey = () => ['MePasswordReset'];
 useMePasswordResetMutation.getRootKey = () => ['MePasswordReset'] as const;
 useMePasswordResetMutation.fetcher = (client: GraphQLClient, variables?: MePasswordResetMutationVariables, headers?: RequestInit['headers']) => fetcher<MePasswordResetMutation, MePasswordResetMutationVariables>(client, MePasswordResetDocument, variables, headers);
 
-export const MePersonalSpaceTransferRequestDocument = `
+export const MePersonalSpaceTransferRequestDocument = new TypedDocumentString(`
     mutation MePersonalSpaceTransferRequest($new_email: String!) {
   requestTransferPersonalSpace(new_email: $new_email) {
     success
   }
 }
-    `;
+    `);
 
 export const useMePersonalSpaceTransferRequestMutation = <
       TError = unknown,
@@ -8442,13 +9628,13 @@ useMePersonalSpaceTransferRequestMutation.getKey = () => ['MePersonalSpaceTransf
 useMePersonalSpaceTransferRequestMutation.getRootKey = () => ['MePersonalSpaceTransferRequest'] as const;
 useMePersonalSpaceTransferRequestMutation.fetcher = (client: GraphQLClient, variables: MePersonalSpaceTransferRequestMutationVariables, headers?: RequestInit['headers']) => fetcher<MePersonalSpaceTransferRequestMutation, MePersonalSpaceTransferRequestMutationVariables>(client, MePersonalSpaceTransferRequestDocument, variables, headers);
 
-export const MePersonalSpaceTransferDocument = `
+export const MePersonalSpaceTransferDocument = new TypedDocumentString(`
     mutation MePersonalSpaceTransfer($requestId: ID!) {
   transferPersonalSpace(requestId: $requestId) {
     success
   }
 }
-    `;
+    `);
 
 export const useMePersonalSpaceTransferMutation = <
       TError = unknown,
@@ -8471,13 +9657,13 @@ useMePersonalSpaceTransferMutation.getKey = () => ['MePersonalSpaceTransfer'];
 useMePersonalSpaceTransferMutation.getRootKey = () => ['MePersonalSpaceTransfer'] as const;
 useMePersonalSpaceTransferMutation.fetcher = (client: GraphQLClient, variables: MePersonalSpaceTransferMutationVariables, headers?: RequestInit['headers']) => fetcher<MePersonalSpaceTransferMutation, MePersonalSpaceTransferMutationVariables>(client, MePersonalSpaceTransferDocument, variables, headers);
 
-export const MeCheckDocument = `
+export const MeCheckDocument = new TypedDocumentString(`
     query meCheck {
   me {
     id
   }
 }
-    `;
+    `);
 
 export const useMeCheckQuery = <
       TData = MeCheckQuery,
@@ -8524,13 +9710,13 @@ useInfiniteMeCheckQuery.getKey = (variables?: MeCheckQueryVariables) => variable
 useInfiniteMeCheckQuery.getRootKey = () => ['meCheck.infinite'] as const;
 useMeCheckQuery.fetcher = (client: GraphQLClient, variables?: MeCheckQueryVariables, headers?: RequestInit['headers']) => fetcher<MeCheckQuery, MeCheckQueryVariables>(client, MeCheckDocument, variables, headers);
 
-export const MeFirstNameDocument = `
+export const MeFirstNameDocument = new TypedDocumentString(`
     query MeFirstName {
   me {
     first_name
   }
 }
-    `;
+    `);
 
 export const useMeFirstNameQuery = <
       TData = MeFirstNameQuery,
@@ -8577,7 +9763,7 @@ useInfiniteMeFirstNameQuery.getKey = (variables?: MeFirstNameQueryVariables) => 
 useInfiniteMeFirstNameQuery.getRootKey = () => ['MeFirstName.infinite'] as const;
 useMeFirstNameQuery.fetcher = (client: GraphQLClient, variables?: MeFirstNameQueryVariables, headers?: RequestInit['headers']) => fetcher<MeFirstNameQuery, MeFirstNameQueryVariables>(client, MeFirstNameDocument, variables, headers);
 
-export const MeOrganizationDomainsDocument = `
+export const MeOrganizationDomainsDocument = new TypedDocumentString(`
     query MeOrganizationDomains {
   me {
     organizations {
@@ -8586,7 +9772,7 @@ export const MeOrganizationDomainsDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useMeOrganizationDomainsQuery = <
       TData = MeOrganizationDomainsQuery,
@@ -8633,7 +9819,7 @@ useInfiniteMeOrganizationDomainsQuery.getKey = (variables?: MeOrganizationDomain
 useInfiniteMeOrganizationDomainsQuery.getRootKey = () => ['MeOrganizationDomains.infinite'] as const;
 useMeOrganizationDomainsQuery.fetcher = (client: GraphQLClient, variables?: MeOrganizationDomainsQueryVariables, headers?: RequestInit['headers']) => fetcher<MeOrganizationDomainsQuery, MeOrganizationDomainsQueryVariables>(client, MeOrganizationDomainsDocument, variables, headers);
 
-export const MeOrganizationsDocument = `
+export const MeOrganizationsDocument = new TypedDocumentString(`
     query MeOrganizations {
   me {
     id
@@ -8645,7 +9831,7 @@ export const MeOrganizationsDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useMeOrganizationsQuery = <
       TData = MeOrganizationsQuery,
@@ -8692,7 +9878,7 @@ useInfiniteMeOrganizationsQuery.getKey = (variables?: MeOrganizationsQueryVariab
 useInfiniteMeOrganizationsQuery.getRootKey = () => ['MeOrganizations.infinite'] as const;
 useMeOrganizationsQuery.fetcher = (client: GraphQLClient, variables?: MeOrganizationsQueryVariables, headers?: RequestInit['headers']) => fetcher<MeOrganizationsQuery, MeOrganizationsQueryVariables>(client, MeOrganizationsDocument, variables, headers);
 
-export const MeAnalyticsDocument = `
+export const MeAnalyticsDocument = new TypedDocumentString(`
     query MeAnalytics {
   me {
     email
@@ -8707,7 +9893,7 @@ export const MeAnalyticsDocument = `
     selected_org_capabilities
   }
 }
-    `;
+    `);
 
 export const useMeAnalyticsQuery = <
       TData = MeAnalyticsQuery,
@@ -8754,13 +9940,31 @@ useInfiniteMeAnalyticsQuery.getKey = (variables?: MeAnalyticsQueryVariables) => 
 useInfiniteMeAnalyticsQuery.getRootKey = () => ['MeAnalytics.infinite'] as const;
 useMeAnalyticsQuery.fetcher = (client: GraphQLClient, variables?: MeAnalyticsQueryVariables, headers?: RequestInit['headers']) => fetcher<MeAnalyticsQuery, MeAnalyticsQueryVariables>(client, MeAnalyticsDocument, variables, headers);
 
-export const MeDocument = `
+export const MeDocument = new TypedDocumentString(`
     query Me {
   me {
     ...CurrentUser
   }
 }
-    ${CurrentUserFragmentDoc}`;
+    fragment CurrentUser on User {
+  id
+  email
+  first_name
+  last_name
+  country
+  picture
+  selected_organization_id
+  capabilities {
+    name
+  }
+  organizations {
+    id
+    name
+    personal_space
+  }
+  selected_org_capabilities
+  has_replied_satisfaction
+}`);
 
 export const useMeQuery = <
       TData = MeQuery,
@@ -8807,7 +10011,7 @@ useInfiniteMeQuery.getKey = (variables?: MeQueryVariables) => variables === unde
 useInfiniteMeQuery.getRootKey = () => ['Me.infinite'] as const;
 useMeQuery.fetcher = (client: GraphQLClient, variables?: MeQueryVariables, headers?: RequestInit['headers']) => fetcher<MeQuery, MeQueryVariables>(client, MeDocument, variables, headers);
 
-export const MeUserEventsDocument = `
+export const MeUserEventsDocument = new TypedDocumentString(`
     subscription MeUserEvents {
   MeUser {
     delete {
@@ -8818,12 +10022,30 @@ export const MeUserEventsDocument = `
     }
   }
 }
-    ${CurrentUserFragmentDoc}`;
-export const NewsFeedDeleteItemDocument = `
+    fragment CurrentUser on User {
+  id
+  email
+  first_name
+  last_name
+  country
+  picture
+  selected_organization_id
+  capabilities {
+    name
+  }
+  organizations {
+    id
+    name
+    personal_space
+  }
+  selected_org_capabilities
+  has_replied_satisfaction
+}`);
+export const NewsFeedDeleteItemDocument = new TypedDocumentString(`
     mutation NewsFeedDeleteItem($id: NewsFeedItemId!) {
   deleteNewsFeedItem(id: $id)
 }
-    `;
+    `);
 
 export const useNewsFeedDeleteItemMutation = <
       TError = unknown,
@@ -8846,7 +10068,7 @@ useNewsFeedDeleteItemMutation.getKey = () => ['NewsFeedDeleteItem'];
 useNewsFeedDeleteItemMutation.getRootKey = () => ['NewsFeedDeleteItem'] as const;
 useNewsFeedDeleteItemMutation.fetcher = (client: GraphQLClient, variables: NewsFeedDeleteItemMutationVariables, headers?: RequestInit['headers']) => fetcher<NewsFeedDeleteItemMutation, NewsFeedDeleteItemMutationVariables>(client, NewsFeedDeleteItemDocument, variables, headers);
 
-export const SendNewsFeedRedirectTelemetryDocument = `
+export const SendNewsFeedRedirectTelemetryDocument = new TypedDocumentString(`
     mutation SendNewsFeedRedirectTelemetry($input: NewsFeedRedirectInput!) {
   sendTelemetryEvent {
     newsFeedRedirect(input: $input) {
@@ -8855,7 +10077,7 @@ export const SendNewsFeedRedirectTelemetryDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useSendNewsFeedRedirectTelemetryMutation = <
       TError = unknown,
@@ -8878,7 +10100,7 @@ useSendNewsFeedRedirectTelemetryMutation.getKey = () => ['SendNewsFeedRedirectTe
 useSendNewsFeedRedirectTelemetryMutation.getRootKey = () => ['SendNewsFeedRedirectTelemetry'] as const;
 useSendNewsFeedRedirectTelemetryMutation.fetcher = (client: GraphQLClient, variables: SendNewsFeedRedirectTelemetryMutationVariables, headers?: RequestInit['headers']) => fetcher<SendNewsFeedRedirectTelemetryMutation, SendNewsFeedRedirectTelemetryMutationVariables>(client, SendNewsFeedRedirectTelemetryDocument, variables, headers);
 
-export const NewsFeedListDocument = `
+export const NewsFeedListDocument = new TypedDocumentString(`
     query NewsFeedList($count: Int!, $cursor: ID) {
   newsFeedItems(first: $count, after: $cursor) {
     totalCount
@@ -8889,7 +10111,18 @@ export const NewsFeedListDocument = `
     }
   }
 }
-    ${NewsFeedItemRowFragmentDoc}`;
+    fragment NewsFeedItemRow on NewsFeedItem {
+  id
+  title
+  type
+  creation_date
+  tags
+  is_deleted
+  metadata {
+    key
+    value
+  }
+}`);
 
 export const useNewsFeedListQuery = <
       TData = NewsFeedListQuery,
@@ -8936,14 +10169,14 @@ useInfiniteNewsFeedListQuery.getKey = (variables: NewsFeedListQueryVariables) =>
 useInfiniteNewsFeedListQuery.getRootKey = () => ['NewsFeedList.infinite'] as const;
 useNewsFeedListQuery.fetcher = (client: GraphQLClient, variables: NewsFeedListQueryVariables, headers?: RequestInit['headers']) => fetcher<NewsFeedListQuery, NewsFeedListQueryVariables>(client, NewsFeedListDocument, variables, headers);
 
-export const OrganizationSubscribedServicesBreadcrumbDocument = `
+export const OrganizationSubscribedServicesBreadcrumbDocument = new TypedDocumentString(`
     query OrganizationSubscribedServicesBreadcrumb($id: ID!) {
   organization(id: $id) {
     id
     name
   }
 }
-    `;
+    `);
 
 export const useOrganizationSubscribedServicesBreadcrumbQuery = <
       TData = OrganizationSubscribedServicesBreadcrumbQuery,
@@ -8990,7 +10223,7 @@ useInfiniteOrganizationSubscribedServicesBreadcrumbQuery.getKey = (variables: Or
 useInfiniteOrganizationSubscribedServicesBreadcrumbQuery.getRootKey = () => ['OrganizationSubscribedServicesBreadcrumb.infinite'] as const;
 useOrganizationSubscribedServicesBreadcrumbQuery.fetcher = (client: GraphQLClient, variables: OrganizationSubscribedServicesBreadcrumbQueryVariables, headers?: RequestInit['headers']) => fetcher<OrganizationSubscribedServicesBreadcrumbQuery, OrganizationSubscribedServicesBreadcrumbQueryVariables>(client, OrganizationSubscribedServicesBreadcrumbDocument, variables, headers);
 
-export const OrganizationSubscribedServicesListDocument = `
+export const OrganizationSubscribedServicesListDocument = new TypedDocumentString(`
     query OrganizationSubscribedServicesList($count: Int!, $after: ID, $orderBy: SubscriptionOrdering!, $orderMode: OrderingMode!, $searchTerm: String, $filters: [SubscriptionFilter!]) {
   subscriptions(
     first: $count
@@ -9014,7 +10247,21 @@ export const OrganizationSubscribedServicesListDocument = `
     }
   }
 }
-    ${OrganizationSubscribedServiceRowFragmentDoc}`;
+    fragment OrganizationSubscribedServiceRow on SubscriptionModel {
+  id
+  start_date
+  service_instance {
+    id
+    name
+    creation_status
+    tags
+    service_definition {
+      id
+      name
+      identifier
+    }
+  }
+}`);
 
 export const useOrganizationSubscribedServicesListQuery = <
       TData = OrganizationSubscribedServicesListQuery,
@@ -9061,13 +10308,18 @@ useInfiniteOrganizationSubscribedServicesListQuery.getKey = (variables: Organiza
 useInfiniteOrganizationSubscribedServicesListQuery.getRootKey = () => ['OrganizationSubscribedServicesList.infinite'] as const;
 useOrganizationSubscribedServicesListQuery.fetcher = (client: GraphQLClient, variables: OrganizationSubscribedServicesListQueryVariables, headers?: RequestInit['headers']) => fetcher<OrganizationSubscribedServicesListQuery, OrganizationSubscribedServicesListQueryVariables>(client, OrganizationSubscribedServicesListDocument, variables, headers);
 
-export const OrganizationCreateDocument = `
+export const OrganizationCreateDocument = new TypedDocumentString(`
     mutation OrganizationCreate($input: OrganizationInput!) {
   addOrganization(input: $input) {
     ...OrganizationItem
   }
 }
-    ${OrganizationItemFragmentDoc}`;
+    fragment OrganizationItem on Organization {
+  id
+  name
+  domains
+  personal_space
+}`);
 
 export const useOrganizationCreateMutation = <
       TError = unknown,
@@ -9090,13 +10342,18 @@ useOrganizationCreateMutation.getKey = () => ['OrganizationCreate'];
 useOrganizationCreateMutation.getRootKey = () => ['OrganizationCreate'] as const;
 useOrganizationCreateMutation.fetcher = (client: GraphQLClient, variables: OrganizationCreateMutationVariables, headers?: RequestInit['headers']) => fetcher<OrganizationCreateMutation, OrganizationCreateMutationVariables>(client, OrganizationCreateDocument, variables, headers);
 
-export const OrganizationEditDocument = `
+export const OrganizationEditDocument = new TypedDocumentString(`
     mutation OrganizationEdit($id: ID!, $input: OrganizationInput!) {
   editOrganization(id: $id, input: $input) {
     ...OrganizationItem
   }
 }
-    ${OrganizationItemFragmentDoc}`;
+    fragment OrganizationItem on Organization {
+  id
+  name
+  domains
+  personal_space
+}`);
 
 export const useOrganizationEditMutation = <
       TError = unknown,
@@ -9119,13 +10376,13 @@ useOrganizationEditMutation.getKey = () => ['OrganizationEdit'];
 useOrganizationEditMutation.getRootKey = () => ['OrganizationEdit'] as const;
 useOrganizationEditMutation.fetcher = (client: GraphQLClient, variables: OrganizationEditMutationVariables, headers?: RequestInit['headers']) => fetcher<OrganizationEditMutation, OrganizationEditMutationVariables>(client, OrganizationEditDocument, variables, headers);
 
-export const OrganizationDeleteDocument = `
+export const OrganizationDeleteDocument = new TypedDocumentString(`
     mutation OrganizationDelete($id: ID!) {
   deleteOrganization(id: $id) {
     id
   }
 }
-    `;
+    `);
 
 export const useOrganizationDeleteMutation = <
       TError = unknown,
@@ -9148,7 +10405,7 @@ useOrganizationDeleteMutation.getKey = () => ['OrganizationDelete'];
 useOrganizationDeleteMutation.getRootKey = () => ['OrganizationDelete'] as const;
 useOrganizationDeleteMutation.fetcher = (client: GraphQLClient, variables: OrganizationDeleteMutationVariables, headers?: RequestInit['headers']) => fetcher<OrganizationDeleteMutation, OrganizationDeleteMutationVariables>(client, OrganizationDeleteDocument, variables, headers);
 
-export const OrganizationsListDocument = `
+export const OrganizationsListDocument = new TypedDocumentString(`
     query OrganizationsList($count: Int, $cursor: ID, $orderBy: OrganizationOrdering!, $orderMode: OrderingMode!, $searchTerm: String) {
   organizations(
     first: $count
@@ -9165,7 +10422,12 @@ export const OrganizationsListDocument = `
     }
   }
 }
-    ${OrganizationItemFragmentDoc}`;
+    fragment OrganizationItem on Organization {
+  id
+  name
+  domains
+  personal_space
+}`);
 
 export const useOrganizationsListQuery = <
       TData = OrganizationsListQuery,
@@ -9212,7 +10474,7 @@ useInfiniteOrganizationsListQuery.getKey = (variables: OrganizationsListQueryVar
 useInfiniteOrganizationsListQuery.getRootKey = () => ['OrganizationsList.infinite'] as const;
 useOrganizationsListQuery.fetcher = (client: GraphQLClient, variables: OrganizationsListQueryVariables, headers?: RequestInit['headers']) => fetcher<OrganizationsListQuery, OrganizationsListQueryVariables>(client, OrganizationsListDocument, variables, headers);
 
-export const OrganizationsAdminListDocument = `
+export const OrganizationsAdminListDocument = new TypedDocumentString(`
     query OrganizationsAdminList($count: Int, $cursor: ID, $orderBy: OrganizationOrdering!, $orderMode: OrderingMode!, $searchTerm: String) {
   organizations(
     first: $count
@@ -9231,7 +10493,12 @@ export const OrganizationsAdminListDocument = `
     }
   }
 }
-    ${OrganizationItemFragmentDoc}`;
+    fragment OrganizationItem on Organization {
+  id
+  name
+  domains
+  personal_space
+}`);
 
 export const useOrganizationsAdminListQuery = <
       TData = OrganizationsAdminListQuery,
@@ -9278,7 +10545,7 @@ useInfiniteOrganizationsAdminListQuery.getKey = (variables: OrganizationsAdminLi
 useInfiniteOrganizationsAdminListQuery.getRootKey = () => ['OrganizationsAdminList.infinite'] as const;
 useOrganizationsAdminListQuery.fetcher = (client: GraphQLClient, variables: OrganizationsAdminListQueryVariables, headers?: RequestInit['headers']) => fetcher<OrganizationsAdminListQuery, OrganizationsAdminListQueryVariables>(client, OrganizationsAdminListDocument, variables, headers);
 
-export const UserOrganizationsDocument = `
+export const UserOrganizationsDocument = new TypedDocumentString(`
     query UserOrganizations {
   userOrganizations {
     id
@@ -9286,7 +10553,7 @@ export const UserOrganizationsDocument = `
     personal_space
   }
 }
-    `;
+    `);
 
 export const useUserOrganizationsQuery = <
       TData = UserOrganizationsQuery,
@@ -9333,7 +10600,7 @@ useInfiniteUserOrganizationsQuery.getKey = (variables?: UserOrganizationsQueryVa
 useInfiniteUserOrganizationsQuery.getRootKey = () => ['UserOrganizations.infinite'] as const;
 useUserOrganizationsQuery.fetcher = (client: GraphQLClient, variables?: UserOrganizationsQueryVariables, headers?: RequestInit['headers']) => fetcher<UserOrganizationsQuery, UserOrganizationsQueryVariables>(client, UserOrganizationsDocument, variables, headers);
 
-export const OrganizationMembersDocument = `
+export const OrganizationMembersDocument = new TypedDocumentString(`
     query OrganizationMembers($organizationId: OrganizationId!, $first: Int!, $after: ID, $searchTerm: String) {
   organizationMembers(
     organizationId: $organizationId
@@ -9353,7 +10620,7 @@ export const OrganizationMembersDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useOrganizationMembersQuery = <
       TData = OrganizationMembersQuery,
@@ -9400,7 +10667,7 @@ useInfiniteOrganizationMembersQuery.getKey = (variables: OrganizationMembersQuer
 useInfiniteOrganizationMembersQuery.getRootKey = () => ['OrganizationMembers.infinite'] as const;
 useOrganizationMembersQuery.fetcher = (client: GraphQLClient, variables: OrganizationMembersQueryVariables, headers?: RequestInit['headers']) => fetcher<OrganizationMembersQuery, OrganizationMembersQueryVariables>(client, OrganizationMembersDocument, variables, headers);
 
-export const RegisteredSaasPlatformDataDocument = `
+export const RegisteredSaasPlatformDataDocument = new TypedDocumentString(`
     query RegisteredSaasPlatformData($input: RegisteredSaasPlatformDataInput!) {
   registeredSaasPlatformData(input: $input) {
     metadata {
@@ -9452,7 +10719,7 @@ export const RegisteredSaasPlatformDataDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useRegisteredSaasPlatformDataQuery = <
       TData = RegisteredSaasPlatformDataQuery,
@@ -9499,7 +10766,7 @@ useInfiniteRegisteredSaasPlatformDataQuery.getKey = (variables: RegisteredSaasPl
 useInfiniteRegisteredSaasPlatformDataQuery.getRootKey = () => ['RegisteredSaasPlatformData.infinite'] as const;
 useRegisteredSaasPlatformDataQuery.fetcher = (client: GraphQLClient, variables: RegisteredSaasPlatformDataQueryVariables, headers?: RequestInit['headers']) => fetcher<RegisteredSaasPlatformDataQuery, RegisteredSaasPlatformDataQueryVariables>(client, RegisteredSaasPlatformDataDocument, variables, headers);
 
-export const RegisteredPlatformsListDocument = `
+export const RegisteredPlatformsListDocument = new TypedDocumentString(`
     query RegisteredPlatformsList($input: RegisteredPlatformsInput!) {
   registeredPlatforms(input: $input) {
     id
@@ -9522,7 +10789,7 @@ export const RegisteredPlatformsListDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useRegisteredPlatformsListQuery = <
       TData = RegisteredPlatformsListQuery,
@@ -9569,13 +10836,13 @@ useInfiniteRegisteredPlatformsListQuery.getKey = (variables: RegisteredPlatforms
 useInfiniteRegisteredPlatformsListQuery.getRootKey = () => ['RegisteredPlatformsList.infinite'] as const;
 useRegisteredPlatformsListQuery.fetcher = (client: GraphQLClient, variables: RegisteredPlatformsListQueryVariables, headers?: RequestInit['headers']) => fetcher<RegisteredPlatformsListQuery, RegisteredPlatformsListQueryVariables>(client, RegisteredPlatformsListDocument, variables, headers);
 
-export const RefreshUserPlatformTokenDocument = `
+export const RefreshUserPlatformTokenDocument = new TypedDocumentString(`
     mutation RefreshUserPlatformToken {
   refreshUserPlatformToken {
     token
   }
 }
-    `;
+    `);
 
 export const useRefreshUserPlatformTokenMutation = <
       TError = unknown,
@@ -9598,13 +10865,13 @@ useRefreshUserPlatformTokenMutation.getKey = () => ['RefreshUserPlatformToken'];
 useRefreshUserPlatformTokenMutation.getRootKey = () => ['RefreshUserPlatformToken'] as const;
 useRefreshUserPlatformTokenMutation.fetcher = (client: GraphQLClient, variables?: RefreshUserPlatformTokenMutationVariables, headers?: RequestInit['headers']) => fetcher<RefreshUserPlatformTokenMutation, RefreshUserPlatformTokenMutationVariables>(client, RefreshUserPlatformTokenDocument, variables, headers);
 
-export const UnregisterPlatformDocument = `
+export const UnregisterPlatformDocument = new TypedDocumentString(`
     mutation UnregisterPlatform($input: UnregisterPlatformInput!) {
   unregisterPlatform(input: $input) {
     success
   }
 }
-    `;
+    `);
 
 export const useUnregisterPlatformMutation = <
       TError = unknown,
@@ -9627,14 +10894,14 @@ useUnregisterPlatformMutation.getKey = () => ['UnregisterPlatform'];
 useUnregisterPlatformMutation.getRootKey = () => ['UnregisterPlatform'] as const;
 useUnregisterPlatformMutation.fetcher = (client: GraphQLClient, variables: UnregisterPlatformMutationVariables, headers?: RequestInit['headers']) => fetcher<UnregisterPlatformMutation, UnregisterPlatformMutationVariables>(client, UnregisterPlatformDocument, variables, headers);
 
-export const RegisterPlatformDocument = `
+export const RegisterPlatformDocument = new TypedDocumentString(`
     mutation RegisterPlatform($input: RegisterPlatformInput!) {
   registerPlatform(input: $input) {
     token
     organizationName
   }
 }
-    `;
+    `);
 
 export const useRegisterPlatformMutation = <
       TError = unknown,
@@ -9657,7 +10924,7 @@ useRegisterPlatformMutation.getKey = () => ['RegisterPlatform'];
 useRegisterPlatformMutation.getRootKey = () => ['RegisterPlatform'] as const;
 useRegisterPlatformMutation.fetcher = (client: GraphQLClient, variables: RegisterPlatformMutationVariables, headers?: RequestInit['headers']) => fetcher<RegisterPlatformMutation, RegisterPlatformMutationVariables>(client, RegisterPlatformDocument, variables, headers);
 
-export const RegisteredPlatformsDocument = `
+export const RegisteredPlatformsDocument = new TypedDocumentString(`
     query RegisteredPlatforms($input: RegisteredPlatformsInput!) {
   registeredPlatforms(input: $input) {
     id
@@ -9674,7 +10941,7 @@ export const RegisteredPlatformsDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useRegisteredPlatformsQuery = <
       TData = RegisteredPlatformsQuery,
@@ -9721,13 +10988,13 @@ useInfiniteRegisteredPlatformsQuery.getKey = (variables: RegisteredPlatformsQuer
 useInfiniteRegisteredPlatformsQuery.getRootKey = () => ['RegisteredPlatforms.infinite'] as const;
 useRegisteredPlatformsQuery.fetcher = (client: GraphQLClient, variables: RegisteredPlatformsQueryVariables, headers?: RequestInit['headers']) => fetcher<RegisteredPlatformsQuery, RegisteredPlatformsQueryVariables>(client, RegisteredPlatformsDocument, variables, headers);
 
-export const PlatformAssociatedOrganizationDocument = `
+export const PlatformAssociatedOrganizationDocument = new TypedDocumentString(`
     query PlatformAssociatedOrganization($platformId: String!, $tenantId: String) {
   platformAssociatedOrganization(platformId: $platformId, tenantId: $tenantId) {
     id
   }
 }
-    `;
+    `);
 
 export const usePlatformAssociatedOrganizationQuery = <
       TData = PlatformAssociatedOrganizationQuery,
@@ -9774,7 +11041,7 @@ useInfinitePlatformAssociatedOrganizationQuery.getKey = (variables: PlatformAsso
 useInfinitePlatformAssociatedOrganizationQuery.getRootKey = () => ['PlatformAssociatedOrganization.infinite'] as const;
 usePlatformAssociatedOrganizationQuery.fetcher = (client: GraphQLClient, variables: PlatformAssociatedOrganizationQueryVariables, headers?: RequestInit['headers']) => fetcher<PlatformAssociatedOrganizationQuery, PlatformAssociatedOrganizationQueryVariables>(client, PlatformAssociatedOrganizationDocument, variables, headers);
 
-export const RegisteredPlatformRedirectTargetDocument = `
+export const RegisteredPlatformRedirectTargetDocument = new TypedDocumentString(`
     query RegisteredPlatformRedirectTarget($input: RegisteredPlatformByPlatformIdInput!) {
   registeredPlatformByPlatformId(input: $input) {
     service_instance_id
@@ -9784,7 +11051,7 @@ export const RegisteredPlatformRedirectTargetDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useRegisteredPlatformRedirectTargetQuery = <
       TData = RegisteredPlatformRedirectTargetQuery,
@@ -9831,13 +11098,49 @@ useInfiniteRegisteredPlatformRedirectTargetQuery.getKey = (variables: Registered
 useInfiniteRegisteredPlatformRedirectTargetQuery.getRootKey = () => ['RegisteredPlatformRedirectTarget.infinite'] as const;
 useRegisteredPlatformRedirectTargetQuery.fetcher = (client: GraphQLClient, variables: RegisteredPlatformRedirectTargetQueryVariables, headers?: RequestInit['headers']) => fetcher<RegisteredPlatformRedirectTargetQuery, RegisteredPlatformRedirectTargetQueryVariables>(client, RegisteredPlatformRedirectTargetDocument, variables, headers);
 
-export const RegisteredPlatformByServiceInstanceDocument = `
+export const RegisteredPlatformByServiceInstanceDocument = new TypedDocumentString(`
     query RegisteredPlatformByServiceInstance($input: RegisteredPlatformInput!) {
   registeredPlatform(input: $input) {
     ...RegisteredPlatformDetails
   }
 }
-    ${RegisteredPlatformDetailsFragmentDoc}`;
+    fragment RegisteredPlatformDetails on RegisteredPlatform {
+  id
+  service_instance_id
+  platform_id
+  last_connectivity_check
+  commercial_model
+  tenant_id
+  title
+  contract
+  url
+  version
+  identifier
+  subscription {
+    start_date
+    end_date
+    service_instance {
+      id
+    }
+    organization {
+      id
+    }
+  }
+  organization {
+    name
+  }
+  deployment_request {
+    id
+    hub_status
+    region
+    counts_in_orga_quota
+    platform_identifier
+    requester_email
+  }
+  myGroups {
+    name
+  }
+}`);
 
 export const useRegisteredPlatformByServiceInstanceQuery = <
       TData = RegisteredPlatformByServiceInstanceQuery,
@@ -9884,7 +11187,7 @@ useInfiniteRegisteredPlatformByServiceInstanceQuery.getKey = (variables: Registe
 useInfiniteRegisteredPlatformByServiceInstanceQuery.getRootKey = () => ['RegisteredPlatformByServiceInstance.infinite'] as const;
 useRegisteredPlatformByServiceInstanceQuery.fetcher = (client: GraphQLClient, variables: RegisteredPlatformByServiceInstanceQueryVariables, headers?: RequestInit['headers']) => fetcher<RegisteredPlatformByServiceInstanceQuery, RegisteredPlatformByServiceInstanceQueryVariables>(client, RegisteredPlatformByServiceInstanceDocument, variables, headers);
 
-export const IsPlatformRegisteredDocument = `
+export const IsPlatformRegisteredDocument = new TypedDocumentString(`
     query IsPlatformRegistered($input: IsPlatformRegisteredInput!) {
   isPlatformRegistered(input: $input) {
     status
@@ -9894,7 +11197,7 @@ export const IsPlatformRegisteredDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useIsPlatformRegisteredQuery = <
       TData = IsPlatformRegisteredQuery,
@@ -9941,7 +11244,7 @@ useInfiniteIsPlatformRegisteredQuery.getKey = (variables: IsPlatformRegisteredQu
 useInfiniteIsPlatformRegisteredQuery.getRootKey = () => ['IsPlatformRegistered.infinite'] as const;
 useIsPlatformRegisteredQuery.fetcher = (client: GraphQLClient, variables: IsPlatformRegisteredQueryVariables, headers?: RequestInit['headers']) => fetcher<IsPlatformRegisteredQuery, IsPlatformRegisteredQueryVariables>(client, IsPlatformRegisteredDocument, variables, headers);
 
-export const CanUnregisterPlatformDocument = `
+export const CanUnregisterPlatformDocument = new TypedDocumentString(`
     query CanUnregisterPlatform($input: CanUnregisterPlatformInput!) {
   canUnregisterPlatform(input: $input) {
     isPlatformRegistered
@@ -9951,7 +11254,7 @@ export const CanUnregisterPlatformDocument = `
     organizationName
   }
 }
-    `;
+    `);
 
 export const useCanUnregisterPlatformQuery = <
       TData = CanUnregisterPlatformQuery,
@@ -9998,7 +11301,7 @@ useInfiniteCanUnregisterPlatformQuery.getKey = (variables: CanUnregisterPlatform
 useInfiniteCanUnregisterPlatformQuery.getRootKey = () => ['CanUnregisterPlatform.infinite'] as const;
 useCanUnregisterPlatformQuery.fetcher = (client: GraphQLClient, variables: CanUnregisterPlatformQueryVariables, headers?: RequestInit['headers']) => fetcher<CanUnregisterPlatformQuery, CanUnregisterPlatformQueryVariables>(client, CanUnregisterPlatformDocument, variables, headers);
 
-export const AddRolePortalDocument = `
+export const AddRolePortalDocument = new TypedDocumentString(`
     mutation AddRolePortal($input: AddRolePortalInput!) {
   addRolePortal(input: $input) {
     id
@@ -10009,7 +11312,7 @@ export const AddRolePortalDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useAddRolePortalMutation = <
       TError = unknown,
@@ -10032,7 +11335,7 @@ useAddRolePortalMutation.getKey = () => ['AddRolePortal'];
 useAddRolePortalMutation.getRootKey = () => ['AddRolePortal'] as const;
 useAddRolePortalMutation.fetcher = (client: GraphQLClient, variables: AddRolePortalMutationVariables, headers?: RequestInit['headers']) => fetcher<AddRolePortalMutation, AddRolePortalMutationVariables>(client, AddRolePortalDocument, variables, headers);
 
-export const UpdateRolePortalDocument = `
+export const UpdateRolePortalDocument = new TypedDocumentString(`
     mutation UpdateRolePortal($name: String!, $input: UpdateRolePortalInput!) {
   updateRolePortal(name: $name, input: $input) {
     id
@@ -10043,7 +11346,7 @@ export const UpdateRolePortalDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useUpdateRolePortalMutation = <
       TError = unknown,
@@ -10066,14 +11369,14 @@ useUpdateRolePortalMutation.getKey = () => ['UpdateRolePortal'];
 useUpdateRolePortalMutation.getRootKey = () => ['UpdateRolePortal'] as const;
 useUpdateRolePortalMutation.fetcher = (client: GraphQLClient, variables: UpdateRolePortalMutationVariables, headers?: RequestInit['headers']) => fetcher<UpdateRolePortalMutation, UpdateRolePortalMutationVariables>(client, UpdateRolePortalDocument, variables, headers);
 
-export const DeleteRolePortalDocument = `
+export const DeleteRolePortalDocument = new TypedDocumentString(`
     mutation DeleteRolePortal($name: String!) {
   deleteRolePortal(name: $name) {
     id
     name
   }
 }
-    `;
+    `);
 
 export const useDeleteRolePortalMutation = <
       TError = unknown,
@@ -10096,7 +11399,7 @@ useDeleteRolePortalMutation.getKey = () => ['DeleteRolePortal'];
 useDeleteRolePortalMutation.getRootKey = () => ['DeleteRolePortal'] as const;
 useDeleteRolePortalMutation.fetcher = (client: GraphQLClient, variables: DeleteRolePortalMutationVariables, headers?: RequestInit['headers']) => fetcher<DeleteRolePortalMutation, DeleteRolePortalMutationVariables>(client, DeleteRolePortalDocument, variables, headers);
 
-export const AddSsoGroupRolePortalDocument = `
+export const AddSsoGroupRolePortalDocument = new TypedDocumentString(`
     mutation AddSSOGroupRolePortal($input: AddSSOGroupRolePortalInput!) {
   addSSOGroupRolePortal(input: $input) {
     ssoGroup
@@ -10106,7 +11409,7 @@ export const AddSsoGroupRolePortalDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useAddSsoGroupRolePortalMutation = <
       TError = unknown,
@@ -10129,7 +11432,7 @@ useAddSsoGroupRolePortalMutation.getKey = () => ['AddSSOGroupRolePortal'];
 useAddSsoGroupRolePortalMutation.getRootKey = () => ['AddSSOGroupRolePortal'] as const;
 useAddSsoGroupRolePortalMutation.fetcher = (client: GraphQLClient, variables: AddSsoGroupRolePortalMutationVariables, headers?: RequestInit['headers']) => fetcher<AddSsoGroupRolePortalMutation, AddSsoGroupRolePortalMutationVariables>(client, AddSsoGroupRolePortalDocument, variables, headers);
 
-export const UpdateSsoGroupRolePortalDocument = `
+export const UpdateSsoGroupRolePortalDocument = new TypedDocumentString(`
     mutation UpdateSSOGroupRolePortal($ssoGroup: String!, $rolePortal: String!, $input: UpdateSSOGroupRolePortalInput!) {
   updateSSOGroupRolePortal(
     ssoGroup: $ssoGroup
@@ -10143,7 +11446,7 @@ export const UpdateSsoGroupRolePortalDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useUpdateSsoGroupRolePortalMutation = <
       TError = unknown,
@@ -10166,7 +11469,7 @@ useUpdateSsoGroupRolePortalMutation.getKey = () => ['UpdateSSOGroupRolePortal'];
 useUpdateSsoGroupRolePortalMutation.getRootKey = () => ['UpdateSSOGroupRolePortal'] as const;
 useUpdateSsoGroupRolePortalMutation.fetcher = (client: GraphQLClient, variables: UpdateSsoGroupRolePortalMutationVariables, headers?: RequestInit['headers']) => fetcher<UpdateSsoGroupRolePortalMutation, UpdateSsoGroupRolePortalMutationVariables>(client, UpdateSsoGroupRolePortalDocument, variables, headers);
 
-export const DeleteSsoGroupRolePortalDocument = `
+export const DeleteSsoGroupRolePortalDocument = new TypedDocumentString(`
     mutation DeleteSSOGroupRolePortal($input: DeleteSSOGroupRolePortalInput!) {
   deleteSSOGroupRolePortal(input: $input) {
     ssoGroup
@@ -10176,7 +11479,7 @@ export const DeleteSsoGroupRolePortalDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useDeleteSsoGroupRolePortalMutation = <
       TError = unknown,
@@ -10199,7 +11502,7 @@ useDeleteSsoGroupRolePortalMutation.getKey = () => ['DeleteSSOGroupRolePortal'];
 useDeleteSsoGroupRolePortalMutation.getRootKey = () => ['DeleteSSOGroupRolePortal'] as const;
 useDeleteSsoGroupRolePortalMutation.fetcher = (client: GraphQLClient, variables: DeleteSsoGroupRolePortalMutationVariables, headers?: RequestInit['headers']) => fetcher<DeleteSsoGroupRolePortalMutation, DeleteSsoGroupRolePortalMutationVariables>(client, DeleteSsoGroupRolePortalDocument, variables, headers);
 
-export const RolePortalsDocument = `
+export const RolePortalsDocument = new TypedDocumentString(`
     query RolePortals {
   rolePortals {
     id
@@ -10210,7 +11513,7 @@ export const RolePortalsDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useRolePortalsQuery = <
       TData = RolePortalsQuery,
@@ -10257,7 +11560,7 @@ useInfiniteRolePortalsQuery.getKey = (variables?: RolePortalsQueryVariables) => 
 useInfiniteRolePortalsQuery.getRootKey = () => ['RolePortals.infinite'] as const;
 useRolePortalsQuery.fetcher = (client: GraphQLClient, variables?: RolePortalsQueryVariables, headers?: RequestInit['headers']) => fetcher<RolePortalsQuery, RolePortalsQueryVariables>(client, RolePortalsDocument, variables, headers);
 
-export const SsoGroupRolePortalsDocument = `
+export const SsoGroupRolePortalsDocument = new TypedDocumentString(`
     query SSOGroupRolePortals {
   ssoGroupRolePortals {
     ssoGroup
@@ -10267,7 +11570,7 @@ export const SsoGroupRolePortalsDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useSsoGroupRolePortalsQuery = <
       TData = SsoGroupRolePortalsQuery,
@@ -10314,7 +11617,7 @@ useInfiniteSsoGroupRolePortalsQuery.getKey = (variables?: SsoGroupRolePortalsQue
 useInfiniteSsoGroupRolePortalsQuery.getRootKey = () => ['SSOGroupRolePortals.infinite'] as const;
 useSsoGroupRolePortalsQuery.fetcher = (client: GraphQLClient, variables?: SsoGroupRolePortalsQueryVariables, headers?: RequestInit['headers']) => fetcher<SsoGroupRolePortalsQuery, SsoGroupRolePortalsQueryVariables>(client, SsoGroupRolePortalsDocument, variables, headers);
 
-export const SaasManagerPlatformsListDocument = `
+export const SaasManagerPlatformsListDocument = new TypedDocumentString(`
     query SaasManagerPlatformsList($first: Int!, $after: ID, $orderBy: SaasPlatformOrdering!, $orderMode: OrderingMode!, $searchTerm: String, $products: [SaasProduct!], $plans: [SaasPlatformPlan!], $contractEnds: [SaasPlatformContractEnd!], $contractEndRange: SaasPlatformContractEndRangeInput, $hubConnections: [SaasPlatformHubConnection!], $health: [SaasPlatformHealth!], $quickFilter: SaasPlatformQuickFilter) {
   saasManagerPlatforms(
     first: $first
@@ -10338,7 +11641,40 @@ export const SaasManagerPlatformsListDocument = `
     }
   }
 }
-    ${SaasPlatformRowFragmentDoc}`;
+    fragment SaasPlatformRow on SaasPlatform {
+  id
+  product
+  customer
+  metadata {
+    plan
+    end_date
+  }
+  sla_cmtd
+  storage {
+    es_used_size {
+      percent
+    }
+    s3_used_size {
+      percent
+    }
+    postgres_used_size {
+      percent
+    }
+  }
+  health_issues
+  contract_status
+  registered_platform {
+    id
+    service_instance_id
+    identifier
+    version
+    organization {
+      id
+      name
+      administrator_emails
+    }
+  }
+}`);
 
 export const useSaasManagerPlatformsListQuery = <
       TData = SaasManagerPlatformsListQuery,
@@ -10385,7 +11721,7 @@ useInfiniteSaasManagerPlatformsListQuery.getKey = (variables: SaasManagerPlatfor
 useInfiniteSaasManagerPlatformsListQuery.getRootKey = () => ['SaasManagerPlatformsList.infinite'] as const;
 useSaasManagerPlatformsListQuery.fetcher = (client: GraphQLClient, variables: SaasManagerPlatformsListQueryVariables, headers?: RequestInit['headers']) => fetcher<SaasManagerPlatformsListQuery, SaasManagerPlatformsListQueryVariables>(client, SaasManagerPlatformsListDocument, variables, headers);
 
-export const SaasManagerPlatformFacetsDocument = `
+export const SaasManagerPlatformFacetsDocument = new TypedDocumentString(`
     query SaasManagerPlatformFacets($searchTerm: String, $products: [SaasProduct!], $plans: [SaasPlatformPlan!], $contractEnds: [SaasPlatformContractEnd!], $contractEndRange: SaasPlatformContractEndRangeInput, $hubConnections: [SaasPlatformHubConnection!], $health: [SaasPlatformHealth!], $quickFilter: SaasPlatformQuickFilter) {
   saasManagerPlatformFacets(
     searchTerm: $searchTerm
@@ -10419,7 +11755,7 @@ export const SaasManagerPlatformFacetsDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useSaasManagerPlatformFacetsQuery = <
       TData = SaasManagerPlatformFacetsQuery,
@@ -10466,13 +11802,16 @@ useInfiniteSaasManagerPlatformFacetsQuery.getKey = (variables?: SaasManagerPlatf
 useInfiniteSaasManagerPlatformFacetsQuery.getRootKey = () => ['SaasManagerPlatformFacets.infinite'] as const;
 useSaasManagerPlatformFacetsQuery.fetcher = (client: GraphQLClient, variables?: SaasManagerPlatformFacetsQueryVariables, headers?: RequestInit['headers']) => fetcher<SaasManagerPlatformFacetsQuery, SaasManagerPlatformFacetsQueryVariables>(client, SaasManagerPlatformFacetsDocument, variables, headers);
 
-export const SaasManagerPlatformQuickFilterCountsDocument = `
+export const SaasManagerPlatformQuickFilterCountsDocument = new TypedDocumentString(`
     query SaasManagerPlatformQuickFilterCounts {
   saasManagerPlatformQuickFilterCounts {
     ...SaasPlatformQuickFilterCount
   }
 }
-    ${SaasPlatformQuickFilterCountFragmentDoc}`;
+    fragment SaasPlatformQuickFilterCount on FacetBucket {
+  value
+  count
+}`);
 
 export const useSaasManagerPlatformQuickFilterCountsQuery = <
       TData = SaasManagerPlatformQuickFilterCountsQuery,
@@ -10519,7 +11858,7 @@ useInfiniteSaasManagerPlatformQuickFilterCountsQuery.getKey = (variables?: SaasM
 useInfiniteSaasManagerPlatformQuickFilterCountsQuery.getRootKey = () => ['SaasManagerPlatformQuickFilterCounts.infinite'] as const;
 useSaasManagerPlatformQuickFilterCountsQuery.fetcher = (client: GraphQLClient, variables?: SaasManagerPlatformQuickFilterCountsQueryVariables, headers?: RequestInit['headers']) => fetcher<SaasManagerPlatformQuickFilterCountsQuery, SaasManagerPlatformQuickFilterCountsQueryVariables>(client, SaasManagerPlatformQuickFilterCountsDocument, variables, headers);
 
-export const AddUsersToBundleGroupsDocument = `
+export const AddUsersToBundleGroupsDocument = new TypedDocumentString(`
     mutation AddUsersToBundleGroups($serviceInstanceId: ServiceInstanceId!, $input: AddUsersToBundleGroupsInput!) {
   addUsersToBundleGroups(serviceInstanceId: $serviceInstanceId, input: $input) {
     user {
@@ -10532,7 +11871,7 @@ export const AddUsersToBundleGroupsDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useAddUsersToBundleGroupsMutation = <
       TError = unknown,
@@ -10555,14 +11894,14 @@ useAddUsersToBundleGroupsMutation.getKey = () => ['AddUsersToBundleGroups'];
 useAddUsersToBundleGroupsMutation.getRootKey = () => ['AddUsersToBundleGroups'] as const;
 useAddUsersToBundleGroupsMutation.fetcher = (client: GraphQLClient, variables: AddUsersToBundleGroupsMutationVariables, headers?: RequestInit['headers']) => fetcher<AddUsersToBundleGroupsMutation, AddUsersToBundleGroupsMutationVariables>(client, AddUsersToBundleGroupsDocument, variables, headers);
 
-export const RemoveUsersFromBundleGroupsDocument = `
+export const RemoveUsersFromBundleGroupsDocument = new TypedDocumentString(`
     mutation RemoveUsersFromBundleGroups($serviceInstanceId: ServiceInstanceId!, $userIds: [UserId!]!) {
   removeUsersFromBundleGroups(
     serviceInstanceId: $serviceInstanceId
     userIds: $userIds
   )
 }
-    `;
+    `);
 
 export const useRemoveUsersFromBundleGroupsMutation = <
       TError = unknown,
@@ -10585,7 +11924,7 @@ useRemoveUsersFromBundleGroupsMutation.getKey = () => ['RemoveUsersFromBundleGro
 useRemoveUsersFromBundleGroupsMutation.getRootKey = () => ['RemoveUsersFromBundleGroups'] as const;
 useRemoveUsersFromBundleGroupsMutation.fetcher = (client: GraphQLClient, variables: RemoveUsersFromBundleGroupsMutationVariables, headers?: RequestInit['headers']) => fetcher<RemoveUsersFromBundleGroupsMutation, RemoveUsersFromBundleGroupsMutationVariables>(client, RemoveUsersFromBundleGroupsDocument, variables, headers);
 
-export const UpdateBundleUserGroupsDocument = `
+export const UpdateBundleUserGroupsDocument = new TypedDocumentString(`
     mutation UpdateBundleUserGroups($serviceInstanceId: ServiceInstanceId!, $input: UpdateBundleUserGroupsInput!) {
   updateBundleUserGroups(serviceInstanceId: $serviceInstanceId, input: $input) {
     user {
@@ -10598,7 +11937,7 @@ export const UpdateBundleUserGroupsDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useUpdateBundleUserGroupsMutation = <
       TError = unknown,
@@ -10621,13 +11960,13 @@ useUpdateBundleUserGroupsMutation.getKey = () => ['UpdateBundleUserGroups'];
 useUpdateBundleUserGroupsMutation.getRootKey = () => ['UpdateBundleUserGroups'] as const;
 useUpdateBundleUserGroupsMutation.fetcher = (client: GraphQLClient, variables: UpdateBundleUserGroupsMutationVariables, headers?: RequestInit['headers']) => fetcher<UpdateBundleUserGroupsMutation, UpdateBundleUserGroupsMutationVariables>(client, UpdateBundleUserGroupsDocument, variables, headers);
 
-export const UpdateServiceGroupsDocument = `
+export const UpdateServiceGroupsDocument = new TypedDocumentString(`
     mutation UpdateServiceGroups($input: UpdateServiceGroupsInput!) {
   updateServiceGroups(input: $input) {
     id
   }
 }
-    `;
+    `);
 
 export const useUpdateServiceGroupsMutation = <
       TError = unknown,
@@ -10650,7 +11989,7 @@ useUpdateServiceGroupsMutation.getKey = () => ['UpdateServiceGroups'];
 useUpdateServiceGroupsMutation.getRootKey = () => ['UpdateServiceGroups'] as const;
 useUpdateServiceGroupsMutation.fetcher = (client: GraphQLClient, variables: UpdateServiceGroupsMutationVariables, headers?: RequestInit['headers']) => fetcher<UpdateServiceGroupsMutation, UpdateServiceGroupsMutationVariables>(client, UpdateServiceGroupsDocument, variables, headers);
 
-export const BundleUserServiceGroupsDocument = `
+export const BundleUserServiceGroupsDocument = new TypedDocumentString(`
     query BundleUserServiceGroups($serviceInstanceId: ServiceInstanceId!) {
   bundleUserServiceGroups(serviceInstanceId: $serviceInstanceId) {
     user {
@@ -10663,7 +12002,7 @@ export const BundleUserServiceGroupsDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useBundleUserServiceGroupsQuery = <
       TData = BundleUserServiceGroupsQuery,
@@ -10710,11 +12049,11 @@ useInfiniteBundleUserServiceGroupsQuery.getKey = (variables: BundleUserServiceGr
 useInfiniteBundleUserServiceGroupsQuery.getRootKey = () => ['BundleUserServiceGroups.infinite'] as const;
 useBundleUserServiceGroupsQuery.fetcher = (client: GraphQLClient, variables: BundleUserServiceGroupsQueryVariables, headers?: RequestInit['headers']) => fetcher<BundleUserServiceGroupsQuery, BundleUserServiceGroupsQueryVariables>(client, BundleUserServiceGroupsDocument, variables, headers);
 
-export const BundleProductsDocument = `
+export const BundleProductsDocument = new TypedDocumentString(`
     query BundleProducts($serviceInstanceId: ServiceInstanceId!) {
   bundleProducts(serviceInstanceId: $serviceInstanceId)
 }
-    `;
+    `);
 
 export const useBundleProductsQuery = <
       TData = BundleProductsQuery,
@@ -10761,7 +12100,7 @@ useInfiniteBundleProductsQuery.getKey = (variables: BundleProductsQueryVariables
 useInfiniteBundleProductsQuery.getRootKey = () => ['BundleProducts.infinite'] as const;
 useBundleProductsQuery.fetcher = (client: GraphQLClient, variables: BundleProductsQueryVariables, headers?: RequestInit['headers']) => fetcher<BundleProductsQuery, BundleProductsQueryVariables>(client, BundleProductsDocument, variables, headers);
 
-export const ServiceGroupsDocument = `
+export const ServiceGroupsDocument = new TypedDocumentString(`
     query ServiceGroups($serviceInstanceId: ServiceInstanceId!) {
   serviceGroups(serviceInstanceId: $serviceInstanceId) {
     id
@@ -10772,7 +12111,7 @@ export const ServiceGroupsDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useServiceGroupsQuery = <
       TData = ServiceGroupsQuery,
@@ -10819,7 +12158,7 @@ useInfiniteServiceGroupsQuery.getKey = (variables: ServiceGroupsQueryVariables) 
 useInfiniteServiceGroupsQuery.getRootKey = () => ['ServiceGroups.infinite'] as const;
 useServiceGroupsQuery.fetcher = (client: GraphQLClient, variables: ServiceGroupsQueryVariables, headers?: RequestInit['headers']) => fetcher<ServiceGroupsQuery, ServiceGroupsQueryVariables>(client, ServiceGroupsDocument, variables, headers);
 
-export const ServiceInstancesListDocument = `
+export const ServiceInstancesListDocument = new TypedDocumentString(`
     query ServiceInstancesList($count: Int!, $orderBy: ServiceInstanceOrdering!, $orderMode: OrderingMode!, $filters: [ServiceInstanceFilter!], $searchTerm: String) {
   serviceInstances(
     first: $count
@@ -10839,7 +12178,7 @@ export const ServiceInstancesListDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useServiceInstancesListQuery = <
       TData = ServiceInstancesListQuery,
@@ -10886,13 +12225,28 @@ useInfiniteServiceInstancesListQuery.getKey = (variables: ServiceInstancesListQu
 useInfiniteServiceInstancesListQuery.getRootKey = () => ['ServiceInstancesList.infinite'] as const;
 useServiceInstancesListQuery.fetcher = (client: GraphQLClient, variables: ServiceInstancesListQueryVariables, headers?: RequestInit['headers']) => fetcher<ServiceInstancesListQuery, ServiceInstancesListQueryVariables>(client, ServiceInstancesListDocument, variables, headers);
 
-export const SeoServiceInstancesDocument = `
+export const SeoServiceInstancesDocument = new TypedDocumentString(`
     query SeoServiceInstances {
   seoServiceInstances {
     ...SeoServiceInstanceItem
   }
 }
-    ${SeoServiceInstanceItemFragmentDoc}`;
+    fragment SeoServiceInstanceItem on SeoServiceInstance {
+  id
+  name
+  slug
+  description
+  logo_document_id
+  illustration_document_id
+  service_definition {
+    identifier
+  }
+  tags
+  links {
+    url
+    name
+  }
+}`);
 
 export const useSeoServiceInstancesQuery = <
       TData = SeoServiceInstancesQuery,
@@ -10939,13 +12293,28 @@ useInfiniteSeoServiceInstancesQuery.getKey = (variables?: SeoServiceInstancesQue
 useInfiniteSeoServiceInstancesQuery.getRootKey = () => ['SeoServiceInstances.infinite'] as const;
 useSeoServiceInstancesQuery.fetcher = (client: GraphQLClient, variables?: SeoServiceInstancesQueryVariables, headers?: RequestInit['headers']) => fetcher<SeoServiceInstancesQuery, SeoServiceInstancesQueryVariables>(client, SeoServiceInstancesDocument, variables, headers);
 
-export const SeoServiceInstanceBySlugDocument = `
+export const SeoServiceInstanceBySlugDocument = new TypedDocumentString(`
     query SeoServiceInstanceBySlug($slug: String!) {
   seoServiceInstance(slug: $slug) {
     ...SeoServiceInstanceItem
   }
 }
-    ${SeoServiceInstanceItemFragmentDoc}`;
+    fragment SeoServiceInstanceItem on SeoServiceInstance {
+  id
+  name
+  slug
+  description
+  logo_document_id
+  illustration_document_id
+  service_definition {
+    identifier
+  }
+  tags
+  links {
+    url
+    name
+  }
+}`);
 
 export const useSeoServiceInstanceBySlugQuery = <
       TData = SeoServiceInstanceBySlugQuery,
@@ -10992,13 +12361,28 @@ useInfiniteSeoServiceInstanceBySlugQuery.getKey = (variables: SeoServiceInstance
 useInfiniteSeoServiceInstanceBySlugQuery.getRootKey = () => ['SeoServiceInstanceBySlug.infinite'] as const;
 useSeoServiceInstanceBySlugQuery.fetcher = (client: GraphQLClient, variables: SeoServiceInstanceBySlugQueryVariables, headers?: RequestInit['headers']) => fetcher<SeoServiceInstanceBySlugQuery, SeoServiceInstanceBySlugQueryVariables>(client, SeoServiceInstanceBySlugDocument, variables, headers);
 
-export const ServiceInstanceLinksByTagsDocument = `
+export const ServiceInstanceLinksByTagsDocument = new TypedDocumentString(`
     query ServiceInstanceLinksByTags($tags: [ServiceInstanceTag!]!) {
   serviceInstanceLinksByTags(tags: $tags) {
     ...SeoServiceInstanceItem
   }
 }
-    ${SeoServiceInstanceItemFragmentDoc}`;
+    fragment SeoServiceInstanceItem on SeoServiceInstance {
+  id
+  name
+  slug
+  description
+  logo_document_id
+  illustration_document_id
+  service_definition {
+    identifier
+  }
+  tags
+  links {
+    url
+    name
+  }
+}`);
 
 export const useServiceInstanceLinksByTagsQuery = <
       TData = ServiceInstanceLinksByTagsQuery,
@@ -11045,13 +12429,18 @@ useInfiniteServiceInstanceLinksByTagsQuery.getKey = (variables: ServiceInstanceL
 useInfiniteServiceInstanceLinksByTagsQuery.getRootKey = () => ['ServiceInstanceLinksByTags.infinite'] as const;
 useServiceInstanceLinksByTagsQuery.fetcher = (client: GraphQLClient, variables: ServiceInstanceLinksByTagsQueryVariables, headers?: RequestInit['headers']) => fetcher<ServiceInstanceLinksByTagsQuery, ServiceInstanceLinksByTagsQueryVariables>(client, ServiceInstanceLinksByTagsDocument, variables, headers);
 
-export const ServiceInstanceSeoMetadataByIdDocument = `
+export const ServiceInstanceSeoMetadataByIdDocument = new TypedDocumentString(`
     query ServiceInstanceSeoMetadataById($service_instance_id: ServiceInstanceId!) {
   seoServiceInstanceMetadata(service_instance_id: $service_instance_id) {
     ...SeoServiceInstanceMetadataItem
   }
 }
-    ${SeoServiceInstanceMetadataItemFragmentDoc}`;
+    fragment SeoServiceInstanceMetadataItem on SeoServiceInstanceMetadata {
+  service_instance_id
+  language
+  meta_title
+  meta_description
+}`);
 
 export const useServiceInstanceSeoMetadataByIdQuery = <
       TData = ServiceInstanceSeoMetadataByIdQuery,
@@ -11098,13 +12487,22 @@ useInfiniteServiceInstanceSeoMetadataByIdQuery.getKey = (variables: ServiceInsta
 useInfiniteServiceInstanceSeoMetadataByIdQuery.getRootKey = () => ['ServiceInstanceSeoMetadataById.infinite'] as const;
 useServiceInstanceSeoMetadataByIdQuery.fetcher = (client: GraphQLClient, variables: ServiceInstanceSeoMetadataByIdQueryVariables, headers?: RequestInit['headers']) => fetcher<ServiceInstanceSeoMetadataByIdQuery, ServiceInstanceSeoMetadataByIdQueryVariables>(client, ServiceInstanceSeoMetadataByIdDocument, variables, headers);
 
-export const ServiceInstanceByIdDocument = `
+export const ServiceInstanceByIdDocument = new TypedDocumentString(`
     query ServiceInstanceById($service_instance_id: ServiceInstanceId!) {
   serviceInstanceById(service_instance_id: $service_instance_id) {
     ...ServiceInstanceItem
   }
 }
-    ${ServiceInstanceItemFragmentDoc}`;
+    fragment ServiceInstanceItem on ServiceInstance {
+  id
+  name
+  description
+  slug
+  capabilities
+  service_definition {
+    identifier
+  }
+}`);
 
 export const useServiceInstanceByIdQuery = <
       TData = ServiceInstanceByIdQuery,
@@ -11151,13 +12549,25 @@ useInfiniteServiceInstanceByIdQuery.getKey = (variables: ServiceInstanceByIdQuer
 useInfiniteServiceInstanceByIdQuery.getRootKey = () => ['ServiceInstanceById.infinite'] as const;
 useServiceInstanceByIdQuery.fetcher = (client: GraphQLClient, variables: ServiceInstanceByIdQueryVariables, headers?: RequestInit['headers']) => fetcher<ServiceInstanceByIdQuery, ServiceInstanceByIdQueryVariables>(client, ServiceInstanceByIdDocument, variables, headers);
 
-export const ServiceInstanceWithCapabilitiesByIdDocument = `
+export const ServiceInstanceWithCapabilitiesByIdDocument = new TypedDocumentString(`
     query ServiceInstanceWithCapabilitiesById($service_instance_id: ServiceInstanceId!) {
   serviceInstanceById(service_instance_id: $service_instance_id) {
     ...ServiceInstanceWithCapabilitiesItem
   }
 }
-    ${ServiceInstanceWithCapabilitiesItemFragmentDoc}`;
+    fragment ServiceInstanceWithCapabilitiesItem on ServiceInstance {
+  id
+  name
+  description
+  tags
+  service_definition {
+    service_capability {
+      id
+      description
+      name
+    }
+  }
+}`);
 
 export const useServiceInstanceWithCapabilitiesByIdQuery = <
       TData = ServiceInstanceWithCapabilitiesByIdQuery,
@@ -11204,7 +12614,7 @@ useInfiniteServiceInstanceWithCapabilitiesByIdQuery.getKey = (variables: Service
 useInfiniteServiceInstanceWithCapabilitiesByIdQuery.getRootKey = () => ['ServiceInstanceWithCapabilitiesById.infinite'] as const;
 useServiceInstanceWithCapabilitiesByIdQuery.fetcher = (client: GraphQLClient, variables: ServiceInstanceWithCapabilitiesByIdQueryVariables, headers?: RequestInit['headers']) => fetcher<ServiceInstanceWithCapabilitiesByIdQuery, ServiceInstanceWithCapabilitiesByIdQueryVariables>(client, ServiceInstanceWithCapabilitiesByIdDocument, variables, headers);
 
-export const AdminServiceInstancesListDocument = `
+export const AdminServiceInstancesListDocument = new TypedDocumentString(`
     query AdminServiceInstancesList($count: Int!, $orderBy: ServiceInstanceOrdering!, $orderMode: OrderingMode!, $filters: [ServiceInstanceFilter!], $searchTerm: String, $includeInaccessible: Boolean) {
   serviceInstances(
     first: $count
@@ -11221,7 +12631,28 @@ export const AdminServiceInstancesListDocument = `
     }
   }
 }
-    ${AdminServiceInstanceItemFragmentDoc}`;
+    fragment AdminServiceInstanceItem on ServiceInstance {
+  id
+  name
+  description
+  creation_status
+  capabilities
+  public
+  tags
+  links {
+    name
+    url
+  }
+  service_definition {
+    id
+    name
+    identifier
+  }
+  logo_document_id
+  illustration_document_id
+  slug
+  ordering
+}`);
 
 export const useAdminServiceInstancesListQuery = <
       TData = AdminServiceInstancesListQuery,
@@ -11268,7 +12699,7 @@ useInfiniteAdminServiceInstancesListQuery.getKey = (variables: AdminServiceInsta
 useInfiniteAdminServiceInstancesListQuery.getRootKey = () => ['AdminServiceInstancesList.infinite'] as const;
 useAdminServiceInstancesListQuery.fetcher = (client: GraphQLClient, variables: AdminServiceInstancesListQueryVariables, headers?: RequestInit['headers']) => fetcher<AdminServiceInstancesListQuery, AdminServiceInstancesListQueryVariables>(client, AdminServiceInstancesListDocument, variables, headers);
 
-export const EditSeoServiceInstanceMetadataDocument = `
+export const EditSeoServiceInstanceMetadataDocument = new TypedDocumentString(`
     mutation EditSeoServiceInstanceMetadata($service_instance_id: ServiceInstanceId!, $language: Locale!, $input: EditSeoServiceInstanceInput!) {
   editSeoServiceInstance(
     service_instance_id: $service_instance_id
@@ -11281,7 +12712,7 @@ export const EditSeoServiceInstanceMetadataDocument = `
     meta_description
   }
 }
-    `;
+    `);
 
 export const useEditSeoServiceInstanceMetadataMutation = <
       TError = unknown,
@@ -11304,14 +12735,14 @@ useEditSeoServiceInstanceMetadataMutation.getKey = () => ['EditSeoServiceInstanc
 useEditSeoServiceInstanceMetadataMutation.getRootKey = () => ['EditSeoServiceInstanceMetadata'] as const;
 useEditSeoServiceInstanceMetadataMutation.fetcher = (client: GraphQLClient, variables: EditSeoServiceInstanceMetadataMutationVariables, headers?: RequestInit['headers']) => fetcher<EditSeoServiceInstanceMetadataMutation, EditSeoServiceInstanceMetadataMutationVariables>(client, EditSeoServiceInstanceMetadataDocument, variables, headers);
 
-export const UpdatePlatformServiceMetadataDocument = `
+export const UpdatePlatformServiceMetadataDocument = new TypedDocumentString(`
     mutation UpdatePlatformServiceMetadata($input: UpdatePlatformServiceMetadataInput!) {
   updatePlatformServiceMetadata(input: $input) {
     id
     title
   }
 }
-    `;
+    `);
 
 export const useUpdatePlatformServiceMetadataMutation = <
       TError = unknown,
@@ -11334,7 +12765,7 @@ useUpdatePlatformServiceMetadataMutation.getKey = () => ['UpdatePlatformServiceM
 useUpdatePlatformServiceMetadataMutation.getRootKey = () => ['UpdatePlatformServiceMetadata'] as const;
 useUpdatePlatformServiceMetadataMutation.fetcher = (client: GraphQLClient, variables: UpdatePlatformServiceMetadataMutationVariables, headers?: RequestInit['headers']) => fetcher<UpdatePlatformServiceMetadataMutation, UpdatePlatformServiceMetadataMutationVariables>(client, UpdatePlatformServiceMetadataDocument, variables, headers);
 
-export const AddServicePictureDocument = `
+export const AddServicePictureDocument = new TypedDocumentString(`
     mutation AddServicePicture($serviceInstanceId: ServiceInstanceId!, $document: Upload, $isLogo: Boolean!) {
   addServicePicture(
     serviceInstanceId: $serviceInstanceId
@@ -11345,7 +12776,7 @@ export const AddServicePictureDocument = `
     name
   }
 }
-    `;
+    `);
 
 export const useAddServicePictureMutation = <
       TError = unknown,
@@ -11368,7 +12799,7 @@ useAddServicePictureMutation.getKey = () => ['AddServicePicture'];
 useAddServicePictureMutation.getRootKey = () => ['AddServicePicture'] as const;
 useAddServicePictureMutation.fetcher = (client: GraphQLClient, variables: AddServicePictureMutationVariables, headers?: RequestInit['headers']) => fetcher<AddServicePictureMutation, AddServicePictureMutationVariables>(client, AddServicePictureDocument, variables, headers);
 
-export const ServiceUserCapabilitiesDocument = `
+export const ServiceUserCapabilitiesDocument = new TypedDocumentString(`
     query ServiceUserCapabilities($service_instance_id: ServiceInstanceId!) {
   userServiceCapabilities(service_instance_id: $service_instance_id) {
     subscription_id
@@ -11389,7 +12820,7 @@ export const ServiceUserCapabilitiesDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useServiceUserCapabilitiesQuery = <
       TData = ServiceUserCapabilitiesQuery,
@@ -11436,7 +12867,7 @@ useInfiniteServiceUserCapabilitiesQuery.getKey = (variables: ServiceUserCapabili
 useInfiniteServiceUserCapabilitiesQuery.getRootKey = () => ['ServiceUserCapabilities.infinite'] as const;
 useServiceUserCapabilitiesQuery.fetcher = (client: GraphQLClient, variables: ServiceUserCapabilitiesQueryVariables, headers?: RequestInit['headers']) => fetcher<ServiceUserCapabilitiesQuery, ServiceUserCapabilitiesQueryVariables>(client, ServiceUserCapabilitiesDocument, variables, headers);
 
-export const SettingsDocument = `
+export const SettingsDocument = new TypedDocumentString(`
     query Settings {
   settings {
     platform_providers {
@@ -11449,7 +12880,7 @@ export const SettingsDocument = `
     platform_feature_flags
   }
 }
-    `;
+    `);
 
 export const useSettingsQuery = <
       TData = SettingsQuery,
@@ -11496,7 +12927,7 @@ useInfiniteSettingsQuery.getKey = (variables?: SettingsQueryVariables) => variab
 useInfiniteSettingsQuery.getRootKey = () => ['Settings.infinite'] as const;
 useSettingsQuery.fetcher = (client: GraphQLClient, variables?: SettingsQueryVariables, headers?: RequestInit['headers']) => fetcher<SettingsQuery, SettingsQueryVariables>(client, SettingsDocument, variables, headers);
 
-export const ServerSettingsDocument = `
+export const ServerSettingsDocument = new TypedDocumentString(`
     query ServerSettings {
   settings {
     platform_providers {
@@ -11506,7 +12937,7 @@ export const ServerSettingsDocument = `
     platform_feature_flags
   }
 }
-    `;
+    `);
 
 export const useServerSettingsQuery = <
       TData = ServerSettingsQuery,
@@ -11553,13 +12984,17 @@ useInfiniteServerSettingsQuery.getKey = (variables?: ServerSettingsQueryVariable
 useInfiniteServerSettingsQuery.getRootKey = () => ['ServerSettings.infinite'] as const;
 useServerSettingsQuery.fetcher = (client: GraphQLClient, variables?: ServerSettingsQueryVariables, headers?: RequestInit['headers']) => fetcher<ServerSettingsQuery, ServerSettingsQueryVariables>(client, ServerSettingsDocument, variables, headers);
 
-export const SolutionCategoryAddDocument = `
+export const SolutionCategoryAddDocument = new TypedDocumentString(`
     mutation SolutionCategoryAdd($input: AddSolutionCategoryInput!) {
   addSolutionCategory(input: $input) {
     ...SolutionCategoryRow
   }
 }
-    ${SolutionCategoryRowFragmentDoc}`;
+    fragment SolutionCategoryRow on SolutionCategory {
+  id
+  name
+  product
+}`);
 
 export const useSolutionCategoryAddMutation = <
       TError = unknown,
@@ -11582,13 +13017,17 @@ useSolutionCategoryAddMutation.getKey = () => ['SolutionCategoryAdd'];
 useSolutionCategoryAddMutation.getRootKey = () => ['SolutionCategoryAdd'] as const;
 useSolutionCategoryAddMutation.fetcher = (client: GraphQLClient, variables: SolutionCategoryAddMutationVariables, headers?: RequestInit['headers']) => fetcher<SolutionCategoryAddMutation, SolutionCategoryAddMutationVariables>(client, SolutionCategoryAddDocument, variables, headers);
 
-export const SolutionCategoryEditDocument = `
+export const SolutionCategoryEditDocument = new TypedDocumentString(`
     mutation SolutionCategoryEdit($id: ID!, $input: EditSolutionCategoryInput!) {
   editSolutionCategory(id: $id, input: $input) {
     ...SolutionCategoryRow
   }
 }
-    ${SolutionCategoryRowFragmentDoc}`;
+    fragment SolutionCategoryRow on SolutionCategory {
+  id
+  name
+  product
+}`);
 
 export const useSolutionCategoryEditMutation = <
       TError = unknown,
@@ -11611,13 +13050,13 @@ useSolutionCategoryEditMutation.getKey = () => ['SolutionCategoryEdit'];
 useSolutionCategoryEditMutation.getRootKey = () => ['SolutionCategoryEdit'] as const;
 useSolutionCategoryEditMutation.fetcher = (client: GraphQLClient, variables: SolutionCategoryEditMutationVariables, headers?: RequestInit['headers']) => fetcher<SolutionCategoryEditMutation, SolutionCategoryEditMutationVariables>(client, SolutionCategoryEditDocument, variables, headers);
 
-export const SolutionCategoryDeleteDocument = `
+export const SolutionCategoryDeleteDocument = new TypedDocumentString(`
     mutation SolutionCategoryDelete($id: ID!) {
   deleteSolutionCategory(id: $id) {
     id
   }
 }
-    `;
+    `);
 
 export const useSolutionCategoryDeleteMutation = <
       TError = unknown,
@@ -11640,7 +13079,7 @@ useSolutionCategoryDeleteMutation.getKey = () => ['SolutionCategoryDelete'];
 useSolutionCategoryDeleteMutation.getRootKey = () => ['SolutionCategoryDelete'] as const;
 useSolutionCategoryDeleteMutation.fetcher = (client: GraphQLClient, variables: SolutionCategoryDeleteMutationVariables, headers?: RequestInit['headers']) => fetcher<SolutionCategoryDeleteMutation, SolutionCategoryDeleteMutationVariables>(client, SolutionCategoryDeleteDocument, variables, headers);
 
-export const SolutionCategoriesListDocument = `
+export const SolutionCategoriesListDocument = new TypedDocumentString(`
     query SolutionCategoriesList($count: Int!, $cursor: ID, $orderBy: SolutionCategoryOrdering!, $orderMode: OrderingMode!, $product: FiligranProduct) {
   solutionCategories(
     first: $count
@@ -11659,7 +13098,7 @@ export const SolutionCategoriesListDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useSolutionCategoriesListQuery = <
       TData = SolutionCategoriesListQuery,
@@ -11706,13 +13145,13 @@ useInfiniteSolutionCategoriesListQuery.getKey = (variables: SolutionCategoriesLi
 useInfiniteSolutionCategoriesListQuery.getRootKey = () => ['SolutionCategoriesList.infinite'] as const;
 useSolutionCategoriesListQuery.fetcher = (client: GraphQLClient, variables: SolutionCategoriesListQueryVariables, headers?: RequestInit['headers']) => fetcher<SolutionCategoriesListQuery, SolutionCategoriesListQueryVariables>(client, SolutionCategoriesListDocument, variables, headers);
 
-export const CreateSubscriptionsDocument = `
+export const CreateSubscriptionsDocument = new TypedDocumentString(`
     mutation CreateSubscriptions($input: CreateSubscriptionsInput!) {
   createSubscriptions(input: $input) {
     id
   }
 }
-    `;
+    `);
 
 export const useCreateSubscriptionsMutation = <
       TError = unknown,
@@ -11735,13 +13174,13 @@ useCreateSubscriptionsMutation.getKey = () => ['CreateSubscriptions'];
 useCreateSubscriptionsMutation.getRootKey = () => ['CreateSubscriptions'] as const;
 useCreateSubscriptionsMutation.fetcher = (client: GraphQLClient, variables: CreateSubscriptionsMutationVariables, headers?: RequestInit['headers']) => fetcher<CreateSubscriptionsMutation, CreateSubscriptionsMutationVariables>(client, CreateSubscriptionsDocument, variables, headers);
 
-export const UpdateSubscriptionDocument = `
+export const UpdateSubscriptionDocument = new TypedDocumentString(`
     mutation UpdateSubscription($subscription_id: SubscriptionId!, $input: UpdateSubscriptionInput!) {
   updateSubscription(subscription_id: $subscription_id, input: $input) {
     id
   }
 }
-    `;
+    `);
 
 export const useUpdateSubscriptionMutation = <
       TError = unknown,
@@ -11764,13 +13203,13 @@ useUpdateSubscriptionMutation.getKey = () => ['UpdateSubscription'];
 useUpdateSubscriptionMutation.getRootKey = () => ['UpdateSubscription'] as const;
 useUpdateSubscriptionMutation.fetcher = (client: GraphQLClient, variables: UpdateSubscriptionMutationVariables, headers?: RequestInit['headers']) => fetcher<UpdateSubscriptionMutation, UpdateSubscriptionMutationVariables>(client, UpdateSubscriptionDocument, variables, headers);
 
-export const DeleteSubscriptionsDocument = `
+export const DeleteSubscriptionsDocument = new TypedDocumentString(`
     mutation DeleteSubscriptions($subscription_ids: [SubscriptionId!]!) {
   deleteSubscriptions(subscription_ids: $subscription_ids) {
     id
   }
 }
-    `;
+    `);
 
 export const useDeleteSubscriptionsMutation = <
       TError = unknown,
@@ -11793,13 +13232,13 @@ useDeleteSubscriptionsMutation.getKey = () => ['DeleteSubscriptions'];
 useDeleteSubscriptionsMutation.getRootKey = () => ['DeleteSubscriptions'] as const;
 useDeleteSubscriptionsMutation.fetcher = (client: GraphQLClient, variables: DeleteSubscriptionsMutationVariables, headers?: RequestInit['headers']) => fetcher<DeleteSubscriptionsMutation, DeleteSubscriptionsMutationVariables>(client, DeleteSubscriptionsDocument, variables, headers);
 
-export const AddSubscriptionCapabilityDocument = `
+export const AddSubscriptionCapabilityDocument = new TypedDocumentString(`
     mutation AddSubscriptionCapability($input: AddSubscriptionCapabilityInput!) {
   addSubscriptionCapability(input: $input) {
     id
   }
 }
-    `;
+    `);
 
 export const useAddSubscriptionCapabilityMutation = <
       TError = unknown,
@@ -11822,7 +13261,7 @@ useAddSubscriptionCapabilityMutation.getKey = () => ['AddSubscriptionCapability'
 useAddSubscriptionCapabilityMutation.getRootKey = () => ['AddSubscriptionCapability'] as const;
 useAddSubscriptionCapabilityMutation.fetcher = (client: GraphQLClient, variables: AddSubscriptionCapabilityMutationVariables, headers?: RequestInit['headers']) => fetcher<AddSubscriptionCapabilityMutation, AddSubscriptionCapabilityMutationVariables>(client, AddSubscriptionCapabilityDocument, variables, headers);
 
-export const SubscriptionsListDocument = `
+export const SubscriptionsListDocument = new TypedDocumentString(`
     query SubscriptionsList($count: Int!, $cursor: ID, $orderBy: SubscriptionOrdering!, $orderMode: OrderingMode!, $filters: [SubscriptionFilter!], $searchTerm: String) {
   subscriptions(
     first: $count
@@ -11840,7 +13279,28 @@ export const SubscriptionsListDocument = `
     }
   }
 }
-    ${SubscriptionItemFragmentDoc}`;
+    fragment SubscriptionItem on SubscriptionModel {
+  id
+  organization {
+    name
+    id
+    personal_space
+  }
+  subscription_capability {
+    id
+    service_capability {
+      id
+      description
+      name
+    }
+  }
+  service_instance {
+    id
+    name
+  }
+  start_date
+  end_date
+}`);
 
 export const useSubscriptionsListQuery = <
       TData = SubscriptionsListQuery,
@@ -11887,7 +13347,7 @@ useInfiniteSubscriptionsListQuery.getKey = (variables: SubscriptionsListQueryVar
 useInfiniteSubscriptionsListQuery.getRootKey = () => ['SubscriptionsList.infinite'] as const;
 useSubscriptionsListQuery.fetcher = (client: GraphQLClient, variables: SubscriptionsListQueryVariables, headers?: RequestInit['headers']) => fetcher<SubscriptionsListQuery, SubscriptionsListQueryVariables>(client, SubscriptionsListDocument, variables, headers);
 
-export const SubscriptionByIdDocument = `
+export const SubscriptionByIdDocument = new TypedDocumentString(`
     query SubscriptionById($subscriptionId: SubscriptionId) {
   subscriptionById(subscription_id: $subscriptionId) {
     id
@@ -11918,7 +13378,7 @@ export const SubscriptionByIdDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useSubscriptionByIdQuery = <
       TData = SubscriptionByIdQuery,
@@ -11965,14 +13425,14 @@ useInfiniteSubscriptionByIdQuery.getKey = (variables?: SubscriptionByIdQueryVari
 useInfiniteSubscriptionByIdQuery.getRootKey = () => ['SubscriptionById.infinite'] as const;
 useSubscriptionByIdQuery.fetcher = (client: GraphQLClient, variables?: SubscriptionByIdQueryVariables, headers?: RequestInit['headers']) => fetcher<SubscriptionByIdQuery, SubscriptionByIdQueryVariables>(client, SubscriptionByIdDocument, variables, headers);
 
-export const CreateDeploymentRequestDocument = `
+export const CreateDeploymentRequestDocument = new TypedDocumentString(`
     mutation CreateDeploymentRequest($input: CreateDeploymentRequestInput!) {
   createDeploymentRequest(input: $input) {
     id
     service_instance_id
   }
 }
-    `;
+    `);
 
 export const useCreateDeploymentRequestMutation = <
       TError = unknown,
@@ -11995,13 +13455,13 @@ useCreateDeploymentRequestMutation.getKey = () => ['CreateDeploymentRequest'];
 useCreateDeploymentRequestMutation.getRootKey = () => ['CreateDeploymentRequest'] as const;
 useCreateDeploymentRequestMutation.fetcher = (client: GraphQLClient, variables: CreateDeploymentRequestMutationVariables, headers?: RequestInit['headers']) => fetcher<CreateDeploymentRequestMutation, CreateDeploymentRequestMutationVariables>(client, CreateDeploymentRequestDocument, variables, headers);
 
-export const GiveDeploymentFeedbackDocument = `
+export const GiveDeploymentFeedbackDocument = new TypedDocumentString(`
     mutation GiveDeploymentFeedback($input: GiveDeploymentFeedbackInput!) {
   giveDeploymentFeedback(input: $input) {
     success
   }
 }
-    `;
+    `);
 
 export const useGiveDeploymentFeedbackMutation = <
       TError = unknown,
@@ -12024,13 +13484,13 @@ useGiveDeploymentFeedbackMutation.getKey = () => ['GiveDeploymentFeedback'];
 useGiveDeploymentFeedbackMutation.getRootKey = () => ['GiveDeploymentFeedback'] as const;
 useGiveDeploymentFeedbackMutation.fetcher = (client: GraphQLClient, variables: GiveDeploymentFeedbackMutationVariables, headers?: RequestInit['headers']) => fetcher<GiveDeploymentFeedbackMutation, GiveDeploymentFeedbackMutationVariables>(client, GiveDeploymentFeedbackDocument, variables, headers);
 
-export const ReachSalesDocument = `
+export const ReachSalesDocument = new TypedDocumentString(`
     mutation ReachSales($message: String, $deploymentRequestType: DeploymentRequestDeploymentType) {
   contactUs(message: $message, deploymentRequestType: $deploymentRequestType) {
     success
   }
 }
-    `;
+    `);
 
 export const useReachSalesMutation = <
       TError = unknown,
@@ -12053,7 +13513,7 @@ useReachSalesMutation.getKey = () => ['ReachSales'];
 useReachSalesMutation.getRootKey = () => ['ReachSales'] as const;
 useReachSalesMutation.fetcher = (client: GraphQLClient, variables?: ReachSalesMutationVariables, headers?: RequestInit['headers']) => fetcher<ReachSalesMutation, ReachSalesMutationVariables>(client, ReachSalesDocument, variables, headers);
 
-export const ReachSalesAboutPlatformDocument = `
+export const ReachSalesAboutPlatformDocument = new TypedDocumentString(`
     mutation ReachSalesAboutPlatform($message: String, $platformId: ID, $platformIdentifier: PlatformIdentifier) {
   contactUs(
     message: $message
@@ -12063,7 +13523,7 @@ export const ReachSalesAboutPlatformDocument = `
     success
   }
 }
-    `;
+    `);
 
 export const useReachSalesAboutPlatformMutation = <
       TError = unknown,
@@ -12086,7 +13546,7 @@ useReachSalesAboutPlatformMutation.getKey = () => ['ReachSalesAboutPlatform'];
 useReachSalesAboutPlatformMutation.getRootKey = () => ['ReachSalesAboutPlatform'] as const;
 useReachSalesAboutPlatformMutation.fetcher = (client: GraphQLClient, variables?: ReachSalesAboutPlatformMutationVariables, headers?: RequestInit['headers']) => fetcher<ReachSalesAboutPlatformMutation, ReachSalesAboutPlatformMutationVariables>(client, ReachSalesAboutPlatformDocument, variables, headers);
 
-export const PlatformTrialStatusDocument = `
+export const PlatformTrialStatusDocument = new TypedDocumentString(`
     query PlatformTrialStatus($organizationId: OrganizationId!) {
   platformTrialStatus(organizationId: $organizationId) {
     deploymentRequestId
@@ -12095,7 +13555,7 @@ export const PlatformTrialStatusDocument = `
     end_date
   }
 }
-    `;
+    `);
 
 export const usePlatformTrialStatusQuery = <
       TData = PlatformTrialStatusQuery,
@@ -12142,13 +13602,18 @@ useInfinitePlatformTrialStatusQuery.getKey = (variables: PlatformTrialStatusQuer
 useInfinitePlatformTrialStatusQuery.getRootKey = () => ['PlatformTrialStatus.infinite'] as const;
 usePlatformTrialStatusQuery.fetcher = (client: GraphQLClient, variables: PlatformTrialStatusQueryVariables, headers?: RequestInit['headers']) => fetcher<PlatformTrialStatusQuery, PlatformTrialStatusQueryVariables>(client, PlatformTrialStatusDocument, variables, headers);
 
-export const UseCaseAddDocument = `
+export const UseCaseAddDocument = new TypedDocumentString(`
     mutation UseCaseAdd($input: AddUseCaseInput!) {
   addUseCase(input: $input) {
     ...UseCaseRow
   }
 }
-    ${UseCaseRowFragmentDoc}`;
+    fragment UseCaseRow on UseCase {
+  id
+  name
+  color
+  product
+}`);
 
 export const useUseCaseAddMutation = <
       TError = unknown,
@@ -12171,13 +13636,18 @@ useUseCaseAddMutation.getKey = () => ['UseCaseAdd'];
 useUseCaseAddMutation.getRootKey = () => ['UseCaseAdd'] as const;
 useUseCaseAddMutation.fetcher = (client: GraphQLClient, variables: UseCaseAddMutationVariables, headers?: RequestInit['headers']) => fetcher<UseCaseAddMutation, UseCaseAddMutationVariables>(client, UseCaseAddDocument, variables, headers);
 
-export const UseCaseEditDocument = `
+export const UseCaseEditDocument = new TypedDocumentString(`
     mutation UseCaseEdit($id: ID!, $input: EditUseCaseInput!) {
   editUseCase(id: $id, input: $input) {
     ...UseCaseRow
   }
 }
-    ${UseCaseRowFragmentDoc}`;
+    fragment UseCaseRow on UseCase {
+  id
+  name
+  color
+  product
+}`);
 
 export const useUseCaseEditMutation = <
       TError = unknown,
@@ -12200,13 +13670,13 @@ useUseCaseEditMutation.getKey = () => ['UseCaseEdit'];
 useUseCaseEditMutation.getRootKey = () => ['UseCaseEdit'] as const;
 useUseCaseEditMutation.fetcher = (client: GraphQLClient, variables: UseCaseEditMutationVariables, headers?: RequestInit['headers']) => fetcher<UseCaseEditMutation, UseCaseEditMutationVariables>(client, UseCaseEditDocument, variables, headers);
 
-export const UseCaseDeleteDocument = `
+export const UseCaseDeleteDocument = new TypedDocumentString(`
     mutation UseCaseDelete($id: ID!) {
   deleteUseCase(id: $id) {
     id
   }
 }
-    `;
+    `);
 
 export const useUseCaseDeleteMutation = <
       TError = unknown,
@@ -12229,7 +13699,7 @@ useUseCaseDeleteMutation.getKey = () => ['UseCaseDelete'];
 useUseCaseDeleteMutation.getRootKey = () => ['UseCaseDelete'] as const;
 useUseCaseDeleteMutation.fetcher = (client: GraphQLClient, variables: UseCaseDeleteMutationVariables, headers?: RequestInit['headers']) => fetcher<UseCaseDeleteMutation, UseCaseDeleteMutationVariables>(client, UseCaseDeleteDocument, variables, headers);
 
-export const UseCasesListDocument = `
+export const UseCasesListDocument = new TypedDocumentString(`
     query UseCasesList($count: Int!, $orderBy: UseCaseOrdering!, $orderMode: OrderingMode!, $documentType: String, $product: FiligranProduct) {
   useCases(
     first: $count
@@ -12249,7 +13719,7 @@ export const UseCasesListDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useUseCasesListQuery = <
       TData = UseCasesListQuery,
@@ -12296,13 +13766,13 @@ useInfiniteUseCasesListQuery.getKey = (variables: UseCasesListQueryVariables) =>
 useInfiniteUseCasesListQuery.getRootKey = () => ['UseCasesList.infinite'] as const;
 useUseCasesListQuery.fetcher = (client: GraphQLClient, variables: UseCasesListQueryVariables, headers?: RequestInit['headers']) => fetcher<UseCasesListQuery, UseCasesListQueryVariables>(client, UseCasesListDocument, variables, headers);
 
-export const AddUserServiceDocument = `
+export const AddUserServiceDocument = new TypedDocumentString(`
     mutation AddUserService($input: UserServiceAddInput!, $service_instance_id: ServiceInstanceId!) {
   addUserService(input: $input, service_instance_id: $service_instance_id) {
     id
   }
 }
-    `;
+    `);
 
 export const useAddUserServiceMutation = <
       TError = unknown,
@@ -12325,13 +13795,13 @@ useAddUserServiceMutation.getKey = () => ['AddUserService'];
 useAddUserServiceMutation.getRootKey = () => ['AddUserService'] as const;
 useAddUserServiceMutation.fetcher = (client: GraphQLClient, variables: AddUserServiceMutationVariables, headers?: RequestInit['headers']) => fetcher<AddUserServiceMutation, AddUserServiceMutationVariables>(client, AddUserServiceDocument, variables, headers);
 
-export const EditUserServiceDocument = `
+export const EditUserServiceDocument = new TypedDocumentString(`
     mutation EditUserService($input: UserServiceEditInput!, $service_instance_id: ServiceInstanceId!) {
   editUserService(input: $input, service_instance_id: $service_instance_id) {
     id
   }
 }
-    `;
+    `);
 
 export const useEditUserServiceMutation = <
       TError = unknown,
@@ -12354,13 +13824,13 @@ useEditUserServiceMutation.getKey = () => ['EditUserService'];
 useEditUserServiceMutation.getRootKey = () => ['EditUserService'] as const;
 useEditUserServiceMutation.fetcher = (client: GraphQLClient, variables: EditUserServiceMutationVariables, headers?: RequestInit['headers']) => fetcher<EditUserServiceMutation, EditUserServiceMutationVariables>(client, EditUserServiceDocument, variables, headers);
 
-export const DeleteUserServicesDocument = `
+export const DeleteUserServicesDocument = new TypedDocumentString(`
     mutation DeleteUserServices($input: UserServicesDeleteInput!, $service_instance_id: ServiceInstanceId!) {
   deleteUserServices(input: $input, service_instance_id: $service_instance_id) {
     id
   }
 }
-    `;
+    `);
 
 export const useDeleteUserServicesMutation = <
       TError = unknown,
@@ -12383,7 +13853,7 @@ useDeleteUserServicesMutation.getKey = () => ['DeleteUserServices'];
 useDeleteUserServicesMutation.getRootKey = () => ['DeleteUserServices'] as const;
 useDeleteUserServicesMutation.fetcher = (client: GraphQLClient, variables: DeleteUserServicesMutationVariables, headers?: RequestInit['headers']) => fetcher<DeleteUserServicesMutation, DeleteUserServicesMutationVariables>(client, DeleteUserServicesDocument, variables, headers);
 
-export const AddCapabilitiesToUserServicesDocument = `
+export const AddCapabilitiesToUserServicesDocument = new TypedDocumentString(`
     mutation AddCapabilitiesToUserServices($input: UserServicesAddCapabilitiesInput!, $service_instance_id: ServiceInstanceId!) {
   addCapabilitiesToUserServices(
     input: $input
@@ -12392,7 +13862,7 @@ export const AddCapabilitiesToUserServicesDocument = `
     id
   }
 }
-    `;
+    `);
 
 export const useAddCapabilitiesToUserServicesMutation = <
       TError = unknown,
@@ -12415,7 +13885,7 @@ useAddCapabilitiesToUserServicesMutation.getKey = () => ['AddCapabilitiesToUserS
 useAddCapabilitiesToUserServicesMutation.getRootKey = () => ['AddCapabilitiesToUserServices'] as const;
 useAddCapabilitiesToUserServicesMutation.fetcher = (client: GraphQLClient, variables: AddCapabilitiesToUserServicesMutationVariables, headers?: RequestInit['headers']) => fetcher<AddCapabilitiesToUserServicesMutation, AddCapabilitiesToUserServicesMutationVariables>(client, AddCapabilitiesToUserServicesDocument, variables, headers);
 
-export const UserServicesFromSubscriptionDocument = `
+export const UserServicesFromSubscriptionDocument = new TypedDocumentString(`
     query UserServicesFromSubscription($count: Int!, $cursor: ID, $orderBy: UserServiceOrdering!, $orderMode: OrderingMode!, $subscriptionId: SubscriptionId!) {
   userServiceFromSubscription(
     first: $count
@@ -12432,7 +13902,38 @@ export const UserServicesFromSubscriptionDocument = `
     }
   }
 }
-    ${UserServiceItemFragmentDoc}`;
+    fragment UserServiceItem on UserService {
+  id
+  user {
+    id
+    first_name
+    last_name
+    email
+  }
+  subscription {
+    service_instance {
+      id
+      name
+      service_definition {
+        identifier
+      }
+    }
+  }
+  user_service_capability {
+    id
+    generic_service_capability {
+      id
+      name
+    }
+    subscription_capability {
+      id
+      service_capability {
+        id
+        name
+      }
+    }
+  }
+}`);
 
 export const useUserServicesFromSubscriptionQuery = <
       TData = UserServicesFromSubscriptionQuery,
@@ -12479,13 +13980,13 @@ useInfiniteUserServicesFromSubscriptionQuery.getKey = (variables: UserServicesFr
 useInfiniteUserServicesFromSubscriptionQuery.getRootKey = () => ['UserServicesFromSubscription.infinite'] as const;
 useUserServicesFromSubscriptionQuery.fetcher = (client: GraphQLClient, variables: UserServicesFromSubscriptionQueryVariables, headers?: RequestInit['headers']) => fetcher<UserServicesFromSubscriptionQuery, UserServicesFromSubscriptionQueryVariables>(client, UserServicesFromSubscriptionDocument, variables, headers);
 
-export const UserDeleteDocument = `
+export const UserDeleteDocument = new TypedDocumentString(`
     mutation UserDelete($id: ID!) {
   deleteUser(id: $id) {
     id
   }
 }
-    `;
+    `);
 
 export const useUserDeleteMutation = <
       TError = unknown,
@@ -12508,7 +14009,7 @@ useUserDeleteMutation.getKey = () => ['UserDelete'];
 useUserDeleteMutation.getRootKey = () => ['UserDelete'] as const;
 useUserDeleteMutation.fetcher = (client: GraphQLClient, variables: UserDeleteMutationVariables, headers?: RequestInit['headers']) => fetcher<UserDeleteMutation, UserDeleteMutationVariables>(client, UserDeleteDocument, variables, headers);
 
-export const ChangeSelectedOrganizationDocument = `
+export const ChangeSelectedOrganizationDocument = new TypedDocumentString(`
     mutation ChangeSelectedOrganization($organization_id: OrganizationId!) {
   changeSelectedOrganization(organization_id: $organization_id) {
     id
@@ -12516,7 +14017,7 @@ export const ChangeSelectedOrganizationDocument = `
     selected_org_capabilities
   }
 }
-    `;
+    `);
 
 export const useChangeSelectedOrganizationMutation = <
       TError = unknown,
@@ -12539,13 +14040,13 @@ useChangeSelectedOrganizationMutation.getKey = () => ['ChangeSelectedOrganizatio
 useChangeSelectedOrganizationMutation.getRootKey = () => ['ChangeSelectedOrganization'] as const;
 useChangeSelectedOrganizationMutation.fetcher = (client: GraphQLClient, variables: ChangeSelectedOrganizationMutationVariables, headers?: RequestInit['headers']) => fetcher<ChangeSelectedOrganizationMutation, ChangeSelectedOrganizationMutationVariables>(client, ChangeSelectedOrganizationDocument, variables, headers);
 
-export const UserResendInviteDocument = `
+export const UserResendInviteDocument = new TypedDocumentString(`
     mutation UserResendInvite($input: AddUserInput!) {
   addUser(input: $input) {
     id
   }
 }
-    `;
+    `);
 
 export const useUserResendInviteMutation = <
       TError = unknown,
@@ -12568,13 +14069,13 @@ useUserResendInviteMutation.getKey = () => ['UserResendInvite'];
 useUserResendInviteMutation.getRootKey = () => ['UserResendInvite'] as const;
 useUserResendInviteMutation.fetcher = (client: GraphQLClient, variables: UserResendInviteMutationVariables, headers?: RequestInit['headers']) => fetcher<UserResendInviteMutation, UserResendInviteMutationVariables>(client, UserResendInviteDocument, variables, headers);
 
-export const UserAdminResendInviteDocument = `
+export const UserAdminResendInviteDocument = new TypedDocumentString(`
     mutation UserAdminResendInvite($input: AdminAddUserInput!) {
   adminAddUser(input: $input) {
     id
   }
 }
-    `;
+    `);
 
 export const useUserAdminResendInviteMutation = <
       TError = unknown,
@@ -12597,7 +14098,7 @@ useUserAdminResendInviteMutation.getKey = () => ['UserAdminResendInvite'];
 useUserAdminResendInviteMutation.getRootKey = () => ['UserAdminResendInvite'] as const;
 useUserAdminResendInviteMutation.fetcher = (client: GraphQLClient, variables: UserAdminResendInviteMutationVariables, headers?: RequestInit['headers']) => fetcher<UserAdminResendInviteMutation, UserAdminResendInviteMutationVariables>(client, UserAdminResendInviteDocument, variables, headers);
 
-export const PendingUserAcceptDocument = `
+export const PendingUserAcceptDocument = new TypedDocumentString(`
     mutation PendingUserAccept($user_id: UserId!, $organization_id: OrganizationId!) {
   acceptPendingUserInOrganization(
     user_id: $user_id
@@ -12606,7 +14107,7 @@ export const PendingUserAcceptDocument = `
     id
   }
 }
-    `;
+    `);
 
 export const usePendingUserAcceptMutation = <
       TError = unknown,
@@ -12629,7 +14130,7 @@ usePendingUserAcceptMutation.getKey = () => ['PendingUserAccept'];
 usePendingUserAcceptMutation.getRootKey = () => ['PendingUserAccept'] as const;
 usePendingUserAcceptMutation.fetcher = (client: GraphQLClient, variables: PendingUserAcceptMutationVariables, headers?: RequestInit['headers']) => fetcher<PendingUserAcceptMutation, PendingUserAcceptMutationVariables>(client, PendingUserAcceptDocument, variables, headers);
 
-export const PendingUserRemoveDocument = `
+export const PendingUserRemoveDocument = new TypedDocumentString(`
     mutation PendingUserRemove($user_id: UserId!, $organization_id: OrganizationId!) {
   removePendingUserFromOrganization(
     user_id: $user_id
@@ -12638,7 +14139,7 @@ export const PendingUserRemoveDocument = `
     id
   }
 }
-    `;
+    `);
 
 export const usePendingUserRemoveMutation = <
       TError = unknown,
@@ -12661,15 +14162,20 @@ usePendingUserRemoveMutation.getKey = () => ['PendingUserRemove'];
 usePendingUserRemoveMutation.getRootKey = () => ['PendingUserRemove'] as const;
 usePendingUserRemoveMutation.fetcher = (client: GraphQLClient, variables: PendingUserRemoveMutationVariables, headers?: RequestInit['headers']) => fetcher<PendingUserRemoveMutation, PendingUserRemoveMutationVariables>(client, PendingUserRemoveDocument, variables, headers);
 
-export const PendingUsersBulkAcceptDocument = `
+export const PendingUsersBulkAcceptDocument = new TypedDocumentString(`
     mutation PendingUsersBulkAccept($ids: [UserId!], $searchTerm: String, $filters: [Filter!], $excludedIds: [UserId!]) {
   bulkAcceptPendingUserInOrganization(
-    input: {ids: $ids, searchTerm: $searchTerm, filters: $filters, excludedIds: $excludedIds}
+    input: {
+      ids: $ids
+      searchTerm: $searchTerm
+      filters: $filters
+      excludedIds: $excludedIds
+    }
   ) {
     success
   }
 }
-    `;
+    `);
 
 export const usePendingUsersBulkAcceptMutation = <
       TError = unknown,
@@ -12692,15 +14198,20 @@ usePendingUsersBulkAcceptMutation.getKey = () => ['PendingUsersBulkAccept'];
 usePendingUsersBulkAcceptMutation.getRootKey = () => ['PendingUsersBulkAccept'] as const;
 usePendingUsersBulkAcceptMutation.fetcher = (client: GraphQLClient, variables?: PendingUsersBulkAcceptMutationVariables, headers?: RequestInit['headers']) => fetcher<PendingUsersBulkAcceptMutation, PendingUsersBulkAcceptMutationVariables>(client, PendingUsersBulkAcceptDocument, variables, headers);
 
-export const PendingUsersBulkRemoveDocument = `
+export const PendingUsersBulkRemoveDocument = new TypedDocumentString(`
     mutation PendingUsersBulkRemove($ids: [UserId!], $searchTerm: String, $filters: [Filter!], $excludedIds: [UserId!]) {
   bulkRemovePendingUserFromOrganization(
-    input: {ids: $ids, searchTerm: $searchTerm, filters: $filters, excludedIds: $excludedIds}
+    input: {
+      ids: $ids
+      searchTerm: $searchTerm
+      filters: $filters
+      excludedIds: $excludedIds
+    }
   ) {
     success
   }
 }
-    `;
+    `);
 
 export const usePendingUsersBulkRemoveMutation = <
       TError = unknown,
@@ -12723,13 +14234,13 @@ usePendingUsersBulkRemoveMutation.getKey = () => ['PendingUsersBulkRemove'];
 usePendingUsersBulkRemoveMutation.getRootKey = () => ['PendingUsersBulkRemove'] as const;
 usePendingUsersBulkRemoveMutation.fetcher = (client: GraphQLClient, variables?: PendingUsersBulkRemoveMutationVariables, headers?: RequestInit['headers']) => fetcher<PendingUsersBulkRemoveMutation, PendingUsersBulkRemoveMutationVariables>(client, PendingUsersBulkRemoveDocument, variables, headers);
 
-export const UserCapabilitiesEditDocument = `
+export const UserCapabilitiesEditDocument = new TypedDocumentString(`
     mutation UserCapabilitiesEdit($id: ID!, $input: EditUserCapabilitiesInput!) {
   editUserCapabilities(id: $id, input: $input) {
     id
   }
 }
-    `;
+    `);
 
 export const useUserCapabilitiesEditMutation = <
       TError = unknown,
@@ -12752,13 +14263,13 @@ useUserCapabilitiesEditMutation.getKey = () => ['UserCapabilitiesEdit'];
 useUserCapabilitiesEditMutation.getRootKey = () => ['UserCapabilitiesEdit'] as const;
 useUserCapabilitiesEditMutation.fetcher = (client: GraphQLClient, variables: UserCapabilitiesEditMutationVariables, headers?: RequestInit['headers']) => fetcher<UserCapabilitiesEditMutation, UserCapabilitiesEditMutationVariables>(client, UserCapabilitiesEditDocument, variables, headers);
 
-export const UserAdminEditDocument = `
+export const UserAdminEditDocument = new TypedDocumentString(`
     mutation UserAdminEdit($id: ID!, $input: AdminEditUserInput!) {
   adminEditUser(id: $id, input: $input) {
     id
   }
 }
-    `;
+    `);
 
 export const useUserAdminEditMutation = <
       TError = unknown,
@@ -12781,13 +14292,13 @@ useUserAdminEditMutation.getKey = () => ['UserAdminEdit'];
 useUserAdminEditMutation.getRootKey = () => ['UserAdminEdit'] as const;
 useUserAdminEditMutation.fetcher = (client: GraphQLClient, variables: UserAdminEditMutationVariables, headers?: RequestInit['headers']) => fetcher<UserAdminEditMutation, UserAdminEditMutationVariables>(client, UserAdminEditDocument, variables, headers);
 
-export const UserOrganizationRemoveDocument = `
+export const UserOrganizationRemoveDocument = new TypedDocumentString(`
     mutation UserOrganizationRemove($user_id: UserId!, $organization_id: OrganizationId!) {
   removeUserFromOrganization(user_id: $user_id, organization_id: $organization_id) {
     id
   }
 }
-    `;
+    `);
 
 export const useUserOrganizationRemoveMutation = <
       TError = unknown,
@@ -12810,7 +14321,7 @@ useUserOrganizationRemoveMutation.getKey = () => ['UserOrganizationRemove'];
 useUserOrganizationRemoveMutation.getRootKey = () => ['UserOrganizationRemove'] as const;
 useUserOrganizationRemoveMutation.fetcher = (client: GraphQLClient, variables: UserOrganizationRemoveMutationVariables, headers?: RequestInit['headers']) => fetcher<UserOrganizationRemoveMutation, UserOrganizationRemoveMutationVariables>(client, UserOrganizationRemoveDocument, variables, headers);
 
-export const PendingUserEventsDocument = `
+export const PendingUserEventsDocument = new TypedDocumentString(`
     subscription PendingUserEvents($organizationId: ID!) {
   UserPending(organizationId: $organizationId) {
     delete {
@@ -12821,8 +14332,8 @@ export const PendingUserEventsDocument = `
     }
   }
 }
-    `;
-export const OrganizationUserEventsDocument = `
+    `);
+export const OrganizationUserEventsDocument = new TypedDocumentString(`
     subscription OrganizationUserEvents($organizationId: ID!) {
   User(organizationId: $organizationId) {
     add {
@@ -12830,8 +14341,8 @@ export const OrganizationUserEventsDocument = `
     }
   }
 }
-    `;
-export const AdminUserEventsDocument = `
+    `);
+export const AdminUserEventsDocument = new TypedDocumentString(`
     subscription AdminUserEvents {
   AdminUser {
     add {
@@ -12839,8 +14350,8 @@ export const AdminUserEventsDocument = `
     }
   }
 }
-    `;
-export const UsersWithCapabilitiesInOrganizationDocument = `
+    `);
+export const UsersWithCapabilitiesInOrganizationDocument = new TypedDocumentString(`
     query UsersWithCapabilitiesInOrganization($input: UsersWithCapabilitiesInOrganizationInput!) {
   usersWithCapabilitiesInOrganization(input: $input) {
     id
@@ -12849,7 +14360,7 @@ export const UsersWithCapabilitiesInOrganizationDocument = `
     last_name
   }
 }
-    `;
+    `);
 
 export const useUsersWithCapabilitiesInOrganizationQuery = <
       TData = UsersWithCapabilitiesInOrganizationQuery,
@@ -12896,7 +14407,7 @@ useInfiniteUsersWithCapabilitiesInOrganizationQuery.getKey = (variables: UsersWi
 useInfiniteUsersWithCapabilitiesInOrganizationQuery.getRootKey = () => ['UsersWithCapabilitiesInOrganization.infinite'] as const;
 useUsersWithCapabilitiesInOrganizationQuery.fetcher = (client: GraphQLClient, variables: UsersWithCapabilitiesInOrganizationQueryVariables, headers?: RequestInit['headers']) => fetcher<UsersWithCapabilitiesInOrganizationQuery, UsersWithCapabilitiesInOrganizationQueryVariables>(client, UsersWithCapabilitiesInOrganizationDocument, variables, headers);
 
-export const UsersDocument = `
+export const UsersDocument = new TypedDocumentString(`
     query Users($first: Int!, $orderBy: UserOrdering!, $orderMode: OrderingMode!, $filters: [Filter!], $searchTerm: String) {
   users(
     first: $first
@@ -12914,7 +14425,7 @@ export const UsersDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useUsersQuery = <
       TData = UsersQuery,
@@ -12961,7 +14472,7 @@ useInfiniteUsersQuery.getKey = (variables: UsersQueryVariables) => ['Users.infin
 useInfiniteUsersQuery.getRootKey = () => ['Users.infinite'] as const;
 useUsersQuery.fetcher = (client: GraphQLClient, variables: UsersQueryVariables, headers?: RequestInit['headers']) => fetcher<UsersQuery, UsersQueryVariables>(client, UsersDocument, variables, headers);
 
-export const PendingUsersDocument = `
+export const PendingUsersDocument = new TypedDocumentString(`
     query PendingUsers($first: Int!, $after: ID, $orderBy: UserOrdering!, $orderMode: OrderingMode!, $filters: [Filter!], $searchTerm: String) {
   pendingUsers(
     first: $first
@@ -12982,7 +14493,7 @@ export const PendingUsersDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const usePendingUsersQuery = <
       TData = PendingUsersQuery,
@@ -13029,7 +14540,7 @@ useInfinitePendingUsersQuery.getKey = (variables: PendingUsersQueryVariables) =>
 useInfinitePendingUsersQuery.getRootKey = () => ['PendingUsers.infinite'] as const;
 usePendingUsersQuery.fetcher = (client: GraphQLClient, variables: PendingUsersQueryVariables, headers?: RequestInit['headers']) => fetcher<PendingUsersQuery, PendingUsersQueryVariables>(client, PendingUsersDocument, variables, headers);
 
-export const UsersListDocument = `
+export const UsersListDocument = new TypedDocumentString(`
     query UsersList($first: Int!, $after: ID, $orderBy: UserOrdering!, $orderMode: OrderingMode!, $filters: [Filter!], $searchTerm: String) {
   users(
     first: $first
@@ -13064,7 +14575,7 @@ export const UsersListDocument = `
     }
   }
 }
-    `;
+    `);
 
 export const useUsersListQuery = <
       TData = UsersListQuery,
@@ -13111,13 +14622,23 @@ useInfiniteUsersListQuery.getKey = (variables: UsersListQueryVariables) => ['Use
 useInfiniteUsersListQuery.getRootKey = () => ['UsersList.infinite'] as const;
 useUsersListQuery.fetcher = (client: GraphQLClient, variables: UsersListQueryVariables, headers?: RequestInit['headers']) => fetcher<UsersListQuery, UsersListQueryVariables>(client, UsersListDocument, variables, headers);
 
-export const VotingRoundCreateDocument = `
+export const VotingRoundCreateDocument = new TypedDocumentString(`
     mutation VotingRoundCreate($input: CreateVotingRoundInput!) {
   createVotingRound(input: $input) {
     ...VotingRoundRow
   }
 }
-    ${VotingRoundRowFragmentDoc}`;
+    fragment VotingRoundRow on VotingRound {
+  id
+  service_instance_id
+  name
+  description
+  status
+  theme
+  opened_at
+  closed_at
+  created_at
+}`);
 
 export const useVotingRoundCreateMutation = <
       TError = unknown,
@@ -13140,13 +14661,23 @@ useVotingRoundCreateMutation.getKey = () => ['VotingRoundCreate'];
 useVotingRoundCreateMutation.getRootKey = () => ['VotingRoundCreate'] as const;
 useVotingRoundCreateMutation.fetcher = (client: GraphQLClient, variables: VotingRoundCreateMutationVariables, headers?: RequestInit['headers']) => fetcher<VotingRoundCreateMutation, VotingRoundCreateMutationVariables>(client, VotingRoundCreateDocument, variables, headers);
 
-export const VotingRoundUpdateDocument = `
+export const VotingRoundUpdateDocument = new TypedDocumentString(`
     mutation VotingRoundUpdate($id: VotingRoundId!, $input: UpdateVotingRoundInput!) {
   updateVotingRound(id: $id, input: $input) {
     ...VotingRoundRow
   }
 }
-    ${VotingRoundRowFragmentDoc}`;
+    fragment VotingRoundRow on VotingRound {
+  id
+  service_instance_id
+  name
+  description
+  status
+  theme
+  opened_at
+  closed_at
+  created_at
+}`);
 
 export const useVotingRoundUpdateMutation = <
       TError = unknown,
@@ -13169,13 +14700,23 @@ useVotingRoundUpdateMutation.getKey = () => ['VotingRoundUpdate'];
 useVotingRoundUpdateMutation.getRootKey = () => ['VotingRoundUpdate'] as const;
 useVotingRoundUpdateMutation.fetcher = (client: GraphQLClient, variables: VotingRoundUpdateMutationVariables, headers?: RequestInit['headers']) => fetcher<VotingRoundUpdateMutation, VotingRoundUpdateMutationVariables>(client, VotingRoundUpdateDocument, variables, headers);
 
-export const VotingRoundSetStatusDocument = `
+export const VotingRoundSetStatusDocument = new TypedDocumentString(`
     mutation VotingRoundSetStatus($id: VotingRoundId!, $status: VotingRoundStatus!) {
   setVotingRoundStatus(id: $id, status: $status) {
     ...VotingRoundRow
   }
 }
-    ${VotingRoundRowFragmentDoc}`;
+    fragment VotingRoundRow on VotingRound {
+  id
+  service_instance_id
+  name
+  description
+  status
+  theme
+  opened_at
+  closed_at
+  created_at
+}`);
 
 export const useVotingRoundSetStatusMutation = <
       TError = unknown,
@@ -13198,13 +14739,13 @@ useVotingRoundSetStatusMutation.getKey = () => ['VotingRoundSetStatus'];
 useVotingRoundSetStatusMutation.getRootKey = () => ['VotingRoundSetStatus'] as const;
 useVotingRoundSetStatusMutation.fetcher = (client: GraphQLClient, variables: VotingRoundSetStatusMutationVariables, headers?: RequestInit['headers']) => fetcher<VotingRoundSetStatusMutation, VotingRoundSetStatusMutationVariables>(client, VotingRoundSetStatusDocument, variables, headers);
 
-export const VotingRoundDeleteDocument = `
+export const VotingRoundDeleteDocument = new TypedDocumentString(`
     mutation VotingRoundDelete($id: VotingRoundId!) {
   deleteVotingRound(id: $id) {
     id
   }
 }
-    `;
+    `);
 
 export const useVotingRoundDeleteMutation = <
       TError = unknown,
@@ -13227,13 +14768,28 @@ useVotingRoundDeleteMutation.getKey = () => ['VotingRoundDelete'];
 useVotingRoundDeleteMutation.getRootKey = () => ['VotingRoundDelete'] as const;
 useVotingRoundDeleteMutation.fetcher = (client: GraphQLClient, variables: VotingRoundDeleteMutationVariables, headers?: RequestInit['headers']) => fetcher<VotingRoundDeleteMutation, VotingRoundDeleteMutationVariables>(client, VotingRoundDeleteDocument, variables, headers);
 
-export const VotableFeatureCreateDocument = `
+export const VotableFeatureCreateDocument = new TypedDocumentString(`
     mutation VotableFeatureCreate($input: CreateVotableFeatureInput!, $document: [Upload!]) {
   createVotableFeature(input: $input, document: $document) {
     ...VotableFeatureAdminRow
   }
 }
-    ${VotableFeatureAdminRowFragmentDoc}`;
+    fragment VotableFeatureAdminRow on VotableFeature {
+  id
+  voting_round_id
+  title
+  short_description
+  description
+  product
+  use_cases {
+    id
+    name
+    color
+  }
+  illustration_document_id
+  position
+  active
+}`);
 
 export const useVotableFeatureCreateMutation = <
       TError = unknown,
@@ -13256,13 +14812,28 @@ useVotableFeatureCreateMutation.getKey = () => ['VotableFeatureCreate'];
 useVotableFeatureCreateMutation.getRootKey = () => ['VotableFeatureCreate'] as const;
 useVotableFeatureCreateMutation.fetcher = (client: GraphQLClient, variables: VotableFeatureCreateMutationVariables, headers?: RequestInit['headers']) => fetcher<VotableFeatureCreateMutation, VotableFeatureCreateMutationVariables>(client, VotableFeatureCreateDocument, variables, headers);
 
-export const VotableFeatureUpdateDocument = `
+export const VotableFeatureUpdateDocument = new TypedDocumentString(`
     mutation VotableFeatureUpdate($id: VotableFeatureId!, $input: UpdateVotableFeatureInput!, $document: [Upload!]) {
   updateVotableFeature(id: $id, input: $input, document: $document) {
     ...VotableFeatureAdminRow
   }
 }
-    ${VotableFeatureAdminRowFragmentDoc}`;
+    fragment VotableFeatureAdminRow on VotableFeature {
+  id
+  voting_round_id
+  title
+  short_description
+  description
+  product
+  use_cases {
+    id
+    name
+    color
+  }
+  illustration_document_id
+  position
+  active
+}`);
 
 export const useVotableFeatureUpdateMutation = <
       TError = unknown,
@@ -13285,13 +14856,13 @@ useVotableFeatureUpdateMutation.getKey = () => ['VotableFeatureUpdate'];
 useVotableFeatureUpdateMutation.getRootKey = () => ['VotableFeatureUpdate'] as const;
 useVotableFeatureUpdateMutation.fetcher = (client: GraphQLClient, variables: VotableFeatureUpdateMutationVariables, headers?: RequestInit['headers']) => fetcher<VotableFeatureUpdateMutation, VotableFeatureUpdateMutationVariables>(client, VotableFeatureUpdateDocument, variables, headers);
 
-export const VotableFeatureDeleteDocument = `
+export const VotableFeatureDeleteDocument = new TypedDocumentString(`
     mutation VotableFeatureDelete($id: VotableFeatureId!) {
   deleteVotableFeature(id: $id) {
     id
   }
 }
-    `;
+    `);
 
 export const useVotableFeatureDeleteMutation = <
       TError = unknown,
@@ -13314,14 +14885,24 @@ useVotableFeatureDeleteMutation.getKey = () => ['VotableFeatureDelete'];
 useVotableFeatureDeleteMutation.getRootKey = () => ['VotableFeatureDelete'] as const;
 useVotableFeatureDeleteMutation.fetcher = (client: GraphQLClient, variables: VotableFeatureDeleteMutationVariables, headers?: RequestInit['headers']) => fetcher<VotableFeatureDeleteMutation, VotableFeatureDeleteMutationVariables>(client, VotableFeatureDeleteDocument, variables, headers);
 
-export const VotingRoundsListDocument = `
+export const VotingRoundsListDocument = new TypedDocumentString(`
     query VotingRoundsList {
   votingRounds {
     ...VotingRoundRow
     feature_count
   }
 }
-    ${VotingRoundRowFragmentDoc}`;
+    fragment VotingRoundRow on VotingRound {
+  id
+  service_instance_id
+  name
+  description
+  status
+  theme
+  opened_at
+  closed_at
+  created_at
+}`);
 
 export const useVotingRoundsListQuery = <
       TData = VotingRoundsListQuery,
@@ -13368,7 +14949,7 @@ useInfiniteVotingRoundsListQuery.getKey = (variables?: VotingRoundsListQueryVari
 useInfiniteVotingRoundsListQuery.getRootKey = () => ['VotingRoundsList.infinite'] as const;
 useVotingRoundsListQuery.fetcher = (client: GraphQLClient, variables?: VotingRoundsListQueryVariables, headers?: RequestInit['headers']) => fetcher<VotingRoundsListQuery, VotingRoundsListQueryVariables>(client, VotingRoundsListDocument, variables, headers);
 
-export const VotingRoundDetailDocument = `
+export const VotingRoundDetailDocument = new TypedDocumentString(`
     query VotingRoundDetail($id: VotingRoundId!) {
   votingRound(id: $id) {
     ...VotingRoundRow
@@ -13377,8 +14958,33 @@ export const VotingRoundDetailDocument = `
     }
   }
 }
-    ${VotingRoundRowFragmentDoc}
-${VotableFeatureAdminRowFragmentDoc}`;
+    fragment VotableFeatureAdminRow on VotableFeature {
+  id
+  voting_round_id
+  title
+  short_description
+  description
+  product
+  use_cases {
+    id
+    name
+    color
+  }
+  illustration_document_id
+  position
+  active
+}
+fragment VotingRoundRow on VotingRound {
+  id
+  service_instance_id
+  name
+  description
+  status
+  theme
+  opened_at
+  closed_at
+  created_at
+}`);
 
 export const useVotingRoundDetailQuery = <
       TData = VotingRoundDetailQuery,
@@ -13425,7 +15031,7 @@ useInfiniteVotingRoundDetailQuery.getKey = (variables: VotingRoundDetailQueryVar
 useInfiniteVotingRoundDetailQuery.getRootKey = () => ['VotingRoundDetail.infinite'] as const;
 useVotingRoundDetailQuery.fetcher = (client: GraphQLClient, variables: VotingRoundDetailQueryVariables, headers?: RequestInit['headers']) => fetcher<VotingRoundDetailQuery, VotingRoundDetailQueryVariables>(client, VotingRoundDetailDocument, variables, headers);
 
-export const VotingRoundRankingDocument = `
+export const VotingRoundRankingDocument = new TypedDocumentString(`
     query VotingRoundRanking($id: VotingRoundId!) {
   votingRoundResults(id: $id) {
     total_voters
@@ -13442,7 +15048,22 @@ export const VotingRoundRankingDocument = `
     }
   }
 }
-    ${VotableFeatureAdminRowFragmentDoc}`;
+    fragment VotableFeatureAdminRow on VotableFeature {
+  id
+  voting_round_id
+  title
+  short_description
+  description
+  product
+  use_cases {
+    id
+    name
+    color
+  }
+  illustration_document_id
+  position
+  active
+}`);
 
 export const useVotingRoundRankingQuery = <
       TData = VotingRoundRankingQuery,
@@ -13489,13 +15110,29 @@ useInfiniteVotingRoundRankingQuery.getKey = (variables: VotingRoundRankingQueryV
 useInfiniteVotingRoundRankingQuery.getRootKey = () => ['VotingRoundRanking.infinite'] as const;
 useVotingRoundRankingQuery.fetcher = (client: GraphQLClient, variables: VotingRoundRankingQueryVariables, headers?: RequestInit['headers']) => fetcher<VotingRoundRankingQuery, VotingRoundRankingQueryVariables>(client, VotingRoundRankingDocument, variables, headers);
 
-export const EpicCreateDocument = `
+export const EpicCreateDocument = new TypedDocumentString(`
     mutation EpicCreate($input: CreateEpicInput!) {
   createEpic(input: $input) {
     ...EpicFields
   }
 }
-    ${EpicFieldsFragmentDoc}`;
+    fragment EpicFields on Epic {
+  id
+  short_description
+  description
+  problem_to_solve
+  proposed_solution
+  expected_value
+  title
+  timeline
+  edition_type
+  products
+  slack_link
+  active
+  epic_type
+  created_at
+  updated_at
+}`);
 
 export const useEpicCreateMutation = <
       TError = unknown,
@@ -13518,13 +15155,29 @@ useEpicCreateMutation.getKey = () => ['EpicCreate'];
 useEpicCreateMutation.getRootKey = () => ['EpicCreate'] as const;
 useEpicCreateMutation.fetcher = (client: GraphQLClient, variables: EpicCreateMutationVariables, headers?: RequestInit['headers']) => fetcher<EpicCreateMutation, EpicCreateMutationVariables>(client, EpicCreateDocument, variables, headers);
 
-export const EpicUpdateDocument = `
+export const EpicUpdateDocument = new TypedDocumentString(`
     mutation EpicUpdate($id: ID!, $input: UpdateEpicInput!) {
   updateEpic(id: $id, input: $input) {
     ...EpicFields
   }
 }
-    ${EpicFieldsFragmentDoc}`;
+    fragment EpicFields on Epic {
+  id
+  short_description
+  description
+  problem_to_solve
+  proposed_solution
+  expected_value
+  title
+  timeline
+  edition_type
+  products
+  slack_link
+  active
+  epic_type
+  created_at
+  updated_at
+}`);
 
 export const useEpicUpdateMutation = <
       TError = unknown,
@@ -13547,13 +15200,13 @@ useEpicUpdateMutation.getKey = () => ['EpicUpdate'];
 useEpicUpdateMutation.getRootKey = () => ['EpicUpdate'] as const;
 useEpicUpdateMutation.fetcher = (client: GraphQLClient, variables: EpicUpdateMutationVariables, headers?: RequestInit['headers']) => fetcher<EpicUpdateMutation, EpicUpdateMutationVariables>(client, EpicUpdateDocument, variables, headers);
 
-export const EpicDeleteDocument = `
+export const EpicDeleteDocument = new TypedDocumentString(`
     mutation EpicDelete($id: ID!) {
   deleteEpic(id: $id) {
     id
   }
 }
-    `;
+    `);
 
 export const useEpicDeleteMutation = <
       TError = unknown,
@@ -13576,14 +15229,14 @@ useEpicDeleteMutation.getKey = () => ['EpicDelete'];
 useEpicDeleteMutation.getRootKey = () => ['EpicDelete'] as const;
 useEpicDeleteMutation.fetcher = (client: GraphQLClient, variables: EpicDeleteMutationVariables, headers?: RequestInit['headers']) => fetcher<EpicDeleteMutation, EpicDeleteMutationVariables>(client, EpicDeleteDocument, variables, headers);
 
-export const EpicCountPerTimelineQueryDocument = `
+export const EpicCountPerTimelineQueryDocument = new TypedDocumentString(`
     query EpicCountPerTimelineQuery {
   countEpicsPerTimeline {
     timeline
     count
   }
 }
-    `;
+    `);
 
 export const useEpicCountPerTimelineQueryQuery = <
       TData = EpicCountPerTimelineQueryQuery,
@@ -13630,7 +15283,7 @@ useInfiniteEpicCountPerTimelineQueryQuery.getKey = (variables?: EpicCountPerTime
 useInfiniteEpicCountPerTimelineQueryQuery.getRootKey = () => ['EpicCountPerTimelineQuery.infinite'] as const;
 useEpicCountPerTimelineQueryQuery.fetcher = (client: GraphQLClient, variables?: EpicCountPerTimelineQueryQueryVariables, headers?: RequestInit['headers']) => fetcher<EpicCountPerTimelineQueryQuery, EpicCountPerTimelineQueryQueryVariables>(client, EpicCountPerTimelineQueryDocument, variables, headers);
 
-export const EpicsDocument = `
+export const EpicsDocument = new TypedDocumentString(`
     query Epics($count: Int!, $orderBy: EpicOrdering!, $orderMode: OrderingMode!, $searchTerm: String) {
   epics(
     first: $count
@@ -13646,7 +15299,23 @@ export const EpicsDocument = `
     }
   }
 }
-    ${EpicFieldsFragmentDoc}`;
+    fragment EpicFields on Epic {
+  id
+  short_description
+  description
+  problem_to_solve
+  proposed_solution
+  expected_value
+  title
+  timeline
+  edition_type
+  products
+  slack_link
+  active
+  epic_type
+  created_at
+  updated_at
+}`);
 
 export const useEpicsQuery = <
       TData = EpicsQuery,

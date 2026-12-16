@@ -301,6 +301,7 @@ export const DocumentDomain = {
   },
 
   buildUploaderQuery: (documentIds: readonly string[]) => {
+    // eslint-disable-next-line local/table-owner
     return db<WithDocumentId<User>>('User')
       .leftJoin('Document', 'Document.uploader_id', 'User.id')
       .whereIn('Document.id', documentIds)
@@ -315,6 +316,7 @@ export const DocumentDomain = {
   },
 
   buildUploaderOrganizationQuery: (documentIds: readonly string[]) => {
+    // eslint-disable-next-line local/table-owner
     return db<WithDocumentId<Organization>>('Organization')
       .leftJoin(
         'Document',
@@ -682,6 +684,7 @@ export const DocumentDomain = {
     include_metadata: DocumentMetadataKeyCode[] = [],
     documentTypes?: DOCUMENT_TYPE[]
   ): Promise<Document[]> => {
+    // eslint-disable-next-line local/table-owner
     const deployCounts = db('OneClickDeployment')
       .select('resource_id')
       .count('* as deploy_count')
