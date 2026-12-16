@@ -428,9 +428,9 @@ describe('platformConfigurationDomain', () => {
 
     it.each([
       {
-        name: 'clear the key of an explicit unregistration',
+        name: 'keep the key of an explicit unregistration, which no longer authenticates',
         explicit: true,
-        expectedKeyId: null,
+        expectedKeyId: KEY_ID,
       },
       {
         name: 'keep the key of a deactivation by the Hub',

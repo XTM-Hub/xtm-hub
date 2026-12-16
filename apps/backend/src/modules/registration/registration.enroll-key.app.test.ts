@@ -373,7 +373,7 @@ describe('registration app, enrollPlatformKey', () => {
         ).toMatchObject({ public_key_id: key.publicJwk.kid });
       });
 
-      it('should enroll the key once the registration holding it was unregistered', async () => {
+      it('should keep refusing the key while the unregistered registration holding it is not registered again', async () => {
         // Given
         const platformId = uuidv4();
         const key = await createKey({ platformId });
@@ -395,7 +395,7 @@ describe('registration app, enrollPlatformKey', () => {
 
         // Then
         expect(result).toEqual({
-          status: PlatformKeyEnrollmentStatus.Enrolled,
+          status: PlatformKeyEnrollmentStatus.Conflict,
         });
       });
 

@@ -1919,10 +1919,10 @@ describe('registration app', () => {
         });
 
         it.each(unregistrations)(
-          'should unregister the platform and clear its key when $name unregisters it',
+          'should unregister the platform and keep its key unused when $name unregisters it',
           async ({ unregister }) => {
             // Given
-            await enrollKey();
+            const key = await enrollKey();
 
             // When
             await unregister();
@@ -1932,12 +1932,9 @@ describe('registration app', () => {
             expect(registration).toMatchObject({
               status: PlatformConfigurationStatus.Inactive,
               unregistered_at: expect.any(Date),
-              public_key: null,
-              public_key_id: null,
-              key_enrolled_at: null,
+              public_key_id: key.publicJwk.kid,
+              token: null,
             });
-            expect(registration?.token).toEqual(expect.any(String));
-            expect(registration?.token).not.toBe(ownerToken);
           }
         );
 

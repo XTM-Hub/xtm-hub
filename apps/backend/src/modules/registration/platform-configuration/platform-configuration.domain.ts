@@ -424,19 +424,10 @@ export const PlatformConfigurationDomain = {
     const updated = await db<PlatformConfiguration>('PlatformConfiguration')
       .update({
         status: PlatformConfigurationStatus.Inactive,
-        // Unregistered on purpose: the key no longer vouches for anything, and registering again issues a token. A
-        // registration deactivated by the Hub itself keeps its key, the only credential it can come back with.
-        // Enrolling the key revoked the token, and a registration must hold one credential: it gets a token nobody
-        // knows, which an inactive registration never accepts anyway. A token-only registration keeps its own.
-        ...(explicit
-          ? {
-              unregistered_at: new Date(),
-              public_key: null,
-              public_key_id: null,
-              key_enrolled_at: null,
-              token: dbRaw('COALESCE(token, gen_random_uuid())'),
-            }
-          : {}),
+        // Unregistered on purpose. The registration keeps its credential, whichever it holds (a registration holds a
+        // token or a key, never none): an inactive registration authenticates nothing, whatever it still holds.
+        // Registering it again replaces the token and clears the key.
+        ...(explicit ? { unregistered_at: new Date() } : {}),
       })
       .where('service_instance_id', '=', serviceInstanceId)
       .where('status', '=', PlatformConfigurationStatus.Active)
