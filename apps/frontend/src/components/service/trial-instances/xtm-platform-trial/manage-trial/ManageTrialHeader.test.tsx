@@ -54,7 +54,7 @@ describe('ManageTrialHeader', () => {
     showSnackbarMock.mockReset();
   });
 
-  it('links the back button to the XTM Platform Trial page by default', () => {
+  it('renders no back button, the breadcrumb is the way back', () => {
     setupQueryMocks();
 
     testRender(
@@ -66,33 +66,125 @@ describe('ManageTrialHeader', () => {
       />
     );
 
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
     expect(
-      screen.getByRole('link', {
-        name: 'Service.Bundle.ManageTrial.BackButton',
-      })
-    ).toHaveAttribute('href', '/app/service/xtm-platform-trial');
+      screen.queryByText('Service.Bundle.ManageTrial.BackButton')
+    ).not.toBeInTheDocument();
   });
 
-  it('uses the provided back link when overridden', () => {
+  it('opens the product role reminder drawer from the page actions', async () => {
+    setupQueryMocks();
+
+    const { user } = testRender(
+      <ManageTrialHeader
+        serviceInstanceId="bundle-1"
+        products={[PlatformIdentifier.Xtmone]}
+        selectedUsers={[]}
+        onUsersRemoved={vi.fn()}
+      />
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Service.Bundle.ManageTrial.RoleReminder.Button',
+      })
+    );
+
+    expect(
+      await screen.findByRole('dialog', {
+        name: 'Service.Bundle.ManageTrial.RoleReminder.Title',
+      })
+    ).toBeInTheDocument();
+  });
+
+  it('puts the role reminder button before Group action and Add trial user', () => {
     setupQueryMocks();
 
     testRender(
       <ManageTrialHeader
         serviceInstanceId="bundle-1"
         products={Object.values(PlatformIdentifier)}
-        selectedUsers={[]}
+        selectedUsers={[{ id: 'user-1', email: 'user1@filigran.io' }]}
         onUsersRemoved={vi.fn()}
-        backHref="/app/admin/manage-trials"
-        backAnalyticsId="admin_trial_dashboard_open"
-        backLabelKey="Service.Bundle.ManageTrial.BackToDashboardButton"
       />
     );
 
+    const names = screen
+      .getAllByRole('button')
+      .map((button) => button.textContent);
+
     expect(
-      screen.getByRole('link', {
-        name: 'Service.Bundle.ManageTrial.BackToDashboardButton',
+      names.indexOf('Service.Bundle.ManageTrial.RoleReminder.Button')
+    ).toBe(0);
+    expect(names).toEqual(
+      expect.arrayContaining([
+        'Service.Bundle.ManageTrial.GroupAction',
+        'Service.Bundle.ManageTrial.AddTrialUser',
+      ])
+    );
+    expect(
+      names.indexOf('Service.Bundle.ManageTrial.RoleReminder.Button')
+    ).toBeLessThan(names.indexOf('Service.Bundle.ManageTrial.GroupAction'));
+    expect(
+      names.indexOf('Service.Bundle.ManageTrial.GroupAction')
+    ).toBeLessThan(names.indexOf('Service.Bundle.ManageTrial.AddTrialUser'));
+  });
+
+  it('opens the role reminder drawer above the add trial user dialog and keeps the form', async () => {
+    setupQueryMocks();
+
+    const { user } = testRender(
+      <ManageTrialHeader
+        serviceInstanceId="bundle-1"
+        products={[PlatformIdentifier.Xtmone]}
+        selectedUsers={[]}
+        onUsersRemoved={vi.fn()}
+      />
+    );
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Service.Bundle.ManageTrial.AddTrialUser',
       })
-    ).toHaveAttribute('href', '/app/admin/manage-trials');
+    );
+    const addDialog = await screen.findByRole('dialog', {
+      name: 'Service.Bundle.ManageTrial.AddUserDialog.Title',
+    });
+    const email = within(addDialog).getByRole('combobox', {
+      name: 'Service.Bundle.ManageTrial.AddUserDialog.EmailPlaceholder',
+    });
+    await user.type(email, 'new.user');
+
+    await user.click(
+      within(addDialog).getByRole('button', {
+        name: 'Service.Bundle.ManageTrial.RoleReminder.Button',
+      })
+    );
+    const drawer = await screen.findByRole('dialog', {
+      name: 'Service.Bundle.ManageTrial.RoleReminder.Title',
+    });
+    expect(drawer).toBeInTheDocument();
+    expect(email).toHaveValue('new.user');
+
+    // Escape closes the drawer only, then the dialog
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', {
+          name: 'Service.Bundle.ManageTrial.RoleReminder.Title',
+        })
+      ).not.toBeInTheDocument();
+    });
+    expect(addDialog).toBeInTheDocument();
+    expect(email).toHaveValue('new.user');
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => {
+      expect(
+        screen.queryByRole('dialog', {
+          name: 'Service.Bundle.ManageTrial.AddUserDialog.Title',
+        })
+      ).not.toBeInTheDocument();
+    });
   });
 
   it('opens the add trial user dialog when the button is clicked', async () => {

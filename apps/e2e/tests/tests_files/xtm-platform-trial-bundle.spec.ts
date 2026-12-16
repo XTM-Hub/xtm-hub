@@ -135,6 +135,66 @@ test.describe('XTM Platform bundle trial', () => {
       ).toBeVisible();
     });
 
+    await test.step('The product role reminder opens from the page and above the add trial user dialog', async () => {
+      await page.getByRole('link', { name: 'Manage users' }).click();
+      await expect(
+        page.getByRole('heading', {
+          name: 'Manage your team on XTM Platform trial',
+        })
+      ).toBeVisible();
+
+      const pageTrigger = page.getByRole('button', { name: 'See roles' });
+      await pageTrigger.click();
+      const roleDrawer = page.getByRole('dialog', {
+        name: 'Product role reminder',
+      });
+      await expect(roleDrawer).toBeVisible();
+      await expect(roleDrawer.getByText('OpenCTI roles')).toBeVisible();
+      await expect(roleDrawer.getByText('OpenAEV roles')).toBeVisible();
+      await expect(roleDrawer.getByText('XTM One roles')).toBeVisible();
+
+      // Escape closes the drawer and focus returns to its trigger
+      await page.keyboard.press('Escape');
+      await expect(roleDrawer).toBeHidden();
+      await expect(pageTrigger).toBeFocused();
+
+      await page.getByRole('button', { name: 'Add trial user' }).click();
+      const addDialog = page.getByRole('dialog', { name: 'Add trial user' });
+      await expect(addDialog).toBeVisible();
+      const email = addDialog.getByRole('combobox', { name: 'Add email' });
+      await email.fill('role.reminder@filigran.io');
+
+      const dialogTrigger = addDialog.getByRole('button', {
+        name: 'See roles',
+      });
+      await dialogTrigger.click();
+      await expect(roleDrawer).toBeVisible();
+      // The drawer sits above the dialog: its own controls are clickable
+      await roleDrawer.getByRole('button', { name: 'Close' }).click();
+      await expect(roleDrawer).toBeHidden();
+      await expect(addDialog).toBeVisible();
+      await expect(dialogTrigger).toBeFocused();
+
+      // Escape closes the drawer only, the form keeps what was typed
+      await dialogTrigger.click();
+      await expect(roleDrawer).toBeVisible();
+      await page.keyboard.press('Escape');
+      await expect(roleDrawer).toBeHidden();
+      await expect(addDialog).toBeVisible();
+      await expect(email).toHaveValue('role.reminder@filigran.io');
+
+      // A click on the overlay closes the drawer only
+      await dialogTrigger.click();
+      await expect(roleDrawer).toBeVisible();
+      await page.mouse.click(5, 5);
+      await expect(roleDrawer).toBeHidden();
+      await expect(addDialog).toBeVisible();
+      await expect(email).toHaveValue('role.reminder@filigran.io');
+
+      await addDialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(addDialog).toBeHidden();
+    });
+
     await test.step('Once the trial is over, the user gets the expired panel', async () => {
       await expireBundleDeploymentRequest(PLATFORM_ORGANIZATION_UUID);
 
