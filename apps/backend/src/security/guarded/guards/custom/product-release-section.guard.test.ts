@@ -21,6 +21,7 @@ const buildMember = () =>
 
 const buildGuard = (product: ProductReleaseProduct | undefined) =>
   productReleaseSectionWriterGuard<object>({
+    serviceInstance: () => XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID,
     product: async () => product,
   });
 

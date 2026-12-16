@@ -6,10 +6,12 @@ import {
   Resolvers,
 } from '../../__generated__/resolvers-types';
 import { ProductReleaseSectionId } from '../../model/kanel/public/ProductReleaseSection';
+import { XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID } from '../../portal.const';
 import { Guarded } from '../../security/guarded/guarded.decorator';
 import { allOf } from '../../security/guarded/guards/combinators';
 import { productReleaseSectionWriterGuard } from '../../security/guarded/guards/custom/product-release-section.guard';
 import { featureFlagGuard } from '../../security/guarded/guards/feature-flag.guard';
+import { serviceGuard } from '../../security/guarded/guards/service.guard';
 import { fromRecord } from '../../security/guarded/sources';
 import { mapToGraphQLError } from '../../utils/error/error.mapping';
 import { extractId } from '../../utils/utils';
@@ -22,7 +24,8 @@ import {
   ProductReleaseWriteCapabilities,
 } from './product-release.const';
 import { ProductReleaseDomain } from './product-release.domain';
-import { releasesGuard } from './product-release.guard';
+
+const releasesServiceInstance = () => XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID;
 
 const loadSectionOfArgs = ({ id }: MutationUpdateProductReleaseSectionArgs) =>
   isUuid(id)
@@ -47,7 +50,10 @@ class ProductReleaseQueries {
   @Guarded(
     allOf(
       featureFlagGuard(FeatureFlag.ProductRelease),
-      releasesGuard(ProductReleaseReadCapabilities)
+      serviceGuard({
+        serviceInstance: releasesServiceInstance,
+        capabilities: ProductReleaseReadCapabilities,
+      })
     )
   )
   static readonly draftProductRelease: NonNullable<
@@ -59,7 +65,10 @@ class ProductReleaseMutations {
   @Guarded(
     allOf(
       featureFlagGuard(FeatureFlag.ProductRelease),
-      releasesGuard(ProductReleaseWriteCapabilities)
+      serviceGuard({
+        serviceInstance: releasesServiceInstance,
+        capabilities: ProductReleaseWriteCapabilities,
+      })
     )
   )
   static readonly createProductRelease: NonNullable<
@@ -69,11 +78,8 @@ class ProductReleaseMutations {
   @Guarded(
     allOf(
       featureFlagGuard(FeatureFlag.ProductRelease),
-      releasesGuard<MutationUpdateProductReleaseSectionArgs>(
-        ProductReleaseWriteCapabilities
-      ),
       productReleaseSectionWriterGuard<MutationUpdateProductReleaseSectionArgs>(
-        { product: productOfSection }
+        { serviceInstance: releasesServiceInstance, product: productOfSection }
       )
     )
   )
