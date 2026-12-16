@@ -52,6 +52,16 @@ const renderItem = (platform: ConnectedPlatform) =>
     </Menu>
   );
 
+const getRow = () =>
+  screen.getByRole('menuitem', { name: 'my openaev instance' });
+
+// The design system trigger draws its own trailing chevron svg, which is not
+// the platform logo.
+const queryLogos = (row: HTMLElement) =>
+  Array.from(row.querySelectorAll('svg')).filter(
+    (svg) => !svg.closest('[data-menu-item-icon]')
+  );
+
 // jsdom lays every element out at zero size, so Radix closes a sub-menu as soon
 // as the pointer leaves its trigger: the sub-menu is opened by a click.
 const openSubmenu = async (
@@ -119,13 +129,21 @@ describe('ConnectedProductItem', () => {
     ({ identifier }) => {
       renderItem(buildPlatform({ identifier, subscription: null, url: '' }));
 
-      expect(
-        screen
-          .getByRole('menuitem', { name: 'my openaev instance' })
-          .querySelector('svg')
-      ).toBeInTheDocument();
+      expect(queryLogos(getRow())).toHaveLength(1);
     }
   );
+
+  it('renders no platform icon for an unmapped identifier', () => {
+    renderItem(
+      buildPlatform({
+        identifier: ServiceDefinitionIdentifier.XtmPlatformBundle,
+        subscription: null,
+        url: '',
+      })
+    );
+
+    expect(queryLogos(getRow())).toHaveLength(0);
+  });
 
   it('renders the instance title in full under the logo', () => {
     const title =
