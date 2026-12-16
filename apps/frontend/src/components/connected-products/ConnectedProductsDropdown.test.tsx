@@ -98,6 +98,54 @@ describe('ConnectedProductsDropdown', () => {
     ).toBeInTheDocument();
   });
 
+  it('should render a long product title in full', async () => {
+    // Given
+    const longTitle =
+      'XTM One - Filigran CTEM production instance with a very long title that must wrap';
+    givenConnectedPlatforms([{ ...PLATFORMS[0], title: longTitle }]);
+    const { user } = testRender(<ConnectedProductsDropdown />);
+
+    // When
+    await user.click(screen.getByRole('button', { name: COUNT_BUTTON }));
+
+    // Then
+    expect(await screen.findByText(longTitle)).toBeInTheDocument();
+  });
+
+  it('should only separate the connected products from the connect action', async () => {
+    // Given
+    givenConnectedPlatforms(PLATFORMS);
+    const { user } = testRender(<ConnectedProductsDropdown />);
+
+    // When
+    await user.click(screen.getByRole('button', { name: COUNT_BUTTON }));
+
+    // Then
+    await screen.findByText(OPENCTI_TITLE);
+    expect(screen.getAllByRole('separator')).toHaveLength(1);
+  });
+
+  it('should show the actions of a connected product when its row is opened', async () => {
+    // Given
+    givenConnectedPlatforms([
+      { ...PLATFORMS[1], url: 'https://openaev.example.com' },
+    ]);
+    const { user } = testRender(<ConnectedProductsDropdown />);
+    await user.click(screen.getByRole('button', { name: COUNT_BUTTON }));
+
+    // When
+    await user.click(
+      await screen.findByRole('menuitem', { name: OPENAEV_TITLE })
+    );
+
+    // Then
+    expect(
+      await screen.findByRole('menuitem', {
+        name: 'Header.ConnectedProducts.GoToApp Accessibility.OpensInNewTab',
+      })
+    ).toHaveAttribute('href', 'https://openaev.example.com');
+  });
+
   it('should open the connection dialog when the user chooses to connect a product', async () => {
     // Given
     givenConnectedPlatforms(PLATFORMS);

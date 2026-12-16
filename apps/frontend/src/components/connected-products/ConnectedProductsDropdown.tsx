@@ -55,17 +55,12 @@ export const ConnectedProductsDropdown = () => {
           {connectedPlatforms.length > 0 && (
             <>
               <div className="max-h-[70vh] overflow-y-auto overflow-x-hidden">
-                {connectedPlatforms.map((platform, index) => (
-                  <div key={platform.id}>
-                    {/* eslint-disable-next-line no-restricted-syntax -- the two links inside the row carry the analytics ids */}
-                    <MenuItem>
-                      <ConnectedProductItem
-                        platform={platform}
-                        t={t}
-                      />
-                    </MenuItem>
-                    {index < connectedPlatforms.length - 1 && <MenuSeparator />}
-                  </div>
+                {connectedPlatforms.map((platform) => (
+                  <ConnectedProductItem
+                    key={platform.id}
+                    platform={platform}
+                    t={t}
+                  />
                 ))}
               </div>
               <MenuSeparator />

@@ -1,5 +1,10 @@
 import { ConnectedPlatform } from '@/components/connected-products/useConnectedPlatforms';
+import {
+  buildClickParams,
+  findTrackedElement,
+} from '@/lib/analytics/analytics.click';
 import testRender from '@/utils/test/test-render';
+import { Menu, MenuContent } from '@filigran/design-system';
 import {
   PlatformContract,
   ServiceDefinitionIdentifier,
@@ -10,6 +15,11 @@ import { describe, expect, it } from 'vitest';
 import { ConnectedProductItem } from './ConnectedProductItem';
 
 const t = useTranslations();
+
+const MONITORING_PAGE = 'Header.ConnectedProducts.MonitoringPage';
+const GO_TO_APP =
+  'Header.ConnectedProducts.GoToApp Accessibility.OpensInNewTab';
+const DISABLED_REASON = 'Header.ConnectedProducts.DisabledReason';
 
 const buildPlatform = (
   overrides: Partial<ConnectedPlatform> = {}
@@ -29,14 +39,34 @@ const buildPlatform = (
   ...overrides,
 });
 
+const renderItem = (platform: ConnectedPlatform) =>
+  testRender(
+    // MenuSubTrigger throws outside an open Menu
+    <Menu defaultOpen>
+      <MenuContent>
+        <ConnectedProductItem
+          platform={platform}
+          t={t}
+        />
+      </MenuContent>
+    </Menu>
+  );
+
+// jsdom lays every element out at zero size, so Radix closes a sub-menu as soon
+// as the pointer leaves its trigger: the sub-menu is opened by a click.
+const openSubmenu = async (
+  user: ReturnType<typeof testRender>['user'],
+  title = 'my openaev instance'
+) => {
+  // the accessible name also carries the contract badge
+  await user.click(
+    await screen.findByRole('menuitem', { name: new RegExp(title) })
+  );
+};
+
 describe('ConnectedProductItem', () => {
   it('shows the Trial badge when the contract is trial', () => {
-    testRender(
-      <ConnectedProductItem
-        platform={buildPlatform({ contract: PlatformContract.Trial })}
-        t={t}
-      />
-    );
+    renderItem(buildPlatform({ contract: PlatformContract.Trial }));
 
     expect(
       screen.getByText('Header.ConnectedProducts.Trial')
@@ -50,12 +80,7 @@ describe('ConnectedProductItem', () => {
   `(
     'does not show the Trial badge when the contract is $description',
     ({ contract }) => {
-      testRender(
-        <ConnectedProductItem
-          platform={buildPlatform({ contract })}
-          t={t}
-        />
-      );
+      renderItem(buildPlatform({ contract }));
 
       expect(
         screen.queryByText('Header.ConnectedProducts.Trial')
@@ -64,12 +89,7 @@ describe('ConnectedProductItem', () => {
   );
 
   it('shows the EE badge when the contract is EE', () => {
-    testRender(
-      <ConnectedProductItem
-        platform={buildPlatform({ contract: PlatformContract.Ee })}
-        t={t}
-      />
-    );
+    renderItem(buildPlatform({ contract: PlatformContract.Ee }));
 
     expect(screen.getByText('Header.ConnectedProducts.EE')).toBeInTheDocument();
   });
@@ -81,12 +101,7 @@ describe('ConnectedProductItem', () => {
   `(
     'does not show the EE badge when the contract is $description',
     ({ contract }) => {
-      testRender(
-        <ConnectedProductItem
-          platform={buildPlatform({ contract })}
-          t={t}
-        />
-      );
+      renderItem(buildPlatform({ contract }));
 
       expect(
         screen.queryByText('Header.ConnectedProducts.EE')
@@ -102,93 +117,131 @@ describe('ConnectedProductItem', () => {
   `(
     'renders the platform icon for a $description platform',
     ({ identifier }) => {
-      const { container } = testRender(
-        <ConnectedProductItem
-          platform={buildPlatform({
-            identifier,
-            subscription: null,
-            url: '',
-          })}
-          t={t}
-        />
-      );
+      renderItem(buildPlatform({ identifier, subscription: null, url: '' }));
 
-      expect(container.querySelector('svg')).toBeInTheDocument();
+      expect(
+        screen
+          .getByRole('menuitem', { name: 'my openaev instance' })
+          .querySelector('svg')
+      ).toBeInTheDocument();
     }
   );
 
-  it('renders the details button when a service instance is linked', () => {
-    testRender(
-      <ConnectedProductItem
-        platform={buildPlatform()}
-        t={t}
-      />
-    );
+  it('renders the instance title in full under the logo', () => {
+    const title =
+      'XTM One - Filigran CTEM with a very long title that must wrap';
+
+    renderItem(buildPlatform({ title }));
+
+    expect(screen.getByText(title)).toBeInTheDocument();
+  });
+
+  it('does not show the actions before the row is opened', () => {
+    renderItem(buildPlatform());
+
+    expect(screen.queryByText(MONITORING_PAGE)).not.toBeInTheDocument();
+  });
+
+  it('links the monitoring page to the service detail page when a service instance is linked', async () => {
+    const { user } = renderItem(buildPlatform());
+
+    await openSubmenu(user);
 
     expect(
-      screen.getByLabelText('Header.ConnectedProducts.Details')
+      await screen.findByRole('menuitem', { name: MONITORING_PAGE })
     ).toHaveAttribute(
       'href',
       '/app/service/openaev_registration/service-instance-1'
     );
   });
 
-  it('links bundle products to the XTM Platform trial details page', () => {
-    testRender(
-      <ConnectedProductItem
-        platform={buildPlatform({
-          contract: PlatformContract.Trial,
-          deployment_request: {
-            parent_id: 'bundle-deployment-request-1',
-          },
-        })}
-        t={t}
-      />
+  it('links bundle products to the XTM Platform trial details page', async () => {
+    const { user } = renderItem(
+      buildPlatform({
+        contract: PlatformContract.Trial,
+        deployment_request: {
+          parent_id: 'bundle-deployment-request-1',
+        },
+      })
     );
 
+    await openSubmenu(user);
+
     expect(
-      screen.getByLabelText('Header.ConnectedProducts.Details')
+      await screen.findByRole('menuitem', { name: MONITORING_PAGE })
     ).toHaveAttribute('href', '/app/service/xtm-platform-trial');
   });
 
-  it('does not render the details button when no service instance is linked', () => {
-    testRender(
-      <ConnectedProductItem
-        platform={buildPlatform({ subscription: null })}
-        t={t}
-      />
-    );
+  it('does not offer the monitoring page when no service instance is linked', async () => {
+    const { user } = renderItem(buildPlatform({ subscription: null }));
+
+    await openSubmenu(user);
 
     expect(
-      screen.queryByLabelText('Header.ConnectedProducts.Details')
-    ).not.toBeInTheDocument();
-  });
-
-  it('renders the go-to-platform button when a url is set', () => {
-    testRender(
-      <ConnectedProductItem
-        platform={buildPlatform({ url: 'https://openaev.example.com' })}
-        t={t}
-      />
-    );
-
-    expect(
-      screen.getByLabelText(
-        'Header.ConnectedProducts.GoToPlatform Accessibility.OpensInNewTab'
-      )
+      await screen.findByRole('menuitem', { name: GO_TO_APP })
     ).toBeInTheDocument();
+    expect(screen.queryByText(MONITORING_PAGE)).not.toBeInTheDocument();
   });
 
-  it('does not render the go-to-platform button when no url is set', () => {
-    testRender(
-      <ConnectedProductItem
-        platform={buildPlatform({ url: '' })}
-        t={t}
-      />
+  it('opens the app in a new tab when a url is set', async () => {
+    const { user } = renderItem(
+      buildPlatform({ url: 'https://openaev.example.com' })
     );
 
+    await openSubmenu(user);
+
+    const link = await screen.findByRole('menuitem', { name: GO_TO_APP });
+    expect(link).toHaveAttribute('href', 'https://openaev.example.com');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('does not offer the app when no url is set', async () => {
+    const { user } = renderItem(buildPlatform({ url: '' }));
+
+    await openSubmenu(user);
+
     expect(
-      screen.queryByLabelText('Header.ConnectedProducts.GoToPlatform')
-    ).not.toBeInTheDocument();
+      await screen.findByRole('menuitem', { name: MONITORING_PAGE })
+    ).toBeInTheDocument();
+    expect(screen.queryByText('Header.ConnectedProducts.GoToApp')).toBeNull();
+  });
+
+  it('resolves the product analytics context for a link of the opened sub-menu', async () => {
+    const { user } = renderItem(buildPlatform());
+
+    await openSubmenu(user);
+    const link = await screen.findByRole('menuitem', { name: MONITORING_PAGE });
+
+    const tracked = findTrackedElement(link);
+    expect(tracked?.elementId).toBe('platform_details_open');
+    expect(buildClickParams(tracked!, 'Home').product).toBe('OpenAEV');
+  });
+
+  describe('when neither a monitoring page nor an app is available', () => {
+    const platformWithoutActions = () =>
+      buildPlatform({ subscription: null, url: '' });
+
+    it('disables the row', () => {
+      renderItem(platformWithoutActions());
+
+      expect(
+        screen.getByRole('menuitem', { name: 'my openaev instance' })
+      ).toHaveAttribute('data-disabled');
+    });
+
+    it('explains why when the row wrapper is focused', async () => {
+      const { user } = renderItem(platformWithoutActions());
+
+      await user.tab();
+      const wrapper = screen
+        .getByRole('menuitem', { name: 'my openaev instance' })
+        .closest('span[tabindex="0"]') as HTMLElement;
+      wrapper.focus();
+
+      expect(
+        (await screen.findAllByText(DISABLED_REASON)).length
+      ).toBeGreaterThan(0);
+    });
   });
 });

@@ -558,8 +558,9 @@
     "OpenMenu": "メニューを開く",
     "ConnectedProducts": {
       "Count": "{count, plural, =0 {接続された製品はありません} one {# 件の接続された製品} other {# 件の接続された製品}}",
-      "GoToPlatform": "{title} に移動",
-      "Details": "詳細",
+      "MonitoringPage": "モニタリングページ",
+      "GoToApp": "アプリに移動",
+      "DisabledReason": "このプラットフォームには、まだモニタリングページもアプリへのリンクもありません。",
       "Documentation": "ドキュメント",
       "ConnectProduct": "製品を接続",
       "Trial": "トライアル",
