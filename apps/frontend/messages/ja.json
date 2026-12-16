@@ -2924,6 +2924,15 @@
     "OpensInNewTab": "（新しいタブで開きます）"
   },
   "ProductRelease": {
+    "Draft": "下書き",
+    "NewRelease": "新しいリリース",
+    "Empty": "リリースが見つかりません。",
+    "Github": {
+      "OpenOnGithub": "GitHub で開く",
+      "OpenReleases": "{product} のリリースを GitHub で開く",
+      "Release": "GitHub リリース"
+    },
+    "Description": "説明",
     "Create": {
       "MissingCapability": "リリースを作成するには、XTM Platform Releases でプロダクトマネージャーのロール (Manage OpenCTI、Manage OpenAEV、Manage XTM Hub、Manage XTM One のいずれか) が必要です。",
       "DraftExists": "リリースの下書きがすでに存在します。"

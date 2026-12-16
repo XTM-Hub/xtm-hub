@@ -2924,6 +2924,15 @@
     "OpensInNewTab": "(s’ouvre dans un nouvel onglet)"
   },
   "ProductRelease": {
+    "Draft": "Brouillon",
+    "NewRelease": "Nouvelle release",
+    "Empty": "Aucune release trouvée.",
+    "Github": {
+      "OpenOnGithub": "Ouvrir sur GitHub",
+      "OpenReleases": "Ouvrir les releases de {product} sur GitHub",
+      "Release": "Release GitHub"
+    },
+    "Description": "Description",
     "Create": {
       "MissingCapability": "Vous devez avoir un rôle de product manager (Manage OpenCTI, Manage OpenAEV, Manage XTM Hub ou Manage XTM One) sur XTM Platform Releases pour créer une release.",
       "DraftExists": "Un brouillon de release existe déjà."

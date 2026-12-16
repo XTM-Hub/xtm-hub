@@ -2244,11 +2244,25 @@ export type ProductRelease = Node & {
   title: Maybe<Scalars['String']['output']>;
 };
 
+export type ProductReleaseConnection = {
+  __typename?: 'ProductReleaseConnection';
+  edges: Array<ProductReleaseEdge>;
+  pageInfo: PageInfo;
+  totalCount: Scalars['Int']['output'];
+};
+
+export type ProductReleaseEdge = {
+  __typename?: 'ProductReleaseEdge';
+  cursor: Scalars['String']['output'];
+  node: ProductRelease;
+};
+
 export type ProductReleaseSection = Node & {
   __typename?: 'ProductReleaseSection';
   description: Scalars['String']['output'];
   epics: Array<Epic>;
   id: Scalars['ID']['output'];
+  latestVersion: Maybe<Scalars['String']['output']>;
   product: FiligranProduct;
   shared_at: Maybe<Scalars['Date']['output']>;
 };
@@ -2330,6 +2344,7 @@ export type Query = {
   pendingUsers: UserConnection;
   platformAssociatedOrganization: Maybe<Organization>;
   platformTrialStatus: PlatformTrialStatus;
+  productReleases: ProductReleaseConnection;
   publicDocumentBySlug: Maybe<Document>;
   publicDocumentSlugsByServiceSlug: Array<PublicDocumentSlugInfo>;
   publicDocuments: DocumentConnection;
@@ -2553,6 +2568,13 @@ export type QueryPlatformAssociatedOrganizationArgs = {
 
 export type QueryPlatformTrialStatusArgs = {
   organizationId: Scalars['OrganizationId']['input'];
+};
+
+
+export type QueryProductReleasesArgs = {
+  after: InputMaybe<Scalars['ID']['input']>;
+  first: Scalars['Int']['input'];
+  searchTerm: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -4872,7 +4894,7 @@ export type RegisteredSaasPlatformDataQuery = { registeredSaasPlatformData: { me
 export type CreateProductReleaseMutationVariables = Exact<{ [key: string]: never; }>;
 
 
-export type CreateProductReleaseMutation = { createProductRelease: { id: string, sections: Array<{ id: string, product: Types.FiligranProduct, description: string, shared_at: any, epics: Array<{ id: string, title: string }> }> } };
+export type CreateProductReleaseMutation = { createProductRelease: { id: string, title: string | null, description: string | null, date: any, sections: Array<{ id: string, product: Types.FiligranProduct, description: string, shared_at: any, latestVersion: string | null, epics: Array<{ id: string, title: string }> }> } };
 
 export type UpdateProductReleaseSectionMutationVariables = Exact<{
   id: string;
@@ -4881,18 +4903,27 @@ export type UpdateProductReleaseSectionMutationVariables = Exact<{
 }>;
 
 
-export type UpdateProductReleaseSectionMutation = { updateProductReleaseSection: { id: string, product: Types.FiligranProduct, description: string, shared_at: any, epics: Array<{ id: string, title: string }> } };
+export type UpdateProductReleaseSectionMutation = { updateProductReleaseSection: { id: string, product: Types.FiligranProduct, description: string, shared_at: any, latestVersion: string | null, epics: Array<{ id: string, title: string }> } };
 
 export type ProductReleaseEpicFieldsFragment = { id: string, title: string };
 
-export type ProductReleaseSectionFieldsFragment = { id: string, product: Types.FiligranProduct, description: string, shared_at: any, epics: Array<{ id: string, title: string }> };
+export type ProductReleaseSectionFieldsFragment = { id: string, product: Types.FiligranProduct, description: string, shared_at: any, latestVersion: string | null, epics: Array<{ id: string, title: string }> };
 
-export type ProductReleaseFieldsFragment = { id: string, sections: Array<{ id: string, product: Types.FiligranProduct, description: string, shared_at: any, epics: Array<{ id: string, title: string }> }> };
+export type ProductReleaseFieldsFragment = { id: string, title: string | null, description: string | null, date: any, sections: Array<{ id: string, product: Types.FiligranProduct, description: string, shared_at: any, latestVersion: string | null, epics: Array<{ id: string, title: string }> }> };
 
 export type DraftProductReleaseQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type DraftProductReleaseQuery = { draftProductRelease: { id: string, sections: Array<{ id: string, product: Types.FiligranProduct, description: string, shared_at: any, epics: Array<{ id: string, title: string }> }> } | null };
+export type DraftProductReleaseQuery = { draftProductRelease: { id: string, title: string | null, description: string | null, date: any, sections: Array<{ id: string, product: Types.FiligranProduct, description: string, shared_at: any, latestVersion: string | null, epics: Array<{ id: string, title: string }> }> } | null };
+
+export type ProductReleasesQueryVariables = Exact<{
+  first: number;
+  after: string | null | undefined;
+  searchTerm: string | null | undefined;
+}>;
+
+
+export type ProductReleasesQuery = { productReleases: { totalCount: number, edges: Array<{ cursor: string, node: { id: string, title: string | null, description: string | null, date: any, sections: Array<{ id: string, product: Types.FiligranProduct, description: string, shared_at: any, latestVersion: string | null, epics: Array<{ id: string, title: string }> }> } }>, pageInfo: { endCursor: string | null, hasNextPage: boolean } } };
 
 export type ActiveUnfinishedEpicsQueryVariables = Exact<{
   product: Types.FiligranProduct;
@@ -6272,6 +6303,7 @@ export const ProductReleaseSectionFieldsFragmentDoc = new TypedDocumentString(`
   product
   description
   shared_at
+  latestVersion
   epics {
     ...ProductReleaseEpicFields
   }
@@ -6283,6 +6315,9 @@ export const ProductReleaseSectionFieldsFragmentDoc = new TypedDocumentString(`
 export const ProductReleaseFieldsFragmentDoc = new TypedDocumentString(`
     fragment ProductReleaseFields on ProductRelease {
   id
+  title
+  description
+  date
   sections {
     ...ProductReleaseSectionFields
   }
@@ -6296,6 +6331,7 @@ fragment ProductReleaseSectionFields on ProductReleaseSection {
   product
   description
   shared_at
+  latestVersion
   epics {
     ...ProductReleaseEpicFields
   }
@@ -10869,12 +10905,16 @@ fragment ProductReleaseSectionFields on ProductReleaseSection {
   product
   description
   shared_at
+  latestVersion
   epics {
     ...ProductReleaseEpicFields
   }
 }
 fragment ProductReleaseFields on ProductRelease {
   id
+  title
+  description
+  date
   sections {
     ...ProductReleaseSectionFields
   }
@@ -10920,6 +10960,7 @@ fragment ProductReleaseSectionFields on ProductReleaseSection {
   product
   description
   shared_at
+  latestVersion
   epics {
     ...ProductReleaseEpicFields
   }
@@ -10961,12 +11002,16 @@ fragment ProductReleaseSectionFields on ProductReleaseSection {
   product
   description
   shared_at
+  latestVersion
   epics {
     ...ProductReleaseEpicFields
   }
 }
 fragment ProductReleaseFields on ProductRelease {
   id
+  title
+  description
+  date
   sections {
     ...ProductReleaseSectionFields
   }
@@ -11016,6 +11061,91 @@ export const useInfiniteDraftProductReleaseQuery = <
 useInfiniteDraftProductReleaseQuery.getKey = (variables?: DraftProductReleaseQueryVariables) => variables === undefined ? ['DraftProductRelease.infinite'] : ['DraftProductRelease.infinite', variables];
 useInfiniteDraftProductReleaseQuery.getRootKey = () => ['DraftProductRelease.infinite'] as const;
 useDraftProductReleaseQuery.fetcher = (client: GraphQLClient, variables?: DraftProductReleaseQueryVariables, headers?: RequestInit['headers']) => fetcher<DraftProductReleaseQuery, DraftProductReleaseQueryVariables>(client, DraftProductReleaseDocument, variables, headers);
+
+export const ProductReleasesDocument = new TypedDocumentString(`
+    query ProductReleases($first: Int!, $after: ID, $searchTerm: String) {
+  productReleases(first: $first, after: $after, searchTerm: $searchTerm) {
+    totalCount
+    edges {
+      cursor
+      node {
+        ...ProductReleaseFields
+      }
+    }
+    pageInfo {
+      endCursor
+      hasNextPage
+    }
+  }
+}
+    fragment ProductReleaseEpicFields on Epic {
+  id
+  title
+}
+fragment ProductReleaseSectionFields on ProductReleaseSection {
+  id
+  product
+  description
+  shared_at
+  latestVersion
+  epics {
+    ...ProductReleaseEpicFields
+  }
+}
+fragment ProductReleaseFields on ProductRelease {
+  id
+  title
+  description
+  date
+  sections {
+    ...ProductReleaseSectionFields
+  }
+}`);
+
+export const useProductReleasesQuery = <
+      TData = ProductReleasesQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: ProductReleasesQueryVariables,
+      options?: Omit<UseQueryOptions<ProductReleasesQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<ProductReleasesQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<ProductReleasesQuery, TError, TData>(
+      {
+    queryKey: ['ProductReleases', variables],
+    queryFn: fetcher<ProductReleasesQuery, ProductReleasesQueryVariables>(client, ProductReleasesDocument, variables, headers),
+    ...options
+  }
+    )};
+
+useProductReleasesQuery.getKey = (variables: ProductReleasesQueryVariables) => ['ProductReleases', variables];
+useProductReleasesQuery.getRootKey = () => ['ProductReleases'] as const;
+export const useInfiniteProductReleasesQuery = <
+      TData = InfiniteData<ProductReleasesQuery>,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: ProductReleasesQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<ProductReleasesQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<ProductReleasesQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useInfiniteQuery<ProductReleasesQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? ['ProductReleases.infinite', variables],
+      queryFn: (metaData) => fetcher<ProductReleasesQuery, ProductReleasesQueryVariables>(client, ProductReleasesDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteProductReleasesQuery.getKey = (variables: ProductReleasesQueryVariables) => ['ProductReleases.infinite', variables];
+useInfiniteProductReleasesQuery.getRootKey = () => ['ProductReleases.infinite'] as const;
+useProductReleasesQuery.fetcher = (client: GraphQLClient, variables: ProductReleasesQueryVariables, headers?: RequestInit['headers']) => fetcher<ProductReleasesQuery, ProductReleasesQueryVariables>(client, ProductReleasesDocument, variables, headers);
 
 export const ActiveUnfinishedEpicsDocument = new TypedDocumentString(`
     query ActiveUnfinishedEpics($product: FiligranProduct!) {

@@ -3,7 +3,12 @@ import { useCallback, useMemo } from 'react';
 
 // Define FormatDateStyle as a type instead of an enum
 export type FormatDateStyle =
-  'DATE_NUMERIC' | 'DATETIME_NUMERIC' | 'DATE_FULL' | 'DATE_MEDIUM';
+  | 'DATE_NUMERIC'
+  | 'DATETIME_NUMERIC'
+  | 'DATETIME_FULL'
+  | 'DATE_FULL'
+  | 'DATE_LONG'
+  | 'DATE_MEDIUM';
 
 // Map each variant to its respective DateTime format options
 export type DateStyleFunctionMap = {
@@ -23,10 +28,23 @@ const DATE_STYLE_FORMAT: DateStyleFunctionMap = {
     hour: 'numeric',
     minute: 'numeric',
   },
+  DATETIME_FULL: {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+    second: '2-digit',
+  },
   DATE_FULL: {
     year: 'numeric',
     month: 'long',
     day: '2-digit',
+  },
+  DATE_LONG: {
+    year: 'numeric',
+    month: 'long',
+    day: 'numeric',
   },
   DATE_MEDIUM: {
     year: 'numeric',
@@ -66,11 +84,11 @@ export const computePeriodProgress = (
   return { totalDays, daysLeft, elapsedPercent };
 };
 
-export const useDateFormatter = () => {
+export const useDateFormatter = (fixedTimeZone?: string) => {
   const format = useFormatter();
   const timeZone = useMemo(
-    () => Intl.DateTimeFormat().resolvedOptions().timeZone,
-    []
+    () => fixedTimeZone ?? Intl.DateTimeFormat().resolvedOptions().timeZone,
+    [fixedTimeZone]
   );
 
   return useCallback(

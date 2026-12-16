@@ -8,6 +8,7 @@ fragment ProductReleaseSectionFields on ProductReleaseSection {
   product
   description
   shared_at
+  latestVersion
   epics {
     ...ProductReleaseEpicFields
   }
@@ -15,6 +16,9 @@ fragment ProductReleaseSectionFields on ProductReleaseSection {
 
 fragment ProductReleaseFields on ProductRelease {
   id
+  title
+  description
+  date
   sections {
     ...ProductReleaseSectionFields
   }
@@ -23,6 +27,22 @@ fragment ProductReleaseFields on ProductRelease {
 query DraftProductRelease {
   draftProductRelease {
     ...ProductReleaseFields
+  }
+}
+
+query ProductReleases($first: Int!, $after: ID, $searchTerm: String) {
+  productReleases(first: $first, after: $after, searchTerm: $searchTerm) {
+    totalCount
+    edges {
+      cursor
+      node {
+        ...ProductReleaseFields
+      }
+    }
+    pageInfo {
+      endCursor
+      hasNextPage
+    }
   }
 }
 

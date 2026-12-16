@@ -17,6 +17,20 @@ describe('useDateFormatter', () => {
     expect(result.current('2024-11-08T10:20:30Z')).toBe('11/8/2024');
   });
 
+  it('should format a long date without the time', () => {
+    const { result } = renderHook(() => useDateFormatter(), { wrapper });
+    expect(result.current('2024-11-08T12:00:00Z', 'DATE_LONG')).toBe(
+      'November 8, 2024'
+    );
+  });
+
+  it('should format in the time zone given instead of the runtime one', () => {
+    const { result } = renderHook(() => useDateFormatter('UTC'), { wrapper });
+    expect(result.current('2026-03-12T21:59:13Z', 'DATE_LONG')).toBe(
+      'March 12, 2026'
+    );
+  });
+
   it.each`
     input        | description
     ${undefined} | ${'undefined'}
