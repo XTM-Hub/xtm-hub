@@ -56,6 +56,9 @@ Module domains: `organization-management`, `service`, `service-link`, `deploymen
 Each module directory holds `<name>.graphql` (schema), `<name>.resolver.ts` (resolvers), `<name>.app.ts`
 (orchestration / business rules) and `<name>.domain.ts` (Knex data access). Keep resolvers thin — they validate and
 delegate to the app layer; keep the app layer free of raw Knex queries — it delegates those to the domain layer.
+In new domain code, return plain rows (the Kanel types, plus the columns the query adds) and take plain arguments: the
+GraphQL-facing shapes (`__typename` models, Connection and Edge types, generated argument types) are declared in the
+app layer: models as in `feature-voting.app.ts`, Connection types as in `product-release.app.ts`. Importing a generated enum stays fine.
 Optional siblings as needed: `<name>.dataloader.ts`, `<name>.helper.ts`, `<name>.security.ts`.
 
 Adding a module:
@@ -120,6 +123,7 @@ query gives a join). `paginate` takes the **enum value** as `orderBy`, not a col
 and refuses any other value with `INVALID_ORDER_BY` (a client error) before the query is built; a table with no list
 refuses every `orderBy`. **A new ordering value is not usable until it is added to the list of its table**, and its column
 must exist in the query (add the join in the domain). The two queries backed by `User` sort on the same columns, so they share one list.
+An entry may carry `tieBreak` columns, sorted in the same direction after it, for a list paged by offset whose sorted value can repeat.
 A query that orders without `paginate` (the SaaS manager instances query) is outside this list: never feed it a request value as a column.
 
 ### Free-text search
