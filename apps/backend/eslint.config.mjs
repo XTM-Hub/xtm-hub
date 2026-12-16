@@ -61,6 +61,7 @@ export default defineConfig([
       '**/*.test.utils.ts',
       'src/security/**',
       'src/server/initialize.helper.ts',
+      'src/es-migrations/**',
       'src/migrations/**',
       'src/seeds/**',
     ],

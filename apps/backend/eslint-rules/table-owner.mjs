@@ -36,7 +36,7 @@ const TABLE_OWNERS = {
   ],
   subscription: ['Subscription'],
   'user-service': ['User_Service'],
-  telemetry: ['OneClickDeployment'],
+  telemetry: ['OneClickDeployment', 'PlatformMetadata'],
   deployment: [
     'DeploymentRequest',
     'DeploymentRequestQuota',
@@ -68,10 +68,14 @@ const TABLE_OWNERS = {
   'xtm-platform-roadmap': ['Epic'],
 };
 
+const NON_MODULE_OWNERS = { sessions: 'src/stores/' };
+
 const OWNER_BY_TABLE = Object.fromEntries(
-  Object.entries(TABLE_OWNERS).flatMap(([module, tables]) =>
-    tables.map((table) => [table, `${MODULES}${module}/`])
-  )
+  Object.entries(TABLE_OWNERS)
+    .flatMap(([module, tables]) =>
+      tables.map((table) => [table, `${MODULES}${module}/`])
+    )
+    .concat(Object.entries(NON_MODULE_OWNERS))
 );
 
 const RAW_METHODS = new Set([
@@ -86,10 +90,34 @@ const RAW_METHODS = new Set([
 
 const RAW_QUERY_ROOT = /(?<!DISTINCT\s+)\b(?:FROM|INTO|UPDATE)\s+"([^"]+)"/gi;
 
+const NON_QUERY_FROM = /\b(?:EXTRACT|TRIM|SUBSTRING|OVERLAY)\s*\([^)]*\)/gi;
+
+const ROOT_FUNCTIONS = new Set(['db', 'database']);
+
 const calleeName = ({ callee }) =>
   callee.type === 'Identifier' ? callee.name : callee.property?.name;
 
+const classPropertyText = (context, node) => {
+  const classBody = context.sourceCode
+    .getAncestors(node)
+    .findLast((ancestor) => ancestor.type === 'ClassBody');
+  const property = classBody?.body.find(
+    (member) =>
+      member.type === 'PropertyDefinition' &&
+      member.key.name === node.property.name
+  );
+  return typeof property?.value?.value === 'string'
+    ? property.value.value
+    : null;
+};
+
 const constantText = (context, node) => {
+  if (
+    node?.type === 'MemberExpression' &&
+    node.object.type === 'ThisExpression'
+  ) {
+    return classPropertyText(context, node);
+  }
   if (node?.type !== 'Identifier') return null;
   let scope = context.sourceCode.getScope(node);
   while (scope) {
@@ -138,7 +166,7 @@ export default {
           node,
           message: `Table "${table}" can only be queried in ${owner}.`,
         });
-      } else if (!file.endsWith('.domain.ts')) {
+      } else if (owner.startsWith(MODULES) && !file.endsWith('.domain.ts')) {
         context.report({
           node,
           message: `Table "${table}" can only be queried in a .domain.ts file.`,
@@ -155,7 +183,8 @@ export default {
           name === 'from' &&
           !/^[A-Z]/.test(node.callee.object.name ?? '');
         const isRoot =
-          (node.callee.type === 'Identifier' && name === 'db') || isQueryFrom;
+          (node.callee.type === 'Identifier' && ROOT_FUNCTIONS.has(name)) ||
+          isQueryFrom;
         if (isRoot) {
           const text =
             first?.type === 'Literal'
@@ -165,9 +194,10 @@ export default {
           return;
         }
         if (RAW_METHODS.has(name)) {
-          const sql = staticText(first);
+          const sql = staticText(first) ?? constantText(context, first);
           if (!sql) return;
-          for (const [, table] of sql.matchAll(RAW_QUERY_ROOT)) {
+          const query = sql.replace(NON_QUERY_FROM, '');
+          for (const [, table] of query.matchAll(RAW_QUERY_ROOT)) {
             check(first, table);
           }
         }
