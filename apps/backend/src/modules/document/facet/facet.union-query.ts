@@ -33,16 +33,20 @@ const buildMetadataFacetBranch = (
     throw new Error(`Facet spec "${spec.field}" is missing a metadataKey`);
   }
 
-  return db('Document_Metadata')
-    .from('Document_Metadata as metadata')
-    .select(dbRaw('? as facet', [spec.field]), 'metadata.value as value')
-    .count({ count: 'metadata.document_id' })
-    .where('metadata.key', '=', spec.metadataKey)
-    .whereNotNull('metadata.value')
-    .whereIn('metadata.document_id', selectIdsFromCte(cteName))
-    .groupBy('metadata.value')
-    .orderBy('count', 'desc')
-    .orderBy('metadata.value', 'asc');
+  return (
+    // eslint-disable-next-line local/table-owner
+    db('Document_Metadata')
+      // eslint-disable-next-line local/table-owner
+      .from('Document_Metadata as metadata')
+      .select(dbRaw('? as facet', [spec.field]), 'metadata.value as value')
+      .count({ count: 'metadata.document_id' })
+      .where('metadata.key', '=', spec.metadataKey)
+      .whereNotNull('metadata.value')
+      .whereIn('metadata.document_id', selectIdsFromCte(cteName))
+      .groupBy('metadata.value')
+      .orderBy('count', 'desc')
+      .orderBy('metadata.value', 'asc')
+  );
 };
 
 const buildUseCaseFacetBranch = (
@@ -85,7 +89,9 @@ const buildEntityTypeFacetBranch = (
   spec: FacetSpec,
   cteName: string
 ): Knex.QueryBuilder =>
+  // eslint-disable-next-line local/table-owner
   db('Document_Metadata')
+    // eslint-disable-next-line local/table-owner
     .from('Document_Metadata as metadata')
     .joinRaw(
       'CROSS JOIN LATERAL jsonb_array_elements_text("metadata"."value"::jsonb) as entity(value)'

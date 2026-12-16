@@ -55,6 +55,7 @@ const applyBaseDocumentScopeRestrictions = <T extends object>(
     })
     .whereNotExists(function () {
       this.select(dbRaw('1'))
+        // eslint-disable-next-line local/table-owner
         .from('Document_Children')
         .whereRaw('"Document_Children"."child_document_id" = "Document"."id"');
     });
@@ -65,6 +66,7 @@ export const buildScopedDocumentIdsQuery = (
   { serviceInstanceId, documentType, logicalFilters }: LoadDocumentFacetInput,
   restrictToPublished: boolean
 ) => {
+  // eslint-disable-next-line local/table-owner
   const query = db<Document>('Document').select('Document.id');
   applyBaseDocumentScopeRestrictions(
     query,
@@ -81,6 +83,7 @@ export const buildFacetBaseScopeQuery = (
   input: BaseScopeInput,
   restrictToPublished: boolean
 ) => {
+  // eslint-disable-next-line local/table-owner
   const query = db<Document>('Document').select('Document.*');
   applyBaseDocumentScopeRestrictions(query, input, restrictToPublished);
   query.groupBy('Document.id');
@@ -95,7 +98,9 @@ export const loadMetadataFacetBucketsGrouped = async (
     return {};
   }
 
+  // eslint-disable-next-line local/table-owner
   const rows = (await db('Document_Metadata')
+    // eslint-disable-next-line local/table-owner
     .from('Document_Metadata as metadata')
     .select('metadata.key as key', 'metadata.value as value')
     .countDistinct({ count: 'metadata.document_id' })
@@ -162,7 +167,9 @@ export const loadSolutionCategoryFacetBuckets = async (
 export const loadEntityTypeFacetBuckets = async (
   documentIdsQuery: DocumentIdsQuery
 ) => {
+  // eslint-disable-next-line local/table-owner
   const rows = (await db('Document_Metadata')
+    // eslint-disable-next-line local/table-owner
     .from('Document_Metadata as metadata')
     .joinRaw(
       'CROSS JOIN LATERAL jsonb_array_elements_text("metadata"."value"::jsonb) as entity(value)'

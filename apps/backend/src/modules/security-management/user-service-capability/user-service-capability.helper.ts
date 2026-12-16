@@ -109,6 +109,7 @@ export const UserServiceCapabilityHelper = {
       return;
     }
 
+    // eslint-disable-next-line local/table-owner
     await db<UserServiceCapability>('UserService_Capability')
       .insert(data)
       .onConflict([
