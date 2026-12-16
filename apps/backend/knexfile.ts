@@ -125,7 +125,9 @@ type BaseDatabaseType =
   | 'ProductRelease'
   | 'ProductReleaseSection'
   | 'ProductReleaseSection_ProductVersion'
-  | 'ProductReleaseSection_Epic';
+  | 'ProductReleaseSection_Epic'
+  | 'ProductRelease_Document'
+  | 'ProductReleaseSection_Document';
 
 export type DatabaseType =
   | BaseDatabaseType
