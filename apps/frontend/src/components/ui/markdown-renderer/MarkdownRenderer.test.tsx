@@ -462,4 +462,99 @@ describe('MarkdownRenderer', () => {
     // Then
     expect(container.firstElementChild).toBeEmptyDOMElement();
   });
+
+  it('should render the links as plain text and drop the images when it is not interactive', () => {
+    // Given
+    const source = `${PARAGRAPH_TEXT} [${LINK_TEXT}](${LINK_HREF}) ![${LOGO_ALT}](${IMAGE_SRC})`;
+
+    // When
+    testRender(
+      <MarkdownRenderer
+        source={source}
+        linkAnalyticsId={LINK_ANALYTICS_ID}
+        interactive={false}
+      />
+    );
+
+    // Then
+    expect(screen.getByText(new RegExp(LINK_TEXT))).toBeInTheDocument();
+    expect(screen.queryByRole('link')).not.toBeInTheDocument();
+    expect(screen.queryByRole('img')).not.toBeInTheDocument();
+  });
+
+  it('should keep the links and the images when it is interactive by default', () => {
+    // Given
+    const source = `[${LINK_TEXT}](${LINK_HREF}) ![${LOGO_ALT}](${IMAGE_SRC})`;
+
+    // When
+    testRender(
+      <MarkdownRenderer
+        source={source}
+        linkAnalyticsId={LINK_ANALYTICS_ID}
+      />
+    );
+
+    // Then
+    expect(screen.getByRole('link', { name: LINK_TEXT })).toHaveAttribute(
+      'href',
+      LINK_HREF
+    );
+    expect(screen.getByRole('img', { name: LOGO_ALT })).toBeInTheDocument();
+  });
+
+  it('should leave no empty block behind the images it drops when it is not interactive', () => {
+    // Given
+    const source = `![${LOGO_ALT}](${IMAGE_SRC})\n\n[![${LOGO_ALT}](${IMAGE_SRC})](${LINK_HREF})\n\n${PARAGRAPH_TEXT}`;
+
+    // When
+    const { container } = testRender(
+      <MarkdownRenderer
+        source={source}
+        linkAnalyticsId={LINK_ANALYTICS_ID}
+        interactive={false}
+      />
+    );
+
+    // Then
+    const blocks = container.firstElementChild?.children;
+    expect(blocks).toHaveLength(1);
+    expect(blocks?.[0]).toHaveTextContent(PARAGRAPH_TEXT);
+  });
+
+  it('should set the headings at body size in bold when it is not interactive', () => {
+    // Given
+    const source = `## ${HEADING_TEXT}\n\n${PARAGRAPH_TEXT}`;
+
+    // When
+    testRender(
+      <MarkdownRenderer
+        source={source}
+        linkAnalyticsId={LINK_ANALYTICS_ID}
+        interactive={false}
+      />
+    );
+
+    // Then
+    expect(screen.queryByRole('heading')).not.toBeInTheDocument();
+    expect(screen.getByText(HEADING_TEXT)).toHaveClass(
+      'text-content-base-bold'
+    );
+  });
+
+  it('should add the link classes given to every link', () => {
+    // When
+    testRender(
+      <MarkdownRenderer
+        source={`[${LINK_TEXT}](${LINK_HREF})`}
+        linkAnalyticsId={LINK_ANALYTICS_ID}
+        linkClassName="text-filigran-brand-primary"
+      />
+    );
+
+    // Then
+    expect(screen.getByRole('link', { name: LINK_TEXT })).toHaveClass(
+      LINK_CLASS,
+      'text-filigran-brand-primary'
+    );
+  });
 });

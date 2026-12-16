@@ -21,11 +21,14 @@ export interface MarkdownRendererProps {
   linkAnalyticsId: AnalyticsElementId;
   // Rewrites the href of every link written in the markdown
   transformLinkHref?: (href: string) => string;
+  interactive?: boolean;
+  linkClassName?: string;
 }
 
 type MarkdownPreviewProps = React.ComponentProps<typeof MDEditor.Markdown>;
 type MarkdownComponents = NonNullable<MarkdownPreviewProps['components']>;
 type MarkdownRewrite = NonNullable<MarkdownPreviewProps['rehypeRewrite']>;
+type HastNode = Parameters<MarkdownRewrite>[0];
 type HeadingTag = 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
 type ElementProps<Tag extends keyof React.JSX.IntrinsicElements> =
   React.ComponentProps<Tag> & { node?: unknown };
@@ -72,6 +75,73 @@ const dropHeadingAnchor: MarkdownRewrite = (node) => {
   ) {
     node.children = node.children.slice(1);
   }
+};
+
+const EMPTIABLE_TAGS = new Set([
+  'a',
+  'p',
+  'em',
+  'strong',
+  'del',
+  'h1',
+  'h2',
+  'h3',
+  'h4',
+  'h5',
+  'h6',
+]);
+
+// Drops the images, then the blocks they leave empty, which would still cost a gap.
+const dropImages = (node: HastNode): void => {
+  if (!('children' in node)) {
+    return;
+  }
+  node.children.forEach(dropImages);
+  node.children = node.children.filter(
+    (child) =>
+      !(
+        child.type === 'element' &&
+        (child.tagName === 'img' ||
+          (EMPTIABLE_TAGS.has(child.tagName) &&
+            child.children.every(
+              (grandChild) =>
+                grandChild.type === 'text' && grandChild.value.trim() === ''
+            )))
+      )
+  );
+};
+
+const dropImagesPlugin = () => dropImages;
+
+const REHYPE_PLUGINS_WITHOUT_IMAGES: MarkdownPreviewProps['rehypePlugins'] = [
+  ...(REHYPE_PLUGINS ?? []),
+  dropImagesPlugin,
+];
+
+const createPlainHeading = (tag: HeadingTag) => {
+  const MarkdownPlainHeading = ({
+    node: _node,
+    children,
+    ...props
+  }: ElementProps<HeadingTag>) => (
+    <Text
+      as="p"
+      variant="content-base-bold"
+      {...props}>
+      {children}
+    </Text>
+  );
+  MarkdownPlainHeading.displayName = `MarkdownPlainHeading(${tag})`;
+  return MarkdownPlainHeading;
+};
+
+const PLAIN_HEADING_COMPONENTS: MarkdownComponents = {
+  h1: createPlainHeading('h1'),
+  h2: createPlainHeading('h2'),
+  h3: createPlainHeading('h3'),
+  h4: createPlainHeading('h4'),
+  h5: createPlainHeading('h5'),
+  h6: createPlainHeading('h6'),
 };
 
 const createHeading = (tag: HeadingTag) => {
@@ -214,20 +284,26 @@ const MarkdownRenderer = ({
   className,
   linkAnalyticsId,
   transformLinkHref,
+  interactive = true,
+  linkClassName,
 }: MarkdownRendererProps) => {
   // A new link component on every render would remount each link
   const components = useMemo<MarkdownComponents>(
     () => ({
       ...MARKDOWN_COMPONENTS,
-      a: ({ href, ...props }: ElementProps<'a'>) => (
-        <MarkdownLink
-          {...props}
-          {...analyticsId(linkAnalyticsId)}
-          href={href && transformLinkHref ? transformLinkHref(href) : href}
-        />
-      ),
+      a: interactive
+        ? ({ href, ...props }: ElementProps<'a'>) => (
+            <MarkdownLink
+              {...props}
+              className={cn(props.className, linkClassName)}
+              {...analyticsId(linkAnalyticsId)}
+              href={href && transformLinkHref ? transformLinkHref(href) : href}
+            />
+          )
+        : ({ node: _node, children }: ElementProps<'a'>) => <>{children}</>,
+      ...(interactive ? {} : PLAIN_HEADING_COMPONENTS),
     }),
-    [linkAnalyticsId, transformLinkHref]
+    [interactive, linkAnalyticsId, linkClassName, transformLinkHref]
   );
 
   return (
@@ -239,7 +315,9 @@ const MarkdownRenderer = ({
         className
       )}
       disableCopy
-      rehypePlugins={REHYPE_PLUGINS}
+      rehypePlugins={
+        interactive ? REHYPE_PLUGINS : REHYPE_PLUGINS_WITHOUT_IMAGES
+      }
       rehypeRewrite={dropHeadingAnchor}
       components={components}
     />
