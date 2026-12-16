@@ -88,27 +88,25 @@ export const ProductReleaseForm = ({
     onDirtyChange(isDirty);
   }, [isDirty, onDirtyChange]);
 
-  const { mutate: updateSection, isPending } =
-    useUpdateProductReleaseSectionMutation(portalGraphqlClient, {
-      onSuccess: async ({ updateProductReleaseSection: savedSection }) => {
-        const savedValues = toSectionValues(savedSection, ownOrigin);
-        form.resetField(`sections.${savedSection.id}.description`, {
-          defaultValue: savedValues.description,
-        });
-        form.resetField(`sections.${savedSection.id}.epicIds`, {
-          defaultValue: savedValues.epicIds,
-        });
-        showSnackbar({ severity: 'success', title: t('Utils.Success') });
-        await queryClient.invalidateQueries({
-          queryKey: productReleaseKeys.draft(),
-        });
-      },
-      onError: (error) => showProductReleaseError(t, error),
-    });
+  const [isSaving, setIsSaving] = useState(false);
+  const { mutateAsync: updateSection } =
+    useUpdateProductReleaseSectionMutation(portalGraphqlClient);
 
+  const { dirtyFields } = form.formState;
+  const changedSections = sections.filter(
+    (section) =>
+      isProductReleaseSectionEditable(section, editableProducts) &&
+      dirtyFields.sections?.[section.id]
+  );
   const isActiveSectionEditable =
     !!activeSection &&
     isProductReleaseSectionEditable(activeSection, editableProducts);
+  const sectionsToSave =
+    changedSections.length > 0
+      ? changedSections
+      : activeSection && isActiveSectionEditable
+        ? [activeSection]
+        : [];
 
   const readOnlyReason = (section: ProductReleaseSectionFieldsFragment) =>
     section.shared_at
@@ -117,15 +115,64 @@ export const ProductReleaseForm = ({
           product: t(`PlatformIdentifier.${section.product}`),
         });
 
-  const handleSubmit = (values: ProductReleaseFormValues) => {
-    if (!activeSection || !isActiveSectionEditable) {
-      return;
-    }
-    const sectionValues = values.sections[activeSection.id];
-    updateSection({
-      id: activeSection.id,
+  const saveSection = async (
+    section: ProductReleaseSectionFieldsFragment,
+    values: ProductReleaseFormValues
+  ) => {
+    const sectionValues = values.sections[section.id];
+    const { updateProductReleaseSection: savedSection } = await updateSection({
+      id: section.id,
       description: sectionValues?.description ?? '',
       epicIds: sectionValues?.epicIds ?? [],
+    });
+    const savedValues = toSectionValues(savedSection, ownOrigin);
+    form.resetField(`sections.${savedSection.id}.description`, {
+      defaultValue: savedValues.description,
+    });
+    form.resetField(`sections.${savedSection.id}.epicIds`, {
+      defaultValue: savedValues.epicIds,
+    });
+  };
+
+  const handleSubmit = async (values: ProductReleaseFormValues) => {
+    setIsSaving(true);
+    const outcomes = await Promise.all(
+      sectionsToSave.map((section) =>
+        saveSection(section, values).then(
+          () => ({ section, saved: true, error: undefined }),
+          (error: unknown) => ({ section, saved: false, error })
+        )
+      )
+    );
+    setIsSaving(false);
+    const productName = (section: ProductReleaseSectionFieldsFragment) =>
+      t(`PlatformIdentifier.${section.product}`);
+    const savedSections = outcomes
+      .filter(({ saved }) => saved)
+      .map(({ section }) => section);
+    outcomes
+      .filter(({ saved }) => !saved)
+      .forEach(({ section, error }) =>
+        showProductReleaseError(
+          t,
+          error,
+          t('ProductRelease.Form.SectionNotSaved', {
+            product: productName(section),
+          })
+        )
+      );
+    if (savedSections.length === outcomes.length) {
+      showSnackbar({ severity: 'success', title: t('Utils.Success') });
+    } else if (savedSections.length > 0) {
+      showSnackbar({
+        severity: 'success',
+        title: t('ProductRelease.Form.SectionsSaved', {
+          products: savedSections.map(productName).join(', '),
+        }),
+      });
+    }
+    await queryClient.invalidateQueries({
+      queryKey: productReleaseKeys.draft(),
     });
   };
 
@@ -134,7 +181,7 @@ export const ProductReleaseForm = ({
       {...analyticsId('release_draft_submit')}
       priority="secondary"
       type="submit"
-      disabled={!isActiveSectionEditable || isPending}>
+      disabled={sectionsToSave.length === 0 || isSaving}>
       {t('ProductRelease.Form.SaveDraft')}
     </Button>
   );
@@ -142,7 +189,7 @@ export const ProductReleaseForm = ({
   return (
     <DrawerContent
       size="md"
-      busy={isPending}>
+      busy={isSaving}>
       <DrawerHeader
         title={t('ProductRelease.Form.SheetTitle')}
         closeLabel={t('Utils.Close')}
@@ -199,7 +246,7 @@ export const ProductReleaseForm = ({
             )}
             <Separator />
             <DrawerFooter>
-              {activeSection && !isActiveSectionEditable ? (
+              {activeSection && sectionsToSave.length === 0 ? (
                 <DisabledActionTooltip reason={readOnlyReason(activeSection)}>
                   {saveButton}
                 </DisabledActionTooltip>

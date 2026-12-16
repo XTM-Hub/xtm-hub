@@ -2903,7 +2903,9 @@
       "SectionShared": "This product section has already been shared and can no longer be edited.",
       "MissingProductCapability": "You need the Manage {product} role on XTM Platform Releases to edit this product section.",
       "Product": "Product",
-      "DraftStatus": "Draft"
+      "DraftStatus": "Draft",
+      "SectionNotSaved": "{product} was not saved",
+      "SectionsSaved": "Saved: {products}"
     },
     "Section": {
       "Description": "Description & key features",

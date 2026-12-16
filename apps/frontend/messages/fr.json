@@ -2903,7 +2903,9 @@
       "SectionShared": "Cette section produit a déjà été partagée et ne peut plus être modifiée.",
       "MissingProductCapability": "Vous devez avoir le rôle Manage {product} sur XTM Platform Releases pour modifier cette section produit.",
       "Product": "Produit",
-      "DraftStatus": "Brouillon"
+      "DraftStatus": "Brouillon",
+      "SectionNotSaved": "{product} n’a pas été enregistré",
+      "SectionsSaved": "Enregistré : {products}"
     },
     "Section": {
       "Description": "Description et fonctionnalités clés",

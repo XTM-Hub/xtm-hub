@@ -3,11 +3,15 @@ import type { useTranslate } from '@/hooks/use-translate';
 
 type Translate = ReturnType<typeof useTranslate>;
 
-export const showProductReleaseError = (t: Translate, error: unknown) => {
+export const showProductReleaseError = (
+  t: Translate,
+  error: unknown,
+  title = t('Utils.Error')
+) => {
   const errorMessage = error instanceof Error ? error.message : 'UNKNOWN_ERROR';
   showSnackbar({
     severity: 'error',
-    title: t('Utils.Error'),
+    title,
     description: t(`Error.Server.${errorMessage}`),
   });
 };

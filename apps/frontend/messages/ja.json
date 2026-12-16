@@ -2903,7 +2903,9 @@
       "SectionShared": "この製品セクションはすでに共有されているため、編集できません。",
       "MissingProductCapability": "この製品セクションを編集するには、XTM Platform Releases で Manage {product} ロールが必要です。",
       "Product": "製品",
-      "DraftStatus": "下書き"
+      "DraftStatus": "下書き",
+      "SectionNotSaved": "{product} は保存されませんでした",
+      "SectionsSaved": "保存しました: {products}"
     },
     "Section": {
       "Description": "説明と主な機能",
