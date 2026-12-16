@@ -1,4 +1,8 @@
-import { FiligranProduct, ServiceRestriction } from '@graphql/generated';
+import {
+  FiligranProduct,
+  ProductReleaseSectionFieldsFragment,
+  ServiceRestriction,
+} from '@graphql/generated';
 import DOMPurify from 'dompurify';
 
 export const ProductReleaseManageCapability = {
@@ -26,7 +30,7 @@ export const editableProductsOf = (
   );
 
 export const isProductReleaseSectionEditable = (
-  section: { product: FiligranProduct; shared_at?: unknown },
+  section: Pick<ProductReleaseSectionFieldsFragment, 'product' | 'shared_at'>,
   editableProducts: ReadonlySet<FiligranProduct>
 ): boolean => !section.shared_at && editableProducts.has(section.product);
 

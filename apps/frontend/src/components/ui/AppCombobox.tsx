@@ -87,6 +87,13 @@ export const AppCombobox = <T,>({
 }: AppComboboxProps<T>) => {
   const t = useTranslate();
   const hasVisibleLabel = labelPosition !== 'none';
+  const fieldLabel = (
+    <ComboboxLabel
+      required={required}
+      className={infoTooltip ? 'mb-0' : undefined}>
+      {label}
+    </ComboboxLabel>
+  );
 
   return (
     <Combobox<T>
@@ -100,15 +107,11 @@ export const AppCombobox = <T,>({
       {hasVisibleLabel &&
         (infoTooltip ? (
           <div className="mb-2 flex items-center gap-1">
-            <ComboboxLabel
-              required={required}
-              className="mb-0">
-              {label}
-            </ComboboxLabel>
+            {fieldLabel}
             {infoTooltip}
           </div>
         ) : (
-          <ComboboxLabel required={required}>{label}</ComboboxLabel>
+          fieldLabel
         ))}
       <ComboboxField data-testid={testId}>
         {multiple && (

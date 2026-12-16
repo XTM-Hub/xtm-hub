@@ -51,7 +51,6 @@ const SelectableEpics = ({
           formField
           multiple
           label={t('ProductRelease.Section.CompletedEpics')}
-          required
           infoTooltip={
             <FieldInfoTip
               label={t('ProductRelease.Section.CompletedEpicsInfoLabel')}>
@@ -122,7 +121,6 @@ export const ProductReleaseSectionFields = ({
         render={({ field }) => (
           <RichTextField
             label={t('ProductRelease.Section.Description')}
-            required
             placeholder={t('ProductRelease.Section.DescriptionPlaceholder')}
             name={field.name}
             value={field.value}
