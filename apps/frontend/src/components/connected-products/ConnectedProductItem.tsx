@@ -44,6 +44,7 @@ export const ConnectedProductItem = ({
     serviceInstanceId: platform.subscription?.service_instance?.id,
   });
   const isDisabled = !detailPath && !platform.url;
+  const title = platform.title ?? platformMeta?.name ?? platform.identifier;
 
   const item = (
     <MenuSub>
@@ -51,6 +52,9 @@ export const ConnectedProductItem = ({
         {...analyticsId('platform_connected_product_open')}
         {...(platformIdentifier && analyticsProduct(platformIdentifier))}
         className="py-2"
+        // The edition chip and the logo come first in the row, so the text
+        // content no longer starts with the title Radix typeahead searches.
+        textValue={title}
         disabled={isDisabled}>
         <span className="flex min-w-0 flex-col gap-1">
           <span className="flex items-center gap-2">
@@ -84,7 +88,7 @@ export const ConnectedProductItem = ({
             )}
           </span>
           <span className={isDisabled ? undefined : 'text-input-placeholder'}>
-            {platform.title ?? platformMeta?.name ?? platform.identifier}
+            {title}
           </span>
         </span>
       </MenuSubTrigger>

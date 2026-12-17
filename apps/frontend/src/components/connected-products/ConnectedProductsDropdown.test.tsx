@@ -4,6 +4,7 @@ import { mswServer } from '@/utils/test/msw/server';
 import testRender from '@/utils/test/test-render';
 import {
   OrganizationCapability,
+  PlatformContract,
   RegisteredPlatformsListQuery,
   ServiceDefinitionIdentifier,
 } from '@graphql/generated';
@@ -146,6 +147,32 @@ describe('ConnectedProductsDropdown', () => {
       })
     ).toHaveAttribute('href', 'https://openaev.example.com');
   });
+
+  it.each`
+    typed  | title            | contract
+    ${'p'} | ${OPENCTI_TITLE} | ${PlatformContract.Ee}
+    ${'s'} | ${OPENAEV_TITLE} | ${PlatformContract.Trial}
+  `(
+    'should focus $title when the user types $typed and its row has a $contract badge',
+    async ({ typed, title }) => {
+      // Given
+      givenConnectedPlatforms([
+        { ...PLATFORMS[0], contract: PlatformContract.Ee },
+        { ...PLATFORMS[1], contract: PlatformContract.Trial },
+      ]);
+      const { user } = testRender(<ConnectedProductsDropdown />);
+      await user.click(screen.getByRole('button', { name: COUNT_BUTTON }));
+      await screen.findByText(OPENCTI_TITLE);
+
+      // When
+      await user.keyboard(typed);
+
+      // Then
+      expect(
+        screen.getByRole('menuitem', { name: new RegExp(title) })
+      ).toHaveFocus();
+    }
+  );
 
   it('should open the connection dialog when the user chooses to connect a product', async () => {
     // Given
