@@ -7,7 +7,7 @@ import {
 } from '../../../__generated__/resolvers-types';
 import type Document from '../../../model/kanel/public/Document';
 import {
-  restrictDocumentToAccessibleServiceInstance,
+  restrictDocumentToAccessibleServiceInstanceUnlessAdminPlatform,
   restrictDocumentToPublished,
 } from '../../../security/restriction/document';
 import {
@@ -38,7 +38,7 @@ const applyBaseDocumentScopeRestrictions = <T extends object>(
   restrictToPublished: boolean
 ) => {
   query
-    .tap(restrictDocumentToAccessibleServiceInstance)
+    .tap(restrictDocumentToAccessibleServiceInstanceUnlessAdminPlatform)
     .modify((builder) => {
       if (restrictToPublished) {
         restrictDocumentToPublished(builder);

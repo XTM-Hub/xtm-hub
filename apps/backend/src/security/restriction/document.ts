@@ -2,6 +2,7 @@ import { Knex } from 'knex';
 import { dbRaw, KnexQueryBuilder } from '../../../knexfile';
 import { DocumentStatus } from '../../__generated__/resolvers-types';
 import { requestContext } from '../../context/request.context';
+import { isRequesterAdminPlatform } from '../access';
 import { applyServiceInstanceVisibility } from './service-instance';
 
 export const restrictDocumentToPublished = (qb: KnexQueryBuilder) => {
@@ -64,3 +65,11 @@ export const restrictDocumentToAccessibleServiceInstance = (
   restrictDocumentToServiceInstance(qb, (builder) => {
     applyServiceInstanceVisibility(builder, 'securityServiceInstance');
   });
+
+// Per-service document paths: a platform admin may open any service, so its documents must follow
+export const restrictDocumentToAccessibleServiceInstanceUnlessAdminPlatform = (
+  qb: KnexQueryBuilder
+) =>
+  isRequesterAdminPlatform()
+    ? qb
+    : restrictDocumentToAccessibleServiceInstance(qb);
