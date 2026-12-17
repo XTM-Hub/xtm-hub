@@ -58,4 +58,28 @@ describe('registration helper', () => {
       }
     );
   });
+
+  describe('hasEnrolledKey', () => {
+    it.each`
+      publicKeyId | version         | expected | description
+      ${null}     | ${'7.261211.0'} | ${false} | ${'a token registration, even on a recent version'}
+      ${'key-id'} | ${'6.0.0'}      | ${true}  | ${'a keyed registration, whatever version it reports'}
+      ${'key-id'} | ${null}         | ${true}  | ${'a keyed registration that reports no version'}
+    `(
+      'should return $expected for $description',
+      ({ publicKeyId, version, expected }) => {
+        // Given
+        const registration = {
+          public_key_id: publicKeyId,
+          platform_version: version,
+        };
+
+        // When
+        const result = RegistrationHelper.hasEnrolledKey(registration);
+
+        // Then
+        expect(result).toBe(expected);
+      }
+    );
+  });
 });
