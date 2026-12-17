@@ -168,10 +168,11 @@ variables map through `config/custom-environment-variables.json`:
 `S3_USE_SSL`, `ELASTIC_HOST`, `ELASTIC_PORT`, `ELASTIC_INDEX_PREFIX`, `ELASTIC_ENGINE_CLIENT`,
 `ELASTIC_REQUEST_TIMEOUT`, `NODE_ENV`, `VITEST_MODE`, `DATA_SEEDING`, `SESSION_STORE_TYPE`, `BASE_URL_FRONT`.
 
-The object storage settings (`s3` section) also accept their former `minio` names and `MINIO_*` variables: read
-them with `getStorageConfig` from `src/thirdparty/minio/storage-config.ts`, never `config.get('s3.…')`. Knex migrations
-are plain JS outside the bundle and cannot import it: a migration that reads them resolves both names with the same rule
-itself (see `20260119162707_add-integration-feed-url.js`).
+The object storage settings (`s3` section) also accept their former `minio` names and `MINIO_*` variables: read them
+with `getStorageConfig` from `src/thirdparty/minio/storage-config.ts`, never `config.get('s3.…')`. A new S3 client takes
+its options from `getS3ClientConfig` in the same file (endpoint, SSL and credentials), as `client.ts` and the clean-up
+script do, instead of rebuilding them. Knex migrations are plain JS outside the bundle and cannot import it: a migration
+that reads them resolves both names with the same rule itself (see `20260119162707_add-integration-feed-url.js`).
 
 Never read `process.env` directly in application code — go through `src/config.ts`.
 
