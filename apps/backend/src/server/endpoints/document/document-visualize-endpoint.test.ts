@@ -5,12 +5,12 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const {
   loadDocumentByMock,
   loadReadableDocumentMock,
-  isServiceInstancePublicMock,
+  loadAccessibleServiceInstanceMock,
   downloadFileMock,
 } = vi.hoisted(() => ({
   loadDocumentByMock: vi.fn(),
   loadReadableDocumentMock: vi.fn(),
-  isServiceInstancePublicMock: vi.fn(),
+  loadAccessibleServiceInstanceMock: vi.fn(),
   downloadFileMock: vi.fn(),
 }));
 vi.mock('../../../modules/document/domain/document.domain', () => ({
@@ -21,7 +21,7 @@ vi.mock('../../../modules/document/document.app', () => ({
 }));
 vi.mock('../../../modules/service/instance/service-instance.domain', () => ({
   ServiceInstanceDomain: {
-    isServiceInstancePublic: isServiceInstancePublicMock,
+    loadAccessibleServiceInstanceBy: loadAccessibleServiceInstanceMock,
   },
 }));
 vi.mock('../../../context/request.context', () => ({
@@ -66,6 +66,7 @@ const buildRequest = (fresh = false) =>
       documentId: toGlobalId('Document', 'document'),
     },
     originalUrl: '/document/images/service-instance/document',
+    session: {},
     get: vi.fn(),
     fresh,
   }) as unknown as Request;
@@ -95,13 +96,15 @@ describe('documentVisualizeEndpoint images route', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
-    isServiceInstancePublicMock.mockResolvedValue(true);
+    loadAccessibleServiceInstanceMock.mockResolvedValue({
+      id: 'service-instance',
+    });
     loadDocumentByMock.mockResolvedValue(image);
     downloadFileMock.mockResolvedValue(Readable.from(['image-content']));
   });
 
-  it('should return 404 when the service instance is not public', async () => {
-    isServiceInstancePublicMock.mockResolvedValue(false);
+  it('should return 404 when the service instance is not accessible', async () => {
+    loadAccessibleServiceInstanceMock.mockResolvedValue(undefined);
     const res = buildResponse();
 
     await getImageHandler()(buildRequest(), res);

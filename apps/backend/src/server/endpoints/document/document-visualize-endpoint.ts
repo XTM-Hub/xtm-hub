@@ -101,14 +101,19 @@ export const documentVisualizeEndpoint = (app: Application) => {
         const serviceInstanceId = extractId<ServiceInstanceId>(
           serviceInstanceIdParam
         );
-        // Only allow requests on public service instances
-        if (
-          !(await ServiceInstanceDomain.isServiceInstancePublic(
-            serviceInstanceId
-          ))
-        ) {
+        // Anonymous callers reach public service instances only; a logged-in user also
+        // reaches the ones the listing shows them
+        const { user } = req.session;
+        if (user) {
+          requestContext.update({ user });
+        }
+        const serviceInstance =
+          await ServiceInstanceDomain.loadAccessibleServiceInstanceBy({
+            id: serviceInstanceId,
+          });
+        if (!serviceInstance) {
           logApp.error(
-            `Service instance not public. Required: ${serviceInstanceId}`
+            `Service instance not accessible. Required: ${serviceInstanceId}`
           );
           return res.status(404).json({ message: 'Document not found' });
         }

@@ -544,11 +544,15 @@ describe('document file routes access', () => {
 
   describe('/document/images', () => {
     const imageOverrides = { mime_type: 'image/png', file_name: 'logo.png' };
-    const callImage = (serviceInstanceId: string, documentId: string) =>
+    const callImage = (
+      serviceInstanceId: string,
+      documentId: string,
+      caller: Caller = {}
+    ) =>
       run(
         imagesHandler(),
         buildRequest({
-          caller: {},
+          caller,
           serviceInstanceId,
           documentId,
           routeBase: '/document/images',
@@ -586,7 +590,41 @@ describe('document file routes access', () => {
       expect(downloadFileMock).not.toHaveBeenCalled();
     });
 
-    it('should refuse an image of a private service instance named in the path', async () => {
+    it('should serve an image of a private service instance to a member of a subscribed organization', async () => {
+      // Given
+      const { serviceInstance } = await privateInstance([
+        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+      ]);
+      const image = await createDocument(serviceInstance.id, imageOverrides);
+
+      // When
+      const res = await callImage(serviceInstance.id, image.id, {
+        sessionUser: secondOrgaUser,
+      });
+
+      // Then
+      expectServed(res);
+    });
+
+    it('should refuse an image of a private service instance to a member of an organization that is not subscribed', async () => {
+      // Given
+      const { serviceInstance } = await privateInstance([
+        TEST_ORGANIZATIONS.FILIGRAN.ID,
+      ]);
+      const image = await createDocument(serviceInstance.id, imageOverrides);
+
+      // When
+      const res = await callImage(serviceInstance.id, image.id, {
+        sessionUser: secondOrgaUser,
+      });
+
+      // Then
+      expect(res.status).toHaveBeenCalledWith(404);
+      expect(res.json).toHaveBeenCalledExactlyOnceWith(NOT_FOUND_BODY);
+      expect(downloadFileMock).not.toHaveBeenCalled();
+    });
+
+    it('should refuse an image of a private service instance named in the path without session', async () => {
       // Given
       const { serviceInstance } = await privateInstance([
         TEST_ORGANIZATIONS.FILIGRAN.ID,
