@@ -892,8 +892,9 @@ export const RegistrationApp = {
         PLATFORM_REGISTRATION_LOCK_NAMESPACE,
         toPlatformLockKey(input.platform.id),
         async () => {
-          // One registration per platform and tenant: one made from the register page, with its own credential, is
-          // never doubled by the trial's. Read under the lock, so a register page registration has committed by then.
+          // A key is held by one registration of a platform and tenant: a trial never adds its own registration next
+          // to one made from the register page when either holds a key. Without a key on either side, the trial
+          // registers as it always did. Read under the lock, so a register page registration has committed by then.
           const platformRegistration = await loadRegistration(
             input.platform.id,
             input.platform.tenantId
@@ -901,7 +902,9 @@ export const RegistrationApp = {
           if (
             platformRegistration &&
             platformRegistration.platformConfiguration.service_instance_id !==
-              deploymentRequest.service_instance_id
+              deploymentRequest.service_instance_id &&
+            (storedPublicKey ||
+              platformRegistration.platformConfiguration.public_key_id)
           ) {
             throw new Error(AlreadyExistsErrorCode.PlatformAlreadyRegistered);
           }

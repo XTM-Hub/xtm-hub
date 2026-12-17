@@ -635,7 +635,6 @@ export const RegistrationDomain = {
   },
 };
 
-// The owner of a platform is the organization of its newest subscription.
 interface RefreshExistingPlatformParams {
   configuration: PlatformConfigurationInput;
   serviceInstanceId: ServiceInstanceId;
@@ -716,6 +715,7 @@ const moveRegistrationToTargetOrganization = async ({
   return takeover;
 };
 
+// The owner of a platform is the organization of its newest subscription.
 const getPlatformOwnerSubscriptionsQuery = () =>
   // eslint-disable-next-line local/table-owner
   db<Subscription>('Subscription')

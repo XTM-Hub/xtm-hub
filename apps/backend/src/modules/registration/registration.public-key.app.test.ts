@@ -961,6 +961,30 @@ describe('registration app, registering with a public key', () => {
       }
     );
 
+    it('should register a trial with a token whose platform registered from its register page first with a token, as before', async () => {
+      // Given
+      const trial = await createTrial();
+      const platformId = newPlatformId();
+      const { token } = await register({ platformId });
+
+      // When
+      await autoRegister(trial, platformId);
+
+      // Then
+      const registrations = await loadRegistrations(platformId);
+      expect(registrations).toHaveLength(2);
+      expect(registrations).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({ token, public_key_id: null }),
+          expect.objectContaining({
+            service_instance_id: trial.service_instance_id,
+            token: trial.platform_token,
+            public_key_id: null,
+          }),
+        ])
+      );
+    });
+
     it.each([
       { name: 'with a key', trialWithKey: true },
       { name: 'with a token', trialWithKey: false },

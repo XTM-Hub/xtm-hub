@@ -299,6 +299,7 @@ export const PlatformConfigurationDomain = {
     const row = await db<PlatformConfiguration>('PlatformConfiguration')
       .where('platform_id', '=', platform_id)
       .where('status', '=', PlatformConfigurationStatus.Active)
+      .whereNull('unregistered_at')
       .whereNotNull('public_key_id')
       .first('service_instance_id');
     return row !== undefined;
