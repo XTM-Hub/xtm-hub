@@ -54,6 +54,7 @@ export const CreateOrganization = () => {
   };
   return (
     <SheetWithPreventingDialog
+      busy={isPending}
       open={openSheet}
       setOpen={setOpenSheet}
       trigger={

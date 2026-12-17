@@ -1,7 +1,9 @@
 import VotableFeatureForm from '@/components/admin/voting-round/VotableFeatureForm';
-import testRender from '@/utils/test/test-render';
+import { createRenderInSheet } from '@/utils/test/render-in-sheet';
 import { FiligranProduct } from '@graphql/generated';
 import { screen, waitFor } from '@testing-library/react';
+
+const renderInSheet = createRenderInSheet('VotableFeature');
 
 vi.mock('@/components/admin/use-case/use-use-cases', () => ({
   useUseCases: () => [
@@ -25,10 +27,9 @@ describe('VotableFeatureForm', () => {
   describe('product field', () => {
     it('should only offer the votable products when picking the product of a feature', async () => {
       // Given
-      const { user } = testRender(
+      const { user } = renderInSheet(
         <VotableFeatureForm
           serviceInstanceId="instance-1"
-          onClose={vi.fn()}
           handleSubmit={vi.fn()}
         />
       );
@@ -49,11 +50,10 @@ describe('VotableFeatureForm', () => {
     it('should clear the selected use cases when the admin picks another product', async () => {
       // Given
       const handleSubmit = vi.fn();
-      const { user } = testRender(
+      const { user } = renderInSheet(
         <VotableFeatureForm
           feature={buildFeature()}
           serviceInstanceId="instance-1"
-          onClose={vi.fn()}
           handleDelete={vi.fn()}
           handleSubmit={handleSubmit}
         />
@@ -85,11 +85,10 @@ describe('VotableFeatureForm', () => {
 
   describe('illustration field', () => {
     it('should preview the current illustration and hide it once removed', async () => {
-      const { user } = testRender(
+      const { user } = renderInSheet(
         <VotableFeatureForm
           feature={buildFeature()}
           serviceInstanceId="instance-1"
-          onClose={vi.fn()}
           handleDelete={vi.fn()}
           handleSubmit={vi.fn()}
         />
@@ -115,11 +114,10 @@ describe('VotableFeatureForm', () => {
       const file = new File(['image'], 'illustration.png', {
         type: 'image/png',
       });
-      const { user } = testRender(
+      const { user } = renderInSheet(
         <VotableFeatureForm
           feature={buildFeature()}
           serviceInstanceId="instance-1"
-          onClose={vi.fn()}
           handleDelete={vi.fn()}
           handleSubmit={handleSubmit}
         />
@@ -142,10 +140,9 @@ describe('VotableFeatureForm', () => {
     });
 
     it('should not show the remove button when there is no illustration', () => {
-      testRender(
+      renderInSheet(
         <VotableFeatureForm
           serviceInstanceId="instance-1"
-          onClose={vi.fn()}
           handleSubmit={vi.fn()}
         />
       );
@@ -165,7 +162,7 @@ describe('VotableFeatureForm', () => {
 
     it('should load the markdown of an edited feature into the field', () => {
       // Given / When
-      testRender(
+      renderInSheet(
         <VotableFeatureForm
           feature={buildFeature()}
           serviceInstanceId="instance-1"
@@ -182,7 +179,7 @@ describe('VotableFeatureForm', () => {
     it('should submit the typed description', async () => {
       // Given
       const handleSubmit = vi.fn();
-      const { user } = testRender(
+      const { user } = renderInSheet(
         <VotableFeatureForm
           feature={{ ...buildFeature(), description: '' }}
           serviceInstanceId="instance-1"
@@ -213,7 +210,7 @@ describe('VotableFeatureForm', () => {
       async (_context, description) => {
         // Given
         const handleSubmit = vi.fn();
-        const { user } = testRender(
+        const { user } = renderInSheet(
           <VotableFeatureForm
             feature={{ ...buildFeature(), description: 'Valid description' }}
             serviceInstanceId="instance-1"
@@ -241,7 +238,7 @@ describe('VotableFeatureForm', () => {
 
     it('should keep the error visible when the invalid description is submitted from the preview', async () => {
       // Given
-      const { user } = testRender(
+      const { user } = renderInSheet(
         <VotableFeatureForm
           feature={{ ...buildFeature(), description: 'Valid description' }}
           serviceInstanceId="instance-1"
@@ -266,7 +263,7 @@ describe('VotableFeatureForm', () => {
 
     it('should preview the markdown with the Hub renderer and keep the value when going back to write', async () => {
       // Given
-      const { user } = testRender(
+      const { user } = renderInSheet(
         <VotableFeatureForm
           feature={{ ...buildFeature(), description: '# Title\n\n**x**' }}
           serviceInstanceId="instance-1"
@@ -301,11 +298,10 @@ describe('VotableFeatureForm', () => {
 
   describe('actions', () => {
     it('should prefill the edited feature values', () => {
-      testRender(
+      renderInSheet(
         <VotableFeatureForm
           feature={buildFeature()}
           serviceInstanceId="instance-1"
-          onClose={vi.fn()}
           handleDelete={vi.fn()}
           handleSubmit={vi.fn()}
         />
@@ -318,28 +314,42 @@ describe('VotableFeatureForm', () => {
       expect(screen.getByLabelText('VotingRound.Feature.Active')).toBeChecked();
     });
 
-    it('should call onClose when cancelling', async () => {
-      const onClose = vi.fn();
-      const { user } = testRender(
+    it('should close the panel when cancelling', async () => {
+      const setOpen = vi.fn();
+      const { user } = renderInSheet(
         <VotableFeatureForm
           serviceInstanceId="instance-1"
-          onClose={onClose}
           handleSubmit={vi.fn()}
-        />
+        />,
+        { setOpen }
       );
 
       await user.click(screen.getByRole('button', { name: /Utils.Cancel/i }));
 
-      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(setOpen).toHaveBeenCalledWith(false);
+    });
+
+    it('should not close the panel when cancelling while the save is in flight', async () => {
+      const setOpen = vi.fn();
+      const { user } = renderInSheet(
+        <VotableFeatureForm
+          serviceInstanceId="instance-1"
+          handleSubmit={vi.fn()}
+        />,
+        { busy: true, setOpen }
+      );
+
+      await user.click(screen.getByRole('button', { name: /Utils.Cancel/i }));
+
+      expect(setOpen).not.toHaveBeenCalled();
     });
 
     it('should call handleDelete after confirming the deletion', async () => {
       const handleDelete = vi.fn();
-      const { user } = testRender(
+      const { user } = renderInSheet(
         <VotableFeatureForm
           feature={buildFeature()}
           serviceInstanceId="instance-1"
-          onClose={vi.fn()}
           handleDelete={handleDelete}
           handleSubmit={vi.fn()}
         />

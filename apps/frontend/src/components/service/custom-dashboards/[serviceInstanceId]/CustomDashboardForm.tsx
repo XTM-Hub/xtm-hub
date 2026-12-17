@@ -131,6 +131,7 @@ export const CustomDashboardForm = ({
 
   return (
     <AutoForm
+      drawer
       onSubmit={(values, _methods) => {
         onSubmit(values as CustomDashboardFormValues);
       }}

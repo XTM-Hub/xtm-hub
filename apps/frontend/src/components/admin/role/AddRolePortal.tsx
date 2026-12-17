@@ -17,7 +17,7 @@ const AddRolePortal = () => {
   const t = useTranslate();
   const [openSheet, setOpenSheet] = useState(false);
   const queryClient = useQueryClient();
-  const { mutate: addRolePortal } = useAddRolePortalMutation(
+  const { mutate: addRolePortal, isPending } = useAddRolePortalMutation(
     portalGraphqlClient,
     {
       onSuccess: async () => {
@@ -44,6 +44,7 @@ const AddRolePortal = () => {
 
   return (
     <SheetWithPreventingDialog
+      busy={isPending}
       title={t('RoleListPage.AddRole')}
       setOpen={setOpenSheet}
       open={openSheet}

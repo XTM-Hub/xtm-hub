@@ -1,6 +1,6 @@
 import { organizationFormSchema } from '@/components/organization/OrganizationForm.schema';
+import { DrawerForm } from '@/components/ui/DrawerForm';
 import { Form, FormField } from '@/components/ui/form';
-import { SheetFooter } from '@/components/ui/sheet';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
@@ -12,6 +12,7 @@ import {
   ComboboxHelperText,
   ComboboxInput,
   ComboboxLabel,
+  DrawerFooter,
   Input,
 } from '@filigran/design-system';
 import { OrganizationItemFragment } from '@graphql/generated';
@@ -109,8 +110,7 @@ export const OrganizationForm = ({
 
   return (
     <Form {...form}>
-      <form
-        className="w-full space-y-6"
+      <DrawerForm
         onSubmit={(event) => {
           if (domainInput.trim()) {
             event.preventDefault();
@@ -171,7 +171,7 @@ export const OrganizationForm = ({
           )}
         />
 
-        <SheetFooter className="pt-2">
+        <DrawerFooter>
           <Button
             {...analyticsId('admin_form_cancel')}
             priority="secondary"
@@ -185,8 +185,8 @@ export const OrganizationForm = ({
             type="submit">
             {t('Utils.Validate')}
           </Button>
-        </SheetFooter>
-      </form>
+        </DrawerFooter>
+      </DrawerForm>
     </Form>
   );
 };

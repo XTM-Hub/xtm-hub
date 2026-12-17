@@ -17,9 +17,8 @@ const AddSsoGroupRolePortal = () => {
   const t = useTranslate();
   const [openSheet, setOpenSheet] = useState(false);
   const queryClient = useQueryClient();
-  const { mutate: addSsoGroupRolePortal } = useAddSsoGroupRolePortalMutation(
-    portalGraphqlClient,
-    {
+  const { mutate: addSsoGroupRolePortal, isPending } =
+    useAddSsoGroupRolePortalMutation(portalGraphqlClient, {
       onSuccess: async () => {
         setOpenSheet(false);
         await queryClient.invalidateQueries({
@@ -39,11 +38,11 @@ const AddSsoGroupRolePortal = () => {
           description: <>{t(`Error.Server.${errorMessage}`)}</>,
         });
       },
-    }
-  );
+    });
 
   return (
     <SheetWithPreventingDialog
+      busy={isPending}
       title={t('RoleListPage.AddMapping')}
       setOpen={setOpenSheet}
       open={openSheet}

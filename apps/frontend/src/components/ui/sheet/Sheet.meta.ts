@@ -3,16 +3,15 @@ import type { ComponentMeta } from '@filigran/design-system/meta';
 export const SheetMeta: ComponentMeta = {
   name: 'Sheet',
   description:
-    'Modal side panel: a full-height Paper at elevation 2 (square corners, shadow-global-shadow) against the left or right edge of the viewport, full width then half the viewport from md, over the Dialog scrim. SheetContent lays out a 64px heading bar (SheetHeader on bg-elevation-heading), a scrolling body around its children, the close button in the heading bar and, inside the body, a SheetFooter row of right-aligned actions.',
+    'Modal side panel against the left edge of the viewport, kept for the mobile menus and the library filters until a design decision: a full-height Paper at elevation 2 (square corners, shadow-global-shadow), full width then half the viewport from md, over the Dialog scrim. SheetContent lays out a 64px heading bar (SheetHeader on bg-elevation-heading), a scrolling body around its children and the close button in the heading bar. Panels that open on the right use the design system Drawer.',
   status: 'beta',
   category: 'feedback',
   version: '0.1.0',
   radixPrimitive: '@radix-ui/react-dialog',
-  variants: ['right', 'left'],
+  variants: ['left'],
   sizes: [],
   examples: [
-    '<Sheet open={open} onOpenChange={setOpen}><SheetTrigger asChild><Button>Add user</Button></SheetTrigger><SheetContent><SheetHeader><SheetTitle>Add user</SheetTitle><SheetDescription>…</SheetDescription></SheetHeader><form>…<SheetFooter><Button priority="secondary">Cancel</Button><Button type="submit">Validate</Button></SheetFooter></form></SheetContent></Sheet>',
-    '<Sheet><SheetTrigger>…</SheetTrigger><SheetContent side="left" closeLabel={t("Header.CloseMenu")}><SheetHeader className="flex-row"><SheetTitle>Menu</SheetTitle></SheetHeader><nav>…</nav></SheetContent></Sheet>',
+    '<Sheet><SheetTrigger>…</SheetTrigger><SheetContent closeLabel={t("Header.CloseMenu")}><SheetHeader className="flex-row"><SheetTitle>Menu</SheetTitle></SheetHeader><nav>…</nav></SheetContent></Sheet>',
   ],
   props: {
     open: 'boolean (optional, on Sheet) - the controlled open state.',
@@ -20,7 +19,6 @@ export const SheetMeta: ComponentMeta = {
       '(open: boolean) => void (optional, on Sheet) - called when the trigger, the close button, Escape or an outside press opens or closes it.',
     asChild:
       'boolean (optional, on SheetTrigger) - renders the trigger behaviour on its single child, such as a Button.',
-    side: "'left' | 'right' (optional, default 'right', on SheetContent) - the viewport edge the panel is drawn against.",
     closeLabel:
       'string (required, on SheetContent) - the accessible name of the close button, a translation.',
     onEscapeKeyDown:
@@ -30,8 +28,8 @@ export const SheetMeta: ComponentMeta = {
     onOpenAutoFocus:
       '(event: Event) => void (optional, on SheetContent) - called when focus moves into the panel on open, prevent it to keep focus where it is.',
     className:
-      'string (optional, on every part) - extra classes, merged last with tailwind-merge (a background class replaces the panel bg-elevation-default; a pb-0 replaces the SheetFooter pb-6).',
-    ref: 'React.Ref (optional) - forwarded to the panel <div>, the SheetTitle <h2> and the SheetDescription <p>.',
+      'string (optional, on every part) - extra classes, merged last with tailwind-merge (a background class replaces the panel bg-elevation-default).',
+    ref: 'React.Ref (optional) - forwarded to the panel <div> and the SheetTitle <h2>.',
   },
   accessibility: {
     wcag: '2.1 AA',
@@ -51,6 +49,6 @@ export const SheetMeta: ComponentMeta = {
       },
     ],
     notes:
-      'Radix renders the panel as a modal role="dialog" named by SheetTitle and described by SheetDescription. Focus is trapped inside while open and returns to the trigger on close; Escape and an outside press close it. The close button comes last in the tab order, so focus on open lands on the first field, and is named by closeLabel. An Escape from an expanded combobox (role="combobox" with aria-expanded="true") is left to the combobox, which closes its own list.',
+      'Radix renders the panel as a modal role="dialog" named by SheetTitle; a caller without a description sets aria-describedby to undefined. Focus is trapped inside while open and returns to the trigger on close; Escape and an outside press close it. The close button comes last in the tab order, so focus on open lands on the first field, and is named by closeLabel. An Escape from an expanded combobox (role="combobox" with aria-expanded="true") is left to the combobox, which closes its own list.',
   },
 };

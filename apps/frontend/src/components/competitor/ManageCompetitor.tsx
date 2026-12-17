@@ -47,9 +47,8 @@ const ManageCompetitor = ({
     });
   };
 
-  const { mutate: createCompetitor } = useCompetitorAddMutation(
-    portalGraphqlClient,
-    {
+  const { mutate: createCompetitor, isPending: isCreating } =
+    useCompetitorAddMutation(portalGraphqlClient, {
       onSuccess: async (data: CompetitorAddMutation) => {
         setOpen(false);
         showSnackbar({ severity: 'success', title: t('Utils.Success') });
@@ -65,12 +64,10 @@ const ManageCompetitor = ({
         });
       },
       onError: handleError,
-    }
-  );
+    });
 
-  const { mutate: editCompetitor } = useCompetitorEditMutation(
-    portalGraphqlClient,
-    {
+  const { mutate: editCompetitor, isPending: isUpdating } =
+    useCompetitorEditMutation(portalGraphqlClient, {
       onSuccess: (data: CompetitorEditMutation) => {
         setOpen(false);
         showSnackbar({ severity: 'success', title: t('Utils.Success') });
@@ -80,8 +77,7 @@ const ManageCompetitor = ({
         );
       },
       onError: handleError,
-    }
-  );
+    });
 
   const handleCreate = (values: z.infer<typeof competitorFormSchema>) => {
     createCompetitor({ input: values });
@@ -102,12 +98,12 @@ const ManageCompetitor = ({
 
   return (
     <SheetWithPreventingDialog
+      busy={isCreating || isUpdating}
       title={title}
       setOpen={setOpen}
       open={open}>
       <CompetitorForm
         competitor={competitor}
-        onClose={() => setOpen(false)}
         handleSubmit={(values) => {
           isCreation ? handleCreate(values) : handleUpdate(values);
         }}

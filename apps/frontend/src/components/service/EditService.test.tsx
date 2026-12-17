@@ -7,6 +7,7 @@ import {
   type AddServicePictureMutation,
   type AdminServiceInstanceItemFragment,
 } from '@graphql/generated';
+import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -45,7 +46,7 @@ const RESPONSE: AddServicePictureMutation = {
 const makePicture = (name: string) =>
   new File(['image'], name, { type: 'image/png' });
 
-const renderEditService = () => {
+const renderEditService = (queryClient?: QueryClient) => {
   const setOpen = vi.fn();
   return {
     setOpen,
@@ -54,10 +55,22 @@ const renderEditService = () => {
         service={SERVICE}
         open
         setOpen={setOpen}
-      />
+      />,
+      { queryClient }
     ),
   };
 };
+
+const deferredUpload = () => {
+  let resolve: (response: AddServicePictureMutation) => void = () => undefined;
+  const promise = new Promise<AddServicePictureMutation>((res) => {
+    resolve = res;
+  });
+  return { promise, resolve };
+};
+
+const getPanel = () =>
+  screen.getByRole('dialog', { name: 'ServiceForm.EditService' });
 
 const uploadPicture = async (
   user: ReturnType<typeof testRender>['user'],
@@ -188,5 +201,63 @@ describe('EditService', () => {
 
     // Then
     expect(requestGraphqlWithUploads).not.toHaveBeenCalled();
+  });
+
+  it('should keep the panel busy until both uploads have settled', async () => {
+    // Given the logo and the illustration sent together
+    const logoUpload = deferredUpload();
+    const illustrationUpload = deferredUpload();
+    vi.mocked(requestGraphqlWithUploads)
+      .mockReturnValueOnce(logoUpload.promise)
+      .mockReturnValueOnce(illustrationUpload.promise);
+    const { user, setOpen } = renderEditService();
+    await uploadPicture(user, LOGO_LABEL, makePicture('logo.png'));
+    await uploadPicture(
+      user,
+      ILLUSTRATION_LABEL,
+      makePicture('illustration.png')
+    );
+    await user.click(screen.getByRole('button', { name: VALIDATE_LABEL }));
+    await waitFor(() =>
+      expect(getPanel()).toHaveAttribute('aria-busy', 'true')
+    );
+
+    // When the logo is uploaded while the illustration is still in flight
+    logoUpload.resolve(RESPONSE);
+    await waitFor(() =>
+      expect(SnackbarStore.showSnackbar).toHaveBeenCalledTimes(1)
+    );
+    setOpen.mockClear();
+    await user.keyboard('{Escape}');
+
+    // Then no way of closing the panel works yet
+    expect(getPanel()).toHaveAttribute('aria-busy', 'true');
+    expect(setOpen).not.toHaveBeenCalled();
+
+    // And the panel is free again once the illustration has settled
+    illustrationUpload.resolve(RESPONSE);
+    await waitFor(() =>
+      expect(getPanel()).not.toHaveAttribute('aria-busy', 'true')
+    );
+  });
+
+  it('should not turn busy when a picture of another service is uploading', async () => {
+    // Given an upload of another service in flight
+    const queryClient = new QueryClient();
+    void queryClient
+      .getMutationCache()
+      .build(queryClient, {
+        mutationKey: ['addServicePicture', 'another-service-instance'],
+        mutationFn: () => new Promise<void>(() => undefined),
+      })
+      .execute(undefined);
+
+    // When the panel of this service is open
+    renderEditService(queryClient);
+
+    // Then it is not busy
+    await waitFor(() =>
+      expect(getPanel()).not.toHaveAttribute('aria-busy', 'true')
+    );
   });
 });

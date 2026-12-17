@@ -25,7 +25,7 @@ const AddVotingRound = ({
   const queryClient = useQueryClient();
   const serviceInstances = useRoadmapServiceInstances();
 
-  const { mutate: createVotingRound } = useVotingRoundCreateMutation(
+  const { mutate: createVotingRound, isPending } = useVotingRoundCreateMutation(
     portalGraphqlClient,
     {
       onSuccess: () => {
@@ -59,6 +59,7 @@ const AddVotingRound = ({
 
   return (
     <SheetWithPreventingDialog
+      busy={isPending}
       title={t('VotingRound.Actions.Add')}
       setOpen={setOpenSheet}
       open={openSheet}
@@ -70,7 +71,6 @@ const AddVotingRound = ({
       <VotingRoundForm
         copySources={copySources}
         serviceInstances={serviceInstances}
-        onClose={() => setOpenSheet(false)}
         handleSubmit={onSubmit}
       />
     </SheetWithPreventingDialog>

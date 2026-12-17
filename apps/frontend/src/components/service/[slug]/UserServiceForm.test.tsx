@@ -130,6 +130,7 @@ vi.mock('@/components/ui/SheetWithPreventingDialog', () => ({
     setIsDirty: vi.fn(),
     setOpenSheet,
   }),
+  useReportBusy: vi.fn(),
 }));
 
 const lastQueryVariables = () =>
