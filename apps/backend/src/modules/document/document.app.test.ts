@@ -14,6 +14,8 @@ import {
 } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
+  // eslint-disable-next-line no-restricted-imports
+  requestContextAdminUser,
   requestContextSimpleUserFiligran2,
   SERVICES,
   TEST_META_DESCRIPTIONS,
@@ -30,9 +32,11 @@ import {
   PlatformIdentifier,
   QueryPublicDocumentsArgs,
   ServiceDefinitionIdentifier,
+  ServiceRestriction,
 } from '../../__generated__/resolvers-types';
 import portalConfig from '../../config';
 import { databaseContext } from '../../context/database.context';
+import { requestContext } from '../../context/request.context';
 import Document, { DocumentId } from '../../model/kanel/public/Document';
 import { OrganizationId } from '../../model/kanel/public/Organization';
 import ServiceDefinition from '../../model/kanel/public/ServiceDefinition';
@@ -49,6 +53,7 @@ import { ErrorCode } from '../../utils/error/error.code';
 import { NewsFeedApp } from '../news-feed/news-feed.app';
 import { UserDomain } from '../organization-management/user/user-domain/user.domain';
 import { RegistrationApp } from '../registration/registration.app';
+import { UserServiceCapabilityHelper } from '../security-management/user-service-capability/user-service-capability.helper';
 import { ServiceDefinitionDomain } from '../service/definition/service-definition.domain';
 import { OPENAEV_SCENARIO_DOCUMENT_TYPE } from '../shareable-resource/openaev/scenario/scenario.model';
 import {
@@ -56,6 +61,7 @@ import {
   OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE,
 } from '../shareable-resource/opencti/custom-dashboard/custom-dashboard.model';
 import {
+  INTEGRATION_SERVICE_INSTANCE_ID,
   OPENCTI_INTEGRATION_DOCUMENT_TYPE,
   ThirdPartyIntegration,
 } from '../shareable-resource/opencti/integration/integration.model';
@@ -1852,6 +1858,10 @@ describe('documentApp', () => {
   });
 
   describe('loadDocument', () => {
+    afterEach(async () => {
+      await TestHelper.serviceInstanceScene.cleanupAll();
+    });
+
     it('should return the document with elastic search counters', async () => {
       // Given
       const document = await TestHelper.document.createInStatus({
@@ -1890,11 +1900,143 @@ describe('documentApp', () => {
       );
 
       // When
-      const documentLoaded = await DocumentApp.loadDocument(documentId);
+      const documentLoaded = await DocumentApp.loadDocument(
+        documentId,
+        SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID
+      );
 
       // Then
       expect(documentLoaded.download_number).toBe(5);
       expect(documentLoaded.share_number).toBe(12);
+    });
+
+    it('should throw DocumentNotFound for a document of a private service instance the organization is not subscribed to', async () => {
+      // Given
+      const { serviceInstance } = await TestHelper.serviceInstanceScene.create({
+        isPublic: false,
+      });
+      const document = await TestHelper.document.create({
+        service_instance_id: serviceInstance.id,
+        status: DocumentStatus.Published,
+      });
+
+      // When
+      const call = DocumentApp.loadDocument(document.id, serviceInstance.id);
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.DocumentNotFound);
+    });
+
+    it('should throw DocumentNotFound when the service instance is not the one of the document', async () => {
+      // Given
+      const document = await TestHelper.document.create({
+        service_instance_id: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+        status: DocumentStatus.Published,
+      });
+
+      // When
+      const call = DocumentApp.loadDocument(
+        document.id,
+        SERVICES.INSTANCES.CUSTOM_VIEWS.ID
+      );
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.DocumentNotFound);
+    });
+  });
+
+  describe('loadReadableDocument', () => {
+    it('should return the document of a public service instance', async () => {
+      // Given
+      const document = await TestHelper.document.create({
+        service_instance_id: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+        status: DocumentStatus.Published,
+      });
+
+      // When
+      const result = await DocumentApp.loadReadableDocument(
+        document.id,
+        SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID
+      );
+
+      // Then
+      expect(result).toMatchObject({
+        id: document.id,
+        service_instance_id: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+      });
+    });
+
+    it('should throw DocumentNotFound for an unknown document', async () => {
+      // When
+      const call = DocumentApp.loadReadableDocument(
+        uuidv4() as Document['id'],
+        SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID
+      );
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.DocumentNotFound);
+    });
+
+    describe('publication rule on a manageable service', () => {
+      it.each`
+        description                                        | capabilities                   | status                         | expectedFound
+        ${'hide a draft from a user without UPLOAD'}       | ${[]}                          | ${DocumentStatus.Draft}        | ${false}
+        ${'hide an in validation document without UPLOAD'} | ${[]}                          | ${DocumentStatus.InValidation} | ${false}
+        ${'return a published document without UPLOAD'}    | ${[]}                          | ${DocumentStatus.Published}    | ${true}
+        ${'return a draft to a user with UPLOAD'}          | ${[ServiceRestriction.Upload]} | ${DocumentStatus.Draft}        | ${true}
+      `(
+        'should $description',
+        async ({
+          capabilities,
+          status,
+          expectedFound,
+        }: {
+          capabilities: ServiceRestriction[];
+          status: DocumentStatus;
+          expectedFound: boolean;
+        }) => {
+          // Given
+          vi.spyOn(
+            UserServiceCapabilityHelper,
+            'loadCapabilities'
+          ).mockResolvedValue(capabilities);
+          const document = await TestHelper.document.create({
+            service_instance_id: INTEGRATION_SERVICE_INSTANCE_ID,
+            status,
+          });
+
+          // When
+          const call = DocumentApp.loadReadableDocument(
+            document.id,
+            INTEGRATION_SERVICE_INSTANCE_ID
+          );
+
+          // Then
+          if (expectedFound) {
+            await expect(call).resolves.toMatchObject({ id: document.id });
+          } else {
+            await expect(call).rejects.toThrow(ErrorCode.DocumentNotFound);
+          }
+        }
+      );
+
+      it('should return a draft to a platform administrator', async () => {
+        // Given
+        requestContext.set(requestContextAdminUser);
+        const document = await TestHelper.document.create({
+          service_instance_id: INTEGRATION_SERVICE_INSTANCE_ID,
+          status: DocumentStatus.Draft,
+        });
+
+        // When
+        const result = await DocumentApp.loadReadableDocument(
+          document.id,
+          INTEGRATION_SERVICE_INSTANCE_ID
+        );
+
+        // Then
+        expect(result).toMatchObject({ id: document.id });
+      });
     });
   });
 

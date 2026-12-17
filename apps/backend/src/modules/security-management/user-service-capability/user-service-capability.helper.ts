@@ -109,6 +109,7 @@ export const UserServiceCapabilityHelper = {
       return;
     }
 
+    // eslint-disable-next-line local/table-owner
     await db<UserServiceCapability>('UserService_Capability')
       .insert(data)
       .onConflict([
@@ -148,6 +149,7 @@ export const UserServiceCapabilityHelper = {
       organization_id: OrganizationId;
       user_id: UserId;
       capability: string | null;
+      // eslint-disable-next-line local/table-owner
     }[] = await db<Subscription>('Subscription')
       .join(
         'User_Service',

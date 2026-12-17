@@ -763,7 +763,10 @@ describe('document GraphQL query', () => {
       GRAPHQL_RESOLVE_INFO
     );
 
-    expect(DocumentApp.loadDocument).toHaveBeenCalledWith(docId);
+    expect(DocumentApp.loadDocument).toHaveBeenCalledWith(
+      docId,
+      SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID
+    );
     expect(result).toEqual(expected);
   });
 });

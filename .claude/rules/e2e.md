@@ -34,7 +34,10 @@ of the platform's Filigran Experience settings updates `PlatformConfiguration.la
 dashboard published in XTM Hub must reach its News Feed and open back in XTM Hub: OpenCTI pulls that feed only from its
 `hub_registration_manager` job, which the compose override runs every second. `opencti/redirections.spec.ts` covers
 the other redirections between OpenCTI and XTM Hub: the one-click deploy of each OpenCTI resource type, and every OpenCTI
-link that opens XTM Hub; `openaev/redirections.spec.ts` does the same for every OpenAEV link to XTM Hub. A CI leg runs
+link that opens XTM Hub; `openaev/redirections.spec.ts` does the same for every OpenAEV link to XTM Hub.
+`openaev/news-feed.spec.ts` checks the blogposts (inserted by `tests/db-utils/news-feed.helper.ts`, never from the real
+blog API) and the GitHub releases (announced through `newProductVersion`) in OpenAEV's News Feed: OpenAEV pulls that feed
+only from its XTM Hub collector, which the compose override enables and runs every second. A CI leg runs
 the project of its platform. Their page models are in `tests/model/platforms/`.
 
 XTM One registers the other way round: from its Settings > Platform page it opens XTM Hub in a popup, which posts

@@ -206,6 +206,7 @@ export const mockAutoRegisterPlatformInput = (overrides?: Partial<AutoRegisterPl
     return {
         existing_users_count: overrides && overrides.hasOwnProperty('existing_users_count') ? overrides.existing_users_count! : 1197,
         platform: overrides && overrides.hasOwnProperty('platform') ? overrides.platform! : relationshipsToOmit.has('PlatformInput') ? {} as PlatformInput : mockPlatformInput({}, relationshipsToOmit),
+        publicKey: overrides && overrides.hasOwnProperty('publicKey') ? overrides.publicKey! : relationshipsToOmit.has('PlatformPublicKeyInput') ? {} as PlatformPublicKeyInput : mockPlatformPublicKeyInput({}, relationshipsToOmit),
     };
 };
 
@@ -1201,6 +1202,7 @@ export const mockMutation = (overrides?: Partial<Mutation>, _relationshipsToOmit
         createDeploymentRequest: overrides && overrides.hasOwnProperty('createDeploymentRequest') ? overrides.createDeploymentRequest! : relationshipsToOmit.has('DeploymentRequest') ? {} as DeploymentRequest : mockDeploymentRequest({}, relationshipsToOmit),
         createDocument: overrides && overrides.hasOwnProperty('createDocument') ? overrides.createDocument! : relationshipsToOmit.has('Document') ? {} as Document : mockDocument({}, relationshipsToOmit),
         createEpic: overrides && overrides.hasOwnProperty('createEpic') ? overrides.createEpic! : relationshipsToOmit.has('Epic') ? {} as Epic : mockEpic({}, relationshipsToOmit),
+        createProductRelease: overrides && overrides.hasOwnProperty('createProductRelease') ? overrides.createProductRelease! : relationshipsToOmit.has('ProductRelease') ? {} as ProductRelease : mockProductRelease({}, relationshipsToOmit),
         createSubscriptions: overrides && overrides.hasOwnProperty('createSubscriptions') ? overrides.createSubscriptions! : [relationshipsToOmit.has('SubscriptionModel') ? {} as SubscriptionModel : mockSubscriptionModel({}, relationshipsToOmit)],
         createVotableFeature: overrides && overrides.hasOwnProperty('createVotableFeature') ? overrides.createVotableFeature! : relationshipsToOmit.has('VotableFeature') ? {} as VotableFeature : mockVotableFeature({}, relationshipsToOmit),
         createVotingRound: overrides && overrides.hasOwnProperty('createVotingRound') ? overrides.createVotingRound! : relationshipsToOmit.has('VotingRound') ? {} as VotingRound : mockVotingRound({}, relationshipsToOmit),
@@ -1261,6 +1263,7 @@ export const mockMutation = (overrides?: Partial<Mutation>, _relationshipsToOmit
         updateDocument: overrides && overrides.hasOwnProperty('updateDocument') ? overrides.updateDocument! : relationshipsToOmit.has('Document') ? {} as Document : mockDocument({}, relationshipsToOmit),
         updateEpic: overrides && overrides.hasOwnProperty('updateEpic') ? overrides.updateEpic! : relationshipsToOmit.has('Epic') ? {} as Epic : mockEpic({}, relationshipsToOmit),
         updatePlatformServiceMetadata: overrides && overrides.hasOwnProperty('updatePlatformServiceMetadata') ? overrides.updatePlatformServiceMetadata! : relationshipsToOmit.has('RegisteredPlatform') ? {} as RegisteredPlatform : mockRegisteredPlatform({}, relationshipsToOmit),
+        updateProductReleaseSection: overrides && overrides.hasOwnProperty('updateProductReleaseSection') ? overrides.updateProductReleaseSection! : relationshipsToOmit.has('ProductReleaseSection') ? {} as ProductReleaseSection : mockProductReleaseSection({}, relationshipsToOmit),
         updateRolePortal: overrides && overrides.hasOwnProperty('updateRolePortal') ? overrides.updateRolePortal! : relationshipsToOmit.has('RolePortal') ? {} as RolePortal : mockRolePortal({}, relationshipsToOmit),
         updateSSOGroupRolePortal: overrides && overrides.hasOwnProperty('updateSSOGroupRolePortal') ? overrides.updateSSOGroupRolePortal! : relationshipsToOmit.has('SsoGroupRolePortal') ? {} as SsoGroupRolePortal : mockSsoGroupRolePortal({}, relationshipsToOmit),
         updateServiceGroups: overrides && overrides.hasOwnProperty('updateServiceGroups') ? overrides.updateServiceGroups! : [relationshipsToOmit.has('ServiceGroup') ? {} as ServiceGroup : mockServiceGroup({}, relationshipsToOmit)],
@@ -1684,6 +1687,7 @@ export const mockProductReleaseSection = (overrides?: Partial<ProductReleaseSect
     return {
         __typename: 'ProductReleaseSection',
         description: overrides && overrides.hasOwnProperty('description') ? overrides.description! : 'aliqua',
+        epics: overrides && overrides.hasOwnProperty('epics') ? overrides.epics! : [relationshipsToOmit.has('Epic') ? {} as Epic : mockEpic({}, relationshipsToOmit)],
         id: overrides && overrides.hasOwnProperty('id') ? overrides.id! : 'c6e93af0-4fd1-4fbd-a5c2-cf1308b70d16',
         product: overrides && overrides.hasOwnProperty('product') ? overrides.product! : FiligranProduct.Openaev,
         shared_at: overrides && overrides.hasOwnProperty('shared_at') ? overrides.shared_at! : '2021-08-20T06:05:21.856Z',
@@ -1730,6 +1734,7 @@ export const mockQuery = (overrides?: Partial<Query>, _relationshipsToOmit: Set<
     relationshipsToOmit.add('Query');
     return {
         __typename: 'Query',
+        activeUnfinishedEpics: overrides && overrides.hasOwnProperty('activeUnfinishedEpics') ? overrides.activeUnfinishedEpics! : [relationshipsToOmit.has('Epic') ? {} as Epic : mockEpic({}, relationshipsToOmit)],
         adminRegisteredPlatforms: overrides && overrides.hasOwnProperty('adminRegisteredPlatforms') ? overrides.adminRegisteredPlatforms! : relationshipsToOmit.has('AdminRegisteredPlatformConnection') ? {} as AdminRegisteredPlatformConnection : mockAdminRegisteredPlatformConnection({}, relationshipsToOmit),
         apiTokens: overrides && overrides.hasOwnProperty('apiTokens') ? overrides.apiTokens! : [relationshipsToOmit.has('ApiToken') ? {} as ApiToken : mockApiToken({}, relationshipsToOmit)],
         bundleProducts: overrides && overrides.hasOwnProperty('bundleProducts') ? overrides.bundleProducts! : [PlatformIdentifier.Openaev],
@@ -1878,6 +1883,7 @@ export const mockRegisterPlatformInput = (overrides?: Partial<RegisterPlatformIn
         identifier: overrides && overrides.hasOwnProperty('identifier') ? overrides.identifier! : PlatformIdentifier.Openaev,
         organizationId: overrides && overrides.hasOwnProperty('organizationId') ? overrides.organizationId! : 'dbbeaee4-dfc3-4531-92ed-06f6747a3f39',
         platform: overrides && overrides.hasOwnProperty('platform') ? overrides.platform! : relationshipsToOmit.has('PlatformInput') ? {} as PlatformInput : mockPlatformInput({}, relationshipsToOmit),
+        publicKey: overrides && overrides.hasOwnProperty('publicKey') ? overrides.publicKey! : relationshipsToOmit.has('PlatformPublicKeyInput') ? {} as PlatformPublicKeyInput : mockPlatformPublicKeyInput({}, relationshipsToOmit),
     };
 };
 
@@ -1951,7 +1957,7 @@ export const mockRegisteredProductVersion = (overrides?: Partial<RegisteredProdu
     return {
         __typename: 'RegisteredProductVersion',
         created_at: overrides && overrides.hasOwnProperty('created_at') ? overrides.created_at! : '2021-01-15T03:18:26.145Z',
-        product: overrides && overrides.hasOwnProperty('product') ? overrides.product! : PlatformIdentifier.Openaev,
+        product: overrides && overrides.hasOwnProperty('product') ? overrides.product! : FiligranProduct.Openaev,
         version: overrides && overrides.hasOwnProperty('version') ? overrides.version! : 'agnitio',
     };
 };

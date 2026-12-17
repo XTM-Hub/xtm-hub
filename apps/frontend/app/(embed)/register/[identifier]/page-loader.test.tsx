@@ -2,6 +2,7 @@ import testRender from '@/utils/test/test-render';
 import { PageLoader } from '@app/(embed)/register/[identifier]/page-loader';
 import {
   PlatformIdentifier,
+  PlatformPublicKeyInput,
   PlatformRegistrationStatus,
   useIsPlatformRegisteredQuery,
 } from '@graphql/generated';
@@ -28,10 +29,26 @@ vi.mock('@/components/Loader', () => ({
 }));
 
 vi.mock('@/components/registration/register', () => ({
-  Register: ({ platformOrigin }: { platformOrigin: string }) => (
-    <div data-testid="register">{platformOrigin}</div>
+  Register: ({
+    platformOrigin,
+    publicKey,
+  }: {
+    platformOrigin: string;
+    publicKey?: PlatformPublicKeyInput;
+  }) => (
+    <div data-testid="register">
+      {platformOrigin}
+      <span data-testid="public-key">{JSON.stringify(publicKey ?? null)}</span>
+    </div>
   ),
 }));
+
+const PUBLIC_KEY = {
+  kty: 'OKP',
+  crv: 'Ed25519',
+  x: '11qYAYKxCrfVS_7TyWQHOg7hcvPapiMlrwIaaPcHURo',
+  kid: 'instance-key',
+};
 
 const PLATFORM_ORIGIN = 'https://opencti.example.com';
 const VALID_QUERY = {
@@ -124,6 +141,47 @@ describe('Register PageLoader', () => {
           ? query
           : { ...query, platform_url: platformUrl }
       );
+
+      // Then
+      expect(redirect).toHaveBeenCalledWith('/');
+      expect(screen.queryByTestId('register')).not.toBeInTheDocument();
+    }
+  );
+
+  it('should register with the public key of the link', () => {
+    // When
+    renderPageLoader({
+      ...VALID_QUERY,
+      public_key: JSON.stringify(PUBLIC_KEY),
+    });
+
+    // Then
+    expect(screen.getByTestId('public-key')).toHaveTextContent(
+      JSON.stringify({ ...PUBLIC_KEY, alg: null, use: null })
+    );
+    expect(redirect).not.toHaveBeenCalled();
+  });
+
+  it('should register without a public key when the link carries none', () => {
+    // When
+    renderPageLoader(VALID_QUERY);
+
+    // Then
+    expect(screen.getByTestId('public-key')).toHaveTextContent('null');
+  });
+
+  it.each([
+    { name: 'not JSON', publicKey: 'not-a-key' },
+    { name: 'not an object', publicKey: '"a-key"' },
+    {
+      name: 'missing its key value',
+      publicKey: JSON.stringify({ ...PUBLIC_KEY, x: undefined }),
+    },
+  ])(
+    'should redirect without rendering the registration when the public key is $name',
+    ({ publicKey }) => {
+      // When
+      renderPageLoader({ ...VALID_QUERY, public_key: publicKey });
 
       // Then
       expect(redirect).toHaveBeenCalledWith('/');

@@ -1,6 +1,8 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
+  // eslint-disable-next-line no-restricted-imports
+  requestContextAdminUser,
   requestContextRegistererUserSecondOrga,
   TEST_ORGANIZATIONS,
 } from '../../../tests/tests.const';
@@ -80,5 +82,16 @@ describe('restrictServiceInstanceToAccessible', () => {
 
     // Then
     expect(results).toEqual([true, false]);
+  });
+
+  it('should make a non public service instance nobody subscribes to accessible to a platform admin', async () => {
+    // Given
+    requestContext.set(requestContextAdminUser);
+
+    // When
+    const result = await isAccessible(hiddenUnsubscribedId);
+
+    // Then
+    expect(result).toBe(true);
   });
 });

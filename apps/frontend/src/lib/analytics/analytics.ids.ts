@@ -17,6 +17,7 @@ const ANALYTICS_DOMAINS = {
   notification: 'Notification',
   organization: 'Organization',
   platform: 'Platforms',
+  release: 'Releases',
   resource: 'Resources',
   roadmap: 'Roadmap',
   subscription: 'Subscription',

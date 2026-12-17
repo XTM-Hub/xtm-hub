@@ -411,6 +411,9 @@ export const ANALYTICS_ELEMENT_IDS = {
   platform_registration_cancel: { action: 'Cancel and go back to product' },
   platform_registration_submit: { action: 'Connect product to organization' },
 
+  release_create: { action: 'Create release' },
+  release_draft_submit: { action: 'Save release draft' },
+  release_section_select: { action: 'Show release product section' },
   resource_actions_open: { action: 'Open resource actions menu' },
   resource_card_view_select: { action: 'Switch to card view' },
   resource_create: { action: 'Add resource' },

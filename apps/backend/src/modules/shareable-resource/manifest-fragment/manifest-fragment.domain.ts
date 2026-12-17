@@ -153,6 +153,7 @@ const removeLatestTagFromExistingBatchConnectors = async ({
     }
 
     const updatedTags = tags.filter((tag) => tag !== latestTag);
+    // eslint-disable-next-line local/table-owner
     await db<Document>('Document')
       .where({ id: connector.id })
       .update({ tags: updatedTags, updated_at: new Date() });
@@ -196,6 +197,7 @@ export const ManifestFragmentDomain = {
       // uses a fresh snapshot that includes connectors inserted by prior
       // concurrent transactions.
       const existingBatchConnectorRows: Pick<Document, 'id'>[] =
+        // eslint-disable-next-line local/table-owner
         await db<Document>('Document')
           .where({
             slug: fragment.slug,

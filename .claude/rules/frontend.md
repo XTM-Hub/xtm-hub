@@ -64,8 +64,8 @@ Use them instead of deep relative paths.
 
 ## UI components
 
-`@filigran/design-system` is Filigran's design system and the library for all UI. How to use it, and how to rebuild
-what it lacks, is in [`design-system.md`](design-system.md).
+`@filigran/design-system` is Filigran's design system and the library for all UI. How to use it, and what to do when
+it lacks a component, is in [`design-system.md`](design-system.md).
 
 - Icons: the design system's `<Icon name>` in new code; `@filigran/icon` remains in existing code until it migrates
 - Side panels: `SheetWithPreventingDialog` (`src/components/ui/`) wraps the design system `Drawer` and asks before
@@ -77,7 +77,7 @@ what it lacks, is in [`design-system.md`](design-system.md).
   the save is pending.
 - Styling: TailwindCSS 4, themed by `@filigran/design-system/tokens/theme.css`, imported in `styles/globals.css`
 - Forms: `react-hook-form` + `zod` (v4)
-- Markdown: `@uiw/react-md-editor`
+- Markdown: form fields use the design system `MarkdownField` with `MarkdownRenderer` as `renderPreview`; the parser stays `@uiw/react-md-editor`
 
 ### Tightening an AutoForm schema
 

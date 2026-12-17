@@ -219,6 +219,7 @@ export const UserServiceDomain = {
 
   loadUserServiceWithCapabilitiesBy: async (field: UserServiceMutator) => {
     const queryUserServiceCapabilities = db<UserServiceCapability>(
+      // eslint-disable-next-line local/table-owner
       'UserService_Capability'
     )
       .leftJoin(
@@ -532,6 +533,7 @@ export const UserServiceDomain = {
   },
 
   deleteUserCapabilityById: async (userServiceId: UserServiceId) => {
+    // eslint-disable-next-line local/table-owner
     await db<UserServiceCapability>('UserService_Capability')
       .where('user_service_id', '=', userServiceId)
       .delete('*');

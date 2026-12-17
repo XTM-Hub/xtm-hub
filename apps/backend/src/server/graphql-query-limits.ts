@@ -6,12 +6,14 @@ import {
   type OperationDefinitionNode,
   OperationTypeNode,
   type SelectionSetNode,
+  specifiedRules,
+  validate,
   type ValidationContext,
   type ValidationRule,
 } from 'graphql';
-// The CommonJS build, like graphql-sse: validate() rejects a schema built by another copy of graphql
-import { specifiedRules, validate } from 'graphql/index.js';
 import {
+  argumentDefault,
+  type ArgumentWithDefault,
   clampPageSize,
   isIntType,
   MAX_PAGE_SIZE,
@@ -47,11 +49,11 @@ export const UNPAGINATED_PUBLIC_LIST_COST = MAX_QUERY_COST / 5;
 const NO_COST: QueryCost = { depth: 0, aliases: 0, cost: 0 };
 
 // The parts of the graphql types the measure reads. Duck-typed, never `instanceof` nor `getNamedType`: a schema built
-// by the other copy of graphql the API loads (see the import above) fails those class tests
+// by another copy of graphql fails those class tests
 interface MeasuredField {
   type: unknown;
   // Left out on an input field, which a selection never reaches
-  args?: readonly { name: string; type: unknown; defaultValue?: unknown }[];
+  args?: readonly (ArgumentWithDefault & { name: string; type: unknown })[];
 }
 interface MeasuredType {
   name: string;
@@ -112,7 +114,7 @@ const pageSizeOf = (
   const size =
     setSizes.length > 0
       ? Math.max(...setSizes)
-      : pageSizeWhenMissing(mainPageSize.defaultValue);
+      : pageSizeWhenMissing(argumentDefault(mainPageSize));
   return Math.max(size, 1);
 };
 

@@ -13,8 +13,8 @@ paths:
 
 ## Main pipeline
 
-`.github/workflows/dockerbuild-ci.yml` runs on `workflow_dispatch`, `merge_group`, pushes to `main` and `v*` tags
-(filtered to `apps/**`, `.github/actions/**`, the workflow file, the `xtm-hub-dev/docker-compose-ci*.yml` files,
+`.github/workflows/dockerbuild-ci.yml` runs on `workflow_dispatch`, `merge_group`, pushes to `main` and release tags
+(`X.Y.Z`; filtered to `apps/**`, `.github/actions/**`, the workflow file, the `xtm-hub-dev/docker-compose-ci*.yml` files,
 `package.json`, `yarn.lock`), and pull requests targeting `main` or
 `issue/*`.
 
@@ -171,13 +171,13 @@ flowchart TD
   F --> T[Tests accepted<br/>Ready to Merge · person]
   A --> M[Merged<br/>Ready to Deploy · CI]
   T --> M
-  M --> X[vX.Y.Z release succeeds<br/>Done · Prod date · CI]
+  M --> X[X.Y.Z release succeeds<br/>Done · Prod date · CI]
 ```
 
 | Step | Workflow | What it does |
 | --- | --- | --- |
 | Pull request, review, label, CI/CD result | `pr-issue-automation.yml` | Calls the action `.github/actions/project-dates` with the `start`, `ready` and `merge` events, sets the Feature env field and redeploys the feature environment when `skip-feature-env` is removed |
-| Checks and images | `dockerbuild-ci.yml` | Lints, tests and builds, deploys the feature environment of a pull request, and on a `vX.Y.Z` tag builds and deploys the release |
+| Checks and images | `dockerbuild-ci.yml` | Lints, tests and builds, deploys the feature environment of a pull request, and on an `X.Y.Z` tag builds and deploys the release |
 | Release | `release-project-sync.yml` | Runs after "Run XTM Hub CI/CD" and calls the action with the `release` event |
 
 Who sets each Status:

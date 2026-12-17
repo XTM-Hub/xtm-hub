@@ -16,7 +16,7 @@ on:
       - "package.json"
       - "yarn.lock"
     tags:
-      - "v*"
+      - "[0-9]*.[0-9]*.[0-9]*"
   pull_request:
     branches:
       - "main"
@@ -834,6 +834,11 @@ jobs:
         id: version
         run: |
           if [[ "${GITHUB_REF_TYPE}" == "tag" ]]; then
+            # The tag glob of the trigger is looser than a release tag (X.Y.Z)
+            if ! [[ "${GITHUB_REF_NAME}" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+              echo "::error::Tag '${GITHUB_REF_NAME}' is not a release tag, nothing to build"
+              exit 1
+            fi
             echo "VERSION=${GITHUB_REF_NAME}" >> $GITHUB_ENV
           elif [[ "${GITHUB_REF_NAME}" == "main" ]]; then
             echo "VERSION=rolling-${GITHUB_SHA::8}" >> $GITHUB_ENV
@@ -872,44 +877,7 @@ jobs:
         if: contains(github.ref, 'refs/tags/')
         id: deployment_metadata
         run: |
-          NOW=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-          TAG_NAME="${GITHUB_REF_NAME}"
-          VERSION=$(echo "${GITHUB_REF_NAME}" | sed 's/^v//')
-          DEPLOYMENT_KEY="${{ github.repository }}:production:${TAG_NAME}"
-          echo "started_at=$NOW" >> "$GITHUB_OUTPUT"
-          echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
-          echo "deployment_key=$DEPLOYMENT_KEY" >> "$GITHUB_OUTPUT"
-
-      - name: Store deployment started event
-        if: contains(github.ref, 'refs/tags/')
-        env:
-          N8N_DELIVERY_FILE_WRITER_URL: ${{ secrets.N8N_DELIVERY_FILE_WRITER_URL }}
-          N8N_DELIVERY_WEBHOOK_TOKEN: ${{ secrets.N8N_DELIVERY_WEBHOOK_TOKEN }}
-        run: |
-          curl -sS -X POST "$N8N_DELIVERY_FILE_WRITER_URL" \
-            -H "Content-Type: application/json" \
-            -H "x-delivery-token: $N8N_DELIVERY_WEBHOOK_TOKEN" \
-            -d @- <<EOF || true
-          {
-            "category": "deployments",
-            "event_type": "deployment_started",
-            "occurred_at": "${{ steps.deployment_metadata.outputs.started_at }}",
-            "payload": {
-              "deployment_key": "${{ steps.deployment_metadata.outputs.deployment_key }}",
-              "repository": "${{ github.repository }}",
-              "environment": "production",
-              "version": "${{ steps.deployment_metadata.outputs.tag_name }}",
-              "sha": "${{ github.sha }}",
-              "status": "in_progress",
-              "started_at": "${{ steps.deployment_metadata.outputs.started_at }}",
-              "workflow": "${{ github.workflow }}",
-              "github_run_id": "${{ github.run_id }}",
-              "github_run_attempt": "${{ github.run_attempt }}",
-              "actor": "${{ github.actor }}"
-            }
-          }
-          EOF
+          echo "version=${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
 
       - name: Deploy on Production
         id: awx_production_deploy
@@ -940,70 +908,6 @@ jobs:
             echo "⚠️ Webhook notification failed (HTTP $http_code)"
             echo "Response: $response_body"
           fi
-
-      - name: Store deployment completed event
-        if: contains(github.ref, 'refs/tags/') && success()
-        env:
-          N8N_DELIVERY_FILE_WRITER_URL: ${{ secrets.N8N_DELIVERY_FILE_WRITER_URL }}
-          N8N_DELIVERY_WEBHOOK_TOKEN: ${{ secrets.N8N_DELIVERY_WEBHOOK_TOKEN }}
-        run: |
-          NOW=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-
-          curl -sS -X POST "$N8N_DELIVERY_FILE_WRITER_URL" \
-            -H "Content-Type: application/json" \
-            -H "x-delivery-token: $N8N_DELIVERY_WEBHOOK_TOKEN" \
-            -d @- <<EOF || true
-          {
-            "category": "deployments",
-            "event_type": "deployment_completed",
-            "occurred_at": "$NOW",
-            "payload": {
-              "deployment_key": "${{ steps.deployment_metadata.outputs.deployment_key }}",
-              "repository": "${{ github.repository }}",
-              "environment": "production",
-              "version": "${{ steps.deployment_metadata.outputs.tag_name }}",
-              "sha": "${{ github.sha }}",
-              "status": "completed",
-              "completed_at": "$NOW",
-              "workflow": "${{ github.workflow }}",
-              "github_run_id": "${{ github.run_id }}",
-              "github_run_attempt": "${{ github.run_attempt }}",
-              "actor": "${{ github.actor }}"
-            }
-          }
-          EOF
-
-      - name: Store deployment failed event
-        if: contains(github.ref, 'refs/tags/') && failure()
-        env:
-          N8N_DELIVERY_FILE_WRITER_URL: ${{ secrets.N8N_DELIVERY_FILE_WRITER_URL }}
-          N8N_DELIVERY_WEBHOOK_TOKEN: ${{ secrets.N8N_DELIVERY_WEBHOOK_TOKEN }}
-        run: |
-          NOW=$(date -u +"%Y-%m-%dT%H:%M:%SZ")
-
-          curl -sS -X POST "$N8N_DELIVERY_FILE_WRITER_URL" \
-            -H "Content-Type: application/json" \
-            -H "x-delivery-token: $N8N_DELIVERY_WEBHOOK_TOKEN" \
-            -d @- <<EOF || true
-          {
-            "category": "deployments",
-            "event_type": "deployment_failed",
-            "occurred_at": "$NOW",
-            "payload": {
-              "deployment_key": "${{ steps.deployment_metadata.outputs.deployment_key }}",
-              "repository": "${{ github.repository }}",
-              "environment": "production",
-              "version": "${{ steps.deployment_metadata.outputs.tag_name }}",
-              "sha": "${{ github.sha }}",
-              "status": "failed",
-              "failed_at": "$NOW",
-              "workflow": "${{ github.workflow }}",
-              "github_run_id": "${{ github.run_id }}",
-              "github_run_attempt": "${{ github.run_attempt }}",
-              "actor": "${{ github.actor }}"
-            }
-          }
-          EOF
 
       - name: Deploy on Development
         if: github.ref == 'refs/heads/main'

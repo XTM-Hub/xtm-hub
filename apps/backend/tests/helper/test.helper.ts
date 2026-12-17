@@ -52,7 +52,12 @@ import ProductRelease, {
 } from '../../src/model/kanel/public/ProductRelease';
 import ProductReleaseSection, {
   ProductReleaseSectionInitializer,
+  ProductReleaseSectionMutator,
 } from '../../src/model/kanel/public/ProductReleaseSection';
+import ProductReleaseSectionEpic, {
+  ProductReleaseSectionEpicInitializer,
+  ProductReleaseSectionEpicMutator,
+} from '../../src/model/kanel/public/ProductReleaseSectionEpic';
 import ProductVersion, {
   ProductVersionId,
   ProductVersionInitializer,
@@ -90,6 +95,7 @@ import { TestGuardFixturesHelper } from './test.guard-fixtures.helper';
 import { TestNewsfeedHelper } from './test.newsfeed.helper';
 import { TestPlatformAssertionHelper } from './test.platform-assertion.helper';
 import { TestPlatformCallerHelper } from './test.platform-caller.helper';
+import { TestReleasesSceneHelper } from './test.releases-scene.helper';
 import { TestSaasManagerInstanceHelper } from './test.saas-manager-instance.helper';
 import { TestServiceInstanceSceneHelper } from './test.service-instance-scene.helper';
 import { TestServiceHelper } from './test.service.helper';
@@ -103,6 +109,7 @@ export type {
   SeedDocumentsResult,
 } from './perf/test.document.perf.helper';
 export { measureAvgDuration } from './perf/test.perf.helper';
+export type { Cleanup } from './test.releases-scene.helper';
 export { mockPlatformConfig };
 
 export const DEFAULT_ONE_CLICK_PLATFORM_ID =
@@ -126,6 +133,7 @@ export const TestHelper = {
   ...TestApiTokenHelper,
   ...TestGuardFixturesHelper,
   ...TestSaasManagerInstanceHelper,
+  ...TestReleasesSceneHelper,
   organization: {
     create: async (
       data?: Partial<OrganizationInitializer>
@@ -309,7 +317,7 @@ export const TestHelper = {
       const [row] = await db<Manifest>('Manifest')
         .insert({
           id: uuidv4() as ManifestId,
-          product: PlatformIdentifier.Opencti,
+          product: FiligranProduct.Opencti,
           version,
           version_padded:
             ManifestFragmentHelper.validateAndFormatManifestVersion(version),
@@ -406,6 +414,29 @@ export const TestHelper = {
         .returning('*');
       return section!;
     },
+    loadAll: async (
+      field: ProductReleaseSectionMutator
+    ): Promise<ProductReleaseSection[]> => {
+      return db<ProductReleaseSection[]>('ProductReleaseSection')
+        .where(field)
+        .select('*');
+    },
+  },
+  productReleaseSectionEpic: {
+    create: async (
+      data: ProductReleaseSectionEpicInitializer
+    ): Promise<void> => {
+      await db<ProductReleaseSectionEpic>('ProductReleaseSection_Epic').insert(
+        data
+      );
+    },
+    loadAll: async (
+      field: ProductReleaseSectionEpicMutator
+    ): Promise<ProductReleaseSectionEpic[]> => {
+      return db<ProductReleaseSectionEpic[]>('ProductReleaseSection_Epic')
+        .where(field)
+        .select('*');
+    },
   },
   featureVote: {
     create: async (data: FeatureVoteInitializer): Promise<void> => {
@@ -435,7 +466,7 @@ export const TestHelper = {
       const [row] = await db<ProductVersion>('ProductVersion')
         .insert({
           id: uuidv4() as ProductVersionId,
-          product: PlatformIdentifier.Opencti,
+          product: FiligranProduct.Opencti,
           version,
           version_padded:
             ManifestFragmentHelper.validateAndFormatManifestVersion(version),

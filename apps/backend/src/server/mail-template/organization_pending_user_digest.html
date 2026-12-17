@@ -2,14 +2,33 @@
 <p style="margin: 0; line-height: 24px">
   Dear {{#if adminName}}{{adminName}}{{else}}{{adminEmail}}{{/if}},<br />
   <br />
-  You have received
-  <strong>{{userCount}} new user access {{requestLabel}}</strong> for your
-  organization.
+  You are receiving this email because you are an administrator of the
+  <strong>{{organizationName}}</strong> organization on XTM Hub.
+</p>
+<p style="margin: 24px 0 0; line-height: 24px">
+  <strong
+    >{{userCount}} {{#if (eq userCount 1)}}person is{{else}}people are{{/if}}
+    waiting to join {{organizationName}}.</strong
+  >
+  They signed up to XTM Hub with an email address from your organization’s
+  domain. Until an administrator approves them, they only have access to their
+  own personal space, not to the resources and subscriptions of
+  {{organizationName}}.
 </p>
 {{#if users.length}}
-<p style="margin: 24px 0 0">
-  You can review and process each request directly from this email.
+<p style="margin: 24px 0 0; line-height: 24px">
+  Please review each request below:
 </p>
+<ul style="margin: 8px 0 0; padding-left: 20px; line-height: 24px">
+  <li>
+    If you know this person, <strong>approve</strong> the request: they join
+    {{organizationName}} on XTM Hub.
+  </li>
+  <li>
+    If you don’t, <strong>deny</strong> it: they keep their personal space only
+    and get no access to {{organizationName}}.
+  </li>
+</ul>
 <table
   width="100%"
   cellpadding="0"
@@ -104,10 +123,16 @@
   {{/each}}
 </table>
 {{/if}}
-<p style="margin: 24px 0 0">
-  Alternatively, you can
-  <a href="{{ base_url_front }}/app/manage/user?pendingUsers">sign in here</a>
-  to manage all pending requests.
+<p style="margin: 24px 0 0; line-height: 24px">
+  You can also
+  <a href="{{ base_url_front }}/app/manage/user?pendingUsers"
+    >sign in to XTM Hub</a
+  >
+  to review all pending requests at once.
+</p>
+<p style="margin: 24px 0 0; line-height: 24px">
+  This reminder is sent every Monday while requests are waiting. It stops as
+  soon as every request has been approved or denied.
 </p>
 <p style="margin: 0; padding-top: 16px">
   Thank you,<br />
