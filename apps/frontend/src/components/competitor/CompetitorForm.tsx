@@ -4,10 +4,8 @@ import { formatTier } from '@/components/competitor/competitor.utils';
 import { AutoForm } from '@/components/ui/auto-form';
 import { useFormField } from '@/components/ui/form';
 import { SelectField } from '@/components/ui/SelectField';
-import { SheetFooter } from '@/components/ui/sheet';
+import { SheetFormFooter } from '@/components/ui/SheetFormFooter';
 import { useTranslate } from '@/hooks/use-translate';
-import { analyticsId } from '@/lib/analytics/analytics.ids';
-import { Button } from '@filigran/design-system';
 import { CompetitorRowFragment, CompetitorTier } from '@graphql/generated';
 import { ControllerRenderProps, FieldValues } from 'react-hook-form';
 import { z } from 'zod';
@@ -58,16 +56,15 @@ const TierField = ({
 const CompetitorForm = ({
   competitor,
   handleSubmit,
-  onClose,
 }: {
   competitor?: CompetitorRowFragment;
   handleSubmit: (values: z.infer<typeof competitorFormSchema>) => void;
-  onClose: () => void;
 }) => {
   const t = useTranslate();
   const isCreation = competitor === undefined;
   return (
     <AutoForm
+      drawer
       formSchema={competitorFormSchema}
       values={{
         name: competitor?.name ?? '',
@@ -97,24 +94,17 @@ const CompetitorForm = ({
           ),
         },
       }}>
-      <SheetFooter className={'sm:justify-end pb-0'}>
-        <div className="flex gap-2">
-          <Button
-            priority="secondary"
-            type="button"
-            {...analyticsId('admin_form_cancel')}
-            onClick={onClose}>
-            {t('Utils.Cancel')}
-          </Button>
-          <Button
-            type="submit"
-            {...analyticsId('admin_competitor_form_submit')}>
-            {isCreation
+      {({ isDirty }) => (
+        <SheetFormFooter
+          isDirty={isDirty}
+          submitLabel={
+            isCreation
               ? t('CompetitorForm.AddButton')
-              : t('CompetitorForm.EditButton')}
-          </Button>
-        </div>
-      </SheetFooter>
+              : t('CompetitorForm.EditButton')
+          }
+          submitAnalyticsId="admin_competitor_form_submit"
+        />
+      )}
     </AutoForm>
   );
 };

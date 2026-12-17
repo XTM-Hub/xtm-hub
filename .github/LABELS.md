@@ -111,6 +111,23 @@ All label names are **lowercase**. Repository-specific labels use a neutral grey
 color (`ededed`); only the shared labels above carry color, so the common
 taxonomy stands out consistently across every Filigran repository.
 
+### XTM Hub label set
+
+In `XTM-Hub/xtm-hub` an issue carries **exactly one type label**, plus optional area labels. Priority lives in the
+project **Priority** field (Urgent, High, Medium, Low), never in labels.
+
+**`technical improvement`** is the type label for work with **no user-visible behaviour change**: chores, refactors,
+architecture or tech-debt work, CI and build changes, tests and performance work (`chore:`, `refactor:`, `test:`,
+`ci:`, `build:`, `perf:`). Anything that changes what a user sees or does is a `feature`; anything broken is a `bug`.
+
+| Kind | Labels |
+|---|---|
+| Type (exactly one) | `bug`, `feature`, `technical improvement`, `documentation` |
+| Area (optional, several allowed) | `frontend`, `backend`, `e2e`, `ci`, `performance`, `test automation`, `integration/*` |
+| Severity | `critical`, `security`, `epic`, `tiny` |
+| Triage | `needs triage`, `needs more info`, `duplicate`, `solved`, `question`, `wontfix`, `good first issue`, `sub-issue`, `enterprise edition` |
+| Ownership (pull requests only) | `filigran team`, `community` |
+
 ## 5. Deprecated labels — do not use
 
 - `enhancement` — use `feature`.
@@ -122,7 +139,8 @@ taxonomy stands out consistently across every Filigran repository.
 - [ ] Title follows `type(scope?)!?: description` (lowercase, no trailing period)
 - [ ] Pull request titles end with the `(#issue)` reference
 - [ ] **Issues only:** exactly one primary type label (`feature` / `bug` /
-      `documentation`) matches the title prefix, and the GitHub **Type** field
+      `documentation`; in `XTM-Hub/xtm-hub` also `technical improvement` for
+      `chore:`, `refactor:`, `test:`, `ci:`, `build:` and `perf:`) matches the title prefix, and the GitHub **Type** field
       (Feature / Bug / Task) is set to match
 - [ ] **Pull requests:** one ownership label (`filigran team` / `community`),
       optionally `vibe-coded` and the automatic language / `dependencies` labels —

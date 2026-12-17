@@ -6,14 +6,19 @@ import { CapabilityDescription } from '@/components/admin/user/CapabilityDescrip
 import { userAdminFormSchema } from '@/components/admin/user/forms/user-form.schema';
 import { SettingsContext } from '@/components/settings/EnvPortalContext';
 import { CapabilityMultiSelect } from '@/components/ui/capability/MultiSelect';
+import { DrawerForm } from '@/components/ui/DrawerForm';
 import { Form, FormField } from '@/components/ui/form';
 import { Label } from '@/components/ui/label';
-import { SheetFooter } from '@/components/ui/sheet';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { cn, isEmpty } from '@/lib/utils';
-import { Button, IconButton, Input } from '@filigran/design-system';
+import {
+  Button,
+  DrawerFooter,
+  IconButton,
+  Input,
+} from '@filigran/design-system';
 import { DeleteIcon } from '@filigran/icon';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useContext, useState } from 'react';
@@ -70,9 +75,7 @@ export const UserAdminForm = ({ handleSubmit }: UserAdminFormProps) => {
   };
   return (
     <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit(onSubmit)}
-        className="w-full space-y-6">
+      <DrawerForm onSubmit={form.handleSubmit(onSubmit)}>
         <FormField
           control={form.control}
           name="email"
@@ -139,7 +142,7 @@ export const UserAdminForm = ({ handleSubmit }: UserAdminFormProps) => {
 
         <div
           className={cn(
-            '!mt-3 px-4 py-2 space-y-2',
+            'px-4 py-2 space-y-2',
             fields.length > 0 && 'layer-1 border bg-elevation-default rounded'
           )}>
           {fields.map((field, index) => {
@@ -179,7 +182,7 @@ export const UserAdminForm = ({ handleSubmit }: UserAdminFormProps) => {
           })}
         </div>
 
-        <SheetFooter className="pt-2">
+        <DrawerFooter>
           <Button
             priority="secondary"
             type="button"
@@ -193,8 +196,8 @@ export const UserAdminForm = ({ handleSubmit }: UserAdminFormProps) => {
             {...analyticsId('admin_user_submit')}>
             {t('Utils.Validate')}
           </Button>
-        </SheetFooter>
-      </form>
+        </DrawerFooter>
+      </DrawerForm>
     </Form>
   );
 };

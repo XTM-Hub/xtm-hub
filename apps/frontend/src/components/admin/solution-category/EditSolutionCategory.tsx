@@ -30,7 +30,7 @@ const EditSolutionCategory = ({
 }) => {
   const t = useTranslate();
   const queryClient = useQueryClient();
-  const [openSheet, handleOpenSheet] = useSheetOpenState(open, onClose);
+  const sheet = useSheetOpenState(open, onClose);
 
   const handleError = (error: unknown) => {
     const errorMessage =
@@ -42,9 +42,8 @@ const EditSolutionCategory = ({
     });
   };
 
-  const { mutate: editSolutionCategory } = useSolutionCategoryEditMutation(
-    portalGraphqlClient,
-    {
+  const { mutate: editSolutionCategory, isPending: isUpdating } =
+    useSolutionCategoryEditMutation(portalGraphqlClient, {
       onSuccess: (data: SolutionCategoryEditMutation) => {
         showSnackbar({
           severity: 'success',
@@ -54,15 +53,13 @@ const EditSolutionCategory = ({
           { queryKey: solutionCategoryListKeys.all() },
           updateInQueryCache('solutionCategories', data.editSolutionCategory)
         );
-        handleOpenSheet(false);
+        sheet.setOpen(false);
       },
       onError: handleError,
-    }
-  );
+    });
 
-  const { mutate: deleteSolutionCategory } = useSolutionCategoryDeleteMutation(
-    portalGraphqlClient,
-    {
+  const { mutate: deleteSolutionCategory, isPending: isDeleting } =
+    useSolutionCategoryDeleteMutation(portalGraphqlClient, {
       onSuccess: (data: SolutionCategoryDeleteMutation) => {
         showSnackbar({
           severity: 'success',
@@ -75,11 +72,10 @@ const EditSolutionCategory = ({
             data.deleteSolutionCategory.id
           )
         );
-        handleOpenSheet(false);
+        sheet.setOpen(false);
       },
       onError: handleError,
-    }
-  );
+    });
 
   const onUpdate = (input: z.infer<typeof solutionCategoryFormSchema>) => {
     editSolutionCategory({
@@ -96,13 +92,12 @@ const EditSolutionCategory = ({
 
   return (
     <SheetWithPreventingDialog
+      busy={isUpdating || isDeleting}
       title={t('SolutionCategory.Actions.Add')}
-      setOpen={handleOpenSheet}
-      open={openSheet}>
+      {...sheet}>
       <SolutionCategoryForm
         key={solutionCategory.id}
         solutionCategory={solutionCategory}
-        onClose={() => handleOpenSheet(false)}
         handleDelete={onDelete}
         handleSubmit={onUpdate}
       />

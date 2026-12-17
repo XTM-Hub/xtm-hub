@@ -47,7 +47,6 @@ const FilterSheetContent = ({
         />
       </SheetTrigger>
       <SheetContent
-        side="left"
         closeLabel={t('Utils.Close')}
         aria-describedby={undefined}
         onOpenAutoFocus={(event) => {

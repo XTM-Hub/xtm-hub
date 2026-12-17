@@ -244,7 +244,13 @@ const resolvers: Resolvers = {
         throw mapToGraphQLError(error);
       }
     },
-    document: async (_, { documentId }) => DocumentApp.loadDocument(documentId),
+    document: async (_, { documentId, serviceInstanceId }) => {
+      try {
+        return await DocumentApp.loadDocument(documentId, serviceInstanceId);
+      } catch (error) {
+        throw mapToGraphQLError(error);
+      }
+    },
     mostDeployedDocuments: async (_, { limit, platformIdentifiers }) => {
       try {
         return await DocumentApp.loadMostDeployedDocuments(

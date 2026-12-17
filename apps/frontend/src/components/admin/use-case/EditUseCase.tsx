@@ -29,44 +29,21 @@ const EditUseCase = ({
 }) => {
   const t = useTranslate();
   const queryClient = useQueryClient();
-  const [openSheet, handleOpenSheet] = useSheetOpenState(open, onClose);
+  const sheet = useSheetOpenState(open, onClose);
 
-  const { mutate: editUseCase } = useUseCaseEditMutation(portalGraphqlClient, {
-    onSuccess: (data: UseCaseEditMutation) => {
-      showSnackbar({
-        severity: 'success',
-        title: t('Utils.Success'),
-      });
-      queryClient.setQueriesData<UseCasesListQuery>(
-        { queryKey: useCaseListKeys.all() },
-        updateInQueryCache('useCases', data.editUseCase)
-      );
-      handleOpenSheet(false);
-    },
-    onError: (error) => {
-      const errorMessage =
-        error instanceof Error ? error.message : 'UnknownError';
-      showSnackbar({
-        severity: 'error',
-        title: t('Utils.Error'),
-        description: <>{t(`Error.Server.${errorMessage}`)}</>,
-      });
-    },
-  });
-
-  const { mutate: deleteUseCase } = useUseCaseDeleteMutation(
+  const { mutate: editUseCase, isPending: isUpdating } = useUseCaseEditMutation(
     portalGraphqlClient,
     {
-      onSuccess: (data: UseCaseDeleteMutation) => {
+      onSuccess: (data: UseCaseEditMutation) => {
         showSnackbar({
           severity: 'success',
           title: t('Utils.Success'),
         });
         queryClient.setQueriesData<UseCasesListQuery>(
           { queryKey: useCaseListKeys.all() },
-          removeFromQueryCache('useCases', data.deleteUseCase.id)
+          updateInQueryCache('useCases', data.editUseCase)
         );
-        handleOpenSheet(false);
+        sheet.setOpen(false);
       },
       onError: (error) => {
         const errorMessage =
@@ -79,6 +56,30 @@ const EditUseCase = ({
       },
     }
   );
+
+  const { mutate: deleteUseCase, isPending: isDeleting } =
+    useUseCaseDeleteMutation(portalGraphqlClient, {
+      onSuccess: (data: UseCaseDeleteMutation) => {
+        showSnackbar({
+          severity: 'success',
+          title: t('Utils.Success'),
+        });
+        queryClient.setQueriesData<UseCasesListQuery>(
+          { queryKey: useCaseListKeys.all() },
+          removeFromQueryCache('useCases', data.deleteUseCase.id)
+        );
+        sheet.setOpen(false);
+      },
+      onError: (error) => {
+        const errorMessage =
+          error instanceof Error ? error.message : 'UnknownError';
+        showSnackbar({
+          severity: 'error',
+          title: t('Utils.Error'),
+          description: <>{t(`Error.Server.${errorMessage}`)}</>,
+        });
+      },
+    });
 
   const onDeleteUseCase = () => {
     deleteUseCase({
@@ -99,13 +100,12 @@ const EditUseCase = ({
 
   return (
     <SheetWithPreventingDialog
+      busy={isUpdating || isDeleting}
       title={t('UseCaseActions.AddUseCase')}
-      setOpen={handleOpenSheet}
-      open={openSheet}>
+      {...sheet}>
       <UseCaseForm
         key={useCase.id}
         useCase={useCase}
-        onClose={() => handleOpenSheet(false)}
         handleDelete={onDeleteUseCase}
         handleSubmit={onUpdateUseCase}
       />

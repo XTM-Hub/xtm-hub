@@ -177,6 +177,7 @@ type Query {
   userServiceFromSubscription(first: Int!, after: ID, orderBy: UserServiceOrdering!, orderMode: OrderingMode!, subscription_id: SubscriptionId!): UserServiceConnection
   epics(first: Int!, after: ID, orderBy: EpicOrdering!, orderMode: OrderingMode!, searchTerm: String): EpicConnection
   countEpicsPerTimeline: [EpicCountPerTimeline!]!
+  activeUnfinishedEpics(product: FiligranProduct!): [Epic!]!
 }
 
 type Mutation {
@@ -250,6 +251,8 @@ type Mutation {
   login(email: String!, password: String): User
   logout: ID!
   contactUs(message: String, platformId: ID, platformIdentifier: PlatformIdentifier, deploymentRequestType: DeploymentRequestDeploymentType): Success!
+  createProductRelease: ProductRelease!
+  updateProductReleaseSection(id: ID!, description: String!, epicIds: [ID!]!): ProductReleaseSection!
   registerPlatform(input: RegisterPlatformInput!): RegistrationResponse!
   unregisterPlatform(input: UnregisterPlatformInput!): Success!
 
@@ -1597,6 +1600,7 @@ type ProductReleaseSection implements Node {
   product: FiligranProduct!
   description: String!
   shared_at: Date
+  epics: [Epic!]!
 }
 
 enum PlatformConfigurationStatus {
@@ -1665,6 +1669,14 @@ input RegisterPlatformInput {
   organizationId: ID!
   platform: PlatformInput!
   identifier: PlatformIdentifier!
+
+  """
+  The public key of the platform, from its register link. With it, the registration holds this key and no token.
+  A registration that was not unregistered is never replaced: it is refused with PLATFORM_ALREADY_REGISTERED. An
+  unregistered one takes this key in place of the key or the token it held. Without it, the registration gets a new
+  token.
+  """
+  publicKey: PlatformPublicKeyInput
 }
 
 input CanUnregisterPlatformInput {
@@ -1673,7 +1685,10 @@ input CanUnregisterPlatformInput {
 }
 
 type RegistrationResponse {
-  token: String!
+  """
+  The token of a registration without public key, null when the platform registered with its public key.
+  """
+  token: String @deprecated(reason: "Register with publicKey instead: a registration with a public key gets no token.")
   organizationName: String
 }
 
@@ -1851,6 +1866,12 @@ input RegisteredPlatformByPlatformIdInput {
 input AutoRegisterPlatformInput {
   platform: PlatformInput!
   existing_users_count: Int
+
+  """
+  The public key of the trial platform. With it, the registration holds this key and no token, and the platform token
+  of the deployment request can no longer be used. Without it, the registration keeps that token.
+  """
+  publicKey: PlatformPublicKeyInput
 }
 
 """

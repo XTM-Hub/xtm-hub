@@ -145,6 +145,7 @@ export const OpenctiPlaybookForm = ({
 
   return (
     <AutoForm
+      drawer
       onSubmit={(values, _methods) => {
         onSubmit(values as OpenCTIPlaybookFormValues);
       }}

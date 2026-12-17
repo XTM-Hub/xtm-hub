@@ -67,6 +67,8 @@ vi.mock('@/components/ui/SheetWithPreventingDialog', () => ({
     setIsDirty: vi.fn(),
     setOpenSheet: vi.fn(),
   }),
+
+  useReportBusy: vi.fn(),
 }));
 
 const submitCapabilities = async () => {

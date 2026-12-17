@@ -17,6 +17,8 @@ import {
 import {
   contextRegistererUserSecondOrga,
   contextSimpleUserSecondOrga,
+  // eslint-disable-next-line no-restricted-imports
+  requestContextAdminUser,
   requestContextSimpleUserSecondOrga,
   TEST_ORGANIZATIONS,
 } from '../../../../tests/tests.const';
@@ -98,6 +100,44 @@ describe('service Instance app', () => {
       serviceInstance = await TestHelper.serviceInstance.create({
         public: true,
       });
+
+      await expect(
+        ServiceInstanceApp.loadServiceInstance(uuidv4() as ServiceInstanceId)
+      ).rejects.toThrow(ErrorCode.ServiceInstanceNotFound);
+    });
+
+    it('should return a non public service instance nobody subscribes to for a platform admin', async () => {
+      serviceInstance = await TestHelper.serviceInstance.create({
+        public: false,
+      });
+      requestContext.set(requestContextAdminUser);
+
+      const result = await ServiceInstanceApp.loadServiceInstance(
+        serviceInstance.id
+      );
+
+      expect(result).toMatchObject({
+        id: serviceInstance.id,
+        public: false,
+      });
+    });
+
+    it('should keep rejecting a non public service instance without subscription when the request has no user', async () => {
+      serviceInstance = await TestHelper.serviceInstance.create({
+        public: false,
+      });
+      requestContext.set({});
+
+      await expect(
+        ServiceInstanceApp.loadServiceInstance(serviceInstance.id)
+      ).rejects.toThrow(ErrorCode.ServiceInstanceNotPublic);
+    });
+
+    it('should throw not found for an unknown service instance for a platform admin', async () => {
+      serviceInstance = await TestHelper.serviceInstance.create({
+        public: false,
+      });
+      requestContext.set(requestContextAdminUser);
 
       await expect(
         ServiceInstanceApp.loadServiceInstance(uuidv4() as ServiceInstanceId)

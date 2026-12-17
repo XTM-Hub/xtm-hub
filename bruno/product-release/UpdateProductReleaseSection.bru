@@ -1,0 +1,59 @@
+meta {
+  name: UpdateProductReleaseSection
+  type: graphql
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/graphql-api
+  body: graphql
+  auth: inherit
+}
+
+headers {
+  cookie: {{cookie}}
+}
+
+body:graphql {
+  mutation UpdateProductReleaseSection(
+    $id: ID!
+    $description: String!
+    $epicIds: [ID!]!
+  ) {
+    updateProductReleaseSection(
+      id: $id
+      description: $description
+      epicIds: $epicIds
+    ) {
+      id
+      product
+      description
+      epics {
+        id
+        title
+      }
+    }
+  }
+}
+
+body:graphql:vars {
+  {
+    "id": "",
+    "description": "<p>What is new</p>",
+    "epicIds": []
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
+
+docs {
+  Ensure cookie is defined in environment.
+  Set id to a section id of the draft, and epicIds to Epic ids answered by activeUnfinishedEpics.
+  Requires the PRODUCT_RELEASE feature flag, and a platform admin or a member holding the MANAGE_<PRODUCT> capability
+  of the section's product on the XTM Platform Releases service.
+  The description is sanitized and refused over 60,000 characters; the epics replace the linked ones. Refused with
+  PRODUCT_RELEASE_SECTION_SHARED once the section is shared or the release is published.
+}

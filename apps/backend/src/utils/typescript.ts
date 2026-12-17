@@ -7,6 +7,16 @@ export type addPrefixToObject<T, P extends string> = {
 export const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
+export const toNonEmpty = <T extends NonNullable<unknown>>(
+  list: readonly T[]
+): readonly [T, ...T[]] => {
+  const [first, ...rest] = list;
+  if (first === undefined) {
+    throw new Error('The list is empty');
+  }
+  return [first, ...rest];
+};
+
 /** The value of the key when it is a non-empty string, null otherwise. */
 export const readNonEmptyString = (
   record: Record<string, unknown>,
