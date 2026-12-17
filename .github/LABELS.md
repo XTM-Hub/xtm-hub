@@ -120,26 +120,19 @@ project **Priority** field (Urgent, High, Medium, Low), never in labels.
 architecture or tech-debt work, CI and build changes, tests and performance work (`chore:`, `refactor:`, `test:`,
 `ci:`, `build:`, `perf:`). Anything that changes what a user sees or does is a `feature`; anything broken is a `bug`.
 
-| Kind | Labels we keep | Labels we remove | Replacement |
-|---|---|---|---|
-| Type | `bug` | `Type: Bug` | `bug` |
-| Type | `feature` | `enhancement`, `feature request`, `improvement` | `feature` |
-| Type | `technical improvement` | `tech`, `tech debt`, `architecture improvement`, `quality` | `technical improvement` |
-| Type | `documentation` | | |
-| Area | `frontend`, `backend`, `e2e`, `ci`, `performance`, `test automation`, `integration/*` | `scope: backend`, `ui/ux improvement` | `backend`; `frontend` plus `bug` or `feature` |
-| Severity | `critical`, `security`, `regression`, `epic`, `tiny` | `p0 - critical` | `critical` |
-| Priority | | `p1 - high`, `p2 - medium`, `p3 - low`, `p4 - long-term` | project Priority field (High, Medium, Low, Low) |
-| Triage | `needs triage`, `needs more info`, `duplicate`, `solved`, `question`, `wontfix`, `good first issue`, `sub-issue`, `enterprise edition` | `wont fix` | `wontfix` |
-| Ownership | `filigran team`, `community` (pull requests only) | both on issues | none |
+| Kind | Labels |
+|---|---|
+| Type (exactly one) | `bug`, `feature`, `technical improvement`, `documentation` |
+| Area (optional, several allowed) | `frontend`, `backend`, `e2e`, `ci`, `performance`, `test automation`, `integration/*` |
+| Severity | `critical`, `security`, `epic`, `tiny` |
+| Triage | `needs triage`, `needs more info`, `duplicate`, `solved`, `question`, `wontfix`, `good first issue`, `sub-issue`, `enterprise edition` |
+| Ownership (pull requests only) | `filigran team`, `community` |
 
 ## 5. Deprecated labels — do not use
 
 - `enhancement` — use `feature`.
 - `feature request` / `feature-request` — use `feature` (+ `needs triage`).
 - `improvement` / `nice-to-have` — use `feature` + area labels.
-- XTM Hub only: `tech`, `tech debt`, `architecture improvement`, `quality` — use `technical improvement`;
-  `ui/ux improvement` — use `frontend` + `bug` or `feature`; `Type: Bug` — use `bug`; `scope: backend` — use
-  `backend`; `wont fix` — use `wontfix`; `p0 - critical` — use `critical`; `p1`..`p4` labels — use the Priority field.
 
 ## 6. Quick checklist for a new issue / PR
 
