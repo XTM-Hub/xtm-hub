@@ -217,6 +217,11 @@ export enum ApiTokenScope {
 export type AutoRegisterPlatformInput = {
   existing_users_count: InputMaybe<Scalars['Int']['input']>;
   platform: PlatformInput;
+  /**
+   * The public key of the trial platform. With it, the registration holds this key and no token, and the platform token
+   * of the deployment request can no longer be used. Without it, the registration keeps that token.
+   */
+  publicKey: InputMaybe<PlatformPublicKeyInput>;
 };
 
 export type BulkPendingUserFromOrganizationInput = {
@@ -2807,6 +2812,13 @@ export type RegisterPlatformInput = {
   identifier: PlatformIdentifier;
   organizationId: Scalars['ID']['input'];
   platform: PlatformInput;
+  /**
+   * The public key of the platform, from its register link. With it, the registration holds this key and no token.
+   * A registration that was not unregistered is never replaced: it is refused with PLATFORM_ALREADY_REGISTERED. An
+   * unregistered one takes this key in place of the key or the token it held. Without it, the registration gets a new
+   * token.
+   */
+  publicKey: InputMaybe<PlatformPublicKeyInput>;
 };
 
 export type RegisteredPlatform = Node & {
@@ -2875,7 +2887,11 @@ export type RegisteredSaasPlatformDataInput = {
 export type RegistrationResponse = {
   __typename?: 'RegistrationResponse';
   organizationName: Maybe<Scalars['String']['output']>;
-  token: Scalars['String']['output'];
+  /**
+   * The token of a registration without public key, null when the platform registered with its public key.
+   * @deprecated Register with publicKey instead: a registration with a public key gets no token.
+   */
+  token: Maybe<Scalars['String']['output']>;
 };
 
 export enum ReorderDeploymentRequestInQueueDirection {
@@ -4909,7 +4925,7 @@ export type RegisterPlatformMutationVariables = Exact<{
 }>;
 
 
-export type RegisterPlatformMutation = { registerPlatform: { token: string, organizationName: string | null } };
+export type RegisterPlatformMutation = { registerPlatform: { token: string | null, organizationName: string | null } };
 
 export type RegisteredPlatformsQueryVariables = Exact<{
   input: Types.RegisteredPlatformsInput;

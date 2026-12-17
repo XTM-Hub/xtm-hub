@@ -259,7 +259,7 @@ const resolvers: Resolvers = {
       }
       const token = extractPlatformToken(context.req);
       // The registration reads its own token below: an assertion the directive accepted could pair with the token of
-      // another trial. It registers with the token only, until a platform can register with its public key.
+      // another trial. A trial registers with its deployment token, sending its public key in the input if it has one.
       if (!token || hasPlatformAssertion(context.req)) {
         throw BadRequestError(UnknownErrorCode.UnknownError);
       }

@@ -648,6 +648,24 @@ describe('the audited mutations', () => {
         platform_id: PLATFORM_ID,
         platform_url: 'https://platform.example.test:8443',
         platform_identifier: 'openCTI',
+        credential: 'token',
+      },
+    ],
+    [
+      'registerPlatform',
+      {
+        input: {
+          platform: { id: PLATFORM_ID, url: 'https://platform.example.test' },
+          identifier: 'openCTI',
+          publicKey: { kty: 'OKP', crv: 'Ed25519', x: 'x', kid: 'k' },
+        },
+      },
+      undefined,
+      {
+        platform_id: PLATFORM_ID,
+        platform_url: 'https://platform.example.test',
+        platform_identifier: 'openCTI',
+        credential: 'public_key',
       },
     ],
     [
