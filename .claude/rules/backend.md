@@ -58,7 +58,8 @@ Each module directory holds `<name>.graphql` (schema), `<name>.resolver.ts` (res
 delegate to the app layer; keep the app layer free of raw Knex queries — it delegates those to the domain layer.
 In new domain code, return plain rows (the Kanel types, plus the columns the query adds) and take plain arguments: the
 GraphQL-facing shapes (`__typename` models, Connection and Edge types, generated argument types) are declared in the
-app layer: models as in `feature-voting.app.ts`, Connection types as in `product-release.app.ts`. Importing a generated enum stays fine.
+app layer: models as in `feature-voting.app.ts`, Connection types as in `product-release.app.ts`. Importing a
+generated enum stays fine.
 Optional siblings as needed: `<name>.dataloader.ts`, `<name>.helper.ts`, `<name>.security.ts`.
 
 Adding a module:
@@ -118,12 +119,14 @@ A new key in a GraphQL filter enum changes nothing on its own, except for the en
 ### Ordering
 
 `paginate` never uses the `orderBy` of a request as a column name either. `ORDER_ALLOW_LISTS` in `knexfile.ts` lists, per
-table, the value of its GraphQL ordering enum mapped to the column it sorts, qualified with the table (or the alias the
-query gives a join). `paginate` takes the **enum value** as `orderBy`, not a column — a caller does not map or prefix it —
-and refuses any other value with `INVALID_ORDER_BY` (a client error) before the query is built; a table with no list
-refuses every `orderBy`. **A new ordering value is not usable until it is added to the list of its table**, and its column
-must exist in the query (add the join in the domain). The two queries backed by `User` sort on the same columns, so they share one list.
-An entry may carry `tieBreak` columns, sorted in the same direction after it, for a list paged by offset whose sorted value can repeat.
+table, the value of its GraphQL ordering enum (or, for a query with no ordering argument, a constant exported from
+`knexfile.ts`, as `PRODUCT_RELEASE_PUBLICATION_ORDERING`) mapped to the column it sorts, qualified with the table (or the
+alias the query gives a join). `paginate` takes that **key** as `orderBy`, not a column — a caller does not map or prefix
+it — and refuses any other value with `INVALID_ORDER_BY` (a client error) before the query is built; a table with no
+list refuses every `orderBy`. **A new ordering value is not usable until it is added to the list of its table**, and its
+column must exist in the query (add the join in the domain). The two queries backed by `User` sort on the same columns, so they
+share one list. An entry may carry `tieBreak` columns, sorted in the same direction after it, for a list paged by offset
+whose sorted value can repeat.
 A query that orders without `paginate` (the SaaS manager instances query) is outside this list: never feed it a request value as a column.
 
 ### Free-text search

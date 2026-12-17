@@ -615,14 +615,18 @@ export const NEWS_FEED_CREATION_DATE_ORDERING = 'creation_date';
 // Same for the product releases: loadPublishedProductReleases sets this value itself, the list below maps it
 export const PRODUCT_RELEASE_PUBLICATION_ORDERING = 'external_published_at';
 
+// An entry is a column, or a column with the columns that break its ties in the same direction, so that pages by offset
+// neither repeat nor skip rows that share the sorted value
+interface OrderColumns {
+  column: string;
+  tieBreak: readonly string[];
+}
+type OrderEntry = string | OrderColumns;
+
 // What a request may order on, per entity: the `orderBy` of the request (a value of a GraphQL ordering enum) mapped to
 // the column it sorts, qualified with its table or the alias of the query. An `orderBy` that is not listed is refused
 // (getOrderColumn); nothing falls back to using the value as a column. An entity with no list refuses every `orderBy`.
 // One list per table: the two queries backed by `User` sort on the same columns, so they share it.
-// An entry is a column, or a column with the columns that break its ties in the same direction, so that pages by offset
-// neither repeat nor skip rows that share the sorted value
-type OrderEntry = string | { column: string; tieBreak: readonly string[] };
-
 const ORDER_ALLOW_LISTS = {
   Competitor: {
     [CompetitorOrdering.Name]: 'Competitor.name',
@@ -707,11 +711,6 @@ const ORDER_ALLOW_LISTS = {
 } satisfies Record<string, Record<string, OrderEntry>>;
 
 // Maps rather than the objects themselves: a value such as `constructor` must not find anything
-interface OrderColumns {
-  column: string;
-  tieBreak: readonly string[];
-}
-
 const ORDER_COLUMNS_BY_SCOPE = new Map<string, Map<string, OrderColumns>>(
   Object.entries(ORDER_ALLOW_LISTS).map(([scope, allowList]) => [
     scope,
