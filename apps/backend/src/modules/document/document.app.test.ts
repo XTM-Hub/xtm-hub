@@ -12,6 +12,11 @@ import {
   it,
   vi,
 } from 'vitest';
+import {
+  buildImageUpload,
+  GIF_CONTENT,
+  HTML_CONTENT,
+} from '../../../tests/helper/image-upload.fixture';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
   requestContextSimpleUserFiligran2,
@@ -102,6 +107,10 @@ describe('documentApp', () => {
     file: mockFileUpload,
     promise: Promise.resolve(mockFileUpload),
   };
+
+  // A logo or an image is read for its leading bytes, unlike the source document
+  const mockPictureUpload = buildImageUpload();
+  const mockFakePictureUpload = buildImageUpload({ content: HTML_CONTENT });
 
   const documentData = {
     short_description: 'short_description',
@@ -355,8 +364,8 @@ describe('documentApp', () => {
         metadata: integrationMetadata,
         serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
         sourceDocument: mockUpload,
-        images: [mockUpload],
-        logo: mockUpload,
+        images: [mockPictureUpload],
+        logo: mockPictureUpload,
       });
 
       const children: DocumentImage[] =
@@ -377,6 +386,35 @@ describe('documentApp', () => {
       expect(createdDocument).toBeDefined();
       expect(image).toBeDefined();
       expect(logo).toBeDefined();
+    });
+
+    it('should store a logo whose bytes are a GIF declared as image/gif', async () => {
+      // Given
+      const gifLogo = buildImageUpload({
+        content: GIF_CONTENT,
+        mimetype: 'image/gif',
+        filename: 'logo.gif',
+      });
+
+      // When
+      const createdDocument = await DocumentApp.createDocument({
+        input: documentData,
+        metadata: integrationMetadata,
+        serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        sourceDocument: mockUpload,
+        logo: gifLogo,
+      });
+
+      // Then
+      const children = (await DocumentChildrenDomain.loadChildrenDocuments(
+        createdDocument.id,
+        DOCUMENT_IMAGE_METADATA_KEYS
+      )) as unknown as DocumentImage[];
+      expect(
+        children.filter(
+          ({ image_type }) => image_type === DocumentImageType.Logo
+        )
+      ).toHaveLength(1);
     });
 
     it('should send a create telemetry event when creating a document', async () => {
@@ -414,6 +452,38 @@ describe('documentApp', () => {
         service_type: undefined,
       });
     });
+
+    it.each`
+      field      | uploads
+      ${'logo'}  | ${{ logo: mockFakePictureUpload }}
+      ${'image'} | ${{ images: [mockPictureUpload, mockFakePictureUpload] }}
+    `(
+      'should throw InvalidImageFile and store nothing when a $field does not match its declared type',
+      async ({ uploads }) => {
+        // Given
+        const processUploadsSpy = vi.spyOn(
+          DocumentUploadsHelper,
+          'processUploads'
+        );
+        const createFileSpy = vi.spyOn(MinIOClient, 'createFile');
+        const slug = `fake-picture-${uuidv4()}`;
+
+        // When
+        const call = DocumentApp.createDocument({
+          input: { ...documentData, slug },
+          metadata: integrationMetadata,
+          serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+          sourceDocument: mockUpload,
+          ...uploads,
+        });
+
+        // Then
+        await expect(call).rejects.toThrow(ErrorCode.InvalidImageFile);
+        expect(processUploadsSpy).not.toHaveBeenCalled();
+        expect(createFileSpy).not.toHaveBeenCalled();
+        expect(await TestHelper.document.load({ slug })).toBeUndefined();
+      }
+    );
 
     it('should throw InvalidDocumentCreationStatus and write or upload nothing when the status is published', async () => {
       // Given
@@ -758,6 +828,64 @@ describe('documentApp', () => {
       });
     });
 
+    it.each`
+      field      | uploads
+      ${'logo'}  | ${{ logo: mockFakePictureUpload }}
+      ${'image'} | ${{ images: [mockFakePictureUpload] }}
+    `(
+      'should throw InvalidImageFile and change nothing when a $field does not match its declared type',
+      async ({ uploads }) => {
+        // Given
+        const documentWithImage = await TestHelper.document.createInStatus({
+          input: { ...baseDocumentData, slug: `with-image-${uuidv4()}` },
+          metadata: integrationMetadata,
+          serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+          images: [mockPictureUpload],
+        });
+        const processUploadsSpy = vi.spyOn(
+          DocumentUploadsHelper,
+          'processUploads'
+        );
+        processUploadsSpy.mockClear();
+        const deleteFileSpy = vi.spyOn(MinIOClient, 'deleteFile');
+        const createFileSpy = vi.spyOn(MinIOClient, 'createFile');
+        createFileSpy.mockClear();
+        // The mocked processUploads answers every call, so the setup also created a logo child
+        const loadChildrenIds = async () =>
+          (
+            await DocumentChildrenDomain.loadChildrenDocuments(
+              documentWithImage.id,
+              DOCUMENT_IMAGE_METADATA_KEYS
+            )
+          )
+            .map(({ id }) => id)
+            .sort();
+        const childrenIdsBefore = await loadChildrenIds();
+
+        // When
+        const call = DocumentApp.updateDocument({
+          parentDocumentId: documentWithImage.id,
+          serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+          metadata: integrationMetadata,
+          sourceDocument: mockUpload,
+          existingImageIds: [],
+          input: { ...baseDocumentData, name: 'renamed' },
+          ...uploads,
+        });
+
+        // Then
+        await expect(call).rejects.toThrow(ErrorCode.InvalidImageFile);
+        expect(processUploadsSpy).not.toHaveBeenCalled();
+        expect(deleteFileSpy).not.toHaveBeenCalled();
+        expect(createFileSpy).not.toHaveBeenCalled();
+        expect(
+          await TestHelper.document.load({ id: documentWithImage.id })
+        ).toMatchObject({ name: documentWithImage.name });
+        expect(childrenIdsBefore).not.toHaveLength(0);
+        expect(await loadChildrenIds()).toEqual(childrenIdsBefore);
+      }
+    );
+
     it('should add a logo document when logo file is provided', async () => {
       // When
       const result = await DocumentApp.updateDocument({
@@ -767,7 +895,7 @@ describe('documentApp', () => {
         sourceDocument: mockUpload,
         existingImageIds: [],
         input: baseDocumentData,
-        logo: mockUpload,
+        logo: mockPictureUpload,
       });
 
       const children = (await DocumentChildrenDomain.loadChildrenDocuments(
@@ -846,7 +974,7 @@ describe('documentApp', () => {
           metadata,
           serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
           sourceDocument: mockUpload,
-          images: [mockUpload],
+          images: [mockPictureUpload],
         });
 
         vi.spyOn(MinIOClient, 'createFile').mockResolvedValue({
