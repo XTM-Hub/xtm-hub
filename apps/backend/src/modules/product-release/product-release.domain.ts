@@ -4,7 +4,7 @@ import {
   ProductReleaseStatus,
 } from '../../__generated__/resolvers-types';
 import { withTransaction } from '../../context/database.context';
-import { DocumentId } from '../../model/kanel/public/Document';
+import Document, { DocumentId } from '../../model/kanel/public/Document';
 import { EpicId } from '../../model/kanel/public/Epic';
 import ProductRelease, {
   ProductReleaseId,
@@ -25,10 +25,35 @@ export type ProductReleaseSectionModel = ProductReleaseSection & {
 
 export const SingleDraftIndexName = 'product_release_single_draft';
 
+export type StoredDocument = Pick<Document, 'id' | 'minio_name'>;
+
+const OWNER_COLUMN_OF_IMAGE_LINK = {
+  ProductReleaseSection_Document: 'product_release_section_id',
+  ProductRelease_Document: 'product_release_id',
+} as const;
+
+const loadLinkedDocumentsExcept = (
+  linkTable: keyof typeof OWNER_COLUMN_OF_IMAGE_LINK,
+  ownerId: ProductReleaseSectionId | ProductReleaseId,
+  keptDocumentIds: DocumentId[]
+): Promise<StoredDocument[]> =>
+  db<StoredDocument>(linkTable)
+    .join('Document', 'Document.id', `${linkTable}.document_id`)
+    .where(`${linkTable}.${OWNER_COLUMN_OF_IMAGE_LINK[linkTable]}`, ownerId)
+    .whereNotIn('Document.id', keptDocumentIds)
+    .select('Document.id', 'Document.minio_name');
+
 export const ProductReleaseDomain = {
   loadDraftProductRelease: (): Promise<ProductReleaseModel | undefined> =>
     db<ProductRelease>('ProductRelease')
       .where({ status: ProductReleaseStatus.Draft })
+      .first(),
+
+  loadProductReleaseById: (
+    productReleaseId: ProductReleaseId
+  ): Promise<ProductRelease | undefined> =>
+    db<ProductRelease>('ProductRelease')
+      .where({ id: productReleaseId })
       .first(),
 
   loadSectionsByReleaseId: (
@@ -131,4 +156,24 @@ export const ProductReleaseDomain = {
       .first();
     return release?.status;
   },
+
+  loadSectionDocumentsExcept: (
+    sectionId: ProductReleaseSectionId,
+    keptDocumentIds: DocumentId[]
+  ): Promise<StoredDocument[]> =>
+    loadLinkedDocumentsExcept(
+      'ProductReleaseSection_Document',
+      sectionId,
+      keptDocumentIds
+    ),
+
+  loadReleaseDocumentsExcept: (
+    productReleaseId: ProductReleaseId,
+    keptDocumentIds: DocumentId[]
+  ): Promise<StoredDocument[]> =>
+    loadLinkedDocumentsExcept(
+      'ProductRelease_Document',
+      productReleaseId,
+      keptDocumentIds
+    ),
 };
