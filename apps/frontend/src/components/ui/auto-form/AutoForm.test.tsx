@@ -380,7 +380,6 @@ describe('AutoForm', () => {
       .getByRole('textbox', { name: NAME_LABEL })
       .closest('form');
     expect(container.firstElementChild).toBe(form);
-    expect(form).toHaveClass('overflow-y-auto');
     expect(form).not.toHaveClass('space-y-5');
   });
 

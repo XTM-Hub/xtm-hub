@@ -32,7 +32,7 @@ interface ServicePictureUpload {
   isLogo: boolean;
 }
 
-// Scoped to the service: another panel uploading a picture of another service is not this panel's save
+// Scoped to the service, so another service's upload does not make this panel busy
 const addServicePictureMutationKey = (serviceInstanceId?: string) => [
   'addServicePicture',
   serviceInstanceId,

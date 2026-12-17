@@ -1,25 +1,9 @@
 import VotableFeatureForm from '@/components/admin/voting-round/VotableFeatureForm';
-import { SheetWithPreventingDialog } from '@/components/ui/SheetWithPreventingDialog';
-import testRender from '@/utils/test/test-render';
+import { createRenderInSheet } from '@/utils/test/render-in-sheet';
 import { FiligranProduct } from '@graphql/generated';
 import { screen, waitFor } from '@testing-library/react';
-import { type ReactNode } from 'react';
-import { type Mock } from 'vitest';
 
-// The form runs in a panel: Cancel closes it through the panel
-const renderInSheet = (
-  form: ReactNode,
-  { busy = false, setOpen = vi.fn() }: { busy?: boolean; setOpen?: Mock } = {}
-) =>
-  testRender(
-    <SheetWithPreventingDialog
-      open
-      busy={busy}
-      setOpen={setOpen}
-      title="VotableFeature">
-      {form}
-    </SheetWithPreventingDialog>
-  );
+const renderInSheet = createRenderInSheet('VotableFeature');
 
 vi.mock('@/components/admin/use-case/use-use-cases', () => ({
   useUseCases: () => [

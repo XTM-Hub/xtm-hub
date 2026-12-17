@@ -101,7 +101,7 @@ describe('EditRolePortal', () => {
 
     await user.click(screen.getByRole('button', { name: 'Utils.Cancel' }));
 
-    expect(onClose).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
     expect(
       screen.queryByText('DialogActions.PreventSheetTitle')
     ).not.toBeInTheDocument();
