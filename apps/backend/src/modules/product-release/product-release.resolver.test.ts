@@ -12,6 +12,7 @@ import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
 import { ProductReleaseSectionId } from '../../model/kanel/public/ProductReleaseSection';
 import { ADMIN_UUID } from '../../portal.const';
 import * as FeatureFlagUtil from '../../utils/feature-flag.util';
+import { assertUuid } from '../../utils/uuid.util';
 
 const SECTION_DESCRIPTION = 'What is new in OpenCTI';
 
@@ -66,9 +67,7 @@ describe('productRelease sections field', () => {
       status: ProductReleaseStatus.Draft,
     });
     createdReleaseIds.push(draft.id);
-    // The id is already encoded because the loader is stubbed
-    const sectionId = toGlobalId(
-      'ProductReleaseSection',
+    const sectionId = assertUuid<ProductReleaseSectionId>(
       'c0ffee00-0000-4000-8000-000000000001'
     );
     const load = vi
@@ -78,7 +77,8 @@ describe('productRelease sections field', () => {
       )
       .mockResolvedValue([
         {
-          id: sectionId as ProductReleaseSectionId,
+          __typename: 'ProductReleaseSection',
+          id: sectionId,
           product_release_id: draft.id,
           product: FiligranProduct.Opencti,
           description: SECTION_DESCRIPTION,
@@ -104,7 +104,7 @@ describe('productRelease sections field', () => {
       draftProductRelease: {
         sections: [
           {
-            id: sectionId,
+            id: toGlobalId('ProductReleaseSection', sectionId),
             product: FiligranProduct.Opencti,
             description: SECTION_DESCRIPTION,
             shared_at: null,

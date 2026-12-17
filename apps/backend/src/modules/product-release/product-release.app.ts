@@ -48,6 +48,9 @@ const validateProductReleaseSectionEpicIds = async (
   return uniqueIds;
 };
 
+const MIN_PRODUCT_RELEASES_PAGE_SIZE = 1;
+const MAX_PRODUCT_RELEASES_PAGE_SIZE = 20;
+
 export type ProductReleaseModel = ProductRelease & {
   __typename?: 'ProductRelease';
 };
@@ -71,7 +74,13 @@ export const ProductReleaseApp = {
     args: QueryProductReleasesArgs
   ): Promise<ProductReleaseModelConnection> =>
     ProductReleaseDomain.loadPublishedProductReleases<ProductReleaseModelConnection>(
-      args
+      {
+        ...args,
+        first: Math.min(
+          Math.max(args.first, MIN_PRODUCT_RELEASES_PAGE_SIZE),
+          MAX_PRODUCT_RELEASES_PAGE_SIZE
+        ),
+      }
     ),
 
   createProductRelease: async (): Promise<ProductReleaseModel> => {

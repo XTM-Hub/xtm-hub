@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
   FiligranProduct,
@@ -16,12 +16,37 @@ import {
   ProductReleaseProducts,
   ProductReleaseSectionDescriptionMaxLength,
 } from './product-release.const';
+import { ProductReleaseDomain } from './product-release.domain';
 
 const CREATED_AT = new Date('2026-12-01T10:00:00.000Z');
 const EXTERNAL_PUBLISHED_AT = new Date('2026-12-20T10:00:00.000Z');
 const SHARED_AT = new Date('2026-12-10T10:00:00.000Z');
 const SAVED_DESCRIPTION = '<p>Saved</p>';
 const UNKNOWN_EPIC_ID = '0f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b';
+
+describe('loadPublishedProductReleases', () => {
+  it('should ask the domain for a page between 1 and 20 releases', async () => {
+    // Given
+    const load = vi
+      .spyOn(ProductReleaseDomain, 'loadPublishedProductReleases')
+      .mockResolvedValue({ totalCount: 0, edges: [] });
+
+    // When
+    await ProductReleaseApp.loadPublishedProductReleases({
+      first: -1,
+      searchTerm: 'zebra',
+    });
+    await ProductReleaseApp.loadPublishedProductReleases({
+      first: 21,
+      searchTerm: 'zebra',
+    });
+
+    // Then
+    expect(load).toHaveBeenNthCalledWith(1, { first: 1, searchTerm: 'zebra' });
+    expect(load).toHaveBeenNthCalledWith(2, { first: 20, searchTerm: 'zebra' });
+    load.mockRestore();
+  });
+});
 
 describe('getDate', () => {
   it.each([
