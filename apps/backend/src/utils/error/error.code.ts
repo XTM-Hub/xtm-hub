@@ -55,6 +55,7 @@ export enum ForbiddenErrorCode {
   VotingRoundClosed = 'VOTING_ROUND_CLOSED',
   DeleteVotingRoundBlockedByVotes = 'DELETE_VOTING_ROUND_BLOCKED_BY_VOTES',
   DeleteVotableFeatureBlockedByVotes = 'DELETE_VOTABLE_FEATURE_BLOCKED_BY_VOTES',
+  DeleteEpicBlockedByProductRelease = 'DELETE_EPIC_BLOCKED_BY_PRODUCT_RELEASE',
   VotableFeatureProductLocked = 'VOTABLE_FEATURE_PRODUCT_LOCKED',
   CopyFeaturesFromAnotherRoadmap = 'COPY_FEATURES_FROM_ANOTHER_ROADMAP',
   OpenVotingRoundWithoutActiveFeature = 'OPEN_VOTING_ROUND_WITHOUT_ACTIVE_FEATURE',
@@ -117,6 +118,9 @@ export enum BadRequestErrorCode {
   InvalidSaasPlatformContractEndRange = 'INVALID_SAAS_PLATFORM_CONTRACT_END_RANGE',
   InvalidIdentifier = 'INVALID_IDENTIFIER',
   InvalidInput = 'INVALID_INPUT',
+  ProductReleaseSectionShared = 'PRODUCT_RELEASE_SECTION_SHARED',
+  ProductReleaseSectionDescriptionTooLong = 'PRODUCT_RELEASE_SECTION_DESCRIPTION_TOO_LONG',
+  InvalidProductReleaseEpic = 'INVALID_PRODUCT_RELEASE_EPIC',
 }
 
 export enum UnknownErrorCode {
@@ -173,6 +177,7 @@ export enum AlreadyExistsErrorCode {
   DeploymentFeedbackAlreadyExists = 'DEPLOYMENT_FEEDBACK_ALREADY_EXISTS',
   SSOGroupRolePortalAlreadyExists = 'SSO_GROUP_ROLE_PORTAL_ALREADY_EXISTS',
   RolePortalAlreadyExists = 'ROLE_PORTAL_ALREADY_EXISTS',
+  ProductReleaseDraftAlreadyExists = 'PRODUCT_RELEASE_DRAFT_ALREADY_EXISTS',
 }
 
 export enum NotFoundErrorCode {

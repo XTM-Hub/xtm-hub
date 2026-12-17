@@ -177,6 +177,7 @@ type Query {
   userServiceFromSubscription(first: Int!, after: ID, orderBy: UserServiceOrdering!, orderMode: OrderingMode!, subscription_id: SubscriptionId!): UserServiceConnection
   epics(first: Int!, after: ID, orderBy: EpicOrdering!, orderMode: OrderingMode!, searchTerm: String): EpicConnection
   countEpicsPerTimeline: [EpicCountPerTimeline!]!
+  activeUnfinishedEpics(product: FiligranProduct!): [Epic!]!
 }
 
 type Mutation {
@@ -250,6 +251,8 @@ type Mutation {
   login(email: String!, password: String): User
   logout: ID!
   contactUs(message: String, platformId: ID, platformIdentifier: PlatformIdentifier, deploymentRequestType: DeploymentRequestDeploymentType): Success!
+  createProductRelease: ProductRelease!
+  updateProductReleaseSection(id: ID!, description: String!, epicIds: [ID!]!): ProductReleaseSection!
   registerPlatform(input: RegisterPlatformInput!): RegistrationResponse!
   unregisterPlatform(input: UnregisterPlatformInput!): Success!
 
@@ -1597,6 +1600,7 @@ type ProductReleaseSection implements Node {
   product: FiligranProduct!
   description: String!
   shared_at: Date
+  epics: [Epic!]!
 }
 
 enum PlatformConfigurationStatus {

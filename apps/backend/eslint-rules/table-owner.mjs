@@ -63,7 +63,11 @@ const TABLE_OWNERS = {
     'Manifest_Document',
     'ManifestRebuildQueue',
   ],
-  'product-release': ['ProductRelease', 'ProductReleaseSection'],
+  'product-release': [
+    'ProductRelease',
+    'ProductReleaseSection',
+    'ProductReleaseSection_Epic',
+  ],
   'saas-manager-instance': ['SaasManagerInstance'],
   'xtm-platform-roadmap': ['Epic'],
 };

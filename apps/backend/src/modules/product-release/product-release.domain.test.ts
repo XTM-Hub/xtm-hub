@@ -4,12 +4,29 @@ import {
   FiligranProduct,
   ProductReleaseStatus,
 } from '../../__generated__/resolvers-types';
+import { EpicId, EpicMutator } from '../../model/kanel/public/Epic';
 import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
+import { ProductReleaseSectionId } from '../../model/kanel/public/ProductReleaseSection';
+import { ADMIN_UUID } from '../../portal.const';
+import { ProductReleaseProducts } from './product-release.const';
 import { ProductReleaseDomain } from './product-release.domain';
 
 const EXTERNAL_PUBLISHED_AT = new Date('2026-12-20T10:00:00.000Z');
 
 const createdReleaseIds: ProductReleaseId[] = [];
+const createdEpicIds: EpicId[] = [];
+
+const givenEpic = async (data: EpicMutator) => {
+  const epic = await TestHelper.epic.create({
+    uploader_id: ADMIN_UUID,
+    ...data,
+  });
+  if (!epic) {
+    throw new Error('The epic was not created');
+  }
+  createdEpicIds.push(epic.id);
+  return epic;
+};
 
 const givenRelease = async (status: ProductReleaseStatus) => {
   const release = await TestHelper.productRelease.create({
@@ -24,6 +41,9 @@ const givenRelease = async (status: ProductReleaseStatus) => {
 afterEach(async () => {
   for (const id of createdReleaseIds.splice(0)) {
     await TestHelper.productRelease.delete({ id });
+  }
+  for (const id of createdEpicIds.splice(0)) {
+    await TestHelper.epic.delete({ id });
   }
 });
 
@@ -111,5 +131,65 @@ describe('loadSectionsByReleaseId', () => {
         product: FiligranProduct.Openaev,
       },
     ]);
+  });
+  it('should return the sections in the display order when they were created in another order', async () => {
+    // Given
+    const release = await givenRelease(ProductReleaseStatus.Draft);
+    for (const product of [...ProductReleaseProducts].reverse()) {
+      await TestHelper.productReleaseSection.create({
+        product_release_id: release.id,
+        product,
+      });
+    }
+
+    // When
+    const result = await ProductReleaseDomain.loadSectionsByReleaseId(
+      release.id
+    );
+
+    // Then
+    expect(result.map(({ product }) => product)).toEqual([
+      FiligranProduct.Xtmone,
+      FiligranProduct.Opencti,
+      FiligranProduct.Openaev,
+      FiligranProduct.Xtmhub,
+    ]);
+  });
+});
+
+describe('replaceSectionEpics', () => {
+  const givenLinkedEpic = async (
+    sectionId: ProductReleaseSectionId
+  ): Promise<EpicId> => {
+    const epic = await givenEpic({ products: [FiligranProduct.Opencti] });
+    await TestHelper.productReleaseSectionEpic.create({
+      product_release_section_id: sectionId,
+      epic_id: epic.id,
+    });
+    return epic.id;
+  };
+
+  const givenSection = async () => {
+    const release = await givenRelease(ProductReleaseStatus.Draft);
+    return TestHelper.productReleaseSection.create({
+      product_release_id: release.id,
+      product: FiligranProduct.Opencti,
+    });
+  };
+
+  it('should unlink every epic of the section when the list is empty', async () => {
+    // Given
+    const section = await givenSection();
+    await givenLinkedEpic(section.id);
+    await givenLinkedEpic(section.id);
+
+    // When
+    await ProductReleaseDomain.replaceSectionEpics(section.id, []);
+
+    // Then
+    const links = await TestHelper.productReleaseSectionEpic.loadAll({
+      product_release_section_id: section.id,
+    });
+    expect(links).toEqual([]);
   });
 });
