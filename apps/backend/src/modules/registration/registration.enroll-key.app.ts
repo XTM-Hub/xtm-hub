@@ -211,8 +211,9 @@ const enrollRegistrationKey = async (
         return PlatformKeyEnrollmentStatus.Enrolled;
       }
     } catch (error) {
-      // Another registration of this platform and tenant holds the key: an active one, or one that went inactive
-      // without being unregistered (a stale OpenAEV tenant, a removed deployment), which may come back with its key.
+      // Another registration of this platform and tenant holds the key: an active one, one that went inactive
+      // without being unregistered (a stale OpenAEV tenant, a removed deployment), which may come back with its key,
+      // or an unregistered one, which keeps its key until it is registered again.
       if (!isUniqueConstraintViolation(error, PLATFORM_KEY_UNIQUE_CONSTRAINT)) {
         throw error;
       }

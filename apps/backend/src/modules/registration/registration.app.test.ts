@@ -67,6 +67,7 @@ import {
   ErrorCode,
   ForbiddenErrorCode,
   NotFoundErrorCode,
+  UnauthenticatedErrorCode,
 } from '../../utils/error/error.code';
 import { RequiredPlatformVersions } from '../../utils/required-platform-version';
 import { DeploymentApp } from '../deployment/deployment.app';
@@ -1943,19 +1944,25 @@ describe('registration app', () => {
           async ({ unregister }) => {
             // Given
             const key = await enrollKey();
+            const authenticateWithKey = async () =>
+              authenticatePlatform({
+                headers: TestHelper.keyedPlatformCaller.assertionHeaders(
+                  await key.sign()
+                ),
+              });
+            expect(await authenticateWithKey()).toMatchObject({
+              outcome: PlatformAuthenticationOutcome.AUTHENTICATED,
+            });
             await unregister();
 
             // When
-            const authentication = await authenticatePlatform({
-              headers: TestHelper.keyedPlatformCaller.assertionHeaders(
-                await key.sign()
-              ),
-            });
+            const authentication = await authenticateWithKey();
 
             // Then
-            expect(authentication.outcome).toBe(
-              PlatformAuthenticationOutcome.REFUSED
-            );
+            expect(authentication).toMatchObject({
+              outcome: PlatformAuthenticationOutcome.REFUSED,
+              code: UnauthenticatedErrorCode.PlatformKeyMismatch,
+            });
           }
         );
 
