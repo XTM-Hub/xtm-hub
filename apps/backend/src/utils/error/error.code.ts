@@ -55,6 +55,7 @@ export enum ForbiddenErrorCode {
   VotingRoundClosed = 'VOTING_ROUND_CLOSED',
   DeleteVotingRoundBlockedByVotes = 'DELETE_VOTING_ROUND_BLOCKED_BY_VOTES',
   DeleteVotableFeatureBlockedByVotes = 'DELETE_VOTABLE_FEATURE_BLOCKED_BY_VOTES',
+  DeleteEpicBlockedByProductRelease = 'DELETE_EPIC_BLOCKED_BY_PRODUCT_RELEASE',
   VotableFeatureProductLocked = 'VOTABLE_FEATURE_PRODUCT_LOCKED',
   CopyFeaturesFromAnotherRoadmap = 'COPY_FEATURES_FROM_ANOTHER_ROADMAP',
   OpenVotingRoundWithoutActiveFeature = 'OPEN_VOTING_ROUND_WITHOUT_ACTIVE_FEATURE',
@@ -75,6 +76,7 @@ export enum BadRequestErrorCode {
   DeploymentRequestStatusUpdateNotAllowed = 'DEPLOYMENT_REQUEST_STATUS_UPDATE_NOT_ALLOWED',
   InvalidPlatformId = 'INVALID_PLATFORM_ID',
   InvalidPlatformKeyEnrollment = 'INVALID_PLATFORM_KEY_ENROLLMENT',
+  InvalidPlatformPublicKey = 'INVALID_PLATFORM_PUBLIC_KEY',
   InvalidPlatformVersion = 'INVALID_PLATFORM_VERSION',
   InvalidReleaseDate = 'INVALID_RELEASE_DATE',
   ServiceGroupsLinkedToMultipleServiceInstances = 'SERVICE_GROUPS_LINKED_TO_MULTIPLE_SERVICE_INSTANCES',
@@ -117,6 +119,9 @@ export enum BadRequestErrorCode {
   InvalidSaasPlatformContractEndRange = 'INVALID_SAAS_PLATFORM_CONTRACT_END_RANGE',
   InvalidIdentifier = 'INVALID_IDENTIFIER',
   InvalidInput = 'INVALID_INPUT',
+  ProductReleaseSectionShared = 'PRODUCT_RELEASE_SECTION_SHARED',
+  ProductReleaseSectionDescriptionTooLong = 'PRODUCT_RELEASE_SECTION_DESCRIPTION_TOO_LONG',
+  InvalidProductReleaseEpic = 'INVALID_PRODUCT_RELEASE_EPIC',
 }
 
 export enum UnknownErrorCode {
@@ -169,10 +174,13 @@ export enum AlreadyExistsErrorCode {
   OrganizationSameDomainExists = 'ORGANIZATION_SAME_DOMAIN_EXISTS',
   DocumentUniqueSlugError = 'DOCUMENT_UNIQUE_SLUG_ERROR',
   FreeTrialAlreadyExists = 'FREE_TRIAL_ALREADY_EXISTS',
+  PlatformPublicKeyAlreadyEnrolled = 'PLATFORM_PUBLIC_KEY_ALREADY_ENROLLED',
+  PlatformAlreadyRegistered = 'PLATFORM_ALREADY_REGISTERED',
   CompetitorDomainAlreadyExists = 'COMPETITOR_DOMAIN_ALREADY_EXISTS',
   DeploymentFeedbackAlreadyExists = 'DEPLOYMENT_FEEDBACK_ALREADY_EXISTS',
   SSOGroupRolePortalAlreadyExists = 'SSO_GROUP_ROLE_PORTAL_ALREADY_EXISTS',
   RolePortalAlreadyExists = 'ROLE_PORTAL_ALREADY_EXISTS',
+  ProductReleaseDraftAlreadyExists = 'PRODUCT_RELEASE_DRAFT_ALREADY_EXISTS',
 }
 
 export enum NotFoundErrorCode {

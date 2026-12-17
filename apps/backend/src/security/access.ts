@@ -5,6 +5,7 @@ import {
   MethodType,
   SecuryQueryOpts,
 } from '../../knexfile';
+import { requestContext } from '../context/request.context';
 import { CAPABILITY_BYPASS } from '../portal.const';
 import { TypedNode } from '../pub';
 
@@ -43,6 +44,12 @@ export const isUserGranted = (
 
 export const isUserAdminPlatform = (user: UserLoadUserBy) =>
   !!user && user.capabilities.some((c) => c.id === CAPABILITY_BYPASS.id);
+
+export const isRequesterAdminPlatform = () => {
+  const user = requestContext.get()?.user;
+
+  return !!user && isUserAdminPlatform(user);
+};
 /**
  * This method will filter every event to distribute real time data to users that have access to it
  * Data event must be consistent to provide all information needed to infer security access.

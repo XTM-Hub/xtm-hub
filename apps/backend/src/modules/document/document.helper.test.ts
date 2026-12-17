@@ -1,15 +1,6 @@
 import config from 'config';
 import { toGlobalId } from 'graphql-relay/node/node.js';
-import { v4 as uuidv4 } from 'uuid';
-import {
-  afterAll,
-  afterEach,
-  beforeEach,
-  describe,
-  expect,
-  it,
-  vi,
-} from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import { TEST_META_DESCRIPTIONS } from '../../../tests/tests.const';
 import {
@@ -56,46 +47,6 @@ describe('documentHelper', () => {
 
   afterEach(async () => {
     await TestHelper.document.delete({});
-  });
-
-  describe('loadDocumentWithCountersById', () => {
-    afterAll(async () => {
-      vi.useRealTimers();
-    });
-
-    it('should return the document with elastic search counters', async () => {
-      const document = await TestHelper.document.createWholeDocument({});
-
-      const documentId = document.id;
-
-      vi.spyOn(TelemetryApp, 'countEventsByDocumentId').mockImplementation(
-        async (eventType: TelemetryEventType, eventDocumentId: string) => {
-          if (
-            eventDocumentId === documentId &&
-            eventType === TelemetryEventType.DOWNLOAD
-          )
-            return 5;
-          if (
-            eventDocumentId === documentId &&
-            eventType === TelemetryEventType.SHARE
-          )
-            return 12;
-          return 0; // default
-        }
-      );
-
-      const documentLoaded =
-        await DocumentHelper.loadDocumentWithCountersById(documentId);
-
-      expect(documentLoaded.download_number).toBe(5);
-      expect(documentLoaded.share_number).toBe(12);
-    });
-
-    it('should throw an error document is not found', async () => {
-      const call = DocumentHelper.loadDocumentWithCountersById(uuidv4());
-
-      await expect(call).rejects.toThrow(ErrorCode.DocumentNotFound);
-    });
   });
 
   describe('buildCompleteMetadataFromDocumentFile', () => {

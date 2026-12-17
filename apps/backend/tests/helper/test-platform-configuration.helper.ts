@@ -8,7 +8,10 @@ import {
 import PlatformConfigurationModel, {
   PlatformConfigurationMutator,
 } from '../../src/model/kanel/public/PlatformConfiguration';
-import { ServiceInstanceId } from '../../src/model/kanel/public/ServiceInstance';
+import ServiceInstance, {
+  ServiceInstanceId,
+} from '../../src/model/kanel/public/ServiceInstance';
+import Subscription from '../../src/model/kanel/public/Subscription';
 import { PlatformConfigurationInput } from '../../src/modules/registration/registration.domain';
 import { contextRegistererUserSecondOrga } from '../tests.const';
 
@@ -63,6 +66,34 @@ export const TestPlatformConfigurationHelper = {
         .where(field)
         .select('*')
         .first();
+    },
+    loadMany: async (
+      field: PlatformConfigurationMutator
+    ): Promise<PlatformConfigurationModel[]> =>
+      db<PlatformConfigurationModel[]>('PlatformConfiguration')
+        .where(field)
+        .select('*'),
+    // Deletes what registerPlatform created for a platform: its registrations, their subscriptions and service
+    // instances.
+    deleteRegistrationsOfPlatform: async (platformId: string) => {
+      const registrations: Pick<
+        PlatformConfigurationModel,
+        'service_instance_id'
+      >[] = await db<PlatformConfigurationModel>('PlatformConfiguration')
+        .where('platform_id', '=', platformId)
+        .select('service_instance_id');
+      const serviceInstanceIds = registrations.map(
+        ({ service_instance_id }) => service_instance_id
+      );
+      await db<PlatformConfigurationModel>('PlatformConfiguration')
+        .whereIn('service_instance_id', serviceInstanceIds)
+        .del();
+      await db<Subscription>('Subscription')
+        .whereIn('service_instance_id', serviceInstanceIds)
+        .del();
+      await db<ServiceInstance>('ServiceInstance')
+        .whereIn('id', serviceInstanceIds)
+        .del();
     },
   },
 };

@@ -11,6 +11,7 @@ const ERROR_MESSAGE = 'Country is required';
 const INPUT_CLASS_NAME = 'content-compact';
 const ELEMENT_ID = 'resource_product_versions_open';
 const PAGE_TYPE = 'Library';
+const INFO_LABEL = 'About Country';
 
 interface CountryOption {
   id: string;
@@ -348,4 +349,29 @@ describe('AppCombobox', () => {
       expect(list.closest(`.${replacedLayer}`)).toBeNull();
     }
   );
+
+  it('should show the info bubble beside the label, outside the combobox name, when an info tooltip is given', () => {
+    // Given / When
+    testRender(
+      <AppCombobox
+        formField
+        label={LABEL}
+        options={OPTIONS}
+        value={null}
+        onValueChange={vi.fn()}
+        getOptionLabel={getOptionLabel}
+        isOptionEqualToValue={isOptionEqualToValue}
+        infoTooltip={
+          <span
+            role="img"
+            aria-label={INFO_LABEL}
+          />
+        }
+      />
+    );
+
+    // Then
+    expect(screen.getByRole('combobox', { name: LABEL })).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: INFO_LABEL })).toBeInTheDocument();
+  });
 });

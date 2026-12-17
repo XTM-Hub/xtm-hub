@@ -501,6 +501,69 @@ describe('facet.domain', () => {
       );
       expect(verifiedSum).toBe(1);
     });
+
+    describe('on a private instance nobody subscribes to', () => {
+      const loadVerifiedSum = async (
+        context: typeof requestContextAdminUser,
+        serviceInstanceId: ServiceInstanceId
+      ) => {
+        const facets = await requestContext.run(context, async () =>
+          FacetDomain.loadDocumentFacets({
+            serviceInstanceId,
+            documentType: OPENCTI_INTEGRATION_DOCUMENT_TYPE,
+            logicalFilters: null,
+            restrictToPublishedDocuments: true,
+          })
+        );
+        return facets.verified.reduce((sum, bucket) => sum + bucket.count, 0);
+      };
+
+      const givenHiddenServiceDocument = async () => {
+        const hiddenServiceInstance = await TestHelper.serviceInstance.create({
+          service_definition_id: SERVICES.DEFINITIONS.OPENCTI_INTEGRATIONS.ID,
+          name: `facet-hidden-${uuidv4()}`,
+          slug: `facet-hidden-${uuidv4()}`,
+          public: false,
+        });
+        createdServiceInstanceIds.push(hiddenServiceInstance.id);
+        const document = await TestHelper.document.create({
+          name: `facet-hidden-${uuidv4()}`,
+          slug: `facet-hidden-${uuidv4()}`,
+          type: OPENCTI_INTEGRATION_DOCUMENT_TYPE,
+          status: DocumentStatus.Published,
+          service_instance_id: hiddenServiceInstance.id,
+        });
+        createdDocumentIds.push(document.id);
+        await TestHelper.documentMetadata.create({
+          document_id: document.id,
+          key: DocumentMetadataKeyCode.Verified,
+          value: VERIFIED_TRUE_VALUE,
+        });
+        return hiddenServiceInstance.id;
+      };
+
+      it('should count its documents for a platform admin', async () => {
+        const serviceInstanceId = await givenHiddenServiceDocument();
+
+        const verifiedSum = await loadVerifiedSum(
+          requestContextAdminUser,
+          serviceInstanceId
+        );
+
+        expect(verifiedSum).toBe(1);
+      });
+
+      it('should not count its documents for a user of an organization that does not subscribe to it', async () => {
+        const serviceInstanceId = await givenHiddenServiceDocument();
+
+        const verifiedSum = await loadVerifiedSum(
+          requestContextSimpleUserFiligran2,
+          serviceInstanceId
+        );
+
+        expect(verifiedSum).toBe(0);
+      });
+    });
   });
 
   describe('single-query batching parity', () => {

@@ -1,15 +1,117 @@
 import { ProductReleaseStatus } from '../../__generated__/resolvers-types';
+import { withTransaction } from '../../context/database.context';
+import { EpicId } from '../../model/kanel/public/Epic';
 import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
+import ProductReleaseSection, {
+  ProductReleaseSectionId,
+} from '../../model/kanel/public/ProductReleaseSection';
+import { isUniqueConstraintViolation } from '../../utils/error/error-guard.util';
+import {
+  AlreadyExistsErrorCode,
+  BadRequestErrorCode,
+  NotFoundErrorCode,
+} from '../../utils/error/error.code';
+import { isUuid } from '../../utils/uuid.util';
+import { EpicApp } from '../xtm-platform-roadmap/epic.app';
+import {
+  ProductReleaseProducts,
+  ProductReleaseSectionDescriptionMaxLength,
+} from './product-release.const';
 import {
   ProductReleaseDomain,
   ProductReleaseModel,
+  SingleDraftIndexName,
 } from './product-release.domain';
+import { sanitizeSectionDescription } from './product-release.helper';
+
+const validateProductReleaseSectionEpicIds = async (
+  section: Pick<ProductReleaseSection, 'id' | 'product'>,
+  epicIds: readonly string[]
+): Promise<EpicId[]> => {
+  const uniqueIds = [...new Set(epicIds)];
+  if (!uniqueIds.every((id): id is EpicId => isUuid(id))) {
+    throw new Error(BadRequestErrorCode.InvalidProductReleaseEpic);
+  }
+  if (uniqueIds.length === 0) {
+    return uniqueIds;
+  }
+  const validCount = await EpicApp.countValidProductReleaseSectionEpics(
+    section,
+    uniqueIds
+  );
+  if (validCount !== uniqueIds.length) {
+    throw new Error(BadRequestErrorCode.InvalidProductReleaseEpic);
+  }
+  return uniqueIds;
+};
 
 export const ProductReleaseApp = {
   loadDraftProductRelease: () => ProductReleaseDomain.loadDraftProductRelease(),
 
   loadSections: (productReleaseId: ProductReleaseId) =>
     ProductReleaseDomain.loadSectionsByReleaseId(productReleaseId),
+
+  createProductRelease: async (): Promise<ProductReleaseModel> => {
+    try {
+      return await withTransaction(async () => {
+        const productRelease =
+          await ProductReleaseDomain.insertDraftProductRelease();
+        await ProductReleaseDomain.insertSections(
+          productRelease.id,
+          ProductReleaseProducts
+        );
+        return productRelease;
+      });
+    } catch (error) {
+      if (isUniqueConstraintViolation(error, SingleDraftIndexName)) {
+        throw new Error(
+          AlreadyExistsErrorCode.ProductReleaseDraftAlreadyExists,
+          {
+            cause: error,
+          }
+        );
+      }
+      throw error;
+    }
+  },
+
+  updateSection: async ({
+    id,
+    description,
+    epicIds,
+  }: {
+    id: ProductReleaseSectionId;
+    description: string;
+    epicIds: readonly string[];
+  }): Promise<ProductReleaseSection> => {
+    const sanitized = sanitizeSectionDescription(description);
+    if (sanitized.length > ProductReleaseSectionDescriptionMaxLength) {
+      throw new Error(
+        BadRequestErrorCode.ProductReleaseSectionDescriptionTooLong
+      );
+    }
+    return withTransaction(async () => {
+      const updated =
+        await ProductReleaseDomain.updateEditableSectionDescription(
+          id,
+          sanitized
+        );
+      if (!updated) {
+        const section = await ProductReleaseDomain.loadSectionById(id);
+        throw new Error(
+          section
+            ? BadRequestErrorCode.ProductReleaseSectionShared
+            : NotFoundErrorCode.NotFound
+        );
+      }
+      const selectedEpicIds = await validateProductReleaseSectionEpicIds(
+        updated,
+        epicIds
+      );
+      await ProductReleaseDomain.replaceSectionEpics(id, selectedEpicIds);
+      return updated;
+    });
+  },
 
   getDate: ({
     status,

@@ -1,0 +1,42 @@
+meta {
+  name: CreateProductRelease
+  type: graphql
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/graphql-api
+  body: graphql
+  auth: inherit
+}
+
+headers {
+  cookie: {{cookie}}
+}
+
+body:graphql {
+  mutation CreateProductRelease {
+    createProductRelease {
+      id
+      date
+      sections {
+        id
+        product
+        description
+      }
+    }
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
+
+docs {
+  Ensure cookie is defined in environment.
+  Requires the PRODUCT_RELEASE feature flag, and a platform admin or a member holding MANAGE_OPENCTI, MANAGE_OPENAEV,
+  MANAGE_XTMHUB or MANAGE_XTMONE on the XTM Platform Releases service.
+  Creates the draft with one empty section per product (OpenCTI, OpenAEV, XTM Hub, XTM One). Refused with
+  PRODUCT_RELEASE_DRAFT_ALREADY_EXISTS when a draft exists.
+}
