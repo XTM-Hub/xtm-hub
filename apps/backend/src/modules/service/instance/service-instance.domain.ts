@@ -26,7 +26,10 @@ import ServiceInstance, {
 } from '../../../model/kanel/public/ServiceInstance';
 import Subscription from '../../../model/kanel/public/Subscription';
 import { UserId } from '../../../model/kanel/public/User';
-import { isUserAdminPlatform } from '../../../security/access';
+import {
+  isRequesterAdminPlatform,
+  isUserAdminPlatform,
+} from '../../../security/access';
 import {
   restrictServiceInstanceToAccessible,
   restrictServiceInstanceToPublic,
@@ -229,9 +232,8 @@ export const ServiceInstanceDomain = {
     opts: QueryOpts & { includeInaccessible?: boolean | null }
   ) => {
     const { filters, searchTerm, orderBy, includeInaccessible } = opts;
-    const user = requestContext.get()?.user;
     const showEveryServiceInstance =
-      !!includeInaccessible && !!user && isUserAdminPlatform(user);
+      !!includeInaccessible && isRequesterAdminPlatform();
 
     return paginate<ServiceInstance, ServiceConnection>(
       'ServiceInstance',
@@ -394,7 +396,11 @@ export const ServiceInstanceDomain = {
   ): Promise<ServiceInstance | undefined> => {
     return db<ServiceInstance>('ServiceInstance')
       .where(field)
-      .tap(restrictServiceInstanceToAccessible)
+      .modify((queryBuilder) => {
+        if (!isRequesterAdminPlatform()) {
+          restrictServiceInstanceToAccessible(queryBuilder);
+        }
+      })
       .select('ServiceInstance.*')
       .first();
   },

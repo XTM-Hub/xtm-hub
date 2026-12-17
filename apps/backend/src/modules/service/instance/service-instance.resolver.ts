@@ -46,7 +46,7 @@ class ServiceInstanceQueries {
   > = (_, { tags }) => ServiceInstanceApp.loadLinkServiceInstancesByTags(tags);
 
   // loggedInGuard keeps visitors out: the ServiceInstance field resolvers read context.user, which a visitor does not
-  // have. The app load stays the row filter, and still refuses a platform admin on a hidden instance
+  // have. The app load stays the row filter: it refuses a hidden instance to anyone but a platform admin
   @Guarded(
     allOf(
       loggedInGuard(),
