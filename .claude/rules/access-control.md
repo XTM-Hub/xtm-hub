@@ -232,7 +232,8 @@ it, the guard follows the status of the image's release: published, a public ser
 subscribed organization (`anyOf(publicServiceInstance, subscribedGuard)` on the releases service); draft or none, the
 `serviceGuard` of the releases service with `ProductReleaseReadCapabilities`
 (`src/modules/product-release/product-release.const.ts`). A refused anonymous principal answers 401, any other refusal
-404.
+404. `/document/visualize`, `/document/get` and the `document` query never serve a release image:
+`DocumentApp.loadReadableDocument` answers `DocumentNotFound` for one.
 
 ## Personal API tokens
 
