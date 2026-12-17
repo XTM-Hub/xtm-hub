@@ -1522,6 +1522,165 @@ describe('document domain', () => {
     });
   });
 
+  describe('loadDocumentBy with accessibleOnly', () => {
+    const publicInstanceId = SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID;
+
+    beforeEach(() => {
+      requestContext.set(requestContextRegistererUserSecondOrga);
+    });
+
+    afterEach(async () => {
+      await TestHelper.serviceInstanceScene.cleanupAll();
+    });
+
+    it('should return a document of the given public service instance', async () => {
+      // Given
+      const doc = await TestHelper.document.create({
+        service_instance_id: publicInstanceId,
+        status: DocumentStatus.Published,
+      });
+
+      // When
+      const result = await DocumentDomain.loadDocumentBy(
+        {
+          id: doc.id,
+          service_instance_id: publicInstanceId,
+        },
+        { accessibleOnly: true }
+      );
+
+      // Then
+      expect(result).toMatchObject({
+        id: doc.id,
+        service_instance_id: publicInstanceId,
+      });
+    });
+
+    it('should return a document of a private service instance the organization is subscribed to', async () => {
+      // Given
+      const { serviceInstance } = await TestHelper.serviceInstanceScene.create({
+        isPublic: false,
+        subscribedBy: [TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID],
+      });
+      const doc = await TestHelper.document.create({
+        service_instance_id: serviceInstance.id,
+        status: DocumentStatus.Published,
+      });
+
+      // When
+      const result = await DocumentDomain.loadDocumentBy(
+        {
+          id: doc.id,
+          service_instance_id: serviceInstance.id,
+        },
+        { accessibleOnly: true }
+      );
+
+      // Then
+      expect(result).toMatchObject({ id: doc.id });
+      await TestHelper.document.delete({ id: doc.id });
+    });
+
+    it('should return undefined for a private service instance the organization is not subscribed to', async () => {
+      // Given
+      const { serviceInstance } = await TestHelper.serviceInstanceScene.create({
+        isPublic: false,
+        subscribedBy: [TEST_ORGANIZATIONS.FILIGRAN.ID],
+      });
+      const doc = await TestHelper.document.create({
+        service_instance_id: serviceInstance.id,
+        status: DocumentStatus.Published,
+      });
+
+      // When
+      const result = await DocumentDomain.loadDocumentBy(
+        {
+          id: doc.id,
+          service_instance_id: serviceInstance.id,
+        },
+        { accessibleOnly: true }
+      );
+
+      // Then
+      expect(result).toBeUndefined();
+      await TestHelper.document.delete({ id: doc.id });
+    });
+
+    it('should return undefined when the document belongs to another service instance', async () => {
+      // Given
+      const doc = await TestHelper.document.create({
+        service_instance_id: publicInstanceId,
+        status: DocumentStatus.Published,
+      });
+
+      // When
+      const result = await DocumentDomain.loadDocumentBy(
+        {
+          id: doc.id,
+          service_instance_id: SERVICES.INSTANCES.CUSTOM_VIEWS.ID,
+        },
+        { accessibleOnly: true }
+      );
+
+      // Then
+      expect(result).toBeUndefined();
+    });
+
+    it('should return undefined for a document without service instance', async () => {
+      // Given
+      const doc = await TestHelper.document.create({
+        service_instance_id: null,
+        status: DocumentStatus.Published,
+      });
+
+      // When
+      const result = await DocumentDomain.loadDocumentBy(
+        {
+          id: doc.id,
+          service_instance_id: publicInstanceId,
+        },
+        { accessibleOnly: true }
+      );
+
+      // Then
+      expect(result).toBeUndefined();
+    });
+
+    it.each`
+      status                         | publishedOnly | expectedFound
+      ${DocumentStatus.Draft}        | ${true}       | ${false}
+      ${DocumentStatus.InValidation} | ${true}       | ${false}
+      ${DocumentStatus.Published}    | ${true}       | ${true}
+      ${DocumentStatus.Draft}        | ${false}      | ${true}
+    `(
+      'should return $expectedFound for a $status document with publishedOnly $publishedOnly',
+      async ({
+        status,
+        publishedOnly,
+        expectedFound,
+      }: {
+        status: DocumentStatus;
+        publishedOnly: boolean;
+        expectedFound: boolean;
+      }) => {
+        // Given
+        const doc = await TestHelper.document.create({
+          service_instance_id: publicInstanceId,
+          status,
+        });
+
+        // When
+        const result = await DocumentDomain.loadDocumentBy(
+          { id: doc.id },
+          { publishedOnly }
+        );
+
+        // Then
+        expect(result !== undefined).toBe(expectedFound);
+      }
+    );
+  });
+
   describe('loadNewestDocuments', () => {
     beforeEach(async () => {
       await TestHelper.documentChildren.delete({});

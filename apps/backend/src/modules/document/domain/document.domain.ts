@@ -214,11 +214,20 @@ export const DocumentDomain = {
   },
 
   loadDocumentBy: async (
-    field: DocumentMutator
+    field: DocumentMutator,
+    { accessibleOnly = false, publishedOnly = false } = {}
   ): Promise<DocumentModel | undefined> => {
     return db<DocumentModel>('Document')
       .where(field)
       .select('Document.*')
+      .modify((qb) => {
+        if (accessibleOnly) {
+          qb.tap(restrictDocumentToAccessibleServiceInstance);
+        }
+        if (publishedOnly) {
+          qb.tap(restrictDocumentToPublished);
+        }
+      })
       .first();
   },
 

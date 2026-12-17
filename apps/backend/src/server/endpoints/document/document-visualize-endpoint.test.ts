@@ -2,18 +2,26 @@ import type { Application, Request, Response } from 'express';
 import { Readable } from 'stream';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const { loadDocumentByMock, loadServiceDefinitionMock, downloadFileMock } =
-  vi.hoisted(() => ({
-    loadDocumentByMock: vi.fn(),
-    loadServiceDefinitionMock: vi.fn(),
-    downloadFileMock: vi.fn(),
-  }));
+const {
+  loadDocumentByMock,
+  loadReadableDocumentMock,
+  loadAccessibleServiceInstanceMock,
+  downloadFileMock,
+} = vi.hoisted(() => ({
+  loadDocumentByMock: vi.fn(),
+  loadReadableDocumentMock: vi.fn(),
+  loadAccessibleServiceInstanceMock: vi.fn(),
+  downloadFileMock: vi.fn(),
+}));
 vi.mock('../../../modules/document/domain/document.domain', () => ({
   DocumentDomain: { loadDocumentBy: loadDocumentByMock },
 }));
+vi.mock('../../../modules/document/document.app', () => ({
+  DocumentApp: { loadReadableDocument: loadReadableDocumentMock },
+}));
 vi.mock('../../../modules/service/instance/service-instance.domain', () => ({
   ServiceInstanceDomain: {
-    loadServiceDefinitionByServiceInstance: loadServiceDefinitionMock,
+    loadAccessibleServiceInstanceBy: loadAccessibleServiceInstanceMock,
   },
 }));
 vi.mock('../../../context/request.context', () => ({
@@ -26,6 +34,7 @@ vi.mock('../../../utils/app-logger.util', () => ({
   logApp: { error: vi.fn(), warn: vi.fn(), info: vi.fn(), debug: vi.fn() },
 }));
 
+import { toGlobalId } from 'graphql-relay/node/node.js';
 import { buildETag } from '../shared/http-cache.util';
 import { STORED_FILE_CONTENT_SECURITY_POLICY } from '../shared/stored-file.util';
 import { documentVisualizeEndpoint } from './document-visualize-endpoint';
@@ -52,8 +61,12 @@ const getVisualizeHandler = (): Handler => {
 
 const buildRequest = (fresh = false) =>
   ({
-    params: { serviceInstanceId: 'service-instance', documentId: 'document' },
+    params: {
+      serviceInstanceId: toGlobalId('ServiceInstance', 'service-instance'),
+      documentId: toGlobalId('Document', 'document'),
+    },
     originalUrl: '/document/images/service-instance/document',
+    session: {},
     get: vi.fn(),
     fresh,
   }) as unknown as Request;
@@ -78,22 +91,48 @@ describe('documentVisualizeEndpoint images route', () => {
     mime_type: 'image/png',
     file_name: 'logo.png',
     minio_name: 'minio-name',
+    service_instance_id: 'service-instance',
   };
 
   beforeEach(() => {
     vi.clearAllMocks();
-    loadServiceDefinitionMock.mockResolvedValue({ public: true });
+    loadAccessibleServiceInstanceMock.mockResolvedValue({
+      id: 'service-instance',
+    });
     loadDocumentByMock.mockResolvedValue(image);
     downloadFileMock.mockResolvedValue(Readable.from(['image-content']));
   });
 
-  it('should return 404 when the service is not public', async () => {
-    loadServiceDefinitionMock.mockResolvedValue({ public: false });
+  it('should return 404 when the service instance is not accessible', async () => {
+    loadAccessibleServiceInstanceMock.mockResolvedValue(undefined);
     const res = buildResponse();
 
     await getImageHandler()(buildRequest(), res);
 
     expect(res.status).toHaveBeenCalledWith(404);
+    expect(downloadFileMock).not.toHaveBeenCalled();
+  });
+
+  it('should look the image up by id and by the service instance of the path, published only', async () => {
+    const res = buildResponse();
+
+    await getImageHandler()(buildRequest(), res);
+
+    expect(loadDocumentByMock).toHaveBeenCalledWith(
+      { id: 'document', service_instance_id: 'service-instance' },
+      { publishedOnly: true }
+    );
+  });
+
+  it('should return 404 when no image matches the id on the service instance of the path', async () => {
+    loadDocumentByMock.mockResolvedValue(undefined);
+    const res = buildResponse();
+
+    await getImageHandler()(buildRequest(), res);
+
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledWith({ message: 'Document not found' });
+    expect(res.setHeader).not.toHaveBeenCalled();
     expect(downloadFileMock).not.toHaveBeenCalled();
   });
 
@@ -160,9 +199,18 @@ describe('documentVisualizeEndpoint visualize route', () => {
   const STORED_FILE_CSP =
     "default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; sandbox";
 
+  const buildVisualizeRequest = () =>
+    ({
+      params: {
+        serviceInstanceId: toGlobalId('ServiceInstance', 'service-instance'),
+        filename: toGlobalId('Document', 'document'),
+      },
+      session: { user: { id: 'user-1' } },
+    }) as unknown as Request;
+
   beforeEach(() => {
     vi.clearAllMocks();
-    loadDocumentByMock.mockResolvedValue({
+    loadReadableDocumentMock.mockResolvedValue({
       id: 'document',
       mime_type: 'image/svg+xml',
       file_name: 'logo.svg',
@@ -171,21 +219,57 @@ describe('documentVisualizeEndpoint visualize route', () => {
     downloadFileMock.mockResolvedValue(Readable.from(['image-content']));
   });
 
-  it('should serve the file with a sandboxing Content-Security-Policy', async () => {
+  it('should load the document of the path before serving it', async () => {
     // Given
-    const req = {
-      params: { serviceInstanceId: 'service-instance', filename: 'document' },
-      session: { user: { id: 'user-1' } },
-    } as unknown as Request;
     const res = buildResponse();
 
     // When
-    await getVisualizeHandler()(req, res);
+    await getVisualizeHandler()(buildVisualizeRequest(), res);
+
+    // Then
+    expect(loadReadableDocumentMock).toHaveBeenCalledExactlyOnceWith(
+      'document',
+      'service-instance'
+    );
+    expect(res.setHeader).toHaveBeenCalledWith(
+      'Content-Disposition',
+      'inline; filename="logo.svg"'
+    );
+  });
+
+  it('should serve the file with a sandboxing Content-Security-Policy', async () => {
+    // Given
+    const res = buildResponse();
+
+    // When
+    await getVisualizeHandler()(buildVisualizeRequest(), res);
 
     // Then
     expect(res.setHeader).toHaveBeenCalledWith(
       'Content-Security-Policy',
       STORED_FILE_CSP
     );
+    expect(
+      res.setHeader.mock.calls.filter(
+        ([name]) => name === 'Content-Security-Policy'
+      )
+    ).toHaveLength(1);
+  });
+
+  it('should answer 404 without any header or file read when the document is refused', async () => {
+    // Given
+    loadReadableDocumentMock.mockRejectedValue(new Error('DOCUMENT_NOT_FOUND'));
+    const res = buildResponse();
+
+    // When
+    await getVisualizeHandler()(buildVisualizeRequest(), res);
+
+    // Then
+    expect(res.status).toHaveBeenCalledWith(404);
+    expect(res.json).toHaveBeenCalledExactlyOnceWith({
+      message: 'Document not found',
+    });
+    expect(res.setHeader).not.toHaveBeenCalled();
+    expect(downloadFileMock).not.toHaveBeenCalled();
   });
 });
