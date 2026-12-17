@@ -51,8 +51,11 @@ export default class NavigationMenu {
       name: groupName,
       exact: true,
     });
-    if ((await group.count()) === 0) {
-      return section.getByRole('link', { name: linkName, exact: true });
+    const link = section.getByRole('link', { name: linkName, exact: true });
+    // Waits for whichever of the two the menu renders, instead of deciding on a single early look.
+    await group.or(link).first().waitFor();
+    if (await link.isVisible()) {
+      return link;
     }
     const row = this.page.getByRole('menuitem', {
       name: linkName,

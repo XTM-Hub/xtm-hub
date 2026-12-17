@@ -30,6 +30,8 @@ export const EditTranslationsButton = () => {
         icon={<LanguageIcon className="size-4" />}
         disabled={isPending || isExiting}
         aria-pressed={isEditMode}
+        // The selected tone of a link row, for a toggle: `aria-current` is for links only.
+        className="aria-pressed:bg-filigran-brand-primary-transparency-10 aria-pressed:border-l-filigran-brand-primary"
         onClick={() => (isEditMode ? exitEditMode() : setEditMode(true))}>
         {t(isEditMode ? 'MenuButtonExit' : 'MenuButton')}
       </NavbarItem>

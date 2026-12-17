@@ -165,6 +165,22 @@ describe('EditTranslationsButton', () => {
     }
   );
 
+  it('should carry the selected row tone for its pressed state', () => {
+    // Given
+    renderButton({ canEditContent: true, isEditMode: true });
+
+    // When
+    const button = screen.getByRole('button', { name: EXIT_LABEL });
+
+    // Then
+    expect(button).toHaveClass(
+      'aria-pressed:bg-filigran-brand-primary-transparency-10',
+      'aria-pressed:border-l-filigran-brand-primary'
+    );
+    expect(button).toHaveAttribute('aria-pressed', 'true');
+    expect(button).not.toHaveAttribute('aria-current');
+  });
+
   it('should be disabled while the edit mode is changing', async () => {
     // Given
     vi.mocked(setContentEditModeAction).mockReturnValue(new Promise(() => {}));

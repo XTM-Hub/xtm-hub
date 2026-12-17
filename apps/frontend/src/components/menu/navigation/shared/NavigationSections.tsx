@@ -5,6 +5,7 @@ import {
 import type {
   SectionConfig,
   SectionLink,
+  SectionLinkGroup,
   SectionSubLink,
 } from '@/components/menu/navigation/shared/navigation.type';
 import {
@@ -18,7 +19,7 @@ import { NavbarSubmenu } from '@filigran/design-system';
 import { type PlatformIdentifier } from '@graphql/generated';
 
 interface SectionLinksGroup {
-  label?: string;
+  group?: SectionLinkGroup;
   links: SectionLink[];
 }
 
@@ -26,10 +27,10 @@ const groupSectionLinks = (links: SectionLink[]): SectionLinksGroup[] => {
   const groups: SectionLinksGroup[] = [];
   for (const link of links) {
     const lastGroup = groups.at(-1);
-    if (lastGroup && lastGroup.label === link.group) {
+    if (lastGroup && lastGroup.group?.label === link.group?.label) {
       lastGroup.links.push(link);
     } else {
-      groups.push({ label: link.group, links: [link] });
+      groups.push({ group: link.group, links: [link] });
     }
   }
   return groups;
@@ -76,12 +77,13 @@ const renderLinks = (
   product?: PlatformIdentifier
 ) =>
   groupSectionLinks(links).flatMap((group) =>
-    group.label && group.links.length > 1
+    group.group && group.links.length > 1
       ? [
           <NavbarSubmenu
-            key={`group-${group.label}`}
-            label={group.label}
+            key={`group-${group.group.label}`}
+            label={group.group.label}
             active={group.links.some((link) => isLinkActive(link, currentPath))}
+            {...analyticsId(group.group.analyticsId)}
             {...(product && analyticsProduct(product))}>
             {group.links.map((link) => renderLink(link, currentPath, product))}
           </NavbarSubmenu>,

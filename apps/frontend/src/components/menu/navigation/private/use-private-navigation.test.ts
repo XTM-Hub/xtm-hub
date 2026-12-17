@@ -383,6 +383,30 @@ describe('usePrivateNavigation', () => {
     }
   );
 
+  it('gives each settings group its own analytics ID', () => {
+    const { result } = renderUsePrivateNavigation({
+      selectedOrganizationId: 'org-1',
+      capabilities: [PortalCapability.Bypass],
+    });
+
+    const settingsFooterSection = getFooterSection(
+      result.current.footerSections,
+      'settings'
+    );
+
+    const groupIds = new Map(
+      settingsFooterSection?.links.map(({ group }) => [
+        group?.label,
+        group?.analyticsId,
+      ])
+    );
+    expect(Object.fromEntries(groupIds)).toEqual({
+      SettingsAccess: 'nav_settings_access_toggle',
+      SettingsCommunity: 'nav_settings_community_toggle',
+      SettingsManagement: 'nav_settings_management_toggle',
+    });
+  });
+
   it('groups settings links under Access, Community and Management', () => {
     const { result } = renderUsePrivateNavigation({
       selectedOrganizationId: 'org-1',
@@ -395,7 +419,10 @@ describe('usePrivateNavigation', () => {
     );
 
     expect(
-      settingsFooterSection?.links.map(({ label, group }) => [group, label])
+      settingsFooterSection?.links.map(({ label, group }) => [
+        group?.label,
+        label,
+      ])
     ).toEqual([
       ['SettingsAccess', 'Organization'],
       ['SettingsAccess', 'Parameters'],

@@ -2,11 +2,17 @@ import { type AnalyticsElementId } from '@/lib/analytics/analytics.ids';
 import { type PlatformIdentifier } from '@graphql/generated';
 import { ElementType } from 'react';
 
+export interface SectionLinkGroup {
+  label: string;
+  analyticsId: AnalyticsElementId;
+}
+
 interface BaseSectionLink {
   label: string;
   external?: boolean;
   tooltip?: string;
-  group?: string;
+  // The nested submenu that holds the link.
+  group?: SectionLinkGroup;
 }
 
 export type SectionSubLink = BaseSectionLink &

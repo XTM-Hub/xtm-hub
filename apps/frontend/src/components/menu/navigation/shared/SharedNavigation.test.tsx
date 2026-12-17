@@ -397,3 +397,65 @@ describe('SharedNavigation', () => {
     ).toBeInTheDocument();
   });
 });
+
+describe('SharedNavigation outside a Navbar, as in the mobile sheets', () => {
+  const renderBare = (currentPath: string) => {
+    vi.mocked(usePathname).mockReturnValue(currentPath);
+    testRender(
+      <nav aria-label="Menu.MainNavigation">
+        <SharedNavigation
+          sections={sections}
+          footerSections={footerSections}
+          bottomLinks={bottomLinks}
+        />
+      </nav>
+    );
+  };
+
+  it('should open the section of the current page and render its links', () => {
+    // When
+    renderBare(OPENCTI_ABOUT_PATH);
+
+    // Then
+    expect(screen.getByRole('link', { name: 'About' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'OpenCTI' })).toHaveAttribute(
+      'aria-expanded',
+      'true'
+    );
+  });
+
+  it('should open another section when the user clicks its header', async () => {
+    // Given
+    renderBare(OUTSIDE_PATH);
+
+    // When
+    await userEvent.click(screen.getByRole('button', { name: 'OpenAEV' }));
+
+    // Then
+    expect(screen.getByRole('link', { name: 'AEV about' })).toBeInTheDocument();
+  });
+
+  it('should reach the links of a nested group', async () => {
+    // Given
+    renderBare(NESTED_PATH);
+
+    // When
+    await userEvent.click(screen.getByRole('button', { name: 'Libraries' }));
+
+    // Then
+    expect(
+      await screen.findByRole('menuitem', { name: 'Library' })
+    ).toHaveAttribute('href', NESTED_PATH);
+  });
+
+  it('should render the bottom links', () => {
+    // When
+    renderBare(OUTSIDE_PATH);
+
+    // Then
+    expect(screen.getByRole('link', { name: 'Blog' })).toHaveAttribute(
+      'href',
+      BLOG_PATH
+    );
+  });
+});

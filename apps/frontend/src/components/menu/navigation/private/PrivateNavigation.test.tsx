@@ -1,5 +1,6 @@
 import PrivateNavigation from '@/components/menu/navigation/private/PrivateNavigation';
 import { usePrivateNavigation } from '@/components/menu/navigation/private/use-private-navigation';
+import { ANALYTICS_ID_ATTRIBUTE } from '@/lib/analytics/analytics.consts';
 import { APP_PATH } from '@/utils/path/constant';
 import testRender, { testRenderHook } from '@/utils/test/test-render';
 import { Navbar } from '@filigran/design-system';
@@ -255,6 +256,31 @@ describe('PrivateNavigation component — expanded navbar', () => {
     expect(
       await screen.findByRole('menuitem', { name: 'Trials' })
     ).toHaveAttribute('href', `/${APP_PATH}/admin/manage-trials`);
+  });
+
+  it('tags each settings group trigger with its own analytics ID', async () => {
+    const user = userEvent.setup();
+    renderNavigation(false, {
+      me: { capabilities: [{ name: PortalCapability.Bypass } as never] },
+    });
+
+    await expandSection(user, 'Settings');
+
+    const triggerIds = Object.fromEntries(
+      ['SettingsAccess', 'SettingsCommunity', 'SettingsManagement'].map(
+        (name) => [
+          name,
+          screen
+            .getByRole('button', { name })
+            .getAttribute(ANALYTICS_ID_ATTRIBUTE),
+        ]
+      )
+    );
+    expect(triggerIds).toEqual({
+      SettingsAccess: 'nav_settings_access_toggle',
+      SettingsCommunity: 'nav_settings_community_toggle',
+      SettingsManagement: 'nav_settings_management_toggle',
+    });
   });
 
   it('renders a settings group of a single link as a plain row', async () => {
