@@ -1,5 +1,6 @@
 'use client';
 import { PortalContext } from '@/components/me/AppPortalContext';
+import { ProductReleaseCreation } from '@/components/product-release/ProductReleaseCreation';
 import { BreadcrumbNav } from '@/components/ui/BreadcrumbNav';
 import { useServiceCapabilityWithSubscriptionId } from '@/hooks/use-service-capability';
 import { useTranslate } from '@/hooks/use-translate';
@@ -46,17 +47,20 @@ const PageLoader = ({ serviceInstance }: PageLoaderProps) => {
       />
       <div className="flex items-center justify-between gap-2">
         <h1>{t(RELEASES_TITLE_KEY)}</h1>
-        {canManageAccess && subscriptionId && (
-          <Button
-            asChild
-            priority="secondary">
-            <Link
-              {...analyticsId('subscription_access_open')}
-              href={`/${APP_PATH}/manage/service/${serviceInstance.id}/subscription/${subscriptionId}`}>
-              {t('Service.Capabilities.ManageAccessName')}
-            </Link>
-          </Button>
-        )}
+        <div className="flex items-center gap-2">
+          {canManageAccess && subscriptionId && (
+            <Button
+              asChild
+              priority="secondary">
+              <Link
+                {...analyticsId('subscription_access_open')}
+                href={`/${APP_PATH}/manage/service/${serviceInstance.id}/subscription/${subscriptionId}`}>
+                {t('Service.Capabilities.ManageAccessName')}
+              </Link>
+            </Button>
+          )}
+          <ProductReleaseCreation serviceInstance={serviceInstance} />
+        </div>
       </div>
     </>
   );

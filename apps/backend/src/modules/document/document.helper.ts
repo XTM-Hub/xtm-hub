@@ -740,21 +740,6 @@ export const DocumentHelper = {
     };
   },
 
-  loadDocumentWithCountersById: async <T extends Document>(
-    id: string,
-    include_metadata: DocumentMetadataKeyCode[] = []
-  ) => {
-    const document: T = await DocumentDomain.loadDocumentWithMetadataById(
-      id,
-      include_metadata
-    );
-    if (!document) {
-      throw new Error(ErrorCode.DocumentNotFound);
-    }
-
-    return DocumentHelper.updateDocumentWithCounters(document);
-  },
-
   loadSeoDocumentWithCountersBySlug: async <T extends Document>(
     type: DOCUMENT_TYPE,
     slug: string,

@@ -52,6 +52,7 @@ import {
   DOCUMENT_TYPE,
   DocumentHelper,
   DocumentTypeMappedByServiceDefinition,
+  Document as DocumentWithUseCases,
   ManageableServiceDefinitionIdentifier,
   ServiceDefinitionIdentifiersByPlatformIdentifier,
 } from './document.helper';
@@ -59,6 +60,7 @@ import { DocumentListOptions } from './document.model';
 import {
   assertCanAttributeDocument,
   assertOwnsDocument,
+  isUserRestrictedToPublishedDocument,
 } from './document.security';
 import { DocumentUploadsHelper, Upload } from './document.uploads.helper';
 import {
@@ -1031,10 +1033,38 @@ export const DocumentApp = {
     return { resources };
   },
 
-  loadDocument: async (documentId: DocumentId) => {
-    return DocumentHelper.loadDocumentWithCountersById(
+  loadReadableDocument: async (
+    documentId: DocumentId,
+    serviceInstanceId: ServiceInstanceId
+  ) => {
+    const publishedOnly = await isUserRestrictedToPublishedDocument(
+      requestContext.requireUser(),
+      serviceInstanceId
+    );
+    const document = await DocumentDomain.loadDocumentBy(
+      { id: documentId, service_instance_id: serviceInstanceId },
+      { accessibleOnly: true, publishedOnly }
+    );
+    if (!document) {
+      throw new Error(ErrorCode.DocumentNotFound);
+    }
+    return document;
+  },
+
+  loadDocument: async (
+    documentId: DocumentId,
+    serviceInstanceId: ServiceInstanceId
+  ) => {
+    const document = await DocumentApp.loadReadableDocument(
       documentId,
+      serviceInstanceId
+    );
+    const [hydrated] = await DocumentMetadataDomain.hydrateMetadata(
+      [document as DocumentWithUseCases],
       ALL_METADATA_KEYS
+    );
+    return DocumentHelper.updateDocumentWithCounters(
+      hydrated as DocumentWithUseCases
     );
   },
 

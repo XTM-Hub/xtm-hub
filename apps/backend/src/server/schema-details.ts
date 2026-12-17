@@ -1,11 +1,10 @@
-import type { ExecutionPatchResult, ExecutionResult } from 'graphql-sse';
-// The CommonJS build, like graphql-sse: validate() rejects a schema built by another copy of graphql
 import {
   GraphQLError,
   NoSchemaIntrospectionCustomRule,
   specifiedRules,
   validate,
-} from 'graphql/index.js';
+} from 'graphql';
+import type { ExecutionPatchResult, ExecutionResult } from 'graphql-sse';
 
 // Linear on purpose: the message can echo a client-controlled literal, so a regex here would be a ReDoS vector
 export const removeSuggestionHint = (message: string) => {

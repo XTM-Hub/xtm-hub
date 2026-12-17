@@ -1,16 +1,14 @@
 import cors from 'cors';
 import { Application, Request, Response } from 'express';
-import { fromGlobalId } from 'graphql-relay/node/node.js';
 import { Readable } from 'stream';
 import { requestContext } from '../../../context/request.context';
 import { DocumentId } from '../../../model/kanel/public/Document';
-import ServiceDefinition from '../../../model/kanel/public/ServiceDefinition';
 import { ServiceInstanceId } from '../../../model/kanel/public/ServiceInstance';
+import { DocumentApp } from '../../../modules/document/document.app';
 import { DocumentDomain } from '../../../modules/document/domain/document.domain';
 import { ServiceInstanceDomain } from '../../../modules/service/instance/service-instance.domain';
 import { MinIOClient } from '../../../thirdparty/minio/client';
 import { logApp } from '../../../utils/app-logger.util';
-import { NotFoundError } from '../../../utils/error/error.util';
 import { extractId } from '../../../utils/utils';
 import {
   buildETag,
@@ -31,6 +29,15 @@ export const documentVisualizeEndpoint = (app: Application) => {
         res.status(400).json({ message: 'Missing filename parameter' });
         return;
       }
+      const serviceInstanceIdParam = Array.isArray(req.params.serviceInstanceId)
+        ? req.params.serviceInstanceId[0]
+        : req.params.serviceInstanceId;
+      if (!serviceInstanceIdParam) {
+        res
+          .status(400)
+          .json({ message: 'Missing serviceInstanceId parameter' });
+        return;
+      }
       const { user } = req.session;
       if (!user) {
         res.status(401).json({ message: 'You must be logged in' });
@@ -38,16 +45,13 @@ export const documentVisualizeEndpoint = (app: Application) => {
       }
       try {
         requestContext.update({ user });
-        const document = await DocumentDomain.loadDocumentBy({
-          id: extractId<DocumentId>(filename),
-        });
-        if (!document) {
-          logApp.error(
-            `VISUALIZE Error while retrieving document: document not found. Required documentId: ${fromGlobalId(filename).id}`
-          );
-          res.status(404).json({ message: 'Document not found' });
-          throw NotFoundError('DOCUMENT_NOT_FOUND_ERROR');
-        }
+        const serviceInstanceId = extractId<ServiceInstanceId>(
+          serviceInstanceIdParam
+        );
+        const document = await DocumentApp.loadReadableDocument(
+          extractId<DocumentId>(filename),
+          serviceInstanceId
+        );
         if (!document.minio_name) {
           logApp.error(
             `VISUALIZE Error - Invalid document - Missing name for ${document.id}`
@@ -97,33 +101,27 @@ export const documentVisualizeEndpoint = (app: Application) => {
         const serviceInstanceId = extractId<ServiceInstanceId>(
           serviceInstanceIdParam
         );
-        // Check if the user is authorized to access the document
-        const serviceDefinition =
-          (await ServiceInstanceDomain.loadServiceDefinitionByServiceInstance(
-            serviceInstanceId
-          )) as ServiceDefinition;
-        if (!serviceDefinition) {
-          logApp.error(
-            `Service definition not found. Required: ${serviceInstanceId}`
-          );
-          return res
-            .status(404)
-            .json({ message: 'Service definition not found' });
+        // Anonymous callers reach public service instances only; a logged-in user also
+        // reaches the ones the listing shows them
+        const { user } = req.session;
+        if (user) {
+          requestContext.update({ user });
         }
-
-        // Only allow requests on public services
-        if (!serviceDefinition.public) {
+        const serviceInstance =
+          await ServiceInstanceDomain.loadAccessibleServiceInstanceBy({
+            id: serviceInstanceId,
+          });
+        if (!serviceInstance) {
           logApp.error(
-            `Service definition not found. Required: ${serviceInstanceId}`
+            `Service instance not accessible. Required: ${serviceInstanceId}`
           );
-          return res
-            .status(404)
-            .json({ message: 'Service definition not found' });
+          return res.status(404).json({ message: 'Document not found' });
         }
         const documentId = extractId<DocumentId>(documentIdParam);
-        const document = await DocumentDomain.loadDocumentBy({
-          id: documentId,
-        });
+        const document = await DocumentDomain.loadDocumentBy(
+          { id: documentId, service_instance_id: serviceInstanceId },
+          { publishedOnly: true }
+        );
 
         if (!document?.mime_type?.startsWith('image/')) {
           logApp.warn(

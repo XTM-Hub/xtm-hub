@@ -1,11 +1,4 @@
-// The CommonJS build, like the graphql-sse validate that withQueryLimitRules wraps
-import {
-  buildSchema,
-  Kind,
-  parse,
-  specifiedRules,
-  validate,
-} from 'graphql/index.js';
+import { buildSchema, Kind, parse, specifiedRules, validate } from 'graphql';
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';

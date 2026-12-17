@@ -1,0 +1,150 @@
+'use client';
+import type { ProductReleaseFormValues } from '@/components/product-release/product-release-form.schema';
+import { AppCombobox } from '@/components/ui/AppCombobox';
+import { FieldInfoTip } from '@/components/ui/FieldInfoTip';
+import { FormField } from '@/components/ui/form';
+import { useTranslate } from '@/hooks/use-translate';
+import { portalGraphqlClient } from '@/lib/graphql-client';
+import { toComboboxOptionIds } from '@/utils/design-system/combobox';
+import { getRichTextFieldLabels } from '@/utils/design-system/rich-text-field';
+import { Chip, Text } from '@filigran/design-system';
+import { RichTextField } from '@filigran/design-system/rich-text-field';
+import {
+  ProductReleaseSectionFieldsFragment,
+  useActiveUnfinishedEpicsQuery,
+} from '@graphql/generated';
+import { useId, useMemo } from 'react';
+import { useFormContext } from 'react-hook-form';
+
+const DescriptionHeight = 88;
+
+interface ProductReleaseSectionFieldsProps {
+  section: ProductReleaseSectionFieldsFragment;
+  editable: boolean;
+}
+
+const SelectableEpics = ({
+  section,
+}: Pick<ProductReleaseSectionFieldsProps, 'section'>) => {
+  const t = useTranslate();
+  const { control } = useFormContext<ProductReleaseFormValues>();
+  const { data, isLoading } = useActiveUnfinishedEpicsQuery(
+    portalGraphqlClient,
+    {
+      product: section.product,
+    }
+  );
+
+  const epicOptions = useMemo(
+    () =>
+      toComboboxOptionIds(
+        [...section.epics, ...(data?.activeUnfinishedEpics ?? [])],
+        (epic) => epic.id,
+        (epic) => epic.title
+      ),
+    [section.epics, data]
+  );
+
+  return (
+    <FormField
+      control={control}
+      name={`sections.${section.id}.epicIds`}
+      render={({ field }) => (
+        <AppCombobox
+          formField
+          multiple
+          label={t('ProductRelease.Section.CompletedEpics')}
+          infoTooltip={
+            <FieldInfoTip
+              label={t('ProductRelease.Section.CompletedEpicsInfoLabel')}>
+              {t('ProductRelease.Section.CompletedEpicsInfo')}
+            </FieldInfoTip>
+          }
+          placeholder={t('ProductRelease.Section.CompletedEpicsPlaceholder')}
+          options={epicOptions.ids}
+          getOptionLabel={epicOptions.getOptionLabel}
+          loading={isLoading}
+          value={field.value}
+          onValueChange={field.onChange}
+          onBlur={field.onBlur}
+        />
+      )}
+    />
+  );
+};
+
+const ReadOnlyEpics = ({
+  section,
+}: Pick<ProductReleaseSectionFieldsProps, 'section'>) => {
+  const t = useTranslate();
+  const headingId = useId();
+
+  return (
+    <div className="flex flex-col gap-2">
+      <Text
+        as="h3"
+        id={headingId}
+        variant="content-compact-medium"
+        className="text-input-label">
+        {t('ProductRelease.Section.CompletedEpics')}
+      </Text>
+      {section.epics.length > 0 ? (
+        <ul
+          aria-labelledby={headingId}
+          className="flex flex-wrap gap-2">
+          {section.epics.map((epic) => (
+            <li key={epic.id}>
+              <Chip label={epic.title} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <Text
+          as="p"
+          variant="content-base"
+          className="text-default-secondary">
+          {t('ProductRelease.Section.NoCompletedEpics')}
+        </Text>
+      )}
+    </div>
+  );
+};
+
+export const ProductReleaseSectionFields = ({
+  section,
+  editable,
+}: ProductReleaseSectionFieldsProps) => {
+  const t = useTranslate();
+  const { control } = useFormContext<ProductReleaseFormValues>();
+  const labels = useMemo(() => getRichTextFieldLabels(t), [t]);
+
+  return (
+    <div className="flex flex-col gap-4">
+      <FormField
+        control={control}
+        name={`sections.${section.id}.description`}
+        render={({ field }) => (
+          <RichTextField
+            label={t('ProductRelease.Section.Description')}
+            placeholder={t('ProductRelease.Section.DescriptionPlaceholder')}
+            name={field.name}
+            value={field.value}
+            onValueChange={field.onChange}
+            onBlur={field.onBlur}
+            readOnly={!editable}
+            height={DescriptionHeight}
+            pageBreak={false}
+            taskList={false}
+            sourceHtml={false}
+            labels={labels}
+          />
+        )}
+      />
+      {editable ? (
+        <SelectableEpics section={section} />
+      ) : (
+        <ReadOnlyEpics section={section} />
+      )}
+    </div>
+  );
+};

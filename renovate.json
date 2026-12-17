@@ -66,13 +66,6 @@
       "schedule": ["* * 1 * *"]
     },
     {
-      "description": "Keep graphql-request on v6",
-      "matchPackageNames": [
-        "graphql-request"
-      ],
-      "allowedVersions": "<7"
-    },
-    {
       "description": "Keep selectolax on 1.0.0: 1.0.1 makes mkdocs-glightbox drop every documentation image",
       "matchPackageNames": [
         "selectolax"

@@ -2,6 +2,7 @@ import { logApp } from './app-logger.util';
 
 // Matches any URI scheme per RFC 3986: letter followed by letters/digits/+/-/. then colon
 const ABSOLUTE_URL_RE = /^[a-zA-Z][a-zA-Z0-9+\-.]*:/;
+const SCHEME_RELATIVE_RE = /^\/[\\/]/;
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARS_RE = /[\u0000-\u001F\u007F]/;
 // Any host works: the check is that resolving the candidate keeps this origin
@@ -30,9 +31,12 @@ export const toSafeRedirectPath = (url: string): string | undefined => {
   }
 
   // Prefix checks alone are not enough: the WHATWG parser normalises
-  // backslashes to slashes, so `/\evil.test` resolves to `https://evil.test`.
-  // Resolving against a probe origin and comparing catches every such variant,
-  // and the normalised result is returned so we redirect to what we validated.
+  // backslashes to slashes, so `/\evil.test` resolves to `https://evil.test`,
+  // and dot segments can normalise to a leading double slash (`/.//evil.test`),
+  // which a Location header reads as scheme-relative, i.e. another host.
+  // So we resolve against a probe origin, compare the origin and reject a
+  // normalised path starting with two slashes. The normalised result is
+  // returned so we redirect to what we validated.
   let resolved: URL;
   try {
     resolved = new URL(url, PROBE_ORIGIN);
@@ -43,14 +47,16 @@ export const toSafeRedirectPath = (url: string): string | undefined => {
     return undefined;
   }
 
-  if (resolved.origin !== PROBE_ORIGIN) {
+  const normalized = `${resolved.pathname}${resolved.search}${resolved.hash}`;
+
+  if (resolved.origin !== PROBE_ORIGIN || SCHEME_RELATIVE_RE.test(normalized)) {
     logApp.warn('Unsafe redirect path rejected (CWE-601)', {
       url: forLog(url),
     });
     return undefined;
   }
 
-  return `${resolved.pathname}${resolved.search}${resolved.hash}`;
+  return normalized;
 };
 
 export const resolveSessionReferer = (redirect: string): string | undefined => {

@@ -43,6 +43,7 @@ export const ServiceGroupDomain = {
     groupIds: ServiceGroupId[]
   ): Promise<ServiceInstanceId[]> => {
     const serviceInstances = await db<{ id: ServiceInstanceId }[]>(
+      // eslint-disable-next-line local/table-owner
       'ServiceInstance'
     )
       .leftJoin(

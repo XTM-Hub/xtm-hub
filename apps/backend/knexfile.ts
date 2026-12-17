@@ -123,7 +123,8 @@ type BaseDatabaseType =
   | 'ApiToken'
   | 'SaasManagerInstance'
   | 'ProductRelease'
-  | 'ProductReleaseSection';
+  | 'ProductReleaseSection'
+  | 'ProductReleaseSection_Epic';
 
 export type DatabaseType =
   | BaseDatabaseType

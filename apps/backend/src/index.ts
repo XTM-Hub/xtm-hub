@@ -5,9 +5,9 @@ import express from 'express';
 
 import config from 'config';
 import { SessionData } from 'express-session/index.js';
+import { printSchema } from 'graphql';
 import { createHandler } from 'graphql-sse/lib/use/express';
 import graphqlUploadExpress from 'graphql-upload/graphqlUploadExpress.mjs';
-import { printSchema } from 'graphql/utilities/index.js';
 import { createServer } from 'http';
 import fs from 'node:fs';
 import { dbMigration } from '../knexfile';

@@ -5,6 +5,7 @@ import { RegisterStateMissingCapability } from '@/components/registration/regist
 import { RegisterOrganizationForm } from '@/components/registration/register/OrganizationForm';
 import { RegisterStateSucceeded } from '@/components/registration/register/Succeeded';
 import { RegisterStateTooManyOrganizations } from '@/components/registration/register/TooManyOrganizations';
+import { buildRegistrationMessage } from '@/components/registration/register/register.utils';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useTranslate } from '@/hooks/use-translate';
 import { portalGraphqlClient } from '@/lib/graphql-client';
@@ -12,6 +13,7 @@ import {
   IsPlatformRegisteredQuery,
   PlatformIdentifier,
   PlatformInput,
+  PlatformPublicKeyInput,
   PlatformRegistrationStatus,
   RegisterPlatformMutation,
   useRegisterPlatformMutation,
@@ -34,6 +36,8 @@ interface RegisterProps {
   isPlatformRegistered: IsPlatformRegisteredQuery['isPlatformRegistered'];
   /** The nonce XTM One opened the page with, echoed back in its messages. */
   state?: string;
+  /** The public key from the register link: the platform registers with it instead of a token. */
+  publicKey?: PlatformPublicKeyInput;
 }
 
 export type RegistrationRequestStatus =
@@ -81,6 +85,7 @@ export const Register = ({
   platform,
   platformOrigin,
   state: openerState,
+  publicKey,
 }: RegisterProps) => {
   const t = useTranslate();
   const { displayedIdentifier, identifier } = useContext(RegistrationContext);
@@ -133,6 +138,8 @@ export const Register = ({
             organizationId,
             platform: { ...platform, title: platformName },
             identifier,
+            // Only a platform that sent its key registers with it: an older one gets a token, as before.
+            publicKey: publicKey ?? null,
           },
         },
         {
@@ -160,17 +167,13 @@ export const Register = ({
         }
       );
     },
-    [identifier, platform, registerPlatform, t]
+    [identifier, platform, publicKey, registerPlatform, t]
   );
 
   useLayoutEffect(() => {
     if (state.registration && !hasPostedMessageRef.current) {
       hasPostedMessageRef.current = true;
-      postMessageToPlatform({
-        action: 'register',
-        token: state.registration.token,
-        organizationName: state.registration.organizationName,
-      });
+      postMessageToPlatform(buildRegistrationMessage(state.registration));
       dispatch({ type: 'SET_SUCCEEDED' });
     }
   }, [state.registration, postMessageToPlatform]);
