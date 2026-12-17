@@ -2,6 +2,7 @@ import { Knex } from 'knex';
 import { dbRaw, KnexQueryBuilder } from '../../../knexfile';
 import { requestContext } from '../../context/request.context';
 import { OrganizationId } from '../../model/kanel/public/Organization';
+import { isRequesterAdminPlatform } from '../access';
 
 const subscriptionOfOrganization = (
   organizationId: OrganizationId,
@@ -56,3 +57,8 @@ export const restrictServiceInstanceToAccessible = (qb: KnexQueryBuilder) =>
   qb.where(function () {
     applyServiceInstanceVisibility(this, 'ServiceInstance');
   });
+
+export const restrictServiceInstanceToAccessibleUnlessAdminPlatform = (
+  qb: KnexQueryBuilder
+) =>
+  isRequesterAdminPlatform() ? qb : restrictServiceInstanceToAccessible(qb);

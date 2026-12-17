@@ -32,6 +32,7 @@ import {
 } from '../../../security/access';
 import {
   restrictServiceInstanceToAccessible,
+  restrictServiceInstanceToAccessibleUnlessAdminPlatform,
   restrictServiceInstanceToPublic,
   restrictServiceInstanceToSubscribedByOrganization,
 } from '../../../security/restriction/service-instance';
@@ -396,11 +397,7 @@ export const ServiceInstanceDomain = {
   ): Promise<ServiceInstance | undefined> => {
     return db<ServiceInstance>('ServiceInstance')
       .where(field)
-      .modify((queryBuilder) => {
-        if (!isRequesterAdminPlatform()) {
-          restrictServiceInstanceToAccessible(queryBuilder);
-        }
-      })
+      .tap(restrictServiceInstanceToAccessibleUnlessAdminPlatform)
       .select('ServiceInstance.*')
       .first();
   },
