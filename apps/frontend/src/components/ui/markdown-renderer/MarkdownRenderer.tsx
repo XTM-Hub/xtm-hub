@@ -79,6 +79,10 @@ const dropHeadingAnchor: MarkdownRewrite = (node) => {
 
 const EMPTIABLE_TAGS = new Set([
   'a',
+  'li',
+  'ul',
+  'ol',
+  'blockquote',
   'p',
   'em',
   'strong',

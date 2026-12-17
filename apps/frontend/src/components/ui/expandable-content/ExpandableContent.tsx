@@ -9,8 +9,8 @@ import { cn } from '@/lib/utils';
 import { Icon, Text } from '@filigran/design-system';
 import {
   useCallback,
-  useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
@@ -21,10 +21,11 @@ export interface ExpandableContentProps {
   level?: 'h2' | 'h3' | 'h4' | 'h5' | 'h6';
   meta?: ReactNode;
   actions?: ReactNode;
-  children: ReactNode | ((state: { expanded: boolean }) => ReactNode);
+  children:
+    ReactNode | ((state: { expanded: boolean; cut: boolean }) => ReactNode);
   defaultExpanded?: boolean;
   id?: string;
-  toggleAnalyticsId?: AnalyticsElementId;
+  toggleAnalyticsId: AnalyticsElementId;
   className?: string;
 }
 
@@ -51,13 +52,23 @@ export const ExpandableContent = ({
 
   const [cut, setCut] = useState(false);
 
-  useEffect(() => {
+  useLayoutEffect(() => {
     const region = contentRef.current;
-    if (!region || expanded || typeof ResizeObserver === 'undefined') {
+    if (!region || expanded) {
       return;
     }
-    const measure = () => setCut(region.scrollHeight > region.clientHeight + 1);
+    // Sticky against height changes (the interactive swap drops images); a width change measures afresh.
+    let lastWidth: number | null = null;
+    const measure = () => {
+      const overflows = region.scrollHeight > region.clientHeight + 1;
+      const widthChanged = region.clientWidth !== lastWidth;
+      lastWidth = region.clientWidth;
+      setCut((wasCut) => overflows || (!widthChanged && wasCut));
+    };
     measure();
+    if (typeof ResizeObserver === 'undefined') {
+      return;
+    }
     const observer = new ResizeObserver(measure);
     observer.observe(region);
     if (region.firstElementChild) {
@@ -101,7 +112,7 @@ export const ExpandableContent = ({
         id={contentId}
         ref={contentRef}
         // The cut part must leave the tab order and the accessibility tree
-        inert={!expanded}
+        inert={!expanded && cut}
         className={cn(
           'content-base',
           !expanded && [
@@ -110,41 +121,45 @@ export const ExpandableContent = ({
               '[mask-image:linear-gradient(to_bottom,black_calc(100%-35px),transparent)]',
           ]
         )}>
-        {typeof children === 'function' ? children({ expanded }) : children}
+        {typeof children === 'function'
+          ? children({ expanded, cut })
+          : children}
       </div>
-      <div className="flex items-center gap-4">
-        <span
-          aria-hidden="true"
-          className="flex-1 border-t border-elevation-subtle"
-        />
-        <button
-          ref={toggleRef}
-          id={toggleId}
-          type="button"
-          aria-expanded={expanded}
-          aria-controls={contentId}
-          aria-labelledby={`${toggleId} ${titleId}`}
-          {...(toggleAnalyticsId ? analyticsId(toggleAnalyticsId) : {})}
-          onClick={toggle}
-          className="content-compact inline-flex cursor-pointer items-center gap-1 text-filigran-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 outline-focus">
+      {(expanded || cut) && (
+        <div className="flex items-center gap-4">
           <span
             aria-hidden="true"
-            className={cn(
-              'inline-flex transition-transform duration-150 motion-reduce:transition-none',
-              expanded && 'rotate-180'
-            )}>
-            <Icon
-              name="chevron-down"
-              size={16}
-            />
-          </span>
-          {expanded ? t('SeeLess') : t('SeeMore')}
-        </button>
-        <span
-          aria-hidden="true"
-          className="flex-1 border-t border-elevation-subtle"
-        />
-      </div>
+            className="flex-1 border-t border-elevation-subtle"
+          />
+          <button
+            ref={toggleRef}
+            id={toggleId}
+            type="button"
+            aria-expanded={expanded}
+            aria-controls={contentId}
+            aria-labelledby={`${toggleId} ${titleId}`}
+            {...analyticsId(toggleAnalyticsId)}
+            onClick={toggle}
+            className="content-compact inline-flex cursor-pointer items-center gap-1 text-filigran-brand-primary focus-visible:outline-2 focus-visible:outline-offset-2 outline-focus">
+            <span
+              aria-hidden="true"
+              className={cn(
+                'inline-flex transition-transform duration-150 motion-reduce:transition-none',
+                expanded && 'rotate-180'
+              )}>
+              <Icon
+                name="chevron-down"
+                size={16}
+              />
+            </span>
+            {expanded ? t('SeeLess') : t('SeeMore')}
+          </button>
+          <span
+            aria-hidden="true"
+            className="flex-1 border-t border-elevation-subtle"
+          />
+        </div>
+      )}
     </section>
   );
 };

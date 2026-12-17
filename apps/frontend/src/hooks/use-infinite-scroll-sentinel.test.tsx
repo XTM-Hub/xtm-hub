@@ -133,4 +133,33 @@ describe('useInfiniteScrollSentinel', () => {
     expect(first).not.toHaveBeenCalled();
     expect(second).toHaveBeenCalledTimes(1);
   });
+
+  it('should observe again with a new observer once it is enabled again', () => {
+    // Given
+    const { rerender } = render(
+      <Sentinel
+        onReach={vi.fn()}
+        enabled
+      />
+    );
+
+    // When
+    rerender(
+      <Sentinel
+        onReach={vi.fn()}
+        enabled={false}
+      />
+    );
+    rerender(
+      <Sentinel
+        onReach={vi.fn()}
+        enabled
+      />
+    );
+
+    // Then
+    expect(observers).toHaveLength(2);
+    expect(observers[0].disconnect).toHaveBeenCalled();
+    expect(observers[1].observe).toHaveBeenCalled();
+  });
 });

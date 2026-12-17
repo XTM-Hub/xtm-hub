@@ -557,4 +557,23 @@ describe('MarkdownRenderer', () => {
       'text-filigran-brand-primary'
     );
   });
+
+  it('should leave no empty bullet or quote bar behind the images it drops when it is not interactive', () => {
+    // Given
+    const source = `- ![${LOGO_ALT}](${IMAGE_SRC})\n- ${FIRST_ITEM}\n\n> ![${LOGO_ALT}](${IMAGE_SRC})\n\n1. ![${LOGO_ALT}](${IMAGE_SRC})`;
+
+    // When
+    const { container } = testRender(
+      <MarkdownRenderer
+        source={source}
+        linkAnalyticsId={LINK_ANALYTICS_ID}
+        interactive={false}
+      />
+    );
+
+    // Then
+    expect(container.querySelectorAll('li')).toHaveLength(1);
+    expect(container.querySelector('blockquote')).toBeNull();
+    expect(container.querySelector('ol')).toBeNull();
+  });
 });
