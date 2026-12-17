@@ -2655,6 +2655,49 @@ describe('document domain', () => {
       expect(result).toBeUndefined();
     });
 
+    describe('loadDocuments of a service instance nobody subscribes to', () => {
+      const loadDocumentIds = async () =>
+        (
+          await DocumentDomain.loadDocuments(
+            {
+              first: 50,
+              orderBy: DocumentOrdering.CreatedAt,
+              orderMode: OrderingMode.Asc,
+            },
+            { 'Document.service_instance_id': privateServiceInstanceId }
+          )
+        ).edges.map(({ node }) => node.id);
+
+      it('should list its documents for a platform admin', async () => {
+        const hidden = await createDocumentIn(privateServiceInstanceId);
+        requestContext.set(requestContextAdminUser);
+
+        const ids = await loadDocumentIds();
+
+        expect(ids).toEqual([hidden.id]);
+      });
+
+      it('should not list its documents for a user of an organization that does not subscribe to it', async () => {
+        await createDocumentIn(privateServiceInstanceId);
+        requestContext.set(requestContextRegistererUserSecondOrga);
+
+        const ids = await loadDocumentIds();
+
+        expect(ids).toEqual([]);
+      });
+    });
+
+    it('should keep hiding newest documents of a non public service instance from a platform admin', async () => {
+      const hidden = await createDocumentIn(privateServiceInstanceId);
+      requestContext.set(requestContextAdminUser);
+
+      const ids = (await DocumentDomain.loadNewestDocuments(50)).map(
+        ({ id }) => id
+      );
+
+      expect(ids).not.toContain(hidden.id);
+    });
+
     it('should keep documents that belong to no service instance', async () => {
       const orphan = await TestHelper.document.create({
         name: 'orphan',

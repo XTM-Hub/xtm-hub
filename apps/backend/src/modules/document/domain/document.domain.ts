@@ -40,6 +40,7 @@ import {
 } from '../../../portal.const';
 import {
   restrictDocumentToAccessibleServiceInstance,
+  restrictDocumentToAccessibleServiceInstanceUnlessAdminPlatform,
   restrictDocumentToPublicServiceInstance,
   restrictDocumentToPublished,
   restrictDocumentToUserOrganization,
@@ -367,7 +368,7 @@ export const DocumentDomain = {
     const loadDocumentQuery = db<Document>('Document')
       .select(['Document.*'])
       .tap(restrictDocumentToUserOrganization)
-      .tap(restrictDocumentToAccessibleServiceInstance)
+      .tap(restrictDocumentToAccessibleServiceInstanceUnlessAdminPlatform)
       .where(field)
       .modify(applyDecouplingRestriction(field['Document.type'] as string))
       // draft, in_validation, published: the status names sort in that order
