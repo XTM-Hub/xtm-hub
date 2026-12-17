@@ -2867,6 +2867,10 @@ export type RegisteredPlatformByPlatformIdInput = {
 /** The current credential of a registration. It says which credential exists, never its value. */
 export type RegisteredPlatformCredential = {
   __typename?: 'RegisteredPlatformCredential';
+  /** When the public key was enrolled: set for a key credential only. */
+  key_enrolled_at?: Maybe<Scalars['Date']['output']>;
+  /** The id (kid) of the enrolled public key: set for a key credential only. */
+  key_id?: Maybe<Scalars['String']['output']>;
   kind: RegisteredPlatformCredentialKind;
 };
 
@@ -5781,6 +5785,8 @@ export type RegisteredPlatformResolvers<ContextType = PortalContext, ParentType 
 }>;
 
 export type RegisteredPlatformCredentialResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['RegisteredPlatformCredential'] = ResolversParentTypes['RegisteredPlatformCredential']> = ResolversObject<{
+  key_enrolled_at?: Resolver<Maybe<ResolversTypes['Date']>, ParentType, ContextType>;
+  key_id?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   kind?: Resolver<ResolversTypes['RegisteredPlatformCredentialKind'], ParentType, ContextType>;
 }>;
 

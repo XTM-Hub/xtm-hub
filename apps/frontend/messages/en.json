@@ -2885,6 +2885,7 @@
       "Tenant": "Tenant"
     },
     "Credential": {
+      "EnrolledAt": "Enrolled {date}",
       "Kind": {
         "token": "Token",
         "key": "Key",

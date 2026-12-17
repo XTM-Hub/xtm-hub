@@ -2885,6 +2885,7 @@
       "Tenant": "テナント"
     },
     "Credential": {
+      "EnrolledAt": "{date} に登録",
       "Kind": {
         "token": "トークン",
         "key": "鍵",

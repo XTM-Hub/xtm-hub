@@ -288,18 +288,33 @@ export const AdminRegisteredPlatforms = () => {
     {
       id: 'credential',
       header: t('AdminRegisteredPlatforms.Columns.Credential'),
-      size: 130,
+      size: 180,
       enableSorting: false,
       cell: ({ row }) => {
-        const { kind } = row.original.credential;
+        const { kind, key_id, key_enrolled_at } = row.original.credential;
         return (
           <div className="flex min-w-0 flex-col items-start gap-0.5">
             <Chip label={t(CREDENTIAL_KIND_LABEL_BY_CREDENTIAL_KIND[kind])} />
-            <SecondaryText>
-              {kind === RegisteredPlatformCredentialKind.Token
-                ? t('AdminRegisteredPlatforms.Credential.TokenStored')
-                : t('AdminRegisteredPlatforms.Credential.NoTokenStored')}
-            </SecondaryText>
+            {/* A key row may also hold a token, which the list does not show: say nothing about it. */}
+            {kind !== RegisteredPlatformCredentialKind.Key && (
+              <SecondaryText>
+                {kind === RegisteredPlatformCredentialKind.Token
+                  ? t('AdminRegisteredPlatforms.Credential.TokenStored')
+                  : t('AdminRegisteredPlatforms.Credential.NoTokenStored')}
+              </SecondaryText>
+            )}
+            {key_id && (
+              <span className="w-full min-w-0 text-sm text-default-secondary">
+                <TruncatedText text={key_id} />
+              </span>
+            )}
+            {key_enrolled_at && (
+              <SecondaryText>
+                {t('AdminRegisteredPlatforms.Credential.EnrolledAt', {
+                  date: formatDate(key_enrolled_at, 'DATETIME_NUMERIC') ?? '',
+                })}
+              </SecondaryText>
+            )}
           </div>
         );
       },

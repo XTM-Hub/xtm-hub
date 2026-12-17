@@ -1952,6 +1952,8 @@ export const mockRegisteredPlatformCredential = (overrides?: Partial<RegisteredP
     relationshipsToOmit.add('RegisteredPlatformCredential');
     return {
         __typename: 'RegisteredPlatformCredential',
+        key_enrolled_at: overrides && overrides.hasOwnProperty('key_enrolled_at') ? overrides.key_enrolled_at! : '2021-08-28T08:26:58.043Z',
+        key_id: overrides && overrides.hasOwnProperty('key_id') ? overrides.key_id! : 'allatus',
         kind: overrides && overrides.hasOwnProperty('kind') ? overrides.kind! : RegisteredPlatformCredentialKind.Key,
     };
 };

@@ -109,7 +109,8 @@ export interface AdminRegisteredPlatformRow {
   registerer_first_name: string | null;
   registerer_last_name: string | null;
   has_token: boolean;
-  has_key: boolean;
+  public_key_id: string | null;
+  key_enrolled_at: Date | null;
   is_trial: boolean;
 }
 
@@ -280,7 +281,8 @@ const selectAdminRegisteredPlatformColumns = (query: Knex.QueryBuilder) =>
     'User.first_name as registerer_first_name',
     'User.last_name as registerer_last_name',
     dbRaw('("PlatformConfiguration"."token" IS NOT NULL) as has_token'),
-    dbRaw('("PlatformConfiguration"."public_key_id" IS NOT NULL) as has_key'),
+    'PlatformConfiguration.public_key_id',
+    'PlatformConfiguration.key_enrolled_at',
     selectIsTrialRegistration(),
   ]);
 

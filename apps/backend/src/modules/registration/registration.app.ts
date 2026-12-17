@@ -1026,6 +1026,8 @@ const mapAdminRegisteredPlatformRowToGraphQL = (
       : null,
     credential: {
       kind: mapAdminRegisteredPlatformCredentialKind(row),
+      key_id: row.public_key_id,
+      key_enrolled_at: row.key_enrolled_at,
     },
     is_trial: row.is_trial,
   };
@@ -1033,13 +1035,13 @@ const mapAdminRegisteredPlatformRowToGraphQL = (
 
 // The key wins when a registration holds both: a key is what it authenticates with.
 const mapAdminRegisteredPlatformCredentialKind = ({
-  has_key,
+  public_key_id,
   has_token,
 }: Pick<
   AdminRegisteredPlatformRow,
-  'has_key' | 'has_token'
+  'public_key_id' | 'has_token'
 >): RegisteredPlatformCredentialKind => {
-  if (has_key) return RegisteredPlatformCredentialKind.Key;
+  if (public_key_id) return RegisteredPlatformCredentialKind.Key;
   if (has_token) return RegisteredPlatformCredentialKind.Token;
   return RegisteredPlatformCredentialKind.None;
 };

@@ -2876,6 +2876,10 @@ export type RegisteredPlatformByPlatformIdInput = {
 /** The current credential of a registration. It says which credential exists, never its value. */
 export type RegisteredPlatformCredential = {
   __typename?: 'RegisteredPlatformCredential';
+  /** When the public key was enrolled: set for a key credential only. */
+  key_enrolled_at: Maybe<Scalars['Date']['output']>;
+  /** The id (kid) of the enrolled public key: set for a key credential only. */
+  key_id: Maybe<Scalars['String']['output']>;
   kind: RegisteredPlatformCredentialKind;
 };
 
@@ -4014,7 +4018,7 @@ export type AdminUnregisterPlatformMutationVariables = Exact<{
 
 export type AdminUnregisterPlatformMutation = { adminUnregisterPlatform: { success: boolean } };
 
-export type AdminRegisteredPlatformRowFragment = { service_instance_id: any, platform_id: string, title: string, url: string, identifier: Types.PlatformIdentifier, version: string | null, contract: Types.PlatformContract, commercial_model: Types.CommercialModel, tenant_id: string | null, tenant_name: string | null, status: Types.PlatformConfigurationStatus, last_connectivity_check: any, is_trial: boolean, organization: { id: any, name: string } | null, registerer: { id: any, email: string, first_name: string | null, last_name: string | null } | null, credential: { kind: Types.RegisteredPlatformCredentialKind } };
+export type AdminRegisteredPlatformRowFragment = { service_instance_id: any, platform_id: string, title: string, url: string, identifier: Types.PlatformIdentifier, version: string | null, contract: Types.PlatformContract, commercial_model: Types.CommercialModel, tenant_id: string | null, tenant_name: string | null, status: Types.PlatformConfigurationStatus, last_connectivity_check: any, is_trial: boolean, organization: { id: any, name: string } | null, registerer: { id: any, email: string, first_name: string | null, last_name: string | null } | null, credential: { kind: Types.RegisteredPlatformCredentialKind, key_id: string | null, key_enrolled_at: any } };
 
 export type AdminRegisteredPlatformsQueryVariables = Exact<{
   first: number;
@@ -4026,7 +4030,7 @@ export type AdminRegisteredPlatformsQueryVariables = Exact<{
 }>;
 
 
-export type AdminRegisteredPlatformsQuery = { adminRegisteredPlatforms: { totalCount: number, edges: Array<{ node: { service_instance_id: any, platform_id: string, title: string, url: string, identifier: Types.PlatformIdentifier, version: string | null, contract: Types.PlatformContract, commercial_model: Types.CommercialModel, tenant_id: string | null, tenant_name: string | null, status: Types.PlatformConfigurationStatus, last_connectivity_check: any, is_trial: boolean, organization: { id: any, name: string } | null, registerer: { id: any, email: string, first_name: string | null, last_name: string | null } | null, credential: { kind: Types.RegisteredPlatformCredentialKind } } }> } };
+export type AdminRegisteredPlatformsQuery = { adminRegisteredPlatforms: { totalCount: number, edges: Array<{ node: { service_instance_id: any, platform_id: string, title: string, url: string, identifier: Types.PlatformIdentifier, version: string | null, contract: Types.PlatformContract, commercial_model: Types.CommercialModel, tenant_id: string | null, tenant_name: string | null, status: Types.PlatformConfigurationStatus, last_connectivity_check: any, is_trial: boolean, organization: { id: any, name: string } | null, registerer: { id: any, email: string, first_name: string | null, last_name: string | null } | null, credential: { kind: Types.RegisteredPlatformCredentialKind, key_id: string | null, key_enrolled_at: any } } }> } };
 
 export type ApiTokenCreateMutationVariables = Exact<{
   input: Types.CreateApiTokenInput;
@@ -5784,6 +5788,8 @@ export const AdminRegisteredPlatformRowFragmentDoc = new TypedDocumentString(`
   }
   credential {
     kind
+    key_id
+    key_enrolled_at
   }
   is_trial
 }
@@ -6708,6 +6714,8 @@ export const AdminRegisteredPlatformsDocument = new TypedDocumentString(`
   }
   credential {
     kind
+    key_id
+    key_enrolled_at
   }
   is_trial
 }`);

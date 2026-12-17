@@ -3919,6 +3919,8 @@ describe('registration app, platform admin', () => {
         },
         credential: {
           kind: RegisteredPlatformCredentialKind.Token,
+          key_id: null,
+          key_enrolled_at: null,
         },
         is_trial: false,
       });
@@ -4009,9 +4011,12 @@ describe('registration app, platform admin', () => {
       expect(tokenTitles).toEqual([]);
     });
 
-    it('should report the key credential of a registration that enrolled a key', async () => {
+    it('should report the key credential of a registration that enrolled a key, with its id and enrollment date', async () => {
       // Given
-      await createAdminFixture({ title: `${marker} key`, withKey: true });
+      const configuration = await createAdminFixture({
+        title: `${marker} key`,
+        withKey: true,
+      });
 
       // When
       const connection = await RegistrationApp.loadAdminRegisteredPlatforms({
@@ -4022,6 +4027,8 @@ describe('registration app, platform admin', () => {
       // Then
       expect(connection.edges[0]?.node.credential).toEqual({
         kind: RegisteredPlatformCredentialKind.Key,
+        key_id: configuration.public_key_id,
+        key_enrolled_at: configuration.key_enrolled_at,
       });
     });
 

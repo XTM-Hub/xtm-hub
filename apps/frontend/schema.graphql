@@ -1901,6 +1901,14 @@ The current credential of a registration. It says which credential exists, never
 """
 type RegisteredPlatformCredential {
   kind: RegisteredPlatformCredentialKind!
+
+  """
+  The id (kid) of the enrolled public key: set for a key credential only.
+  """
+  key_id: String
+
+  """When the public key was enrolled: set for a key credential only."""
+  key_enrolled_at: Date
 }
 
 type AdminRegisteredPlatformOrganization {

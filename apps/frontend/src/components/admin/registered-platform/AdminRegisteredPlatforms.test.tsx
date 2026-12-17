@@ -1,5 +1,9 @@
 import { AdminRegisteredPlatforms } from '@/components/admin/registered-platform/AdminRegisteredPlatforms';
 import { toCursor } from '@/hooks/use-table-pagination';
+import {
+  mockTranslations,
+  translateWithValues,
+} from '@/utils/test/mock-translations';
 import testRender from '@/utils/test/test-render';
 import {
   AdminRegisteredPlatformOrdering,
@@ -13,6 +17,7 @@ import {
   RegisteredPlatformCredentialKind,
 } from '@graphql/generated';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
+import { useTranslations } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const SERVICE_INSTANCE_ID = 'service-instance-id';
@@ -26,9 +31,16 @@ const ORGANIZATION_ID = 'organization-id';
 const ORGANIZATION_NAME = 'Filigran';
 const REGISTERER_EMAIL = 'ada@filigran.io';
 const SEARCH_TERM = 'filigran';
+const KEY_ID = 'key-id';
+const KEY_ENROLLED_AT = '2026-12-01T09:00:00.000Z';
 const PAGE_SIZE = 50;
 const FIRST_PAGE_CURSOR = toCursor(PAGE_SIZE, 0);
 const SECOND_PAGE_CURSOR = toCursor(PAGE_SIZE, 1);
+
+vi.mock('@/utils/date', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/date')>()),
+  useDateFormatter: () => (date: string) => `formatted:${date}`,
+}));
 
 const mocks = vi.hoisted(() => ({
   useAdminRegisteredPlatformsQuery: vi.fn(),
@@ -71,7 +83,11 @@ const buildPlatform = (
     first_name: 'Ada',
     last_name: 'Lovelace',
   },
-  credential: { kind: RegisteredPlatformCredentialKind.Token },
+  credential: {
+    kind: RegisteredPlatformCredentialKind.Token,
+    key_id: null,
+    key_enrolled_at: null,
+  },
   is_trial: false,
   ...overrides,
 });
@@ -179,19 +195,31 @@ describe('AdminRegisteredPlatforms', () => {
   it.each([
     [
       'a token',
-      { kind: RegisteredPlatformCredentialKind.Token },
+      {
+        kind: RegisteredPlatformCredentialKind.Token,
+        key_id: null,
+        key_enrolled_at: null,
+      },
       'AdminRegisteredPlatforms.Credential.Kind.token',
       'AdminRegisteredPlatforms.Credential.TokenStored',
     ],
     [
       'an enrolled key',
-      { kind: RegisteredPlatformCredentialKind.Key },
+      {
+        kind: RegisteredPlatformCredentialKind.Key,
+        key_id: KEY_ID,
+        key_enrolled_at: KEY_ENROLLED_AT,
+      },
       'AdminRegisteredPlatforms.Credential.Kind.key',
-      'AdminRegisteredPlatforms.Credential.NoTokenStored',
+      null,
     ],
     [
       'no credential',
-      { kind: RegisteredPlatformCredentialKind.None },
+      {
+        kind: RegisteredPlatformCredentialKind.None,
+        key_id: null,
+        key_enrolled_at: null,
+      },
       'AdminRegisteredPlatforms.Credential.Kind.none',
       'AdminRegisteredPlatforms.Credential.NoTokenStored',
     ],
@@ -207,9 +235,63 @@ describe('AdminRegisteredPlatforms', () => {
       // Then
       const row = within(getPlatformRow());
       expect(row.getByText(expectedKind)).toBeInTheDocument();
-      expect(row.getByText(expectedToken)).toBeInTheDocument();
+      if (expectedToken) {
+        expect(row.getByText(expectedToken)).toBeInTheDocument();
+      } else {
+        expect(
+          row.queryByText('AdminRegisteredPlatforms.Credential.TokenStored')
+        ).not.toBeInTheDocument();
+        expect(
+          row.queryByText('AdminRegisteredPlatforms.Credential.NoTokenStored')
+        ).not.toBeInTheDocument();
+      }
     }
   );
+
+  it('should show the key id and enrollment date of a platform that enrolled a key', () => {
+    // Given
+    vi.mocked(useTranslations).mockImplementation(() =>
+      mockTranslations({ translate: translateWithValues })
+    );
+    mockPlatforms([
+      buildPlatform({
+        credential: {
+          kind: RegisteredPlatformCredentialKind.Key,
+          key_id: KEY_ID,
+          key_enrolled_at: KEY_ENROLLED_AT,
+        },
+      }),
+    ]);
+
+    // When
+    testRender(<AdminRegisteredPlatforms />);
+
+    // Then
+    const row = within(getPlatformRow());
+    expect(row.getByText(KEY_ID)).toBeInTheDocument();
+    expect(
+      row.getByText(
+        translateWithValues('AdminRegisteredPlatforms.Credential.EnrolledAt', {
+          date: `formatted:${KEY_ENROLLED_AT}`,
+        })
+      )
+    ).toBeInTheDocument();
+    vi.mocked(useTranslations).mockImplementation(() => mockTranslations());
+  });
+
+  it('should show no key id or enrollment date for a platform on a token', () => {
+    // Given
+    mockPlatforms([buildPlatform()]);
+
+    // When
+    testRender(<AdminRegisteredPlatforms />);
+
+    // Then
+    const row = within(getPlatformRow());
+    expect(
+      row.queryByText('AdminRegisteredPlatforms.Credential.EnrolledAt')
+    ).not.toBeInTheDocument();
+  });
 
   it.each([
     [PlatformConfigurationStatus.Active, 1],
