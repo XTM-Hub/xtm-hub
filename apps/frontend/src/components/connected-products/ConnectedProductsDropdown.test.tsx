@@ -112,7 +112,7 @@ describe('ConnectedProductsDropdown', () => {
     expect(await screen.findByText(longTitle)).toBeInTheDocument();
   });
 
-  it('should only separate the connected products from the connect action', async () => {
+  it('should separate the connected products from each other and from the connect action', async () => {
     // Given
     givenConnectedPlatforms(PLATFORMS);
     const { user } = testRender(<ConnectedProductsDropdown />);
@@ -122,7 +122,8 @@ describe('ConnectedProductsDropdown', () => {
 
     // Then
     await screen.findByText(OPENCTI_TITLE);
-    expect(screen.getAllByRole('separator')).toHaveLength(1);
+    // one between the two products, one before the connect action
+    expect(screen.getAllByRole('separator')).toHaveLength(2);
   });
 
   it('should show the actions of a connected product when its row is opened', async () => {
@@ -135,7 +136,7 @@ describe('ConnectedProductsDropdown', () => {
 
     // When
     await user.click(
-      await screen.findByRole('menuitem', { name: OPENAEV_TITLE })
+      await screen.findByRole('menuitem', { name: new RegExp(OPENAEV_TITLE) })
     );
 
     // Then

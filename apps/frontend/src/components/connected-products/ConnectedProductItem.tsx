@@ -15,11 +15,13 @@ import {
   Chip,
   Icon,
   MenuItem,
+  MenuSeparator,
   MenuSub,
   MenuSubContent,
   MenuSubTrigger,
 } from '@filigran/design-system';
 import { PlatformContract } from '@graphql/generated';
+import Image from 'next/image';
 import Link from 'next/link';
 
 interface ConnectedProductItemProps {
@@ -48,11 +50,23 @@ export const ConnectedProductItem = ({
       <MenuSubTrigger
         {...analyticsId('platform_connected_product_open')}
         {...(platformIdentifier && analyticsProduct(platformIdentifier))}
+        className="py-2"
         disabled={isDisabled}>
         <span className="flex min-w-0 flex-col gap-1">
           <span className="flex items-center gap-2">
-            {platformMeta?.Icon && (
-              <platformMeta.Icon className="h-4 w-4 shrink-0" />
+            {platformMeta && (
+              <>
+                <Image
+                  src={platformMeta.darkTextLogo}
+                  alt={platformMeta.name}
+                  className="hidden h-4 w-auto shrink-0 dark:block"
+                />
+                <Image
+                  src={platformMeta.lightTextLogo}
+                  alt={platformMeta.name}
+                  className="block h-4 w-auto shrink-0 dark:hidden"
+                />
+              </>
             )}
             {platform.contract === PlatformContract.Trial && (
               <Chip
@@ -91,6 +105,7 @@ export const ConnectedProductItem = ({
             </Link>
           </MenuItem>
         )}
+        {detailPath && platform.url && <MenuSeparator />}
         {platform.url && (
           <MenuItem
             asChild

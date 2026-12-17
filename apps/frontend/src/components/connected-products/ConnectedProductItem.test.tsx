@@ -52,15 +52,14 @@ const renderItem = (platform: ConnectedPlatform) =>
     </Menu>
   );
 
+// the accessible name also carries the platform logo alternative text
 const getRow = () =>
-  screen.getByRole('menuitem', { name: 'my openaev instance' });
+  screen.getByRole('menuitem', { name: /my openaev instance/ });
 
-// The design system trigger draws its own trailing chevron svg, which is not
-// the platform logo.
+// The logo is the product icon followed by its name, drawn once for each
+// theme: only one of the two images is visible.
 const queryLogos = (row: HTMLElement) =>
-  Array.from(row.querySelectorAll('svg')).filter(
-    (svg) => !svg.closest('[data-menu-item-icon]')
-  );
+  Array.from(row.querySelectorAll('img'));
 
 // jsdom lays every element out at zero size, so Radix closes a sub-menu as soon
 // as the pointer leaves its trigger: the sub-menu is opened by a click.
@@ -125,15 +124,17 @@ describe('ConnectedProductItem', () => {
     ${ServiceDefinitionIdentifier.OpenaevRegistration} | ${'OpenAEV'}
     ${ServiceDefinitionIdentifier.XtmoneRegistration}  | ${'XTM One'}
   `(
-    'renders the platform icon for a $description platform',
-    ({ identifier }) => {
+    'renders the platform logo with its name for a $description platform',
+    ({ identifier, description }) => {
       renderItem(buildPlatform({ identifier, subscription: null, url: '' }));
 
-      expect(queryLogos(getRow())).toHaveLength(1);
+      const logos = queryLogos(getRow());
+      expect(logos).toHaveLength(2);
+      logos.forEach((logo) => expect(logo).toHaveAttribute('alt', description));
     }
   );
 
-  it('renders no platform icon for an unmapped identifier', () => {
+  it('renders no platform logo for an unmapped identifier', () => {
     renderItem(
       buildPlatform({
         identifier: ServiceDefinitionIdentifier.XtmPlatformBundle,
@@ -201,6 +202,26 @@ describe('ConnectedProductItem', () => {
     expect(screen.queryByText(MONITORING_PAGE)).not.toBeInTheDocument();
   });
 
+  it('separates the monitoring page from the app link when both are offered', async () => {
+    const { user } = renderItem(
+      buildPlatform({ url: 'https://openaev.example.com' })
+    );
+
+    await openSubmenu(user);
+
+    await screen.findByRole('menuitem', { name: MONITORING_PAGE });
+    expect(screen.getAllByRole('separator')).toHaveLength(1);
+  });
+
+  it('does not draw a separator when only one action is offered', async () => {
+    const { user } = renderItem(buildPlatform({ subscription: null }));
+
+    await openSubmenu(user);
+
+    await screen.findByRole('menuitem', { name: GO_TO_APP });
+    expect(screen.queryByRole('separator')).not.toBeInTheDocument();
+  });
+
   it('opens the app in a new tab when a url is set', async () => {
     const { user } = renderItem(
       buildPlatform({ url: 'https://openaev.example.com' })
@@ -243,9 +264,7 @@ describe('ConnectedProductItem', () => {
     it('disables the row', () => {
       renderItem(platformWithoutActions());
 
-      expect(
-        screen.getByRole('menuitem', { name: 'my openaev instance' })
-      ).toHaveAttribute('data-disabled');
+      expect(getRow()).toHaveAttribute('data-disabled');
     });
 
     it('explains why when the row wrapper is focused', async () => {
@@ -253,7 +272,7 @@ describe('ConnectedProductItem', () => {
 
       await user.tab();
       const wrapper = screen
-        .getByRole('menuitem', { name: 'my openaev instance' })
+        .getByRole('menuitem', { name: /my openaev instance/ })
         .closest('span[tabindex="0"]') as HTMLElement;
       wrapper.focus();
 
