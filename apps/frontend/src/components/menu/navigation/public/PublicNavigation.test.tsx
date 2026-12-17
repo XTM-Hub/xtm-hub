@@ -1,4 +1,5 @@
 import testRender from '@/utils/test/test-render';
+import { Navbar } from '@filigran/design-system';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { usePathname } from 'next/navigation';
@@ -20,14 +21,15 @@ const ROADMAP_PATH = '/en/cybersecurity-solutions/xtm-platform-roadmap';
 const TRIAL_PATH = '/en/cybersecurity-solutions/xtm-platform-trial';
 
 const renderPublicNavigation = (
-  open = true,
+  collapsed = false,
   visibleServiceSlugs = ALL_SERVICE_SLUGS
 ) =>
   testRender(
-    <PublicNavigation
-      open={open}
-      visibleServiceSlugs={visibleServiceSlugs}
-    />
+    <Navbar
+      aria-label="Menu.MainNavigation"
+      collapsed={collapsed}>
+      <PublicNavigation visibleServiceSlugs={visibleServiceSlugs} />
+    </Navbar>
   );
 
 const expandSection = async (
@@ -42,7 +44,7 @@ const expandSection = async (
   return trigger;
 };
 
-describe('PublicNavigation — open={true}', () => {
+describe('PublicNavigation — expanded navbar', () => {
   it('renders all section labels in the accordion', () => {
     renderPublicNavigation();
 
@@ -67,7 +69,7 @@ describe('PublicNavigation — open={true}', () => {
   it('Home renders as a link, not an accordion trigger', () => {
     renderPublicNavigation();
 
-    // LinkedSection renders a plain <a> (via next/link), not a button with aria-expanded
+    // A linked section renders a plain <a> (via next/link), not a button with aria-expanded
     const homeLink = screen.getByRole('link', {
       name: 'MenuLinks.Home',
     });
@@ -118,17 +120,17 @@ describe('PublicNavigation — open={true}', () => {
     expect(screen.getByText('Menu.Scenarios')).toBeInTheDocument();
   });
 
-  it('expanding XTM One accordion shows the badge-only AI Catalog entry', async () => {
+  it('expanding XTM One accordion shows the AI Catalog entry without a badge', async () => {
     const user = userEvent.setup();
     renderPublicNavigation();
 
     await expandSection(user, 'XTM One');
 
     expect(screen.getByText('Menu.AICatalog')).toBeInTheDocument();
-    expect(screen.getByText('Menu.ComingSoon')).toBeInTheDocument();
+    expect(screen.queryByText('Menu.ComingSoon')).not.toBeInTheDocument();
   });
 
-  it('should show an external About link with a coming soon badge when the OpenCRQ section is expanded', async () => {
+  it('should show an external About link without a badge when the OpenCRQ section is expanded', async () => {
     const user = userEvent.setup();
     renderPublicNavigation();
 
@@ -140,7 +142,8 @@ describe('PublicNavigation — open={true}', () => {
       'https://filigran.io/products/opencrq?utm_source=xtm_hub&utm_medium=referral&utm_campaign=sidebar&utm_content=opencrq_about'
     );
     expect(aboutLink).toHaveAttribute('target', '_blank');
-    expect(within(aboutLink).getByText('Menu.ComingSoon')).toBeInTheDocument();
+    expect(aboutLink).not.toHaveAttribute('aria-disabled');
+    expect(screen.queryByText('Menu.ComingSoon')).not.toBeInTheDocument();
   });
 
   it('should show an external Live Demo link to the XTM One public demo when the XTM One section is expanded', async () => {
@@ -199,15 +202,14 @@ describe('PublicNavigation — open={true}', () => {
     expect(externalLink).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
-  it('applies active styles to the link matching the current pathname', () => {
+  it('selects the link matching the current pathname', () => {
     vi.mocked(usePathname).mockReturnValue('/en');
     renderPublicNavigation();
 
     const homeLink = screen.getByRole('link', {
       name: 'MenuLinks.Home',
     });
-    // Active class contains bg-filigran-brand-primary-transparency-10
-    expect(homeLink).toHaveClass('bg-filigran-brand-primary-transparency-10');
+    expect(homeLink).toHaveAttribute('aria-current', 'page');
   });
 
   it.each([
@@ -244,21 +246,24 @@ describe('PublicNavigation — open={true}', () => {
     );
   });
 
-  it('XTM One badge-only entry renders without a link', async () => {
+  it('XTM One AI Catalog entry renders as a disabled row without a link', async () => {
     const user = userEvent.setup();
     renderPublicNavigation();
 
     await expandSection(user, 'XTM One');
 
-    const aiCatalogText = screen.getByText('Menu.AICatalog');
-    // Rendered as a <span>, not a link
-    expect(aiCatalogText.closest('a')).toBeNull();
+    const aiCatalogRow = screen.getByText('Menu.AICatalog').closest('a');
+    expect(aiCatalogRow).toHaveAttribute('aria-disabled', 'true');
+    expect(aiCatalogRow).not.toHaveAttribute('href');
+    expect(
+      screen.queryByRole('link', { name: 'Menu.AICatalog' })
+    ).not.toBeInTheDocument();
   });
 
   it('omits service entries whose slug is not visible', async () => {
     const user = userEvent.setup();
     renderPublicNavigation(
-      true,
+      false,
       ALL_SERVICE_SLUGS.filter(
         (slug) =>
           slug !== 'opencti-custom-views' && slug !== 'xtm-platform-roadmap'
@@ -275,7 +280,7 @@ describe('PublicNavigation — open={true}', () => {
 
   it('keeps non-service entries when no service is visible', async () => {
     const user = userEvent.setup();
-    renderPublicNavigation(true, []);
+    renderPublicNavigation(false, []);
 
     await expandSection(user, 'OpenCTI');
 
@@ -285,9 +290,9 @@ describe('PublicNavigation — open={true}', () => {
   });
 });
 
-describe('PublicNavigation — open={false}', () => {
+describe('PublicNavigation — collapsed navbar', () => {
   it('renders section buttons with aria-labels for accessibility', () => {
-    renderPublicNavigation(false);
+    renderPublicNavigation(true);
 
     expect(screen.getByRole('button', { name: 'OpenCTI' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'OpenAEV' })).toBeInTheDocument();
@@ -295,16 +300,15 @@ describe('PublicNavigation — open={false}', () => {
     expect(screen.getByRole('button', { name: 'OpenCRQ' })).toBeInTheDocument();
   });
 
-  it('section labels are visually hidden (sr-only) in closed mode', () => {
-    renderPublicNavigation(false);
+  it('bottom link labels are visually hidden (sr-only) in collapsed mode', () => {
+    renderPublicNavigation(true);
 
-    // Bottom links use PublicLinkMenu which renders the label with sr-only when closed
     const academyLabel = screen.getByText('Menu.FiligranAcademy');
     expect(academyLabel.className).toContain('sr-only');
   });
 
-  it('Home renders as a link with aria-label in closed mode', () => {
-    renderPublicNavigation(false);
+  it('Home renders as a link in collapsed mode', () => {
+    renderPublicNavigation(true);
 
     const homeLink = screen.getByRole('link', {
       name: 'MenuLinks.Home',
@@ -312,9 +316,9 @@ describe('PublicNavigation — open={false}', () => {
     expect(homeLink).toBeInTheDocument();
   });
 
-  it('hovering a closed section button opens the popover with sub-links', async () => {
+  it('hovering a collapsed section button opens the flyout with sub-links', async () => {
     const user = userEvent.setup();
-    renderPublicNavigation(false);
+    renderPublicNavigation(true);
 
     const openctiButton = screen.getByRole('button', { name: 'OpenCTI' });
     await user.hover(openctiButton);
@@ -324,9 +328,9 @@ describe('PublicNavigation — open={false}', () => {
     });
   });
 
-  it('moving the mouse away from a closed section closes the popover', async () => {
+  it('moving the mouse away from a collapsed section closes the flyout', async () => {
     const user = userEvent.setup();
-    renderPublicNavigation(false);
+    renderPublicNavigation(true);
 
     const openctiButton = screen.getByRole('button', { name: 'OpenCTI' });
     await user.hover(openctiButton);
@@ -344,7 +348,7 @@ describe('PublicNavigation — open={false}', () => {
 
   it('does not show product Start Free Trial entries in public navigation', async () => {
     const user = userEvent.setup();
-    renderPublicNavigation(false);
+    renderPublicNavigation(true);
 
     const openctiButton = screen.getByRole('button', { name: 'OpenCTI' });
     await user.hover(openctiButton);

@@ -1,6 +1,10 @@
-import { SectionConfig } from '@/components/menu/navigation/shared/navigation.type';
+import {
+  BottomLink,
+  SectionConfig,
+} from '@/components/menu/navigation/shared/navigation.type';
 import { SharedNavigation } from '@/components/menu/navigation/shared/SharedNavigation';
 import testRender from '@/utils/test/test-render';
+import { Navbar } from '@filigran/design-system';
 import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { usePathname } from 'next/navigation';
@@ -81,24 +85,41 @@ const footerSections: SectionConfig[] = [
   },
 ];
 
-const renderNavigation = (currentPath: string, open = true) => {
+const BLOG_PATH = '/app/blog';
+const bottomLinks: BottomLink[] = [
+  {
+    key: 'blog',
+    href: BLOG_PATH,
+    icon: TestIcon,
+    label: 'Blog',
+    analyticsId: 'nav_blog_open',
+  },
+];
+
+const renderNavigation = (currentPath: string, collapsed = false) => {
   vi.mocked(usePathname).mockReturnValue(currentPath);
-  const navigation = (isOpen: boolean) => (
-    <SharedNavigation
-      open={isOpen}
-      sections={sections}
-      footerSections={footerSections}
-      bottomLinks={[]}
-    />
+  const navigation = (isCollapsed: boolean) => (
+    <Navbar
+      aria-label="Menu.MainNavigation"
+      collapsed={isCollapsed}>
+      <SharedNavigation
+        sections={sections}
+        footerSections={footerSections}
+        bottomLinks={bottomLinks}
+      />
+    </Navbar>
   );
-  const { rerender } = testRender(navigation(open));
+  const { rerender } = testRender(navigation(collapsed));
 
   return {
     navigateTo: (path: string) => {
       vi.mocked(usePathname).mockReturnValue(path);
-      rerender(navigation(open));
+      rerender(navigation(collapsed));
     },
-    setOpen: (isOpen: boolean) => rerender(navigation(isOpen)),
+    setCollapsed: (isCollapsed: boolean) => {
+      collapsed = isCollapsed;
+      rerender(navigation(isCollapsed));
+    },
   };
 };
 
@@ -114,16 +135,6 @@ describe('SharedNavigation', () => {
     expect(
       screen.queryByRole('link', { name: 'AEV about' })
     ).not.toBeInTheDocument();
-  });
-
-  it('should open the nested group when the current page is one of its sublinks', () => {
-    // Given
-    renderNavigation(NESTED_PATH);
-
-    // When the navigation is rendered
-
-    // Then
-    expect(screen.getByRole('link', { name: 'Library' })).toBeInTheDocument();
   });
 
   it('should open the footer section when the current page is inside it', () => {
@@ -150,6 +161,20 @@ describe('SharedNavigation', () => {
     ).not.toBeInTheDocument();
     expect(
       screen.queryByRole('link', { name: 'AEV about' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('should close the other sections when the user opens one', async () => {
+    // Given
+    renderNavigation(OPENCTI_ABOUT_PATH);
+
+    // When
+    await userEvent.click(screen.getByRole('button', { name: 'OpenAEV' }));
+
+    // Then
+    expect(screen.getByRole('link', { name: 'AEV about' })).toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'About' })
     ).not.toBeInTheDocument();
   });
 
@@ -180,20 +205,6 @@ describe('SharedNavigation', () => {
     ).not.toBeInTheDocument();
   });
 
-  it('should keep the nested group closed when the user closed it and navigates inside it', async () => {
-    // Given
-    const { navigateTo } = renderNavigation(NESTED_PATH);
-    await userEvent.click(screen.getByRole('button', { name: 'Libraries' }));
-
-    // When
-    navigateTo(SIBLING_NESTED_PATH);
-
-    // Then
-    expect(
-      screen.queryByRole('link', { name: 'Other library' })
-    ).not.toBeInTheDocument();
-  });
-
   it('should open the other section when the navigation moves into it', () => {
     // Given
     const { navigateTo } = renderNavigation(OPENCTI_ABOUT_PATH);
@@ -216,16 +227,165 @@ describe('SharedNavigation', () => {
     expect(screen.getByRole('link', { name: 'About' })).toBeInTheDocument();
   });
 
-  it('should show the section of the current page open when the collapsed navigation is expanded', () => {
+  it('should select the section row when the current page is one of its links', () => {
     // Given
-    const { setOpen } = renderNavigation(OPENCTI_ABOUT_PATH, false);
+    renderNavigation(OPENCTI_ABOUT_PATH);
+
+    // When the navigation is rendered
+
+    // Then
+    expect(screen.getByRole('button', { name: 'OpenCTI' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    expect(screen.getByRole('button', { name: 'OpenAEV' })).not.toHaveAttribute(
+      'aria-current'
+    );
+  });
+
+  it('should select the footer section row when the current page is inside it', () => {
+    // Given
+    renderNavigation(SETTINGS_PAGE_PATH);
+
+    // When the navigation is rendered
+
+    // Then
+    expect(screen.getByRole('button', { name: 'Settings' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+  });
+
+  it('should select the nested group and the section when the current page is one of its sublinks', () => {
+    // Given
+    renderNavigation(NESTED_PATH);
+
+    // When the navigation is rendered
+
+    // Then
+    expect(screen.getByRole('button', { name: 'Libraries' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    expect(screen.getByRole('button', { name: 'OpenCTI' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+  });
+
+  it('should list the sublinks of a nested group in its panel', async () => {
+    // Given
+    renderNavigation(NESTED_PATH);
 
     // When
-    setOpen(true);
+    await userEvent.click(screen.getByRole('button', { name: 'Libraries' }));
+
+    // Then
+    expect(
+      await screen.findByRole('menuitem', { name: 'Library' })
+    ).toHaveAttribute('aria-current', 'page');
+    expect(
+      screen.getByRole('menuitem', { name: 'Other library' })
+    ).toHaveAttribute('href', SIBLING_NESTED_PATH);
+  });
+
+  it('should show the section of the current page open when the collapsed navigation is expanded', () => {
+    // Given
+    const { setCollapsed } = renderNavigation(OPENCTI_ABOUT_PATH, true);
+
+    // When
+    setCollapsed(false);
 
     // Then
     expect(screen.getByRole('link', { name: 'About' })).toBeInTheDocument();
   });
+
+  it('should close the open section when the navigation is collapsed', () => {
+    // Given
+    const { setCollapsed } = renderNavigation(OPENCTI_ABOUT_PATH);
+
+    // When
+    setCollapsed(true);
+
+    // Then
+    expect(
+      screen.queryByRole('menuitem', { name: 'About' })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('link', { name: 'About' })
+    ).not.toBeInTheDocument();
+  });
+
+  it('should open no flyout when the navigation loads collapsed on a section page', () => {
+    // Given / When
+    renderNavigation(OPENCTI_ABOUT_PATH, true);
+
+    // Then
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it('should not open the flyout of the section the navigation moves into while collapsed', () => {
+    // Given
+    const { navigateTo } = renderNavigation(OUTSIDE_PATH, true);
+
+    // When
+    navigateTo(OPENAEV_ABOUT_PATH);
+
+    // Then
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'OpenAEV' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+  });
+
+  it('should list the links of a section in a flyout when the collapsed section is clicked', async () => {
+    // Given
+    renderNavigation(OUTSIDE_PATH, true);
+
+    // When
+    await userEvent.click(screen.getByRole('button', { name: 'OpenAEV' }));
+
+    // Then
+    expect(
+      await screen.findByRole('menuitem', { name: 'AEV about' })
+    ).toHaveAttribute('href', OPENAEV_ABOUT_PATH);
+  });
+
+  it('should close the flyout when one of its links is clicked and not reopen it on the route change', async () => {
+    // Given
+    const { navigateTo } = renderNavigation(OUTSIDE_PATH, true);
+    await userEvent.click(screen.getByRole('button', { name: 'OpenAEV' }));
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'AEV about' })
+    );
+
+    // When
+    navigateTo(OPENAEV_ABOUT_PATH);
+
+    // Then
+    expect(screen.queryByRole('menu')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ['its page', BLOG_PATH, 'page'],
+    ['a subpage', `${BLOG_PATH}/post`, 'page'],
+    ['a sibling page', `${BLOG_PATH}-archive`, undefined],
+  ])(
+    'should handle the bottom link as %s of the current page',
+    (_name, currentPath, expected) => {
+      // When
+      renderNavigation(currentPath);
+
+      // Then
+      const link = screen.getByRole('link', { name: 'Blog' });
+      if (expected) {
+        expect(link).toHaveAttribute('aria-current', expected);
+      } else {
+        expect(link).not.toHaveAttribute('aria-current');
+      }
+    }
+  );
 
   it('should name the main navigation landmark', () => {
     // When

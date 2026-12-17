@@ -2,6 +2,7 @@ import { EditTranslationsButton } from '@/components/menu/EditTranslationsButton
 import { EditModeProvider } from '@/context/edit-mode-context';
 import setContentEditModeAction from '@/utils/actions/content-edit-mode.actions';
 import testRender from '@/utils/test/test-render';
+import { Navbar } from '@filigran/design-system';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useRouter } from 'next/navigation';
@@ -29,7 +30,9 @@ const renderButton = ({
       isEditMode={isEditMode}
       pendingChangeCount={pendingChangeCount}
       overriddenKeys={[]}>
-      <EditTranslationsButton open />
+      <Navbar aria-label="Menu.MainNavigation">
+        <EditTranslationsButton />
+      </Navbar>
     </EditModeProvider>
   );
 
@@ -107,7 +110,7 @@ describe('EditTranslationsButton', () => {
       .querySelector('svg');
 
     // Then
-    expect(icon).toHaveAttribute('aria-hidden', 'true');
+    expect(icon?.parentElement).toHaveAttribute('aria-hidden', 'true');
   });
 
   it('should ask what to do with drafts instead of leaving when changes are pending', async () => {
@@ -142,5 +145,35 @@ describe('EditTranslationsButton', () => {
 
     // Then
     expect(setContentEditModeAction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['off', false, EDIT_LABEL, 'false'],
+    ['on', true, EXIT_LABEL, 'true'],
+  ])(
+    'should expose its pressed state when edit mode is %s',
+    (_label, isEditMode, buttonLabel, expectedPressed) => {
+      // Given
+      renderButton({ canEditContent: true, isEditMode });
+
+      // When
+      const button = screen.getByRole('button', { name: buttonLabel });
+
+      // Then
+      expect(button).toHaveAttribute('aria-pressed', expectedPressed);
+      expect(button).not.toHaveAttribute('aria-current');
+    }
+  );
+
+  it('should be disabled while the edit mode is changing', async () => {
+    // Given
+    vi.mocked(setContentEditModeAction).mockReturnValue(new Promise(() => {}));
+    renderButton({ canEditContent: true, isEditMode: false });
+
+    // When
+    await userEvent.click(screen.getByRole('button', { name: EDIT_LABEL }));
+
+    // Then
+    expect(screen.getByRole('button', { name: EDIT_LABEL })).toBeDisabled();
   });
 });

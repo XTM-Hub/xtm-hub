@@ -134,4 +134,20 @@ describe('PublicMobileMenuButton', () => {
       expect(screen.queryByTestId('public-navigation')).not.toBeInTheDocument();
     });
   });
+
+  it('names the navigation landmark of the sheet', async () => {
+    const user = userEvent.setup();
+    testRender(<PublicMobileMenuButton visibleServiceSlugs={[]} />);
+
+    await user.click(
+      screen.getByText('Header.OpenMenu').closest('button') ??
+        screen.getByText('Header.OpenMenu')
+    );
+
+    expect(
+      within(
+        await screen.findByRole('navigation', { name: 'Menu.MainNavigation' })
+      ).getByTestId('public-navigation')
+    ).toBeInTheDocument();
+  });
 });

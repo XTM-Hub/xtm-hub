@@ -5,8 +5,6 @@ import { ElementType } from 'react';
 interface BaseSectionLink {
   label: string;
   external?: boolean;
-  highlight?: boolean;
-  badge?: string;
   tooltip?: string;
   group?: string;
 }

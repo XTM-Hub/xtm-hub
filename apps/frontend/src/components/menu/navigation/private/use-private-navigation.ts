@@ -315,7 +315,6 @@ export const usePrivateNavigation = (): NavigationConfig => {
           {
             label: getMyProductLabel(openctiRegisteredPlatforms.length),
             analyticsId: 'nav_my_products_section_toggle',
-            badge: `${openctiRegisteredPlatforms.length}`,
             subLinks: openctiRegisteredPlatforms.map((platform) => ({
               label: platform.title,
               href: `/${APP_PATH}/service/opencti_registration/${platform.serviceInstanceId}`,
@@ -331,7 +330,6 @@ export const usePrivateNavigation = (): NavigationConfig => {
           {
             label: getMyProductLabel(openaevRegisteredPlatforms.length),
             analyticsId: 'nav_my_products_section_toggle',
-            badge: `${openaevRegisteredPlatforms.length}`,
             subLinks: openaevRegisteredPlatforms.map((platform) => ({
               label: platform.title,
               href: `/${APP_PATH}/service/openaev_registration/${platform.serviceInstanceId}`,
@@ -347,7 +345,6 @@ export const usePrivateNavigation = (): NavigationConfig => {
           {
             label: getMyProductLabel(xtmoneRegisteredPlatforms.length),
             analyticsId: 'nav_my_products_section_toggle',
-            badge: `${xtmoneRegisteredPlatforms.length}`,
             subLinks: xtmoneRegisteredPlatforms.map((platform) => ({
               label: platform.title,
               href: `/${APP_PATH}/service/xtmone_registration/${platform.serviceInstanceId}`,
@@ -459,7 +456,7 @@ export const usePrivateNavigation = (): NavigationConfig => {
           external: true,
           analyticsId: 'nav_product_about_open',
         },
-        { label: tMenu('AICatalog'), badge: tMenu('ComingSoon') },
+        { label: tMenu('AICatalog') },
       ],
     },
     {
@@ -474,7 +471,6 @@ export const usePrivateNavigation = (): NavigationConfig => {
           label: tMenu('About'),
           external: true,
           analyticsId: 'nav_product_about_open',
-          badge: tMenu('ComingSoon'),
         },
       ],
     },

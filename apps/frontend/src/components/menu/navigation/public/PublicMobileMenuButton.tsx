@@ -60,10 +60,11 @@ export const PublicMobileMenuButton = ({
               setOpen(false);
             }
           }}>
-          <PublicNavigation
-            open={true}
-            visibleServiceSlugs={visibleServiceSlugs}
-          />
+          <nav
+            aria-label={t('Menu.MainNavigation')}
+            className="flex flex-col">
+            <PublicNavigation visibleServiceSlugs={visibleServiceSlugs} />
+          </nav>
         </div>
       </SheetContent>
     </Sheet>

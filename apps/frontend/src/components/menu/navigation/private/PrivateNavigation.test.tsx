@@ -2,6 +2,7 @@ import PrivateNavigation from '@/components/menu/navigation/private/PrivateNavig
 import { usePrivateNavigation } from '@/components/menu/navigation/private/use-private-navigation';
 import { APP_PATH } from '@/utils/path/constant';
 import testRender, { testRenderHook } from '@/utils/test/test-render';
+import { Navbar } from '@filigran/design-system';
 import {
   OrganizationCapability,
   PlatformTrialStatusQuery,
@@ -138,6 +139,21 @@ const privateNavigationPlatformTrialStatusResponse: PlatformTrialStatusQuery = {
 
 const TEST_SELECTED_ORGANIZATION_ID = 'org-test-456';
 
+type NavigationRenderOptions = NonNullable<Parameters<typeof testRender>[1]>;
+
+const renderNavigation = (
+  collapsed: boolean,
+  options?: NavigationRenderOptions
+) =>
+  testRender(
+    <Navbar
+      aria-label="Menu.MainNavigation"
+      collapsed={collapsed}>
+      <PrivateNavigation />
+    </Navbar>,
+    options
+  );
+
 const expandSection = async (
   user: ReturnType<typeof userEvent.setup>,
   name: string
@@ -150,23 +166,25 @@ const expandSection = async (
   return trigger;
 };
 
-describe('PrivateNavigation component — open={true}', () => {
-  beforeEach(() => {
-    graphqlMocks.useServiceInstancesListQuery.mockReturnValue({
-      data: privateNavigationServiceInstancesResponse,
-    });
-    graphqlMocks.useRegisteredPlatformsListQuery.mockReturnValue({
-      data: privateNavigationRegisteredPlatformsResponse,
-    });
-    graphqlMocks.usePlatformTrialStatusQuery.mockReturnValue({
-      data: privateNavigationPlatformTrialStatusResponse,
-      isLoading: false,
-      isPending: false,
-    });
+const mockNavigationQueries = () => {
+  graphqlMocks.useServiceInstancesListQuery.mockReturnValue({
+    data: privateNavigationServiceInstancesResponse,
   });
+  graphqlMocks.useRegisteredPlatformsListQuery.mockReturnValue({
+    data: privateNavigationRegisteredPlatformsResponse,
+  });
+  graphqlMocks.usePlatformTrialStatusQuery.mockReturnValue({
+    data: privateNavigationPlatformTrialStatusResponse,
+    isLoading: false,
+    isPending: false,
+  });
+};
+
+describe('PrivateNavigation component — expanded navbar', () => {
+  beforeEach(mockNavigationQueries);
 
   it('renders section labels and bottom links in accordion mode', () => {
-    const { container } = testRender(<PrivateNavigation open={true} />);
+    renderNavigation(false);
 
     expect(screen.getByText('Home')).toBeInTheDocument();
     expect(screen.getByText('OpenCTI')).toBeInTheDocument();
@@ -178,15 +196,13 @@ describe('PrivateNavigation component — open={true}', () => {
     expect(screen.getByText('Blog')).toBeInTheDocument();
     expect(screen.getByText('Slack')).toBeInTheDocument();
 
-    expect(
-      container.querySelectorAll('div[data-orientation="horizontal"]')
-    ).toHaveLength(2);
+    expect(screen.getAllByRole('separator')).toHaveLength(2);
   });
 
   it('renders My team and Settings after Slack with a dedicated separator', async () => {
     const user = userEvent.setup();
 
-    const { container } = testRender(<PrivateNavigation open={true} />, {
+    renderNavigation(false, {
       me: {
         capabilities: [{ name: PortalCapability.Bypass } as never],
         selected_org_capabilities: [
@@ -207,56 +223,61 @@ describe('PrivateNavigation component — open={true}', () => {
         Node.DOCUMENT_POSITION_FOLLOWING
     ).toBeTruthy();
     expect(usersLink).toHaveAttribute('href', `/${APP_PATH}/manage/user`);
-    expect(
-      container.querySelectorAll('div[data-orientation="horizontal"]')
-    ).toHaveLength(2);
+    expect(screen.getAllByRole('separator')).toHaveLength(2);
 
     await expandSection(user, 'Settings');
 
-    expect(screen.getByText('Parameters')).toBeInTheDocument();
-    expect(screen.getByText('Security')).toBeInTheDocument();
+    const settings = screen.getByRole('button', { name: 'Settings' });
+    expect(settings).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'SettingsAccess' })
+    ).toBeInTheDocument();
   });
 
-  it('renders each settings group title above its links', async () => {
+  it('renders each settings group as a nested submenu listing its links', async () => {
     const user = userEvent.setup();
-    testRender(<PrivateNavigation open={true} />, {
+    renderNavigation(false, {
       me: { capabilities: [{ name: PortalCapability.Bypass } as never] },
     });
 
     await expandSection(user, 'Settings');
+    await user.click(screen.getByRole('button', { name: 'SettingsAccess' }));
 
-    const accessLinks = screen.getByRole('list', { name: 'SettingsAccess' });
-    const managementLinks = screen.getByRole('list', {
-      name: 'SettingsManagement',
-    });
-    expect(screen.getByText('SettingsAccess')).toBeInTheDocument();
     expect(
-      within(accessLinks).getByRole('link', { name: 'Security' })
+      await screen.findByRole('menuitem', { name: 'Security' })
     ).toHaveAttribute('href', `/${APP_PATH}/admin/user`);
+    expect(screen.getByRole('menuitem', { name: 'Parameters' })).toBeVisible();
+
+    await user.click(
+      screen.getByRole('button', { name: 'SettingsManagement' })
+    );
+
     expect(
-      within(managementLinks).getByRole('link', { name: 'Trials' })
+      await screen.findByRole('menuitem', { name: 'Trials' })
     ).toHaveAttribute('href', `/${APP_PATH}/admin/manage-trials`);
   });
 
-  it('renders only the Management group to a user who can read trials', async () => {
+  it('renders a settings group of a single link as a plain row', async () => {
     const user = userEvent.setup();
-    testRender(<PrivateNavigation open={true} />, {
+    renderNavigation(false, {
       me: { capabilities: [{ name: PortalCapability.ReadTrials } as never] },
     });
 
     await expandSection(user, 'Settings');
 
+    expect(screen.getByRole('link', { name: 'Trials' })).toHaveAttribute(
+      'href',
+      `/${APP_PATH}/admin/manage-trials`
+    );
     expect(
-      within(
-        screen.getByRole('list', { name: 'SettingsManagement' })
-      ).getByRole('link', { name: 'Trials' })
-    ).toBeInTheDocument();
+      screen.queryByRole('button', { name: 'SettingsManagement' })
+    ).not.toBeInTheDocument();
     expect(screen.queryByText('SettingsAccess')).not.toBeInTheDocument();
     expect(screen.queryByText('SettingsCommunity')).not.toBeInTheDocument();
   });
 
   it('renders Home as a link, not as an accordion trigger', () => {
-    testRender(<PrivateNavigation open={true} />);
+    renderNavigation(false);
 
     const homeLink = screen.getByRole('link', {
       name: 'Home',
@@ -267,7 +288,7 @@ describe('PrivateNavigation component — open={true}', () => {
 
   it('expands OpenCTI accordion and renders expected sub-links', async () => {
     const user = userEvent.setup();
-    testRender(<PrivateNavigation open={true} />);
+    renderNavigation(false);
 
     await expandSection(user, 'OpenCTI');
 
@@ -279,7 +300,7 @@ describe('PrivateNavigation component — open={true}', () => {
 
   it('omits services the user cannot access instead of rendering a disabled entry', async () => {
     const user = userEvent.setup();
-    testRender(<PrivateNavigation open={true} />);
+    renderNavigation(false);
 
     await expandSection(user, 'OpenCTI');
 
@@ -289,7 +310,7 @@ describe('PrivateNavigation component — open={true}', () => {
 
   it('renders external OpenCTI links with target and rel attributes', async () => {
     const user = userEvent.setup();
-    testRender(<PrivateNavigation open={true} />);
+    renderNavigation(false);
 
     await expandSection(user, 'OpenCTI');
 
@@ -300,61 +321,97 @@ describe('PrivateNavigation component — open={true}', () => {
     expect(liveDemoLink).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
-  it('applies active style when current pathname matches Home link', () => {
+  it('selects the Home link when the current pathname matches it', () => {
     vi.mocked(usePathname).mockReturnValue(`/${APP_PATH}`);
-    testRender(<PrivateNavigation open={true} />);
+    renderNavigation(false);
 
-    const homeLink = screen.getByRole('link', {
-      name: 'Home',
-    });
-    expect(homeLink).toHaveClass('bg-filigran-brand-primary-transparency-10');
+    expect(screen.getByRole('link', { name: 'Home' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
   });
 
-  it('renders nested MyProduct dropdown links for OpenCTI with tooltip url', async () => {
+  it('selects the OpenCTI section and its My product row when a connected platform is the current page', async () => {
     const user = userEvent.setup();
-    testRender(<PrivateNavigation open={true} />);
+    vi.mocked(usePathname).mockReturnValue(
+      '/app/service/opencti_registration/service-instance-opencti-alpha'
+    );
+    renderNavigation(false);
+
+    expect(screen.getByRole('button', { name: 'OpenCTI' })).toHaveAttribute(
+      'aria-current',
+      'page'
+    );
+    const myProductTrigger = screen.getByRole('button', {
+      name: 'MyProduct',
+    });
+    expect(myProductTrigger).toHaveAttribute('aria-current', 'page');
+
+    await user.click(myProductTrigger);
+
+    expect(
+      await screen.findByRole('menuitem', { name: 'OpenCTI Alpha Platform' })
+    ).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('renders the nested MyProduct submenu with the platform links and no count', async () => {
+    const user = userEvent.setup();
+    renderNavigation(false);
 
     await expandSection(user, 'OpenCTI');
 
     const myProductTrigger = screen.getByRole('button', {
       name: 'MyProduct',
     });
-    expect(within(myProductTrigger).getByText('1')).toBeInTheDocument();
+    expect(within(myProductTrigger).queryByText('1')).not.toBeInTheDocument();
 
     await user.click(myProductTrigger);
 
-    const platformLink = await screen.findByRole('link', {
+    const platformLink = await screen.findByRole('menuitem', {
       name: 'OpenCTI Alpha Platform',
     });
     expect(platformLink).toHaveAttribute(
       'href',
       '/app/service/opencti_registration/service-instance-opencti-alpha'
     );
+    expect(platformLink).toHaveAttribute(
+      'title',
+      'https://opencti.example.com'
+    );
+  });
 
-    await user.hover(platformLink);
-    expect(
-      (await screen.findAllByText('https://opencti.example.com')).length
-    ).toBeGreaterThan(0);
+  it('renders the AI Catalog entry of XTM One as a disabled row without a badge', async () => {
+    const user = userEvent.setup();
+    renderNavigation(false);
+
+    await expandSection(user, 'XTM One');
+
+    const aiCatalogRow = screen.getByText('AICatalog').closest('a');
+    expect(aiCatalogRow).toHaveAttribute('aria-disabled', 'true');
+    expect(aiCatalogRow).not.toHaveAttribute('href');
+    expect(screen.queryByText('ComingSoon')).not.toBeInTheDocument();
+  });
+
+  it('renders the OpenCRQ About entry as a plain external link without a badge', async () => {
+    const user = userEvent.setup();
+    renderNavigation(false);
+
+    await expandSection(user, 'OpenCRQ');
+
+    const aboutLink = screen.getByRole('link', {
+      name: 'About Accessibility.OpensInNewTab',
+    });
+    expect(aboutLink).toHaveAttribute('target', '_blank');
+    expect(aboutLink).not.toHaveAttribute('aria-disabled');
+    expect(screen.queryByText('ComingSoon')).not.toBeInTheDocument();
   });
 });
 
-describe('PrivateNavigation component — open={false}', () => {
-  beforeEach(() => {
-    graphqlMocks.useServiceInstancesListQuery.mockReturnValue({
-      data: privateNavigationServiceInstancesResponse,
-    });
-    graphqlMocks.useRegisteredPlatformsListQuery.mockReturnValue({
-      data: privateNavigationRegisteredPlatformsResponse,
-    });
-    graphqlMocks.usePlatformTrialStatusQuery.mockReturnValue({
-      data: privateNavigationPlatformTrialStatusResponse,
-      isLoading: false,
-      isPending: false,
-    });
-  });
+describe('PrivateNavigation component — collapsed navbar', () => {
+  beforeEach(mockNavigationQueries);
 
   it('renders section buttons and keeps Home as link', () => {
-    testRender(<PrivateNavigation open={false} />);
+    renderNavigation(true);
 
     expect(screen.getByRole('button', { name: 'OpenCTI' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'OpenAEV' })).toBeInTheDocument();
@@ -363,16 +420,16 @@ describe('PrivateNavigation component — open={false}', () => {
     expect(screen.getByRole('link', { name: 'Home' })).toBeInTheDocument();
   });
 
-  it('renders bottom link labels as sr-only in closed mode', () => {
-    testRender(<PrivateNavigation open={false} />);
+  it('renders bottom link labels as sr-only in collapsed mode', () => {
+    renderNavigation(true);
 
     const academyLabel = screen.getByText('FiligranAcademy');
     expect(academyLabel.className).toContain('sr-only');
   });
 
-  it('keeps footer settings as popover section in closed mode when visible', async () => {
+  it('keeps footer settings as a flyout in collapsed mode when visible', async () => {
     const user = userEvent.setup();
-    testRender(<PrivateNavigation open={false} />, {
+    renderNavigation(true, {
       me: {
         capabilities: [{ name: PortalCapability.Bypass } as never],
       },
@@ -382,31 +439,39 @@ describe('PrivateNavigation component — open={false}', () => {
     await user.hover(settingsButton);
 
     await waitFor(() => {
-      expect(screen.getByText('Parameters')).toBeInTheDocument();
+      expect(
+        screen.getByRole('menuitem', { name: 'SettingsAccess' })
+      ).toBeInTheDocument();
     });
 
     await user.unhover(settingsButton);
 
     await waitFor(() => {
-      expect(screen.queryByText('Parameters')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('menuitem', { name: 'SettingsAccess' })
+      ).not.toBeInTheDocument();
     });
   });
 
-  it('shows and hides OpenCTI popover links on hover/unhover', async () => {
+  it('shows and hides OpenCTI flyout links on hover/unhover', async () => {
     const user = userEvent.setup();
-    testRender(<PrivateNavigation open={false} />);
+    renderNavigation(true);
 
     const openctiButton = screen.getByRole('button', { name: 'OpenCTI' });
     await user.hover(openctiButton);
 
     await waitFor(() => {
-      expect(screen.getByText('CustomDashboards')).toBeInTheDocument();
+      expect(
+        screen.getByRole('menuitem', { name: 'CustomDashboards' })
+      ).toBeInTheDocument();
     });
 
     await user.unhover(openctiButton);
 
     await waitFor(() => {
-      expect(screen.queryByText('CustomDashboards')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('menuitem', { name: 'CustomDashboards' })
+      ).not.toBeInTheDocument();
     });
   });
 });
@@ -427,9 +492,8 @@ describe('PrivateNavigation hook behavior', () => {
   });
 
   it('should not render admin panel without capabilities', async () => {
-    const { container } = testRender(<PrivateNavigation open={true} />);
+    renderNavigation(false);
 
-    expect(container).toBeTruthy();
     expect(screen.queryByText('MenuLinks.Settings')).not.toBeInTheDocument();
   });
 
@@ -487,22 +551,21 @@ describe('PrivateNavigation hook behavior', () => {
     });
   });
 
-  it('shows MyProduct numeric badges are rendered in both opened navigation and closed popover flows', async () => {
+  it('renders MyProduct without a count in the collapsed flyout', async () => {
     const user = userEvent.setup();
-    testRender(<PrivateNavigation open={false} />);
+    renderNavigation(true);
 
-    const openctiButton = screen.getByRole('button', { name: 'OpenCTI' });
-    await user.hover(openctiButton);
+    await user.hover(screen.getByRole('button', { name: 'OpenCTI' }));
 
-    const myProductTrigger = await screen.findByRole('button', {
+    const myProductTrigger = await screen.findByRole('menuitem', {
       name: 'MyProduct',
     });
-    expect(within(myProductTrigger).getByText('1')).toBeInTheDocument();
+    expect(myProductTrigger).not.toHaveTextContent('1');
 
     await user.click(myProductTrigger);
 
     expect(
-      await screen.findByText('OpenCTI Alpha Platform')
+      await screen.findByRole('menuitem', { name: 'OpenCTI Alpha Platform' })
     ).toBeInTheDocument();
   });
 
@@ -536,13 +599,12 @@ describe('PrivateNavigation hook behavior', () => {
       },
     });
 
-    testRender(<PrivateNavigation open={true} />);
+    renderNavigation(false);
 
     await expandSection(user, 'OpenCTI');
 
-    const myProductsTrigger = await screen.findByRole('button', {
-      name: 'MyProducts',
-    });
-    expect(within(myProductsTrigger).getByText('2')).toBeInTheDocument();
+    expect(
+      await screen.findByRole('button', { name: 'MyProducts' })
+    ).toBeInTheDocument();
   });
 });
