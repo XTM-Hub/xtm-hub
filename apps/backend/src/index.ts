@@ -7,7 +7,6 @@ import config from 'config';
 import { SessionData } from 'express-session/index.js';
 import { printSchema } from 'graphql';
 import { createHandler } from 'graphql-sse/lib/use/express';
-import graphqlUploadExpress from 'graphql-upload/graphqlUploadExpress.mjs';
 import { createServer } from 'http';
 import fs from 'node:fs';
 import { dbMigration } from '../knexfile';
@@ -52,6 +51,7 @@ import {
   createSessionMiddlewares,
   SESSION_MAX_AGE,
 } from './server/session/session.middleware';
+import { uploadMiddleware } from './server/upload-limits';
 import { getSessionStoreInstance } from './session-store-manager';
 import { initShutdown, registerShutdownHook } from './shutdown';
 import { esDbClient } from './thirdparty/elasticsearch/client';
@@ -258,7 +258,7 @@ app.use(function (req, res, next) {
 });
 const httpServer = createServer(app);
 const schema = createSchema();
-app.use(graphqlUploadExpress());
+app.use(uploadMiddleware());
 
 if (
   !['production', 'staging', 'development'].includes(process.env.NODE_ENV ?? '')
