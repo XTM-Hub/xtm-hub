@@ -2927,6 +2927,9 @@
     "Draft": "下書き",
     "NewRelease": "新しいリリース",
     "Empty": "リリースが見つかりません。",
+    "LoadingMore": "さらにリリースを読み込み中",
+    "LoadMoreError": "次のリリースを読み込めませんでした。",
+    "LoadMoreRetry": "再試行",
     "Github": {
       "OpenOnGithub": "GitHub で開く",
       "OpenReleases": "{product} のリリースを GitHub で開く",

@@ -98,9 +98,7 @@ describe('ProductReleaseLibrary', () => {
     testRender(<ProductReleaseLibrary />);
 
     // Then
-    expect(
-      screen.getByRole('status', { name: 'Utils.Loading' })
-    ).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Utils.Loading');
   });
 
   it('should tell when no release matches', () => {
@@ -176,9 +174,8 @@ describe('ProductReleaseLibrary', () => {
 
     // Then
     expect(vi.mocked(useInfiniteScrollSentinel).mock.lastCall?.[1]).toBe(false);
-    expect(
-      screen.getByRole('status', { name: 'Utils.Loading' })
-    ).toBeInTheDocument();
+    expect(screen.getByText('ProductRelease.LoadingMore')).toBeInTheDocument();
+    expect(screen.queryByText('Utils.Loading')).not.toBeInTheDocument();
   });
 
   it('should stop fetching on its own once the next page failed', () => {

@@ -1,16 +1,17 @@
 'use client';
-import { ProductReleaseTimeline } from '@/components/product-release/ProductReleaseTimeline';
 import {
   buildProductReleasesVariables,
-  isProductReleasesRefused,
+  isProductReleasesNotFound,
 } from '@/components/product-release/product-release.utils';
-import { Skeleton } from '@/components/ui/skeleton';
+import { ProductReleaseSkeleton } from '@/components/product-release/ProductReleaseSkeleton';
+import { ProductReleaseTimeline } from '@/components/product-release/ProductReleaseTimeline';
 import { useDebouncedSearch } from '@/hooks/use-debounced-search';
 import { useInfiniteScrollSentinel } from '@/hooks/use-infinite-scroll-sentinel';
 import { useTranslate } from '@/hooks/use-translate';
+import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import { throwOnFirstLoadError } from '@/lib/query-client';
-import { SearchField } from '@filigran/design-system';
+import { Button, SearchField, Spinner } from '@filigran/design-system';
 import {
   useDraftProductReleaseQuery,
   useInfiniteProductReleasesQuery,
@@ -37,8 +38,8 @@ export const ProductReleaseLibrary = ({
 
   const { data: draftData } = useDraftProductReleaseQuery(
     portalGraphqlClient,
-    {},
-    { enabled: showDraft, queryKey: productReleaseKeys.draft({}) }
+    undefined,
+    { enabled: showDraft }
   );
   const {
     data,
@@ -57,7 +58,7 @@ export const ProductReleaseLibrary = ({
         : undefined,
     placeholderData: keepPreviousData,
     throwOnError: (queryError, query) =>
-      !isProductReleasesRefused(queryError) &&
+      !isProductReleasesNotFound(queryError) &&
       throwOnFirstLoadError(queryError, query),
   });
 
@@ -74,12 +75,14 @@ export const ProductReleaseLibrary = ({
     hasNextPage && !isFetchingNextPage && !isFetchNextPageError
   );
 
-  if (isProductReleasesRefused(error)) {
+  if (isProductReleasesNotFound(error)) {
     notFound();
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div
+      className="flex flex-col gap-4"
+      aria-busy={isFetchingNextPage}>
       <div className="max-w-sm">
         <SearchField
           fullWidth
@@ -91,11 +94,7 @@ export const ProductReleaseLibrary = ({
         />
       </div>
       {!data ? (
-        <Skeleton
-          role="status"
-          aria-label={t('Utils.Loading')}
-          className="h-32"
-        />
+        <ProductReleaseSkeleton />
       ) : (
         <>
           <ProductReleaseTimeline
@@ -107,16 +106,25 @@ export const ProductReleaseLibrary = ({
           )}
         </>
       )}
+      {isFetchNextPageError && (
+        <div
+          role="alert"
+          className="flex items-center gap-2">
+          <p>{t('ProductRelease.LoadMoreError')}</p>
+          <Button
+            priority="secondary"
+            onClick={() => void fetchNextPage()}
+            {...analyticsId('release_list_refresh')}>
+            {t('ProductRelease.LoadMoreRetry')}
+          </Button>
+        </div>
+      )}
       {hasNextPage && (
         <div
           ref={sentinelRef}
-          className="min-h-px">
+          className="flex min-h-px justify-center">
           {isFetchingNextPage && (
-            <Skeleton
-              role="status"
-              aria-label={t('Utils.Loading')}
-              className="h-32"
-            />
+            <Spinner label={t('ProductRelease.LoadingMore')} />
           )}
         </div>
       )}

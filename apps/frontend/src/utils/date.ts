@@ -7,7 +7,6 @@ export type FormatDateStyle =
   | 'DATETIME_NUMERIC'
   | 'DATETIME_FULL'
   | 'DATE_FULL'
-  | 'DATE_LONG'
   | 'DATE_MEDIUM';
 
 // Map each variant to its respective DateTime format options
@@ -40,11 +39,6 @@ const DATE_STYLE_FORMAT: DateStyleFunctionMap = {
     year: 'numeric',
     month: 'long',
     day: '2-digit',
-  },
-  DATE_LONG: {
-    year: 'numeric',
-    month: 'long',
-    day: 'numeric',
   },
   DATE_MEDIUM: {
     year: 'numeric',

@@ -1,8 +1,8 @@
 import {
   buildProductReleasesVariables,
   editableProductsOf,
-  GITHUB_TAB_PRODUCT_ORDER,
-  isProductReleasesRefused,
+  GITHUB_RELEASES_PRODUCT_ORDER,
+  isProductReleasesNotFound,
   PRODUCT_RELEASES_PAGE_SIZE,
   sanitizeSectionDescription,
 } from '@/components/product-release/product-release.utils';
@@ -208,10 +208,10 @@ describe('buildProductReleasesVariables', () => {
   });
 });
 
-describe('GITHUB_TAB_PRODUCT_ORDER', () => {
+describe('GITHUB_RELEASES_PRODUCT_ORDER', () => {
   it('should list the products in the order of the tab', () => {
     // When / Then
-    expect(GITHUB_TAB_PRODUCT_ORDER).toEqual([
+    expect(GITHUB_RELEASES_PRODUCT_ORDER).toEqual([
       FiligranProduct.Opencti,
       FiligranProduct.Openaev,
       FiligranProduct.Opencrq,
@@ -221,17 +221,17 @@ describe('GITHUB_TAB_PRODUCT_ORDER', () => {
   });
 });
 
-describe('isProductReleasesRefused', () => {
+describe('isProductReleasesNotFound', () => {
   it('should recognise the not found answer of the API', () => {
     // When / Then
-    expect(isProductReleasesRefused(new Error('NOT_FOUND'))).toBe(true);
+    expect(isProductReleasesNotFound(new Error('NOT_FOUND'))).toBe(true);
   });
 
   it.each([new Error('Boom'), 'NOT_FOUND', null])(
     'should not take %s for a refusal',
     (error) => {
       // When / Then
-      expect(isProductReleasesRefused(error)).toBe(false);
+      expect(isProductReleasesNotFound(error)).toBe(false);
     }
   );
 });

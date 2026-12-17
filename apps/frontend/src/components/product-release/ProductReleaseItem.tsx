@@ -5,11 +5,11 @@ import { MarkdownRenderer } from '@/components/ui/markdown-renderer';
 import { useTranslate } from '@/hooks/use-translate';
 import { Chip } from '@filigran/design-system';
 import { LogoFiligranIcon } from '@filigran/icon';
-import { ProductReleaseFieldsFragment } from '@graphql/generated';
+import { ProductReleaseListFieldsFragment } from '@graphql/generated';
 import { useId } from 'react';
 
 interface ProductReleaseItemProps {
-  release: ProductReleaseFieldsFragment;
+  release: ProductReleaseListFieldsFragment;
   isDraft?: boolean;
 }
 
@@ -44,7 +44,7 @@ export const ProductReleaseItem = ({
           />
         )
       }>
-      {({ expanded }) => (
+      {({ expanded, cut }) => (
         <div className="flex flex-col gap-4">
           {release.description && (
             <div className="flex flex-col gap-2">
@@ -52,7 +52,7 @@ export const ProductReleaseItem = ({
               <MarkdownRenderer
                 source={release.description}
                 linkAnalyticsId="release_description_link_open"
-                interactive={expanded}
+                interactive={expanded || !cut}
                 linkClassName="font-normal text-filigran-brand-primary"
               />
             </div>

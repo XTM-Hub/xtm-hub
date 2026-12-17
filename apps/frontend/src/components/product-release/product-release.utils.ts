@@ -224,7 +224,8 @@ export const buildProductReleasesVariables = (
   searchTerm: searchTerm || null,
 });
 
-export const GITHUB_TAB_PRODUCT_ORDER: FiligranProduct[] = [
+// Product lines read like the releases page of the products, unlike FILIGRAN_PRODUCTS_ORDER
+export const GITHUB_RELEASES_PRODUCT_ORDER: FiligranProduct[] = [
   FiligranProduct.Opencti,
   FiligranProduct.Openaev,
   FiligranProduct.Opencrq,
@@ -233,5 +234,5 @@ export const GITHUB_TAB_PRODUCT_ORDER: FiligranProduct[] = [
 ];
 
 // The client reports the API's NOT_FOUND code as the error message.
-export const isProductReleasesRefused = (error: unknown): boolean =>
+export const isProductReleasesNotFound = (error: unknown): boolean =>
   error instanceof Error && error.message === NOT_FOUND_ERROR_CODE;

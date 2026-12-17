@@ -11,7 +11,7 @@ import { ReactNode } from 'react';
 export interface FiligranProductMetadata {
   name: string;
   logo: ReactNode;
-  githubReleasesUrl?: string;
+  githubReleasesUrl: string;
 }
 
 export const FiligranProductMapping: Record<
@@ -67,5 +67,6 @@ export const FiligranProductMapping: Record<
         className="w-5 h-5"
       />
     ),
+    githubReleasesUrl: 'https://github.com/OpenCRQ-Platform/opencrq/releases',
   },
 };

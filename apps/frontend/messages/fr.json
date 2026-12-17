@@ -2927,6 +2927,9 @@
     "Draft": "Brouillon",
     "NewRelease": "Nouvelle release",
     "Empty": "Aucune release trouvée.",
+    "LoadingMore": "Chargement des releases suivantes",
+    "LoadMoreError": "Les releases suivantes n'ont pas pu être chargées.",
+    "LoadMoreRetry": "Réessayer",
     "Github": {
       "OpenOnGithub": "Ouvrir sur GitHub",
       "OpenReleases": "Ouvrir les releases de {product} sur GitHub",

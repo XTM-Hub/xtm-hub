@@ -4911,6 +4911,8 @@ export type ProductReleaseSectionFieldsFragment = { id: string, product: Types.F
 
 export type ProductReleaseFieldsFragment = { id: string, title: string | null, description: string | null, date: any, sections: Array<{ id: string, product: Types.FiligranProduct, description: string, shared_at: any, latestVersion: string | null, epics: Array<{ id: string, title: string }> }> };
 
+export type ProductReleaseListFieldsFragment = { id: string, title: string | null, description: string | null, date: any, sections: Array<{ id: string, product: Types.FiligranProduct, shared_at: any, latestVersion: string | null }> };
+
 export type DraftProductReleaseQueryVariables = Exact<{ [key: string]: never; }>;
 
 
@@ -4923,7 +4925,7 @@ export type ProductReleasesQueryVariables = Exact<{
 }>;
 
 
-export type ProductReleasesQuery = { productReleases: { totalCount: number, edges: Array<{ cursor: string, node: { id: string, title: string | null, description: string | null, date: any, sections: Array<{ id: string, product: Types.FiligranProduct, description: string, shared_at: any, latestVersion: string | null, epics: Array<{ id: string, title: string }> }> } }>, pageInfo: { endCursor: string | null, hasNextPage: boolean } } };
+export type ProductReleasesQuery = { productReleases: { totalCount: number, edges: Array<{ cursor: string, node: { id: string, title: string | null, description: string | null, date: any, sections: Array<{ id: string, product: Types.FiligranProduct, shared_at: any, latestVersion: string | null }> } }>, pageInfo: { endCursor: string | null, hasNextPage: boolean } } };
 
 export type ActiveUnfinishedEpicsQueryVariables = Exact<{
   product: Types.FiligranProduct;
@@ -6336,6 +6338,20 @@ fragment ProductReleaseSectionFields on ProductReleaseSection {
     ...ProductReleaseEpicFields
   }
 }`, {"fragmentName":"ProductReleaseFields"});
+export const ProductReleaseListFieldsFragmentDoc = new TypedDocumentString(`
+    fragment ProductReleaseListFields on ProductRelease {
+  id
+  title
+  description
+  date
+  sections {
+    id
+    product
+    shared_at
+    latestVersion
+  }
+}
+    `, {"fragmentName":"ProductReleaseListFields"});
 export const RegisteredPlatformDetailsFragmentDoc = new TypedDocumentString(`
     fragment RegisteredPlatformDetails on RegisteredPlatform {
   id
@@ -11069,7 +11085,7 @@ export const ProductReleasesDocument = new TypedDocumentString(`
     edges {
       cursor
       node {
-        ...ProductReleaseFields
+        ...ProductReleaseListFields
       }
     }
     pageInfo {
@@ -11078,27 +11094,16 @@ export const ProductReleasesDocument = new TypedDocumentString(`
     }
   }
 }
-    fragment ProductReleaseEpicFields on Epic {
-  id
-  title
-}
-fragment ProductReleaseSectionFields on ProductReleaseSection {
-  id
-  product
-  description
-  shared_at
-  latestVersion
-  epics {
-    ...ProductReleaseEpicFields
-  }
-}
-fragment ProductReleaseFields on ProductRelease {
+    fragment ProductReleaseListFields on ProductRelease {
   id
   title
   description
   date
   sections {
-    ...ProductReleaseSectionFields
+    id
+    product
+    shared_at
+    latestVersion
   }
 }`);
 

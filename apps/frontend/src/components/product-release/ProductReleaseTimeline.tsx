@@ -1,11 +1,11 @@
 'use client';
 import { ProductReleaseItem } from '@/components/product-release/ProductReleaseItem';
 import { useDateFormatter } from '@/utils/date';
-import { ProductReleaseFieldsFragment } from '@graphql/generated';
+import { ProductReleaseListFieldsFragment } from '@graphql/generated';
 
 interface ProductReleaseTimelineProps {
-  releases: ProductReleaseFieldsFragment[];
-  draft?: ProductReleaseFieldsFragment | null;
+  releases: ProductReleaseListFieldsFragment[];
+  draft?: ProductReleaseListFieldsFragment | null;
 }
 
 export const ProductReleaseTimeline = ({
@@ -32,7 +32,7 @@ export const ProductReleaseTimeline = ({
             <time
               dateTime={release.date}
               className="content-compact text-default-secondary">
-              {formatDate(release.date, 'DATE_LONG')}
+              {formatDate(release.date, 'DATE_FULL')}
             </time>
           </div>
           <ProductReleaseItem

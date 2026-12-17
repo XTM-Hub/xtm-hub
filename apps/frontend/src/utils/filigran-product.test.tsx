@@ -71,13 +71,11 @@ describe('FiligranProductMapping', () => {
       'https://github.com/XTM-One-Platform/xtm-one/releases',
     ],
     [FiligranProduct.Xtmhub, 'https://github.com/XTM-Hub/xtm-hub/releases'],
+    [
+      FiligranProduct.Opencrq,
+      'https://github.com/OpenCRQ-Platform/opencrq/releases',
+    ],
   ])('gives the GitHub releases page of %s', (product, url) => {
     expect(FiligranProductMapping[product].githubReleasesUrl).toBe(url);
-  });
-
-  it('gives no GitHub releases page to a product without one', () => {
-    expect(
-      FiligranProductMapping[FiligranProduct.Opencrq].githubReleasesUrl
-    ).toBeUndefined();
   });
 });

@@ -1,5 +1,5 @@
 'use client';
-import { GITHUB_TAB_PRODUCT_ORDER } from '@/components/product-release/product-release.utils';
+import { GITHUB_RELEASES_PRODUCT_ORDER } from '@/components/product-release/product-release.utils';
 import { NewTabHint } from '@/components/ui/NewTabHint';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
@@ -15,7 +15,7 @@ import {
 } from '@filigran/design-system';
 import {
   FiligranProduct,
-  ProductReleaseFieldsFragment,
+  ProductReleaseListFieldsFragment,
 } from '@graphql/generated';
 import { useMemo } from 'react';
 
@@ -27,7 +27,7 @@ const PRODUCT_LOGO_COLOR: Partial<Record<FiligranProduct, string>> = {
 const DEFAULT_PRODUCT_LOGO_COLOR = 'text-filigran-brand-primary';
 
 interface ProductReleaseGithubReleasesProps {
-  sections: ProductReleaseFieldsFragment['sections'];
+  sections: ProductReleaseListFieldsFragment['sections'];
   labelledBy: string;
 }
 
@@ -39,7 +39,7 @@ export const ProductReleaseGithubReleases = ({
   const formatDate = useDateFormatter();
   const orderedSections = useMemo(
     () =>
-      GITHUB_TAB_PRODUCT_ORDER.flatMap((product) =>
+      GITHUB_RELEASES_PRODUCT_ORDER.flatMap((product) =>
         sections.filter((section) => section.product === product)
       ),
     [sections]
@@ -76,30 +76,31 @@ export const ProductReleaseGithubReleases = ({
                 <span className="title-xs">
                   {section.latestVersion ?? NO_VALUE}
                 </span>
-                <span>{formatDate(section.shared_at, 'DATETIME_FULL')}</span>
+                {/* A moment, so in the viewer's zone; the timeline date is a calendar day, in UTC */}
+                <span>
+                  {formatDate(section.shared_at, 'DATETIME_FULL') ?? NO_VALUE}
+                </span>
               </div>
-              {githubReleasesUrl && (
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <a
-                      {...analyticsId('release_github_link_open')}
-                      href={githubReleasesUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      className="ml-auto flex size-9 shrink-0 items-center justify-center rounded-sm border border-filigran-brand-primary/55 text-filigran-brand-primary md:size-auto md:rounded-none md:border-0">
-                      <Icon
-                        name="external-link"
-                        size={24}
-                      />
-                      <span className="sr-only">
-                        {t('OpenReleases', { product: name })}
-                      </span>
-                      <NewTabHint />
-                    </a>
-                  </TooltipTrigger>
-                  <TooltipContent>{t('OpenOnGithub')}</TooltipContent>
-                </Tooltip>
-              )}
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <a
+                    {...analyticsId('release_github_link_open')}
+                    href={githubReleasesUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="ml-auto flex size-9 shrink-0 items-center justify-center rounded-sm border border-filigran-brand-primary/55 text-filigran-brand-primary md:size-auto md:rounded-none md:border-0">
+                    <Icon
+                      name="external-link"
+                      size={24}
+                    />
+                    <span className="sr-only">
+                      {t('OpenReleases', { product: name })}
+                    </span>
+                    <NewTabHint />
+                  </a>
+                </TooltipTrigger>
+                <TooltipContent>{t('OpenOnGithub')}</TooltipContent>
+              </Tooltip>
             </li>
           );
         })}

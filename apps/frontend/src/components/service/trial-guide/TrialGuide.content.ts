@@ -10,14 +10,6 @@ import {
 import { FiligranProduct, PlatformIdentifier } from '@graphql/generated';
 import { ComponentType } from 'react';
 
-const githubReleasesUrl = (product: FiligranProduct): string => {
-  const url = FiligranProductMapping[product].githubReleasesUrl;
-  if (!url) {
-    throw new Error(`No GitHub releases page for ${product}`);
-  }
-  return url;
-};
-
 export interface TrialGuideResourceCardContent {
   id: string;
   Icon: ComponentType<{ className?: string }>;
@@ -86,7 +78,7 @@ export const TRIAL_GUIDE_CONTENT: Record<
         titleKey: 'Service.TrialGuide.Opencti.ResourceCards.ReleaseNotes.Title',
         descriptionKey:
           'Service.TrialGuide.Opencti.ResourceCards.ReleaseNotes.Description',
-        url: githubReleasesUrl(FiligranProduct.Opencti),
+        url: FiligranProductMapping[FiligranProduct.Opencti].githubReleasesUrl,
       },
     ],
     checklistItems: [
@@ -214,7 +206,7 @@ export const TRIAL_GUIDE_CONTENT: Record<
         titleKey: 'Service.TrialGuide.Openaev.ResourceCards.ReleaseNotes.Title',
         descriptionKey:
           'Service.TrialGuide.Openaev.ResourceCards.ReleaseNotes.Description',
-        url: githubReleasesUrl(FiligranProduct.Openaev),
+        url: FiligranProductMapping[FiligranProduct.Openaev].githubReleasesUrl,
       },
     ],
     checklistItems: [

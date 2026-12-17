@@ -17,17 +17,26 @@ describe('useDateFormatter', () => {
     expect(result.current('2024-11-08T10:20:30Z')).toBe('11/8/2024');
   });
 
-  it('should format a long date without the time', () => {
+  it('should format a full date without the time', () => {
     const { result } = renderHook(() => useDateFormatter(), { wrapper });
-    expect(result.current('2024-11-08T12:00:00Z', 'DATE_LONG')).toBe(
-      'November 8, 2024'
+    expect(result.current('2024-11-08T12:00:00Z', 'DATE_FULL')).toBe(
+      'November 08, 2024'
     );
   });
 
   it('should format in the time zone given instead of the runtime one', () => {
     const { result } = renderHook(() => useDateFormatter('UTC'), { wrapper });
-    expect(result.current('2026-03-12T21:59:13Z', 'DATE_LONG')).toBe(
+    expect(result.current('2026-03-12T21:59:13Z', 'DATE_FULL')).toBe(
       'March 12, 2026'
+    );
+  });
+
+  it('should format the date and the time with the seconds in the time zone given', () => {
+    const { result } = renderHook(() => useDateFormatter('Europe/Paris'), {
+      wrapper,
+    });
+    expect(result.current('2026-03-12T21:59:13Z', 'DATETIME_FULL')).toMatch(
+      /^March 12, 2026 at 10:59:13\sPM$/
     );
   });
 

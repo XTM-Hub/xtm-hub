@@ -60,7 +60,7 @@ describe('ProductReleaseGithubReleases', () => {
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
-  it('should show a dash for a missing version and nothing for a missing date', () => {
+  it('should show a dash for a missing version and for a missing date', () => {
     // When
     testRender(
       <ProductReleaseGithubReleases
@@ -76,9 +76,8 @@ describe('ProductReleaseGithubReleases', () => {
     );
 
     // Then
-    expect(screen.getAllByText('-')).toHaveLength(1);
+    expect(screen.getAllByText('-')).toHaveLength(2);
     expect(screen.getByRole('listitem')).not.toHaveTextContent(/2\d{3}/);
-    expect(screen.getByRole('listitem').textContent).not.toMatch(/-\s*-/);
   });
 
   it('should show the recorded date of a section that has one', () => {
@@ -98,21 +97,6 @@ describe('ProductReleaseGithubReleases', () => {
     // Then
     expect(screen.getByText(/2026/)).toBeInTheDocument();
     expect(screen.queryByText('-')).not.toBeInTheDocument();
-  });
-
-  it('should show no link for a product without GitHub releases', () => {
-    // When
-    testRender(
-      <ProductReleaseGithubReleases
-        labelledBy="github-title"
-        sections={[
-          mockProductReleaseSection({ product: FiligranProduct.Opencrq }),
-        ]}
-      />
-    );
-
-    // Then
-    expect(screen.queryByRole('link')).not.toBeInTheDocument();
   });
 
   it('should list the products in the display order, not the API order', () => {

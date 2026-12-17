@@ -24,6 +24,19 @@ fragment ProductReleaseFields on ProductRelease {
   }
 }
 
+fragment ProductReleaseListFields on ProductRelease {
+  id
+  title
+  description
+  date
+  sections {
+    id
+    product
+    shared_at
+    latestVersion
+  }
+}
+
 query DraftProductRelease {
   draftProductRelease {
     ...ProductReleaseFields
@@ -36,7 +49,7 @@ query ProductReleases($first: Int!, $after: ID, $searchTerm: String) {
     edges {
       cursor
       node {
-        ...ProductReleaseFields
+        ...ProductReleaseListFields
       }
     }
     pageInfo {

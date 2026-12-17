@@ -3,7 +3,7 @@ import testRender from '@/utils/test/test-render';
 import { FiligranProduct } from '@graphql/generated';
 import { mockProductRelease, mockProductReleaseSection } from '@graphql/mocks';
 import { screen } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
 const RELEASE = mockProductRelease({
   id: 'release-1',
@@ -30,6 +30,22 @@ const renderItem = (
   );
 
 describe('ProductReleaseItem', () => {
+  beforeEach(() => {
+    Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
+      configurable: true,
+      get: () => 300,
+    });
+    Object.defineProperty(HTMLElement.prototype, 'clientHeight', {
+      configurable: true,
+      get: () => 84,
+    });
+  });
+
+  afterEach(() => {
+    Reflect.deleteProperty(HTMLElement.prototype, 'scrollHeight');
+    Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight');
+  });
+
   it('should show the title, the description label and the description of a collapsed release', () => {
     // When
     renderItem();
