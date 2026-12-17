@@ -3811,6 +3811,8 @@ const createAdminFixture = async ({
   tenantName = null,
   creationStatus,
   contract,
+  withKey = false,
+  withToken = false,
 }: {
   title: string;
   identifier?: PlatformIdentifier;
@@ -3818,6 +3820,8 @@ const createAdminFixture = async ({
   tenantName?: string | null;
   creationStatus?: ServiceInstanceCreationStatus;
   contract?: PlatformContract;
+  withKey?: boolean;
+  withToken?: boolean;
 }): Promise<PlatformConfiguration> => {
   const serviceInstance = await TestHelper.serviceInstance.create({
     ...(creationStatus ? { creation_status: creationStatus } : {}),
@@ -3838,7 +3842,19 @@ const createAdminFixture = async ({
     tenant_id: tenantName ? uuidv4() : null,
     tenant_name: tenantName,
     ...(contract ? { platform_contract: contract } : {}),
+    ...(withKey ? enrolledKeyColumns(withToken) : {}),
   });
+};
+
+// A registration that enrolled a key no longer holds a token, unless the test keeps one: the CHECK allows both.
+const enrolledKeyColumns = (withToken: boolean) => {
+  const kid = uuidv4();
+  return {
+    token: withToken ? uuidv4() : null,
+    public_key: JSON.stringify({ kty: 'OKP', crv: 'Ed25519', x: 'x', kid }),
+    public_key_id: kid,
+    key_enrolled_at: new Date(),
+  };
 };
 
 const loadAdminTitles = async (
@@ -3905,6 +3921,107 @@ describe('registration app, platform admin', () => {
           kind: RegisteredPlatformCredentialKind.Token,
         },
         is_trial: false,
+      });
+    });
+
+    it.each([
+      {
+        credential: RegisteredPlatformCredentialKind.Token,
+        expected: ['token'],
+      },
+      { credential: RegisteredPlatformCredentialKind.Key, expected: ['key'] },
+      { credential: RegisteredPlatformCredentialKind.None, expected: [] },
+    ])(
+      'should filter on the $credential credential',
+      async ({ credential, expected }) => {
+        // Given
+        await createAdminFixture({ title: `${marker} token` });
+        await createAdminFixture({ title: `${marker} key`, withKey: true });
+
+        // When
+        const titles = await loadAdminTitles({
+          searchTerm: marker,
+          filter: { credential },
+        });
+
+        // Then
+        expect(titles).toEqual(expected.map((title) => `${marker} ${title}`));
+      }
+    );
+
+    it('should count the active registrations of a product still on a token, apart from the keyed ones', async () => {
+      // Given
+      await createAdminFixture({ title: `${marker} token 1` });
+      await createAdminFixture({ title: `${marker} token 2` });
+      await createAdminFixture({
+        title: `${marker} token inactive`,
+        status: PlatformConfigurationStatus.Inactive,
+      });
+      await createAdminFixture({ title: `${marker} key`, withKey: true });
+      await createAdminFixture({
+        title: `${marker} OpenAEV token`,
+        identifier: PlatformIdentifier.Openaev,
+      });
+      const countWith = async (credential: RegisteredPlatformCredentialKind) =>
+        (
+          await RegistrationApp.loadAdminRegisteredPlatforms({
+            first: 1,
+            searchTerm: marker,
+            filter: {
+              identifier: PlatformIdentifier.Opencti,
+              status: PlatformConfigurationStatus.Active,
+              credential,
+            },
+          })
+        ).totalCount;
+
+      // When
+      const tokenCount = await countWith(
+        RegisteredPlatformCredentialKind.Token
+      );
+      const keyCount = await countWith(RegisteredPlatformCredentialKind.Key);
+
+      // Then
+      expect(tokenCount).toBe(2);
+      expect(keyCount).toBe(1);
+    });
+
+    it('should report a registration holding both a token and a key as a key, outside the token filter', async () => {
+      // Given
+      await createAdminFixture({
+        title: `${marker} both`,
+        withKey: true,
+        withToken: true,
+      });
+
+      // When
+      const keyTitles = await loadAdminTitles({
+        filter: { credential: RegisteredPlatformCredentialKind.Key },
+        searchTerm: marker,
+      });
+      const tokenTitles = await loadAdminTitles({
+        filter: { credential: RegisteredPlatformCredentialKind.Token },
+        searchTerm: marker,
+      });
+
+      // Then
+      expect(keyTitles).toEqual([`${marker} both`]);
+      expect(tokenTitles).toEqual([]);
+    });
+
+    it('should report the key credential of a registration that enrolled a key', async () => {
+      // Given
+      await createAdminFixture({ title: `${marker} key`, withKey: true });
+
+      // When
+      const connection = await RegistrationApp.loadAdminRegisteredPlatforms({
+        first: 10,
+        searchTerm: marker,
+      });
+
+      // Then
+      expect(connection.edges[0]?.node.credential).toEqual({
+        kind: RegisteredPlatformCredentialKind.Key,
       });
     });
 
