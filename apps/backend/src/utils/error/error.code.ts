@@ -66,6 +66,7 @@ export enum ForbiddenErrorCode {
 export enum BadRequestErrorCode {
   InvalidApiToken = 'INVALID_API_TOKEN',
   InvalidImageUrl = 'INVALID_IMAGE_URL',
+  InvalidImageFile = 'INVALID_IMAGE_FILE',
   InvalidPlatformConfiguration = 'INVALID_PLATFORM_CONFIGURATION',
   PlatformNotRegistered = 'PLATFORM_NOT_REGISTERED',
   InvalidPlatformIdentifier = 'INVALID_PLATFORM_IDENTIFIER',
