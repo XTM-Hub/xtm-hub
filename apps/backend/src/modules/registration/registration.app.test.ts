@@ -11,6 +11,7 @@ import {
 } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
+  CAPABILITY_READ_SAAS_METRICS,
   // eslint-disable-next-line no-restricted-imports
   contextBypassUser,
   requestContextAdminSecondOrga,
@@ -57,6 +58,7 @@ import ServiceInstance, {
 } from '../../model/kanel/public/ServiceInstance';
 import { SubscriptionId } from '../../model/kanel/public/Subscription';
 import { UserId } from '../../model/kanel/public/User';
+import { CAPABILITY_BYPASS } from '../../portal.const';
 import * as MailService from '../../server/mail-service';
 import { logApp } from '../../utils/app-logger.util';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
@@ -2410,6 +2412,50 @@ describe('registration app', () => {
       await TestHelper.saasManagerInstance.delete(pushedInstanceIds);
       pushedInstanceIds = [];
     });
+
+    it.each([
+      ['read the SaaS metrics', CAPABILITY_READ_SAAS_METRICS],
+      ['bypass', CAPABILITY_BYPASS],
+    ])(
+      'should return a platform of another organization to a user who can %s, and none to a plain member',
+      async (_, capability) => {
+        // Given a platform of the second organization
+        const platformId = uuidv4();
+        const serviceInstanceId = await RegistrationDomain.registerNewPlatform({
+          organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+          serviceDefinitionId: SERVICES.DEFINITIONS.OPENCTI_REGISTRATION.ID,
+          configuration: {
+            registerer_id:
+              TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.ID,
+            platform_id: platformId,
+            platform_url: 'http://example.com',
+            platform_title: 'My OpenCTI platform',
+            platform_contract: PlatformContract.Ee,
+            platform_version: '6.7.17',
+            token: uuidv4(),
+          },
+          platformIdentifier: PlatformIdentifier.Opencti,
+        });
+
+        // When a member of the first organization asks, with and without the capability
+        requestContext.set(requestContextSimpleUserFiligran2);
+        const asPlainMember =
+          await RegistrationApp.loadRegisteredPlatform(serviceInstanceId);
+        requestContext.set({
+          ...requestContextSimpleUserFiligran2,
+          user: {
+            ...requestContextSimpleUserFiligran2.user,
+            capabilities: [capability],
+          },
+        });
+        const asSaasMetricsReader =
+          await RegistrationApp.loadRegisteredPlatform(serviceInstanceId);
+
+        // Then
+        expect(asPlainMember).toBeNull();
+        expect(asSaasMetricsReader).toMatchObject({ platform_id: platformId });
+      }
+    );
 
     it.each([CommercialModel.Saas, CommercialModel.Other])(
       'should return the %s commercial model of the platform',

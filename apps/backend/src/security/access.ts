@@ -9,7 +9,10 @@ import { requestContext } from '../context/request.context';
 import { CAPABILITY_BYPASS } from '../portal.const';
 import { TypedNode } from '../pub';
 
-import { OrganizationCapability } from '../__generated__/resolvers-types';
+import {
+  OrganizationCapability,
+  PortalCapability,
+} from '../__generated__/resolvers-types';
 import { UserLoadUserBy } from '../model/user';
 import {
   meUserSSESecurity,
@@ -50,6 +53,13 @@ export const isRequesterAdminPlatform = () => {
 
   return !!user && isUserAdminPlatform(user);
 };
+// Bypass and ReadSaasMetrics read the platforms of every organization
+export const isRequesterAllowedToReadAllPlatforms = () =>
+  AuthHelper.userHasPortalCapability(requestContext.requireUser(), [
+    PortalCapability.Bypass,
+    PortalCapability.ReadSaasMetrics,
+  ]);
+
 /**
  * This method will filter every event to distribute real time data to users that have access to it
  * Data event must be consistent to provide all information needed to infer security access.
