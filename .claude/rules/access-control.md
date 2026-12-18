@@ -185,6 +185,12 @@ platform id and token. It judges the credential itself: the `credential`, `accep
 outcome (`MISSING`, `REFUSED` with a code, `REJECTED`, `AUTHENTICATED`) with `handlePlatformAuthentication`, one
 handler per outcome. Do not write another lookup of the platform headers.
 
+The platform connectivity refresh mutations (`registration.resolver.ts`) are `@Public()`: a platform that signs is
+judged in the resolver, before the app is called, and the signing tenant must be one the call names. They alone pass
+`acceptInactiveRegistration`, so a registration the Hub deactivated still learns it is inactive. An unsigned call names
+each registration with the token of its input, looked up without `authenticatePlatform`; a token that matches nothing
+answers `PLATFORM_TOKEN_REFUSED` only when the tenant it names enrolled a key, and fails the whole all-tenants call.
+
 - `registration`: a registered platform. The registration must be `Active` and have a subscribed organization.
 - `deploymentRequest`: a platform being deployed. The deployment request must be in a hub status
   `PLATFORM_ACCEPTED_HUB_STATUSES` lists (`src/security/platform-credential.ts`).
