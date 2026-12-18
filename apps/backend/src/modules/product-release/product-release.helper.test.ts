@@ -1,6 +1,12 @@
 import config from 'config';
 import { describe, expect, it } from 'vitest';
-import { sanitizeSectionDescription } from './product-release.helper';
+import { DocumentId } from '../../model/kanel/public/Document';
+import { assertUuid } from '../../utils/uuid.util';
+import {
+  extractProductReleaseImageIds,
+  productReleaseImageUrl,
+  sanitizeSectionDescription,
+} from './product-release.helper';
 
 const OWN_IMAGE_PATH = '/document/images/c2VydmljZQ==/ZG9jdW1lbnQ=';
 const OWN_IMAGE_URL = `${new URL(config.get<string>('base_url_front')).origin}${OWN_IMAGE_PATH}`;
@@ -155,5 +161,24 @@ describe('sanitizeSectionDescription', () => {
 
     // Then
     expect(result).toBe(expected);
+  });
+});
+
+describe('extractProductReleaseImageIds', () => {
+  const IMAGE_ID = assertUuid<DocumentId>(
+    '5f0c1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b'
+  );
+
+  it('should return the id in lowercase when the text holds it in uppercase', () => {
+    // Given
+    const text = `<img src="${productReleaseImageUrl(
+      assertUuid<DocumentId>(IMAGE_ID.toUpperCase())
+    )}">`;
+
+    // When
+    const ids = extractProductReleaseImageIds(text);
+
+    // Then
+    expect(ids).toEqual([IMAGE_ID]);
   });
 });
