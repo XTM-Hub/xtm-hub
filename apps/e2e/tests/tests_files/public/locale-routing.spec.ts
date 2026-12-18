@@ -2,6 +2,10 @@ import { expect, test } from '../../fixtures/baseFixtures';
 import LoginPage from '../../model/login.pageModel';
 import ProfilePage from '../../model/profile.pageModel';
 
+const BASE_URL = process.env.E2E_BASE_URL ?? 'http://localhost:3002';
+const LOCALE_COOKIE_NAME = 'NEXT_LOCALE';
+const UNSUPPORTED_LOCALE = 'zzz';
+
 test.describe('Locale routing', () => {
   test('redirects unprefixed root to /en/', async ({ page }) => {
     await page.goto('/');
@@ -48,22 +52,24 @@ test.describe('Locale routing', () => {
     expect(await page.locator('html').getAttribute('lang')).toBe('ja');
   });
 
-  test('falls back to English on the login page when the locale cookie is unsupported', async ({
-    page,
-  }) => {
-    await page.context().addCookies([
-      {
-        name: 'NEXT_LOCALE',
-        value: 'zzz',
-        url: process.env.E2E_BASE_URL ?? 'http://localhost:3002',
-      },
-    ]);
+  for (const path of ['/login', '/sign-up']) {
+    test(`falls back to English on ${path} when the locale cookie is unsupported`, async ({
+      page,
+    }) => {
+      await page.context().addCookies([
+        {
+          name: LOCALE_COOKIE_NAME,
+          value: UNSUPPORTED_LOCALE,
+          url: BASE_URL,
+        },
+      ]);
 
-    const response = await page.goto('/login');
+      const response = await page.goto(path);
 
-    expect(response?.status()).toBeLessThan(500);
-    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
-  });
+      expect(response?.status()).toBeLessThan(500);
+      await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+    });
+  }
 
   test('logout from french preference lands on /fr/ public page', async ({
     page,
