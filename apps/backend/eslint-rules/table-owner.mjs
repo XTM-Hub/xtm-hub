@@ -67,6 +67,8 @@ const TABLE_OWNERS = {
     'ProductRelease',
     'ProductReleaseSection',
     'ProductReleaseSection_Epic',
+    'ProductRelease_Document',
+    'ProductReleaseSection_Document',
   ],
   'saas-manager-instance': ['SaasManagerInstance'],
   'xtm-platform-roadmap': ['Epic'],

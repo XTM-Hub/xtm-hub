@@ -36,6 +36,7 @@ import { shareCountRateLimiter } from '../../utils/rate-limit.util';
 import { NewsFeedApp } from '../news-feed/news-feed.app';
 import { OrganizationDomain } from '../organization-management/organization/organization.domain';
 import { UserDomain } from '../organization-management/user/user-domain/user.domain';
+import { PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE } from '../product-release/product-release.const';
 import { RegistrationApp } from '../registration/registration.app';
 import { ServiceDefinitionDomain } from '../service/definition/service-definition.domain';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
@@ -1045,7 +1046,7 @@ export const DocumentApp = {
       { id: documentId, service_instance_id: serviceInstanceId },
       { accessibleOnly: true, publishedOnly }
     );
-    if (!document) {
+    if (!document || document.type === PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE) {
       throw new Error(ErrorCode.DocumentNotFound);
     }
     return document;

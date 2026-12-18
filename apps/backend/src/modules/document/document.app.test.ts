@@ -44,7 +44,10 @@ import ServiceInstance, {
   ServiceInstanceId,
 } from '../../model/kanel/public/ServiceInstance';
 import { UserId } from '../../model/kanel/public/User';
-import { ADMIN_UUID } from '../../portal.const';
+import {
+  ADMIN_UUID,
+  XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID,
+} from '../../portal.const';
 import { MinIOClient } from '../../thirdparty/minio/client';
 import { PgBossProducer } from '../../thirdparty/pgboss/producer';
 import { TEAMS_NOTIFICATION_QUEUES } from '../../thirdparty/pgboss/teams-notification.jobs';
@@ -52,6 +55,7 @@ import { logApp } from '../../utils/app-logger.util';
 import { ErrorCode } from '../../utils/error/error.code';
 import { NewsFeedApp } from '../news-feed/news-feed.app';
 import { UserDomain } from '../organization-management/user/user-domain/user.domain';
+import { PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE } from '../product-release/product-release.const';
 import { RegistrationApp } from '../registration/registration.app';
 import { UserServiceCapabilityHelper } from '../security-management/user-service-capability/user-service-capability.helper';
 import { ServiceDefinitionDomain } from '../service/definition/service-definition.domain';
@@ -2036,6 +2040,40 @@ describe('documentApp', () => {
 
         // Then
         expect(result).toMatchObject({ id: document.id });
+      });
+    });
+
+    describe('when the releases service is public', () => {
+      beforeEach(async () => {
+        await TestHelper.serviceInstance.update(
+          { id: XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID },
+          { public: true }
+        );
+      });
+
+      afterEach(async () => {
+        await TestHelper.serviceInstance.update(
+          { id: XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID },
+          { public: false }
+        );
+      });
+
+      it('should throw DocumentNotFound when the document is a release image', async () => {
+        // Given
+        const image = await TestHelper.document.create({
+          type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+          service_instance_id: XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID,
+          status: DocumentStatus.Published,
+        });
+
+        // When
+        const call = DocumentApp.loadReadableDocument(
+          image.id,
+          XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID
+        );
+
+        // Then
+        await expect(call).rejects.toThrow(ErrorCode.DocumentNotFound);
       });
     });
   });

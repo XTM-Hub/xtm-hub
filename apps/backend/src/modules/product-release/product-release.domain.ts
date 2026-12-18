@@ -1,9 +1,11 @@
+import { Knex } from 'knex';
 import { db } from '../../../knexfile';
 import {
   FiligranProduct,
   ProductReleaseStatus,
 } from '../../__generated__/resolvers-types';
 import { withTransaction } from '../../context/database.context';
+import { DocumentId } from '../../model/kanel/public/Document';
 import { EpicId } from '../../model/kanel/public/Epic';
 import ProductRelease, {
   ProductReleaseId,
@@ -24,10 +26,32 @@ export type ProductReleaseSectionModel = ProductReleaseSection & {
 
 export const SingleDraftIndexName = 'product_release_single_draft';
 
+const OWNER_COLUMN_OF_IMAGE_LINK = {
+  ProductReleaseSection_Document: 'product_release_section_id',
+  ProductRelease_Document: 'product_release_id',
+} as const;
+
+const linkedDocumentIdsExcept = (
+  linkTable: keyof typeof OWNER_COLUMN_OF_IMAGE_LINK,
+  ownerId: ProductReleaseSectionId | ProductReleaseId,
+  keptDocumentIds: DocumentId[]
+): Knex.QueryBuilder =>
+  db(linkTable)
+    .select('document_id')
+    .where(OWNER_COLUMN_OF_IMAGE_LINK[linkTable], ownerId)
+    .whereNotIn('document_id', keptDocumentIds);
+
 export const ProductReleaseDomain = {
   loadDraftProductRelease: (): Promise<ProductReleaseModel | undefined> =>
     db<ProductRelease>('ProductRelease')
       .where({ status: ProductReleaseStatus.Draft })
+      .first(),
+
+  loadProductReleaseById: (
+    productReleaseId: ProductReleaseId
+  ): Promise<ProductRelease | undefined> =>
+    db<ProductRelease>('ProductRelease')
+      .where({ id: productReleaseId })
       .first(),
 
   loadSectionsByReleaseId: (
@@ -104,4 +128,50 @@ export const ProductReleaseDomain = {
           .ignore();
       }
     }),
+
+  loadStatusOfReleaseOfImage: async (
+    documentId: DocumentId
+  ): Promise<ProductReleaseStatus | undefined> => {
+    const release = await db<ProductRelease>('ProductRelease')
+      .select('ProductRelease.status')
+      .whereIn('ProductRelease.id', (releaseIds) =>
+        releaseIds
+          .select('ProductRelease_Document.product_release_id')
+          .from('ProductRelease_Document')
+          .where('ProductRelease_Document.document_id', documentId)
+          .union((sectionReleaseIds) =>
+            sectionReleaseIds
+              .select('ProductReleaseSection.product_release_id')
+              .from('ProductReleaseSection')
+              .join(
+                'ProductReleaseSection_Document',
+                'ProductReleaseSection_Document.product_release_section_id',
+                'ProductReleaseSection.id'
+              )
+              .where('ProductReleaseSection_Document.document_id', documentId)
+          )
+      )
+      .first();
+    return release?.status;
+  },
+
+  sectionDocumentIdsExcept: (
+    sectionId: ProductReleaseSectionId,
+    keptDocumentIds: DocumentId[]
+  ): Knex.QueryBuilder =>
+    linkedDocumentIdsExcept(
+      'ProductReleaseSection_Document',
+      sectionId,
+      keptDocumentIds
+    ),
+
+  releaseDocumentIdsExcept: (
+    productReleaseId: ProductReleaseId,
+    keptDocumentIds: DocumentId[]
+  ): Knex.QueryBuilder =>
+    linkedDocumentIdsExcept(
+      'ProductRelease_Document',
+      productReleaseId,
+      keptDocumentIds
+    ),
 };

@@ -29,3 +29,7 @@ export const ProductReleaseReadCapabilities = [
 ] as const;
 
 export const ProductReleaseSectionDescriptionMaxLength = 60_000;
+
+export const PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE = 'product_release_image';
+
+export const PRODUCT_RELEASE_IMAGE_PATH = '/productRelease/images';

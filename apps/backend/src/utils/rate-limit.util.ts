@@ -695,6 +695,17 @@ export const newsFeedBlogpostSyncRateLimiter = rateLimit(
   })
 );
 
+const PRODUCT_RELEASE_IMAGE_RATE_WINDOW_MS = 60 * 1000;
+const PRODUCT_RELEASE_IMAGE_RATE_LIMIT = 300;
+
+export const productReleaseImageRateLimiter = rateLimit(
+  buildRateLimiterOptions({
+    windowMs: PRODUCT_RELEASE_IMAGE_RATE_WINDOW_MS,
+    limit: PRODUCT_RELEASE_IMAGE_RATE_LIMIT,
+    logLabel: 'Product release image',
+  })
+);
+
 // The limiters below keep the express-rate-limit default key and response.
 
 const CSV_EXPORT_RATE_WINDOW_MS = 60 * 1000;

@@ -660,6 +660,13 @@ export const DocumentDomain = {
     await db<Document>('Document').whereIn('id', ids).delete();
   },
 
+  deleteDocumentsWhereIdIn: (
+    documentIds: Knex.QueryBuilder
+  ): Promise<Pick<Document, 'id' | 'minio_name'>[]> =>
+    db<Document>('Document')
+      .whereIn('id', documentIds)
+      .delete(['id', 'minio_name']),
+
   loadNewestDocuments: async (
     limit: number,
     include_metadata: DocumentMetadataKeyCode[] = [],

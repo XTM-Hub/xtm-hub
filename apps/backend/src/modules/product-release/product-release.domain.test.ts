@@ -8,7 +8,10 @@ import { EpicId, EpicMutator } from '../../model/kanel/public/Epic';
 import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
 import { ProductReleaseSectionId } from '../../model/kanel/public/ProductReleaseSection';
 import { ADMIN_UUID } from '../../portal.const';
-import { ProductReleaseProducts } from './product-release.const';
+import {
+  PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+  ProductReleaseProducts,
+} from './product-release.const';
 import { ProductReleaseDomain } from './product-release.domain';
 
 const EXTERNAL_PUBLISHED_AT = new Date('2026-12-20T10:00:00.000Z');
@@ -45,6 +48,9 @@ afterEach(async () => {
   for (const id of createdEpicIds.splice(0)) {
     await TestHelper.epic.delete({ id });
   }
+  await TestHelper.document.delete({
+    type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+  });
 });
 
 describe('loadDraftProductRelease', () => {
@@ -192,4 +198,91 @@ describe('replaceSectionEpics', () => {
     });
     expect(links).toEqual([]);
   });
+});
+
+describe('image links', () => {
+  const UNIQUE_VIOLATION = '23505';
+
+  it.each([
+    {
+      label: 'a second section',
+      linkTwice: async () => {
+        const release = await givenRelease(ProductReleaseStatus.Draft);
+        const section = await TestHelper.productReleaseSection.create({
+          product_release_id: release.id,
+          product: FiligranProduct.Opencti,
+        });
+        const otherSection = await TestHelper.productReleaseSection.create({
+          product_release_id: release.id,
+          product: FiligranProduct.Openaev,
+        });
+        const image = await TestHelper.productReleaseImage.create({
+          product_release_section_id: section.id,
+        });
+        return TestHelper.productReleaseSectionDocument.create({
+          product_release_section_id: otherSection.id,
+          document_id: image.id,
+        });
+      },
+    },
+    {
+      label: 'a second release',
+      linkTwice: async () => {
+        const release = await givenRelease(ProductReleaseStatus.Draft);
+        const otherRelease = await givenRelease(ProductReleaseStatus.Published);
+        const image = await TestHelper.productReleaseImage.create({
+          product_release_id: release.id,
+        });
+        return TestHelper.productReleaseDocument.create({
+          product_release_id: otherRelease.id,
+          document_id: image.id,
+        });
+      },
+    },
+  ])('should refuse to link an image to $label', async ({ linkTwice }) => {
+    // When
+    const secondLink = linkTwice();
+
+    // Then
+    await expect(secondLink).rejects.toMatchObject({ code: UNIQUE_VIOLATION });
+  });
+});
+
+describe('loadStatusOfReleaseOfImage', () => {
+  it.each([
+    {
+      label: 'its section',
+      linkImage: async (productReleaseId: ProductReleaseId) => {
+        const section = await TestHelper.productReleaseSection.create({
+          product_release_id: productReleaseId,
+        });
+        return TestHelper.productReleaseImage.create({
+          product_release_section_id: section.id,
+        });
+      },
+    },
+    {
+      label: 'the release itself',
+      linkImage: (productReleaseId: ProductReleaseId) =>
+        TestHelper.productReleaseImage.create({
+          product_release_id: productReleaseId,
+        }),
+    },
+  ])(
+    'should return the status of the release when the image is linked to $label',
+    async ({ linkImage }) => {
+      // Given
+      await givenRelease(ProductReleaseStatus.Draft);
+      const published = await givenRelease(ProductReleaseStatus.Published);
+      const image = await linkImage(published.id);
+
+      // When
+      const status = await ProductReleaseDomain.loadStatusOfReleaseOfImage(
+        image.id
+      );
+
+      // Then
+      expect(status).toBe(ProductReleaseStatus.Published);
+    }
+  );
 });

@@ -138,6 +138,12 @@ export const TestServiceHelper = {
         .ignore();
       return serviceInstance!;
     },
+    update: async (
+      field: ServiceInstanceMutator,
+      data: ServiceInstanceMutator
+    ): Promise<void> => {
+      await db<ServiceInstance>('ServiceInstance').where(field).update(data);
+    },
     delete: async (field: ServiceInstanceMutator) => {
       await db<ServiceInstance>('ServiceInstance').where(field).del();
     },

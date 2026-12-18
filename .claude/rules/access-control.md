@@ -220,6 +220,20 @@ static readonly consumeProvisionedNewsFeedItems: NonNullable<MutationResolvers['
   };
 ```
 
+## REST endpoints
+
+REST endpoints have no `@Guarded` yet. In the meantime, `GET /productRelease/images/:documentId`
+(`src/server/endpoints/product-release-image/`) declares its guards like a resolver would and evaluates them with their
+own `principalFrom` and `runGuard` (`src/security/guarded/guarded.decorator.ts`), with no lookup of its own of the
+session, the token or the capabilities: with the `x-xtm-hub-token` header it uses
+`systemCallerGuard([PortalCapability.ReadProductReleaseImages])`, a system scope with no `CapabilityPortal` row. Without
+it, the guard follows the status of the image's release: published, a public service instance or a member of a
+subscribed organization (`anyOf(publicServiceInstance, subscribedGuard)` on the releases service); draft or none, the
+`serviceGuard` of the releases service with `ProductReleaseReadCapabilities`
+(`src/modules/product-release/product-release.const.ts`). A refused anonymous principal answers 401, any other refusal
+404. `/document/visualize`, `/document/get` and the `document` query never serve a release image:
+`DocumentApp.loadReadableDocument` answers `DocumentNotFound` for one.
+
 ## Personal API tokens
 
 A request with `Authorization: Bearer xhp_…` runs as the token's user, narrowed by `narrowUserToToken`
