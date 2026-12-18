@@ -284,6 +284,20 @@ sync with `apps/backend/config/default.json` when changing either side.
 
 The Helm chart is in `chart/`. Frontend containers listen on **3000** internally even though dev runs on 3002.
 
+Chart changes are checked by `.github/workflows/helm-test.yml` (`helm lint` and `helm unittest --strict`). Run the
+same locally with the Helm and helm-unittest versions pinned in the `env` block of that workflow (the plugin is
+unsigned: install it with `--verify=false` on Helm 4):
+
+```bash
+helm lint chart
+helm unittest --strict chart   # suites in chart/tests/
+```
+
+The tests render the templates with fake cluster capabilities, so a new Gateway API or kgateway kind needs its
+`group/version/Kind` added to the `capabilities.apiVersions` of the suites. The gateway migration procedure is in
+[`chart/docs/gateway-api-migration.md`](../../chart/docs/gateway-api-migration.md): update it when a chart change
+alters the cutover.
+
 Every AWX job template (deploys, feature environments, anonymized data restore) is launched through the composite
 action `.github/actions/awx-launch`, which calls the AWX REST API with `curl` and `jq` from the runner image. Do not
 bring back awxkit: it has had no PyPI release since 2024 and breaks on current Python. A job without a full checkout

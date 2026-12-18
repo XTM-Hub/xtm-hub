@@ -1,0 +1,19 @@
+# The gateway path fails fast on a cluster that lacks one of its CRDs.
+suite: gateway no kgateway
+templates:
+  - templates/gateway.yaml
+release:
+  name: rel
+  namespace: ns
+capabilities:
+  apiVersions:
+    - gateway.networking.k8s.io/v1
+    - gateway.networking.k8s.io/v1/ListenerSet
+    - gateway.networking.k8s.io/v1/HTTPRoute
+set:
+  gatewayApi.mode: kgateway
+tests:
+  - it: fails the render
+    asserts:
+      - failedTemplate:
+          errorMessage: 'gatewayApi.mode (dual/kgateway) requires the kgateway kinds TrafficPolicy and BackendConfigPolicy (gateway.kgateway.dev/v1alpha1) on the target cluster'
