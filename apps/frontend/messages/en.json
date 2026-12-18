@@ -2885,8 +2885,10 @@
       "Tenant": "Tenant"
     },
     "Credential": {
+      "EnrolledAt": "Enrolled {date}",
       "Kind": {
         "token": "Token",
+        "key": "Key",
         "none": "None"
       },
       "TokenStored": "Token stored",
@@ -2896,7 +2898,9 @@
       "Product": "Product",
       "AllProducts": "All products",
       "Status": "Status",
-      "AllStatuses": "All statuses"
+      "AllStatuses": "All statuses",
+      "Credential": "Credential",
+      "AllCredentials": "All credentials"
     },
     "Unregister": "Unregister",
     "UnregisterSuccess": "The platform \"{title}\" has been unregistered",

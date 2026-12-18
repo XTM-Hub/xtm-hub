@@ -175,6 +175,7 @@ export const mockAdminRegisteredPlatformsFilter = (overrides?: Partial<AdminRegi
     const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
     relationshipsToOmit.add('AdminRegisteredPlatformsFilter');
     return {
+        credential: overrides && overrides.hasOwnProperty('credential') ? overrides.credential! : RegisteredPlatformCredentialKind.Key,
         identifier: overrides && overrides.hasOwnProperty('identifier') ? overrides.identifier! : PlatformIdentifier.Openaev,
         organizationId: overrides && overrides.hasOwnProperty('organizationId') ? overrides.organizationId! : 'benevolentia',
         status: overrides && overrides.hasOwnProperty('status') ? overrides.status! : PlatformConfigurationStatus.Active,
@@ -1951,7 +1952,9 @@ export const mockRegisteredPlatformCredential = (overrides?: Partial<RegisteredP
     relationshipsToOmit.add('RegisteredPlatformCredential');
     return {
         __typename: 'RegisteredPlatformCredential',
-        kind: overrides && overrides.hasOwnProperty('kind') ? overrides.kind! : RegisteredPlatformCredentialKind.None,
+        key_enrolled_at: overrides && overrides.hasOwnProperty('key_enrolled_at') ? overrides.key_enrolled_at! : '2021-08-28T08:26:58.043Z',
+        key_id: overrides && overrides.hasOwnProperty('key_id') ? overrides.key_id! : 'allatus',
+        kind: overrides && overrides.hasOwnProperty('kind') ? overrides.kind! : RegisteredPlatformCredentialKind.Key,
     };
 };
 

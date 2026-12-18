@@ -677,6 +677,7 @@ export const RegistrationApp = {
           platformIdentifier: filter?.identifier ?? undefined,
           status: filter?.status ?? undefined,
           organizationId: filter?.organizationId ?? undefined,
+          credential: filter?.credential ?? undefined,
           searchTerm: searchTerm ?? undefined,
         },
         offset,
@@ -1024,12 +1025,25 @@ const mapAdminRegisteredPlatformRowToGraphQL = (
         }
       : null,
     credential: {
-      kind: row.has_token
-        ? RegisteredPlatformCredentialKind.Token
-        : RegisteredPlatformCredentialKind.None,
+      kind: mapAdminRegisteredPlatformCredentialKind(row),
+      key_id: row.public_key_id,
+      key_enrolled_at: row.key_enrolled_at,
     },
     is_trial: row.is_trial,
   };
+};
+
+// The key wins when a registration holds both: a key is what it authenticates with.
+const mapAdminRegisteredPlatformCredentialKind = ({
+  public_key_id,
+  has_token,
+}: Pick<
+  AdminRegisteredPlatformRow,
+  'public_key_id' | 'has_token'
+>): RegisteredPlatformCredentialKind => {
+  if (public_key_id) return RegisteredPlatformCredentialKind.Key;
+  if (has_token) return RegisteredPlatformCredentialKind.Token;
+  return RegisteredPlatformCredentialKind.None;
 };
 
 export const mapDomainRegisteredPlatformToGraphQL = (

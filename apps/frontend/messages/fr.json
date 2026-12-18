@@ -2876,7 +2876,7 @@
       "Status": "Statut",
       "LastConnectivityCheck": "Dernière vérification de connectivité",
       "Registerer": "Enregistrée par",
-      "Credential": "Identifiant de connexion",
+      "Credential": "Type d'identifiants",
       "Identifiers": "Identifiants"
     },
     "Identifiers": {
@@ -2885,8 +2885,10 @@
       "Tenant": "Tenant"
     },
     "Credential": {
+      "EnrolledAt": "Enrôlée le {date}",
       "Kind": {
         "token": "Jeton",
+        "key": "Clé",
         "none": "Aucun"
       },
       "TokenStored": "Jeton enregistré",
@@ -2896,7 +2898,9 @@
       "Product": "Produit",
       "AllProducts": "Tous les produits",
       "Status": "Statut",
-      "AllStatuses": "Tous les statuts"
+      "AllStatuses": "Tous les statuts",
+      "Credential": "Type d'identifiants",
+      "AllCredentials": "Tous les types d'identifiants"
     },
     "Unregister": "Désinscrire",
     "UnregisterSuccess": "La plateforme « {title} » a été désinscrite",

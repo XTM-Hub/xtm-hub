@@ -23,6 +23,8 @@ fragment AdminRegisteredPlatformRow on AdminRegisteredPlatform {
   }
   credential {
     kind
+    key_id
+    key_enrolled_at
   }
   is_trial
 }

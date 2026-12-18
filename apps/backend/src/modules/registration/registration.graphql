@@ -254,6 +254,7 @@ How a registration authenticates to the Hub. More kinds are expected, so a clien
 """
 enum RegisteredPlatformCredentialKind {
   token
+  key
   none
 }
 
@@ -262,6 +263,10 @@ The current credential of a registration. It says which credential exists, never
 """
 type RegisteredPlatformCredential {
   kind: RegisteredPlatformCredentialKind!
+  "The id (kid) of the enrolled public key: set for a key credential only."
+  key_id: String
+  "When the public key was enrolled: set for a key credential only."
+  key_enrolled_at: Date
 }
 
 type AdminRegisteredPlatformOrganization {
@@ -318,6 +323,8 @@ input AdminRegisteredPlatformsFilter {
   identifier: PlatformIdentifier
   status: PlatformConfigurationStatus
   organizationId: OrganizationId
+  "The registrations with this credential: token ones still authenticate with the shared platform token, key ones enrolled a key."
+  credential: RegisteredPlatformCredentialKind
 }
 
 type Query {

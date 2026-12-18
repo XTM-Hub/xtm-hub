@@ -10,6 +10,7 @@ type RequiredPlatformVersionsConfig = {
   NewsFeedBlogpostSupport: Record<PlatformIdentifier, string | null>;
   NewsFeedGithubReleaseSupport: Record<PlatformIdentifier, string | null>;
   NewsFeedGithubReleaseLtsSupport: Record<PlatformIdentifier, string | null>;
+  KeyPairAuthentication: Record<PlatformIdentifier, string | null>;
 };
 
 // A null value means the feature is disabled/not required for that identifier.
@@ -46,6 +47,15 @@ export const RequiredPlatformVersions: RequiredPlatformVersionsConfig = {
     [PlatformIdentifier.Xtmone]: null,
   },
   NewsFeedGithubReleaseLtsSupport: {
+    [PlatformIdentifier.Opencti]: null,
+    [PlatformIdentifier.Openaev]: null,
+    [PlatformIdentifier.Xtmone]: null,
+  },
+  // The first version of each product that signs its calls to the Hub with its enrolled key, as a record for the
+  // reports. Nothing reads it to gate a feature: RegistrationHelper.hasEnrolledKey reads the enrolled key, not this
+  // version. Null until the first signing release of the product ships:
+  // OpenCTI-Platform/opencti#20518, OpenAEV-Platform/openaev#9749 and its follow-ups, XTM-One-Platform/xtm-one#2510.
+  KeyPairAuthentication: {
     [PlatformIdentifier.Opencti]: null,
     [PlatformIdentifier.Openaev]: null,
     [PlatformIdentifier.Xtmone]: null,

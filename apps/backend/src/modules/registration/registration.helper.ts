@@ -2,6 +2,7 @@ import {
   PlatformContract,
   PlatformIdentifier,
 } from '../../__generated__/resolvers-types';
+import PlatformConfiguration from '../../model/kanel/public/PlatformConfiguration';
 import { RequiredPlatformVersions } from '../../utils/required-platform-version';
 import { doesVersionSatisfy, isValidVersion } from '../../utils/versioning';
 
@@ -41,4 +42,11 @@ export const RegistrationHelper = {
     if (!version || !isValidVersion(version)) return false;
     return doesVersionSatisfy({ givenVersion: version, requiredVersion });
   },
+
+  // The gate of the features older product versions do not get: the registration has an enrolled key. A key is stored
+  // when the platform registers with one or enrolls it later, so this is a feature check, not a proof that the platform
+  // still holds its key on each call. No version is read: the version is reported by the platform itself.
+  hasEnrolledKey: ({
+    public_key_id,
+  }: Pick<PlatformConfiguration, 'public_key_id'>): boolean => !!public_key_id,
 };

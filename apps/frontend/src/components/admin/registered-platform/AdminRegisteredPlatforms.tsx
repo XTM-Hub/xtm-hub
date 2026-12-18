@@ -7,11 +7,13 @@ import {
   ALL_FILTER_VALUE,
   buildAdminRegisteredPlatformsVariables,
   canUnregisterPlatform,
+  CREDENTIAL_FILTER_KINDS,
   CREDENTIAL_KIND_LABEL_BY_CREDENTIAL_KIND,
   EMPTY_ADMIN_REGISTERED_PLATFORMS_FILTERS,
   getLastPageIndex,
   getRegistererName,
   normalizeAdminRegisteredPlatformsPageSize,
+  parseCredentialFilterValue,
   parseIdentifierFilterValue,
   parseStatusFilterValue,
   toAdminRegisteredPlatformRows,
@@ -286,18 +288,33 @@ export const AdminRegisteredPlatforms = () => {
     {
       id: 'credential',
       header: t('AdminRegisteredPlatforms.Columns.Credential'),
-      size: 130,
+      size: 180,
       enableSorting: false,
       cell: ({ row }) => {
-        const { kind } = row.original.credential;
+        const { kind, key_id, key_enrolled_at } = row.original.credential;
         return (
           <div className="flex min-w-0 flex-col items-start gap-0.5">
             <Chip label={t(CREDENTIAL_KIND_LABEL_BY_CREDENTIAL_KIND[kind])} />
-            <SecondaryText>
-              {kind === RegisteredPlatformCredentialKind.Token
-                ? t('AdminRegisteredPlatforms.Credential.TokenStored')
-                : t('AdminRegisteredPlatforms.Credential.NoTokenStored')}
-            </SecondaryText>
+            {/* A key row may also hold a token, which the list does not show: say nothing about it. */}
+            {kind !== RegisteredPlatformCredentialKind.Key && (
+              <SecondaryText>
+                {kind === RegisteredPlatformCredentialKind.Token
+                  ? t('AdminRegisteredPlatforms.Credential.TokenStored')
+                  : t('AdminRegisteredPlatforms.Credential.NoTokenStored')}
+              </SecondaryText>
+            )}
+            {key_id && (
+              <span className="w-full min-w-0 text-sm text-default-secondary">
+                <TruncatedText text={key_id} />
+              </span>
+            )}
+            {key_enrolled_at && (
+              <SecondaryText>
+                {t('AdminRegisteredPlatforms.Credential.EnrolledAt', {
+                  date: formatDate(key_enrolled_at, 'DATETIME_NUMERIC') ?? '',
+                })}
+              </SecondaryText>
+            )}
           </div>
         );
       },
@@ -360,6 +377,11 @@ export const AdminRegisteredPlatforms = () => {
       label: t(STATUS_LABEL_BY_STATUS[status]),
     })
   );
+
+  const credentialOptions = CREDENTIAL_FILTER_KINDS.map((kind) => ({
+    value: kind,
+    label: t(CREDENTIAL_KIND_LABEL_BY_CREDENTIAL_KIND[kind]),
+  }));
 
   return (
     // One provider for every tooltip of the table, rather than one per cell.
@@ -424,6 +446,20 @@ export const AdminRegisteredPlatforms = () => {
                     updateFilters({ status: parseStatusFilterValue(value) })
                   }
                   analyticsId="admin_registered_platform_statuses_open"
+                />
+                <AdminRegisteredPlatformsSelectFilter
+                  label={t('AdminRegisteredPlatforms.Filters.Credential')}
+                  allLabel={t(
+                    'AdminRegisteredPlatforms.Filters.AllCredentials'
+                  )}
+                  value={filters.credential ?? ALL_FILTER_VALUE}
+                  options={credentialOptions}
+                  onValueChange={(value) =>
+                    updateFilters({
+                      credential: parseCredentialFilterValue(value),
+                    })
+                  }
+                  analyticsId="admin_registered_platform_credentials_open"
                 />
                 <OrganizationFilter
                   analyticsId="admin_registered_platform_organizations_open"
