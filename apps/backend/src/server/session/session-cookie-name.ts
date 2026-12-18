@@ -1,4 +1,5 @@
 import type { CookieOptions } from 'express';
+import portalConfig from '../../config';
 
 const HOST_PREFIX = '__Host-';
 const DEVELOPMENT_ENVIRONMENT = 'development';
@@ -15,6 +16,11 @@ export const resolveSessionCookieName = (
   }
   return `${HOST_PREFIX}${name}`;
 };
+
+// The name the session cookie is set and cleared under, read from the configuration at call time so that the session
+// middleware and the logout always agree.
+export const getSessionCookieName = (): string =>
+  resolveSessionCookieName(portalConfig.session.name, portalConfig.environment);
 
 // A host-locked cookie can only be overwritten, hence cleared, by a Set-Cookie that satisfies the same rules.
 // A name that is not host-locked is cleared with the defaults, as it is set.

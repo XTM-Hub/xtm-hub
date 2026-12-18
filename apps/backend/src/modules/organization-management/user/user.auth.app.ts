@@ -1,12 +1,11 @@
 import config from 'config';
 import express from 'express';
 import { MutationLoginArgs } from '../../../__generated__/resolvers-types';
-import portalConfig from '../../../config';
 import { UserLoadUserBy } from '../../../model/user';
 import { validatePassword } from '../../../security/util/user';
 import {
   getSessionCookieClearOptions,
-  resolveSessionCookieName,
+  getSessionCookieName,
 } from '../../../server/session/session-cookie-name';
 import { ForbiddenAccess } from '../../../utils/error/error.util';
 import { startUserSession } from '../../../utils/session.util';
@@ -55,10 +54,7 @@ export const UserAuthApp = {
     res: express.Response
   ): Promise<string> => {
     return new Promise((resolve) => {
-      const sessionCookieName = resolveSessionCookieName(
-        portalConfig.session.name,
-        portalConfig.environment
-      );
+      const sessionCookieName = getSessionCookieName();
       res.clearCookie(
         sessionCookieName,
         getSessionCookieClearOptions(sessionCookieName)

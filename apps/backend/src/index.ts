@@ -48,7 +48,7 @@ import { seedDevelopmentConnectors } from './server/initialize.helper';
 import { requestContextMiddleware } from './server/request-context.middleware';
 import { createSseSchemaDetailsOptions } from './server/schema-details';
 import { securityHeadersMiddleware } from './server/security-headers.middleware';
-import { resolveSessionCookieName } from './server/session/session-cookie-name';
+import { getSessionCookieName } from './server/session/session-cookie-name';
 import {
   createSessionMiddlewares,
   SESSION_MAX_AGE,
@@ -121,7 +121,7 @@ logApp.info('[TRUST-PROXY] Express trust proxy set', {
 });
 const { sessionMiddleware, readOnlySessionMiddleware } =
   createSessionMiddlewares({
-    name: resolveSessionCookieName(portalCookieName, portalConfig.environment),
+    name: getSessionCookieName(),
     secret: portalCookieSecret,
     store: getSessionStoreInstance(),
   });

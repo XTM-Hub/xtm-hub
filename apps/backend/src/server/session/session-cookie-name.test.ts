@@ -1,9 +1,11 @@
 import express from 'express';
 import { once } from 'node:events';
 import type { AddressInfo } from 'node:net';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import portalConfig from '../../config';
 import {
   getSessionCookieClearOptions,
+  getSessionCookieName,
   resolveSessionCookieName,
 } from './session-cookie-name';
 
@@ -28,6 +30,29 @@ describe('resolveSessionCookieName', () => {
     expect(resolveSessionCookieName(HOST_LOCKED_NAME, 'production')).toBe(
       HOST_LOCKED_NAME
     );
+  });
+});
+
+describe('getSessionCookieName', () => {
+  const originalEnvironment = portalConfig.environment;
+
+  afterEach(() => {
+    portalConfig.environment = originalEnvironment;
+  });
+
+  it('should keep the configured name in the development environment', () => {
+    portalConfig.environment = 'development';
+
+    expect(getSessionCookieName()).toBe(portalConfig.session.name);
+  });
+
+  it('should resolve the configured name for a non-development environment', () => {
+    portalConfig.environment = 'production';
+
+    expect(getSessionCookieName()).toBe(
+      resolveSessionCookieName(portalConfig.session.name, 'production')
+    );
+    expect(getSessionCookieName()).toMatch(/^__Host-/);
   });
 });
 
