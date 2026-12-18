@@ -2576,10 +2576,12 @@ describe('document domain', () => {
     ): Promise<Document> =>
       TestHelper.document.create({ name, type, service_instance_id });
 
+    // One deployment per platform: each platform counts once in the ranking
     const deployResource = async (resourceId: string, times: number) => {
       for (let i = 0; i < times; i += 1) {
         await TestHelper.oneClickDeployment.insert({
           resource_id: resourceId,
+          platform_id: uuidv4(),
         });
       }
     };
@@ -2622,6 +2624,79 @@ describe('document domain', () => {
         middle.id,
         leastDeployed.id,
       ]);
+    });
+
+    it('counts a platform once per document, however many times it deploys it', async () => {
+      // Given a document deployed many times by one platform and one deployed by two platforms
+      const repeated = await createDeployableDocument(
+        'repeated',
+        OPENCTI_CUSTOM_VIEW_DOCUMENT_TYPE,
+        SERVICES.INSTANCES.CUSTOM_VIEWS.ID
+      );
+      const sharedByTwoPlatforms = await createDeployableDocument(
+        'shared',
+        OPENCTI_CUSTOM_VIEW_DOCUMENT_TYPE,
+        SERVICES.INSTANCES.CUSTOM_VIEWS.ID
+      );
+      const forgingPlatformId = uuidv4();
+      for (let i = 0; i < 5; i += 1) {
+        await TestHelper.oneClickDeployment.insert({
+          resource_id: repeated.id,
+          platform_id: forgingPlatformId,
+        });
+      }
+      await deployResource(sharedByTwoPlatforms.id, 2);
+
+      // When
+      const result = await DocumentDomain.loadMostDeployedDocuments(10);
+
+      // Then
+      expect(result.map((d) => d.id)).toEqual([
+        sharedByTwoPlatforms.id,
+        repeated.id,
+      ]);
+    });
+
+    it('counts distinct (platform, tenant) pairs, a platform without tenant once', async () => {
+      // Given X: 3 tenants of one platform, Y: 2 platforms without tenant, Z: 1 platform without tenant deployed 3 times
+      const [x, y, z] = await Promise.all(
+        ['three-tenants', 'two-platforms', 'repeated-no-tenant'].map((name) =>
+          createDeployableDocument(
+            name,
+            OPENCTI_CUSTOM_VIEW_DOCUMENT_TYPE,
+            SERVICES.INSTANCES.CUSTOM_VIEWS.ID
+          )
+        )
+      );
+      const sharedPlatform = uuidv4();
+      for (let i = 0; i < 3; i += 1) {
+        await TestHelper.oneClickDeployment.insert({
+          resource_id: x!.id,
+          platform_id: sharedPlatform,
+          tenant_id: uuidv4(),
+        });
+      }
+      for (let i = 0; i < 2; i += 1) {
+        await TestHelper.oneClickDeployment.insert({
+          resource_id: y!.id,
+          platform_id: uuidv4(),
+          tenant_id: null,
+        });
+      }
+      const repeatedPlatform = uuidv4();
+      for (let i = 0; i < 3; i += 1) {
+        await TestHelper.oneClickDeployment.insert({
+          resource_id: z!.id,
+          platform_id: repeatedPlatform,
+          tenant_id: null,
+        });
+      }
+
+      // When
+      const result = await DocumentDomain.loadMostDeployedDocuments(10);
+
+      // Then
+      expect(result.map((d) => d.id)).toEqual([x!.id, y!.id, z!.id]);
     });
 
     it('filters by documentTypes', async () => {

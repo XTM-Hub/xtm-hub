@@ -697,7 +697,9 @@ export const DocumentDomain = {
     // eslint-disable-next-line local/table-owner
     const deployCounts = db('OneClickDeployment')
       .select('resource_id')
-      .count('* as deploy_count')
+      // One platform tenant counts once: repeated deployments cannot push a document up the ranking.
+      // A row value with a NULL tenant is still non-null, so a platform without tenant counts as one
+      .select(dbRaw('count(DISTINCT (platform_id, tenant_id)) as deploy_count'))
       .modify((qb) => {
         if (documentTypes?.length) {
           qb.whereIn(

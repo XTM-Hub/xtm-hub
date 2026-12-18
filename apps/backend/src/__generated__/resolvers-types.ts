@@ -1923,7 +1923,8 @@ export type OneClickDeployInput = {
   platform_identifier: PlatformIdentifier;
   platform_service_instance_id: Scalars['ID']['input'];
   resource_id: Scalars['DocumentId']['input'];
-  resource_title: Scalars['String']['input'];
+  /** @deprecated Ignored: the title is read from the document */
+  resource_title?: InputMaybe<Scalars['String']['input']>;
   service_instance_id: Scalars['ServiceInstanceId']['input'];
 };
 
