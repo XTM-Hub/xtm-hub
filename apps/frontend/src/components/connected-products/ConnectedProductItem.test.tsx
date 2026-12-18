@@ -273,8 +273,11 @@ describe('ConnectedProductItem', () => {
       await user.tab();
       const wrapper = screen
         .getByRole('menuitem', { name: /my openaev instance/ })
-        .closest('span[tabindex="0"]') as HTMLElement;
-      wrapper.focus();
+        .closest('span[tabindex="0"]');
+      expect(wrapper).toBeInstanceOf(HTMLElement);
+      if (wrapper instanceof HTMLElement) {
+        wrapper.focus();
+      }
 
       expect(
         (await screen.findAllByText(DISABLED_REASON)).length
