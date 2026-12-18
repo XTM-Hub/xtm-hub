@@ -53,6 +53,7 @@ export const isRequesterAdminPlatform = () => {
 
   return !!user && isUserAdminPlatform(user);
 };
+
 // Bypass and ReadSaasMetrics read the platforms of every organization
 export const isRequesterAllowedToReadAllPlatforms = () =>
   AuthHelper.userHasPortalCapability(requestContext.requireUser(), [
