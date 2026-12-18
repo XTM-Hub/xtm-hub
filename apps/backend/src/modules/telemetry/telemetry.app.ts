@@ -4,16 +4,20 @@ import {
   NewsFeedItemType,
   NewsFeedRedirectInput,
   OneClickDeployInput,
+  PlatformConfigurationStatus,
   PlatformIdentifier,
 } from '../../__generated__/resolvers-types';
 import portalConfig from '../../config';
 import { requestContext } from '../../context/request.context';
+import { DocumentId } from '../../model/kanel/public/Document';
 import OneClickDeployment, {
   OneClickDeploymentInitializer,
 } from '../../model/kanel/public/OneClickDeployment';
 import Organization from '../../model/kanel/public/Organization';
+import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { UserId } from '../../model/kanel/public/User';
 import { UserLoadUserBy } from '../../model/user';
+import { isRequesterAdminPlatform } from '../../security/access';
 import { esDbClient } from '../../thirdparty/elasticsearch/client';
 import { withIndexPrefix } from '../../thirdparty/elasticsearch/index-prefix';
 import { PgBossProducer } from '../../thirdparty/pgboss/producer';
@@ -21,7 +25,11 @@ import { TELEMETRY_QUEUES } from '../../thirdparty/pgboss/telemetry.jobs';
 import { logApp } from '../../utils/app-logger.util';
 import { ErrorCode } from '../../utils/error/error.code';
 import { extractId } from '../../utils/utils';
+import { DocumentApp } from '../document/document.app';
+import { DocumentDomain } from '../document/domain/document.domain';
 import { OrganizationDomain } from '../organization-management/organization/organization.domain';
+import { RegistrationDomain } from '../registration/registration.domain';
+import { platformIdentifierMappedByServiceDefinitionIdentifier } from '../registration/registration.mapping';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
 import { OneClickDeploymentDomain } from './one-click-deployment.domain';
 import { loadInstanceIdentity } from './telemetry-snapshot.domain';
@@ -77,6 +85,15 @@ const sendNewsFeedRedirectEvent = async (
     data
   );
   await TelemetryApp.sendTelemetryEvent(event);
+};
+
+// The input does not name the service instance: the document is read with the access restriction in the query
+const isResourceReadable = async (resourceId: DocumentId) => {
+  const document = await DocumentDomain.loadDocumentBy(
+    { id: resourceId },
+    { accessibleOnly: true }
+  );
+  return !!document;
 };
 
 const toOneClickDeploymentInitializer = (
@@ -244,16 +261,31 @@ export const TelemetryApp = {
     if (!serviceDefinition) {
       throw new Error(ErrorCode.ServiceNotFound);
     }
-    const platformServiceInstanceId = extractId<'RegisteredPlatform'>(
+    const platformServiceInstanceId = extractId<ServiceInstanceId>(
       input.platform_service_instance_id
     );
-    const platformConfiguration =
-      await ServiceInstanceDomain.loadPlatformConfigurationByServiceInstanceId(
-        platformServiceInstanceId
+    // Only a registration of the selected organization is found (any one for a platform admin)
+    const [platformConfiguration] =
+      await RegistrationDomain.loadRegisteredPlatform(
+        platformServiceInstanceId,
+        { skipOrganizationFilter: isRequesterAdminPlatform() }
       );
-    if (!platformConfiguration) {
+    // The product comes from the registration, the input cannot contradict it
+    if (
+      !platformConfiguration ||
+      platformConfiguration.status !== PlatformConfigurationStatus.Active ||
+      platformIdentifierMappedByServiceDefinitionIdentifier[
+        platformConfiguration.identifier
+      ] !== input.platform_identifier
+    ) {
       throw new Error(ErrorCode.PlatformConfigurationNotFound);
     }
+
+    // An unknown document, one of another service instance and one the caller cannot read are refused alike
+    const document = await DocumentApp.loadReadableDocument(
+      input.resource_id,
+      input.service_instance_id
+    );
 
     const event = await TelemetryHelper.buildOneClickDeployEvent(
       selectedOrga,
@@ -263,7 +295,8 @@ export const TelemetryApp = {
       platformConfiguration?.platform_id,
       platformConfiguration?.platform_version ?? undefined,
       input.resource_id,
-      input.resource_title,
+      // The title comes from the document: the client input cannot forge it
+      document.name ?? '',
       platformConfiguration?.tenant_id ?? undefined
     );
     await TelemetryApp.sendTelemetryEvent(event);
@@ -322,6 +355,15 @@ export const TelemetryApp = {
       logApp.debug(
         'Ignored a news feed redirect event for a service without telemetry',
         { service: input.service_identifier }
+      );
+      return;
+    }
+
+    // A stale link must not show an error: an unknown document and one the caller cannot read are dropped alike
+    if (input.resource_id && !(await isResourceReadable(input.resource_id))) {
+      logApp.warn(
+        'Ignored a news feed redirect event for an unknown or unreadable document',
+        { resource_id: input.resource_id }
       );
       return;
     }

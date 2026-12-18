@@ -67,9 +67,10 @@ export default resolvers;
 - A user's memberships and capabilities are read from the session. Removing or demoting a member takes effect when
   `updateUserSession` or `destroyUserSessions` rewrites their sessions: a guard sees no change before that, and those
   helpers log a store error without failing the request.
-- A namespace type (a root field returning `{}`, such as `sendTelemetryEvent`) is guarded on its root field only,
-  and only while nothing else reaches that type (field, union or interface). Each one needs its own reachability
-  test, as in `telemetry.access.test.ts`.
+- A namespace type (a root field returning `{}`, such as `sendTelemetryEvent`) has a root field that is only a login
+  gate; each sub-field declares its own guard when its access differs. The root is guarded only while nothing else
+  reaches that type (field, union or interface). Each one needs its own reachability test, as in
+  `telemetry.access.test.ts`.
 
 ## Guards
 
