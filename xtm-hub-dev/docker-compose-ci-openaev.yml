@@ -16,7 +16,7 @@ services:
         condition: service_healthy
       openaev-rabbitmq:
         condition: service_healthy
-      portal-minio:
+      portal-rustfs:
         condition: service_healthy
       # OpenAEV checks once, at startup, that it can reach the Hub: the Hub must be up first.
       frontend:
@@ -35,7 +35,7 @@ services:
       - SPRING_DATASOURCE_USERNAME=openaev
       - SPRING_DATASOURCE_PASSWORD=openaev
       - ENGINE_URL=http://openaev-elasticsearch:9200
-      - MINIO_ENDPOINT=portal-minio
+      - MINIO_ENDPOINT=portal-rustfs
       - MINIO_PORT=9000
       - MINIO_ACCESS_KEY=portal
       - MINIO_ACCESS_SECRET=changeme
