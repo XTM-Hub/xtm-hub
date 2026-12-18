@@ -2752,7 +2752,7 @@ input OneClickDeployInput {
   platform_identifier: PlatformIdentifier!
   service_instance_id: ServiceInstanceId!
   resource_id: DocumentId!
-  resource_title: String!
+  resource_title: String @deprecated(reason: "Ignored: the title is read from the document")
   platform_service_instance_id: ID!
 }
 
