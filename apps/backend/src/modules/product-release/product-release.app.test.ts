@@ -19,11 +19,11 @@ import { assertUuid } from '../../utils/uuid.util';
 import { ProductReleaseApp } from './product-release.app';
 import {
   PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
-  PRODUCT_RELEASE_IMAGE_PATH,
   ProductReleaseProducts,
   ProductReleaseSectionDescriptionMaxLength,
 } from './product-release.const';
 import { ProductReleaseDomain } from './product-release.domain';
+import { productReleaseImageUrl } from './product-release.helper';
 
 const CREATED_AT = new Date('2026-12-01T10:00:00.000Z');
 const EXTERNAL_PUBLISHED_AT = new Date('2026-12-20T10:00:00.000Z');
@@ -418,9 +418,6 @@ describe('images missing from a description', () => {
 
   const createdReleaseIds: ProductReleaseId[] = [];
 
-  const relativeUrlOf = (id: DocumentId) =>
-    `${PRODUCT_RELEASE_IMAGE_PATH}/${id}`;
-
   const givenDraft = async (description?: string) => {
     const release = await TestHelper.productRelease.create({
       status: ProductReleaseStatus.Draft,
@@ -470,7 +467,7 @@ describe('images missing from a description', () => {
     // Given
     vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
     const { section, keptId } = await givenSectionWithImages(
-      (id) => `<p><img src="${relativeUrlOf(id)}" alt="diagram"></p>`
+      (id) => `<p><img src="${productReleaseImageUrl(id)}" alt="diagram"></p>`
     );
 
     // When
@@ -486,7 +483,9 @@ describe('images missing from a description', () => {
     // Given
     const deleteFile = vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
     const keptId = assertUuid<DocumentId>(uuidv4());
-    const release = await givenDraft(`![diagram](${relativeUrlOf(keptId)})`);
+    const release = await givenDraft(
+      `![diagram](${productReleaseImageUrl(keptId)})`
+    );
     await TestHelper.productReleaseImage.create(
       { product_release_id: release.id },
       { id: keptId }

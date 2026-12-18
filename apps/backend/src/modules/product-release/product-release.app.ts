@@ -18,13 +18,12 @@ import {
   BadRequestErrorCode,
   NotFoundErrorCode,
 } from '../../utils/error/error.code';
-import { assertUuid, isUuid } from '../../utils/uuid.util';
+import { isUuid } from '../../utils/uuid.util';
 import { DocumentHelper } from '../document/document.helper';
 import { DocumentDomain } from '../document/domain/document.domain';
 import { EpicApp } from '../xtm-platform-roadmap/epic.app';
 import {
   PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
-  PRODUCT_RELEASE_IMAGE_PATH,
   ProductReleaseProducts,
   ProductReleaseSectionDescriptionMaxLength,
 } from './product-release.const';
@@ -33,7 +32,10 @@ import {
   SingleDraftIndexName,
   StoredDocument,
 } from './product-release.domain';
-import { sanitizeSectionDescription } from './product-release.helper';
+import {
+  extractProductReleaseImageIds,
+  sanitizeSectionDescription,
+} from './product-release.helper';
 
 const validateProductReleaseSectionEpicIds = async (
   section: Pick<ProductReleaseSection, 'id' | 'product'>,
@@ -56,16 +58,6 @@ const validateProductReleaseSectionEpicIds = async (
   return uniqueIds;
 };
 
-const IMAGE_URL_PATTERN = new RegExp(
-  `${PRODUCT_RELEASE_IMAGE_PATH}/(?<id>[0-9a-fA-F-]{36})`,
-  'g'
-);
-
-const extractImageIds = (text: string): DocumentId[] =>
-  [...text.matchAll(IMAGE_URL_PATTERN)].flatMap(({ groups }) =>
-    groups?.id && isUuid(groups.id) ? [assertUuid<DocumentId>(groups.id)] : []
-  );
-
 const deleteImagesMissingFromDescription = async (
   loadDescription: () => Promise<string | null | undefined>,
   loadDocumentsExcept: (keptIds: DocumentId[]) => Promise<StoredDocument[]>
@@ -73,7 +65,7 @@ const deleteImagesMissingFromDescription = async (
   const obsoleteDocuments = await withTransaction(async () => {
     const description = await loadDescription();
     const documents = await loadDocumentsExcept(
-      extractImageIds(description ?? '')
+      extractProductReleaseImageIds(description ?? '')
     );
     await DocumentDomain.deleteDocuments(documents.map(({ id }) => id));
     return documents;
