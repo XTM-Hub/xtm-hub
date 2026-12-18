@@ -172,6 +172,20 @@ describe('user profile app', () => {
   });
 
   describe('uploadUserPicture', () => {
+    const PREVIOUS_PICTURE_MINIO = 'picture/previous_123.png';
+    const PREVIOUS_PICTURE_URL = 'https://hub.test/user/picture/previous';
+
+    // Every test starts with a user who already has a picture
+    beforeEach(async () => {
+      await UserDomain.updateUser(
+        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
+        {
+          picture: PREVIOUS_PICTURE_URL,
+          picture_minio: PREVIOUS_PICTURE_MINIO,
+        }
+      );
+    });
+
     afterEach(async () => {
       await UserDomain.updateUser(
         TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
@@ -181,9 +195,6 @@ describe('user profile app', () => {
         }
       );
     });
-
-    const PREVIOUS_PICTURE_MINIO = 'picture/previous_123.png';
-    const PREVIOUS_PICTURE_URL = 'https://hub.test/user/picture/previous';
 
     const createMockUpload = (
       filename = 'test.png',
@@ -276,16 +287,6 @@ describe('user profile app', () => {
     });
 
     describe('when storing the new picture fails', () => {
-      beforeEach(async () => {
-        await UserDomain.updateUser(
-          TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
-          {
-            picture: PREVIOUS_PICTURE_URL,
-            picture_minio: PREVIOUS_PICTURE_MINIO,
-          }
-        );
-      });
-
       it('should keep the previous picture, stored and saved', async () => {
         const { insertFile, deleteFile } = await mockMinIOClient();
         insertFile.mockRejectedValue(new Error('File truncated'));
@@ -310,16 +311,6 @@ describe('user profile app', () => {
     });
 
     describe('when the bytes do not match the declared type', () => {
-      beforeEach(async () => {
-        await UserDomain.updateUser(
-          TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
-          {
-            picture: PREVIOUS_PICTURE_URL,
-            picture_minio: PREVIOUS_PICTURE_MINIO,
-          }
-        );
-      });
-
       it('should reject the upload, keep the previous picture and store nothing', async () => {
         const { insertFile, deleteFile } = await mockMinIOClient();
         const userWithPicture = {

@@ -1,4 +1,5 @@
 import express from 'express';
+import graphqlUploadExpress from 'graphql-upload/graphqlUploadExpress.mjs';
 import { createServer, Server } from 'http';
 import { AddressInfo } from 'net';
 import fs from 'node:fs';
@@ -11,7 +12,6 @@ import {
   GRAPHQL_UPLOAD_OPTIONS,
   MAX_UPLOAD_FILE_SIZE_BYTES,
   MAX_UPLOAD_FILES_PER_REQUEST,
-  uploadMiddleware,
 } from './upload-limits';
 
 const TWO_HUNDRED_FIFTY_SIX_MEBIBYTES = 256 * 1024 * 1024;
@@ -22,11 +22,11 @@ const TEST_MAX_FILES = 2;
 let server: Server;
 let url: string;
 
-// The multipart middleware as the API builds it, in front of a handler that reads every uploaded file
+// The multipart middleware of the API with small limits, in front of a handler that reads every uploaded file
 beforeAll(async () => {
   const app = express();
   app.use(
-    uploadMiddleware({
+    graphqlUploadExpress({
       ...GRAPHQL_UPLOAD_OPTIONS,
       maxFileSize: TEST_LIMIT_BYTES,
       maxFiles: TEST_MAX_FILES,
@@ -104,14 +104,15 @@ describe('upload limits', () => {
     });
   });
 
-  it('should mount the upload middleware of the module in the API, with no option of its own', () => {
+  it('should mount the upload middleware in the API with the options of the module', () => {
     const source = fs.readFileSync(
       fileURLToPath(new URL('../index.ts', import.meta.url)),
       'utf-8'
     );
 
-    expect(source).toContain('app.use(uploadMiddleware());');
-    expect(source).not.toContain('graphqlUploadExpress');
+    expect(source).toContain(
+      'app.use(graphqlUploadExpress(GRAPHQL_UPLOAD_OPTIONS));'
+    );
   });
 
   it('should accept a file just under the size limit', async () => {
