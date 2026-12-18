@@ -56,7 +56,8 @@ export const PublicMobileMenuButton = ({
         {/* eslint-disable-next-line no-restricted-syntax -- container whose children carry the IDs */}
         <div
           onClick={(e) => {
-            if ((e.target as HTMLElement).closest('a')) {
+            // Only an anchor with a destination dismisses the menu: a disabled row has no href.
+            if ((e.target as HTMLElement).closest('a[href]')) {
               setOpen(false);
             }
           }}>
