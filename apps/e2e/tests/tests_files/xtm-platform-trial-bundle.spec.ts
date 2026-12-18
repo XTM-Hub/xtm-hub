@@ -148,6 +148,13 @@ test.describe('XTM Platform bundle trial', () => {
       const roleDrawer = page.getByRole('dialog', {
         name: 'Product role reminder',
       });
+      // Radix only counts the drawer as the top layer once it has mounted and
+      // the dialog behind it has re-rendered: a key or a click sent during the
+      // slide-in dismisses the dialog too, or is ignored
+      const waitForDrawerToSettle = () =>
+        roleDrawer.evaluate((el) =>
+          Promise.all(el.getAnimations().map((a) => a.finished))
+        );
       await expect(roleDrawer).toBeVisible();
       await expect(roleDrawer.getByText('OpenCTI roles')).toBeVisible();
       await expect(roleDrawer.getByText('OpenAEV roles')).toBeVisible();
@@ -178,6 +185,7 @@ test.describe('XTM Platform bundle trial', () => {
       // Escape closes the drawer only, the form keeps what was typed
       await dialogTrigger.click();
       await expect(roleDrawer).toBeVisible();
+      await waitForDrawerToSettle();
       await page.keyboard.press('Escape');
       await expect(roleDrawer).toBeHidden();
       await expect(addDialog).toBeVisible();
@@ -186,6 +194,7 @@ test.describe('XTM Platform bundle trial', () => {
       // A click on the overlay closes the drawer only
       await dialogTrigger.click();
       await expect(roleDrawer).toBeVisible();
+      await waitForDrawerToSettle();
       await page.mouse.click(5, 5);
       await expect(roleDrawer).toBeHidden();
       await expect(addDialog).toBeVisible();
