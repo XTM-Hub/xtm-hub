@@ -390,7 +390,7 @@ describe('images missing from a description', () => {
 
   const createdReleaseIds: ProductReleaseId[] = [];
 
-  const givenDraft = async (description?: string) => {
+  const givenDraft = async (description?: string | null) => {
     const release = await TestHelper.productRelease.create({
       status: ProductReleaseStatus.Draft,
       description,
@@ -450,6 +450,32 @@ describe('images missing from a description', () => {
     // Then
     expect(await loadImageIds()).toEqual([keptId]);
   });
+
+  it.each([
+    { label: 'no image', description: 'No image left' },
+    { label: 'no description', description: null },
+  ])(
+    'should delete every image of the release when the release shows $label',
+    async ({ description }) => {
+      // Given
+      vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
+      const release = await givenDraft(description);
+      await TestHelper.productReleaseImage.create({
+        product_release_id: release.id,
+      });
+      await TestHelper.productReleaseImage.create({
+        product_release_id: release.id,
+      });
+
+      // When
+      await ProductReleaseApp.deleteReleaseImagesMissingFromDescription(
+        release.id
+      );
+
+      // Then
+      expect(await loadImageIds()).toEqual([]);
+    }
+  );
 
   it('should delete the stored file of the release image the description no longer shows', async () => {
     // Given
