@@ -48,6 +48,23 @@ test.describe('Locale routing', () => {
     expect(await page.locator('html').getAttribute('lang')).toBe('ja');
   });
 
+  test('falls back to English on the login page when the locale cookie is unsupported', async ({
+    page,
+  }) => {
+    await page.context().addCookies([
+      {
+        name: 'NEXT_LOCALE',
+        value: 'zzz',
+        url: process.env.E2E_BASE_URL ?? 'http://localhost:3002',
+      },
+    ]);
+
+    const response = await page.goto('/login');
+
+    expect(response?.status()).toBeLessThan(500);
+    await expect(page.locator('html')).toHaveAttribute('lang', 'en');
+  });
+
   test('logout from french preference lands on /fr/ public page', async ({
     page,
   }) => {
