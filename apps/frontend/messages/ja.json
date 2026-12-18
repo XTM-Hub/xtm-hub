@@ -450,6 +450,7 @@
       "INVALID_DOCUMENT_STATUS_TRANSITION": "このリソースではこのステータスの変更は許可されていません",
       "INVALID_EMAIL": "電子メールは有効な形式でなければなりません。",
       "INVALID_IDENTIFIER": "識別子が無効です。",
+      "INVALID_IMAGE_FILE": "画像が無効です。内容がファイルの種類と一致しません",
       "INVALID_IMAGE_URL": "画像のURLが不正",
       "INVALID_INPUT": "リクエストに無効な値が含まれています。",
       "INVALID_MANIFEST_VERSION_FORMAT": "マニフェストのバージョン形式が無効です",

@@ -7,7 +7,12 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest';
+import {
+  buildImageUpload,
+  HTML_CONTENT,
+} from '../../../tests/helper/image-upload.fixture';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
   requestContextSimpleUserFiligran2,
@@ -34,6 +39,7 @@ import {
   ForbiddenErrorCode,
   NotFoundErrorCode,
 } from '../../utils/error/error.code';
+import { DocumentUploadsHelper } from '../document/document.uploads.helper';
 import { featureVotingApp } from './feature-voting.app';
 import { featureVotingDomain } from './feature-voting.domain';
 
@@ -894,6 +900,158 @@ describe('featureVotingApp', () => {
           title: 'Ghost',
         })
       ).rejects.toThrow(NotFoundErrorCode.VotableFeatureNotFound);
+    });
+  });
+
+  describe('illustration upload', () => {
+    const STORED_ILLUSTRATION = {
+      minioName: 'illustration/stored_123.png',
+      fileName: 'illustration.png',
+      mimeType: 'image/png',
+    };
+    const PREVIOUS_ILLUSTRATION_MINIO_NAME = 'illustration/previous_123.png';
+
+    const validUpload = buildImageUpload({ filename: 'illustration.png' });
+    const fakeUpload = buildImageUpload({
+      filename: 'illustration.png',
+      content: HTML_CONTENT,
+    });
+
+    const featureInput = (roundId: VotingRoundId) => ({
+      voting_round_id: roundId,
+      title: 'New feature',
+      short_description: 'Short',
+      description: 'Long',
+      product: FiligranProduct.Opencti,
+    });
+
+    const spyOnProcessUploads = () =>
+      vi
+        .spyOn(DocumentUploadsHelper, 'processUploads')
+        .mockResolvedValue([STORED_ILLUSTRATION]);
+
+    // A feature keeps a foreign key on its illustration, so the rounds go first
+    afterEach(async () => {
+      vi.restoreAllMocks();
+      await TestHelper.votingRound.delete({
+        service_instance_id: serviceInstance.id,
+      });
+      await TestHelper.document.delete({
+        service_instance_id: serviceInstance.id,
+      });
+    });
+
+    it('should store a valid illustration when creating a feature', async () => {
+      // Given
+      const processUploads = spyOnProcessUploads();
+      const round = await createRound();
+
+      // When
+      const created = await featureVotingApp.createVotableFeature(
+        featureInput(round.id),
+        [validUpload]
+      );
+
+      // Then
+      expect(processUploads).toHaveBeenCalledOnce();
+      const stored = await TestHelper.document.load({
+        id: created.illustration_document_id!,
+      });
+      expect(stored).toMatchObject({
+        service_instance_id: serviceInstance.id,
+        file_name: STORED_ILLUSTRATION.fileName,
+        minio_name: STORED_ILLUSTRATION.minioName,
+        mime_type: STORED_ILLUSTRATION.mimeType,
+      });
+    });
+
+    it('should throw InvalidImageFile and store nothing when the illustration of a new feature does not match its declared type', async () => {
+      // Given
+      const processUploads = spyOnProcessUploads();
+      const round = await createRound();
+
+      // When
+      const creation = featureVotingApp.createVotableFeature(
+        featureInput(round.id),
+        [fakeUpload]
+      );
+
+      // Then
+      await expect(creation).rejects.toThrow(
+        BadRequestErrorCode.InvalidImageFile
+      );
+      expect(processUploads).not.toHaveBeenCalled();
+      expect(
+        await TestHelper.votableFeature.loadAll({ voting_round_id: round.id })
+      ).toHaveLength(0);
+      expect(
+        await TestHelper.document.loadAll({
+          service_instance_id: serviceInstance.id,
+        })
+      ).toHaveLength(0);
+    });
+
+    it('should store a valid illustration when updating a feature', async () => {
+      // Given
+      const processUploads = spyOnProcessUploads();
+      const round = await createRound();
+      const feature = await createFeature(round.id);
+
+      // When
+      const updated = await featureVotingApp.updateVotableFeature(
+        feature.id,
+        { title: 'Renamed' },
+        [validUpload]
+      );
+
+      // Then
+      expect(processUploads).toHaveBeenCalledOnce();
+      expect(updated.illustration_document_id).not.toBeNull();
+      const stored = await TestHelper.document.load({
+        id: updated.illustration_document_id!,
+      });
+      expect(stored).toMatchObject({
+        service_instance_id: serviceInstance.id,
+        minio_name: STORED_ILLUSTRATION.minioName,
+      });
+    });
+
+    it('should throw InvalidImageFile and keep the feature as it was when the new illustration does not match its declared type', async () => {
+      // Given
+      const processUploads = spyOnProcessUploads();
+      const round = await createRound();
+      const previous = await TestHelper.document.create({
+        service_instance_id: serviceInstance.id,
+        file_name: 'previous.png',
+        minio_name: PREVIOUS_ILLUSTRATION_MINIO_NAME,
+        mime_type: 'image/png',
+      });
+      const feature = await createFeature(round.id, {
+        illustration_document_id: previous.id,
+      });
+
+      // When
+      const update = featureVotingApp.updateVotableFeature(
+        feature.id,
+        { title: 'Renamed' },
+        [fakeUpload]
+      );
+
+      // Then
+      await expect(update).rejects.toThrow(
+        BadRequestErrorCode.InvalidImageFile
+      );
+      expect(processUploads).not.toHaveBeenCalled();
+      expect(
+        await TestHelper.document.loadAll({
+          service_instance_id: serviceInstance.id,
+        })
+      ).toHaveLength(1);
+      expect(
+        await TestHelper.votableFeature.loadAll({ id: feature.id })
+      ).toMatchObject([
+        { title: feature.title, illustration_document_id: previous.id },
+      ]);
     });
   });
 

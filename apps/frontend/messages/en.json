@@ -450,6 +450,7 @@
       "INVALID_DOCUMENT_STATUS_TRANSITION": "This status change is not allowed for this resource",
       "INVALID_EMAIL": "The email should be in valid format.",
       "INVALID_IDENTIFIER": "The identifier is not valid.",
+      "INVALID_IMAGE_FILE": "The picture is not valid: its content does not match its file type",
       "INVALID_IMAGE_URL": "The image URL is not valid",
       "INVALID_INPUT": "The request contains an invalid value.",
       "INVALID_MANIFEST_VERSION_FORMAT": "The manifest version format is invalid",

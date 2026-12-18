@@ -126,6 +126,15 @@ const notifyInValidation = async (
   );
 };
 
+// The logo and the images are pictures: refuse them before the first write, the source document is not checked
+const assertPicturesAreValid = async (
+  logo: Upload | undefined,
+  images: Upload[] | undefined
+) => {
+  await DocumentUploadsHelper.assertPictureUploads(logo);
+  await DocumentUploadsHelper.assertPictureUploads(images);
+};
+
 const NOT_PUBLISHED_REMINDER_LIMIT_PER_STATUS = 5;
 
 export const DocumentApp = {
@@ -163,6 +172,8 @@ export const DocumentApp = {
       summary: input.meta_description,
       name: input.name,
     });
+
+    await assertPicturesAreValid(logo, images);
 
     const [sourceDocumentFile] = await DocumentUploadsHelper.processUploads(
       sourceDocument,
@@ -381,6 +392,8 @@ export const DocumentApp = {
       DocumentHelper.retrieveDocumentTypeFromServiceDefinition(
         serviceDefinition.identifier as ManageableServiceDefinitionIdentifier
       );
+    await assertPicturesAreValid(logo, images);
+
     const [sourceDocumentFile] = await DocumentUploadsHelper.processUploads(
       sourceDocument,
       serviceInstanceId

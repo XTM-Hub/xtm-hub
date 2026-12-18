@@ -57,6 +57,7 @@ import {
   createSessionMiddlewares,
   SESSION_MAX_AGE,
 } from './server/session/session.middleware';
+import { GRAPHQL_UPLOAD_OPTIONS } from './server/upload-limits';
 import { getSessionStoreInstance } from './session-store-manager';
 import { initShutdown, registerShutdownHook } from './shutdown';
 import { esDbClient } from './thirdparty/elasticsearch/client';
@@ -271,7 +272,7 @@ app.use(function (req, res, next) {
 });
 const httpServer = createServer(app);
 const schema = createSchema();
-app.use(graphqlUploadExpress());
+app.use(graphqlUploadExpress(GRAPHQL_UPLOAD_OPTIONS));
 
 if (
   !['production', 'staging', 'development'].includes(process.env.NODE_ENV ?? '')
