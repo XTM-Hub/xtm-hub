@@ -1,3 +1,4 @@
+import { Knex } from 'knex';
 import {
   ProductReleaseConnection,
   ProductReleaseStatus,
@@ -30,7 +31,6 @@ import {
 import {
   ProductReleaseDomain,
   SingleDraftIndexName,
-  StoredDocument,
 } from './product-release.domain';
 import {
   extractProductReleaseImageIds,
@@ -60,18 +60,16 @@ const validateProductReleaseSectionEpicIds = async (
 
 const deleteImagesMissingFromDescription = async (
   loadDescription: () => Promise<string | null | undefined>,
-  loadDocumentsExcept: (keptIds: DocumentId[]) => Promise<StoredDocument[]>
+  documentIdsExcept: (keptIds: DocumentId[]) => Knex.QueryBuilder
 ) => {
-  const obsoleteDocuments = await withTransaction(async () => {
+  const deletedDocuments = await withTransaction(async () => {
     const description = await loadDescription();
-    const documents = await loadDocumentsExcept(
-      extractProductReleaseImageIds(description ?? '')
+    return DocumentDomain.deleteDocumentsWhereIdIn(
+      documentIdsExcept(extractProductReleaseImageIds(description ?? ''))
     );
-    await DocumentDomain.deleteDocuments(documents.map(({ id }) => id));
-    return documents;
   });
   await DocumentHelper.deleteObsoleteFiles(
-    obsoleteDocuments.flatMap(({ minio_name }) =>
+    deletedDocuments.flatMap(({ minio_name }) =>
       minio_name ? [minio_name] : []
     )
   );
@@ -200,7 +198,7 @@ export const ProductReleaseApp = {
       async () =>
         (await ProductReleaseDomain.loadSectionById(sectionId))?.description,
       (keptIds) =>
-        ProductReleaseDomain.loadSectionDocumentsExcept(sectionId, keptIds)
+        ProductReleaseDomain.sectionDocumentIdsExcept(sectionId, keptIds)
     ),
 
   deleteReleaseImagesMissingFromDescription: (
@@ -211,9 +209,6 @@ export const ProductReleaseApp = {
         (await ProductReleaseDomain.loadProductReleaseById(productReleaseId))
           ?.description,
       (keptIds) =>
-        ProductReleaseDomain.loadReleaseDocumentsExcept(
-          productReleaseId,
-          keptIds
-        )
+        ProductReleaseDomain.releaseDocumentIdsExcept(productReleaseId, keptIds)
     ),
 };

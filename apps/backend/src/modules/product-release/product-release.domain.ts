@@ -1,3 +1,4 @@
+import { Knex } from 'knex';
 import {
   db,
   paginate,
@@ -8,7 +9,7 @@ import {
   ProductReleaseStatus,
 } from '../../__generated__/resolvers-types';
 import { withTransaction } from '../../context/database.context';
-import Document, { DocumentId } from '../../model/kanel/public/Document';
+import { DocumentId } from '../../model/kanel/public/Document';
 import { EpicId } from '../../model/kanel/public/Epic';
 import ProductRelease, {
   ProductReleaseId,
@@ -27,23 +28,20 @@ export interface PublishedProductReleasesArgs {
 
 export const SingleDraftIndexName = 'product_release_single_draft';
 
-export type StoredDocument = Pick<Document, 'id' | 'minio_name'>;
-
 const OWNER_COLUMN_OF_IMAGE_LINK = {
   ProductReleaseSection_Document: 'product_release_section_id',
   ProductRelease_Document: 'product_release_id',
 } as const;
 
-const loadLinkedDocumentsExcept = (
+const linkedDocumentIdsExcept = (
   linkTable: keyof typeof OWNER_COLUMN_OF_IMAGE_LINK,
   ownerId: ProductReleaseSectionId | ProductReleaseId,
   keptDocumentIds: DocumentId[]
-): Promise<StoredDocument[]> =>
-  db<StoredDocument>(linkTable)
-    .join('Document', 'Document.id', `${linkTable}.document_id`)
-    .where(`${linkTable}.${OWNER_COLUMN_OF_IMAGE_LINK[linkTable]}`, ownerId)
-    .whereNotIn('Document.id', keptDocumentIds)
-    .select('Document.id', 'Document.minio_name');
+): Knex.QueryBuilder =>
+  db(linkTable)
+    .select('document_id')
+    .where(OWNER_COLUMN_OF_IMAGE_LINK[linkTable], ownerId)
+    .whereNotIn('document_id', keptDocumentIds);
 
 export const ProductReleaseDomain = {
   loadDraftProductRelease: (): Promise<ProductRelease | undefined> =>
@@ -211,21 +209,21 @@ export const ProductReleaseDomain = {
     return release?.status;
   },
 
-  loadSectionDocumentsExcept: (
+  sectionDocumentIdsExcept: (
     sectionId: ProductReleaseSectionId,
     keptDocumentIds: DocumentId[]
-  ): Promise<StoredDocument[]> =>
-    loadLinkedDocumentsExcept(
+  ): Knex.QueryBuilder =>
+    linkedDocumentIdsExcept(
       'ProductReleaseSection_Document',
       sectionId,
       keptDocumentIds
     ),
 
-  loadReleaseDocumentsExcept: (
+  releaseDocumentIdsExcept: (
     productReleaseId: ProductReleaseId,
     keptDocumentIds: DocumentId[]
-  ): Promise<StoredDocument[]> =>
-    loadLinkedDocumentsExcept(
+  ): Knex.QueryBuilder =>
+    linkedDocumentIdsExcept(
       'ProductRelease_Document',
       productReleaseId,
       keptDocumentIds
