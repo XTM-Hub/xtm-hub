@@ -33,7 +33,7 @@ const OWNER_COLUMN_OF_IMAGE_LINK = {
   ProductRelease_Document: 'product_release_id',
 } as const;
 
-const linkedDocumentIdsExcept = (
+const loadLinkedDocumentIdsExcept = (
   linkTable: keyof typeof OWNER_COLUMN_OF_IMAGE_LINK,
   ownerId: ProductReleaseSectionId | ProductReleaseId,
   keptDocumentIds: DocumentId[]
@@ -209,21 +209,21 @@ export const ProductReleaseDomain = {
     return release?.status;
   },
 
-  sectionDocumentIdsExcept: (
+  loadSectionDocumentIdsExcept: (
     sectionId: ProductReleaseSectionId,
     keptDocumentIds: DocumentId[]
   ): Knex.QueryBuilder =>
-    linkedDocumentIdsExcept(
+    loadLinkedDocumentIdsExcept(
       'ProductReleaseSection_Document',
       sectionId,
       keptDocumentIds
     ),
 
-  releaseDocumentIdsExcept: (
+  loadReleaseDocumentIdsExcept: (
     productReleaseId: ProductReleaseId,
     keptDocumentIds: DocumentId[]
   ): Knex.QueryBuilder =>
-    linkedDocumentIdsExcept(
+    loadLinkedDocumentIdsExcept(
       'ProductRelease_Document',
       productReleaseId,
       keptDocumentIds
