@@ -10,6 +10,7 @@ import {
   vi,
 } from 'vitest';
 import {
+  CAPABILITY_READ_SAAS_METRICS,
   contextRegistererUserSecondOrga,
   contextSimpleUserSecondOrga,
   requestContextAdminSecondOrga,
@@ -45,6 +46,7 @@ import DeploymentRequest, {
 } from '../../model/kanel/public/DeploymentRequest';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import {
+  CAPABILITY_BYPASS,
   SYSTEM_USER_UUID,
   XTM_HUB_DEV_TEAM_EMAIL,
   XTM_HUB_SUPPORT_EMAIL,
@@ -3449,6 +3451,47 @@ describe('deployment app', () => {
       expect(result).toBeNull();
       expect(fetchMock).not.toHaveBeenCalled();
     });
+
+    it.each([
+      ['read the SaaS metrics', CAPABILITY_READ_SAAS_METRICS],
+      ['bypass', CAPABILITY_BYPASS],
+    ])(
+      'looks the platform up across organizations only for a user who can %s',
+      async (_, capability) => {
+        vi.spyOn(
+          DeploymentRequestDomain,
+          'loadDeploymentRequestBy'
+        ).mockResolvedValue(ownedDeploymentRequest);
+        const loadRegisteredPlatformSpy = vi
+          .spyOn(RegistrationDomain, 'loadRegisteredPlatform')
+          .mockResolvedValue([]);
+
+        await DeploymentApp.loadXtmonePlatformIntegrationStatus(
+          serviceInstanceId
+        );
+        requestContext.set({
+          ...requestContextRegistererUserSecondOrga,
+          user: {
+            ...requestContextRegistererUserSecondOrga.user,
+            capabilities: [capability],
+          },
+        });
+        await DeploymentApp.loadXtmonePlatformIntegrationStatus(
+          serviceInstanceId
+        );
+
+        expect(loadRegisteredPlatformSpy).toHaveBeenNthCalledWith(
+          1,
+          serviceInstanceId,
+          { skipOrganizationFilter: false }
+        );
+        expect(loadRegisteredPlatformSpy).toHaveBeenNthCalledWith(
+          2,
+          serviceInstanceId,
+          { skipOrganizationFilter: true }
+        );
+      }
+    );
 
     it('fetches the integration status from the registered platform url without credentials', async () => {
       vi.spyOn(
