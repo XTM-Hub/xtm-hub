@@ -39,6 +39,22 @@ Only an `admin` token carries platform capabilities: the ones your account holds
 
 ## Create a token
 
+### From your profile
+
+1. Open your **Profile** and go to the **API tokens** card.
+2. Click **Create token**.
+3. Fill in the form:
+    - **Name**: what uses this token, so you recognise it later (100 characters at most). It cannot be changed later.
+    - **Organization**: the token works in this organization only. To reach another organization, create another
+      token.
+    - **Scope**: **Read**, **Read and write** or **Admin**, see [Scopes](#scopes). Choose the smallest one your tool
+      needs.
+    - **Expiration**: 7, 30, 90, 180 or 365 days. After this date the API refuses the token.
+4. Click **Create token**, then copy the token. This is the only time it is shown: store it in a secret manager. If you
+   lose it, revoke it and create a new one.
+
+### With the API
+
 Run the `createApiToken` mutation from your session. The token is shown once, in the answer: copy it then, only its
 hash is kept.
 
@@ -82,6 +98,13 @@ sign-in routes answer it `403` (`NOT_ALLOWED_WITH_API_TOKEN`).
 `settings { capabilities }` lists `API_TOKENS` when the Hub accepts personal API tokens.
 
 ## List and revoke tokens
+
+The **API tokens** card of your profile lists your tokens with their organization, scope, status (**Active**,
+**Expired** or **Revoked**), expiration date and last use. Search them by name or prefix, or filter them by
+organization, scope or status. **Revoke** a token to cut every script or integration using it at once; this cannot be
+undone.
+
+With the API:
 
 - `apiTokens` lists your tokens, revoked and expired ones included, with their last use.
 - `organizationApiTokens` lists every token of the selected organization, for its administrators.

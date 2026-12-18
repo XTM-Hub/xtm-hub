@@ -99,7 +99,7 @@ You do not have to configure anything: clone the repo and your tool picks up its
 | Shared settings | `.claude/settings.json` | — |
 
 Every rule exists exactly once, in `.claude/rules/`. There are no symlinks, no generated copies and no
-`.github/instructions/` directory. Copilot gets the whole set through eight `@` include lines in
+`.github/instructions/` directory. Copilot gets the whole set through one `@` include line per rule in
 `copilot-instructions.md`.
 
 **Why Copilot gets them unscoped.** Its path-scoped mechanism cannot be relied on here: the CLI discovers
@@ -116,6 +116,10 @@ that reaches every Copilot client without duplicating a single line. Claude Code
 - **A rule for one area of the codebase** → the matching `.claude/rules/*.md`, adjusting its `paths` glob if the
   scope changes. Never copy its content into `AGENTS.md`. A brand-new rule also needs its `@` include line in
   `copilot-instructions.md`, or Copilot will not see it.
+- **What a functional use case does and why** (purpose, key concepts, data model, entry points, invariants,
+  design choices with their PR, owner) → its `.claude/rules/use-cases/<use-case>.md`, scoped by `paths` to the
+  use case's code and public documentation page. Technical-layer rules stay in the files above: a use case file
+  links to them and never restates them. The owner named at the top reviews changes to it.
 - **A task playbook** (how to write a migration, how to review) → a skill under `.claude/skills/`.
 - **Agent behaviour** → **both** `.claude/agents/<name>.md` and `.github/agents/<name>.agent.md`. This is the only
   deliberate duplication in the setup: the two tools name their tools differently, so the files cannot be shared.
