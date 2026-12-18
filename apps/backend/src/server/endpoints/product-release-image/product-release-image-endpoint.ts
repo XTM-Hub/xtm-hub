@@ -50,7 +50,9 @@ const guardOf = async (req: Request, imageId: DocumentId | undefined) => {
     return SYSTEM_CALLER_GUARD;
   }
   const status =
-    imageId && (await ProductReleaseApp.loadStatusOfReleaseOfImage(imageId));
+    imageId === undefined
+      ? undefined
+      : await ProductReleaseApp.loadStatusOfReleaseOfImage(imageId);
   return status === ProductReleaseStatus.Published
     ? PUBLISHED_IMAGE_GUARD
     : DRAFT_IMAGE_GUARD;
@@ -67,7 +69,7 @@ const judgeCaller = async (
   const guard = await guardOf(req, imageId);
   const principal = await guard.principalFrom({ user: req.session.user, req });
   const result = await runGuard(guard, principal, undefined);
-  if (result?.allowed === true) {
+  if (result.allowed === true) {
     return 'allowed';
   }
   return principal.kind === 'anonymous' ? 'anonymous' : 'refused';
