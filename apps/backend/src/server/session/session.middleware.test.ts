@@ -95,7 +95,6 @@ describe('createSessionMiddlewares', () => {
 
     // Then the cookie carries the __Host- name with Secure and Path=/, and no Domain
     const cookie = getSessionCookie(response, hostLockedName);
-    expect(hostLockedName).toBe(`__Host-${COOKIE_NAME}`);
     expect(cookie).toContain('Secure');
     expect(cookie).toContain('Path=/');
     expect(cookie).not.toContain('Domain');

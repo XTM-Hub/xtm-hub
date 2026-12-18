@@ -5,7 +5,6 @@ import { TestHelper } from '../../../../tests/helper/test.helper';
 import portalConfig from '../../../config';
 import { UserLoadUserBy } from '../../../model/user';
 import * as UserSecurity from '../../../security/util/user';
-import { resolveSessionCookieName } from '../../../server/session/session-cookie-name';
 import { ServiceGroupApp } from '../../deployment/group/service-group.app';
 import { UserDomain } from './user-domain/user.domain';
 import { UserAuthApp } from './user.auth.app';
@@ -201,7 +200,7 @@ describe('usersAuthApp', () => {
       // Then the cookie is cleared under the resolved name, with the options the __Host- prefix requires
       expect(result).toBe(mockUser.id);
       expect(res.clearCookie).toHaveBeenCalledWith(
-        resolveSessionCookieName(portalConfig.session.name, 'production'),
+        `__Host-${portalConfig.session.name}`,
         { path: '/', secure: true }
       );
     });
