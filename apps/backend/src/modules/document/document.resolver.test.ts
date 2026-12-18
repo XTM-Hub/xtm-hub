@@ -216,12 +216,12 @@ describe('increment share number document GraphQL mutation', () => {
       service_instance_id: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
       name: 'doc',
     } as unknown as Awaited<
-      ReturnType<typeof DocumentDomain.loadDocumentWithMetadataById>
+      ReturnType<typeof DocumentDomain.loadShareableDocumentById>
     >;
     const updated = { ...doc, share_number: 1 } as unknown as Awaited<
       ReturnType<typeof DocumentHelper.updateDocumentWithCounters>
     >;
-    vi.spyOn(DocumentDomain, 'loadDocumentWithMetadataById').mockResolvedValue(
+    vi.spyOn(DocumentDomain, 'loadShareableDocumentById').mockResolvedValue(
       doc
     );
     vi.spyOn(DocumentHelper, 'updateDocumentWithCounters').mockResolvedValue(
@@ -244,7 +244,7 @@ describe('increment share number document GraphQL mutation', () => {
   });
 
   it('should map to ForbiddenAccess for ServiceNotManageable error', async () => {
-    vi.spyOn(DocumentDomain, 'loadDocumentWithMetadataById').mockRejectedValue(
+    vi.spyOn(DocumentDomain, 'loadShareableDocumentById').mockRejectedValue(
       new Error(ForbiddenErrorCode.ServiceNotManageable)
     );
 
@@ -289,9 +289,9 @@ describe('increment share number document rate limit', () => {
       service_instance_id: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
       name: 'doc',
     } as unknown as Awaited<
-      ReturnType<typeof DocumentDomain.loadDocumentWithMetadataById>
+      ReturnType<typeof DocumentDomain.loadShareableDocumentById>
     >;
-    vi.spyOn(DocumentDomain, 'loadDocumentWithMetadataById').mockResolvedValue(
+    vi.spyOn(DocumentDomain, 'loadShareableDocumentById').mockResolvedValue(
       document
     );
     vi.spyOn(DocumentHelper, 'updateDocumentWithCounters').mockResolvedValue(
