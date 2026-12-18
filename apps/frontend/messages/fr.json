@@ -2251,8 +2251,10 @@
         "Title": "Gérez votre équipe sur l'essai XTM Platform",
         "Eyebrow": "Essai gratuit XTM Platform",
         "Description": "Gérez facilement votre équipe et collaborez tout au long de votre essai XTM Platform. Invitez des membres, attribuez des rôles et des permissions, et assurez à chacun le bon niveau d'accès à la plateforme.",
-        "BackButton": "Retour à l'essai XTM Platform",
-        "BackToDashboardButton": "Retour",
+        "RoleReminder": {
+          "Button": "Voir les rôles",
+          "Title": "Rappel des rôles produit"
+        },
         "GroupAction": "Action groupée",
         "GroupActionDisabledTooltip": "Vous devez sélectionner des utilisateurs dans la liste pour appliquer une action groupée",
         "BulkDeleteTooltip": "Vous pouvez supprimer les utilisateurs sélectionnés",
