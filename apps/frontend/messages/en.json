@@ -566,8 +566,9 @@
     "OpenMenu": "Open Menu",
     "ConnectedProducts": {
       "Count": "{count, plural, =0 {No connected product} one {# connected product} other {# connected products}}",
-      "GoToPlatform": "Go to {title}",
-      "Details": "Details",
+      "MonitoringPage": "Monitoring page",
+      "GoToApp": "Go to app",
+      "DisabledReason": "This platform has no monitoring page or app link yet.",
       "Documentation": "Documentation",
       "ConnectProduct": "Connect product",
       "Trial": "Trial",

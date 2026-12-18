@@ -17,7 +17,7 @@ import {
 } from '@filigran/design-system';
 import { AddIcon, ArrowDropDownIcon } from '@filigran/icon';
 import { PlatformIdentifier } from '@graphql/generated';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 
 export const CONNECTABLE_PLATFORMS = [
   PlatformIdentifier.Opencti,
@@ -56,16 +56,13 @@ export const ConnectedProductsDropdown = () => {
             <>
               <div className="max-h-[70vh] overflow-y-auto overflow-x-hidden">
                 {connectedPlatforms.map((platform, index) => (
-                  <div key={platform.id}>
-                    {/* eslint-disable-next-line no-restricted-syntax -- the two links inside the row carry the analytics ids */}
-                    <MenuItem>
-                      <ConnectedProductItem
-                        platform={platform}
-                        t={t}
-                      />
-                    </MenuItem>
-                    {index < connectedPlatforms.length - 1 && <MenuSeparator />}
-                  </div>
+                  <Fragment key={platform.id}>
+                    {index > 0 && <MenuSeparator />}
+                    <ConnectedProductItem
+                      platform={platform}
+                      t={t}
+                    />
+                  </Fragment>
                 ))}
               </div>
               <MenuSeparator />
