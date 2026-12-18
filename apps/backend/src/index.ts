@@ -48,7 +48,10 @@ import { seedDevelopmentConnectors } from './server/initialize.helper';
 import { requestContextMiddleware } from './server/request-context.middleware';
 import { createSseSchemaDetailsOptions } from './server/schema-details';
 import { securityHeadersMiddleware } from './server/security-headers.middleware';
-import { getSessionCookieName } from './server/session/session-cookie-name';
+import {
+  getSessionCookieName,
+  isHostLockedWithoutTrustedProxy,
+} from './server/session/session-cookie-name';
 import {
   createSessionMiddlewares,
   SESSION_MAX_AGE,
@@ -119,9 +122,17 @@ app.set('trust proxy', portalConfig.trust_proxy);
 logApp.info('[TRUST-PROXY] Express trust proxy set', {
   trustProxy: portalConfig.trust_proxy,
 });
+const sessionCookieName = getSessionCookieName();
+if (
+  isHostLockedWithoutTrustedProxy(sessionCookieName, portalConfig.trust_proxy)
+) {
+  logApp.warn(
+    '[SESSION] The session cookie is host-locked but trust_proxy is false: behind a proxy that terminates TLS the browser drops the cookie. Set TRUST_PROXY to the number of proxy hops.'
+  );
+}
 const { sessionMiddleware, readOnlySessionMiddleware } =
   createSessionMiddlewares({
-    name: getSessionCookieName(),
+    name: sessionCookieName,
     secret: portalCookieSecret,
     store: getSessionStoreInstance(),
   });

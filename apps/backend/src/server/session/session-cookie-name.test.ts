@@ -6,6 +6,7 @@ import portalConfig from '../../config';
 import {
   getSessionCookieClearOptions,
   getSessionCookieName,
+  isHostLockedWithoutTrustedProxy,
   resolveSessionCookieName,
 } from './session-cookie-name';
 
@@ -97,4 +98,18 @@ describe('clearing the session cookie', () => {
     expect(header).toContain('Expires=Thu, 01 Jan 1970');
     expect(header).not.toContain('Domain');
   });
+});
+
+describe('isHostLockedWithoutTrustedProxy', () => {
+  it.each([
+    { name: HOST_LOCKED_NAME, trustProxy: false, expected: true },
+    { name: HOST_LOCKED_NAME, trustProxy: 1, expected: false },
+    { name: HOST_LOCKED_NAME, trustProxy: ['loopback'], expected: false },
+    { name: NAME, trustProxy: false, expected: false },
+  ])(
+    'should be $expected for $name with trust_proxy $trustProxy',
+    ({ name, trustProxy, expected }) => {
+      expect(isHostLockedWithoutTrustedProxy(name, trustProxy)).toBe(expected);
+    }
+  );
 });
