@@ -113,6 +113,7 @@ export const ProductReleaseLibrary = ({
           <p>{t('ProductRelease.LoadMoreError')}</p>
           <Button
             priority="secondary"
+            disabled={isFetchingNextPage}
             onClick={() => void fetchNextPage()}
             {...analyticsId('release_list_refresh')}>
             {t('ProductRelease.LoadMoreRetry')}

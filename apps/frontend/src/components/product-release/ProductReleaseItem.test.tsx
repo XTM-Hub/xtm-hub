@@ -93,6 +93,31 @@ describe('ProductReleaseItem', () => {
     );
   });
 
+  it('should keep the links and the images interactive when the description is not cut', () => {
+    // Given
+    Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
+      configurable: true,
+      get: () => 84,
+    });
+
+    // When
+    renderItem({
+      release: {
+        ...RELEASE,
+        description:
+          'See [the notes](https://example.com/notes)\n\n![A chart](https://example.com/chart.png)',
+      },
+    });
+
+    // Then
+    expect(screen.getByRole('link', { name: 'the notes' })).toHaveAttribute(
+      'href',
+      'https://example.com/notes'
+    );
+    expect(screen.getByRole('img', { name: 'A chart' })).toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+  });
+
   it('should show no draft badge on a published release', () => {
     // When
     renderItem();

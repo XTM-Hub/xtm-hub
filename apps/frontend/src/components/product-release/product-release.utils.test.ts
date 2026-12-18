@@ -209,7 +209,7 @@ describe('buildProductReleasesVariables', () => {
 });
 
 describe('GITHUB_RELEASES_PRODUCT_ORDER', () => {
-  it('should list the products in the order of the tab', () => {
+  it('should list the products in the order of the GitHub releases', () => {
     // When / Then
     expect(GITHUB_RELEASES_PRODUCT_ORDER).toEqual([
       FiligranProduct.Opencti,
@@ -228,7 +228,7 @@ describe('isProductReleasesNotFound', () => {
   });
 
   it.each([new Error('Boom'), 'NOT_FOUND', null])(
-    'should not take %s for a refusal',
+    'should not take %s for a not found answer',
     (error) => {
       // When / Then
       expect(isProductReleasesNotFound(error)).toBe(false);

@@ -25,6 +25,10 @@ const SAVED_DESCRIPTION = '<p>Saved</p>';
 const UNKNOWN_EPIC_ID = '0f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b';
 
 describe('loadPublishedProductReleases', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
   it('should ask the domain for a page between 1 and 20 releases', async () => {
     // Given
     const load = vi
@@ -44,7 +48,6 @@ describe('loadPublishedProductReleases', () => {
     // Then
     expect(load).toHaveBeenNthCalledWith(1, { first: 1, searchTerm: 'zebra' });
     expect(load).toHaveBeenNthCalledWith(2, { first: 20, searchTerm: 'zebra' });
-    load.mockRestore();
   });
 });
 

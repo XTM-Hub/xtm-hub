@@ -192,6 +192,61 @@ describe('ProductReleaseLibrary', () => {
     expect(vi.mocked(useInfiniteScrollSentinel).mock.lastCall?.[1]).toBe(false);
   });
 
+  describe('when the next page failed', () => {
+    it('should tell it and offer a retry that fetches the next page again', async () => {
+      // Given
+      const fetchNextPage = vi.fn();
+      givenPages([buildPage(['A'], true)], {
+        hasNextPage: true,
+        isFetchNextPageError: true,
+        fetchNextPage,
+      });
+      const { user } = testRender(<ProductReleaseLibrary />);
+
+      // When
+      await user.click(
+        screen.getByRole('button', { name: 'ProductRelease.LoadMoreRetry' })
+      );
+
+      // Then
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'ProductRelease.LoadMoreError'
+      );
+      expect(fetchNextPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('should disable the retry while the next page is loading', () => {
+      // Given
+      givenPages([buildPage(['A'], true)], {
+        hasNextPage: true,
+        isFetchNextPageError: true,
+        isFetchingNextPage: true,
+      });
+
+      // When
+      testRender(<ProductReleaseLibrary />);
+
+      // Then
+      expect(
+        screen.getByRole('button', { name: 'ProductRelease.LoadMoreRetry' })
+      ).toBeDisabled();
+    });
+
+    it('should show neither the alert nor the retry otherwise', () => {
+      // Given
+      givenPages([buildPage(['A'], true)], { hasNextPage: true });
+
+      // When
+      testRender(<ProductReleaseLibrary />);
+
+      // Then
+      expect(screen.queryByRole('alert')).not.toBeInTheDocument();
+      expect(
+        screen.queryByRole('button', { name: 'ProductRelease.LoadMoreRetry' })
+      ).not.toBeInTheDocument();
+    });
+  });
+
   describe('draft', () => {
     const DRAFT = mockProductRelease({ id: 'draft', title: 'Draft title' });
 
