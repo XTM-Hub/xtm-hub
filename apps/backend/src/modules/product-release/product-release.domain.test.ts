@@ -7,6 +7,7 @@ import {
 import { EpicId, EpicMutator } from '../../model/kanel/public/Epic';
 import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
 import { ProductReleaseSectionId } from '../../model/kanel/public/ProductReleaseSection';
+import { ProductVersionId } from '../../model/kanel/public/ProductVersion';
 import { ADMIN_UUID } from '../../portal.const';
 import { ProductReleaseProducts } from './product-release.const';
 import { ProductReleaseDomain } from './product-release.domain';
@@ -14,6 +15,7 @@ import { ProductReleaseDomain } from './product-release.domain';
 const EXTERNAL_PUBLISHED_AT = new Date('2026-12-20T10:00:00.000Z');
 
 const createdReleaseIds: ProductReleaseId[] = [];
+const createdVersionIds: ProductVersionId[] = [];
 const createdEpicIds: EpicId[] = [];
 
 const givenEpic = async (data: EpicMutator) => {
@@ -28,19 +30,39 @@ const givenEpic = async (data: EpicMutator) => {
   return epic;
 };
 
-const givenRelease = async (status: ProductReleaseStatus) => {
+const givenRelease = async (
+  status: ProductReleaseStatus,
+  data: {
+    title?: string;
+    description?: string;
+    external_published_at?: Date;
+  } = {}
+) => {
   const release = await TestHelper.productRelease.create({
     status,
     external_published_at:
       status === ProductReleaseStatus.Published ? EXTERNAL_PUBLISHED_AT : null,
+    ...data,
   });
   createdReleaseIds.push(release.id);
   return release;
 };
 
+const givenVersion = async (product: FiligranProduct, version: string) => {
+  const productVersion = await TestHelper.productVersion.create({
+    product,
+    version,
+  });
+  createdVersionIds.push(productVersion.id);
+  return productVersion;
+};
+
 afterEach(async () => {
   for (const id of createdReleaseIds.splice(0)) {
     await TestHelper.productRelease.delete({ id });
+  }
+  for (const id of createdVersionIds.splice(0)) {
+    await TestHelper.productVersion.delete({ id });
   }
   for (const id of createdEpicIds.splice(0)) {
     await TestHelper.epic.delete({ id });
@@ -105,8 +127,179 @@ describe('published date check', () => {
   });
 });
 
-describe('loadSectionsByReleaseId', () => {
-  it('should return only the sections of the release when another release has sections too', async () => {
+describe('loadPublishedProductReleases', () => {
+  const countPublished = async (searchTerm?: string) =>
+    Number(
+      (
+        await ProductReleaseDomain.loadPublishedProductReleases({
+          first: 1,
+          searchTerm,
+        })
+      ).totalCount
+    );
+
+  const NEWEST = new Date('2026-12-30T10:00:00.000Z');
+  const MIDDLE = new Date('2026-12-20T10:00:00.000Z');
+  const OLDEST = new Date('2026-12-10T10:00:00.000Z');
+
+  it('should return the published releases newest first and never the draft', async () => {
+    // Given
+    const publishedBefore = await countPublished();
+    await givenRelease(ProductReleaseStatus.Draft);
+    const oldest = await givenRelease(ProductReleaseStatus.Published, {
+      external_published_at: OLDEST,
+    });
+    const newest = await givenRelease(ProductReleaseStatus.Published, {
+      external_published_at: NEWEST,
+    });
+    const middle = await givenRelease(ProductReleaseStatus.Published, {
+      external_published_at: MIDDLE,
+    });
+
+    // When
+    const result = await ProductReleaseDomain.loadPublishedProductReleases({
+      first: 10,
+    });
+
+    // Then
+    expect(result.totalCount).toBe(String(publishedBefore + 3));
+    expect(result.edges).toMatchObject([
+      { node: { id: newest.id, status: ProductReleaseStatus.Published } },
+      { node: { id: middle.id } },
+      { node: { id: oldest.id } },
+    ]);
+  });
+
+  it('should serve releases published at the same time once each, in the same order, across pages', async () => {
+    // Given
+    // Later than any other release, so that the two are the first two of the list
+    const TIED_NEWEST = new Date('2099-01-01T00:00:00.000Z');
+    const first = await givenRelease(ProductReleaseStatus.Published, {
+      external_published_at: TIED_NEWEST,
+    });
+    const second = await givenRelease(ProductReleaseStatus.Published, {
+      external_published_at: TIED_NEWEST,
+    });
+    const publishedBefore = await countPublished();
+    const loadPages = async () => {
+      const firstPage = await ProductReleaseDomain.loadPublishedProductReleases(
+        { first: 1 }
+      );
+      const secondPage =
+        await ProductReleaseDomain.loadPublishedProductReleases({
+          first: 1,
+          after: firstPage.pageInfo.endCursor,
+        });
+      return [firstPage, secondPage].flatMap(({ edges }) =>
+        edges.map(({ node }) => node.id)
+      );
+    };
+
+    // When
+    const firstRun = await loadPages();
+    const secondRun = await loadPages();
+
+    // Then
+    expect(publishedBefore).toBeGreaterThanOrEqual(2);
+    expect(firstRun).toHaveLength(2);
+    expect(new Set(firstRun)).toEqual(new Set([first.id, second.id]));
+    expect(secondRun).toEqual(firstRun);
+    expect(firstRun).toEqual([first.id, second.id].sort().reverse());
+  });
+
+  it('should page through the releases with the cursor', async () => {
+    // Given
+    const publishedBefore = await countPublished();
+    const newest = await givenRelease(ProductReleaseStatus.Published, {
+      external_published_at: NEWEST,
+    });
+    const middle = await givenRelease(ProductReleaseStatus.Published, {
+      external_published_at: MIDDLE,
+    });
+    const oldest = await givenRelease(ProductReleaseStatus.Published, {
+      external_published_at: OLDEST,
+    });
+
+    // When
+    const firstPage = await ProductReleaseDomain.loadPublishedProductReleases({
+      first: 2,
+    });
+    const secondPage = await ProductReleaseDomain.loadPublishedProductReleases({
+      first: 2,
+      after: firstPage.pageInfo.endCursor,
+    });
+
+    // Then
+    expect(firstPage).toMatchObject({
+      totalCount: String(publishedBefore + 3),
+      edges: [{ node: { id: newest.id } }, { node: { id: middle.id } }],
+      pageInfo: { hasNextPage: true },
+    });
+    expect(secondPage).toMatchObject({
+      totalCount: String(publishedBefore + 3),
+      edges: [{ node: { id: oldest.id } }],
+      pageInfo: { hasNextPage: false },
+    });
+  });
+
+  it.each([
+    { label: 'title', searchTerm: 'zebra' },
+    { label: 'description', searchTerm: 'giraffe' },
+  ])(
+    'should return only the releases whose $label matches the search',
+    async ({ searchTerm }) => {
+      // Given
+      const matchesBefore = await countPublished(searchTerm);
+      const byTitle = await givenRelease(ProductReleaseStatus.Published, {
+        title: 'Release zebra',
+        description: 'Plain text',
+        external_published_at: NEWEST,
+      });
+      const byDescription = await givenRelease(ProductReleaseStatus.Published, {
+        title: 'Release plain',
+        description: 'Now with a giraffe',
+        external_published_at: MIDDLE,
+      });
+      await givenRelease(ProductReleaseStatus.Published, {
+        title: 'Release other',
+        description: 'Nothing',
+        external_published_at: OLDEST,
+      });
+      const expected = searchTerm === 'zebra' ? byTitle : byDescription;
+
+      // When
+      const result = await ProductReleaseDomain.loadPublishedProductReleases({
+        first: 10,
+        searchTerm,
+      });
+
+      // Then
+      expect(result.totalCount).toBe(String(matchesBefore + 1));
+      expect(result.edges).toMatchObject([{ node: { id: expected.id } }]);
+    }
+  );
+
+  it('should not return the draft when its title matches the search', async () => {
+    // Given
+    const matchesBefore = await countPublished('zebra');
+    const draft = await givenRelease(ProductReleaseStatus.Draft, {
+      title: 'Release zebra',
+    });
+
+    // When
+    const result = await ProductReleaseDomain.loadPublishedProductReleases({
+      first: 10,
+      searchTerm: 'zebra',
+    });
+
+    // Then
+    expect(result.totalCount).toBe(String(matchesBefore));
+    expect(result.edges.map(({ node }) => node.id)).not.toContain(draft.id);
+  });
+});
+
+describe('loadSectionsByReleaseIds', () => {
+  it('should return only the sections of the requested releases', async () => {
     // Given
     const release = await givenRelease(ProductReleaseStatus.Draft);
     const otherRelease = await givenRelease(ProductReleaseStatus.Published);
@@ -120,9 +313,9 @@ describe('loadSectionsByReleaseId', () => {
     });
 
     // When
-    const result = await ProductReleaseDomain.loadSectionsByReleaseId(
-      release.id
-    );
+    const result = await ProductReleaseDomain.loadSectionsByReleaseIds([
+      release.id,
+    ]);
 
     // Then
     expect(result).toMatchObject([
@@ -132,6 +325,113 @@ describe('loadSectionsByReleaseId', () => {
       },
     ]);
   });
+
+  it('should tag each section with its type, which the Node id is encoded from', async () => {
+    // Given
+    const release = await givenRelease(ProductReleaseStatus.Draft);
+    const section = await TestHelper.productReleaseSection.create({
+      product_release_id: release.id,
+      product: FiligranProduct.Opencti,
+    });
+
+    // When
+    const result = await ProductReleaseDomain.loadSectionsByReleaseIds([
+      release.id,
+    ]);
+
+    // Then
+    expect(result).toMatchObject([
+      { id: section.id, __typename: 'ProductReleaseSection' },
+    ]);
+  });
+
+  it('should return the sections of every requested release in one call', async () => {
+    // Given
+    const release = await givenRelease(ProductReleaseStatus.Draft);
+    const otherRelease = await givenRelease(ProductReleaseStatus.Published);
+    await TestHelper.productReleaseSection.create({
+      product_release_id: release.id,
+      product: FiligranProduct.Openaev,
+    });
+    await TestHelper.productReleaseSection.create({
+      product_release_id: otherRelease.id,
+      product: FiligranProduct.Opencti,
+    });
+
+    // When
+    const result = await ProductReleaseDomain.loadSectionsByReleaseIds([
+      release.id,
+      otherRelease.id,
+    ]);
+
+    // Then
+    expect(result).toHaveLength(2);
+    expect(result).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          product_release_id: release.id,
+          product: FiligranProduct.Openaev,
+        }),
+        expect.objectContaining({
+          product_release_id: otherRelease.id,
+          product: FiligranProduct.Opencti,
+        }),
+      ])
+    );
+  });
+
+  it('should ignore an attached version of another product than the section', async () => {
+    // Given
+    const release = await givenRelease(ProductReleaseStatus.Published);
+    const section = await TestHelper.productReleaseSection.create({
+      product_release_id: release.id,
+      product: FiligranProduct.Opencti,
+    });
+    const openaevVersion = await givenVersion(FiligranProduct.Openaev, '2.0.0');
+    await TestHelper.productReleaseSectionProductVersion.create({
+      section_id: section.id,
+      product_version_id: openaevVersion.id,
+    });
+
+    // When
+    const result = await ProductReleaseDomain.loadLatestVersionsBySectionIds([
+      section.id,
+    ]);
+
+    // Then
+    expect(result).toEqual([]);
+  });
+
+  it('should return the newest attached version of the product as latest version', async () => {
+    // Given
+    const release = await givenRelease(ProductReleaseStatus.Published);
+    const section = await TestHelper.productReleaseSection.create({
+      product_release_id: release.id,
+      product: FiligranProduct.Opencti,
+    });
+    const older = await givenVersion(FiligranProduct.Opencti, '91.9.2');
+    const newer = await givenVersion(FiligranProduct.Opencti, '91.10.1');
+    await givenVersion(FiligranProduct.Opencti, '92.0.0');
+    await TestHelper.productReleaseSectionProductVersion.create({
+      section_id: section.id,
+      product_version_id: older.id,
+    });
+    await TestHelper.productReleaseSectionProductVersion.create({
+      section_id: section.id,
+      product_version_id: newer.id,
+    });
+
+    // When
+    const result = await ProductReleaseDomain.loadLatestVersionsBySectionIds([
+      section.id,
+    ]);
+
+    // Then
+    expect(result).toMatchObject([
+      { section_id: section.id, version: '91.10.1' },
+    ]);
+  });
+
   it('should return the sections in the display order when they were created in another order', async () => {
     // Given
     const release = await givenRelease(ProductReleaseStatus.Draft);
@@ -143,9 +443,9 @@ describe('loadSectionsByReleaseId', () => {
     }
 
     // When
-    const result = await ProductReleaseDomain.loadSectionsByReleaseId(
-      release.id
-    );
+    const result = await ProductReleaseDomain.loadSectionsByReleaseIds([
+      release.id,
+    ]);
 
     // Then
     expect(result.map(({ product }) => product)).toEqual([
@@ -154,6 +454,38 @@ describe('loadSectionsByReleaseId', () => {
       FiligranProduct.Openaev,
       FiligranProduct.Xtmhub,
     ]);
+  });
+});
+
+describe('section version link', () => {
+  const UNIQUE_VIOLATION = '23505';
+
+  it('should refuse to attach a version to a second section', async () => {
+    // Given
+    const release = await givenRelease(ProductReleaseStatus.Draft);
+    const openctiSection = await TestHelper.productReleaseSection.create({
+      product_release_id: release.id,
+      product: FiligranProduct.Opencti,
+    });
+    const otherRelease = await givenRelease(ProductReleaseStatus.Published);
+    const otherSection = await TestHelper.productReleaseSection.create({
+      product_release_id: otherRelease.id,
+      product: FiligranProduct.Opencti,
+    });
+    const version = await givenVersion(FiligranProduct.Opencti, '91.9.2');
+    await TestHelper.productReleaseSectionProductVersion.create({
+      section_id: openctiSection.id,
+      product_version_id: version.id,
+    });
+
+    // When
+    const secondLink = TestHelper.productReleaseSectionProductVersion.create({
+      section_id: otherSection.id,
+      product_version_id: version.id,
+    });
+
+    // Then
+    await expect(secondLink).rejects.toMatchObject({ code: UNIQUE_VIOLATION });
   });
 });
 

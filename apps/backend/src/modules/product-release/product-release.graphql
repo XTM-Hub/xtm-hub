@@ -16,11 +16,28 @@ type ProductReleaseSection implements Node {
   product: FiligranProduct!
   description: String!
   shared_at: Date
+  latestVersion: String
   epics: [Epic!]!
+}
+
+type ProductReleaseEdge {
+  cursor: String!
+  node: ProductRelease!
+}
+
+type ProductReleaseConnection {
+  totalCount: Int!
+  edges: [ProductReleaseEdge!]!
+  pageInfo: PageInfo!
 }
 
 type Query {
   draftProductRelease: ProductRelease
+  productReleases(
+    first: Int!
+    after: ID
+    searchTerm: String
+  ): ProductReleaseConnection!
 }
 
 type Mutation {

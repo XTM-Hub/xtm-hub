@@ -39,6 +39,10 @@ const PAGE_TYPE_RULES: ReadonlyArray<[RegExp, AnalyticsPageType]> = [
     'Roadmap',
   ],
   [/^\/app\/service\/xtm_platform_roadmap(\/|$)/, 'Roadmap'],
+  [
+    /^\/\[locale\]\/cybersecurity-solutions\/xtm-platform-releases(\/|$)/,
+    'Releases',
+  ],
   [/^\/app\/service\/xtm_platform_releases(\/|$)/, 'Releases'],
   [/^\/\[locale\]\/cybersecurity-solutions\/xtm-platform-trial(\/|$)/, 'Trial'],
   [/^\/app\/service\/xtm-platform-trial-guide(\/|$)/, 'Trial guide'],

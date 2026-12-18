@@ -2530,6 +2530,8 @@
     "NotFound": "見つからない",
     "OpenMenu": "メニューを開く",
     "Reset": "リセット",
+    "SeeLess": "折りたたむ",
+    "SeeMore": "もっと見る",
     "ServiceNotFound": "サービスが見つかりません",
     "Success": "サクセス",
     "Update": "更新",
@@ -2922,6 +2924,18 @@
     "OpensInNewTab": "（新しいタブで開きます）"
   },
   "ProductRelease": {
+    "Draft": "下書き",
+    "NewRelease": "新しいリリース",
+    "Empty": "リリースが見つかりません。",
+    "LoadingMore": "さらにリリースを読み込み中",
+    "LoadMoreError": "次のリリースを読み込めませんでした。",
+    "LoadMoreRetry": "再試行",
+    "Github": {
+      "OpenOnGithub": "GitHub で開く",
+      "OpenReleases": "{product} のリリースを GitHub で開く",
+      "Release": "GitHub リリース"
+    },
+    "Description": "説明",
     "Create": {
       "MissingCapability": "リリースを作成するには、XTM Platform Releases でプロダクトマネージャーのロール (Manage OpenCTI、Manage OpenAEV、Manage XTM Hub、Manage XTM One のいずれか) が必要です。",
       "DraftExists": "リリースの下書きがすでに存在します。"

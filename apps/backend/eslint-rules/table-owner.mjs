@@ -66,6 +66,7 @@ const TABLE_OWNERS = {
   'product-release': [
     'ProductRelease',
     'ProductReleaseSection',
+    'ProductReleaseSection_ProductVersion',
     'ProductReleaseSection_Epic',
   ],
   'saas-manager-instance': ['SaasManagerInstance'],

@@ -412,7 +412,13 @@ export const ANALYTICS_ELEMENT_IDS = {
   platform_registration_submit: { action: 'Connect product to organization' },
 
   release_create: { action: 'Create release' },
+  release_description_link_open: {
+    action: 'Open link from release description',
+  },
   release_draft_submit: { action: 'Save release draft' },
+  release_github_link_open: { action: 'Open product releases on GitHub' },
+  release_item_toggle: { action: 'Expand or collapse release' },
+  release_list_refresh: { action: 'Retry loading releases' },
   release_section_select: { action: 'Show release product section' },
   resource_actions_open: { action: 'Open resource actions menu' },
   resource_card_view_select: { action: 'Switch to card view' },

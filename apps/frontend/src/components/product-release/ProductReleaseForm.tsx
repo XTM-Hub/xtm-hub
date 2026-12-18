@@ -1,5 +1,4 @@
 'use client';
-import { FiligranProductMapping } from '@/components/epic/epic-item/FiligranProductMapping';
 import {
   productReleaseFormSchema,
   type ProductReleaseFormValues,
@@ -17,6 +16,7 @@ import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
+import { FiligranProductMapping } from '@/utils/filigran-product';
 import {
   Button,
   Chip,

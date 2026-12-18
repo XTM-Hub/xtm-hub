@@ -1,6 +1,8 @@
+import { NOT_FOUND_ERROR_CODE } from '@/lib/graphql-fetch.utils';
 import {
   FiligranProduct,
   ProductReleaseSectionFieldsFragment,
+  ProductReleasesQueryVariables,
   ServiceRestriction,
 } from '@graphql/generated';
 import DOMPurify from 'dompurify';
@@ -210,3 +212,27 @@ export const sanitizeSectionDescription = (
   restrictAttributes(body, ownOrigin);
   return body.innerHTML;
 };
+
+export const PRODUCT_RELEASES_PAGE_SIZE = 10;
+
+// Prefetch and hook build the same query key from these: keep their value identical.
+export const buildProductReleasesVariables = (
+  searchTerm?: string
+): ProductReleasesQueryVariables => ({
+  first: PRODUCT_RELEASES_PAGE_SIZE,
+  after: null,
+  searchTerm: searchTerm || null,
+});
+
+// Product lines read like the releases page of the products, unlike FILIGRAN_PRODUCTS_ORDER
+export const GITHUB_RELEASES_PRODUCT_ORDER: FiligranProduct[] = [
+  FiligranProduct.Opencti,
+  FiligranProduct.Openaev,
+  FiligranProduct.Opencrq,
+  FiligranProduct.Xtmone,
+  FiligranProduct.Xtmhub,
+];
+
+// The client reports the API's NOT_FOUND code as the error message.
+export const isProductReleasesNotFound = (error: unknown): boolean =>
+  error instanceof Error && error.message === NOT_FOUND_ERROR_CODE;

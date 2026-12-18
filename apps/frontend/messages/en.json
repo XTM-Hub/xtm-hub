@@ -2530,6 +2530,8 @@
     "NotFound": "Not found",
     "OpenMenu": "Open menu",
     "Reset": "Reset",
+    "SeeLess": "See less",
+    "SeeMore": "See more",
     "ServiceNotFound": "Service not found",
     "Success": "Success",
     "Update": "Update",
@@ -2922,6 +2924,18 @@
     "OpensInNewTab": "(opens in a new tab)"
   },
   "ProductRelease": {
+    "Draft": "Draft",
+    "NewRelease": "New release",
+    "Empty": "No release found.",
+    "LoadingMore": "Loading more releases",
+    "LoadMoreError": "The next releases could not be loaded.",
+    "LoadMoreRetry": "Retry",
+    "Github": {
+      "OpenOnGithub": "Open on GitHub",
+      "OpenReleases": "Open the {product} releases on GitHub",
+      "Release": "GitHub release"
+    },
+    "Description": "Description",
     "Create": {
       "MissingCapability": "You need a product manager role (Manage OpenCTI, Manage OpenAEV, Manage XTM Hub or Manage XTM One) on XTM Platform Releases to create a release.",
       "DraftExists": "A draft release already exists."

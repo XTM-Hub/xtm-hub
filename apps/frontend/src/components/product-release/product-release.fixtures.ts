@@ -60,6 +60,7 @@ export const makeSection = (
   product,
   description: '',
   shared_at: null,
+  latestVersion: null,
   epics: [],
   ...overrides,
 });
@@ -68,5 +69,8 @@ export const makeRelease = (
   sections: ProductReleaseSectionFieldsFragment[]
 ): ProductReleaseFieldsFragment => ({
   id: 'release-draft',
+  title: 'Next release',
+  description: null,
+  date: '2026-03-12T10:00:00.000Z',
   sections,
 });

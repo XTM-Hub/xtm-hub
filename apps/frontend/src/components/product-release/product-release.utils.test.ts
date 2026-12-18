@@ -1,9 +1,13 @@
+import {
+  buildProductReleasesVariables,
+  editableProductsOf,
+  GITHUB_RELEASES_PRODUCT_ORDER,
+  isProductReleasesNotFound,
+  PRODUCT_RELEASES_PAGE_SIZE,
+  sanitizeSectionDescription,
+} from '@/components/product-release/product-release.utils';
 import { FiligranProduct, ServiceRestriction } from '@graphql/generated';
 import { describe, expect, it } from 'vitest';
-import {
-  editableProductsOf,
-  sanitizeSectionDescription,
-} from './product-release.utils';
 
 const OWN_ORIGIN = 'https://hub.filigran.io';
 const OWN_IMAGE_PATH = '/document/images/service-1/document-1';
@@ -170,6 +174,64 @@ describe('sanitizeSectionDescription', () => {
 
       // Then
       expect(sanitized).toBe(expected);
+    }
+  );
+});
+
+describe('buildProductReleasesVariables', () => {
+  it('should request pages of 10 releases', () => {
+    // When
+    const variables = buildProductReleasesVariables();
+
+    // Then
+    expect(variables.first).toBe(PRODUCT_RELEASES_PAGE_SIZE);
+    expect(PRODUCT_RELEASES_PAGE_SIZE).toBe(10);
+  });
+
+  it.each([undefined, ''])(
+    'should send the search %j as null',
+    (searchTerm) => {
+      // When
+      const variables = buildProductReleasesVariables(searchTerm);
+
+      // Then
+      expect(variables.searchTerm).toBeNull();
+    }
+  );
+
+  it('should send a typed search as is', () => {
+    // When
+    const variables = buildProductReleasesVariables('zero day');
+
+    // Then
+    expect(variables.searchTerm).toBe('zero day');
+  });
+});
+
+describe('GITHUB_RELEASES_PRODUCT_ORDER', () => {
+  it('should list the products in the order of the GitHub releases', () => {
+    // When / Then
+    expect(GITHUB_RELEASES_PRODUCT_ORDER).toEqual([
+      FiligranProduct.Opencti,
+      FiligranProduct.Openaev,
+      FiligranProduct.Opencrq,
+      FiligranProduct.Xtmone,
+      FiligranProduct.Xtmhub,
+    ]);
+  });
+});
+
+describe('isProductReleasesNotFound', () => {
+  it('should recognise the not found answer of the API', () => {
+    // When / Then
+    expect(isProductReleasesNotFound(new Error('NOT_FOUND'))).toBe(true);
+  });
+
+  it.each([new Error('Boom'), 'NOT_FOUND', null])(
+    'should not take %s for a not found answer',
+    (error) => {
+      // When / Then
+      expect(isProductReleasesNotFound(error)).toBe(false);
     }
   );
 });

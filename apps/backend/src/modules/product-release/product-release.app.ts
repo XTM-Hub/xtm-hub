@@ -1,7 +1,11 @@
-import { ProductReleaseStatus } from '../../__generated__/resolvers-types';
+import {
+  ProductReleaseConnection,
+  ProductReleaseStatus,
+  QueryProductReleasesArgs,
+} from '../../__generated__/resolvers-types';
 import { withTransaction } from '../../context/database.context';
 import { EpicId } from '../../model/kanel/public/Epic';
-import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
+import ProductRelease from '../../model/kanel/public/ProductRelease';
 import ProductReleaseSection, {
   ProductReleaseSectionId,
 } from '../../model/kanel/public/ProductReleaseSection';
@@ -19,7 +23,6 @@ import {
 } from './product-release.const';
 import {
   ProductReleaseDomain,
-  ProductReleaseModel,
   SingleDraftIndexName,
 } from './product-release.domain';
 import { sanitizeSectionDescription } from './product-release.helper';
@@ -45,11 +48,40 @@ const validateProductReleaseSectionEpicIds = async (
   return uniqueIds;
 };
 
-export const ProductReleaseApp = {
-  loadDraftProductRelease: () => ProductReleaseDomain.loadDraftProductRelease(),
+const MIN_PRODUCT_RELEASES_PAGE_SIZE = 1;
+const MAX_PRODUCT_RELEASES_PAGE_SIZE = 20;
 
-  loadSections: (productReleaseId: ProductReleaseId) =>
-    ProductReleaseDomain.loadSectionsByReleaseId(productReleaseId),
+export type ProductReleaseModel = ProductRelease & {
+  __typename?: 'ProductRelease';
+};
+
+export type ProductReleaseSectionModel = ProductReleaseSection & {
+  __typename?: 'ProductReleaseSection';
+};
+
+export type ProductReleaseModelConnection = Omit<
+  ProductReleaseConnection,
+  'edges'
+> & {
+  edges: { cursor: string; node: ProductReleaseModel }[];
+};
+
+export const ProductReleaseApp = {
+  loadDraftProductRelease: (): Promise<ProductReleaseModel | undefined> =>
+    ProductReleaseDomain.loadDraftProductRelease(),
+
+  loadPublishedProductReleases: (
+    args: QueryProductReleasesArgs
+  ): Promise<ProductReleaseModelConnection> =>
+    ProductReleaseDomain.loadPublishedProductReleases<ProductReleaseModelConnection>(
+      {
+        ...args,
+        first: Math.min(
+          Math.max(args.first, MIN_PRODUCT_RELEASES_PAGE_SIZE),
+          MAX_PRODUCT_RELEASES_PAGE_SIZE
+        ),
+      }
+    ),
 
   createProductRelease: async (): Promise<ProductReleaseModel> => {
     try {

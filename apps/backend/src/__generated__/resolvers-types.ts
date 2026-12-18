@@ -15,7 +15,7 @@ import type { VotableFeatureId } from '../model/kanel/public/VotableFeature.js';
 import type { VotingRoundId } from '../model/kanel/public/VotingRound.js';
 import type { GraphQLResolveInfo, GraphQLScalarType, GraphQLScalarTypeConfig } from 'graphql';
 import type { VotingRoundModel, VotableFeatureModel } from '../modules/feature-voting/feature-voting.app.js';
-import type { ProductReleaseModel, ProductReleaseSectionModel } from '../modules/product-release/product-release.domain.js';
+import type { ProductReleaseModel, ProductReleaseSectionModel } from '../modules/product-release/product-release.app.js';
 import type { PortalContext } from '../model/portal-context.js';
 export type Maybe<T> = T | null | undefined;
 export type InputMaybe<T> = T | null;
@@ -2235,11 +2235,25 @@ export type ProductRelease = Node & {
   title?: Maybe<Scalars['String']['output']>;
 };
 
+export type ProductReleaseConnection = {
+  __typename?: 'ProductReleaseConnection';
+  edges: Array<ProductReleaseEdge>;
+  pageInfo: PageInfo;
+  totalCount: Scalars['Int']['output'];
+};
+
+export type ProductReleaseEdge = {
+  __typename?: 'ProductReleaseEdge';
+  cursor: Scalars['String']['output'];
+  node: ProductRelease;
+};
+
 export type ProductReleaseSection = Node & {
   __typename?: 'ProductReleaseSection';
   description: Scalars['String']['output'];
   epics: Array<Epic>;
   id: Scalars['ID']['output'];
+  latestVersion?: Maybe<Scalars['String']['output']>;
   product: FiligranProduct;
   shared_at?: Maybe<Scalars['Date']['output']>;
 };
@@ -2321,6 +2335,7 @@ export type Query = {
   pendingUsers: UserConnection;
   platformAssociatedOrganization?: Maybe<Organization>;
   platformTrialStatus: PlatformTrialStatus;
+  productReleases: ProductReleaseConnection;
   publicDocumentBySlug?: Maybe<Document>;
   publicDocumentSlugsByServiceSlug: Array<PublicDocumentSlugInfo>;
   publicDocuments: DocumentConnection;
@@ -2544,6 +2559,13 @@ export type QueryPlatformAssociatedOrganizationArgs = {
 
 export type QueryPlatformTrialStatusArgs = {
   organizationId: Scalars['OrganizationId']['input'];
+};
+
+
+export type QueryProductReleasesArgs = {
+  after?: InputMaybe<Scalars['ID']['input']>;
+  first: Scalars['Int']['input'];
+  searchTerm?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -4287,6 +4309,8 @@ export type ResolversTypes = ResolversObject<{
   PlatformTrialStatus: ResolverTypeWrapper<PlatformTrialStatus>;
   PortalCapability: PortalCapability;
   ProductRelease: ResolverTypeWrapper<ProductReleaseModel>;
+  ProductReleaseConnection: ResolverTypeWrapper<Omit<ProductReleaseConnection, 'edges'> & { edges: Array<ResolversTypes['ProductReleaseEdge']> }>;
+  ProductReleaseEdge: ResolverTypeWrapper<Omit<ProductReleaseEdge, 'node'> & { node: ResolversTypes['ProductRelease'] }>;
   ProductReleaseSection: ResolverTypeWrapper<ProductReleaseSectionModel>;
   ProductReleaseStatus: ProductReleaseStatus;
   ProductUseCaseInput: ProductUseCaseInput;
@@ -4580,6 +4604,8 @@ export type ResolversParentTypes = ResolversObject<{
   PlatformPublicKeyInput: PlatformPublicKeyInput;
   PlatformTrialStatus: PlatformTrialStatus;
   ProductRelease: ProductReleaseModel;
+  ProductReleaseConnection: Omit<ProductReleaseConnection, 'edges'> & { edges: Array<ResolversParentTypes['ProductReleaseEdge']> };
+  ProductReleaseEdge: Omit<ProductReleaseEdge, 'node'> & { node: ResolversParentTypes['ProductRelease'] };
   ProductReleaseSection: ProductReleaseSectionModel;
   ProductUseCaseInput: ProductUseCaseInput;
   ProvisionedNewsFeedItem: ProvisionedNewsFeedItem;
@@ -5602,10 +5628,22 @@ export type ProductReleaseResolvers<ContextType = PortalContext, ParentType exte
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type ProductReleaseConnectionResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['ProductReleaseConnection'] = ResolversParentTypes['ProductReleaseConnection']> = ResolversObject<{
+  edges?: Resolver<Array<ResolversTypes['ProductReleaseEdge']>, ParentType, ContextType>;
+  pageInfo?: Resolver<ResolversTypes['PageInfo'], ParentType, ContextType>;
+  totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+}>;
+
+export type ProductReleaseEdgeResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['ProductReleaseEdge'] = ResolversParentTypes['ProductReleaseEdge']> = ResolversObject<{
+  cursor?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  node?: Resolver<ResolversTypes['ProductRelease'], ParentType, ContextType>;
+}>;
+
 export type ProductReleaseSectionResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['ProductReleaseSection'] = ResolversParentTypes['ProductReleaseSection']> = ResolversObject<{
   description?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   epics?: Resolver<Array<ResolversTypes['Epic']>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  latestVersion?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   product?: Resolver<ResolversTypes['FiligranProduct'], ParentType, ContextType>;
   shared_at?: Resolver<Maybe<ResolversTypes['Date']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
@@ -5663,6 +5701,7 @@ export type QueryResolvers<ContextType = PortalContext, ParentType extends Resol
   pendingUsers?: Resolver<ResolversTypes['UserConnection'], ParentType, ContextType, RequireFields<QueryPendingUsersArgs, 'first' | 'orderBy' | 'orderMode'>>;
   platformAssociatedOrganization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType, RequireFields<QueryPlatformAssociatedOrganizationArgs, 'platformId'>>;
   platformTrialStatus?: Resolver<ResolversTypes['PlatformTrialStatus'], ParentType, ContextType, RequireFields<QueryPlatformTrialStatusArgs, 'organizationId'>>;
+  productReleases?: Resolver<ResolversTypes['ProductReleaseConnection'], ParentType, ContextType, RequireFields<QueryProductReleasesArgs, 'first'>>;
   publicDocumentBySlug?: Resolver<Maybe<ResolversTypes['Document']>, ParentType, ContextType, RequireFields<QueryPublicDocumentBySlugArgs, 'serviceInstanceId' | 'slug'>>;
   publicDocumentSlugsByServiceSlug?: Resolver<Array<ResolversTypes['PublicDocumentSlugInfo']>, ParentType, ContextType, RequireFields<QueryPublicDocumentSlugsByServiceSlugArgs, 'serviceInstanceSlug'>>;
   publicDocuments?: Resolver<ResolversTypes['DocumentConnection'], ParentType, ContextType, RequireFields<QueryPublicDocumentsArgs, 'first' | 'orderBy' | 'orderMode' | 'serviceInstanceId' | 'slug'>>;
@@ -6485,6 +6524,8 @@ export type Resolvers<ContextType = PortalContext> = ResolversObject<{
   PlatformProvider?: PlatformProviderResolvers<ContextType>;
   PlatformTrialStatus?: PlatformTrialStatusResolvers<ContextType>;
   ProductRelease?: ProductReleaseResolvers<ContextType>;
+  ProductReleaseConnection?: ProductReleaseConnectionResolvers<ContextType>;
+  ProductReleaseEdge?: ProductReleaseEdgeResolvers<ContextType>;
   ProductReleaseSection?: ProductReleaseSectionResolvers<ContextType>;
   ProvisionedNewsFeedItem?: ProvisionedNewsFeedItemResolvers<ContextType>;
   PublicDocumentSlugInfo?: PublicDocumentSlugInfoResolvers<ContextType>;

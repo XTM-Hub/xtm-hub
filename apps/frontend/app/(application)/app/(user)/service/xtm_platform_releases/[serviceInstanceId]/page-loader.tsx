@@ -1,6 +1,8 @@
 'use client';
 import { PortalContext } from '@/components/me/AppPortalContext';
 import { ProductReleaseCreation } from '@/components/product-release/ProductReleaseCreation';
+import { ProductReleaseLibrary } from '@/components/product-release/ProductReleaseLibrary';
+import { useProductReleaseCapabilities } from '@/components/product-release/use-product-release-capabilities';
 import { BreadcrumbNav } from '@/components/ui/BreadcrumbNav';
 import { useServiceCapabilityWithSubscriptionId } from '@/hooks/use-service-capability';
 import { useTranslate } from '@/hooks/use-translate';
@@ -23,6 +25,7 @@ interface PageLoaderProps {
 
 const PageLoader = ({ serviceInstance }: PageLoaderProps) => {
   const t = useTranslate();
+  const { canReadReleases } = useProductReleaseCapabilities(serviceInstance);
   const { hasOrganizationCapability } = useContext(PortalContext);
   const { hasCapability, subscriptionId } =
     useServiceCapabilityWithSubscriptionId(
@@ -62,6 +65,7 @@ const PageLoader = ({ serviceInstance }: PageLoaderProps) => {
           <ProductReleaseCreation serviceInstance={serviceInstance} />
         </div>
       </div>
+      <ProductReleaseLibrary showDraft={canReadReleases} />
     </>
   );
 };

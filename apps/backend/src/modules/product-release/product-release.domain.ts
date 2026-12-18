@@ -1,4 +1,8 @@
-import { db } from '../../../knexfile';
+import {
+  db,
+  paginate,
+  PRODUCT_RELEASE_PUBLICATION_ORDERING,
+} from '../../../knexfile';
 import {
   FiligranProduct,
   ProductReleaseStatus,
@@ -14,37 +18,87 @@ import ProductReleaseSection, {
 import ProductReleaseSectionEpic from '../../model/kanel/public/ProductReleaseSectionEpic';
 import { ProductReleaseProducts } from './product-release.const';
 
-export type ProductReleaseModel = ProductRelease & {
-  __typename?: 'ProductRelease';
-};
-
-export type ProductReleaseSectionModel = ProductReleaseSection & {
-  __typename?: 'ProductReleaseSection';
-};
+export interface PublishedProductReleasesArgs {
+  first: number;
+  after?: string | null;
+  searchTerm?: string | null;
+}
 
 export const SingleDraftIndexName = 'product_release_single_draft';
 
 export const ProductReleaseDomain = {
-  loadDraftProductRelease: (): Promise<ProductReleaseModel | undefined> =>
+  loadDraftProductRelease: (): Promise<ProductRelease | undefined> =>
     db<ProductRelease>('ProductRelease')
       .where({ status: ProductReleaseStatus.Draft })
       .first(),
 
-  loadSectionsByReleaseId: (
-    productReleaseId: ProductReleaseId
+  loadPublishedProductReleases: <Page>({
+    first,
+    after,
+    searchTerm,
+  }: PublishedProductReleasesArgs): Promise<Page> =>
+    paginate<ProductRelease, Page>(
+      'ProductRelease',
+      {
+        first,
+        after,
+        searchTerm,
+        orderBy: PRODUCT_RELEASE_PUBLICATION_ORDERING,
+        orderMode: 'desc',
+      },
+      undefined,
+      db<ProductRelease>('ProductRelease').where(
+        'ProductRelease.status',
+        ProductReleaseStatus.Published
+      )
+    ),
+
+  loadSectionsByReleaseIds: (
+    productReleaseIds: readonly ProductReleaseId[]
   ): Promise<ProductReleaseSection[]> =>
     db<ProductReleaseSection>('ProductReleaseSection')
-      .where({ product_release_id: productReleaseId })
-      .orderByRaw('array_position(?::text[], "product"::text)', [
-        [...ProductReleaseProducts],
-      ]),
+      .whereIn('ProductReleaseSection.product_release_id', [
+        ...productReleaseIds,
+      ])
+      .orderByRaw(
+        'array_position(?::text[], "ProductReleaseSection"."product"::text)',
+        [[...ProductReleaseProducts]]
+      ),
+
+  loadLatestVersionsBySectionIds: (
+    sectionIds: readonly ProductReleaseSectionId[]
+  ): Promise<{ section_id: ProductReleaseSectionId; version: string }[]> =>
+    db('ProductReleaseSection_ProductVersion')
+      .join(
+        'ProductVersion',
+        'ProductVersion.id',
+        'ProductReleaseSection_ProductVersion.product_version_id'
+      )
+      .join(
+        'ProductReleaseSection',
+        'ProductReleaseSection.id',
+        'ProductReleaseSection_ProductVersion.section_id'
+      )
+      .whereIn('ProductReleaseSection_ProductVersion.section_id', [
+        ...sectionIds,
+      ])
+      .whereRaw('"ProductVersion".product = "ProductReleaseSection".product')
+      .distinctOn('ProductReleaseSection_ProductVersion.section_id')
+      .orderBy([
+        { column: 'ProductReleaseSection_ProductVersion.section_id' },
+        { column: 'ProductVersion.version_padded', order: 'desc' },
+      ])
+      .select(
+        'ProductReleaseSection_ProductVersion.section_id',
+        'ProductVersion.version'
+      ),
 
   loadSectionById: (
     id: ProductReleaseSectionId
   ): Promise<ProductReleaseSection | undefined> =>
     db<ProductReleaseSection>('ProductReleaseSection').where({ id }).first(),
 
-  insertDraftProductRelease: async (): Promise<ProductReleaseModel> => {
+  insertDraftProductRelease: async (): Promise<ProductRelease> => {
     const [productRelease] = await db<ProductRelease>('ProductRelease')
       .insert({ status: ProductReleaseStatus.Draft })
       .returning('*');
@@ -69,7 +123,7 @@ export const ProductReleaseDomain = {
   updateEditableSectionDescription: async (
     id: ProductReleaseSectionId,
     description: string
-  ): Promise<ProductReleaseSectionModel | undefined> => {
+  ): Promise<ProductReleaseSection | undefined> => {
     const [section] = await db<ProductReleaseSection>('ProductReleaseSection')
       .where({ id, shared_at: null })
       .whereIn(
