@@ -35,11 +35,10 @@ const runTelemetryMutation = async (
     } else {
       logApp.error('Error in sendTelemetryEvent resolver', { error });
     }
-    const errorMessage = getErrorMessage(error);
     const isGenericErrorMessage =
-      !errorMessage || errorMessage === UnknownErrorCode.UnknownError;
+      !errorCode || errorCode === UnknownErrorCode.UnknownError;
     const message = !isGenericErrorMessage
-      ? errorMessage
+      ? errorCode
       : 'An error occurred while processing sendTelemetryEvent';
 
     return {

@@ -1,5 +1,6 @@
 import { toGlobalId } from 'graphql-relay/node/node.js';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { TestHelper } from '../../../tests/helper/test.helper';
 import {
   contextSimpleUserFiligran2,
   GRAPHQL_RESOLVE_INFO,
@@ -12,7 +13,7 @@ import {
   PlatformIdentifier,
   ServiceDefinitionIdentifier,
 } from '../../__generated__/resolvers-types';
-import { Document, DocumentId } from '../../model/kanel/public/Document';
+import { DocumentId } from '../../model/kanel/public/Document';
 import { UserId } from '../../model/kanel/public/User';
 import { logApp } from '../../utils/app-logger.util';
 import { ErrorCode } from '../../utils/error/error.code';
@@ -168,8 +169,9 @@ describe('one click deploy GraphQL mutation', () => {
 });
 
 describe('news feed redirect GraphQL mutation', () => {
-  afterEach(() => {
+  afterEach(async () => {
     vi.restoreAllMocks();
+    await TestHelper.document.delete({});
   });
 
   const PLATFORM_ID = '9b0c7a3e-1111-4a9e-8d6f-0d4f5a7c9e10';
@@ -192,15 +194,19 @@ describe('news feed redirect GraphQL mutation', () => {
 
   it('should send the news_feed_redirect event of the logged in user and return result true', async () => {
     // Given
-    vi.spyOn(DocumentDomain, 'loadDocumentBy').mockResolvedValue({
-      id: RESOURCE_ID,
-    } as Document);
+    const document = await TestHelper.document.create({
+      service_instance_id: SERVICES.INSTANCES.CUSTOM_VIEWS.ID,
+    });
+    vi.spyOn(DocumentDomain, 'loadDocumentBy').mockResolvedValue(document);
     const sendTelemetryEvent = vi
       .spyOn(TelemetryApp, 'sendTelemetryEvent')
       .mockResolvedValue(undefined);
 
     // When
-    const result = await callNewsFeedRedirect(buildNewsFeedRedirectInput());
+    const result = await callNewsFeedRedirect({
+      ...buildNewsFeedRedirectInput(),
+      resource_id: document.id,
+    });
 
     // Then
     expect(result).toMatchObject({ result: true });
@@ -208,7 +214,7 @@ describe('news feed redirect GraphQL mutation', () => {
     expect(sendTelemetryEvent.mock.calls[0]![0]).toMatchObject({
       event_type: TelemetryEventType.NEWS_FEED_REDIRECT,
       service: TelemetryEventService.CUSTOM_DASHBOARDS_LIBRARY,
-      resource_id: RESOURCE_ID,
+      resource_id: document.id,
       platform_id: PLATFORM_ID,
       target_product: TelemetryTargetProduct.OPEN_CTI,
       utm_content: 'custom_dashboard',

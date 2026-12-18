@@ -264,7 +264,7 @@ export const TelemetryApp = {
     const platformServiceInstanceId = extractId<ServiceInstanceId>(
       input.platform_service_instance_id
     );
-    // Only a registration of the selected organization is found (any one for a platform admin)
+    // Only a registration of the selected organization is found: a platform admin is the only caller acting across organizations here
     const [platformConfiguration] =
       await RegistrationDomain.loadRegisteredPlatform(
         platformServiceInstanceId,
@@ -292,12 +292,12 @@ export const TelemetryApp = {
       userId,
       serviceDefinition.identifier,
       input.platform_identifier,
-      platformConfiguration?.platform_id,
-      platformConfiguration?.platform_version ?? undefined,
+      platformConfiguration.platform_id,
+      platformConfiguration.platform_version ?? undefined,
       input.resource_id,
       // The title comes from the document: the client input cannot forge it
       document.name ?? '',
-      platformConfiguration?.tenant_id ?? undefined
+      platformConfiguration.tenant_id ?? undefined
     );
     await TelemetryApp.sendTelemetryEvent(event);
 
