@@ -83,6 +83,8 @@ Create a local configuration file at `apps/backend/config/local.json`:
 }
 ```
 
+> **Note**: Outside the `development` environment, the backend prefixes the configured session cookie name with `__Host-` (unless it already starts with it). Browsers only accept a `__Host-` cookie over https, from the exact host that set it, which hardens the session cookie. In the `development` environment the name is used as configured. Users are signed out once when upgrading to a version that applies the prefix, because the cookie under the previous name is no longer read.
+
 > **Note**: For OIDC authentication, you'll need to configure your own identity provider or use a local development setup.
 
 ### 4. Start development environment

@@ -1,7 +1,8 @@
 import config from 'config';
 import express from 'express';
-import { Mock, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Mock, afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../../tests/helper/test.helper';
+import portalConfig from '../../../config';
 import { UserLoadUserBy } from '../../../model/user';
 import * as UserSecurity from '../../../security/util/user';
 import { ServiceGroupApp } from '../../deployment/group/service-group.app';
@@ -168,6 +169,55 @@ describe('usersAuthApp', () => {
         await expect(loggingIn).rejects.toThrow(REGENERATE_ERROR);
         expect(req.session.user).toBeUndefined();
       });
+    });
+  });
+
+  describe('logout', () => {
+    const originalEnvironment = portalConfig.environment;
+    const buildLogoutRequest = () =>
+      ({
+        session: { destroy: vi.fn((callback: () => void) => callback()) },
+      }) as unknown as express.Request;
+    const buildLogoutResponse = () =>
+      ({ clearCookie: vi.fn() }) as unknown as express.Response;
+
+    afterEach(() => {
+      portalConfig.environment = originalEnvironment;
+    });
+
+    it('should clear the host-locked session cookie with Secure and Path=/ outside development', async () => {
+      // Given a production environment
+      portalConfig.environment = 'production';
+      const res = buildLogoutResponse();
+
+      // When the user logs out
+      const result = await UserAuthApp.logout(
+        mockUser,
+        buildLogoutRequest(),
+        res
+      );
+
+      // Then the cookie is cleared under the resolved name, with the options the __Host- prefix requires
+      expect(result).toBe(mockUser.id);
+      expect(res.clearCookie).toHaveBeenCalledWith(
+        `__Host-${portalConfig.session.name}`,
+        { path: '/', secure: true }
+      );
+    });
+
+    it('should clear the session cookie under its configured name in the development environment', async () => {
+      // Given the development environment
+      portalConfig.environment = 'development';
+      const res = buildLogoutResponse();
+
+      // When the user logs out
+      await UserAuthApp.logout(mockUser, buildLogoutRequest(), res);
+
+      // Then the cookie keeps its configured name
+      expect(res.clearCookie).toHaveBeenCalledWith(
+        portalConfig.session.name,
+        {}
+      );
     });
   });
 });

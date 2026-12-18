@@ -4,6 +4,10 @@ import { MutationLoginArgs } from '../../../__generated__/resolvers-types';
 import portalConfig from '../../../config';
 import { UserLoadUserBy } from '../../../model/user';
 import { validatePassword } from '../../../security/util/user';
+import {
+  getSessionCookieClearOptions,
+  resolveSessionCookieName,
+} from '../../../server/session/session-cookie-name';
 import { ForbiddenAccess } from '../../../utils/error/error.util';
 import { startUserSession } from '../../../utils/session.util';
 import { ServiceGroupApp } from '../../deployment/group/service-group.app';
@@ -51,7 +55,14 @@ export const UserAuthApp = {
     res: express.Response
   ): Promise<string> => {
     return new Promise((resolve) => {
-      res.clearCookie(portalConfig.session.name);
+      const sessionCookieName = resolveSessionCookieName(
+        portalConfig.session.name,
+        portalConfig.environment
+      );
+      res.clearCookie(
+        sessionCookieName,
+        getSessionCookieClearOptions(sessionCookieName)
+      );
       req.session.destroy(() => {
         resolve(user ? user.id : 'anonymous');
       });
