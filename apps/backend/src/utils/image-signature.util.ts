@@ -12,8 +12,9 @@ export const ALLOWED_IMAGE_TYPES = [
 
 type AllowedImageType = (typeof ALLOWED_IMAGE_TYPES)[number];
 
-// How many leading bytes are read from an upload, never more.
-export const IMAGE_PEEK_SIZE = 1024;
+// How many leading bytes are read from an upload, never more: 4 KiB. For an SVG, the root element must start within
+// them; a first comment or doctype that long is not met in a real picture, and an upload without a root there is refused.
+export const IMAGE_PEEK_SIZE = 4 * 1024;
 
 const PNG_SIGNATURE = Buffer.from([
   0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a,

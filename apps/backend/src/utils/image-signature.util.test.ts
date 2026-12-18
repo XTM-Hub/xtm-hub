@@ -28,6 +28,10 @@ const SVG_TEXT = '<svg xmlns="http://www.w3.org/2000/svg"></svg>';
 const SVG_WITH_PROLOG_TEXT = `<?xml version="1.0" encoding="UTF-16"?>\n${SVG_TEXT}`;
 // A comment long enough to push the root element past the bytes that are read
 const LONG_COMMENT = `<!-- ${'x'.repeat(IMAGE_PEEK_SIZE)} -->`;
+const HALF_PEEK_SIZE = IMAGE_PEEK_SIZE / 2;
+// A comment of exactly `length` characters, to place the root element at a chosen offset
+const commentOfLength = (length: number) =>
+  `<!--${'x'.repeat(length - '<!---->'.length)}-->`;
 
 const aFile = (content: Buffer | Readable, mimetype: string) => ({
   createReadStream: () =>
@@ -222,8 +226,8 @@ describe('assertImageMatchesDeclaredType', () => {
     [
       'split over several chunks',
       Readable.from([
-        Buffer.from(LONG_COMMENT.slice(0, 700)),
-        Buffer.from(LONG_COMMENT.slice(700)),
+        Buffer.from(LONG_COMMENT.slice(0, HALF_PEEK_SIZE)),
+        Buffer.from(LONG_COMMENT.slice(HALF_PEEK_SIZE)),
         Buffer.from('<svg>'),
       ]),
     ],
@@ -235,6 +239,27 @@ describe('assertImageMatchesDeclaredType', () => {
       ).rejects.toThrow(INVALID_IMAGE_FILE);
     }
   );
+
+  it('should read the first 4 KiB of an upload', () => {
+    expect(IMAGE_PEEK_SIZE).toBe(4096);
+  });
+
+  it('should accept an SVG whose root element ends exactly at the last byte read', async () => {
+    const svg = `${commentOfLength(IMAGE_PEEK_SIZE - '<svg>'.length)}<svg>`;
+
+    expect(Buffer.byteLength(svg)).toBe(IMAGE_PEEK_SIZE);
+    await expect(
+      assertImageMatchesDeclaredType(aFile(Buffer.from(svg), 'image/svg+xml'))
+    ).resolves.toBeUndefined();
+  });
+
+  it('should reject an SVG whose root element starts at the first byte not read', async () => {
+    const svg = `${commentOfLength(IMAGE_PEEK_SIZE)}<svg>`;
+
+    await expect(
+      assertImageMatchesDeclaredType(aFile(Buffer.from(svg), 'image/svg+xml'))
+    ).rejects.toThrow(INVALID_IMAGE_FILE);
+  });
 
   it('should resolve for a valid PNG whose first chunk is far larger than the bytes read', async () => {
     const hugeChunk = Buffer.concat([PNG_CONTENT, Buffer.alloc(64 * 1024)]);
