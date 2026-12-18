@@ -5,7 +5,11 @@ export default class NavigationMenu {
   constructor(private page: Page) {}
 
   async expandSection(sectionName: string) {
-    const trigger = this.page.getByRole('button', { name: sectionName });
+    // Exact, because the footer of the menu holds buttons such as "Cookie settings".
+    const trigger = this.page.getByRole('button', {
+      name: sectionName,
+      exact: true,
+    });
     // A click landing before hydration is lost, so retry until the section reports it is expanded.
     await expect(async () => {
       if ((await trigger.getAttribute('aria-expanded')) !== 'true') {
