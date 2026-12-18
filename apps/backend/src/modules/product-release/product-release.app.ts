@@ -164,7 +164,7 @@ export const ProductReleaseApp = {
       async () =>
         (await ProductReleaseDomain.loadSectionById(sectionId))?.description,
       (keptIds) =>
-        ProductReleaseDomain.sectionDocumentIdsExcept(sectionId, keptIds)
+        ProductReleaseDomain.loadSectionDocumentIdsExcept(sectionId, keptIds)
     ),
 
   deleteReleaseImagesMissingFromDescription: (
@@ -175,6 +175,9 @@ export const ProductReleaseApp = {
         (await ProductReleaseDomain.loadProductReleaseById(productReleaseId))
           ?.description,
       (keptIds) =>
-        ProductReleaseDomain.releaseDocumentIdsExcept(productReleaseId, keptIds)
+        ProductReleaseDomain.loadReleaseDocumentIdsExcept(
+          productReleaseId,
+          keptIds
+        )
     ),
 };
