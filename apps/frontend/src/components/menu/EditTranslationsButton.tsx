@@ -1,23 +1,15 @@
 'use client';
 
 import { ExitEditModeDialog } from '@/components/content-translation/ExitEditModeDialog';
-import { NAVIGATION_ACTIVE_CLASSES } from '@/components/menu/navigation/shared/navigation-styles';
 import { useEditMode } from '@/context/edit-mode-context';
 import { useContentEditModeToggle } from '@/hooks/use-content-edit-mode-toggle';
 import { useExitEditMode } from '@/hooks/use-exit-edit-mode';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
-import { cn } from '@/lib/utils';
-import { Button } from '@filigran/design-system';
+import { NavbarItem } from '@filigran/design-system';
 import { LanguageIcon } from '@filigran/icon';
 import { useTranslations } from 'next-intl';
 
-interface EditTranslationsButtonProps {
-  open: boolean;
-}
-
-export const EditTranslationsButton = ({
-  open,
-}: EditTranslationsButtonProps) => {
+export const EditTranslationsButton = () => {
   const t = useTranslations('EditableText');
   const { canEditContent, isEditMode } = useEditMode();
   const { setEditMode, isPending } = useContentEditModeToggle();
@@ -33,33 +25,16 @@ export const EditTranslationsButton = ({
 
   return (
     <div className="shrink-0">
-      <Button
+      <NavbarItem
         {...analyticsId('admin_translation_mode_toggle')}
-        priority="tertiary"
+        icon={<LanguageIcon className="size-4" />}
         disabled={isPending || isExiting}
-        className={cn(
-          'h-9 px-3 w-full justify-start rounded-none text-default-primary',
-          isEditMode && NAVIGATION_ACTIVE_CLASSES
-        )}
+        aria-pressed={isEditMode}
+        // The selected tone of a link row, for a toggle: `aria-current` is for links only.
+        className="aria-pressed:bg-filigran-brand-primary-transparency-10 aria-pressed:border-l-filigran-brand-primary"
         onClick={() => (isEditMode ? exitEditMode() : setEditMode(true))}>
-        <span className="flex w-8 shrink-0 justify-center">
-          <LanguageIcon
-            aria-hidden={true}
-            className={cn(
-              'h-6 w-6 p-1',
-              isEditMode ? 'text-icon-highlight' : 'text-icon-subtle'
-            )}
-          />
-        </span>
-        <span
-          className={cn(
-            'normal-case',
-            isEditMode ? 'text-filigran-brand-primary' : 'text-default-primary',
-            open ? 'ml-2' : 'sr-only'
-          )}>
-          {t(isEditMode ? 'MenuButtonExit' : 'MenuButton')}
-        </span>
-      </Button>
+        {t(isEditMode ? 'MenuButtonExit' : 'MenuButton')}
+      </NavbarItem>
       <ExitEditModeDialog {...exitDialogProps} />
     </div>
   );

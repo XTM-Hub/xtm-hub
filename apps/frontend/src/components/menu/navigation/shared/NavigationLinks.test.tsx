@@ -1,16 +1,17 @@
 import {
-  NavigationLinkMenu,
-  PublicSubLink,
+  NavigationHighlightLink,
+  NavigationLink,
+  renderSubLink,
 } from '@/components/menu/navigation/shared/NavigationLinks';
-import {
-  NAVIGATION_ACTIVE_CLASSES,
-  NAVIGATION_SUBMENU_ACTIVE_CLASSES,
-} from '@/components/menu/navigation/shared/navigation-styles';
+import { analyticsProduct } from '@/lib/analytics/analytics.context';
+import { analyticsId } from '@/lib/analytics/analytics.ids';
 import testRender from '@/utils/test/test-render';
-import { act, screen } from '@testing-library/react';
-import userEvent, { UserEvent } from '@testing-library/user-event';
-import { usePathname } from 'next/navigation';
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { Navbar } from '@filigran/design-system';
+import { PlatformIdentifier } from '@graphql/generated';
+import { screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { ReactNode } from 'react';
+import { describe, expect, it } from 'vitest';
 
 const LINK_HREF = '/en/link';
 const ANALYTICS_ID = 'nav_blog_open';
@@ -27,254 +28,216 @@ const ACTIVE_PATHS: [string, string][] = [
   ['the encoded path', ROADMAP_ENCODED_PATH],
   ['a subpage', ROADMAP_SUBPAGE_PATH],
 ];
-const ACTIVE_CLASSES = NAVIGATION_ACTIVE_CLASSES.split(' ');
-const SUBMENU_ACTIVE_CLASSES = NAVIGATION_SUBMENU_ACTIVE_CLASSES.split(' ');
+const SIBLING_PATH = `${ROADMAP_HREF}2`;
 
-const LABEL_BOX_WIDTH = 100;
-const FITTING_LABEL_WIDTH = LABEL_BOX_WIDTH;
-const TRUNCATED_LABEL_WIDTH = LABEL_BOX_WIDTH + 1;
-
-type Interaction = (user: UserEvent, link: HTMLElement) => Promise<void>;
-
-const INTERACTIONS: [string, Interaction][] = [
-  ['hovered', (user, link) => user.hover(link)],
-  ['focused', (user) => user.tab()],
-];
-
-const mockLabelWidth = (labelWidth: number) => {
-  const label = screen.getByText(LABEL);
-  Object.defineProperty(label, 'scrollWidth', { value: labelWidth });
-  Object.defineProperty(label, 'clientWidth', { value: LABEL_BOX_WIDTH });
-};
-
-const interactWithLink = async (interaction: Interaction) => {
-  const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
-  await interaction(user, screen.getByRole('link', { name: LABEL }));
-  act(() => vi.runOnlyPendingTimers());
-};
-
-beforeEach(() => {
-  vi.useFakeTimers();
-  // user-event waits through Testing Library, which only advances fake timers
-  // when a global jest object exists: without it hover() and tab() never settle.
-  vi.stubGlobal('jest', vi);
-});
-
-afterEach(() => {
-  vi.unstubAllGlobals();
-  vi.useRealTimers();
-});
-
-describe('PublicSubLink', () => {
-  it('paints the gradient on the label of a highlighted, inactive link, not on the link itself', () => {
-    // Given
-    vi.mocked(usePathname).mockReturnValue('/en');
-
-    // When
-    testRender(
-      <PublicSubLink
-        href="/en/highlighted"
-        label="Highlighted"
-        analyticsId={ANALYTICS_ID}
-        highlight
-      />
-    );
-
-    // Then
-    expect(screen.getByText('Highlighted')).toHaveClass('text-gradient-focus');
-    expect(screen.getByRole('link', { name: 'Highlighted' })).not.toHaveClass(
-      'text-gradient-focus'
-    );
-  });
-
-  it.each(ACTIVE_PATHS)(
-    'should be selected when the current path is %s',
-    (_name, currentPath) => {
-      // Given
-      vi.mocked(usePathname).mockReturnValue(currentPath);
-
-      // When
-      testRender(
-        <PublicSubLink
-          href={ROADMAP_HREF}
-          label={LABEL}
-          analyticsId={ANALYTICS_ID}
-        />
-      );
-
-      // Then
-      expect(screen.getByRole('link', { name: LABEL })).toHaveClass(
-        ...SUBMENU_ACTIVE_CLASSES
-      );
-    }
+const renderInNavbar = (children: ReactNode, collapsed = false) =>
+  testRender(
+    <Navbar
+      aria-label="Menu.MainNavigation"
+      collapsed={collapsed}>
+      {children}
+    </Navbar>
   );
 
-  it('should not be selected when the current path is a sibling page', () => {
-    // Given
-    vi.mocked(usePathname).mockReturnValue(`${ROADMAP_HREF}2`);
-
+describe('NavigationLink', () => {
+  it('should be selected when it is the active page', () => {
     // When
-    testRender(
-      <PublicSubLink
-        href={ROADMAP_HREF}
-        label={LABEL}
-        analyticsId={ANALYTICS_ID}
-      />
-    );
-
-    // Then
-    expect(screen.getByRole('link', { name: LABEL })).not.toHaveClass(
-      ...SUBMENU_ACTIVE_CLASSES
-    );
-  });
-
-  it.each(INTERACTIONS)(
-    'should show the full label in a tooltip when the link is %s and the label is truncated',
-    async (_interactionName, interaction) => {
-      // Given
-      testRender(
-        <PublicSubLink
-          href={LINK_HREF}
-          label={LABEL}
-          analyticsId={ANALYTICS_ID}
-        />
-      );
-      mockLabelWidth(TRUNCATED_LABEL_WIDTH);
-
-      // When
-      await interactWithLink(interaction);
-
-      // Then
-      expect(screen.getByRole('tooltip')).toHaveTextContent(LABEL);
-    }
-  );
-
-  it.each(INTERACTIONS)(
-    'should show no tooltip when the link is %s and the label fits',
-    async (_interactionName, interaction) => {
-      // Given
-      testRender(
-        <PublicSubLink
-          href={LINK_HREF}
-          label={LABEL}
-          analyticsId={ANALYTICS_ID}
-        />
-      );
-      mockLabelWidth(FITTING_LABEL_WIDTH);
-
-      // When
-      await interactWithLink(interaction);
-
-      // Then
-      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
-    }
-  );
-});
-
-describe('PublicSubLink external icon', () => {
-  it('should hide the external link icon from assistive technology', () => {
-    // Given
-    vi.mocked(usePathname).mockReturnValue('/en');
-
-    // When
-    testRender(
-      <PublicSubLink
-        href="https://docs.example.com"
-        label={LABEL}
-        analyticsId={ANALYTICS_ID}
-        external
-      />
-    );
-
-    // Then
-    const icon = screen
-      .getByRole('link', { name: `${LABEL} Accessibility.OpensInNewTab` })
-      .querySelector('svg');
-    expect(icon).toHaveAttribute('aria-hidden', 'true');
-  });
-});
-
-describe('NavigationLinkMenu', () => {
-  it.each(ACTIVE_PATHS)(
-    'should be selected when the current path is %s',
-    (_name, currentPath) => {
-      // Given
-      vi.mocked(usePathname).mockReturnValue(currentPath);
-
-      // When
-      testRender(
-        <NavigationLinkMenu
-          open
-          href={ROADMAP_HREF}
-          icon={TestIcon}
-          text={LABEL}
-          analyticsId={ANALYTICS_ID}
-        />
-      );
-
-      // Then
-      expect(screen.getByRole('link', { name: LABEL })).toHaveClass(
-        ...ACTIVE_CLASSES
-      );
-    }
-  );
-
-  it('should not be selected when the current path is another page', () => {
-    // Given
-    vi.mocked(usePathname).mockReturnValue('/app/service/other/abc');
-
-    // When
-    testRender(
-      <NavigationLinkMenu
-        open
+    renderInNavbar(
+      <NavigationLink
         href={ROADMAP_HREF}
         icon={TestIcon}
-        text={LABEL}
+        label={LABEL}
+        active
         analyticsId={ANALYTICS_ID}
       />
     );
 
     // Then
-    expect(screen.getByRole('link', { name: LABEL })).not.toHaveClass(
-      ...ACTIVE_CLASSES
+    expect(screen.getByRole('link', { name: LABEL })).toHaveAttribute(
+      'aria-current',
+      'page'
     );
   });
 
-  it.each(INTERACTIONS)(
-    'should show the full label in a tooltip when the link is %s and the label is truncated in the opened menu',
-    async (_interactionName, interaction) => {
-      // Given
-      testRender(
-        <NavigationLinkMenu
-          open
-          href={LINK_HREF}
-          icon={TestIcon}
-          text={LABEL}
-          analyticsId={ANALYTICS_ID}
-        />
-      );
-      mockLabelWidth(TRUNCATED_LABEL_WIDTH);
-
-      // When
-      await interactWithLink(interaction);
-
-      // Then
-      expect(screen.getByRole('tooltip')).toHaveTextContent(LABEL);
-    }
-  );
-
-  it('should name a highlighted external link after its text in the collapsed menu, where only its icon shows', () => {
+  it('should not be selected when it is not the active page', () => {
     // When
-    testRender(
-      <NavigationLinkMenu
-        open={false}
+    renderInNavbar(
+      <NavigationLink
+        href={ROADMAP_HREF}
+        icon={TestIcon}
+        label={LABEL}
+        active={false}
+        analyticsId={ANALYTICS_ID}
+      />
+    );
+
+    // Then
+    expect(screen.getByRole('link', { name: LABEL })).not.toHaveAttribute(
+      'aria-current'
+    );
+  });
+
+  it('should carry its analytics ID on the link', () => {
+    // When
+    renderInNavbar(
+      <NavigationLink
+        href={LINK_HREF}
+        icon={TestIcon}
+        label={LABEL}
+        active={false}
+        analyticsId={ANALYTICS_ID}
+      />
+    );
+
+    // Then
+    const [attribute, value] = Object.entries(analyticsId(ANALYTICS_ID))[0];
+    expect(screen.getByRole('link', { name: LABEL })).toHaveAttribute(
+      attribute,
+      value
+    );
+  });
+
+  it('should open an external link in a new tab and announce it', () => {
+    // When
+    renderInNavbar(
+      <NavigationLink
+        href="https://academy.example.com"
+        icon={TestIcon}
+        label={LABEL}
+        active={false}
+        external
+        analyticsId={ANALYTICS_ID}
+      />
+    );
+
+    // Then
+    const link = screen.getByRole('link', {
+      name: `${LABEL} Accessibility.OpensInNewTab`,
+    });
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('should not open an internal link in a new tab', () => {
+    // When
+    renderInNavbar(
+      <NavigationLink
+        href={LINK_HREF}
+        icon={TestIcon}
+        label={LABEL}
+        active={false}
+        analyticsId={ANALYTICS_ID}
+      />
+    );
+
+    // Then
+    const link = screen.getByRole('link', { name: LABEL });
+    expect(link).not.toHaveAttribute('target');
+    expect(link).not.toHaveAttribute('rel');
+  });
+
+  it('should hide its icon from assistive technology', () => {
+    // When
+    renderInNavbar(
+      <NavigationLink
+        href={LINK_HREF}
+        icon={TestIcon}
+        label={LABEL}
+        active={false}
+        analyticsId={ANALYTICS_ID}
+      />
+    );
+
+    // Then
+    const icon = screen.getByRole('link', { name: LABEL }).querySelector('svg');
+    expect(icon?.parentElement).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('should name the link through its hidden label when the navbar is collapsed', () => {
+    // When
+    renderInNavbar(
+      <NavigationLink
+        href={LINK_HREF}
+        icon={TestIcon}
+        label={LABEL}
+        active={false}
+        analyticsId={ANALYTICS_ID}
+      />,
+      true
+    );
+
+    // Then
+    expect(screen.getByText(LABEL)).toHaveClass('sr-only');
+    expect(screen.getByRole('link', { name: LABEL })).toBeInTheDocument();
+  });
+
+  it('should show the label in a tooltip when the collapsed link is hovered', async () => {
+    // Given
+    renderInNavbar(
+      <NavigationLink
+        href={LINK_HREF}
+        icon={TestIcon}
+        label={LABEL}
+        active={false}
+        analyticsId={ANALYTICS_ID}
+      />,
+      true
+    );
+
+    // When
+    await userEvent.hover(screen.getByRole('link', { name: LABEL }));
+
+    // Then
+    expect(await screen.findByRole('tooltip')).toHaveTextContent(LABEL);
+  });
+
+  it('should keep its label visible when the navbar is expanded', () => {
+    // When
+    renderInNavbar(
+      <NavigationLink
+        href={LINK_HREF}
+        icon={TestIcon}
+        label={LABEL}
+        active={false}
+        analyticsId={ANALYTICS_ID}
+      />
+    );
+
+    // Then
+    expect(screen.getByText(LABEL)).not.toHaveClass('sr-only');
+  });
+});
+
+describe('NavigationHighlightLink', () => {
+  it('should show its text when the navbar is expanded', () => {
+    // When
+    renderInNavbar(
+      <NavigationHighlightLink
+        href={LINK_HREF}
+        icon={TestIcon}
+        label={LABEL}
+        analyticsId={ANALYTICS_ID}
+      />
+    );
+
+    // Then
+    expect(screen.getByRole('link', { name: LABEL })).toHaveAttribute(
+      'href',
+      LINK_HREF
+    );
+  });
+
+  it('should name a highlighted external link after its text when the navbar is collapsed, where only its icon shows', () => {
+    // When
+    renderInNavbar(
+      <NavigationHighlightLink
         href="https://filigran.io"
         icon={TestIcon}
-        text={LABEL}
+        label={LABEL}
         analyticsId={ANALYTICS_ID}
         external
-        highlight
-      />
+      />,
+      true
     );
 
     // Then
@@ -284,27 +247,155 @@ describe('NavigationLinkMenu', () => {
       })
     ).toBeInTheDocument();
   });
+});
 
-  it.each(INTERACTIONS)(
-    'should show no tooltip when the link is %s in the collapsed menu',
-    async (_interactionName, interaction) => {
-      // Given
-      testRender(
-        <NavigationLinkMenu
-          open={false}
-          href={LINK_HREF}
-          icon={TestIcon}
-          text={LABEL}
-          analyticsId={ANALYTICS_ID}
-        />
-      );
-      mockLabelWidth(TRUNCATED_LABEL_WIDTH);
-
+describe('renderSubLink', () => {
+  it.each(ACTIVE_PATHS)(
+    'should be selected when the current path is %s',
+    (_name, currentPath) => {
       // When
-      await interactWithLink(interaction);
+      renderInNavbar(
+        renderSubLink(
+          { href: ROADMAP_HREF, label: LABEL, analyticsId: ANALYTICS_ID },
+          currentPath
+        )
+      );
 
       // Then
-      expect(screen.queryByRole('tooltip')).not.toBeInTheDocument();
+      expect(screen.getByRole('link', { name: LABEL })).toHaveAttribute(
+        'aria-current',
+        'page'
+      );
     }
   );
+
+  it('should not be selected when the current path is a sibling page', () => {
+    // When
+    renderInNavbar(
+      renderSubLink(
+        { href: ROADMAP_HREF, label: LABEL, analyticsId: ANALYTICS_ID },
+        SIBLING_PATH
+      )
+    );
+
+    // Then
+    expect(screen.getByRole('link', { name: LABEL })).not.toHaveAttribute(
+      'aria-current'
+    );
+  });
+
+  it('should link an internal page through its destination, in the same tab', () => {
+    // When
+    renderInNavbar(
+      renderSubLink(
+        { href: LINK_HREF, label: LABEL, analyticsId: ANALYTICS_ID },
+        '/en'
+      )
+    );
+
+    // Then
+    const link = screen.getByRole('link', { name: LABEL });
+    expect(link).toHaveAttribute('href', LINK_HREF);
+    expect(link).not.toHaveAttribute('target');
+  });
+
+  it('should open an external link in a new tab and announce it', () => {
+    // When
+    renderInNavbar(
+      renderSubLink(
+        {
+          href: 'https://docs.example.com',
+          label: LABEL,
+          analyticsId: ANALYTICS_ID,
+          external: true,
+        },
+        '/en'
+      )
+    );
+
+    // Then
+    const link = screen.getByRole('link', {
+      name: `${LABEL} Accessibility.OpensInNewTab`,
+    });
+    expect(link).toHaveAttribute('href', 'https://docs.example.com');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+  });
+
+  it('should hide the external link icon from assistive technology', () => {
+    // When
+    renderInNavbar(
+      renderSubLink(
+        {
+          href: 'https://docs.example.com',
+          label: LABEL,
+          analyticsId: ANALYTICS_ID,
+          external: true,
+        },
+        '/en'
+      )
+    );
+
+    // Then
+    const icon = screen
+      .getByRole('link', { name: `${LABEL} Accessibility.OpensInNewTab` })
+      .querySelector('svg');
+    expect(icon).toHaveAttribute('aria-hidden', 'true');
+  });
+
+  it('should render a row without destination disabled and out of the tab order', async () => {
+    // Given
+    renderInNavbar(renderSubLink({ label: LABEL }, '/en'));
+
+    // When
+    await userEvent.tab();
+
+    // Then
+    const row = screen.getByText(LABEL).closest('a');
+    expect(row).toHaveAttribute('aria-disabled', 'true');
+    expect(row).not.toHaveAttribute('href');
+    expect(screen.queryByRole('link', { name: LABEL })).not.toBeInTheDocument();
+    expect(row).not.toHaveFocus();
+  });
+
+  it('should expose the tooltip as the native title of the row', () => {
+    // When
+    renderInNavbar(
+      renderSubLink(
+        {
+          href: LINK_HREF,
+          label: LABEL,
+          analyticsId: ANALYTICS_ID,
+          tooltip: 'https://platform.example.com',
+        },
+        '/en'
+      )
+    );
+
+    // Then
+    expect(screen.getByRole('link', { name: LABEL })).toHaveAttribute(
+      'title',
+      'https://platform.example.com'
+    );
+  });
+
+  it('should carry the analytics ID and the product of the section on the row', () => {
+    // When
+    renderInNavbar(
+      renderSubLink(
+        { href: LINK_HREF, label: LABEL, analyticsId: ANALYTICS_ID },
+        '/en',
+        PlatformIdentifier.Opencti
+      )
+    );
+
+    // Then
+    const link = screen.getByRole('link', { name: LABEL });
+    const [idAttribute, idValue] = Object.entries(analyticsId(ANALYTICS_ID))[0];
+    const [productAttribute, productValue] = Object.entries(
+      analyticsProduct(PlatformIdentifier.Opencti)
+    )[0];
+    expect(link).toHaveAttribute(idAttribute, idValue);
+    expect(link).toHaveAttribute(productAttribute, productValue);
+  });
 });

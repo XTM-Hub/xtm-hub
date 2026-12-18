@@ -5,6 +5,7 @@ import {
   waitForDrawerToOpen,
 } from './common';
 import { expect } from '../fixtures/baseFixtures';
+import NavigationMenu from './navigation-menu.pageModel';
 
 export default class ServicePage {
   constructor(private page: Page) {}
@@ -21,12 +22,12 @@ export default class ServicePage {
   }
 
   async navigateToServiceListAdmin() {
-    await this.page
-      .getByRole('button', { name: 'Settings', exact: true })
-      .click();
-    await this.page
-      .getByRole('link', { name: 'Service catalog', exact: true })
-      .click();
+    await (
+      await new NavigationMenu(this.page).getSettingsLink(
+        'Management',
+        'Service catalog'
+      )
+    ).click();
     await this.page.getByText('Name', { exact: true }).click();
   }
 

@@ -173,7 +173,7 @@ export const usePublicNavigation = (
           external: true,
           analyticsId: 'nav_product_about_open',
         },
-        { label: t('Menu.AICatalog'), badge: t('Menu.ComingSoon') },
+        { label: t('Menu.AICatalog') },
       ],
     },
     {
@@ -188,7 +188,6 @@ export const usePublicNavigation = (
           label: t('Menu.About'),
           external: true,
           analyticsId: 'nav_product_about_open',
-          badge: t('Menu.ComingSoon'),
         },
       ],
     },

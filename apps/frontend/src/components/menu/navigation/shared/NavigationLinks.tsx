@@ -1,183 +1,108 @@
 import { isNavigationPathActive } from '@/components/menu/navigation/shared/navigation-path.utils';
-import {
-  NAVIGATION_ACTIVE_CLASSES,
-  NAVIGATION_HOVER_CLASSES,
-  NAVIGATION_SUBMENU_ACTIVE_CLASSES,
-  NAVIGATION_SUBMENU_HOVER_CLASSES,
-} from '@/components/menu/navigation/shared/navigation-styles';
 import { SectionSubLink } from '@/components/menu/navigation/shared/navigation.type';
+import { NavigationNextLink } from '@/components/menu/navigation/shared/NavigationNextLink';
 import { NewTabHint } from '@/components/ui/NewTabHint';
+import { analyticsProduct } from '@/lib/analytics/analytics.context';
 import {
   type AnalyticsElementId,
   analyticsId,
 } from '@/lib/analytics/analytics.ids';
 import { cn } from '@/lib/utils';
-import { isTruncated } from '@/utils/is-truncated';
 import {
   Button,
-  buttonVariants,
-  Tooltip,
-  TooltipContent,
-  TooltipProvider,
-  TooltipTrigger,
+  NavbarItem,
+  NavbarSubmenuItem,
+  useNavbarCollapsed,
 } from '@filigran/design-system';
 import { OpenInNewIcon } from '@filigran/icon';
+import { type PlatformIdentifier } from '@graphql/generated';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
-import { ElementType, ReactElement, RefObject, useRef, useState } from 'react';
-
-interface LabelTooltipProps {
-  label: string;
-  labelRef: RefObject<HTMLElement | null>;
-  description?: string;
-  children: ReactElement;
-}
-
-const LabelTooltip = ({
-  label,
-  labelRef,
-  description,
-  children,
-}: LabelTooltipProps) => {
-  const [open, setOpen] = useState(false);
-
-  const handleOpenChange = (nextOpen: boolean) =>
-    setOpen(nextOpen && (!!description || isTruncated(labelRef.current)));
-
-  return (
-    <TooltipProvider>
-      <Tooltip
-        open={open}
-        onOpenChange={handleOpenChange}>
-        <TooltipTrigger asChild>{children}</TooltipTrigger>
-        <TooltipContent>
-          {description ? (
-            <div className="flex flex-col gap-0.5">
-              <span>{label}</span>
-              <span className="text-default-secondary">{description}</span>
-            </div>
-          ) : (
-            label
-          )}
-        </TooltipContent>
-      </Tooltip>
-    </TooltipProvider>
-  );
-};
-
-export const PublicSubLink = ({
-  href,
-  label,
-  external,
-  highlight,
-  badge,
-  tooltip,
-  analyticsId: elementId,
-  className,
-}: SectionSubLink & {
-  className?: string;
-}) => {
-  const currentPath = usePathname();
-  const labelRef = useRef<HTMLSpanElement>(null);
-  const isActive = !!href && isNavigationPathActive(currentPath, href);
-  const sharedClassName = cn(
-    buttonVariants({
-      priority: 'tertiary',
-      className: cn(
-        'flex items-center justify-between w-full h-9 pl-6 rounded-none normal-case content-compact text-default-secondary text-xs',
-        !href && 'cursor-default pointer-events-none',
-        className
-      ),
-    }),
-    isActive
-      ? NAVIGATION_SUBMENU_ACTIVE_CLASSES
-      : !!href && NAVIGATION_SUBMENU_HOVER_CLASSES
-  );
-
-  const content = (
-    <>
-      <span className="flex min-w-0 flex-1 items-center gap-1">
-        {external && (
-          <OpenInNewIcon
-            aria-hidden={true}
-            className="h-3 w-3 shrink-0"
-          />
-        )}
-        <span
-          ref={labelRef}
-          className={cn(
-            'truncate',
-            highlight && !isActive && 'text-gradient-focus',
-            !href && 'text-default-disabled'
-          )}>
-          {label}
-        </span>
-      </span>
-      {badge && (
-        <span className="inline-flex items-center shrink-0 text-content-caption text-gradient-focus">
-          {badge}
-        </span>
-      )}
-    </>
-  );
-
-  return (
-    <LabelTooltip
-      label={label}
-      labelRef={labelRef}
-      description={tooltip}>
-      {href ? (
-        <Link
-          {...analyticsId(elementId)}
-          href={href}
-          target={external ? '_blank' : undefined}
-          rel={external ? 'noopener noreferrer' : undefined}
-          className={sharedClassName}>
-          {content}
-          {external && <NewTabHint />}
-        </Link>
-      ) : (
-        <span className={sharedClassName}>{content}</span>
-      )}
-    </LabelTooltip>
-  );
-};
+import { ElementType } from 'react';
 
 export const MenuItemIcon = ({ icon: Icon }: { icon: ElementType }) => (
-  <span className="text-icon-subtle flex w-4 shrink-0 justify-center">
-    <Icon
-      aria-hidden={true}
-      focusable={false}
-      className="h-4 w-4"
-    />
-  </span>
+  <Icon
+    aria-hidden={true}
+    focusable={false}
+    className="size-4"
+  />
 );
 
-interface NavigationLinkMenuProps {
-  open: boolean;
+interface NavigationLinkProps {
   href: string;
   icon: ElementType;
-  text: string;
+  label: string;
+  active: boolean;
   external?: boolean;
-  highlight?: boolean;
   analyticsId: AnalyticsElementId;
 }
 
-export const NavigationLinkMenu = ({
+// `NavbarItem asChild` leaves the icon and label markup to the link: it is rebuilt here
+// as the design system's own row renders it (NavbarItem usage contract, RULE-02).
+export const NavigationLink = ({
   href,
   icon,
-  text,
-  open,
+  label,
+  active,
   external,
-  highlight,
   analyticsId: elementId,
-}: NavigationLinkMenuProps) => {
-  const currentPath = usePathname();
-  const labelRef = useRef<HTMLSpanElement>(null);
-  const HighlightIcon = icon;
+}: NavigationLinkProps) => {
+  const collapsed = useNavbarCollapsed();
 
-  if (highlight) {
-    return (
+  return (
+    <NavbarItem
+      asChild
+      tooltipLabel={label}>
+      <Link
+        {...analyticsId(elementId)}
+        href={href}
+        aria-current={active ? 'page' : undefined}
+        target={external ? '_blank' : undefined}
+        rel={external ? 'noopener noreferrer' : undefined}>
+        <span
+          aria-hidden={true}
+          className={cn(
+            'inline-flex shrink-0',
+            collapsed
+              ? 'text-default-primary mr-0.5'
+              : [
+                  'text-default-secondary',
+                  'group-hover:text-default-primary',
+                  'group-focus-visible:text-default-primary',
+                  'group-[[aria-current=page]]:text-default-primary',
+                ]
+          )}>
+          <MenuItemIcon icon={icon} />
+        </span>
+        <span
+          className={cn('flex-1 truncate text-left', collapsed && 'sr-only')}>
+          {label}
+        </span>
+        {external && <NewTabHint />}
+      </Link>
+    </NavbarItem>
+  );
+};
+
+interface NavigationHighlightLinkProps {
+  href: string;
+  icon: ElementType;
+  label: string;
+  external?: boolean;
+  analyticsId: AnalyticsElementId;
+}
+
+// The design system has no highlighted row: the trial call to action stays a Button.
+export const NavigationHighlightLink = ({
+  href,
+  icon: HighlightIcon,
+  label,
+  external,
+  analyticsId: elementId,
+}: NavigationHighlightLinkProps) => {
+  const collapsed = useNavbarCollapsed();
+
+  return (
+    <div className={cn('pt-2', collapsed ? 'flex justify-center' : 'px-4')}>
       <Link
         {...analyticsId(elementId)}
         href={href}
@@ -189,10 +114,11 @@ export const NavigationLinkMenu = ({
           variant="highlight"
           priority="secondary"
           tabIndex={-1}
-          className={cn('overflow-hidden', open ? 'w-full px-2' : 'w-9 px-0')}>
-          {open ? (
-            text
-          ) : (
+          className={cn(
+            'overflow-hidden',
+            collapsed ? 'w-9 px-0' : 'w-full px-2'
+          )}>
+          {collapsed ? (
             <>
               <HighlightIcon
                 aria-hidden={true}
@@ -200,50 +126,87 @@ export const NavigationLinkMenu = ({
                 className="h-4 w-4 text-filigran-brand-primary"
               />
               {/* The icon is hidden from screen readers: the text names the link. */}
-              <span className="sr-only">{text}</span>
+              <span className="sr-only">{label}</span>
             </>
+          ) : (
+            label
           )}
         </Button>
         {external && <NewTabHint />}
       </Link>
+    </div>
+  );
+};
+
+// A plain function, not a component: the collapsed flyout recognises `NavbarSubmenu`
+// children by type and wraps every other child in a menu item that needs the row itself.
+export const renderSubLink = (
+  {
+    href,
+    label,
+    external,
+    tooltip,
+    analyticsId: elementId,
+  }: Pick<
+    SectionSubLink,
+    'href' | 'label' | 'external' | 'tooltip' | 'analyticsId'
+  >,
+  currentPath: string,
+  product?: PlatformIdentifier
+) => {
+  // The GA4 product sits on every row: the closest-ancestor lookup of a click does not
+  // reach the submenu trigger from inside the panel.
+  if (!href) {
+    return (
+      <NavbarSubmenuItem
+        key={label}
+        {...(elementId && analyticsId(elementId))}
+        {...(product && analyticsProduct(product))}
+        title={tooltip}
+        disabled>
+        {label}
+      </NavbarSubmenuItem>
     );
   }
 
-  const link = (
-    <Link
-      {...analyticsId(elementId)}
-      href={href}
-      target={external ? '_blank' : undefined}
-      rel={external ? 'noopener noreferrer' : undefined}
-      className={cn(
-        buttonVariants({
-          priority: 'tertiary',
-          className:
-            'h-9 w-full justify-start rounded-none normal-case pl-5 pr-2 content-compact text-default-secondary text-xs',
-        }),
-        isNavigationPathActive(currentPath, href)
-          ? NAVIGATION_ACTIVE_CLASSES
-          : NAVIGATION_HOVER_CLASSES
-      )}>
-      <MenuItemIcon icon={icon} />
-      <span
-        ref={labelRef}
-        className={cn('min-w-0 truncate', open ? 'ml-2 flex-1' : 'sr-only')}>
-        {text}
-      </span>
-      {external && <NewTabHint />}
-    </Link>
-  );
+  const key = `${label}-${href}`;
+  const ariaCurrent = isNavigationPathActive(currentPath, href)
+    ? ('page' as const)
+    : undefined;
 
-  if (!open) {
-    return link;
+  if (external) {
+    return (
+      <NavbarSubmenuItem
+        key={key}
+        {...(elementId && analyticsId(elementId))}
+        {...(product && analyticsProduct(product))}
+        title={tooltip}
+        href={href}
+        target="_blank"
+        rel="noopener noreferrer"
+        aria-current={ariaCurrent}
+        icon={
+          <OpenInNewIcon
+            aria-hidden={true}
+            className="size-3"
+          />
+        }>
+        {label}
+        <NewTabHint />
+      </NavbarSubmenuItem>
+    );
   }
 
   return (
-    <LabelTooltip
-      label={text}
-      labelRef={labelRef}>
-      {link}
-    </LabelTooltip>
+    <NavbarSubmenuItem
+      key={key}
+      {...(elementId && analyticsId(elementId))}
+      {...(product && analyticsProduct(product))}
+      title={tooltip}
+      to={href}
+      linkComponent={NavigationNextLink}
+      aria-current={ariaCurrent}>
+      {label}
+    </NavbarSubmenuItem>
   );
 };

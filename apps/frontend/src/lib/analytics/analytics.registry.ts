@@ -327,6 +327,15 @@ export const ANALYTICS_ELEMENT_IDS = {
   nav_production_open: { action: 'Go to production hub' },
   nav_releases_open: { action: 'Open releases from navigation' },
   nav_roadmap_open: { action: 'Open roadmap from navigation' },
+  nav_settings_access_toggle: {
+    action: 'Expand or collapse Access settings group',
+  },
+  nav_settings_community_toggle: {
+    action: 'Expand or collapse Community settings group',
+  },
+  nav_settings_management_toggle: {
+    action: 'Expand or collapse Management settings group',
+  },
   nav_settings_section_toggle: {
     action: 'Expand or collapse settings section',
   },

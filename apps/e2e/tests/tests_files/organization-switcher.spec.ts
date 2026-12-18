@@ -1,6 +1,7 @@
 import { expect, test } from '../fixtures/baseFixtures';
 import IntegrationPage from '../model/integration.pageModel';
 import LoginPage from '../model/login.pageModel';
+import NavigationMenu from '../model/navigation-menu.pageModel';
 import OrganizationSwitcherPage from '../model/organization-switcher.pageModel';
 import RegisterPage from '../model/register.pageModel';
 import { v4 as uuidv4 } from 'uuid';
@@ -49,10 +50,11 @@ test.describe('Organization switcher', async () => {
     await registerPage.navigateToAndRegister('register-opencti');
     await loginPage.navigateTo();
     await test.step("Should see his organization's items", async () => {
-      await page.getByRole('button', { name: 'OpenCTI' }).click();
-      await page.getByRole('button', { name: 'My products' }).click();
       await expect(
-        page.getByRole('link', { name: 'Open CTI Instance', exact: true })
+        await new NavigationMenu(page).getMyProductLink(
+          'OpenCTI',
+          'Open CTI Instance'
+        )
       ).toBeVisible();
       await expect(page.getByText('2 connected products')).toBeVisible();
     });
@@ -73,10 +75,11 @@ test.describe('Organization switcher', async () => {
     await test.step("Should see his organization's items", async () => {
       await organizationSwitcherPage.switchTo('Filigran');
       // Then he should see again its subscriptions, registrations and trials
-      await page.getByRole('button', { name: 'OpenCTI' }).click();
-      await page.getByRole('button', { name: 'My products' }).click();
       await expect(
-        page.getByRole('link', { name: 'Open CTI Instance', exact: true })
+        await new NavigationMenu(page).getMyProductLink(
+          'OpenCTI',
+          'Open CTI Instance'
+        )
       ).toBeVisible();
 
       await expect(page.getByText('2 connected products')).toBeVisible();
