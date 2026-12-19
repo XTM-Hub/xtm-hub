@@ -68,7 +68,7 @@
   "devDependencies": {
     "@graphql-codegen/cli": "catalog:",
     "@graphql-codegen/typescript": "catalog:",
-    "@graphql-codegen/typescript-operations": "7.0.4",
+    "@graphql-codegen/typescript-operations": "7.0.5",
     "@graphql-codegen/typescript-react-query": "8.0.0",
     "@lingual/i18n-check": "0.9.5",
     "@testing-library/dom": "10.4.2",
@@ -82,7 +82,7 @@
     "@vitest/coverage-v8": "catalog:",
     "concurrently": "catalog:",
     "eslint": "catalog:",
-    "eslint-config-next": "16.5.1",
+    "eslint-config-next": "16.5.2",
     "eslint-config-prettier": "catalog:",
     "eslint-plugin-unicorn": "catalog:",
     "graphql-codegen-typescript-mock-data": "5.2.0",

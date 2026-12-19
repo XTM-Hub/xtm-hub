@@ -3428,7 +3428,26 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@graphql-codegen/typescript-operations@npm:7.0.4, @graphql-codegen/typescript-operations@npm:^7.0.3":
+"@graphql-codegen/typescript-operations@npm:7.0.5":
+  version: 7.0.5
+  resolution: "@graphql-codegen/typescript-operations@npm:7.0.5"
+  dependencies:
+    "@graphql-codegen/plugin-helpers": "npm:^8.0.0"
+    "@graphql-codegen/schema-ast": "npm:^7.0.0"
+    "@graphql-codegen/visitor-plugin-common": "npm:^8.0.5"
+    auto-bind: "npm:^5.0.0"
+    tslib: "npm:^2.8.0"
+  peerDependencies:
+    graphql: ^16.0.0 || ^17.0.0
+    graphql-sock: ^1.0.0
+  peerDependenciesMeta:
+    graphql-sock:
+      optional: true
+  checksum: 10/e14018395454c99b647a089b87aedce1ded4ba887815fa018d3d8fd1453108ef30172e9f797b0e668fa4aeec446c4186fd7bb28beab5d4f6354840e77c0a47e3
+  languageName: node
+  linkType: hard
+
+"@graphql-codegen/typescript-operations@npm:^7.0.3":
   version: 7.0.4
   resolution: "@graphql-codegen/typescript-operations@npm:7.0.4"
   dependencies:
@@ -3513,6 +3532,26 @@ __metadata:
   peerDependencies:
     graphql: ^16.0.0 || ^17.0.0
   checksum: 10/60ebc91ffb523867d13be339ce36026fecf32d831d8c59e6641c654096b8e1f11dcaa89f90f59938b9d848ad037ded6fb18554da0bbd14d6fc8d79a3cde05004
+  languageName: node
+  linkType: hard
+
+"@graphql-codegen/visitor-plugin-common@npm:^8.0.5":
+  version: 8.0.5
+  resolution: "@graphql-codegen/visitor-plugin-common@npm:8.0.5"
+  dependencies:
+    "@graphql-codegen/plugin-helpers": "npm:^8.0.0"
+    "@graphql-tools/optimize": "npm:^3.0.0"
+    "@graphql-tools/relay-operation-optimizer": "npm:^8.0.2"
+    "@graphql-tools/utils": "npm:^13.0.2"
+    auto-bind: "npm:^5.0.0"
+    change-case-all: "npm:^2.1.0"
+    dependency-graph: "npm:^1.0.0"
+    graphql-tag: "npm:^2.12.7"
+    parse-filepath: "npm:^1.0.2"
+    tslib: "npm:^2.8.0"
+  peerDependencies:
+    graphql: ^16.0.0 || ^17.0.0
+  checksum: 10/c7273bd57af429a193c2acbac0448f70387c77c0e809a5839163e49f127e6e8b7802cb40227eb86932866ee00c64c3cb692323ae4d67f66c5fdd13929f74f5d0
   languageName: node
   linkType: hard
 
@@ -4848,13 +4887,13 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@next/eslint-plugin-next@npm:16.5.1":
-  version: 16.5.1
-  resolution: "@next/eslint-plugin-next@npm:16.5.1"
+"@next/eslint-plugin-next@npm:16.5.2":
+  version: 16.5.2
+  resolution: "@next/eslint-plugin-next@npm:16.5.2"
   dependencies:
     "@eslint-community/eslint-utils": "npm:4.9.1"
     fast-glob: "npm:3.3.1"
-  checksum: 10/82c91426dfcae3b9e99caafb3ac394af1bd66e406806a9eadeef805efecee4aaa5f1f4253e570c848f37274ad45630e11765f8e86fc55a6a4e511757f18cfa9c
+  checksum: 10/cc237fe86cdfa65975d1786c354743e201c4f6134f2ff248eb024929e3f145775159e2f0ab06a1797580f32c49d47f7842d920010a528c7b51be4380d3d8754e
   languageName: node
   linkType: hard
 
@@ -9762,7 +9801,7 @@ __metadata:
     "@filigran/icon": "npm:0.24.3"
     "@graphql-codegen/cli": "catalog:"
     "@graphql-codegen/typescript": "catalog:"
-    "@graphql-codegen/typescript-operations": "npm:7.0.4"
+    "@graphql-codegen/typescript-operations": "npm:7.0.5"
     "@graphql-codegen/typescript-react-query": "npm:8.0.0"
     "@hookform/resolvers": "npm:5.9.2"
     "@lingual/i18n-check": "npm:0.9.5"
@@ -9793,7 +9832,7 @@ __metadata:
     embla-carousel: "npm:8.6.0"
     embla-carousel-react: "npm:8.6.0"
     eslint: "catalog:"
-    eslint-config-next: "npm:16.5.1"
+    eslint-config-next: "npm:16.5.2"
     eslint-config-prettier: "catalog:"
     eslint-plugin-unicorn: "catalog:"
     graphql: "catalog:"
@@ -12478,11 +12517,11 @@ __metadata:
   languageName: node
   linkType: hard
 
-"eslint-config-next@npm:16.5.1":
-  version: 16.5.1
-  resolution: "eslint-config-next@npm:16.5.1"
+"eslint-config-next@npm:16.5.2":
+  version: 16.5.2
+  resolution: "eslint-config-next@npm:16.5.2"
   dependencies:
-    "@next/eslint-plugin-next": "npm:16.5.1"
+    "@next/eslint-plugin-next": "npm:16.5.2"
     eslint-import-resolver-node: "npm:^0.3.6"
     eslint-import-resolver-typescript: "npm:^3.5.2"
     eslint-plugin-import: "npm:^2.32.0"
@@ -12497,7 +12536,7 @@ __metadata:
   peerDependenciesMeta:
     typescript:
       optional: true
-  checksum: 10/c5c566e28010f4bd30e362d9a18bc7d3e351c317127feffe83c27bd0791b177d3359c64130b46e16b1d28cb017af23d2245eb1cc3362209fcafa3d002ca54eb9
+  checksum: 10/23011b8860757ecaf17e1fae69b1094a4fd5947fc6c741ef4d209e6c6b41294584e2c9b80a56b4331ccd5199620c88279124a03f35712a6bc81633f8bed96604
   languageName: node
   linkType: hard
 
