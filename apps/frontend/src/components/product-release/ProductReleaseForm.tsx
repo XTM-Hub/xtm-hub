@@ -19,6 +19,7 @@ import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
+import { cn } from '@/lib/utils';
 import { FiligranProductMapping } from '@/utils/filigran-product';
 import {
   Button,
@@ -320,7 +321,10 @@ export const ProductReleaseForm = ({
                         key={section.id}
                         value={section.id}
                         icon={FiligranProductMapping[section.product].logo}
-                        className="[&_svg]:text-icon-default data-[state=active]:text-filigran-ia-primary data-[state=active]:[&_svg]:text-filigran-ia-primary"
+                        className={cn(
+                          section.product === FiligranProduct.Xtmone &&
+                            '[&_svg]:text-icon-default data-[state=active]:text-filigran-ia-primary data-[state=active]:[&_svg]:text-filigran-ia-primary'
+                        )}
                         {...analyticsId('release_section_select')}>
                         {t(`PlatformIdentifier.${section.product}`)}
                       </TabsTrigger>
