@@ -5,13 +5,15 @@ metadata:
   name: {{ .Release.Namespace}}-{{ .Release.Name }}-ingress-pgadmin
   annotations:
     {{- if and (include "gatewayApi.dnsOnGateway" $) .Values.gatewayApi.migrateManagement }}
-    # the DNS is on the gateway routes, the Ingress must let go
+    # the DNS is on the gateway routes, the Ingress must let go. Once migrated, the interface is no longer monitored
     external-dns.alpha.kubernetes.io/controller: ignore
+    prometheus.io/probe: "false"
+    {{- else }}
+    prometheus.io/probe: "true"
     {{- end }}
     cert-manager.io/cluster-issuer: {{ .Values.tls_issuer }}
     external-dns.alpha.kubernetes.io/hostname: pgadmin.{{ .Values.xtmhub.host }}
     external-dns.alpha.kubernetes.io/ttl: "120"
-    prometheus.io/probe: "true"
     {{- if eq .Values.ingressClass "nginx" }}
     nginx.ingress.kubernetes.io/proxy-body-size: 256m
     nginx.ingress.kubernetes.io/retry-non-idempotent: "true"

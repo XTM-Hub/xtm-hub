@@ -16,6 +16,10 @@ The platform Blackbox discovery only reads Ingresses. Once the DNS is on kgatewa
 "false"`) and the chart renders a Prometheus operator Probe for the host instead, so the host is probed
 once, on the side that serves it.
 
+Only the hub host is probed. The minio, pgadmin and kibana interfaces are no longer monitored once
+migrated (`gatewayApi.migrateManagement: true` with the DNS on kgateway): their Ingresses stop being
+probed, and no Probe replaces them.
+
 `gatewayApi.probe.enabled: true` is therefore required in those modes, and the upgrade fails without it,
 rather than leaving the instance unmonitored. Before switching the DNS:
 

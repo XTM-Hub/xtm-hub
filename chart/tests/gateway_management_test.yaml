@@ -286,3 +286,45 @@ tests:
       - equal:
           path: metadata.annotations["custom.io/keep"]
           value: "yes"
+
+  - it: stops monitoring the management interfaces once migrated
+    set:
+      gatewayApi.mode: dual
+      gatewayApi.dnsOwner: kgateway
+      gatewayApi.migrateManagement: true
+      kibana.enabled: true
+      kibana.ingress.enabled: true
+    asserts:
+      - equal:
+          path: metadata.annotations["prometheus.io/probe"]
+          value: "false"
+        template: templates/minio-ingress.yaml
+      - equal:
+          path: metadata.annotations["prometheus.io/probe"]
+          value: "false"
+        template: templates/pgadmin-ingress.yaml
+      - equal:
+          path: metadata.annotations["prometheus.io/probe"]
+          value: "false"
+        template: templates/kibana-ingress.yaml
+      - notExists:
+          path: metadata.annotations["prometheus.io/probe"]
+        template: templates/gateway-management.yaml
+        documentSelector:
+          path: kind
+          value: HTTPRoute
+          matchMany: true
+
+  - it: keeps monitoring the management interfaces while their DNS is on nginx
+    set:
+      gatewayApi.mode: dual
+      gatewayApi.dnsOwner: kgateway
+    asserts:
+      - equal:
+          path: metadata.annotations["prometheus.io/probe"]
+          value: "true"
+        template: templates/minio-ingress.yaml
+      - equal:
+          path: metadata.annotations["prometheus.io/probe"]
+          value: "true"
+        template: templates/pgadmin-ingress.yaml
