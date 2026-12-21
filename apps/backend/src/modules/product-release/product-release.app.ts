@@ -25,11 +25,14 @@ import { DocumentDomain } from '../document/domain/document.domain';
 import { EpicApp } from '../xtm-platform-roadmap/epic.app';
 import {
   PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+  ProductReleaseDescriptionMaxLength,
   ProductReleaseProducts,
   ProductReleaseSectionDescriptionMaxLength,
+  ProductReleaseTitleMaxLength,
 } from './product-release.const';
 import {
   ProductReleaseDomain,
+  ProductReleaseMarketing,
   SingleDraftIndexName,
 } from './product-release.domain';
 import {
@@ -73,6 +76,28 @@ const deleteImagesMissingFromDescription = async (
       minio_name ? [minio_name] : []
     )
   );
+};
+
+const validateMarketingLength = ({
+  title,
+  description,
+}: ProductReleaseMarketing) => {
+  if (title.length > ProductReleaseTitleMaxLength) {
+    throw new Error(BadRequestErrorCode.ProductReleaseTitleTooLong);
+  }
+  if (description.length > ProductReleaseDescriptionMaxLength) {
+    throw new Error(BadRequestErrorCode.ProductReleaseDescriptionTooLong);
+  }
+};
+
+const loadMarketingRefusalCode = async (id: ProductReleaseId) => {
+  const productRelease = await ProductReleaseDomain.loadProductReleaseById(id);
+  if (!productRelease) {
+    return NotFoundErrorCode.NotFound;
+  }
+  return productRelease.status === ProductReleaseStatus.Published
+    ? BadRequestErrorCode.ProductReleasePublished
+    : BadRequestErrorCode.ProductReleaseSectionsNotShared;
 };
 
 const MIN_PRODUCT_RELEASES_PAGE_SIZE = 1;
@@ -170,6 +195,25 @@ export const ProductReleaseApp = {
       await ProductReleaseDomain.replaceSectionEpics(id, selectedEpicIds);
       return updated;
     });
+  },
+
+  updateMarketing: async ({
+    id,
+    ...marketing
+  }: ProductReleaseMarketing & {
+    id: ProductReleaseId;
+  }): Promise<ProductReleaseModel> => {
+    validateMarketingLength(marketing);
+    const updated =
+      await ProductReleaseDomain.updateMarketingOfFullySharedDraft(
+        id,
+        marketing
+      );
+    if (!updated) {
+      throw new Error(await loadMarketingRefusalCode(id));
+    }
+    await ProductReleaseApp.deleteReleaseImagesMissingFromDescription(id);
+    return updated;
   },
 
   getDate: ({

@@ -10,6 +10,7 @@ import {
 } from '../../__generated__/resolvers-types';
 import { XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID } from '../../portal.const';
 import {
+  BadRequestErrorCode,
   ForbiddenErrorCode,
   NotFoundErrorCode,
   UnauthenticatedErrorCode,
@@ -24,8 +25,15 @@ const CREATE_PRODUCT_RELEASE = 'mutation { createProductRelease { title } }';
 const UPDATE_PRODUCT_RELEASE_SECTION = `mutation ($id: ID!, $description: String!, $epicIds: [ID!]!) {
   updateProductReleaseSection(id: $id, description: $description, epicIds: $epicIds) { description }
 }`;
+const UPDATE_PRODUCT_RELEASE_MARKETING = `mutation ($id: ID!, $title: String!, $description: String!) {
+  updateProductReleaseMarketing(id: $id, title: $title, description: $description) { title }
+}`;
 const SECTION_DESCRIPTION = '<p>What is new</p>';
 const UNKNOWN_SECTION_ID = '0f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b';
+const UNKNOWN_RELEASE_ID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
+const MARKETING_TITLE = 'December release';
+const MARKETING_DESCRIPTION = '## What is new';
+const MARKETING_SHARED_AT = new Date('2026-12-10T10:00:00.000Z');
 
 const PRODUCT_MANAGER_CAPABILITIES = [
   {
@@ -46,7 +54,7 @@ const PRODUCT_MANAGER_CAPABILITIES = [
   },
 ] as const;
 
-const buildScene = async () => {
+const buildScene = async ({ sharedAt }: { sharedAt?: Date } = {}) => {
   const scene = await TestHelper.releasesScene.create();
   try {
     const draft = await TestHelper.productRelease.create({
@@ -59,11 +67,13 @@ const buildScene = async () => {
         await TestHelper.productReleaseSection.create({
           product_release_id: draft.id,
           product,
+          shared_at: sharedAt,
         })
       );
     }
     return {
       ...scene,
+      draft,
       sections,
       expectedData: {
         draftProductRelease: { id: toGlobalId('ProductRelease', draft.id) },
@@ -221,6 +231,20 @@ const updateVariablesOf = (id: string) => ({
   epicIds: [],
 });
 
+const marketingVariablesOf = (id: string) => ({
+  id,
+  title: MARKETING_TITLE,
+  description: MARKETING_DESCRIPTION,
+});
+
+const MARKETING_OPERATIONS = [
+  {
+    name: 'updateProductReleaseMarketing',
+    operation: UPDATE_PRODUCT_RELEASE_MARKETING,
+    guarded: () => vi.spyOn(ProductReleaseApp, 'updateMarketing'),
+  },
+] as const;
+
 describe('createProductRelease mutation', () => {
   TestHelper.expectAccessMatrix({
     operation: CREATE_PRODUCT_RELEASE,
@@ -373,6 +397,60 @@ describe('product release operations as a member of the releases service', () =>
       expect(guarded).not.toHaveBeenCalled();
     }
   );
+
+  it.each(MARKETING_OPERATIONS)(
+    'should answer $name when the member holds MANAGE_MARKETING',
+    async ({ name, operation }) => {
+      // Given
+      const scene = track(await buildScene({ sharedAt: MARKETING_SHARED_AT }));
+      const userId = await TestHelper.releasesScene.createMember(
+        scene,
+        ServiceRestriction.ManageMarketing
+      );
+
+      // When
+      const { data, errors } = await executeAsUser(
+        userId,
+        operation,
+        marketingVariablesOf(scene.draft.id)
+      );
+
+      // Then
+      expect(errors).toBeUndefined();
+      expect(data).toMatchObject({ [name]: { title: MARKETING_TITLE } });
+    }
+  );
+
+  it.each(
+    MARKETING_OPERATIONS.map((marketingOperation) => ({
+      ...marketingOperation,
+      capability: ServiceRestriction.ManageOpencti,
+    }))
+  )(
+    'should refuse $name with MISSING_CAPABILITY_ON_SERVICE when the member holds $capability',
+    async ({ operation, guarded, capability }) => {
+      // Given
+      const scene = track(await buildScene({ sharedAt: MARKETING_SHARED_AT }));
+      const userId = await TestHelper.releasesScene.createMember(
+        scene,
+        capability
+      );
+      const spy = guarded();
+
+      // When
+      const { errors } = await executeAsUser(
+        userId,
+        operation,
+        marketingVariablesOf(scene.draft.id)
+      );
+
+      // Then
+      expect(errors?.[0]?.message).toBe(
+        ForbiddenErrorCode.MissingCapabilityOnService
+      );
+      expect(spy).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe('updateProductReleaseSection mutation as a platform admin', () => {
@@ -430,6 +508,53 @@ describe('updateProductReleaseSection mutation as a platform admin', () => {
   );
 });
 
+describe('updateProductReleaseMarketing mutation', () => {
+  TestHelper.expectAccessMatrix({
+    operation: UPDATE_PRODUCT_RELEASE_MARKETING,
+    guarded: () => vi.spyOn(ProductReleaseApp, 'updateMarketing'),
+    expected: TestHelper.releasesScene.refusedOutsideTheService,
+    prepare: async () => {
+      const scene = await buildScene({ sharedAt: MARKETING_SHARED_AT });
+      return {
+        variables: marketingVariablesOf(scene.draft.id),
+        expectedData: {
+          updateProductReleaseMarketing: { title: MARKETING_TITLE },
+        },
+        cleanup: scene.cleanup,
+      };
+    },
+  });
+});
+
+describe('release marketing operations as a platform admin', () => {
+  const executeAs = TestHelper.useGraphqlAs();
+
+  it.each(
+    MARKETING_OPERATIONS.map((marketingOperation) => ({
+      ...marketingOperation,
+      label: 'not a uuid',
+      id: 'not-a-uuid',
+    }))
+  )(
+    'should refuse $name with INVALID_IDENTIFIER when the release id is $label',
+    async ({ operation, guarded, id }) => {
+      // Given
+      const spy = guarded();
+
+      // When
+      const { errors } = await executeAs(
+        'platformAdmin',
+        operation,
+        marketingVariablesOf(id)
+      );
+
+      // Then
+      expect(errors?.[0]?.message).toBe(BadRequestErrorCode.InvalidIdentifier);
+      expect(spy).not.toHaveBeenCalled();
+    }
+  );
+});
+
 describe('new product release operations when PRODUCT_RELEASE is disabled', () => {
   const executeAs = TestHelper.useGraphqlAs();
 
@@ -445,6 +570,11 @@ describe('new product release operations when PRODUCT_RELEASE is disabled', () =
       variables: updateVariablesOf(UNKNOWN_SECTION_ID),
       guarded: () => vi.spyOn(ProductReleaseApp, 'updateSection'),
     },
+    ...MARKETING_OPERATIONS.map(({ operation, guarded }) => ({
+      operation,
+      variables: marketingVariablesOf(UNKNOWN_RELEASE_ID),
+      guarded,
+    })),
   ])(
     'should refuse $operation with NOT_FOUND when the caller is a platform admin',
     async ({ operation, variables, guarded }) => {
