@@ -297,12 +297,7 @@ extend type Query {
     after: ID
     filters: [DeploymentRequestFilter!]
   ): PlatformDeploymentRequestConnection!
-    @system_token(portalCapa: [MANAGE_DEPLOYMENT])
   deploymentRequestsAvailable: [DeploymentAvailability!]!
-    @auth(
-      portalCapa: [BYPASS, READ_TRIALS]
-      orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_PLATFORM_REGISTRATION]
-    )
   deploymentRequestsList(
     first: Int!
     after: ID
@@ -311,35 +306,32 @@ extend type Query {
     orderMode: OrderingMode!
     searchTerm: String
     searchRegions: [DeploymentRequestPlatformRegion!]
-  ): DeploymentRequestConnection! @auth(portalCapa: [BYPASS, READ_TRIALS])
+  ): DeploymentRequestConnection!
   platformTrialStatus(organizationId: OrganizationId!): PlatformTrialStatus!
-    @auth
-  xtmPlatformBundle: DeploymentRequest @auth
+  xtmPlatformBundle: DeploymentRequest
   xtmonePlatformIntegrationStatus(
     serviceInstanceId: ServiceInstanceId!
-  ): XtmoneIntegrationStatus @auth
+  ): XtmoneIntegrationStatus
 }
 
 extend type Mutation {
   createDeploymentRequest(
     input: CreateDeploymentRequestInput!
   ): DeploymentRequest!
-    @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_PLATFORM_REGISTRATION])
   updateDeploymentRequest(
     input: UpdateDeploymentRequestInput!
-  ): PlatformDeploymentRequest! @system_token(portalCapa: [MANAGE_DEPLOYMENT])
+  ): PlatformDeploymentRequest!
   reorderDeploymentRequestInQueue(
     input: ReorderDeploymentRequestInQueueInput!
-  ): Success! @auth(portalCapa: [BYPASS, MODIFY_TRIALS])
+  ): Success!
   cancelDeploymentRequest(
     deploymentRequestId: DeploymentRequestId!
     cancellationReason: String
   ): DeploymentRequest
-    @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_PLATFORM_REGISTRATION])
   adminCancelDeploymentRequest(
     deploymentRequestId: DeploymentRequestId!
-  ): DeploymentRequest @auth(portalCapa: [BYPASS, MODIFY_TRIALS])
+  ): DeploymentRequest
   updateDeploymentQuotaCapacity(
     input: UpdateDeploymentQuotaCapacityInput!
-  ): Success! @auth(portalCapa: [BYPASS, MODIFY_TRIALS_QUOTA])
+  ): Success!
 }

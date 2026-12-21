@@ -60,6 +60,22 @@ describe('zod Config Validation', () => {
 });
 
 describe('parseTrustProxy', () => {
+  it('should trust the internal address ranges when given the keyword internal', () => {
+    // Given
+    const value = 'internal';
+
+    // When
+    const result = parseTrustProxy(value);
+
+    // Then
+    expect(result).toEqual([
+      'loopback',
+      'linklocal',
+      'uniquelocal',
+      '100.64.0.0/10',
+    ]);
+  });
+
   it.each([
     ['a number', 1, 1],
     ['a numeric string, as node-config returns env vars', '1', 1],
@@ -121,6 +137,18 @@ describe('parseTrustProxy', () => {
 });
 
 describe('resolveTrustProxy', () => {
+  it('should trust no proxy in local dev even when the internal ranges are configured', () => {
+    // Given
+    const configured = 'internal';
+    const localDev = true;
+
+    // When
+    const result = resolveTrustProxy(configured, localDev);
+
+    // Then
+    expect(result).toBe(false);
+  });
+
   it('should trust no proxy in local dev even when one hop is configured', () => {
     // Given
     const configured = 1;

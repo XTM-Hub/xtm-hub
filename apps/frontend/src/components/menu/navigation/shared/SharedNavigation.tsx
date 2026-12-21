@@ -12,6 +12,7 @@ import {
 import { useActiveAccordionItem } from '@/components/menu/navigation/shared/use-active-accordion-item';
 import { Accordion } from '@/components/ui/accordion';
 import { Separator } from '@/components/ui/separator';
+import { useTranslate } from '@/hooks/use-translate';
 import { cn } from '@/lib/utils';
 import { usePathname } from 'next/navigation';
 
@@ -28,6 +29,7 @@ export const SharedNavigation = ({
   bottomLinks,
   footerSections = [],
 }: SharedNavigationProps) => {
+  const t = useTranslate();
   const currentPath = usePathname();
   const [openSection, setOpenSection] = useActiveAccordionItem(
     findActiveSectionKey(sections, currentPath)
@@ -37,7 +39,9 @@ export const SharedNavigation = ({
   );
 
   return (
-    <nav className="flex-1 min-h-0 overflow-y-auto">
+    <nav
+      aria-label={t('Menu.MainNavigation')}
+      className="flex-1 min-h-0 overflow-y-auto">
       {open ? (
         <Accordion
           type="single"

@@ -23,6 +23,10 @@ export const MarkdownRendererMeta: ComponentMeta = {
       'AnalyticsElementId (required) - the analytics id of every link of the markdown.',
     transformLinkHref:
       '(href: string) => string (optional) - rewrites the href of every link of the sanitised markdown, for example to tag outgoing links; pass a stable function.',
+    interactive:
+      'boolean (optional, default true) - false drops the images and the blocks they leave empty, renders the links as plain text and sets the headings at body size in bold, for a cut preview.',
+    linkClassName:
+      'string (optional) - extra classes on every link, merged over the default link style; the default is unchanged without it.',
   },
   accessibility: {
     wcag: '2.1 AA',

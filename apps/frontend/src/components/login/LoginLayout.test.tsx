@@ -51,6 +51,18 @@ describe('LoginLayout', () => {
     ).toBeInTheDocument();
   });
 
+  it('should let keyboard users skip to the login form', async () => {
+    // Given
+    const { user } = testRender(<LoginLayout />);
+
+    // When
+    await user.tab();
+    await user.keyboard('{Enter}');
+
+    // Then
+    expect(screen.getByRole('main')).toHaveFocus();
+  });
+
   it('should keep the visitor on the login page when local login is enabled', async () => {
     // Given
     const replace = givenRouterReplace();

@@ -1,0 +1,184 @@
+import config from 'config';
+import { describe, expect, it } from 'vitest';
+import { DocumentId } from '../../model/kanel/public/Document';
+import { assertUuid } from '../../utils/uuid.util';
+import {
+  extractProductReleaseImageIds,
+  productReleaseImageUrl,
+  sanitizeSectionDescription,
+} from './product-release.helper';
+
+const OWN_IMAGE_PATH = '/document/images/c2VydmljZQ==/ZG9jdW1lbnQ=';
+const OWN_IMAGE_URL = `${new URL(config.get<string>('base_url_front')).origin}${OWN_IMAGE_PATH}`;
+
+describe('sanitizeSectionDescription', () => {
+  it.each([
+    {
+      label: 'formatting, headings, lists and line breaks',
+      input:
+        '<h2>Title</h2><h4>Sub</h4><p><b>a</b><strong>b</strong><i>c</i><em>d</em><u>e</u><s>f</s><sup>g</sup><code>h</code><br></p><ul><li><p>x</p><ul><li><p>y</p></li></ul></li></ul><ol><li>z</li></ol>',
+      expected:
+        '<h2>Title</h2><h4>Sub</h4><p><b>a</b><strong>b</strong><i>c</i><em>d</em><u>e</u><s>f</s><sup>g</sup><code>h</code><br /></p><ul><li><p>x</p><ul><li><p>y</p></li></ul></li></ul><ol><li>z</li></ol>',
+    },
+    {
+      label: 'a quote, a code block and a horizontal rule',
+      input: '<blockquote><p>q</p></blockquote><pre><code>c</code></pre><hr>',
+      expected:
+        '<blockquote><p>q</p></blockquote><pre><code>c</code></pre><hr />',
+    },
+    {
+      label: 'a text colour, a background colour and a font size',
+      input:
+        '<span style="color: rgb(255, 0, 0); background-color: #0f0; font-size: 18px;">t</span>',
+      expected:
+        '<span style="color:rgb(255, 0, 0);background-color:#0f0;font-size:18px">t</span>',
+    },
+    {
+      label: 'a table with header and merged cells',
+      input:
+        '<table><thead><tr><th colspan="2" rowspan="1">h</th></tr></thead><tbody><tr><td>a</td><td>b</td></tr></tbody></table>',
+      expected:
+        '<table><thead><tr><th colspan="2" rowspan="1">h</th></tr></thead><tbody><tr><td>a</td><td>b</td></tr></tbody></table>',
+    },
+    {
+      label: 'an http and a mailto link',
+      input:
+        '<a href="https://filigran.io">site</a><a href="mailto:team@filigran.io">mail</a>',
+      expected:
+        '<a href="https://filigran.io">site</a><a href="mailto:team@filigran.io">mail</a>',
+    },
+    {
+      label: 'an image of our own image route, relative',
+      input: `<img src="${OWN_IMAGE_PATH}" alt="screenshot" title="tip" width="120" height="80">`,
+      expected: `<img src="${OWN_IMAGE_PATH}" alt="screenshot" title="tip" width="120" height="80" />`,
+    },
+    {
+      label: 'an image of our own image route, on our base URL',
+      input: `<img src="${OWN_IMAGE_URL}">`,
+      expected: `<img src="${OWN_IMAGE_URL}" />`,
+    },
+  ])('should keep $label', ({ input, expected }) => {
+    // When
+    const result = sanitizeSectionDescription(input);
+
+    // Then
+    expect(result).toBe(expected);
+  });
+
+  it.each([
+    {
+      label: 'a script and a style with their content',
+      input: '<p>text</p><script>alert(1)</script><style>p{}</style>',
+      expected: '<p>text</p>',
+    },
+    {
+      label: 'an event handler of an image',
+      input: `<img src="${OWN_IMAGE_PATH}" onerror="alert(1)">`,
+      expected: `<img src="${OWN_IMAGE_PATH}" />`,
+    },
+    {
+      label: 'an image of another host',
+      input: '<p><img src="https://evil.example/x.png"></p>',
+      expected: '<p></p>',
+    },
+    {
+      label: 'an image of our route on a protocol-relative host',
+      input: `<p><img src="//evil.example${OWN_IMAGE_PATH}"></p>`,
+      expected: '<p></p>',
+    },
+    {
+      label: 'a javascript: link target',
+      input: '<a href=" JaVaScRiPt:alert(1)">x</a>',
+      expected: '<a>x</a>',
+    },
+    {
+      label: 'a relative link target',
+      input: '<a href="/app">x</a>',
+      expected: '<a>x</a>',
+    },
+    {
+      label: 'the other attributes of a link',
+      input:
+        '<a href="https://filigran.io" target="_blank" onclick="alert(1)">x</a>',
+      expected: '<a href="https://filigran.io">x</a>',
+    },
+    {
+      label: 'the tags outside the allow-list, keeping their text',
+      input: '<div>a</div><p>b<sub>c</sub></p>',
+      expected: 'a<p>bc</p>',
+    },
+    {
+      label:
+        'the styles outside a span and the span styles outside the allow-list',
+      input:
+        '<p style="text-align: center;"><span style="font-family: Arial; color: red; font-size: 2em; background-color: rgb(1, 2, 3) !important;">t</span></p>',
+      expected: '<p><span style="background-color:rgb(1, 2, 3)">t</span></p>',
+    },
+    {
+      label: 'the sizes and cell spans that are not whole numbers',
+      input: `<img src="${OWN_IMAGE_PATH}" width="12.5" height="8px"><table><tr><td colspan="x" rowspan="-1">a</td></tr></table>`,
+      expected: `<img src="${OWN_IMAGE_PATH}" /><table><tr><td>a</td></tr></table>`,
+    },
+  ])('should remove $label', ({ input, expected }) => {
+    // When
+    const result = sanitizeSectionDescription(input);
+
+    // Then
+    expect(result).toBe(expected);
+  });
+
+  it.each([
+    {
+      label: 'a level 5 or 6 heading into a level 4 heading',
+      input: '<h5>a</h5><h6>b</h6>',
+      expected: '<h4>a</h4><h4>b</h4>',
+    },
+    {
+      label: 'a deleted or struck text into a strikethrough',
+      input: '<del>a</del><strike>b</strike>',
+      expected: '<s>a</s><s>b</s>',
+    },
+    {
+      label: 'a highlight into a background colour',
+      input:
+        '<mark data-color="#ffff00" style="background-color: rgb(255, 255, 0); color: inherit;">a</mark>',
+      expected: '<span style="background-color:rgb(255, 255, 0)">a</span>',
+    },
+    {
+      label: 'a font colour into a text colour',
+      input: '<font color="#ff0000">a</font>',
+      expected: '<span style="color:#ff0000">a</span>',
+    },
+    {
+      label:
+        'a linked image with a caption into the image followed by its caption',
+      input: `<figure><a href="https://filigran.io"><img src="${OWN_IMAGE_PATH}" alt="screenshot"></a><figcaption>caption</figcaption></figure>`,
+      expected: `<img src="${OWN_IMAGE_PATH}" alt="screenshot" /><p>caption</p>`,
+    },
+  ])('should convert $label', ({ input, expected }) => {
+    // When
+    const result = sanitizeSectionDescription(input);
+
+    // Then
+    expect(result).toBe(expected);
+  });
+});
+
+describe('extractProductReleaseImageIds', () => {
+  const IMAGE_ID = assertUuid<DocumentId>(
+    '5f0c1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b'
+  );
+
+  it('should return the id in lowercase when the text holds it in uppercase', () => {
+    // Given
+    const text = `<img src="${productReleaseImageUrl(
+      assertUuid<DocumentId>(IMAGE_ID.toUpperCase())
+    )}">`;
+
+    // When
+    const ids = extractProductReleaseImageIds(text);
+
+    // Then
+    expect(ids).toEqual([IMAGE_ID]);
+  });
+});

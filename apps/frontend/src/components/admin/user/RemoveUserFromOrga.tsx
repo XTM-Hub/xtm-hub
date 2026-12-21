@@ -1,13 +1,15 @@
+import { canDeleteUserRow } from '@/components/admin/user/delete-user.utils';
 import { useRefreshUsersList } from '@/components/admin/user/use-refresh-users-list';
 import { UsersListUser } from '@/components/admin/user/user-list.types';
 import { PortalContext } from '@/components/me/AppPortalContext';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
-import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
+import { DisabledActionTooltip } from '@/components/ui/DisabledActionTooltip';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
-import { Button } from '@filigran/design-system';
+import { IconButton } from '@filigran/design-system';
+import { DeleteIcon } from '@filigran/icon';
 import { useUserOrganizationRemoveMutation } from '@graphql/generated';
 import { useContext } from 'react';
 
@@ -18,15 +20,13 @@ interface RemoveUserFromOrgaProps {
 export const RemoveUserFromOrga = ({ user }: RemoveUserFromOrgaProps) => {
   const { me } = useContext(PortalContext);
   const refreshUsersList = useRefreshUsersList();
-  const { setOpenSheet } = useDialogContext();
   const t = useTranslate();
   const { mutate: removeUserMutation } =
     useUserOrganizationRemoveMutation<Error>(portalGraphqlClient, {
       // On the hook, not on mutate: the outcome is handled even if
-      // the form is gone by then.
+      // the row is gone by then.
       onSuccess: () => {
         refreshUsersList();
-        setOpenSheet(false);
         showSnackbar({
           severity: 'success',
           title: t('Utils.Success'),
@@ -48,13 +48,15 @@ export const RemoveUserFromOrga = ({ user }: RemoveUserFromOrgaProps) => {
     });
   };
 
+  const isSelf = !canDeleteUserRow(user.id, me?.id);
   const trigger = (
-    <Button
-      variant="destructive"
-      priority="secondary"
-      {...analyticsId('organization_member_remove')}>
-      {t('MenuActions.Remove')}
-    </Button>
+    <IconButton
+      priority="tertiary"
+      aria-label={t('UserActions.RemoveUser')}
+      icon={<DeleteIcon className="h-4 w-4" />}
+      disabled={isSelf}
+      {...analyticsId('organization_member_remove')}
+    />
   );
 
   return (
@@ -63,7 +65,16 @@ export const RemoveUserFromOrga = ({ user }: RemoveUserFromOrgaProps) => {
       title={t('UserActions.RemoveUser')}
       confirmLabel={t('MenuActions.Remove')}
       destructive
-      trigger={trigger}
+      maskInClarity
+      trigger={
+        isSelf ? (
+          <DisabledActionTooltip reason={t('UserActions.RemoveUserSelf')}>
+            {trigger}
+          </DisabledActionTooltip>
+        ) : (
+          trigger
+        )
+      }
       onConfirm={() => onRemoveUser(user.id)}>
       {t('RemoveUserOrgDialog.TextRemoveThisUser', {
         email: user.email,

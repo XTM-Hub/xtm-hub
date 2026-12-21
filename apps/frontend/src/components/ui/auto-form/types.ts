@@ -12,10 +12,7 @@ export type FieldConfigItem = {
 };
 
 export type FieldConfig<SchemaType extends z.infer<z.ZodObject>> = {
-  // If SchemaType.key is an object, create a nested FieldConfig, otherwise FieldConfigItem
-  [Key in keyof SchemaType]?: SchemaType[Key] extends object
-    ? FieldConfig<z.infer<SchemaType[Key]>>
-    : FieldConfigItem;
+  [Key in keyof SchemaType]?: FieldConfigItem;
 };
 
 /**

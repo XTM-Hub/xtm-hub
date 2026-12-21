@@ -141,7 +141,13 @@ export const describePlatformRegistration = (platform: XtmPlatform) => {
             if (!platform.isConnectivityCheckRequest(response.request())) {
               return false;
             }
-            connectivityCheckBody = await response.text();
+            // A check whose page was navigated away from has no body left to read: skip it and wait
+            // for the check of the page that stays, so the assertions below read a body that exists.
+            const body = await response.text().catch(() => null);
+            if (body === null) {
+              return false;
+            }
+            connectivityCheckBody = body;
             return true;
           });
           await platformPage.navigateToExperience();

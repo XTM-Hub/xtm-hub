@@ -3,7 +3,6 @@ import {
   AdminEditUserInput,
   EditUserCapabilitiesInput,
   Filter,
-  OrganizationCapability,
 } from '../../../../__generated__/resolvers-types';
 import portalConfig from '../../../../config';
 import { withTransaction } from '../../../../context/database.context';
@@ -13,19 +12,19 @@ import User, { UserId } from '../../../../model/kanel/public/User';
 import { UserLoadUserBy } from '../../../../model/user';
 import { PROTECTED_USER_UUIDS } from '../../../../portal.const';
 import { dispatch } from '../../../../pub';
-import { isUserAdminPlatform } from '../../../../security/access';
 import { securityGuard } from '../../../../security/guard';
-import {
-  destroyUserSessions,
-  updateUserSession,
-} from '../../../../session-store-manager';
+import { destroyUserSessions } from '../../../../session-store-manager';
 import { auth0Client } from '../../../../thirdparty/auth0/client';
 import { logApp } from '../../../../utils/app-logger.util';
-import { toError } from '../../../../utils/error/error-guard.util';
+import {
+  isForeignKeyViolation,
+  toError,
+} from '../../../../utils/error/error-guard.util';
 import { ErrorCode } from '../../../../utils/error/error.code';
 import { ForbiddenAccess } from '../../../../utils/error/error.util';
 import { hashPassword } from '../../../../utils/hash-password.util';
 import { stripNulls } from '../../../../utils/typescript';
+import { isValidEmail } from '../../../../utils/verify-email.util';
 import { DocumentDomain } from '../../../document/domain/document.domain';
 import { EpicDomain } from '../../../xtm-platform-roadmap/epic.domain';
 import { OrganizationDomain } from '../../organization/organization.domain';
@@ -37,26 +36,13 @@ import { UserProvisioningApp } from '../user-provisioning/user-provisioning.app'
 import { UserHelper } from '../user.helper';
 import { UserAdminGuard } from './user.admin.guard';
 
-// PostgreSQL error code for foreign_key_violation
-// (see https://www.postgresql.org/docs/current/errcodes-appendix.html).
-const FOREIGN_KEY_VIOLATION_CODE = '23503';
-
-const isForeignKeyViolation = (error: unknown): boolean =>
-  typeof error === 'object' &&
-  error !== null &&
-  'code' in error &&
-  (error as { code?: string }).code === FOREIGN_KEY_VIOLATION_CODE;
-
 // Setting a password by hand is a convenience for development and feature environments, the only ones with local
 // sign-in: staging and production accounts sign in through the identity provider. Allowed in development only, so an
 // unknown environment (a missing or misspelled NODE_ENV) refuses it too.
 const PASSWORD_SETTABLE_ENVIRONMENT = 'development';
 
-const assertCanSetUserPassword = (contextUser: UserLoadUserBy) => {
-  if (
-    !isUserAdminPlatform(contextUser) ||
-    portalConfig.environment !== PASSWORD_SETTABLE_ENVIRONMENT
-  ) {
+const assertCanSetUserPassword = () => {
+  if (portalConfig.environment !== PASSWORD_SETTABLE_ENVIRONMENT) {
     throw ForbiddenAccess(ErrorCode.SetUserPasswordNotAllowed);
   }
 };
@@ -98,31 +84,15 @@ export const UserAdminApp = {
     const contextUser = requestContext.requireUser();
     const { organization_capabilities, password, ...userInput } = input;
     if (password) {
-      assertCanSetUserPassword(contextUser);
+      assertCanSetUserPassword();
     }
-    if (!isUserAdminPlatform(contextUser)) {
-      await securityGuard.assertUserCapabilities(
-        [
-          OrganizationCapability.AdministrateOrganization,
-          OrganizationCapability.ManageAccess,
-        ],
-        contextUser.selected_organization_id
-      );
-      const targetUser = await UserDomain.loadUserBy({ 'User.id': userId });
-      if (!targetUser) {
-        throw new Error(ErrorCode.UserNotFound);
-      }
-      await securityGuard.assertUserIsInOrganization(
-        targetUser,
-        contextUser.selected_organization_id
-      );
-
-      const unauthorizedOrg = (input.organization_capabilities ?? []).find(
-        (orgCapa) =>
-          orgCapa.organization_id !== contextUser.selected_organization_id
-      );
-      if (unauthorizedOrg) {
-        throw ForbiddenAccess(ErrorCode.MissingCapabilityOnOrganization);
+    // Setting an e-mail or attaching the user to an organization needs a valid address, for the stored one too
+    if (userInput.email || organization_capabilities?.length) {
+      const effectiveEmail =
+        userInput.email ??
+        (await UserDomain.loadSimpleUserBy({ id: userId }))?.email;
+      if (effectiveEmail !== undefined && !isValidEmail(effectiveEmail)) {
+        throw new Error(ErrorCode.InvalidEmail);
       }
     }
     const mappedCapabilities = (organization_capabilities ?? []).map(
@@ -173,7 +143,7 @@ export const UserAdminApp = {
         UserHelper.removePendingAndDispatch(user, orgCapa.organization_id)
       )
     );
-    updateUserSession(user);
+    await UserHelper.refreshUserSessions(userId);
 
     const userMapped = UserHelper.mapUserToGraphqlUser(user);
 
@@ -197,14 +167,6 @@ export const UserAdminApp = {
   }) => {
     const organizationId =
       requestContext.requireUser().selected_organization_id;
-    await securityGuard.assertUserCapabilities(
-      [
-        OrganizationCapability.AdministrateOrganization,
-        OrganizationCapability.ManageAccess,
-      ],
-      organizationId
-    );
-
     const [userOrganization] =
       await UserOrganizationDomain.loadUserOrganization({
         user_id: userId,
@@ -253,14 +215,6 @@ export const UserAdminApp = {
     filters: Filter[],
     excludedIds: UserId[]
   ) => {
-    await securityGuard.assertUserCapabilities(
-      [
-        OrganizationCapability.AdministrateOrganization,
-        OrganizationCapability.ManageAccess,
-      ],
-      organizationId
-    );
-
     const userIds =
       await UserOrganizationPendingDomain.bulkLoadUserIdsFromOrganizationPending(
         organizationId,
@@ -296,14 +250,6 @@ export const UserAdminApp = {
     filters: Filter[],
     excludedIds: UserId[]
   ) => {
-    await securityGuard.assertUserCapabilities(
-      [
-        OrganizationCapability.AdministrateOrganization,
-        OrganizationCapability.ManageAccess,
-      ],
-      organizationId
-    );
-
     await UserOrganizationPendingDomain.bulkRemoveUserFromOrganizationPending(
       organizationId,
       ids,

@@ -39,7 +39,7 @@ const XTM_ONE = 'XTM One';
 const OPENCTI = 'OpenCTI';
 const OPENAEV = 'OpenAEV';
 const XTMONE_DOCUMENTATION_NAME = 'XTM One Documentation';
-const XTMONE_DOCUMENTATION_URL = 'https://docs.xtmone.io/';
+const XTMONE_DOCUMENTATION_URL = 'https://filigran.io/docs/xtm-one/';
 
 const renderRegistrationLearnMore = async (
   platformIdentifier: PlatformIdentifier

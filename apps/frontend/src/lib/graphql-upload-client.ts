@@ -1,5 +1,9 @@
 import { resolveGraphqlApiEndpoint } from '@/lib/graphql-client';
-import { throwOnGraphqlErrors } from '@/lib/graphql-fetch.utils';
+import {
+  documentToString,
+  type GraphqlDocument,
+  throwOnGraphqlErrors,
+} from '@/lib/graphql-fetch.utils';
 
 /**
  * Files to send, keyed by the name of the variable they belong to.
@@ -61,12 +65,12 @@ export const requestGraphqlWithUploads = async <
   TData,
   TVariables extends Record<string, unknown> = Record<string, unknown>,
 >(
-  query: string,
+  query: GraphqlDocument,
   variables: TVariables,
   uploads: GraphqlUploads
 ): Promise<TData> => {
   const { operations, map, files } = buildMultipartBody(
-    query,
+    documentToString(query),
     variables,
     uploads
   );

@@ -20,6 +20,7 @@ export enum AppLogsCategory {
   GRAPHQL = 'BACKEND_GRAPHQL',
   FRONTEND = 'FRONTEND',
   LOGIN_PROVIDER = 'LOGIN_PROVIDER',
+  AUDIT = 'AUDIT',
 }
 
 /*
@@ -81,8 +82,9 @@ const addBasicMetaInformation = (
     ...omit(meta, ['user']),
     user_id: meta.user?.id ?? context?.user?.id,
     correlation_id: context?.correlationId,
-    user_agent: context?.userAgent,
-    ip: context?.ip,
+    // A request whose context was replaced (the sign-in flow runs as the system user) names them in the meta
+    user_agent: context?.userAgent ?? meta.user_agent,
+    ip: context?.ip ?? meta.ip,
     referer: context?.referer,
     organization_id:
       meta.user?.selected_organization_id ?? context?.organizationId,

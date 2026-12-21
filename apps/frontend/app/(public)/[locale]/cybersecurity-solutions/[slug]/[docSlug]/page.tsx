@@ -295,7 +295,7 @@ const Page = async ({
           <div className="w-24 shrink-0 rounded overflow-hidden">
             <Image
               src={`/document/images/${serviceInstance.id}/${logo.id}`}
-              alt={`${document.name} logo`}
+              alt={t('Accessibility.LogoAlt', { name: document.name ?? '' })}
               width={96}
               height={96}
               loading="lazy"

@@ -1,6 +1,7 @@
 import RolePortalForm from '@/components/admin/role/RolePortalForm';
 import { SheetWithPreventingDialog } from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
+import { useSheetOpenState } from '@/hooks/use-sheet-open-state';
 import { useTranslate } from '@/hooks/use-translate';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import {
@@ -12,25 +13,24 @@ import {
 import { useQueryClient } from '@tanstack/react-query';
 
 interface EditRolePortalProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
+  onClose: () => void;
   rolePortal: string;
   capabilities: PortalCapability[];
 }
 
 const EditRolePortal = ({
-  open,
-  onOpenChange,
+  onClose,
   rolePortal,
   capabilities,
 }: EditRolePortalProps) => {
   const t = useTranslate();
   const queryClient = useQueryClient();
-  const { mutate: updateRolePortal } = useUpdateRolePortalMutation(
+  const sheet = useSheetOpenState(true, onClose);
+  const { mutate: updateRolePortal, isPending } = useUpdateRolePortalMutation(
     portalGraphqlClient,
     {
       onSuccess: async () => {
-        onOpenChange(false);
+        sheet.setOpen(false);
         // A rename cascades to the SSO group mappings.
         await Promise.all([
           queryClient.invalidateQueries({
@@ -59,9 +59,9 @@ const EditRolePortal = ({
 
   return (
     <SheetWithPreventingDialog
+      busy={isPending}
       title={t('RoleListPage.EditRole')}
-      setOpen={onOpenChange}
-      open={open}>
+      {...sheet}>
       <RolePortalForm
         rolePortal={{ name: rolePortal, capabilities }}
         handleSubmit={(input) => updateRolePortal({ name: rolePortal, input })}

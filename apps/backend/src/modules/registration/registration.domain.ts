@@ -11,7 +11,6 @@ import {
   PlatformConfigurationStatus,
   PlatformContract,
   PlatformIdentifier,
-  PortalCapability,
   ServiceDefinitionIdentifier,
   ServiceInstanceCreationStatus,
 } from '../../__generated__/resolvers-types';
@@ -29,10 +28,15 @@ import Subscription, {
   SubscriptionId,
 } from '../../model/kanel/public/Subscription';
 import { UserId } from '../../model/kanel/public/User';
+import { isRequesterAllowedToReadAllPlatforms } from '../../security/access';
 import { securityGuard } from '../../security/guard';
-import { ErrorCode } from '../../utils/error/error.code';
+import {
+  AlreadyExistsErrorCode,
+  ErrorCode,
+} from '../../utils/error/error.code';
+import { escapeLikePattern } from '../../utils/format';
 import { OrganizationDomain } from '../organization-management/organization/organization.domain';
-import { AuthHelper } from '../security-management/capability/auth.helper';
+import { selectOrganizationIdsWithCapabilityUserEmailLike } from '../organization-management/user/user-domain/user.domain';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
 import { SubscriptionDomain } from '../subscription/subscription.domain';
 import {
@@ -52,9 +56,24 @@ export type PlatformConfigurationInput = {
   platform_version?: string;
   platform_contract: PlatformContract;
   last_connectivity_check: Date;
-  token: string;
   commercial_model?: CommercialModel;
-};
+} & PlatformCredentialInput;
+
+// A registration holds a token or a public key, never both: every write of a credential sets all four columns.
+export type PlatformCredentialInput =
+  | {
+      token: string;
+      public_key: null;
+      public_key_id: null;
+      key_enrolled_at: null;
+    }
+  | {
+      token: null;
+      // The JSON of a PlatformPublicKey (jsonb column).
+      public_key: string;
+      public_key_id: string;
+      key_enrolled_at: Date;
+    };
 
 export interface DomainRegisteredPlatform extends PlatformConfigurationModel {
   identifier: ServiceDefinitionIdentifier;
@@ -78,6 +97,7 @@ export interface AdminRegisteredPlatformRow {
   tenant_id: string | null;
   tenant_name: string | null;
   status: PlatformConfigurationStatus;
+  unregistered_at: Date | null;
   last_connectivity_check: Date | null;
   service_definition_identifier: ServiceDefinitionIdentifier;
   organization_id: OrganizationId | null;
@@ -121,8 +141,6 @@ const ADMIN_REGISTERED_PLATFORM_SEARCH_COLUMNS = [
 
 // The term is matched as %term% over every search column: a longer one cannot match more, it only costs more.
 export const ADMIN_REGISTERED_PLATFORMS_SEARCH_TERM_MAX_LENGTH = 100;
-
-const escapeLikePattern = (value: string) => value.replace(/[\\%_]/g, '\\$&');
 
 // Both the user's and the admin's lists of registered platforms hide a disabled service instance.
 const excludeDisabledServiceInstances = (query: Knex.QueryBuilder) =>
@@ -204,6 +222,7 @@ const applyAdminRegisteredPlatformsFilters = (
 // list and the unregister refusal both use this definition.
 const selectIsTrialRegistration = () =>
   dbRaw(
+    // eslint-disable-next-line local/table-owner
     `("PlatformConfiguration"."platform_contract" = ? OR EXISTS (
       SELECT 1 FROM "DeploymentRequest"
       WHERE "DeploymentRequest"."service_instance_id" = "PlatformConfiguration"."service_instance_id"
@@ -224,6 +243,7 @@ const selectAdminRegisteredPlatformColumns = (query: Knex.QueryBuilder) =>
     'PlatformConfiguration.tenant_id',
     'PlatformConfiguration.tenant_name',
     'PlatformConfiguration.status',
+    'PlatformConfiguration.unregistered_at',
     'PlatformConfiguration.last_connectivity_check',
     'PlatformConfiguration.registerer_id',
     'ServiceDefinition.identifier as service_definition_identifier',
@@ -245,6 +265,14 @@ const registeredPlatformsSelectColumns = () => [
   'PlatformConfiguration.*',
   selectResolvedCommercialModel(),
 ];
+
+// An organization taking a registration over from another one: what the log of the takeover records.
+export interface PlatformTakeover {
+  serviceInstanceId: ServiceInstanceId;
+  previousOrganizationId: OrganizationId;
+  organizationId: OrganizationId;
+  previousUnregisteredAt: Date | null;
+}
 
 export const RegistrationDomain = {
   registerNewPlatform: async ({
@@ -290,58 +318,41 @@ export const RegistrationDomain = {
     return serviceInstanceId;
   },
 
-  refreshExistingPlatform: async ({
-    configuration,
-    serviceInstanceId,
-    targetOrganizationId,
-  }: {
-    configuration: PlatformConfigurationInput;
-    serviceInstanceId: ServiceInstanceId;
-    targetOrganizationId: OrganizationId;
-  }) => {
-    const user = requestContext.requireUser();
-    await securityGuard.assertUserIsAllowedOnOrganization(user, {
-      organizationId: targetOrganizationId,
-      requiredCapability: OrganizationCapability.ManagePlatformRegistration,
-    });
-    const subscription = await SubscriptionDomain.loadSubscriptionBy({
-      service_instance_id: serviceInstanceId,
-    });
-    if (!subscription) {
-      throw new Error(ErrorCode.SubscriptionNotFound);
+  // Saves the registration of an existing platform, and moves it to the target organization when another one owns it.
+  // Returns the takeover when the organization changed, so the caller logs it once the transaction is committed.
+  refreshExistingPlatform: async (
+    params: RefreshExistingPlatformParams
+  ): Promise<PlatformTakeover | null> => {
+    const takeover = await moveRegistrationToTargetOrganization(params);
+    await PlatformConfigurationDomain.updateConfiguration(
+      params.serviceInstanceId,
+      toActiveConfiguration(params.configuration)
+    );
+    return takeover;
+  },
+
+  // Same as refreshExistingPlatform, for a token registration that was not unregistered: it is written only while it
+  // still holds no key. A key enrolled since the registration was read means the platform holds its key, and it is
+  // never overridden.
+  refreshTokenRegistration: async (
+    params: RefreshExistingPlatformParams
+  ): Promise<PlatformTakeover | null> => {
+    const takeover = await moveRegistrationToTargetOrganization(params);
+    const isUpdated =
+      await PlatformConfigurationDomain.updateConfigurationWithoutKey(
+        params.serviceInstanceId,
+        toActiveConfiguration(params.configuration)
+      );
+    if (!isUpdated) {
+      throw new Error(AlreadyExistsErrorCode.PlatformAlreadyRegistered);
     }
-
-    if (subscription.organization_id !== targetOrganizationId) {
-      const userOrganizations =
-        await OrganizationDomain.loadOrganizationsByUser(user.id);
-      if (userOrganizations.length > 2) {
-        throw new Error(ErrorCode.RegistrationOnAnotherOrganizationForbidden);
-      }
-
-      await securityGuard.assertUserIsAllowedOnOrganization(user, {
-        organizationId: subscription.organization_id,
-        requiredCapability: OrganizationCapability.ManagePlatformRegistration,
-      });
-
-      await SubscriptionDomain.transferSubscriptionToOrganization({
-        subscriptionId: subscription.id,
-        organizationId: targetOrganizationId,
-      });
-    }
-
-    await PlatformConfigurationDomain.updateConfiguration(serviceInstanceId, {
-      ...configuration,
-      status: PlatformConfigurationStatus.Active,
-    });
+    return takeover;
   },
 
   loadRegisteredPlatform: async (
-    serviceInstanceId: ServiceInstanceId
+    serviceInstanceId: ServiceInstanceId,
+    { skipOrganizationFilter = false } = {}
   ): Promise<DomainRegisteredPlatform[]> => {
-    const skipOrganizationFilter = AuthHelper.userHasPortalCapability(
-      requestContext.requireUser(),
-      [PortalCapability.Bypass, PortalCapability.ReadSaasMetrics]
-    );
     return getRegisteredPlatformsDataQuery({ skipOrganizationFilter }).where(
       'ServiceInstance.id',
       '=',
@@ -399,11 +410,9 @@ export const RegistrationDomain = {
     if (platformIds.length === 0) {
       return [];
     }
-    const skipOrganizationFilter = AuthHelper.userHasPortalCapability(
-      requestContext.requireUser(),
-      [PortalCapability.Bypass, PortalCapability.ReadSaasMetrics]
-    );
-    return getRegisteredPlatformsDataQuery({ skipOrganizationFilter })
+    return getRegisteredPlatformsDataQuery({
+      skipOrganizationFilter: isRequesterAllowedToReadAllPlatforms(),
+    })
       .whereIn('PlatformConfiguration.platform_id', [...platformIds])
       .where(
         'PlatformConfiguration.status',
@@ -420,6 +429,7 @@ export const RegistrationDomain = {
     if (serviceInstanceIds.length === 0) {
       return [];
     }
+    // eslint-disable-next-line local/table-owner
     return db<Organization>('Organization')
       .join(
         getPlatformOwnerSubscriptionsQuery()
@@ -474,6 +484,23 @@ export const RegistrationDomain = {
     return { rows, totalCount: Number(countRow?.count ?? 0) };
   },
 
+  // Same definition of a trial as the admin list and the admin unregistration.
+  isTrialRegistration: async (
+    serviceInstanceId: ServiceInstanceId
+  ): Promise<boolean> => {
+    const registration = await db<PlatformConfigurationModel>(
+      'PlatformConfiguration'
+    )
+      .select<{ is_trial: boolean }[]>(selectIsTrialRegistration())
+      .where(
+        'PlatformConfiguration.service_instance_id',
+        '=',
+        serviceInstanceId
+      )
+      .first();
+    return registration?.is_trial ?? false;
+  },
+
   loadAdminRegisteredPlatform: async (
     serviceInstanceId: ServiceInstanceId
   ): Promise<AdminRegisteredPlatformRow | undefined> =>
@@ -492,6 +519,7 @@ export const RegistrationDomain = {
     const serviceDefinitionIdentifier =
       serviceDefinitionIdentifierMappedByPlatformIdentifier[platformIdentifier];
 
+    // eslint-disable-next-line local/table-owner
     return db<ServiceInstance>('ServiceInstance')
       .leftJoin(
         'PlatformConfiguration',
@@ -587,6 +615,7 @@ export const RegistrationDomain = {
       .where(function () {
         if (hasDeployedResources) {
           this.whereExists(function () {
+            // eslint-disable-next-line local/table-owner
             this.from('OneClickDeployment')
               .whereRaw(
                 '"OneClickDeployment".platform_id = "PlatformConfiguration".platform_id'
@@ -600,8 +629,89 @@ export const RegistrationDomain = {
   },
 };
 
+interface RefreshExistingPlatformParams {
+  configuration: PlatformConfigurationInput;
+  serviceInstanceId: ServiceInstanceId;
+  targetOrganizationId: OrganizationId;
+}
+
+// Active again: the update clears unregistered_at.
+const toActiveConfiguration = (configuration: PlatformConfigurationInput) => ({
+  ...configuration,
+  status: PlatformConfigurationStatus.Active,
+});
+
+// Checks the user may save the registration, and moves it to the target organization when another one owns it.
+// Another organization takes a registration over only when it was explicitly unregistered (unregistered_at): one a
+// connectivity check or the platform itself marked inactive, or an active one, stays with its owner organization
+// unless the user may manage platform registrations on it as well. A trial never moves to another organization.
+const moveRegistrationToTargetOrganization = async ({
+  serviceInstanceId,
+  targetOrganizationId,
+}: RefreshExistingPlatformParams): Promise<PlatformTakeover | null> => {
+  const user = requestContext.requireUser();
+  await securityGuard.assertUserIsAllowedOnOrganization(user, {
+    organizationId: targetOrganizationId,
+    requiredCapability: OrganizationCapability.ManagePlatformRegistration,
+  });
+
+  const registration =
+    await PlatformConfigurationDomain.loadConfigurationByServiceInstance(
+      serviceInstanceId
+    );
+  if (!registration) {
+    throw new Error(ErrorCode.PlatformNotRegistered);
+  }
+  const subscription = await SubscriptionDomain.loadSubscriptionBy({
+    service_instance_id: serviceInstanceId,
+  });
+  if (!subscription) {
+    throw new Error(ErrorCode.SubscriptionNotFound);
+  }
+
+  let takeover: PlatformTakeover | null = null;
+  if (subscription.organization_id !== targetOrganizationId) {
+    const userOrganizations = await OrganizationDomain.loadOrganizationsByUser(
+      user.id
+    );
+    if (userOrganizations.length > 2) {
+      throw new Error(ErrorCode.RegistrationOnAnotherOrganizationForbidden);
+    }
+
+    const isExplicitlyUnregistered =
+      registration.status === PlatformConfigurationStatus.Inactive &&
+      registration.unregistered_at !== null;
+    if (!isExplicitlyUnregistered) {
+      await securityGuard.assertUserIsAllowedOnOrganization(user, {
+        organizationId: subscription.organization_id,
+        requiredCapability: OrganizationCapability.ManagePlatformRegistration,
+      });
+    }
+
+    // Checked before the subscription or the token change: a trial stays with its organization, whoever
+    // unregistered it. The owner organization connecting its own trial again never gets here.
+    if (await RegistrationDomain.isTrialRegistration(serviceInstanceId)) {
+      throw new Error(ErrorCode.RegistrationOnAnotherOrganizationForbidden);
+    }
+
+    await SubscriptionDomain.transferSubscriptionToOrganization({
+      subscriptionId: subscription.id,
+      organizationId: targetOrganizationId,
+    });
+    // Read before updateConfiguration clears it.
+    takeover = {
+      serviceInstanceId,
+      previousOrganizationId: subscription.organization_id,
+      organizationId: targetOrganizationId,
+      previousUnregisteredAt: registration.unregistered_at,
+    };
+  }
+  return takeover;
+};
+
 // The owner of a platform is the organization of its newest subscription.
 const getPlatformOwnerSubscriptionsQuery = () =>
+  // eslint-disable-next-line local/table-owner
   db<Subscription>('Subscription')
     .distinctOn('service_instance_id')
     .orderBy([
@@ -611,6 +721,7 @@ const getPlatformOwnerSubscriptionsQuery = () =>
     ]);
 
 const getRegisteredPlatformsBaseQuery = () =>
+  // eslint-disable-next-line local/table-owner
   db<ServiceInstance>('ServiceInstance')
     .leftJoin(
       'PlatformConfiguration',
@@ -625,6 +736,99 @@ const getRegisteredPlatformsBaseQuery = () =>
       'ServiceInstance.service_definition_id'
     )
     .modify(excludeDisabledServiceInstances);
+
+/**
+ * The registrations SaasPlatform.registered_platform reads, on a service instance not disabled: active and SaaS. Every
+ * organization: only a READ_SAAS_METRICS holder lists the SaaS platforms, and its loader skips the organization filter.
+ * The SaaS platform lists match any such registration of a platform id, while the display keeps its most recently seen
+ * one.
+ */
+const selectActiveSaasRegistrations = (): Knex.QueryBuilder =>
+  getRegisteredPlatformsBaseQuery()
+    .where(
+      'PlatformConfiguration.status',
+      '=',
+      PlatformConfigurationStatus.Active
+    )
+    .modify(whereSaasCommercialModel);
+
+// The SaaS registrations with their owner organization, as loadPlatformOwnerOrganizationsByServiceInstanceIds reads
+// it: the one of the newest subscription of the service instance. NULL without any subscription.
+const selectActiveSaasRegistrationsWithOwner = (): Knex.QueryBuilder =>
+  selectActiveSaasRegistrations()
+    .leftJoin(
+      getPlatformOwnerSubscriptionsQuery()
+        .select('service_instance_id', 'organization_id')
+        .as('OwnerSubscription'),
+      'OwnerSubscription.service_instance_id',
+      '=',
+      'ServiceInstance.id'
+    )
+    .leftJoin(
+      'Organization',
+      'Organization.id',
+      '=',
+      'OwnerSubscription.organization_id'
+    );
+
+/**
+ * The platform ids of the SaaS registrations whose owner organization has a name, or an administrator with an email,
+ * that the ILIKE pattern matches.
+ */
+export const selectSaasPlatformIdsByOwnerOrganizationLike = (
+  pattern: string
+): Knex.QueryBuilder =>
+  selectActiveSaasRegistrationsWithOwner()
+    .where((owner) =>
+      owner
+        .whereILike('Organization.name', pattern)
+        .orWhereIn(
+          'Organization.id',
+          selectOrganizationIdsWithCapabilityUserEmailLike(
+            OrganizationCapability.AdministrateOrganization,
+            pattern
+          )
+        )
+    )
+    .select('PlatformConfiguration.platform_id');
+
+/**
+ * The platform ids of the SaaS registrations the board links to their metrics: not the XTM One ones, which have no
+ * metrics page. Never null, so that NOT IN on them is safe.
+ */
+export const selectConnectedSaasPlatformIds = (): Knex.QueryBuilder =>
+  selectActiveSaasRegistrations()
+    .whereNotIn('ServiceDefinition.identifier', [
+      ServiceDefinitionIdentifier.XtmoneRegistration,
+    ])
+    .select('PlatformConfiguration.platform_id');
+
+/**
+ * The name of the organization SaasPlatform.registered_platform shows for the platform whose id is at the column, as a
+ * correlated subquery: the owner of its most recently seen SaaS registration, the one
+ * loadSaasRegisteredPlatformsByPlatformIds orders first, an XTM One one included. Null without a registration, or
+ * when that registration has no owner, even if an older one has. On a tie of last_connectivity_check, which the
+ * display leaves to the database, the service instance id decides.
+ */
+export const selectShownSaasOwnerOrganizationName = (
+  platformIdColumn: string
+): Knex.QueryBuilder =>
+  selectActiveSaasRegistrationsWithOwner()
+    .where(
+      'PlatformConfiguration.platform_id',
+      '=',
+      dbRaw('??', [platformIdColumn])
+    )
+    .orderBy([
+      {
+        column: 'PlatformConfiguration.last_connectivity_check',
+        order: 'desc',
+        nulls: 'last',
+      },
+      { column: 'PlatformConfiguration.service_instance_id', order: 'asc' },
+    ])
+    .limit(1)
+    .select('Organization.name');
 
 const getRegisteredPlatformsDataQuery = ({
   skipOrganizationFilter = false,

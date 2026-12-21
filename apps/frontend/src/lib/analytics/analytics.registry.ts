@@ -49,6 +49,18 @@ export const ANALYTICS_ELEMENT_IDS = {
     action: 'Confirm news feed item deletion',
   },
   admin_news_feed_item_open: { action: 'Open news feed item content' },
+  admin_organization_administrator_copy: {
+    action: 'Copy organization administrator email',
+  },
+  admin_organization_administrators_close: {
+    action: 'Close organization administrators',
+  },
+  admin_organization_administrators_copy: {
+    action: 'Copy all organization administrator emails',
+  },
+  admin_organization_administrators_open: {
+    action: 'Open organization administrators',
+  },
   admin_organization_create: { action: 'Create organization' },
   admin_organization_delete: { action: 'Delete organization' },
   admin_organization_deletion_confirm: {
@@ -56,6 +68,7 @@ export const ANALYTICS_ELEMENT_IDS = {
   },
   admin_organization_edit: { action: 'Edit organization' },
   admin_organization_form_submit: { action: 'Save organization' },
+  admin_organization_members_open: { action: 'Open organization members' },
   admin_organization_services_open: {
     action: 'Open organization subscribed services',
   },
@@ -84,11 +97,17 @@ export const ANALYTICS_ELEMENT_IDS = {
   admin_saas_connection_documentation_open: {
     action: 'Open platform connection documentation',
   },
+  admin_saas_filter_info_open: { action: 'Show SaaS filter information' },
+  admin_saas_filter_section_toggle: {
+    action: 'Expand or collapse SaaS filter section',
+  },
+  admin_saas_filters_open: { action: 'Open SaaS filters' },
+  admin_saas_filters_remove: { action: 'Remove all SaaS filters' },
   admin_saas_metrics_documentation_open: {
     action: 'Open SaaS metrics documentation',
   },
   admin_saas_platform_metrics_open: { action: 'Open SaaS platform metrics' },
-  admin_saas_products_open: { action: 'Show SaaS product choices' },
+  admin_saas_quick_filter_toggle: { action: 'Toggle SaaS quick filter' },
   admin_saas_tour_close: { action: 'Close SaaS list tour' },
   admin_saas_tour_next_step_open: { action: 'Go to next SaaS tour step' },
   admin_saas_tour_open: { action: 'Start SaaS list tour' },
@@ -217,7 +236,6 @@ export const ANALYTICS_ELEMENT_IDS = {
 
   common_confirmation_cancel: { action: 'Cancel confirmation' },
   common_error_page_refresh: { action: 'Retry after application error' },
-  common_form_section_toggle: { action: 'Expand or collapse form section' },
   common_panel_close: { action: 'Close side panel' },
   common_translation_drafts_deletion_confirm: {
     action: 'Confirm discarding translation drafts',
@@ -297,6 +315,7 @@ export const ANALYTICS_ELEMENT_IDS = {
   nav_home_open: { action: 'Go to home from logo' },
   nav_library_open: { action: 'Open product library from navigation' },
   nav_live_demo_open: { action: 'Open product live demo' },
+  nav_main_content_open: { action: 'Skip to main content' },
   nav_mobile_menu_open: { action: 'Open mobile menu' },
   nav_my_products_section_toggle: {
     action: 'Expand or collapse My products section',
@@ -306,6 +325,7 @@ export const ANALYTICS_ELEMENT_IDS = {
   nav_opencti_section_toggle: { action: 'Expand or collapse OpenCTI section' },
   nav_product_about_open: { action: 'Open product page from navigation' },
   nav_production_open: { action: 'Go to production hub' },
+  nav_releases_open: { action: 'Open releases from navigation' },
   nav_roadmap_open: { action: 'Open roadmap from navigation' },
   nav_settings_section_toggle: {
     action: 'Expand or collapse settings section',
@@ -317,6 +337,9 @@ export const ANALYTICS_ELEMENT_IDS = {
   nav_users_open: { action: 'Open user management from navigation' },
   nav_xtm_one_section_toggle: { action: 'Expand or collapse XTM One section' },
   nav_xtm_platform_open: { action: 'Open XTM Platform page' },
+  nav_xtm_platform_section_toggle: {
+    action: 'Expand or collapse XTM Platform section',
+  },
 
   notification_panel_open: { action: 'Open notifications' },
   notification_pending_user_open: { action: 'Open pending user notification' },
@@ -351,6 +374,7 @@ export const ANALYTICS_ELEMENT_IDS = {
   organization_member_invite: { action: 'Resend member invitation' },
   organization_member_removal_confirm: { action: 'Confirm member removal' },
   organization_member_remove: { action: 'Remove member from organization' },
+  organization_member_row_edit: { action: 'Edit member from the row button' },
   organization_member_submit: { action: 'Save member' },
   organization_members_select: { action: 'Show organization members' },
   organization_workspaces_open: { action: 'Show workspace choices' },
@@ -387,6 +411,15 @@ export const ANALYTICS_ELEMENT_IDS = {
   platform_registration_cancel: { action: 'Cancel and go back to product' },
   platform_registration_submit: { action: 'Connect product to organization' },
 
+  release_create: { action: 'Create release' },
+  release_description_link_open: {
+    action: 'Open link from release description',
+  },
+  release_draft_submit: { action: 'Save release draft' },
+  release_github_link_open: { action: 'Open product releases on GitHub' },
+  release_item_toggle: { action: 'Expand or collapse release' },
+  release_list_refresh: { action: 'Retry loading releases' },
+  release_section_select: { action: 'Show release product section' },
   resource_actions_open: { action: 'Open resource actions menu' },
   resource_card_view_select: { action: 'Switch to card view' },
   resource_create: { action: 'Add resource' },

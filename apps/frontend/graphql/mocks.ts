@@ -1,4 +1,4 @@
-import { AddRolePortalInput, AddSsoGroupRolePortalInput, AddServiceInput, AddSolutionCategoryInput, AddSubscriptionCapabilityInput, AddUseCaseInput, AddUserInput, AddUsersToBundleGroupsInput, AdminAddUserInput, AdminEditUserInput, AdminRegisteredPlatform, AdminRegisteredPlatformConnection, AdminRegisteredPlatformEdge, AdminRegisteredPlatformOrganization, AdminRegisteredPlatformRegisterer, AdminRegisteredPlatformsFilter, ApiToken, AutoRegisterPlatformInput, BulkPendingUserFromOrganizationInput, BundleUserRoleAssignmentInput, BundleUserServiceGroup, CanUnregisterPlatformInput, CanUnregisterResponse, Capability, Competitor, CompetitorConnection, CompetitorEdge, Connector, ConsumeProvisionedNewsFeedItemsResponse, ContentTranslationEntry, ContentTranslationValueInput, CreateApiTokenInput, CreateCompetitorInput, CreateDeploymentRequestInput, CreateDocumentInput, CreateEpicInput, CreateSubscriptionsInput, CreateVotableFeatureInput, CreateVotingRoundInput, CreatedApiToken, CsvFeed, CurrentApiToken, CustomDashboard, CustomView, DefaultDocument, DeleteSsoGroupRolePortalInput, DeployedResource, DeploymentAvailability, DeploymentRequest, DeploymentRequestConnection, DeploymentRequestEdge, DeploymentRequestFilter, Document, DocumentConnection, DocumentEdge, DocumentMetadata, EditMeUserInput, EditSeoServiceInstanceInput, EditSolutionCategoryInput, EditUseCaseInput, EditUserCapabilitiesInput, Epic, EpicConnection, EpicCountPerTimeline, EpicEdge, Facet, FacetBucket, Filter, GenericServiceCapability, GiveDeploymentFeedbackInput, Integration, IntegrationHack, IsPlatformRegisteredInput, IsPlatformRegisteredOrganization, IsPlatformRegisteredResponse, LastDeployedOverview, LoadDocumentFacetInput, LogicalFilterInput, ManifestFragmentInput, MeUserSubscription, MergeEvent, Mutation, NewsFeedItem, NewsFeedItemConnection, NewsFeedItemEdge, NewsFeedItemMetadata, NewsFeedRedirectInput, Node, OneClickDeployInput, OpenAevScenario, OpenCtiPlatformRegistrationStatusInput, OpenCtiPlatformRegistrationStatusResponse, OpenCtiPlaybook, Organization, OrganizationCapabilities, OrganizationCapabilitiesInput, OrganizationConnection, OrganizationEdge, OrganizationInput, OrganizationMember, OrganizationMemberConnection, OrganizationMemberContact, OrganizationMemberEdge, OrganizationRef, PageInfo, PlatformDeploymentRequest, PlatformDeploymentRequestConnection, PlatformDeploymentRequestEdge, PlatformInput, PlatformProvider, PlatformTrialStatus, ProductUseCaseInput, ProvisionedNewsFeedItem, PublicDocumentSlugInfo, Query, RefreshPlatformRegistrationConnectivityStatusAllTenantsInput, RefreshPlatformRegistrationConnectivityStatusAllTenantsResponse, RefreshPlatformRegistrationConnectivityStatusInput, RefreshPlatformRegistrationConnectivityStatusResponse, RefreshPlatformRegistrationConnectivityStatusSingleTenantInput, RefreshUserPlatformTokenResponse, RegisterPlatformInput, RegisteredPlatform, RegisteredPlatformByPlatformIdInput, RegisteredPlatformCredential, RegisteredPlatformInput, RegisteredPlatformsInput, RegisteredProductVersion, RegisteredSaasPlatformDataInput, RegistrationResponse, ReorderDeploymentRequestInQueueInput, RolePortal, RssFeed, SsoGroupRolePortal, SaasManagerInstanceIndexInput, SaasManagerInstanceInput, SaasManagerSyncResult, SaasPlatform, SaasPlatformConnection, SaasPlatformDailySla, SaasPlatformData, SaasPlatformEdge, SaasPlatformMetadata, SaasPlatformMetricPoint, SaasPlatformMetricSeries, SaasPlatformMetrics, SaasPlatformMonthlySla, SaasPlatformSla, SaasPlatformStorage, SaasPlatformStorageUsage, SendTelemetryMutation, SeoServiceInstance, SeoServiceInstanceMetadata, ServiceCapability, ServiceConnection, ServiceDefinition, ServiceGroup, ServiceInstance, ServiceInstanceEdge, ServiceInstanceFilter, ServiceInstanceSubscription, ServiceLink, Settings, ShareableResource, SolutionCategory, SolutionCategoryConnection, SolutionCategoryEdge, Stream, SubscribedServiceInstanceConfiguration, Subscription, SubscriptionCapability, SubscriptionConnection, SubscriptionEdge, SubscriptionFilter, SubscriptionModel, Success, TaxiiFeed, TelemetryResponse, TenantDetails, TenantStatus, ThirdPartyIntegration, UnregisterPlatformInput, UpdateBundleUserGroupsInput, UpdateBundleUserGroupsRoleInput, UpdateCompetitorInput, UpdateDeploymentQuotaCapacityInput, UpdateDeploymentRequestInput, UpdateDocumentInput, UpdateEpicInput, UpdatePlatformServiceMetadataInput, UpdateRolePortalInput, UpdateSsoGroupRolePortalInput, UpdateServiceGroupsInput, UpdateServiceGroupsInputGroup, UpdateSubscriptionInput, UpdateVotableFeatureInput, UpdateVotingRoundInput, UpsertContentTranslationInput, UseCase, UseCaseConnection, UseCaseEdge, User, UserConnection, UserEdge, UserPendingSubscription, UserPlatformGroup, UserService, UserServiceAddInput, UserServiceAddYourselfInput, UserServiceCapabilitiesResponse, UserServiceCapability, UserServiceConnection, UserServiceDeleted, UserServiceEdge, UserServiceEditInput, UserServicesAddCapabilitiesInput, UserServicesDeleteInput, UserSubscription, UsersWithCapabilitiesInOrganizationInput, VotableFeature, VotableFeatureResult, VotingRound, VotingRoundResults, XtmoneIntegrationStatus, XtmoneIntegrationStatusEntry, AdminRegisteredPlatformOrdering, ApiTokenScope, CommercialModel, CompetitorOrdering, CompetitorTier, DeploymentRequestActivitySector, DeploymentRequestDeploymentType, DeploymentRequestFilterKey, DeploymentRequestHubStatus, DeploymentRequestJobTitle, DeploymentRequestOrdering, DeploymentRequestPlatformRegion, DeploymentRequestPlatformState, DeploymentRequestSource, DeploymentRequestUseCase, DocumentImageType, DocumentMetadataKeyCode, DocumentOrdering, DocumentSourceType, DocumentStatus, EditionType, EpicOrdering, EpicType, FeatureFlag, FiligranProduct, FilterKey, HasRepliedSatisfaction, IntegrationType, LicenseType, Locale, LogicalOperator, ManifestType, MetricType, NewsFeedItemMetadataKey, NewsFeedItemType, NewsFeedUtmContent, NewsFeedUtmMedium, OrderingMode, OrganizationCapability, OrganizationOrdering, PlatformConfigurationStatus, PlatformContract, PlatformIdentifier, PlatformRegistrationConnectivityStatus, PlatformRegistrationStatus, PortalCapability, RegisteredPlatformCredentialKind, ReorderDeploymentRequestInQueueDirection, SaasPlatformContractStatus, SaasPlatformHealthIssue, SaasPlatformMetricsPeriod, SaasPlatformOrdering, SaasPlatformResolution, SaasProduct, ServiceDefinitionIdentifier, ServiceGroupName, ServiceInstanceCreationStatus, ServiceInstanceFilterKey, ServiceInstanceOrdering, ServiceInstanceTag, ServiceRestriction, SettingsCapability, SolutionCategoryOrdering, SubscriptionFilterKey, SubscriptionOrdering, Timeline, UseCaseOrdering, UserAccountStatus, UserOrdering, UserServiceOrdering, VotingRoundStatus, VotingRoundTheme } from './generated';
+import { AddRolePortalInput, AddSsoGroupRolePortalInput, AddServiceInput, AddSolutionCategoryInput, AddSubscriptionCapabilityInput, AddUseCaseInput, AddUserInput, AddUsersToBundleGroupsInput, AdminAddUserInput, AdminEditUserInput, AdminRegisteredPlatform, AdminRegisteredPlatformConnection, AdminRegisteredPlatformEdge, AdminRegisteredPlatformOrganization, AdminRegisteredPlatformRegisterer, AdminRegisteredPlatformsFilter, ApiToken, AutoRegisterPlatformInput, BulkPendingUserFromOrganizationInput, BundleUserRoleAssignmentInput, BundleUserServiceGroup, CanUnregisterPlatformInput, CanUnregisterResponse, Capability, Competitor, CompetitorConnection, CompetitorEdge, Connector, ConsumeProvisionedNewsFeedItemsResponse, ContentTranslationEntry, ContentTranslationValueInput, CreateApiTokenInput, CreateCompetitorInput, CreateDeploymentRequestInput, CreateDocumentInput, CreateEpicInput, CreateSubscriptionsInput, CreateVotableFeatureInput, CreateVotingRoundInput, CreatedApiToken, CsvFeed, CurrentApiToken, CustomDashboard, CustomView, DefaultDocument, DeleteSsoGroupRolePortalInput, DeployedResource, DeploymentAvailability, DeploymentRequest, DeploymentRequestConnection, DeploymentRequestEdge, DeploymentRequestFilter, Document, DocumentConnection, DocumentEdge, DocumentMetadata, EditMeUserInput, EditSeoServiceInstanceInput, EditSolutionCategoryInput, EditUseCaseInput, EditUserCapabilitiesInput, EnrollPlatformKeyInput, EnrollPlatformKeyResponse, EnrollPlatformKeyTenantInput, Epic, EpicConnection, EpicCountPerTimeline, EpicEdge, Facet, FacetBucket, Filter, GenericServiceCapability, GiveDeploymentFeedbackInput, Integration, IntegrationHack, IsPlatformRegisteredInput, IsPlatformRegisteredOrganization, IsPlatformRegisteredResponse, LastDeployedOverview, LoadDocumentFacetInput, LogicalFilterInput, ManifestFragmentInput, MeUserSubscription, MergeEvent, Mutation, NewsFeedItem, NewsFeedItemConnection, NewsFeedItemEdge, NewsFeedItemMetadata, NewsFeedRedirectInput, Node, OneClickDeployInput, OpenAevScenario, OpenCtiPlatformRegistrationStatusInput, OpenCtiPlatformRegistrationStatusResponse, OpenCtiPlaybook, Organization, OrganizationCapabilities, OrganizationCapabilitiesInput, OrganizationConnection, OrganizationEdge, OrganizationInput, OrganizationMember, OrganizationMemberConnection, OrganizationMemberContact, OrganizationMemberEdge, OrganizationRef, PageInfo, PlatformDeploymentRequest, PlatformDeploymentRequestConnection, PlatformDeploymentRequestEdge, PlatformInput, PlatformProvider, PlatformPublicKeyInput, PlatformTrialStatus, ProductRelease, ProductReleaseConnection, ProductReleaseEdge, ProductReleaseSection, ProductUseCaseInput, ProvisionedNewsFeedItem, PublicDocumentSlugInfo, Query, RefreshPlatformRegistrationConnectivityStatusAllTenantsInput, RefreshPlatformRegistrationConnectivityStatusAllTenantsResponse, RefreshPlatformRegistrationConnectivityStatusInput, RefreshPlatformRegistrationConnectivityStatusResponse, RefreshPlatformRegistrationConnectivityStatusSingleTenantInput, RefreshUserPlatformTokenResponse, RegisterPlatformInput, RegisteredPlatform, RegisteredPlatformByPlatformIdInput, RegisteredPlatformCredential, RegisteredPlatformInput, RegisteredPlatformsInput, RegisteredProductVersion, RegisteredSaasPlatformDataInput, RegistrationResponse, ReorderDeploymentRequestInQueueInput, RolePortal, RssFeed, SsoGroupRolePortal, SaasManagerInstanceFacets, SaasManagerInstanceIndexInput, SaasManagerInstanceInput, SaasManagerSyncResult, SaasPlatform, SaasPlatformConnection, SaasPlatformContractEndRangeInput, SaasPlatformDailySla, SaasPlatformData, SaasPlatformEdge, SaasPlatformMetadata, SaasPlatformMetricPoint, SaasPlatformMetricSeries, SaasPlatformMetrics, SaasPlatformMonthlySla, SaasPlatformSla, SaasPlatformStorage, SaasPlatformStorageUsage, SendTelemetryMutation, SeoServiceInstance, SeoServiceInstanceMetadata, ServiceCapability, ServiceConnection, ServiceDefinition, ServiceGroup, ServiceInstance, ServiceInstanceEdge, ServiceInstanceFilter, ServiceLink, Settings, ShareableResource, SolutionCategory, SolutionCategoryConnection, SolutionCategoryEdge, Stream, SubscribedServiceInstanceConfiguration, Subscription, SubscriptionCapability, SubscriptionConnection, SubscriptionEdge, SubscriptionFilter, SubscriptionModel, Success, TaxiiFeed, TelemetryResponse, TenantDetails, TenantKeyEnrollment, TenantStatus, ThirdPartyIntegration, UnregisterPlatformInput, UpdateBundleUserGroupsInput, UpdateBundleUserGroupsRoleInput, UpdateCompetitorInput, UpdateDeploymentQuotaCapacityInput, UpdateDeploymentRequestInput, UpdateDocumentInput, UpdateEpicInput, UpdatePlatformServiceMetadataInput, UpdateRolePortalInput, UpdateSsoGroupRolePortalInput, UpdateServiceGroupsInput, UpdateServiceGroupsInputGroup, UpdateSubscriptionInput, UpdateVotableFeatureInput, UpdateVotingRoundInput, UpsertContentTranslationInput, UseCase, UseCaseConnection, UseCaseEdge, User, UserConnection, UserEdge, UserPendingSubscription, UserPlatformGroup, UserService, UserServiceAddInput, UserServiceAddYourselfInput, UserServiceCapabilitiesResponse, UserServiceCapability, UserServiceConnection, UserServiceDeleted, UserServiceEdge, UserServiceEditInput, UserServicesAddCapabilitiesInput, UserServicesDeleteInput, UserSubscription, UsersWithCapabilitiesInOrganizationInput, VotableFeature, VotableFeatureResult, VotingRound, VotingRoundResults, XtmoneIntegrationStatus, XtmoneIntegrationStatusEntry, AdminRegisteredPlatformOrdering, ApiTokenScope, CommercialModel, CompetitorOrdering, CompetitorTier, DeploymentRequestActivitySector, DeploymentRequestDeploymentType, DeploymentRequestFilterKey, DeploymentRequestHubStatus, DeploymentRequestJobTitle, DeploymentRequestOrdering, DeploymentRequestPlatformRegion, DeploymentRequestPlatformState, DeploymentRequestSource, DeploymentRequestUseCase, DocumentImageType, DocumentMetadataKeyCode, DocumentOrdering, DocumentSourceType, DocumentStatus, EditionType, EpicOrdering, EpicType, FeatureFlag, FiligranProduct, FilterKey, HasRepliedSatisfaction, IntegrationType, LicenseType, Locale, LogicalOperator, ManifestType, MetricType, NewsFeedItemMetadataKey, NewsFeedItemType, NewsFeedUtmContent, NewsFeedUtmMedium, OrderingMode, OrganizationCapability, OrganizationOrdering, PlatformConfigurationStatus, PlatformContract, PlatformIdentifier, PlatformKeyEnrollmentStatus, PlatformRegistrationConnectivityStatus, PlatformRegistrationStatus, PortalCapability, ProductReleaseStatus, RegisteredPlatformCredentialKind, ReorderDeploymentRequestInQueueDirection, SaasPlatformContractEnd, SaasPlatformContractStatus, SaasPlatformHealth, SaasPlatformHealthIssue, SaasPlatformHubConnection, SaasPlatformMetricsPeriod, SaasPlatformOrdering, SaasPlatformPlan, SaasPlatformQuickFilter, SaasPlatformResolution, SaasProduct, ServiceDefinitionIdentifier, ServiceGroupName, ServiceInstanceCreationStatus, ServiceInstanceFilterKey, ServiceInstanceOrdering, ServiceInstanceTag, ServiceRestriction, SettingsCapability, SolutionCategoryOrdering, SubscriptionFilterKey, SubscriptionOrdering, Timeline, UseCaseOrdering, UserAccountStatus, UserOrdering, UserServiceOrdering, VotingRoundStatus, VotingRoundTheme } from './generated';
 
 export const mockAddRolePortalInput = (overrides?: Partial<AddRolePortalInput>, _relationshipsToOmit: Set<string> = new Set()): AddRolePortalInput => {
     const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
@@ -206,6 +206,7 @@ export const mockAutoRegisterPlatformInput = (overrides?: Partial<AutoRegisterPl
     return {
         existing_users_count: overrides && overrides.hasOwnProperty('existing_users_count') ? overrides.existing_users_count! : 1197,
         platform: overrides && overrides.hasOwnProperty('platform') ? overrides.platform! : relationshipsToOmit.has('PlatformInput') ? {} as PlatformInput : mockPlatformInput({}, relationshipsToOmit),
+        publicKey: overrides && overrides.hasOwnProperty('publicKey') ? overrides.publicKey! : relationshipsToOmit.has('PlatformPublicKeyInput') ? {} as PlatformPublicKeyInput : mockPlatformPublicKeyInput({}, relationshipsToOmit),
     };
 };
 
@@ -845,6 +846,37 @@ export const mockEditUserCapabilitiesInput = (overrides?: Partial<EditUserCapabi
     };
 };
 
+export const mockEnrollPlatformKeyInput = (overrides?: Partial<EnrollPlatformKeyInput>, _relationshipsToOmit: Set<string> = new Set()): EnrollPlatformKeyInput => {
+    const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
+    relationshipsToOmit.add('EnrollPlatformKeyInput');
+    return {
+        platformId: overrides && overrides.hasOwnProperty('platformId') ? overrides.platformId! : 'texo',
+        publicKey: overrides && overrides.hasOwnProperty('publicKey') ? overrides.publicKey! : relationshipsToOmit.has('PlatformPublicKeyInput') ? {} as PlatformPublicKeyInput : mockPlatformPublicKeyInput({}, relationshipsToOmit),
+        tenants: overrides && overrides.hasOwnProperty('tenants') ? overrides.tenants! : [relationshipsToOmit.has('EnrollPlatformKeyTenantInput') ? {} as EnrollPlatformKeyTenantInput : mockEnrollPlatformKeyTenantInput({}, relationshipsToOmit)],
+    };
+};
+
+export const mockEnrollPlatformKeyResponse = (overrides?: Partial<EnrollPlatformKeyResponse>, _relationshipsToOmit: Set<string> = new Set()): { __typename: 'EnrollPlatformKeyResponse' } & EnrollPlatformKeyResponse => {
+    const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
+    relationshipsToOmit.add('EnrollPlatformKeyResponse');
+    return {
+        __typename: 'EnrollPlatformKeyResponse',
+        status: overrides && overrides.hasOwnProperty('status') ? overrides.status! : PlatformKeyEnrollmentStatus.Conflict,
+        tenants: overrides && overrides.hasOwnProperty('tenants') ? overrides.tenants! : [relationshipsToOmit.has('TenantKeyEnrollment') ? {} as TenantKeyEnrollment : mockTenantKeyEnrollment({}, relationshipsToOmit)],
+    };
+};
+
+export const mockEnrollPlatformKeyTenantInput = (overrides?: Partial<EnrollPlatformKeyTenantInput>, _relationshipsToOmit: Set<string> = new Set()): EnrollPlatformKeyTenantInput => {
+    const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
+    relationshipsToOmit.add('EnrollPlatformKeyTenantInput');
+    return {
+        assertion: overrides && overrides.hasOwnProperty('assertion') ? overrides.assertion! : 'celer',
+        publicKey: overrides && overrides.hasOwnProperty('publicKey') ? overrides.publicKey! : relationshipsToOmit.has('PlatformPublicKeyInput') ? {} as PlatformPublicKeyInput : mockPlatformPublicKeyInput({}, relationshipsToOmit),
+        tenantId: overrides && overrides.hasOwnProperty('tenantId') ? overrides.tenantId! : 'urbs',
+        token: overrides && overrides.hasOwnProperty('token') ? overrides.token! : 'apostolus',
+    };
+};
+
 export const mockEpic = (overrides?: Partial<Epic>, _relationshipsToOmit: Set<string> = new Set()): { __typename: 'Epic' } & Epic => {
     const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
     relationshipsToOmit.add('Epic');
@@ -1170,6 +1202,7 @@ export const mockMutation = (overrides?: Partial<Mutation>, _relationshipsToOmit
         createDeploymentRequest: overrides && overrides.hasOwnProperty('createDeploymentRequest') ? overrides.createDeploymentRequest! : relationshipsToOmit.has('DeploymentRequest') ? {} as DeploymentRequest : mockDeploymentRequest({}, relationshipsToOmit),
         createDocument: overrides && overrides.hasOwnProperty('createDocument') ? overrides.createDocument! : relationshipsToOmit.has('Document') ? {} as Document : mockDocument({}, relationshipsToOmit),
         createEpic: overrides && overrides.hasOwnProperty('createEpic') ? overrides.createEpic! : relationshipsToOmit.has('Epic') ? {} as Epic : mockEpic({}, relationshipsToOmit),
+        createProductRelease: overrides && overrides.hasOwnProperty('createProductRelease') ? overrides.createProductRelease! : relationshipsToOmit.has('ProductRelease') ? {} as ProductRelease : mockProductRelease({}, relationshipsToOmit),
         createSubscriptions: overrides && overrides.hasOwnProperty('createSubscriptions') ? overrides.createSubscriptions! : [relationshipsToOmit.has('SubscriptionModel') ? {} as SubscriptionModel : mockSubscriptionModel({}, relationshipsToOmit)],
         createVotableFeature: overrides && overrides.hasOwnProperty('createVotableFeature') ? overrides.createVotableFeature! : relationshipsToOmit.has('VotableFeature') ? {} as VotableFeature : mockVotableFeature({}, relationshipsToOmit),
         createVotingRound: overrides && overrides.hasOwnProperty('createVotingRound') ? overrides.createVotingRound! : relationshipsToOmit.has('VotingRound') ? {} as VotingRound : mockVotingRound({}, relationshipsToOmit),
@@ -1195,6 +1228,7 @@ export const mockMutation = (overrides?: Partial<Mutation>, _relationshipsToOmit
         editUseCase: overrides && overrides.hasOwnProperty('editUseCase') ? overrides.editUseCase! : relationshipsToOmit.has('UseCase') ? {} as UseCase : mockUseCase({}, relationshipsToOmit),
         editUserCapabilities: overrides && overrides.hasOwnProperty('editUserCapabilities') ? overrides.editUserCapabilities! : relationshipsToOmit.has('User') ? {} as User : mockUser({}, relationshipsToOmit),
         editUserService: overrides && overrides.hasOwnProperty('editUserService') ? overrides.editUserService! : relationshipsToOmit.has('UserService') ? {} as UserService : mockUserService({}, relationshipsToOmit),
+        enrollPlatformKey: overrides && overrides.hasOwnProperty('enrollPlatformKey') ? overrides.enrollPlatformKey! : relationshipsToOmit.has('EnrollPlatformKeyResponse') ? {} as EnrollPlatformKeyResponse : mockEnrollPlatformKeyResponse({}, relationshipsToOmit),
         frontendErrorLog: overrides && overrides.hasOwnProperty('frontendErrorLog') ? overrides.frontendErrorLog! : false,
         generateManifest: overrides && overrides.hasOwnProperty('generateManifest') ? overrides.generateManifest! : relationshipsToOmit.has('Success') ? {} as Success : mockSuccess({}, relationshipsToOmit),
         giveDeploymentFeedback: overrides && overrides.hasOwnProperty('giveDeploymentFeedback') ? overrides.giveDeploymentFeedback! : relationshipsToOmit.has('Success') ? {} as Success : mockSuccess({}, relationshipsToOmit),
@@ -1229,6 +1263,7 @@ export const mockMutation = (overrides?: Partial<Mutation>, _relationshipsToOmit
         updateDocument: overrides && overrides.hasOwnProperty('updateDocument') ? overrides.updateDocument! : relationshipsToOmit.has('Document') ? {} as Document : mockDocument({}, relationshipsToOmit),
         updateEpic: overrides && overrides.hasOwnProperty('updateEpic') ? overrides.updateEpic! : relationshipsToOmit.has('Epic') ? {} as Epic : mockEpic({}, relationshipsToOmit),
         updatePlatformServiceMetadata: overrides && overrides.hasOwnProperty('updatePlatformServiceMetadata') ? overrides.updatePlatformServiceMetadata! : relationshipsToOmit.has('RegisteredPlatform') ? {} as RegisteredPlatform : mockRegisteredPlatform({}, relationshipsToOmit),
+        updateProductReleaseSection: overrides && overrides.hasOwnProperty('updateProductReleaseSection') ? overrides.updateProductReleaseSection! : relationshipsToOmit.has('ProductReleaseSection') ? {} as ProductReleaseSection : mockProductReleaseSection({}, relationshipsToOmit),
         updateRolePortal: overrides && overrides.hasOwnProperty('updateRolePortal') ? overrides.updateRolePortal! : relationshipsToOmit.has('RolePortal') ? {} as RolePortal : mockRolePortal({}, relationshipsToOmit),
         updateSSOGroupRolePortal: overrides && overrides.hasOwnProperty('updateSSOGroupRolePortal') ? overrides.updateSSOGroupRolePortal! : relationshipsToOmit.has('SsoGroupRolePortal') ? {} as SsoGroupRolePortal : mockSsoGroupRolePortal({}, relationshipsToOmit),
         updateServiceGroups: overrides && overrides.hasOwnProperty('updateServiceGroups') ? overrides.updateServiceGroups! : [relationshipsToOmit.has('ServiceGroup') ? {} as ServiceGroup : mockServiceGroup({}, relationshipsToOmit)],
@@ -1608,6 +1643,19 @@ export const mockPlatformProvider = (overrides?: Partial<PlatformProvider>, _rel
     };
 };
 
+export const mockPlatformPublicKeyInput = (overrides?: Partial<PlatformPublicKeyInput>, _relationshipsToOmit: Set<string> = new Set()): PlatformPublicKeyInput => {
+    const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
+    relationshipsToOmit.add('PlatformPublicKeyInput');
+    return {
+        alg: overrides && overrides.hasOwnProperty('alg') ? overrides.alg! : 'turba',
+        crv: overrides && overrides.hasOwnProperty('crv') ? overrides.crv! : 'alioqui',
+        kid: overrides && overrides.hasOwnProperty('kid') ? overrides.kid! : 'celer',
+        kty: overrides && overrides.hasOwnProperty('kty') ? overrides.kty! : 'tunc',
+        use: overrides && overrides.hasOwnProperty('use') ? overrides.use! : 'suus',
+        x: overrides && overrides.hasOwnProperty('x') ? overrides.x! : 'speculum',
+    };
+};
+
 export const mockPlatformTrialStatus = (overrides?: Partial<PlatformTrialStatus>, _relationshipsToOmit: Set<string> = new Set()): { __typename: 'PlatformTrialStatus' } & PlatformTrialStatus => {
     const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
     relationshipsToOmit.add('PlatformTrialStatus');
@@ -1617,6 +1665,54 @@ export const mockPlatformTrialStatus = (overrides?: Partial<PlatformTrialStatus>
         end_date: overrides && overrides.hasOwnProperty('end_date') ? overrides.end_date! : '2021-07-26T23:22:15.977Z',
         hub_status: overrides && overrides.hasOwnProperty('hub_status') ? overrides.hub_status! : DeploymentRequestHubStatus.Active,
         isBlacklisted: overrides && overrides.hasOwnProperty('isBlacklisted') ? overrides.isBlacklisted! : true,
+    };
+};
+
+export const mockProductRelease = (overrides?: Partial<ProductRelease>, _relationshipsToOmit: Set<string> = new Set()): { __typename: 'ProductRelease' } & ProductRelease => {
+    const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
+    relationshipsToOmit.add('ProductRelease');
+    return {
+        __typename: 'ProductRelease',
+        date: overrides && overrides.hasOwnProperty('date') ? overrides.date! : '2021-04-27T14:42:51.194Z',
+        description: overrides && overrides.hasOwnProperty('description') ? overrides.description! : 'cubo',
+        id: overrides && overrides.hasOwnProperty('id') ? overrides.id! : 'd8b43751-5d55-4768-8302-0985cf60804c',
+        sections: overrides && overrides.hasOwnProperty('sections') ? overrides.sections! : [relationshipsToOmit.has('ProductReleaseSection') ? {} as ProductReleaseSection : mockProductReleaseSection({}, relationshipsToOmit)],
+        title: overrides && overrides.hasOwnProperty('title') ? overrides.title! : 'acies',
+    };
+};
+
+export const mockProductReleaseConnection = (overrides?: Partial<ProductReleaseConnection>, _relationshipsToOmit: Set<string> = new Set()): { __typename: 'ProductReleaseConnection' } & ProductReleaseConnection => {
+    const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
+    relationshipsToOmit.add('ProductReleaseConnection');
+    return {
+        __typename: 'ProductReleaseConnection',
+        edges: overrides && overrides.hasOwnProperty('edges') ? overrides.edges! : [relationshipsToOmit.has('ProductReleaseEdge') ? {} as ProductReleaseEdge : mockProductReleaseEdge({}, relationshipsToOmit)],
+        pageInfo: overrides && overrides.hasOwnProperty('pageInfo') ? overrides.pageInfo! : relationshipsToOmit.has('PageInfo') ? {} as PageInfo : mockPageInfo({}, relationshipsToOmit),
+        totalCount: overrides && overrides.hasOwnProperty('totalCount') ? overrides.totalCount! : 389,
+    };
+};
+
+export const mockProductReleaseEdge = (overrides?: Partial<ProductReleaseEdge>, _relationshipsToOmit: Set<string> = new Set()): { __typename: 'ProductReleaseEdge' } & ProductReleaseEdge => {
+    const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
+    relationshipsToOmit.add('ProductReleaseEdge');
+    return {
+        __typename: 'ProductReleaseEdge',
+        cursor: overrides && overrides.hasOwnProperty('cursor') ? overrides.cursor! : 'iure',
+        node: overrides && overrides.hasOwnProperty('node') ? overrides.node! : relationshipsToOmit.has('ProductRelease') ? {} as ProductRelease : mockProductRelease({}, relationshipsToOmit),
+    };
+};
+
+export const mockProductReleaseSection = (overrides?: Partial<ProductReleaseSection>, _relationshipsToOmit: Set<string> = new Set()): { __typename: 'ProductReleaseSection' } & ProductReleaseSection => {
+    const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
+    relationshipsToOmit.add('ProductReleaseSection');
+    return {
+        __typename: 'ProductReleaseSection',
+        description: overrides && overrides.hasOwnProperty('description') ? overrides.description! : 'aliqua',
+        epics: overrides && overrides.hasOwnProperty('epics') ? overrides.epics! : [relationshipsToOmit.has('Epic') ? {} as Epic : mockEpic({}, relationshipsToOmit)],
+        id: overrides && overrides.hasOwnProperty('id') ? overrides.id! : 'c6e93af0-4fd1-4fbd-a5c2-cf1308b70d16',
+        latestVersion: overrides && overrides.hasOwnProperty('latestVersion') ? overrides.latestVersion! : 'suscipio',
+        product: overrides && overrides.hasOwnProperty('product') ? overrides.product! : FiligranProduct.Openaev,
+        shared_at: overrides && overrides.hasOwnProperty('shared_at') ? overrides.shared_at! : '2021-08-20T06:05:21.856Z',
     };
 };
 
@@ -1660,6 +1756,7 @@ export const mockQuery = (overrides?: Partial<Query>, _relationshipsToOmit: Set<
     relationshipsToOmit.add('Query');
     return {
         __typename: 'Query',
+        activeUnfinishedEpics: overrides && overrides.hasOwnProperty('activeUnfinishedEpics') ? overrides.activeUnfinishedEpics! : [relationshipsToOmit.has('Epic') ? {} as Epic : mockEpic({}, relationshipsToOmit)],
         adminRegisteredPlatforms: overrides && overrides.hasOwnProperty('adminRegisteredPlatforms') ? overrides.adminRegisteredPlatforms! : relationshipsToOmit.has('AdminRegisteredPlatformConnection') ? {} as AdminRegisteredPlatformConnection : mockAdminRegisteredPlatformConnection({}, relationshipsToOmit),
         apiTokens: overrides && overrides.hasOwnProperty('apiTokens') ? overrides.apiTokens! : [relationshipsToOmit.has('ApiToken') ? {} as ApiToken : mockApiToken({}, relationshipsToOmit)],
         bundleProducts: overrides && overrides.hasOwnProperty('bundleProducts') ? overrides.bundleProducts! : [PlatformIdentifier.Openaev],
@@ -1677,6 +1774,7 @@ export const mockQuery = (overrides?: Partial<Query>, _relationshipsToOmit: Set<
         document: overrides && overrides.hasOwnProperty('document') ? overrides.document! : relationshipsToOmit.has('Document') ? {} as Document : mockDocument({}, relationshipsToOmit),
         documentFacets: overrides && overrides.hasOwnProperty('documentFacets') ? overrides.documentFacets! : relationshipsToOmit.has('Facet') ? {} as Facet : mockFacet({}, relationshipsToOmit),
         documents: overrides && overrides.hasOwnProperty('documents') ? overrides.documents! : relationshipsToOmit.has('DocumentConnection') ? {} as DocumentConnection : mockDocumentConnection({}, relationshipsToOmit),
+        draftProductRelease: overrides && overrides.hasOwnProperty('draftProductRelease') ? overrides.draftProductRelease! : relationshipsToOmit.has('ProductRelease') ? {} as ProductRelease : mockProductRelease({}, relationshipsToOmit),
         epics: overrides && overrides.hasOwnProperty('epics') ? overrides.epics! : relationshipsToOmit.has('EpicConnection') ? {} as EpicConnection : mockEpicConnection({}, relationshipsToOmit),
         isPlatformRegistered: overrides && overrides.hasOwnProperty('isPlatformRegistered') ? overrides.isPlatformRegistered! : relationshipsToOmit.has('IsPlatformRegisteredResponse') ? {} as IsPlatformRegisteredResponse : mockIsPlatformRegisteredResponse({}, relationshipsToOmit),
         lastDeployedOverview: overrides && overrides.hasOwnProperty('lastDeployedOverview') ? overrides.lastDeployedOverview! : relationshipsToOmit.has('LastDeployedOverview') ? {} as LastDeployedOverview : mockLastDeployedOverview({}, relationshipsToOmit),
@@ -1692,6 +1790,7 @@ export const mockQuery = (overrides?: Partial<Query>, _relationshipsToOmit: Set<
         pendingUsers: overrides && overrides.hasOwnProperty('pendingUsers') ? overrides.pendingUsers! : relationshipsToOmit.has('UserConnection') ? {} as UserConnection : mockUserConnection({}, relationshipsToOmit),
         platformAssociatedOrganization: overrides && overrides.hasOwnProperty('platformAssociatedOrganization') ? overrides.platformAssociatedOrganization! : relationshipsToOmit.has('Organization') ? {} as Organization : mockOrganization({}, relationshipsToOmit),
         platformTrialStatus: overrides && overrides.hasOwnProperty('platformTrialStatus') ? overrides.platformTrialStatus! : relationshipsToOmit.has('PlatformTrialStatus') ? {} as PlatformTrialStatus : mockPlatformTrialStatus({}, relationshipsToOmit),
+        productReleases: overrides && overrides.hasOwnProperty('productReleases') ? overrides.productReleases! : relationshipsToOmit.has('ProductReleaseConnection') ? {} as ProductReleaseConnection : mockProductReleaseConnection({}, relationshipsToOmit),
         publicDocumentBySlug: overrides && overrides.hasOwnProperty('publicDocumentBySlug') ? overrides.publicDocumentBySlug! : relationshipsToOmit.has('Document') ? {} as Document : mockDocument({}, relationshipsToOmit),
         publicDocumentSlugsByServiceSlug: overrides && overrides.hasOwnProperty('publicDocumentSlugsByServiceSlug') ? overrides.publicDocumentSlugsByServiceSlug! : [relationshipsToOmit.has('PublicDocumentSlugInfo') ? {} as PublicDocumentSlugInfo : mockPublicDocumentSlugInfo({}, relationshipsToOmit)],
         publicDocuments: overrides && overrides.hasOwnProperty('publicDocuments') ? overrides.publicDocuments! : relationshipsToOmit.has('DocumentConnection') ? {} as DocumentConnection : mockDocumentConnection({}, relationshipsToOmit),
@@ -1702,6 +1801,8 @@ export const mockQuery = (overrides?: Partial<Query>, _relationshipsToOmit: Set<
         registeredProductVersions: overrides && overrides.hasOwnProperty('registeredProductVersions') ? overrides.registeredProductVersions! : [relationshipsToOmit.has('RegisteredProductVersion') ? {} as RegisteredProductVersion : mockRegisteredProductVersion({}, relationshipsToOmit)],
         registeredSaasPlatformData: overrides && overrides.hasOwnProperty('registeredSaasPlatformData') ? overrides.registeredSaasPlatformData! : relationshipsToOmit.has('SaasPlatformData') ? {} as SaasPlatformData : mockSaasPlatformData({}, relationshipsToOmit),
         rolePortals: overrides && overrides.hasOwnProperty('rolePortals') ? overrides.rolePortals! : [relationshipsToOmit.has('RolePortal') ? {} as RolePortal : mockRolePortal({}, relationshipsToOmit)],
+        saasManagerPlatformFacets: overrides && overrides.hasOwnProperty('saasManagerPlatformFacets') ? overrides.saasManagerPlatformFacets! : relationshipsToOmit.has('SaasManagerInstanceFacets') ? {} as SaasManagerInstanceFacets : mockSaasManagerInstanceFacets({}, relationshipsToOmit),
+        saasManagerPlatformQuickFilterCounts: overrides && overrides.hasOwnProperty('saasManagerPlatformQuickFilterCounts') ? overrides.saasManagerPlatformQuickFilterCounts! : [relationshipsToOmit.has('FacetBucket') ? {} as FacetBucket : mockFacetBucket({}, relationshipsToOmit)],
         saasManagerPlatforms: overrides && overrides.hasOwnProperty('saasManagerPlatforms') ? overrides.saasManagerPlatforms! : relationshipsToOmit.has('SaasPlatformConnection') ? {} as SaasPlatformConnection : mockSaasPlatformConnection({}, relationshipsToOmit),
         seoServiceInstance: overrides && overrides.hasOwnProperty('seoServiceInstance') ? overrides.seoServiceInstance! : relationshipsToOmit.has('SeoServiceInstance') ? {} as SeoServiceInstance : mockSeoServiceInstance({}, relationshipsToOmit),
         seoServiceInstanceMetadata: overrides && overrides.hasOwnProperty('seoServiceInstanceMetadata') ? overrides.seoServiceInstanceMetadata! : [relationshipsToOmit.has('SeoServiceInstanceMetadata') ? {} as SeoServiceInstanceMetadata : mockSeoServiceInstanceMetadata({}, relationshipsToOmit)],
@@ -1805,6 +1906,7 @@ export const mockRegisterPlatformInput = (overrides?: Partial<RegisterPlatformIn
         identifier: overrides && overrides.hasOwnProperty('identifier') ? overrides.identifier! : PlatformIdentifier.Openaev,
         organizationId: overrides && overrides.hasOwnProperty('organizationId') ? overrides.organizationId! : 'dbbeaee4-dfc3-4531-92ed-06f6747a3f39',
         platform: overrides && overrides.hasOwnProperty('platform') ? overrides.platform! : relationshipsToOmit.has('PlatformInput') ? {} as PlatformInput : mockPlatformInput({}, relationshipsToOmit),
+        publicKey: overrides && overrides.hasOwnProperty('publicKey') ? overrides.publicKey! : relationshipsToOmit.has('PlatformPublicKeyInput') ? {} as PlatformPublicKeyInput : mockPlatformPublicKeyInput({}, relationshipsToOmit),
     };
 };
 
@@ -1878,7 +1980,7 @@ export const mockRegisteredProductVersion = (overrides?: Partial<RegisteredProdu
     return {
         __typename: 'RegisteredProductVersion',
         created_at: overrides && overrides.hasOwnProperty('created_at') ? overrides.created_at! : '2021-01-15T03:18:26.145Z',
-        product: overrides && overrides.hasOwnProperty('product') ? overrides.product! : PlatformIdentifier.Openaev,
+        product: overrides && overrides.hasOwnProperty('product') ? overrides.product! : FiligranProduct.Openaev,
         version: overrides && overrides.hasOwnProperty('version') ? overrides.version! : 'agnitio',
     };
 };
@@ -1969,6 +2071,19 @@ export const mockSsoGroupRolePortal = (overrides?: Partial<SsoGroupRolePortal>, 
     };
 };
 
+export const mockSaasManagerInstanceFacets = (overrides?: Partial<SaasManagerInstanceFacets>, _relationshipsToOmit: Set<string> = new Set()): { __typename: 'SaasManagerInstanceFacets' } & SaasManagerInstanceFacets => {
+    const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
+    relationshipsToOmit.add('SaasManagerInstanceFacets');
+    return {
+        __typename: 'SaasManagerInstanceFacets',
+        contract_ends: overrides && overrides.hasOwnProperty('contract_ends') ? overrides.contract_ends! : [relationshipsToOmit.has('FacetBucket') ? {} as FacetBucket : mockFacetBucket({}, relationshipsToOmit)],
+        health: overrides && overrides.hasOwnProperty('health') ? overrides.health! : [relationshipsToOmit.has('FacetBucket') ? {} as FacetBucket : mockFacetBucket({}, relationshipsToOmit)],
+        hub_connections: overrides && overrides.hasOwnProperty('hub_connections') ? overrides.hub_connections! : [relationshipsToOmit.has('FacetBucket') ? {} as FacetBucket : mockFacetBucket({}, relationshipsToOmit)],
+        plans: overrides && overrides.hasOwnProperty('plans') ? overrides.plans! : [relationshipsToOmit.has('FacetBucket') ? {} as FacetBucket : mockFacetBucket({}, relationshipsToOmit)],
+        products: overrides && overrides.hasOwnProperty('products') ? overrides.products! : [relationshipsToOmit.has('FacetBucket') ? {} as FacetBucket : mockFacetBucket({}, relationshipsToOmit)],
+    };
+};
+
 export const mockSaasManagerInstanceIndexInput = (overrides?: Partial<SaasManagerInstanceIndexInput>, _relationshipsToOmit: Set<string> = new Set()): SaasManagerInstanceIndexInput => {
     const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
     relationshipsToOmit.add('SaasManagerInstanceIndexInput');
@@ -2029,6 +2144,15 @@ export const mockSaasPlatformConnection = (overrides?: Partial<SaasPlatformConne
         edges: overrides && overrides.hasOwnProperty('edges') ? overrides.edges! : [relationshipsToOmit.has('SaasPlatformEdge') ? {} as SaasPlatformEdge : mockSaasPlatformEdge({}, relationshipsToOmit)],
         pageInfo: overrides && overrides.hasOwnProperty('pageInfo') ? overrides.pageInfo! : relationshipsToOmit.has('PageInfo') ? {} as PageInfo : mockPageInfo({}, relationshipsToOmit),
         totalCount: overrides && overrides.hasOwnProperty('totalCount') ? overrides.totalCount! : 2322,
+    };
+};
+
+export const mockSaasPlatformContractEndRangeInput = (overrides?: Partial<SaasPlatformContractEndRangeInput>, _relationshipsToOmit: Set<string> = new Set()): SaasPlatformContractEndRangeInput => {
+    const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
+    relationshipsToOmit.add('SaasPlatformContractEndRangeInput');
+    return {
+        from: overrides && overrides.hasOwnProperty('from') ? overrides.from! : '2021-03-02T05:27:01.780Z',
+        to: overrides && overrides.hasOwnProperty('to') ? overrides.to! : '2021-06-04T03:08:53.438Z',
     };
 };
 
@@ -2283,17 +2407,6 @@ export const mockServiceInstanceFilter = (overrides?: Partial<ServiceInstanceFil
     };
 };
 
-export const mockServiceInstanceSubscription = (overrides?: Partial<ServiceInstanceSubscription>, _relationshipsToOmit: Set<string> = new Set()): { __typename: 'ServiceInstanceSubscription' } & ServiceInstanceSubscription => {
-    const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
-    relationshipsToOmit.add('ServiceInstanceSubscription');
-    return {
-        __typename: 'ServiceInstanceSubscription',
-        add: overrides && overrides.hasOwnProperty('add') ? overrides.add! : relationshipsToOmit.has('ServiceInstance') ? {} as ServiceInstance : mockServiceInstance({}, relationshipsToOmit),
-        delete: overrides && overrides.hasOwnProperty('delete') ? overrides.delete! : relationshipsToOmit.has('ServiceInstance') ? {} as ServiceInstance : mockServiceInstance({}, relationshipsToOmit),
-        edit: overrides && overrides.hasOwnProperty('edit') ? overrides.edit! : relationshipsToOmit.has('ServiceInstance') ? {} as ServiceInstance : mockServiceInstance({}, relationshipsToOmit),
-    };
-};
-
 export const mockServiceLink = (overrides?: Partial<ServiceLink>, _relationshipsToOmit: Set<string> = new Set()): { __typename: 'ServiceLink' } & ServiceLink => {
     const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
     relationshipsToOmit.add('ServiceLink');
@@ -2426,7 +2539,6 @@ export const mockSubscription = (overrides?: Partial<Subscription>, _relationshi
         __typename: 'Subscription',
         AdminUser: overrides && overrides.hasOwnProperty('AdminUser') ? overrides.AdminUser! : relationshipsToOmit.has('UserSubscription') ? {} as UserSubscription : mockUserSubscription({}, relationshipsToOmit),
         MeUser: overrides && overrides.hasOwnProperty('MeUser') ? overrides.MeUser! : relationshipsToOmit.has('MeUserSubscription') ? {} as MeUserSubscription : mockMeUserSubscription({}, relationshipsToOmit),
-        ServiceInstance: overrides && overrides.hasOwnProperty('ServiceInstance') ? overrides.ServiceInstance! : relationshipsToOmit.has('ServiceInstanceSubscription') ? {} as ServiceInstanceSubscription : mockServiceInstanceSubscription({}, relationshipsToOmit),
         User: overrides && overrides.hasOwnProperty('User') ? overrides.User! : relationshipsToOmit.has('UserSubscription') ? {} as UserSubscription : mockUserSubscription({}, relationshipsToOmit),
         UserPending: overrides && overrides.hasOwnProperty('UserPending') ? overrides.UserPending! : relationshipsToOmit.has('UserPendingSubscription') ? {} as UserPendingSubscription : mockUserPendingSubscription({}, relationshipsToOmit),
     };
@@ -2553,6 +2665,16 @@ export const mockTenantDetails = (overrides?: Partial<TenantDetails>, _relations
         tenantName: overrides && overrides.hasOwnProperty('tenantName') ? overrides.tenantName! : 'eos',
         token: overrides && overrides.hasOwnProperty('token') ? overrides.token! : 'tantillus',
         url: overrides && overrides.hasOwnProperty('url') ? overrides.url! : 'venio',
+    };
+};
+
+export const mockTenantKeyEnrollment = (overrides?: Partial<TenantKeyEnrollment>, _relationshipsToOmit: Set<string> = new Set()): { __typename: 'TenantKeyEnrollment' } & TenantKeyEnrollment => {
+    const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
+    relationshipsToOmit.add('TenantKeyEnrollment');
+    return {
+        __typename: 'TenantKeyEnrollment',
+        status: overrides && overrides.hasOwnProperty('status') ? overrides.status! : PlatformKeyEnrollmentStatus.Conflict,
+        tenantId: overrides && overrides.hasOwnProperty('tenantId') ? overrides.tenantId! : 'carmen',
     };
 };
 

@@ -4,12 +4,6 @@ enum UserServiceOrdering {
   first_name
   last_name
   email
-  service_name
-  service_provider
-  service_type
-  service_description
-  subscription_status
-  ordering
 }
 
 input UserServiceAddInput {

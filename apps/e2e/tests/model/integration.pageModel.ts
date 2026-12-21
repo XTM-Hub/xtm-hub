@@ -46,9 +46,11 @@ export default class IntegrationPage {
 
   async navigateToIntegrationsService() {
     await this.page.getByRole('button', { name: 'OpenCTI' }).click();
-    const integrationsLink = this.page.getByRole('link', {
-      name: 'Integrations',
-    });
+    // Scoped to the sidebar: the home cards are links too, and their name
+    // contains "OpenCTI - Integrations".
+    const integrationsLink = this.page
+      .getByRole('navigation')
+      .getByRole('link', { name: 'Integrations' });
     await integrationsLink.waitFor({ state: 'visible' });
     await integrationsLink.click();
     await this.page.waitForURL(/\/app\/service\/opencti_integrations\//);

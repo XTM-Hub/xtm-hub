@@ -26,7 +26,7 @@ const EditVotingRound = ({
 }) => {
   const t = useTranslate();
   const queryClient = useQueryClient();
-  const [openSheet, handleOpenSheet] = useSheetOpenState(open, onClose);
+  const sheet = useSheetOpenState(open, onClose);
 
   const handleError = (error: unknown) => {
     const errorMessage =
@@ -38,29 +38,25 @@ const EditVotingRound = ({
     });
   };
 
-  const { mutate: updateVotingRound } = useVotingRoundUpdateMutation(
-    portalGraphqlClient,
-    {
+  const { mutate: updateVotingRound, isPending: isUpdating } =
+    useVotingRoundUpdateMutation(portalGraphqlClient, {
       onSuccess: () => {
         showSnackbar({ severity: 'success', title: t('Utils.Success') });
         invalidateVotingRoundQueries(queryClient);
-        handleOpenSheet(false);
+        sheet.setOpen(false);
       },
       onError: handleError,
-    }
-  );
+    });
 
-  const { mutate: deleteVotingRound } = useVotingRoundDeleteMutation(
-    portalGraphqlClient,
-    {
+  const { mutate: deleteVotingRound, isPending: isDeleting } =
+    useVotingRoundDeleteMutation(portalGraphqlClient, {
       onSuccess: () => {
         showSnackbar({ severity: 'success', title: t('Utils.Success') });
         invalidateVotingRoundQueries(queryClient);
-        handleOpenSheet(false);
+        sheet.setOpen(false);
       },
       onError: handleError,
-    }
-  );
+    });
 
   const onUpdate = (values: z.infer<typeof votingRoundFormSchema>) => {
     updateVotingRound({
@@ -75,13 +71,12 @@ const EditVotingRound = ({
 
   return (
     <SheetWithPreventingDialog
+      busy={isUpdating || isDeleting}
       title={t('VotingRound.Actions.Edit')}
-      setOpen={handleOpenSheet}
-      open={openSheet}>
+      {...sheet}>
       <VotingRoundForm
         key={votingRound.id}
         votingRound={votingRound}
-        onClose={() => handleOpenSheet(false)}
         handleDelete={() => deleteVotingRound({ id: votingRound.id })}
         handleSubmit={onUpdate}
       />

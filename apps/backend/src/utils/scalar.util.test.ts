@@ -2,13 +2,14 @@ import type { ValueNode } from 'graphql';
 import { Kind } from 'graphql';
 import { toGlobalId } from 'graphql-relay/node/node.js';
 import { describe, expect, it } from 'vitest';
+import { BadRequestErrorCode } from './error/error.code';
 import { createRelayIdScalar } from './scalar.util';
 
 type TestId = string & { __brand: 'TestId' };
 
 describe('createRelayIdScalar', () => {
   const typeName = 'Foo';
-  const rawId = 'abc-123' as TestId;
+  const rawId = '1b4e28ba-2fa1-41d2-883f-0016d3cca427' as TestId;
   const globalId = toGlobalId(typeName, rawId);
   const scalar = createRelayIdScalar<TestId>(typeName);
 
@@ -62,6 +63,17 @@ describe('createRelayIdScalar', () => {
     it('should return the raw ID as-is if already decoded', () => {
       expect(scalar.parseValue(rawId)).toBe(rawId);
     });
+    it.each`
+      input                                 | description
+      ${`${typeName}:${rawId}`}             | ${'a type-prefixed identifier that is not base64 encoded'}
+      ${'not-a-uuid'}                       | ${'a free text'}
+      ${toGlobalId(typeName, 'not-a-uuid')} | ${'a global ID wrapping a free text'}
+      ${''}                                 | ${'an empty string'}
+    `('should refuse $description', ({ input }) => {
+      expect(() => scalar.parseValue(input)).toThrow(
+        BadRequestErrorCode.InvalidIdentifier
+      );
+    });
     it('should throw when the global ID encodes a different type', () => {
       const wrongGlobalId = toGlobalId('OtherType', rawId);
       expect(() => scalar.parseValue(wrongGlobalId)).toThrow(
@@ -95,6 +107,11 @@ describe('createRelayIdScalar', () => {
       expect(scalar.parseLiteral({ kind: Kind.STRING, value: rawId })).toBe(
         rawId
       );
+    });
+    it('should refuse a literal that is not a UUID', () => {
+      expect(() =>
+        scalar.parseLiteral({ kind: Kind.STRING, value: 'not-a-uuid' })
+      ).toThrow(BadRequestErrorCode.InvalidIdentifier);
     });
     it('should throw when the global ID encodes a different type', () => {
       const wrongGlobalId = toGlobalId('OtherType', rawId);

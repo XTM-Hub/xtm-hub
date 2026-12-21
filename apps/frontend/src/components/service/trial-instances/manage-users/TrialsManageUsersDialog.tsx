@@ -39,7 +39,6 @@ export const TrialsManageUsersDialog = ({
       {serviceInstanceId && (
         <TrialsManageUsersForm
           key={serviceInstanceId}
-          onCancel={() => setOpenSheet(false)}
           onCompleted={() => setOpenSheet(false)}
           organizationId={organizationId}
           serviceInstanceId={serviceInstanceId}

@@ -1,8 +1,11 @@
+import { z } from 'zod';
 import {
+  FiligranProduct,
   ManifestType,
   PlatformIdentifier,
 } from '../../__generated__/resolvers-types';
 import type ProductVersion from '../../model/kanel/public/ProductVersion';
+import { isProduct } from '../../server/endpoints/shared/product.util';
 import { logApp } from '../../utils/app-logger.util';
 import { BadRequestErrorCode } from '../../utils/error/error.code';
 import { BadRequestError } from '../../utils/error/error.util';
@@ -19,14 +22,43 @@ import { ManageProductVersionDomain } from './manage-product-version.domain';
 // (e.g. the public REST endpoints) still get every registered version.
 const LATEST_PRODUCT_VERSIONS_LIMIT = 5;
 
+// How far ahead of the Hub's clock a release date may be: the n8n caller and the Hub do not share a clock.
+const MAX_CLOCK_SKEW_MS = 5 * 60 * 1000;
+
+const parseReleasedAt = (releasedAt: unknown): Date | undefined => {
+  if (releasedAt === undefined || releasedAt === null) {
+    return undefined;
+  }
+
+  // The Date scalar has no serializer: it lets any JSON value through, so the value is checked here. The offset is
+  // required, a zone-less string would be read in the server's time zone.
+  const parsed = z.iso.datetime({ offset: true }).safeParse(releasedAt);
+  if (!parsed.success) {
+    throw BadRequestError(BadRequestErrorCode.InvalidReleaseDate, {
+      detail: 'releasedAt must be an ISO 8601 date-time with a time zone',
+    });
+  }
+
+  const date = new Date(parsed.data);
+  if (date.getTime() > Date.now() + MAX_CLOCK_SKEW_MS) {
+    throw BadRequestError(BadRequestErrorCode.InvalidReleaseDate, {
+      detail: "releasedAt is more than 5 minutes ahead of the Hub's clock",
+    });
+  }
+  return date;
+};
+
 export const ManageProductVersionApp = {
   handleNewProductVersion: async ({
     product,
     version,
+    releasedAt,
   }: {
-    product: PlatformIdentifier;
+    product: FiligranProduct;
     version: string;
+    releasedAt?: unknown;
   }): Promise<void> => {
+    const releaseDate = parseReleasedAt(releasedAt);
     ManifestFragmentHelper.validateProductVersion(version);
     // isLtsVersion only reads a lowercase suffix: -LTS.8 would be routed as non-LTS
     if (!isValidVersion(version)) {
@@ -35,13 +67,16 @@ export const ManageProductVersionApp = {
       });
     }
 
-    // OpenAEV is news feed only; LTS would pollute the libraries' version filter
-    if (product !== PlatformIdentifier.Openaev && !isLtsVersion(version)) {
-      await ManifestApp.requestManifestGeneration({
-        product,
-        version,
-        type: ManifestType.Connector,
-      });
+    // LTS would pollute the libraries' version filter
+    if (!isLtsVersion(version)) {
+      // Only OpenCTI has manifests
+      if (product === FiligranProduct.Opencti) {
+        await ManifestApp.requestManifestGeneration({
+          product: PlatformIdentifier.Opencti,
+          version,
+          type: ManifestType.Connector,
+        });
+      }
 
       await ManageProductVersionApp.registerProductVersion({
         product,
@@ -49,23 +84,27 @@ export const ManageProductVersionApp = {
       });
     }
 
-    void NewsFeedApp.createGithubReleaseNewsFeedItem({
-      product,
-      version,
-    }).catch((error) =>
-      logApp.error('Unable to create the GitHub release news feed item', {
-        error,
+    // Narrows to PlatformIdentifier; the news feed ignores products without a GitHub repository mapping
+    if (isProduct(product)) {
+      void NewsFeedApp.createGithubReleaseNewsFeedItem({
         product,
         version,
-      })
-    );
+        releasedAt: releaseDate,
+      }).catch((error) =>
+        logApp.error('Unable to create the GitHub release news feed item', {
+          error,
+          product,
+          version,
+        })
+      );
+    }
   },
 
   registerProductVersion: async ({
     product,
     version,
   }: {
-    product: PlatformIdentifier;
+    product: FiligranProduct;
     version: string;
   }): Promise<void> => {
     await ManageProductVersionDomain.registerProductVersion({

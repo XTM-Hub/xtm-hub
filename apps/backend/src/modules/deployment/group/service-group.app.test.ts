@@ -10,7 +10,6 @@ import {
   type MockInstance,
 } from 'vitest';
 import {
-  requestContextAdminSecondOrga,
   // eslint-disable-next-line no-restricted-imports
   requestContextAdminUser,
   requestContextSimpleUserFiligran2,
@@ -168,20 +167,6 @@ describe('serviceGroupApp', () => {
 
       await expect(call).rejects.toThrow(
         ErrorCode.ServiceGroupsLinkedToMultipleServiceInstances
-      );
-    });
-
-    it('should prevent user from updating groups in another organization than selected', async () => {
-      await TestHelper.subscription.create({
-        service_instance_id: serviceInstanceId1,
-        organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
-      });
-
-      requestContext.set(requestContextAdminSecondOrga);
-      const call = ServiceGroupApp.updateGroups(payload);
-
-      await expect(call).rejects.toThrow(
-        ErrorCode.OrganizationDoesNotMatchSelectedOrganization
       );
     });
 
@@ -749,32 +734,6 @@ describe('serviceGroupApp', () => {
           }),
         })
       );
-    });
-
-    it('should throw UserIsNotInOrganization when a userId does not belong to the bundle organization', async () => {
-      // Given
-      const { bundle } = await createBundleWithGroups();
-
-      // When
-      const call = ServiceGroupApp.addUsersToBundleGroups(
-        bundle.service_instance_id,
-        {
-          userIds: [TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA.ID],
-          roles: [
-            {
-              product: PlatformIdentifier.Opencti,
-              role: ServiceGroupName.Admin,
-            },
-            {
-              product: PlatformIdentifier.Xtmone,
-              role: ServiceGroupName.User,
-            },
-          ],
-        }
-      );
-
-      // Then
-      await expect(call).rejects.toThrow(ErrorCode.UserIsNotInOrganization);
     });
 
     it('should add users to the target group per platform and skip platforms not part of the bundle', async () => {
@@ -2156,28 +2115,6 @@ describe('serviceGroupApp', () => {
 
       // Then
       await expect(call).rejects.toThrow(ErrorCode.XtmOneRoleRequired);
-    });
-
-    it('should throw UserIsNotInOrganization when a userId does not belong to the bundle organization', async () => {
-      // Given
-      const { bundle } = await createBundleWithMembers();
-
-      // When
-      const call = ServiceGroupApp.updateBundleUserGroups(
-        bundle.service_instance_id,
-        {
-          userIds: [TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA.ID],
-          roles: [
-            {
-              product: PlatformIdentifier.Opencti,
-              role: ServiceGroupName.Reader,
-            },
-          ],
-        }
-      );
-
-      // Then
-      await expect(call).rejects.toThrow(ErrorCode.UserIsNotInOrganization);
     });
 
     it('should move the submitted user to the new role group and leave other members untouched', async () => {

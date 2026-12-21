@@ -7,7 +7,7 @@ import {
 } from '../../__generated__/resolvers-types';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { PortalContext } from '../../model/portal-context';
-import { Guarded } from '../../security/guarded/guarded.decorator';
+import { Guarded, Public } from '../../security/guarded/guarded.decorator';
 import { bypassOnlyGuard } from '../../security/guarded/guards/portal.guard';
 import { getErrorMessage } from '../../utils/error/error-guard.util';
 import {
@@ -17,12 +17,26 @@ import {
 } from '../../utils/error/error.code';
 import { mapToGraphQLError } from '../../utils/error/error.mapping';
 import { BadRequestError } from '../../utils/error/error.util';
+import { assertUuid } from '../../utils/uuid.util';
 import { DeploymentRequestDomain } from '../deployment/deployment.domain';
 import { ServiceGroupApp } from '../deployment/group/service-group.app';
-import { extractPlatformToken } from '../security-management/token/platform-token.util';
+import {
+  hasPlatformAssertion,
+  isPlatformAuthenticationError,
+} from '../security-management/token/platform-authentication.util';
+import {
+  PLATFORM_ASSERTION_HEADER,
+  PLATFORM_ID_HEADER,
+  PLATFORM_TOKEN_HEADER,
+} from '../security-management/token/platform-headers.const';
+import {
+  extractPlatformToken,
+  readHeaderValue,
+} from '../security-management/token/platform-token.util';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
 import { RegistrationApp } from './registration.app';
 import { RegistrationConnectivityApp } from './registration.connectivity.app';
+import { RegistrationEnrollKeyApp } from './registration.enroll-key.app';
 
 class RegistrationAdminQueries {
   @Guarded(bypassOnlyGuard())
@@ -50,6 +64,33 @@ class RegistrationAdminMutations {
         error,
         UnknownErrorCode.UnregisterPlatformUnknownError
       );
+    }
+  };
+}
+
+class RegistrationPlatformMutations {
+  // Public: the platform authenticates with the token of each registration and proves it holds the key it enrolls,
+  // which the app checks. The token and the assertion are read together on purpose, so authenticatePlatform (one or
+  // the other) does not apply.
+  @Public()
+  static readonly enrollPlatformKey: NonNullable<
+    MutationResolvers['enrollPlatformKey']
+  > = async (_, { input }, context: PortalContext) => {
+    try {
+      return await RegistrationEnrollKeyApp.enrollPlatformKey({
+        input,
+        credentials: {
+          platformId: readHeaderValue(context.req, PLATFORM_ID_HEADER),
+          token: readHeaderValue(context.req, PLATFORM_TOKEN_HEADER),
+          assertion: readHeaderValue(context.req, PLATFORM_ASSERTION_HEADER),
+        },
+      });
+    } catch (error) {
+      // A refused proof keeps its own code (PLATFORM_ASSERTION_INVALID): mapping it would leave only UNAUTHENTICATED.
+      if (isPlatformAuthenticationError(error)) {
+        throw error;
+      }
+      throw mapToGraphQLError(error, UnknownErrorCode.UnknownError);
     }
   };
 }
@@ -89,6 +130,7 @@ const resolvers: Resolvers = {
     },
     canUnregisterPlatform: async (_, { input }) => {
       try {
+        assertUuid(input.platformId);
         const response = await RegistrationApp.canUnregisterPlatform(input);
 
         return {
@@ -134,6 +176,7 @@ const resolvers: Resolvers = {
   },
   Mutation: {
     ...RegistrationAdminMutations,
+    ...RegistrationPlatformMutations,
     registerPlatform: async (_, { input }) => {
       try {
         const { id: decodedId, type: decodedType } = fromGlobalId(
@@ -152,7 +195,7 @@ const resolvers: Resolvers = {
         const payload = {
           ...input,
           // type may not be an OrganizationId, but can be a IsPlatformRegisteredOrganization
-          organizationId,
+          organizationId: assertUuid(organizationId),
         };
         return await RegistrationApp.registerPlatform(payload);
       } catch (error) {
@@ -215,7 +258,9 @@ const resolvers: Resolvers = {
         );
       }
       const token = extractPlatformToken(context.req);
-      if (!token) {
+      // The registration reads its own token below: an assertion the directive accepted could pair with the token of
+      // another trial. A trial registers with its deployment token, sending its public key in the input if it has one.
+      if (!token || hasPlatformAssertion(context.req)) {
         throw BadRequestError(UnknownErrorCode.UnknownError);
       }
       try {

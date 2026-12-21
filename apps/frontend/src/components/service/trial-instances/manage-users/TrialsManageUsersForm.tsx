@@ -1,8 +1,12 @@
 import { useUserListLocalstorage } from '@/components/admin/user/user-list-localstorage';
 import Loader from '@/components/Loader';
 import { AppCombobox } from '@/components/ui/AppCombobox';
+import { DrawerForm } from '@/components/ui/DrawerForm';
 import { Form, FormField } from '@/components/ui/form';
-import { SheetFooter } from '@/components/ui/sheet';
+import {
+  useDialogContext,
+  useReportBusy,
+} from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useKeepSelectedOptions } from '@/hooks/use-keep-selected-options';
 import { useTranslate } from '@/hooks/use-translate';
@@ -10,7 +14,7 @@ import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import { throwOnFirstLoadError } from '@/lib/query-client';
 import { toComboboxOptionIds } from '@/utils/design-system/combobox';
-import { Button } from '@filigran/design-system';
+import { Button, DrawerFooter } from '@filigran/design-system';
 import {
   FilterKey,
   type ServiceGroupsQuery,
@@ -37,7 +41,6 @@ const formSchema = z.object({
 });
 
 interface TrialsManageUsersFormProps {
-  onCancel: () => void;
   onCompleted: () => void;
   organizationId?: string;
   serviceInstanceId: string;
@@ -46,7 +49,6 @@ interface TrialsManageUsersFormProps {
 const getUserOptionValue = ({ value }: { value: string }) => value;
 
 export const TrialsManageUsersForm = ({
-  onCancel,
   organizationId,
   serviceInstanceId,
   onCompleted,
@@ -113,7 +115,6 @@ export const TrialsManageUsersForm = ({
     <TrialsManageUsersFormContent
       availableUsers={availableUsers}
       serviceGroups={openedServiceGroups}
-      onCancel={onCancel}
       onCompleted={onCompleted}
     />
   );
@@ -122,17 +123,16 @@ export const TrialsManageUsersForm = ({
 interface TrialsManageUsersFormContentProps {
   availableUsers: UsersQuery;
   serviceGroups: ServiceGroupsQuery;
-  onCancel: () => void;
   onCompleted: () => void;
 }
 
 const TrialsManageUsersFormContent = ({
   availableUsers,
   serviceGroups,
-  onCancel,
   onCompleted,
 }: TrialsManageUsersFormContentProps) => {
   const t = useTranslate();
+  const { handleCloseSheet } = useDialogContext();
   const queryClient = useQueryClient();
 
   const { mutate: updateServiceGroups, isPending: isInFlight } =
@@ -155,6 +155,7 @@ const TrialsManageUsersFormContent = ({
         });
       },
     });
+  useReportBusy(isInFlight);
 
   const onSubmit = (input: z.infer<typeof formSchema>) => {
     updateServiceGroups({
@@ -251,29 +252,25 @@ const TrialsManageUsersFormContent = ({
 
   return (
     <Form {...form}>
-      <form
-        className="w-full space-y-6"
-        onSubmit={form.handleSubmit(onSubmit)}>
+      <DrawerForm onSubmit={form.handleSubmit(onSubmit)}>
         {groupFields}
-        <SheetFooter>
-          <div className="flex gap-2">
-            <Button
-              {...analyticsId('trial_users_cancel')}
-              priority="secondary"
-              type="button"
-              onClick={onCancel}>
-              {t('Utils.Cancel')}
-            </Button>
-            <Button
-              {...analyticsId('trial_users_submit')}
-              disabled={!form.formState.isDirty}
-              loading={isInFlight}
-              type="submit">
-              {t('Utils.Validate')}
-            </Button>
-          </div>
-        </SheetFooter>
-      </form>
+        <DrawerFooter>
+          <Button
+            {...analyticsId('trial_users_cancel')}
+            priority="secondary"
+            type="button"
+            onClick={(e) => handleCloseSheet(e)}>
+            {t('Utils.Cancel')}
+          </Button>
+          <Button
+            {...analyticsId('trial_users_submit')}
+            disabled={!form.formState.isDirty}
+            loading={isInFlight}
+            type="submit">
+            {t('Utils.Validate')}
+          </Button>
+        </DrawerFooter>
+      </DrawerForm>
     </Form>
   );
 };

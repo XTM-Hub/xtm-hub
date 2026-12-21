@@ -1,0 +1,534 @@
+import { v4 as uuidv4 } from 'uuid';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { TestHelper } from '../../../tests/helper/test.helper';
+import {
+  FiligranProduct,
+  ProductReleaseStatus,
+  Timeline,
+} from '../../__generated__/resolvers-types';
+import { DocumentId } from '../../model/kanel/public/Document';
+import { EpicId, EpicMutator } from '../../model/kanel/public/Epic';
+import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
+import { ADMIN_UUID } from '../../portal.const';
+import { MinIOClient } from '../../thirdparty/minio/client';
+import {
+  AlreadyExistsErrorCode,
+  BadRequestErrorCode,
+} from '../../utils/error/error.code';
+import { assertUuid } from '../../utils/uuid.util';
+import { ProductReleaseApp } from './product-release.app';
+import {
+  PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+  ProductReleaseProducts,
+  ProductReleaseSectionDescriptionMaxLength,
+} from './product-release.const';
+import { ProductReleaseDomain } from './product-release.domain';
+import { productReleaseImageUrl } from './product-release.helper';
+
+const CREATED_AT = new Date('2026-12-01T10:00:00.000Z');
+const EXTERNAL_PUBLISHED_AT = new Date('2026-12-20T10:00:00.000Z');
+const SHARED_AT = new Date('2026-12-10T10:00:00.000Z');
+const SAVED_DESCRIPTION = '<p>Saved</p>';
+const UNKNOWN_EPIC_ID = '0f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b';
+
+describe('loadPublishedProductReleases', () => {
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('should ask the domain for a page between 1 and 20 releases', async () => {
+    // Given
+    const load = vi
+      .spyOn(ProductReleaseDomain, 'loadPublishedProductReleases')
+      .mockResolvedValue({ totalCount: 0, edges: [] });
+
+    // When
+    await ProductReleaseApp.loadPublishedProductReleases({
+      first: -1,
+      searchTerm: 'zebra',
+    });
+    await ProductReleaseApp.loadPublishedProductReleases({
+      first: 21,
+      searchTerm: 'zebra',
+    });
+
+    // Then
+    expect(load).toHaveBeenNthCalledWith(1, { first: 1, searchTerm: 'zebra' });
+    expect(load).toHaveBeenNthCalledWith(2, { first: 20, searchTerm: 'zebra' });
+  });
+});
+
+describe('getDate', () => {
+  it.each([
+    {
+      status: ProductReleaseStatus.Draft,
+      label: 'creation date',
+      expected: CREATED_AT,
+    },
+    {
+      status: ProductReleaseStatus.Published,
+      label: 'external publication date',
+      expected: EXTERNAL_PUBLISHED_AT,
+    },
+  ])(
+    'should return the $label when the release is $status',
+    ({ status, expected }) => {
+      // Given
+      const productRelease = {
+        status,
+        created_at: CREATED_AT,
+        external_published_at: EXTERNAL_PUBLISHED_AT,
+      };
+
+      // When
+      const result = ProductReleaseApp.getDate(productRelease);
+
+      // Then
+      expect(result).toEqual(expected);
+    }
+  );
+});
+
+describe('createProductRelease', () => {
+  afterEach(async () => {
+    await TestHelper.productRelease.delete({
+      status: ProductReleaseStatus.Draft,
+    });
+  });
+
+  it('should create a draft with one empty section per product of a release when no draft exists', async () => {
+    // When
+    const productRelease = await ProductReleaseApp.createProductRelease();
+
+    // Then
+    const sections = await TestHelper.productReleaseSection.loadAll({
+      product_release_id: productRelease.id,
+    });
+    expect(
+      sections
+        .map(({ product, description, shared_at }) => ({
+          product,
+          description,
+          shared_at,
+        }))
+        .sort((a, b) => a.product.localeCompare(b.product))
+    ).toEqual(
+      [...ProductReleaseProducts].sort().map((product) => ({
+        product,
+        description: '',
+        shared_at: null,
+      }))
+    );
+  });
+
+  it('should refuse with PRODUCT_RELEASE_DRAFT_ALREADY_EXISTS when a draft exists', async () => {
+    // Given
+    await TestHelper.productRelease.create({
+      status: ProductReleaseStatus.Draft,
+    });
+
+    // When
+    const creation = ProductReleaseApp.createProductRelease();
+
+    // Then
+    await expect(creation).rejects.toThrow(
+      AlreadyExistsErrorCode.ProductReleaseDraftAlreadyExists
+    );
+  });
+
+  it('should create one draft only when two creations run concurrently', async () => {
+    // When
+    const results = await Promise.allSettled([
+      ProductReleaseApp.createProductRelease(),
+      ProductReleaseApp.createProductRelease(),
+    ]);
+
+    // Then
+    expect(
+      results
+        .map((result) =>
+          result.status === 'rejected' ? result.reason.message : 'created'
+        )
+        .sort()
+    ).toEqual(
+      [
+        'created',
+        AlreadyExistsErrorCode.ProductReleaseDraftAlreadyExists,
+      ].sort()
+    );
+  });
+});
+
+describe('updateSection', () => {
+  const createdEpicIds: EpicId[] = [];
+
+  const givenEpic = async (data: EpicMutator = {}) => {
+    const epic = await TestHelper.epic.create({
+      uploader_id: ADMIN_UUID,
+      products: [FiligranProduct.Opencti],
+      ...data,
+    });
+    if (!epic) {
+      throw new Error('The epic was not created');
+    }
+    createdEpicIds.push(epic.id);
+    return epic;
+  };
+
+  const givenSection = async ({
+    status = ProductReleaseStatus.Draft,
+    shared_at = null,
+  }: {
+    status?: ProductReleaseStatus;
+    shared_at?: Date | null;
+  } = {}) => {
+    const release = await TestHelper.productRelease.create({
+      status,
+      external_published_at:
+        status === ProductReleaseStatus.Published
+          ? EXTERNAL_PUBLISHED_AT
+          : null,
+    });
+    return TestHelper.productReleaseSection.create({
+      product_release_id: release.id,
+      product: FiligranProduct.Opencti,
+      description: SAVED_DESCRIPTION,
+      shared_at,
+    });
+  };
+
+  afterEach(async () => {
+    await TestHelper.productRelease.delete({
+      status: ProductReleaseStatus.Draft,
+    });
+    await TestHelper.productRelease.delete({
+      external_published_at: EXTERNAL_PUBLISHED_AT,
+    });
+    for (const id of createdEpicIds.splice(0)) {
+      await TestHelper.epic.delete({ id });
+    }
+  });
+
+  it('should save the sanitized description when the section is not shared', async () => {
+    // Given
+    const section = await givenSection();
+
+    // When
+    const updated = await ProductReleaseApp.updateSection({
+      id: section.id,
+      description: '<p>New <b>OpenCTI</b></p><script>alert(1)</script>',
+      epicIds: [],
+    });
+
+    // Then
+    expect(updated).toMatchObject({
+      id: section.id,
+      description: '<p>New <b>OpenCTI</b></p>',
+    });
+  });
+
+  it('should replace the linked epics of the section when epics are already linked', async () => {
+    // Given
+    const section = await givenSection();
+    const previous = await givenEpic();
+    const next = await givenEpic();
+    await TestHelper.productReleaseSectionEpic.create({
+      product_release_section_id: section.id,
+      epic_id: previous.id,
+    });
+
+    // When
+    await ProductReleaseApp.updateSection({
+      id: section.id,
+      description: SAVED_DESCRIPTION,
+      epicIds: [next.id, next.id],
+    });
+
+    // Then
+    const links = await TestHelper.productReleaseSectionEpic.loadAll({
+      product_release_section_id: section.id,
+    });
+    expect(links).toMatchObject([
+      { product_release_section_id: section.id, epic_id: next.id },
+    ]);
+  });
+
+  it.each([
+    {
+      label: 'the section is shared',
+      section: { shared_at: SHARED_AT },
+    },
+    {
+      label: 'the release is published',
+      section: { status: ProductReleaseStatus.Published },
+    },
+  ])(
+    'should refuse with PRODUCT_RELEASE_SECTION_SHARED when $label',
+    async ({ section: sectionState }) => {
+      // Given
+      const section = await givenSection(sectionState);
+
+      // When
+      const update = ProductReleaseApp.updateSection({
+        id: section.id,
+        description: 'Too late',
+        epicIds: [],
+      });
+
+      // Then
+      await expect(update).rejects.toThrow(
+        BadRequestErrorCode.ProductReleaseSectionShared
+      );
+    }
+  );
+
+  it.each([
+    { length: ProductReleaseSectionDescriptionMaxLength, saved: true },
+    { length: ProductReleaseSectionDescriptionMaxLength + 1, saved: false },
+  ])(
+    'should answer saved=$saved when the sanitized description is $length characters long',
+    async ({ length, saved }) => {
+      // Given
+      const section = await givenSection();
+      const description = `<p>${'a'.repeat(length - '<p></p>'.length)}</p><script>${'b'.repeat(100)}</script>`;
+
+      // When
+      const update = ProductReleaseApp.updateSection({
+        id: section.id,
+        description,
+        epicIds: [],
+      }).then(
+        () => 'saved',
+        (error: Error) => error.message
+      );
+
+      // Then
+      expect(await update).toBe(
+        saved
+          ? 'saved'
+          : BadRequestErrorCode.ProductReleaseSectionDescriptionTooLong
+      );
+    }
+  );
+
+  it.each([
+    { label: 'inactive', epic: { active: false } },
+    { label: 'finished', epic: { timeline: Timeline.Finished } },
+    {
+      label: 'of another product',
+      epic: { products: [FiligranProduct.Openaev] },
+    },
+  ])(
+    'should refuse with INVALID_PRODUCT_RELEASE_EPIC when an epic is $label',
+    async ({ epic: epicData }) => {
+      // Given
+      const section = await givenSection();
+      const valid = await givenEpic();
+      const invalid = await givenEpic(epicData);
+
+      // When
+      const update = ProductReleaseApp.updateSection({
+        id: section.id,
+        description: SAVED_DESCRIPTION,
+        epicIds: [valid.id, invalid.id],
+      });
+
+      // Then
+      await expect(update).rejects.toThrow(
+        BadRequestErrorCode.InvalidProductReleaseEpic
+      );
+    }
+  );
+
+  it.each([
+    { label: 'inactive', epic: { active: false } },
+    { label: 'finished', epic: { timeline: Timeline.Finished } },
+  ])(
+    'should keep an epic already linked to the section when it has become $label',
+    async ({ epic: epicData }) => {
+      // Given
+      const section = await givenSection();
+      const linked = await givenEpic(epicData);
+      await TestHelper.productReleaseSectionEpic.create({
+        product_release_section_id: section.id,
+        epic_id: linked.id,
+      });
+
+      // When
+      await ProductReleaseApp.updateSection({
+        id: section.id,
+        description: SAVED_DESCRIPTION,
+        epicIds: [linked.id],
+      });
+
+      // Then
+      const links = await TestHelper.productReleaseSectionEpic.loadAll({
+        product_release_section_id: section.id,
+      });
+      expect(links).toMatchObject([
+        { product_release_section_id: section.id, epic_id: linked.id },
+      ]);
+    }
+  );
+
+  it.each([
+    { label: 'not a uuid', epicId: 'not-a-uuid' },
+    { label: 'unknown', epicId: UNKNOWN_EPIC_ID },
+  ])(
+    'should refuse with INVALID_PRODUCT_RELEASE_EPIC when an epic id is $label',
+    async ({ epicId }) => {
+      // Given
+      const section = await givenSection();
+
+      // When
+      const update = ProductReleaseApp.updateSection({
+        id: section.id,
+        description: SAVED_DESCRIPTION,
+        epicIds: [epicId],
+      });
+
+      // Then
+      await expect(update).rejects.toThrow(
+        BadRequestErrorCode.InvalidProductReleaseEpic
+      );
+    }
+  );
+
+  it('should keep the saved description when the epics are refused', async () => {
+    // Given
+    const section = await givenSection();
+
+    // When
+    await ProductReleaseApp.updateSection({
+      id: section.id,
+      description: 'Not saved',
+      epicIds: [UNKNOWN_EPIC_ID],
+    }).catch(() => undefined);
+
+    // Then
+    const [saved] = await TestHelper.productReleaseSection.loadAll({
+      id: section.id,
+    });
+    expect(saved).toMatchObject({ description: SAVED_DESCRIPTION });
+  });
+});
+
+describe('images missing from a description', () => {
+  const REMOVED_IMAGE_MINIO_NAME = 'removed-release-image';
+
+  const createdReleaseIds: ProductReleaseId[] = [];
+
+  const givenDraft = async (description?: string | null) => {
+    const release = await TestHelper.productRelease.create({
+      status: ProductReleaseStatus.Draft,
+      description,
+    });
+    createdReleaseIds.push(release.id);
+    return release;
+  };
+
+  const givenSectionWithImages = async (
+    description: (keptId: DocumentId) => string
+  ) => {
+    const keptId = assertUuid<DocumentId>(uuidv4());
+    const release = await givenDraft();
+    const section = await TestHelper.productReleaseSection.create({
+      product_release_id: release.id,
+      description: description(keptId),
+    });
+    await TestHelper.productReleaseImage.create(
+      { product_release_section_id: section.id },
+      { id: keptId }
+    );
+    await TestHelper.productReleaseImage.create({
+      product_release_section_id: section.id,
+    });
+    return { section, keptId };
+  };
+
+  const loadImageIds = async () =>
+    (
+      await TestHelper.document.loadAll({
+        type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+      })
+    ).map(({ id }) => id);
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    for (const id of createdReleaseIds.splice(0)) {
+      await TestHelper.productRelease.delete({ id });
+    }
+    await TestHelper.document.delete({
+      type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+    });
+  });
+
+  it('should delete only the section image the description no longer shows when it still shows the other one', async () => {
+    // Given
+    vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
+    const { section, keptId } = await givenSectionWithImages(
+      (id) => `<p><img src="${productReleaseImageUrl(id)}" alt="diagram"></p>`
+    );
+
+    // When
+    await ProductReleaseApp.deleteSectionImagesMissingFromDescription(
+      section.id
+    );
+
+    // Then
+    expect(await loadImageIds()).toEqual([keptId]);
+  });
+
+  it.each([
+    { label: 'no image', description: 'No image left' },
+    { label: 'no description', description: null },
+  ])(
+    'should delete every image of the release when the release shows $label',
+    async ({ description }) => {
+      // Given
+      vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
+      const release = await givenDraft(description);
+      await TestHelper.productReleaseImage.create({
+        product_release_id: release.id,
+      });
+      await TestHelper.productReleaseImage.create({
+        product_release_id: release.id,
+      });
+
+      // When
+      await ProductReleaseApp.deleteReleaseImagesMissingFromDescription(
+        release.id
+      );
+
+      // Then
+      expect(await loadImageIds()).toEqual([]);
+    }
+  );
+
+  it('should delete the stored file of the release image the description no longer shows', async () => {
+    // Given
+    const deleteFile = vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
+    const keptId = assertUuid<DocumentId>(uuidv4());
+    const release = await givenDraft(
+      `![diagram](${productReleaseImageUrl(keptId)})`
+    );
+    await TestHelper.productReleaseImage.create(
+      { product_release_id: release.id },
+      { id: keptId }
+    );
+    await TestHelper.productReleaseImage.create(
+      { product_release_id: release.id },
+      { minio_name: REMOVED_IMAGE_MINIO_NAME }
+    );
+
+    // When
+    await ProductReleaseApp.deleteReleaseImagesMissingFromDescription(
+      release.id
+    );
+
+    // Then
+    expect(deleteFile).toHaveBeenCalledExactlyOnceWith(
+      REMOVED_IMAGE_MINIO_NAME
+    );
+  });
+});

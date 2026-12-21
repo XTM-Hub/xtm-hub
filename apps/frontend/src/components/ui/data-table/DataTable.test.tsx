@@ -67,6 +67,7 @@ const SECOND_FILTER_TEST_ID = 'second-filter';
 const SWITCH_TEST_ID = 'switch';
 const ACTIONS_TEST_ID = 'actions';
 const SEARCH_TRACK_CLASSES = ['w-full', 'sm:w-65'];
+const WIDE_SEARCH_TRACK_CLASS = 'sm:w-90';
 const FILTER_CLASSES = ['*:w-full', 'sm:*:w-50'];
 const SPACING_CLASS = 'pt-2';
 const ROW_ANALYTICS_ID: AnalyticsElementId = 'resource_open';
@@ -951,6 +952,23 @@ describe('DataTableToolbar', () => {
 
     // Then
     expect(track).toHaveClass(...SEARCH_TRACK_CLASSES);
+  });
+
+  it('should widen the search track with searchClassName', () => {
+    // Given
+    testRender(
+      <DataTableToolbar
+        search={<input data-testid={SEARCH_TEST_ID} />}
+        searchClassName={WIDE_SEARCH_TRACK_CLASS}
+      />
+    );
+
+    // When
+    const track = screen.getByTestId(SEARCH_TEST_ID).parentElement;
+
+    // Then
+    expect(track).toHaveClass('w-full', WIDE_SEARCH_TRACK_CLASS);
+    expect(track).not.toHaveClass(SEARCH_TRACK_CLASSES[1]);
   });
 
   it('should size each filter to 200px', () => {

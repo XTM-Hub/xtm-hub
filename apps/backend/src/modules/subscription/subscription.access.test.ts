@@ -10,33 +10,10 @@ import {
   SubscriptionFilterKey,
   SubscriptionOrdering,
 } from '../../__generated__/resolvers-types';
-import {
-  ForbiddenErrorCode,
-  NotFoundErrorCode,
-  UnauthenticatedErrorCode,
-} from '../../utils/error/error.code';
 import { subscriptionApp } from './subscription.app';
 import { SubscriptionDomain } from './subscription.domain';
 
 const FIXTURE = TEST_SUBSCRIPTIONS.FILIGRAN_COMMUNITY;
-
-const ORGANIZATION_MEMBERS = {
-  anonymous: UnauthenticatedErrorCode.Unauthenticated,
-  user: 'allowed',
-  memberWithoutCapability: 'allowed',
-  otherOrganization: 'allowed',
-  nonMember: NotFoundErrorCode.NotFound,
-  admin: 'allowed',
-} as const;
-
-const ADMIN_ONLY = {
-  anonymous: UnauthenticatedErrorCode.Unauthenticated,
-  user: ForbiddenErrorCode.ForbiddenAccess,
-  memberWithoutCapability: ForbiddenErrorCode.ForbiddenAccess,
-  otherOrganization: ForbiddenErrorCode.ForbiddenAccess,
-  nonMember: ForbiddenErrorCode.ForbiddenAccess,
-  admin: 'allowed',
-} as const;
 
 const noCleanup = () => Promise.resolve();
 
@@ -53,7 +30,8 @@ describe('subscriptions query', () => {
       }
     }`,
     guarded: () => vi.spyOn(subscriptionApp, 'loadSubscriptions'),
-    expected: ORGANIZATION_MEMBERS,
+    // orgGuard with capabilities [] (membership only)
+    expected: TestHelper.expectedAccess.LOGGED_IN,
     prepare: () =>
       Promise.resolve({
         variables: {
@@ -69,8 +47,9 @@ describe('subscriptions query', () => {
         expectedData: {
           subscriptions: { totalCount: 1 },
         },
-        expectedDataByRow: {
-          otherOrganization: { subscriptions: { totalCount: 0 } },
+        expectedDataByPersona: {
+          secondOrgaAdmin: { subscriptions: { totalCount: 0 } },
+          'secondOrgaAdmin.token': { subscriptions: { totalCount: 0 } },
         },
         cleanup: noCleanup,
       }),
@@ -87,12 +66,16 @@ describe('subscriptionById query', () => {
         SubscriptionDomain,
         'loadSubscriptionWithOrganizationAndCapabilitiesBy'
       ),
-    expected: ORGANIZATION_MEMBERS,
+    // orgGuard with capabilities [] (membership only)
+    expected: TestHelper.expectedAccess.LOGGED_IN,
     prepare: () =>
       Promise.resolve({
         variables: { subscriptionId: FIXTURE.ID },
         expectedData: { subscriptionById: { __typename: 'SubscriptionModel' } },
-        expectedDataByRow: { otherOrganization: { subscriptionById: null } },
+        expectedDataByPersona: {
+          secondOrgaAdmin: { subscriptionById: null },
+          'secondOrgaAdmin.token': { subscriptionById: null },
+        },
         cleanup: noCleanup,
       }),
   });
@@ -104,7 +87,7 @@ describe('createSubscriptions mutation', () => {
       createSubscriptions(input: $input) { __typename }
     }`,
     guarded: () => vi.spyOn(subscriptionApp, 'subscribeOrganizationsToService'),
-    expected: ADMIN_ONLY,
+    expected: TestHelper.expectedAccess.PLATFORM_ADMIN_ONLY,
     prepare: () =>
       Promise.resolve({
         variables: {
@@ -132,7 +115,7 @@ describe('updateSubscription mutation', () => {
       updateSubscription(subscription_id: $subscriptionId, input: $input) { __typename }
     }`,
     guarded: () => vi.spyOn(subscriptionApp, 'updateSubscription'),
-    expected: ADMIN_ONLY,
+    expected: TestHelper.expectedAccess.PLATFORM_ADMIN_ONLY,
     prepare: async () => {
       const subscription = await TestHelper.subscription.create({
         organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
@@ -159,7 +142,7 @@ describe('deleteSubscriptions mutation', () => {
       deleteSubscriptions(subscription_ids: $subscriptionIds) { __typename }
     }`,
     guarded: () => vi.spyOn(subscriptionApp, 'deleteSubscriptions'),
-    expected: ADMIN_ONLY,
+    expected: TestHelper.expectedAccess.PLATFORM_ADMIN_ONLY,
     prepare: async () => {
       const subscription = await TestHelper.subscription.create({
         organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,

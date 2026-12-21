@@ -104,4 +104,17 @@ describe('RegisteredPlatformsSection', () => {
 
     expect(screen.getAllByTestId('registered-platform-card')).toHaveLength(3);
   });
+
+  it('should title the homepage with the welcome message as its h1', async () => {
+    // When
+    await renderSection([buildRegisteredPlatform()], 'Ada');
+
+    // Then
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: 'PublicHomePage.XtmPlatform.LabelWithName',
+      })
+    ).toBeInTheDocument();
+  });
 });

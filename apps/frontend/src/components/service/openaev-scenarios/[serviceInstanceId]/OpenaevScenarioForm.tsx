@@ -143,6 +143,7 @@ export const OpenaevScenarioForm = ({
 
   return (
     <AutoForm
+      drawer
       onSubmit={(values, _methods) => {
         onSubmit(values as OpenAEVScenarioFormValues);
       }}

@@ -1,6 +1,10 @@
 import { toGlobalId } from 'graphql-relay/node/node.js';
 import { v4 as uuidv4 } from 'uuid';
-import { db, paginate } from '../../../knexfile';
+import {
+  db,
+  NEWS_FEED_CREATION_DATE_ORDERING,
+  paginate,
+} from '../../../knexfile';
 import {
   NewsFeedItemConnection,
   NewsFeedItemMetadataKey,
@@ -95,6 +99,7 @@ const buildBlogpostMetadata = (
 const insertNewsFeedItem = async ({
   item,
   buildMetadata,
+  creationDate = new Date(),
 }: {
   item: Pick<
     NewsFeedItemInitializer,
@@ -103,10 +108,11 @@ const insertNewsFeedItem = async ({
   buildMetadata: (
     id: NewsFeedItemId
   ) => { key: NewsFeedItemMetadataKey; value: string }[];
+  creationDate?: Date;
 }): Promise<NewsFeedItem> => {
   const id = uuidv4() as NewsFeedItemId;
   const [newsFeedItem] = await db<NewsFeedItem>('NewsFeedItem')
-    .insert({ id, ...item, creation_date: new Date() })
+    .insert({ id, ...item, creation_date: creationDate })
     .returning('*');
 
   if (!newsFeedItem) {
@@ -277,12 +283,15 @@ export const NewsFeedDomain = {
     platformIdentifier,
     title,
     productVersion,
+    creationDate,
   }: {
     platformIdentifier: PlatformIdentifier;
     title: string;
     productVersion: string;
+    creationDate?: Date;
   }): Promise<NewsFeedItem> =>
     insertNewsFeedItem({
+      creationDate,
       item: {
         type: NewsFeedItemType.GithubRelease,
         platform_identifier: platformIdentifier,
@@ -389,7 +398,7 @@ export const NewsFeedDomain = {
     return paginate<NewsFeedItem, NewsFeedItemConnection>('NewsFeedItem', {
       first,
       after: after ?? undefined,
-      orderBy: 'creation_date',
+      orderBy: NEWS_FEED_CREATION_DATE_ORDERING,
       orderMode: 'desc',
     });
   },

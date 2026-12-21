@@ -158,8 +158,7 @@ export const UserOrganizationApp = {
       });
       emailsToProvision.push(email);
     }
-    // A token reaches existing members only: a new membership would outlive it, as addUser would
-    // (API_TOKEN_DENIED_FIELDS)
+    // A token reaches existing members only: a new membership would outlive it, as it would with addUser
     if (emailsToProvision.length > 0 && requestContext.get()?.apiToken) {
       throw new Error(ForbiddenErrorCode.NotAllowedWithApiToken);
     }
@@ -182,9 +181,6 @@ export const UserOrganizationApp = {
     organizationId: OrganizationId;
     capabilities: OrganizationCapability[];
   }): Promise<OrganizationMemberContact[]> => {
-    const user = requestContext.requireUser();
-    await securityGuard.assertUserIsInOrganization(user, organizationId);
-
     return UserDomain.loadUsersByCapabilitiesInOrganization(
       organizationId,
       capabilities
@@ -195,8 +191,6 @@ export const UserOrganizationApp = {
     organization_id: OrganizationId
   ): Promise<UserLoadUserBy> => {
     const user = requestContext.requireUser();
-
-    await securityGuard.assertUserIsInOrganization(user, organization_id);
 
     const updatedUser = await UserDomain.updateUser(user.id, {
       selected_organization_id: organization_id,
@@ -226,14 +220,6 @@ export const UserOrganizationApp = {
     if (userId === user.id) {
       throw new Error(ErrorCode.CantRemoveYourselfFromOrgaError);
     }
-
-    await securityGuard.assertUserCapabilities(
-      [
-        OrganizationCapability.AdministrateOrganization,
-        OrganizationCapability.ManageAccess,
-      ],
-      organizationId
-    );
 
     await UserOrganizationApp.assertOrganizationIsNotPersonalSpace(
       organizationId,
@@ -308,15 +294,7 @@ export const UserOrganizationApp = {
     userId: UserId;
     organizationId: OrganizationId;
   }): Promise<UserLoadUserBy | null> => {
-    await securityGuard.assertUserCapabilities(
-      [
-        OrganizationCapability.AdministrateOrganization,
-        OrganizationCapability.ManageAccess,
-      ],
-      organizationId
-    );
-
-    await withTransaction(async () => {
+    const accepted = await withTransaction(async () => {
       const pendingUser =
         await UserOrganizationPendingDomain.lockUserOrganizationPending(
           userId,
@@ -324,15 +302,21 @@ export const UserOrganizationApp = {
         );
 
       if (!pendingUser) {
-        return;
+        return undefined;
       }
 
-      await UserHelper.acceptPendingUserWithCapabilities({
+      return UserHelper.acceptPendingUserInDatabase({
         user_id: userId,
         organization_id: organizationId,
         orgCapabilities: [],
       });
     });
+    if (accepted) {
+      await UserHelper.publishAcceptedUser({
+        ...accepted,
+        organization_id: organizationId,
+      });
+    }
 
     const user = await UserDomain.loadUserBy({
       'User.id': userId,

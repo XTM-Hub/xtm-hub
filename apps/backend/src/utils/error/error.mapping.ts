@@ -1,4 +1,4 @@
-import { toError } from './error-guard.util';
+import { isDatabaseDataException, toError } from './error-guard.util';
 import {
   AlreadyExistsErrorCode,
   BadRequestErrorCode,
@@ -58,6 +58,12 @@ export const mapToGraphQLError = (
   customUnknownErrorCode: UnknownErrorCode = UnknownErrorCode.UnknownError
 ): CustomApolloError => {
   const normalizedError = toError(error);
+  // The database refused a value of the request: the client's mistake, and its message never leaves the server
+  if (isDatabaseDataException(error)) {
+    return BadRequestError(BadRequestErrorCode.InvalidInput, {
+      detail: normalizedError,
+    });
+  }
   const code = normalizedError.message;
   for (const [mapping, errorBuilder] of errorSetMapping) {
     if (mapping.has(code)) {

@@ -46,7 +46,6 @@ const UserListPage = ({ organization }: UserListPageProps) => {
 
   return (
     <>
-      {!isAdminPath && <h1>{t('UserListPage.Title')}</h1>}
       {isAdminPath ? (
         <div>
           <UserList organization={organization} />

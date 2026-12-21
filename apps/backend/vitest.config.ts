@@ -30,6 +30,20 @@ const lowerDecorators = (): Plugin => ({
 
 export default defineConfig({
   test: {
+    // graphql 17 ships a development and a production build. Vite resolves the development one in test mode, while
+    // Node loads the production one for the packages it runs itself: two copies, and graphql() rejects a schema the
+    // other copy built. Run the libraries that import graphql through Vite as well, so that they share the tests' copy.
+    server: {
+      deps: {
+        inline: [
+          /@graphql-tools\//,
+          /@apollo\/server/,
+          'graphql-sse',
+          'graphql-relay',
+          'graphql-subscriptions',
+        ],
+      },
+    },
     globals: true,
     clearMocks: true,
     globalSetup: './tests/config-test.ts',

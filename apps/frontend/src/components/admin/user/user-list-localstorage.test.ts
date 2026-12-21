@@ -1,14 +1,19 @@
-import { useUserListLocalstorage } from '@/components/admin/user/user-list-localstorage';
+import {
+  USER_LIST_MY_TEAM_STORAGE_SCOPE,
+  useUserListLocalstorage,
+} from '@/components/admin/user/user-list-localstorage';
 import { UserOrdering } from '@graphql/generated';
 import { act, renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+const PAGE_SIZE_KEY = 'countUserList';
 const ORDER_BY_KEY = 'orderByUserList';
 const ORDER_MODE_KEY = 'orderModeUserList';
 const COLUMN_ORDER_KEY = 'columnOrderingUserList';
 const COLUMN_VISIBILITY_KEY = 'columnVisibilityUserList';
 const ORGANIZATION_FILTER_KEY = 'organizationFilterUserList';
 const DEFAULT_PAGE_SIZE = 50;
+const CUSTOM_PAGE_SIZE = 100;
 const ORGANIZATION_ID = 'organization-id';
 
 const getStoredValue = (key: string) =>
@@ -142,5 +147,53 @@ describe('useUserListLocalstorage', () => {
     expect(getSessionStoredValue(ORGANIZATION_FILTER_KEY)).toBe(
       ORGANIZATION_ID
     );
+  });
+
+  it('should ignore every preference stored without a scope when given a scope', () => {
+    // Given
+    window.localStorage.setItem(
+      PAGE_SIZE_KEY,
+      JSON.stringify(CUSTOM_PAGE_SIZE)
+    );
+    window.localStorage.setItem(
+      ORDER_BY_KEY,
+      JSON.stringify(UserOrdering.LastName)
+    );
+    window.localStorage.setItem(ORDER_MODE_KEY, JSON.stringify('desc'));
+    window.localStorage.setItem(COLUMN_ORDER_KEY, JSON.stringify(['email']));
+    window.localStorage.setItem(
+      COLUMN_VISIBILITY_KEY,
+      JSON.stringify({ country: false })
+    );
+
+    // When
+    const { result } = renderHook(() =>
+      useUserListLocalstorage(USER_LIST_MY_TEAM_STORAGE_SCOPE)
+    );
+
+    // Then toEqual, as toMatchObject would match any stored visibility against {}
+    const {
+      count,
+      pageSize,
+      orderBy,
+      orderMode,
+      columnOrder,
+      columnVisibility,
+    } = result.current;
+    expect({
+      count,
+      pageSize,
+      orderBy,
+      orderMode,
+      columnOrder,
+      columnVisibility,
+    }).toEqual({
+      count: DEFAULT_PAGE_SIZE,
+      pageSize: DEFAULT_PAGE_SIZE,
+      orderBy: UserOrdering.Email,
+      orderMode: 'asc',
+      columnOrder: [],
+      columnVisibility: {},
+    });
   });
 });

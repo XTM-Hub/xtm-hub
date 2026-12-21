@@ -12,8 +12,15 @@ import {
   it,
   vi,
 } from 'vitest';
+import {
+  buildImageUpload,
+  GIF_CONTENT,
+  HTML_CONTENT,
+} from '../../../tests/helper/image-upload.fixture';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
+  // eslint-disable-next-line no-restricted-imports
+  requestContextAdminUser,
   requestContextSimpleUserFiligran2,
   SERVICES,
   TEST_META_DESCRIPTIONS,
@@ -30,9 +37,11 @@ import {
   PlatformIdentifier,
   QueryPublicDocumentsArgs,
   ServiceDefinitionIdentifier,
+  ServiceRestriction,
 } from '../../__generated__/resolvers-types';
 import portalConfig from '../../config';
 import { databaseContext } from '../../context/database.context';
+import { requestContext } from '../../context/request.context';
 import Document, { DocumentId } from '../../model/kanel/public/Document';
 import { OrganizationId } from '../../model/kanel/public/Organization';
 import ServiceDefinition from '../../model/kanel/public/ServiceDefinition';
@@ -40,7 +49,10 @@ import ServiceInstance, {
   ServiceInstanceId,
 } from '../../model/kanel/public/ServiceInstance';
 import { UserId } from '../../model/kanel/public/User';
-import { ADMIN_UUID } from '../../portal.const';
+import {
+  ADMIN_UUID,
+  XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID,
+} from '../../portal.const';
 import { MinIOClient } from '../../thirdparty/minio/client';
 import { PgBossProducer } from '../../thirdparty/pgboss/producer';
 import { TEAMS_NOTIFICATION_QUEUES } from '../../thirdparty/pgboss/teams-notification.jobs';
@@ -48,7 +60,9 @@ import { logApp } from '../../utils/app-logger.util';
 import { ErrorCode } from '../../utils/error/error.code';
 import { NewsFeedApp } from '../news-feed/news-feed.app';
 import { UserDomain } from '../organization-management/user/user-domain/user.domain';
+import { PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE } from '../product-release/product-release.const';
 import { RegistrationApp } from '../registration/registration.app';
+import { UserServiceCapabilityHelper } from '../security-management/user-service-capability/user-service-capability.helper';
 import { ServiceDefinitionDomain } from '../service/definition/service-definition.domain';
 import { OPENAEV_SCENARIO_DOCUMENT_TYPE } from '../shareable-resource/openaev/scenario/scenario.model';
 import {
@@ -56,6 +70,7 @@ import {
   OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE,
 } from '../shareable-resource/opencti/custom-dashboard/custom-dashboard.model';
 import {
+  INTEGRATION_SERVICE_INSTANCE_ID,
   OPENCTI_INTEGRATION_DOCUMENT_TYPE,
   ThirdPartyIntegration,
 } from '../shareable-resource/opencti/integration/integration.model';
@@ -103,6 +118,10 @@ describe('documentApp', () => {
     promise: Promise.resolve(mockFileUpload),
   };
 
+  // A logo or an image is read for its leading bytes, unlike the source document
+  const mockPictureUpload = buildImageUpload();
+  const mockFakePictureUpload = buildImageUpload({ content: HTML_CONTENT });
+
   const documentData = {
     short_description: 'short_description',
     meta_description: TEST_META_DESCRIPTIONS.DEFAULT,
@@ -148,6 +167,7 @@ describe('documentApp', () => {
   });
 
   afterEach(async () => {
+    vi.restoreAllMocks();
     await TestHelper.document.delete({});
   });
 
@@ -156,6 +176,21 @@ describe('documentApp', () => {
   });
 
   describe('createDocument', () => {
+    it('should refuse an uploader who is not a member of the caller organization', async () => {
+      // When
+      const call = DocumentApp.createDocument({
+        input: {
+          ...documentData,
+          uploader_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
+        },
+        metadata: [],
+        serviceInstanceId: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+      });
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.ForbiddenAccess);
+    });
+
     it('should throw when metadata is missing', async () => {
       // When
       const call = DocumentApp.createDocument({
@@ -339,8 +374,8 @@ describe('documentApp', () => {
         metadata: integrationMetadata,
         serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
         sourceDocument: mockUpload,
-        images: [mockUpload],
-        logo: mockUpload,
+        images: [mockPictureUpload],
+        logo: mockPictureUpload,
       });
 
       const children: DocumentImage[] =
@@ -361,6 +396,35 @@ describe('documentApp', () => {
       expect(createdDocument).toBeDefined();
       expect(image).toBeDefined();
       expect(logo).toBeDefined();
+    });
+
+    it('should store a logo whose bytes are a GIF declared as image/gif', async () => {
+      // Given
+      const gifLogo = buildImageUpload({
+        content: GIF_CONTENT,
+        mimetype: 'image/gif',
+        filename: 'logo.gif',
+      });
+
+      // When
+      const createdDocument = await DocumentApp.createDocument({
+        input: documentData,
+        metadata: integrationMetadata,
+        serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        sourceDocument: mockUpload,
+        logo: gifLogo,
+      });
+
+      // Then
+      const children = (await DocumentChildrenDomain.loadChildrenDocuments(
+        createdDocument.id,
+        DOCUMENT_IMAGE_METADATA_KEYS
+      )) as unknown as DocumentImage[];
+      expect(
+        children.filter(
+          ({ image_type }) => image_type === DocumentImageType.Logo
+        )
+      ).toHaveLength(1);
     });
 
     it('should send a create telemetry event when creating a document', async () => {
@@ -398,6 +462,38 @@ describe('documentApp', () => {
         service_type: undefined,
       });
     });
+
+    it.each`
+      field      | uploads
+      ${'logo'}  | ${{ logo: mockFakePictureUpload }}
+      ${'image'} | ${{ images: [mockPictureUpload, mockFakePictureUpload] }}
+    `(
+      'should throw InvalidImageFile and store nothing when a $field does not match its declared type',
+      async ({ uploads }) => {
+        // Given
+        const processUploadsSpy = vi.spyOn(
+          DocumentUploadsHelper,
+          'processUploads'
+        );
+        const createFileSpy = vi.spyOn(MinIOClient, 'createFile');
+        const slug = `fake-picture-${uuidv4()}`;
+
+        // When
+        const call = DocumentApp.createDocument({
+          input: { ...documentData, slug },
+          metadata: integrationMetadata,
+          serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+          sourceDocument: mockUpload,
+          ...uploads,
+        });
+
+        // Then
+        await expect(call).rejects.toThrow(ErrorCode.InvalidImageFile);
+        expect(processUploadsSpy).not.toHaveBeenCalled();
+        expect(createFileSpy).not.toHaveBeenCalled();
+        expect(await TestHelper.document.load({ slug })).toBeUndefined();
+      }
+    );
 
     it('should throw InvalidDocumentCreationStatus and write or upload nothing when the status is published', async () => {
       // Given
@@ -454,6 +550,71 @@ describe('documentApp', () => {
         serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
       });
     });
+    it('should refuse a caller acting in another organization than the owner of the document', async () => {
+      // Given
+      await TestHelper.document.update(
+        { id: createdDocument!.id },
+        { uploader_organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID }
+      );
+
+      // When
+      const call = DocumentApp.updateDocument({
+        parentDocumentId: createdDocument!.id,
+        serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        metadata: integrationMetadata,
+        input: { short_description: 'tampered' },
+        existingImageIds: [],
+      });
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.ForbiddenAccess);
+    });
+
+    it('should keep the stored publisher when the input does not set one', async () => {
+      // Given
+      await TestHelper.document.update(
+        { id: createdDocument!.id },
+        {
+          uploader_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
+          uploader_organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
+        }
+      );
+
+      // When
+      await DocumentApp.updateDocument({
+        parentDocumentId: createdDocument!.id,
+        serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        metadata: integrationMetadata,
+        input: { short_description: 'edited' },
+        existingImageIds: [],
+      });
+
+      // Then
+      const persistedDocument = await DocumentDomain.loadDocumentBy({
+        id: createdDocument!.id,
+      });
+      expect(persistedDocument).toMatchObject({
+        uploader_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
+        uploader_organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
+      });
+    });
+
+    it('should refuse to attribute the document to an organization the caller does not belong to', async () => {
+      // When
+      const call = DocumentApp.updateDocument({
+        parentDocumentId: createdDocument!.id,
+        serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+        metadata: integrationMetadata,
+        input: {
+          uploader_organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        },
+        existingImageIds: [],
+      });
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.ForbiddenAccess);
+    });
+
     it('should throw when metadata is missing', async () => {
       // When
       const call = DocumentApp.updateDocument({
@@ -677,6 +838,64 @@ describe('documentApp', () => {
       });
     });
 
+    it.each`
+      field      | uploads
+      ${'logo'}  | ${{ logo: mockFakePictureUpload }}
+      ${'image'} | ${{ images: [mockFakePictureUpload] }}
+    `(
+      'should throw InvalidImageFile and change nothing when a $field does not match its declared type',
+      async ({ uploads }) => {
+        // Given
+        const documentWithImage = await TestHelper.document.createInStatus({
+          input: { ...baseDocumentData, slug: `with-image-${uuidv4()}` },
+          metadata: integrationMetadata,
+          serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+          images: [mockPictureUpload],
+        });
+        const processUploadsSpy = vi.spyOn(
+          DocumentUploadsHelper,
+          'processUploads'
+        );
+        processUploadsSpy.mockClear();
+        const deleteFileSpy = vi.spyOn(MinIOClient, 'deleteFile');
+        const createFileSpy = vi.spyOn(MinIOClient, 'createFile');
+        createFileSpy.mockClear();
+        // The mocked processUploads answers every call, so the setup also created a logo child
+        const loadChildrenIds = async () =>
+          (
+            await DocumentChildrenDomain.loadChildrenDocuments(
+              documentWithImage.id,
+              DOCUMENT_IMAGE_METADATA_KEYS
+            )
+          )
+            .map(({ id }) => id)
+            .sort();
+        const childrenIdsBefore = await loadChildrenIds();
+
+        // When
+        const call = DocumentApp.updateDocument({
+          parentDocumentId: documentWithImage.id,
+          serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
+          metadata: integrationMetadata,
+          sourceDocument: mockUpload,
+          existingImageIds: [],
+          input: { ...baseDocumentData, name: 'renamed' },
+          ...uploads,
+        });
+
+        // Then
+        await expect(call).rejects.toThrow(ErrorCode.InvalidImageFile);
+        expect(processUploadsSpy).not.toHaveBeenCalled();
+        expect(deleteFileSpy).not.toHaveBeenCalled();
+        expect(createFileSpy).not.toHaveBeenCalled();
+        expect(
+          await TestHelper.document.load({ id: documentWithImage.id })
+        ).toMatchObject({ name: documentWithImage.name });
+        expect(childrenIdsBefore).not.toHaveLength(0);
+        expect(await loadChildrenIds()).toEqual(childrenIdsBefore);
+      }
+    );
+
     it('should add a logo document when logo file is provided', async () => {
       // When
       const result = await DocumentApp.updateDocument({
@@ -686,7 +905,7 @@ describe('documentApp', () => {
         sourceDocument: mockUpload,
         existingImageIds: [],
         input: baseDocumentData,
-        logo: mockUpload,
+        logo: mockPictureUpload,
       });
 
       const children = (await DocumentChildrenDomain.loadChildrenDocuments(
@@ -765,7 +984,7 @@ describe('documentApp', () => {
           metadata,
           serviceInstanceId: SERVICES.INSTANCES.INTEGRATIONS.ID,
           sourceDocument: mockUpload,
-          images: [mockUpload],
+          images: [mockPictureUpload],
         });
 
         vi.spyOn(MinIOClient, 'createFile').mockResolvedValue({
@@ -1697,6 +1916,27 @@ describe('documentApp', () => {
   });
 
   describe('deleteDocument', () => {
+    it('should refuse a caller acting in another organization than the owner of the document', async () => {
+      // Given
+      const document = await TestHelper.document.create({
+        name: 'document to keep',
+        service_instance_id: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+        uploader_organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+      });
+
+      // When
+      const call = DocumentApp.deleteDocument(
+        document.id,
+        SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID
+      );
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.ForbiddenAccess);
+      expect(
+        await DocumentDomain.loadDocumentBy({ id: document.id })
+      ).toBeDefined();
+    });
+
     it('should delegate the news feed item deletion to NewsFeedApp.deleteResourceNewsFeed', async () => {
       // Given
       const deleteResourceNewsFeedSpy = vi
@@ -1750,6 +1990,10 @@ describe('documentApp', () => {
   });
 
   describe('loadDocument', () => {
+    afterEach(async () => {
+      await TestHelper.serviceInstanceScene.cleanupAll();
+    });
+
     it('should return the document with elastic search counters', async () => {
       // Given
       const document = await TestHelper.document.createInStatus({
@@ -1788,11 +2032,177 @@ describe('documentApp', () => {
       );
 
       // When
-      const documentLoaded = await DocumentApp.loadDocument(documentId);
+      const documentLoaded = await DocumentApp.loadDocument(
+        documentId,
+        SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID
+      );
 
       // Then
       expect(documentLoaded.download_number).toBe(5);
       expect(documentLoaded.share_number).toBe(12);
+    });
+
+    it('should throw DocumentNotFound for a document of a private service instance the organization is not subscribed to', async () => {
+      // Given
+      const { serviceInstance } = await TestHelper.serviceInstanceScene.create({
+        isPublic: false,
+      });
+      const document = await TestHelper.document.create({
+        service_instance_id: serviceInstance.id,
+        status: DocumentStatus.Published,
+      });
+
+      // When
+      const call = DocumentApp.loadDocument(document.id, serviceInstance.id);
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.DocumentNotFound);
+    });
+
+    it('should throw DocumentNotFound when the service instance is not the one of the document', async () => {
+      // Given
+      const document = await TestHelper.document.create({
+        service_instance_id: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+        status: DocumentStatus.Published,
+      });
+
+      // When
+      const call = DocumentApp.loadDocument(
+        document.id,
+        SERVICES.INSTANCES.CUSTOM_VIEWS.ID
+      );
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.DocumentNotFound);
+    });
+  });
+
+  describe('loadReadableDocument', () => {
+    it('should return the document of a public service instance', async () => {
+      // Given
+      const document = await TestHelper.document.create({
+        service_instance_id: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+        status: DocumentStatus.Published,
+      });
+
+      // When
+      const result = await DocumentApp.loadReadableDocument(
+        document.id,
+        SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID
+      );
+
+      // Then
+      expect(result).toMatchObject({
+        id: document.id,
+        service_instance_id: SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID,
+      });
+    });
+
+    it('should throw DocumentNotFound for an unknown document', async () => {
+      // When
+      const call = DocumentApp.loadReadableDocument(
+        uuidv4() as Document['id'],
+        SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID
+      );
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.DocumentNotFound);
+    });
+
+    describe('publication rule on a manageable service', () => {
+      it.each`
+        description                                        | capabilities                   | status                         | expectedFound
+        ${'hide a draft from a user without UPLOAD'}       | ${[]}                          | ${DocumentStatus.Draft}        | ${false}
+        ${'hide an in validation document without UPLOAD'} | ${[]}                          | ${DocumentStatus.InValidation} | ${false}
+        ${'return a published document without UPLOAD'}    | ${[]}                          | ${DocumentStatus.Published}    | ${true}
+        ${'return a draft to a user with UPLOAD'}          | ${[ServiceRestriction.Upload]} | ${DocumentStatus.Draft}        | ${true}
+      `(
+        'should $description',
+        async ({
+          capabilities,
+          status,
+          expectedFound,
+        }: {
+          capabilities: ServiceRestriction[];
+          status: DocumentStatus;
+          expectedFound: boolean;
+        }) => {
+          // Given
+          vi.spyOn(
+            UserServiceCapabilityHelper,
+            'loadCapabilities'
+          ).mockResolvedValue(capabilities);
+          const document = await TestHelper.document.create({
+            service_instance_id: INTEGRATION_SERVICE_INSTANCE_ID,
+            status,
+          });
+
+          // When
+          const call = DocumentApp.loadReadableDocument(
+            document.id,
+            INTEGRATION_SERVICE_INSTANCE_ID
+          );
+
+          // Then
+          if (expectedFound) {
+            await expect(call).resolves.toMatchObject({ id: document.id });
+          } else {
+            await expect(call).rejects.toThrow(ErrorCode.DocumentNotFound);
+          }
+        }
+      );
+
+      it('should return a draft to a platform administrator', async () => {
+        // Given
+        requestContext.set(requestContextAdminUser);
+        const document = await TestHelper.document.create({
+          service_instance_id: INTEGRATION_SERVICE_INSTANCE_ID,
+          status: DocumentStatus.Draft,
+        });
+
+        // When
+        const result = await DocumentApp.loadReadableDocument(
+          document.id,
+          INTEGRATION_SERVICE_INSTANCE_ID
+        );
+
+        // Then
+        expect(result).toMatchObject({ id: document.id });
+      });
+    });
+
+    describe('when the releases service is public', () => {
+      beforeEach(async () => {
+        await TestHelper.serviceInstance.update(
+          { id: XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID },
+          { public: true }
+        );
+      });
+
+      afterEach(async () => {
+        await TestHelper.serviceInstance.update(
+          { id: XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID },
+          { public: false }
+        );
+      });
+
+      it('should throw DocumentNotFound when the document is a release image', async () => {
+        // Given
+        const image = await TestHelper.document.create({
+          type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+          service_instance_id: XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID,
+          status: DocumentStatus.Published,
+        });
+
+        // When
+        const call = DocumentApp.loadReadableDocument(
+          image.id,
+          XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID
+        );
+
+        // Then
+        await expect(call).rejects.toThrow(ErrorCode.DocumentNotFound);
+      });
     });
   });
 

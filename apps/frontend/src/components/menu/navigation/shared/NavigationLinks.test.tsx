@@ -187,7 +187,9 @@ describe('PublicSubLink external icon', () => {
     );
 
     // Then
-    const icon = screen.getByRole('link', { name: LABEL }).querySelector('svg');
+    const icon = screen
+      .getByRole('link', { name: `${LABEL} Accessibility.OpensInNewTab` })
+      .querySelector('svg');
     expect(icon).toHaveAttribute('aria-hidden', 'true');
   });
 });
@@ -260,6 +262,28 @@ describe('NavigationLinkMenu', () => {
       expect(screen.getByRole('tooltip')).toHaveTextContent(LABEL);
     }
   );
+
+  it('should name a highlighted external link after its text in the collapsed menu, where only its icon shows', () => {
+    // When
+    testRender(
+      <NavigationLinkMenu
+        open={false}
+        href="https://filigran.io"
+        icon={TestIcon}
+        text={LABEL}
+        analyticsId={ANALYTICS_ID}
+        external
+        highlight
+      />
+    );
+
+    // Then
+    expect(
+      screen.getByRole('link', {
+        name: `${LABEL} Accessibility.OpensInNewTab`,
+      })
+    ).toBeInTheDocument();
+  });
 
   it.each(INTERACTIONS)(
     'should show no tooltip when the link is %s in the collapsed menu',

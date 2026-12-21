@@ -12,7 +12,9 @@ describe('TrialGuidePage', () => {
     ).toBeInTheDocument();
     expect(screen.getByText('Service.TrialGuide.Title')).toBeInTheDocument();
     expect(
-      screen.getByRole('link', { name: 'Service.Trials.NeedSupport' })
+      screen.getByRole('link', {
+        name: 'Service.Trials.NeedSupport Accessibility.OpensInNewTab',
+      })
     ).toBeInTheDocument();
   });
 

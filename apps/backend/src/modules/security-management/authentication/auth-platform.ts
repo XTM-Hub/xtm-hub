@@ -35,6 +35,21 @@ const isRestartableSignInFailure = (error: unknown) =>
   getErrorStringProperty(toError(error).cause, 'message') ===
     UNVERIFIABLE_AUTHORIZATION_REQUEST;
 
+// Who is signing in, for every line of the flow: the IP is the one the API trusts (see `trust_proxy`), never a header
+const clientOf = (req: Request) => ({
+  ip: req.ip,
+  user_agent: req.headers['user-agent'],
+});
+
+// The sign-in runs as the system user, which replaces the request context: it keeps the client, so the lines written
+// further down (the provider callback, the login handler) still carry the IP and the user-agent
+const systemContextOf = (req: Request) => ({
+  ...SYSTEM_USER_CONTEXT,
+  correlationId: requestContext.get()?.correlationId,
+  ip: req.ip,
+  userAgent: req.headers['user-agent'],
+});
+
 export const initAuthPlatform = async (app: Express) => {
   logApp.debug('initAuthPlatform');
   const passport = await initProviders();
@@ -65,7 +80,7 @@ export const initAuthPlatform = async (app: Express) => {
         // param is considered, and only after being sanitized.
         const safeRedirect = resolveSafeRedirect(req.query.redirect);
         req.session.referer = safeRedirect;
-        requestContext.set(SYSTEM_USER_CONTEXT);
+        requestContext.set(systemContextOf(req));
 
         // Already signed in: skip the provider round-trip. The session snapshot
         // is not trusted on its own, a stale one falls back to a full sign-in.
@@ -76,7 +91,7 @@ export const initAuthPlatform = async (app: Express) => {
 
         logApp.info(
           'Sign-in started',
-          { provider, session: hashSessionId(req) },
+          { provider, session: hashSessionId(req), ...clientOf(req) },
           AppLogsCategory.LOGIN_PROVIDER
         );
         passport.authenticate(provider, {}, (err: Error | null) => {
@@ -109,7 +124,7 @@ export const initAuthPlatform = async (app: Express) => {
       const restarted = req.session.signInRestarted ?? false;
       delete req.session.signInRestarted;
       try {
-        requestContext.set(SYSTEM_USER_CONTEXT);
+        requestContext.set(systemContextOf(req));
         const user: UserInfo = await new Promise((resolve, reject) => {
           passport.authenticate(
             provider,
@@ -126,7 +141,7 @@ export const initAuthPlatform = async (app: Express) => {
                 // no error, only its reason in `info`.
                 logApp.warn(
                   'Authentication failed at the identity provider',
-                  { info },
+                  { info, provider, ...clientOf(req) },
                   AppLogsCategory.LOGIN_PROVIDER
                 );
                 reject(new Error('User not provided', { cause: info }));
@@ -139,10 +154,16 @@ export const initAuthPlatform = async (app: Express) => {
 
         // Signing in regenerates the session: `referer` was read beforehand.
         const logged = await authenticateUser(req, res, user);
-        if (!logged) {
+        if (logged) {
+          logApp.info(
+            'Signed in',
+            { provider, user: logged, ...clientOf(req) },
+            AppLogsCategory.LOGIN_PROVIDER
+          );
+        } else {
           logApp.warn(
             'Signed-in user is missing or disabled',
-            { provider },
+            { provider, ...clientOf(req) },
             AppLogsCategory.LOGIN_PROVIDER
           );
         }
@@ -158,6 +179,7 @@ export const initAuthPlatform = async (app: Express) => {
         const failure = {
           provider,
           session: hashSessionId(req),
+          ...clientOf(req),
           error: getErrorStringProperty(err, 'error'),
           error_description: getErrorStringProperty(err, 'error_description'),
           status: getErrorNumberProperty(err, 'status'),

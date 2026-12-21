@@ -1,5 +1,4 @@
 import { MockInstance } from '@vitest/spy';
-import { FileUpload } from 'graphql-upload/processRequest.mjs';
 import { v4 as uuidv4 } from 'uuid';
 import {
   afterAll,
@@ -11,12 +10,19 @@ import {
   vi,
 } from 'vitest';
 import {
+  buildImageUpload,
+  buildPendingImageUpload,
+  HTML_CONTENT,
+} from '../../../../tests/helper/image-upload.fixture';
+import {
   mockPlatformConfig,
   TestHelper,
 } from '../../../../tests/helper/test.helper';
 import {
   contextRegistererUserSecondOrga,
   contextSimpleUserSecondOrga,
+  // eslint-disable-next-line no-restricted-imports
+  requestContextAdminUser,
   requestContextSimpleUserSecondOrga,
   TEST_ORGANIZATIONS,
 } from '../../../../tests/tests.const';
@@ -35,9 +41,11 @@ import ServiceDefinition, {
 import ServiceInstance, {
   ServiceInstanceId,
 } from '../../../model/kanel/public/ServiceInstance';
-import * as pub from '../../../pub';
 import * as securityGuardModule from '../../../security/guard';
-import { ErrorCode } from '../../../utils/error/error.code';
+import {
+  BadRequestErrorCode,
+  ErrorCode,
+} from '../../../utils/error/error.code';
 import { DocumentHelper } from '../../document/document.helper';
 import { ServiceInstanceApp } from './service-instance.app';
 import { ServiceInstanceDomain } from './service-instance.domain';
@@ -104,15 +112,51 @@ describe('service Instance app', () => {
         ServiceInstanceApp.loadServiceInstance(uuidv4() as ServiceInstanceId)
       ).rejects.toThrow(ErrorCode.ServiceInstanceNotFound);
     });
+
+    it('should return a non public service instance nobody subscribes to for a platform admin', async () => {
+      serviceInstance = await TestHelper.serviceInstance.create({
+        public: false,
+      });
+      requestContext.set(requestContextAdminUser);
+
+      const result = await ServiceInstanceApp.loadServiceInstance(
+        serviceInstance.id
+      );
+
+      expect(result).toMatchObject({
+        id: serviceInstance.id,
+        public: false,
+      });
+    });
+
+    it('should keep rejecting a non public service instance without subscription when the request has no user', async () => {
+      serviceInstance = await TestHelper.serviceInstance.create({
+        public: false,
+      });
+      requestContext.set({});
+
+      await expect(
+        ServiceInstanceApp.loadServiceInstance(serviceInstance.id)
+      ).rejects.toThrow(ErrorCode.ServiceInstanceNotPublic);
+    });
+
+    it('should throw not found for an unknown service instance for a platform admin', async () => {
+      serviceInstance = await TestHelper.serviceInstance.create({
+        public: false,
+      });
+      requestContext.set(requestContextAdminUser);
+
+      await expect(
+        ServiceInstanceApp.loadServiceInstance(uuidv4() as ServiceInstanceId)
+      ).rejects.toThrow(ErrorCode.ServiceInstanceNotFound);
+    });
   });
 
   describe('updatePlatformServiceMetadata', () => {
-    let dispatchSpy: MockInstance;
     let serviceDefinition: ServiceDefinition;
     let serviceInstance: ServiceInstance;
 
     beforeEach(async () => {
-      dispatchSpy = vi.spyOn(pub, 'dispatch').mockResolvedValue(undefined);
       vi.spyOn(
         securityGuardModule.securityGuard,
         'assertUserCanModifyPlatformService'
@@ -139,7 +183,7 @@ describe('service Instance app', () => {
       await TestHelper.serviceDefinition.delete({ id: serviceDefinition.id });
     });
 
-    it('should update name, sync config title, dispatch, and return RegisteredPlatform', async () => {
+    it('should update name, sync config title, and return RegisteredPlatform', async () => {
       // Given
       const input: UpdatePlatformServiceMetadataInput = {
         serviceInstanceId: serviceInstance.id,
@@ -160,15 +204,6 @@ describe('service Instance app', () => {
         title: 'Updated Platform Name',
         url: 'https://test.com',
       });
-
-      expect(dispatchSpy).toHaveBeenCalledWith(
-        'ServiceInstance',
-        'edit',
-        expect.objectContaining({
-          id: serviceInstance.id,
-          name: 'Updated Platform Name',
-        })
-      );
     });
 
     it('should not update service instance or config when no fields to update', async () => {
@@ -512,22 +547,15 @@ describe('service Instance app', () => {
   describe('addServicePicture', () => {
     let uploadNewFileSpy: MockInstance;
     let updateServiceInstanceSpy: MockInstance;
-    let dispatchSpy: MockInstance;
 
     const mockServiceInstanceId = uuidv4() as ServiceInstanceId;
     const mockDocumentId = uuidv4();
 
-    const mockFileUpload: FileUpload = {
+    const mockUpload = buildImageUpload({ filename: 'logo.png' });
+    const mockFakeUpload = buildImageUpload({
       filename: 'logo.png',
-      mimetype: 'image/png',
-      encoding: '7bit',
-      createReadStream: vi.fn(),
-    };
-
-    const mockUpload = {
-      file: mockFileUpload,
-      promise: Promise.resolve(mockFileUpload),
-    };
+      content: HTML_CONTENT,
+    });
 
     const mockUploadedDocument = {
       id: mockDocumentId,
@@ -547,12 +575,10 @@ describe('service Instance app', () => {
         ServiceInstanceDomain,
         'updateServiceInstance'
       );
-      dispatchSpy = vi.spyOn(pub, 'dispatch');
       updateServiceInstanceSpy.mockResolvedValue(mockUpdatedServiceInstance);
-      dispatchSpy.mockResolvedValue(undefined);
     });
 
-    it('should upload a logo, update the service instance, and dispatch an edit event', async () => {
+    it('should upload a logo, and update the service instance', async () => {
       // Given
       uploadNewFileSpy.mockResolvedValue(mockUploadedDocument);
 
@@ -571,11 +597,6 @@ describe('service Instance app', () => {
       expect(updateServiceInstanceSpy).toHaveBeenCalledWith(
         mockServiceInstanceId,
         { logo_document_id: mockDocumentId }
-      );
-      expect(dispatchSpy).toHaveBeenCalledWith(
-        'ServiceInstance',
-        'edit',
-        mockUpdatedServiceInstance
       );
     });
 
@@ -599,10 +620,80 @@ describe('service Instance app', () => {
         mockUpload,
         mockServiceInstanceId
       );
-      expect(dispatchSpy).toHaveBeenCalledWith(
-        'ServiceInstance',
-        'edit',
-        mockUpdatedServiceInstance
+    });
+
+    it.each([
+      ['logo', true],
+      ['illustration', false],
+    ])(
+      'should throw InvalidImageFile and store nothing when the %s does not match its declared type',
+      async (_picture, isLogo) => {
+        // When
+        const call = ServiceInstanceApp.addServicePicture(
+          mockServiceInstanceId,
+          mockFakeUpload,
+          isLogo
+        );
+
+        // Then
+        await expect(call).rejects.toThrow(
+          BadRequestErrorCode.InvalidImageFile
+        );
+        expect(uploadNewFileSpy).not.toHaveBeenCalled();
+        expect(updateServiceInstanceSpy).not.toHaveBeenCalled();
+      }
+    );
+
+    // The real Upload only has its file once the file part has been received, which can be after the resolver starts
+    it('should throw InvalidImageFile and store nothing when the file that arrives after the call does not match its declared type', async () => {
+      // Given
+      const { upload, receive } = buildPendingImageUpload({
+        content: HTML_CONTENT,
+      });
+
+      // When
+      const call = ServiceInstanceApp.addServicePicture(
+        mockServiceInstanceId,
+        upload,
+        true
+      );
+      receive();
+
+      // Then
+      await expect(call).rejects.toThrow(BadRequestErrorCode.InvalidImageFile);
+      expect(uploadNewFileSpy).not.toHaveBeenCalled();
+      expect(updateServiceInstanceSpy).not.toHaveBeenCalled();
+    });
+
+    it('should store a matching picture that arrives after the call, once its file is set', async () => {
+      // Given
+      const { upload, receive } = buildPendingImageUpload();
+      let fileSeenByStorage: unknown;
+      uploadNewFileSpy.mockImplementation(async (document: typeof upload) => {
+        fileSeenByStorage = document.file;
+        return mockUploadedDocument;
+      });
+
+      // When
+      const call = ServiceInstanceApp.addServicePicture(
+        mockServiceInstanceId,
+        upload,
+        true
+      );
+      // Let the check start waiting for the file before it arrives
+      await new Promise((resolve) => setImmediate(resolve));
+      const storedBeforeReceipt = uploadNewFileSpy.mock.calls.length;
+      receive();
+      await call;
+
+      // Then
+      expect(storedBeforeReceipt).toBe(0);
+      expect(uploadNewFileSpy).toHaveBeenCalledOnce();
+      expect(fileSeenByStorage).toBe(upload.file);
+      expect(fileSeenByStorage).toBeDefined();
+      expect(updateServiceInstanceSpy).toHaveBeenCalledWith(
+        mockServiceInstanceId,
+        { logo_document_id: mockDocumentId }
       );
     });
 
@@ -621,7 +712,6 @@ describe('service Instance app', () => {
 
       // Then
       expect(updateServiceInstanceSpy).not.toHaveBeenCalled();
-      expect(dispatchSpy).not.toHaveBeenCalled();
     });
   });
 });

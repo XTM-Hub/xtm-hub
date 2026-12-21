@@ -7,6 +7,7 @@ import {
 import { PlatformUpdateSheet } from '@/components/service/components/PlatformUpdateSheet';
 import { XtmoneStatusState } from '@/components/service/trial-instances/xtm-platform-trial/active-bundle/useXtmoneIntegrationStatus';
 import { XtmoneConnectionStatus } from '@/components/service/trial-instances/xtm-platform-trial/active-bundle/XtmoneConnectionStatus';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import { Separator } from '@/components/ui/separator';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsProduct } from '@/lib/analytics/analytics.context';
@@ -185,6 +186,7 @@ export const BundleProductSection = ({
                   tabIndex={-1}>
                   {accessLabel}
                 </Button>
+                <NewTabHint />
               </Link>
             ) : (
               <Button disabled>{accessLabel}</Button>
@@ -200,6 +202,7 @@ export const BundleProductSection = ({
                   target="_blank"
                   rel="noopener noreferrer">
                   {accessLabel}
+                  <NewTabHint />
                 </Link>
               ) : (
                 <span>{accessLabel}</span>

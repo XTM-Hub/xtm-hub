@@ -1,6 +1,7 @@
 'use client';
 
 import { CookieSettingsLink } from '@/components/cookie-consent/CookieSettingsLink';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { cn } from '@/lib/utils';
@@ -62,6 +63,7 @@ export const AppFooter = ({ className }: AppFooterProps) => {
             suppressHydrationWarning>
             {/* eslint-disable-next-line xtm-hub-i18n-rules/no-literal-string-in-jsx */}
             © {new Date().getFullYear()} Filigran.
+            <NewTabHint />
           </Link>{' '}
           {t('AllRightsReserved')}
         </span>
@@ -74,6 +76,7 @@ export const AppFooter = ({ className }: AppFooterProps) => {
               href={FOOTER_LINKS.filigranWebsite}
               className="transition-opacity hover:opacity-70">
               {t('FiligranWebsite')}
+              <NewTabHint />
             </Link>
           </li>
           <li>
@@ -84,6 +87,7 @@ export const AppFooter = ({ className }: AppFooterProps) => {
               href="https://docs.hub.filigran.io/latest/"
               className="transition-opacity hover:opacity-70">
               {t('Documentation')}
+              <NewTabHint />
             </Link>
           </li>
           <li>
@@ -94,6 +98,7 @@ export const AppFooter = ({ className }: AppFooterProps) => {
               href={FOOTER_LINKS.privacyPolicy}
               className="transition-opacity hover:opacity-70">
               {t('PrivacyPolicy')}
+              <NewTabHint />
             </Link>
           </li>
           <li>
@@ -107,6 +112,7 @@ export const AppFooter = ({ className }: AppFooterProps) => {
               href={FOOTER_LINKS.termsOfService}
               className="transition-opacity hover:opacity-70">
               {t('TermsOfService')}
+              <NewTabHint />
             </Link>
           </li>
           <li>
@@ -117,6 +123,7 @@ export const AppFooter = ({ className }: AppFooterProps) => {
               href={FOOTER_LINKS.licenses}
               className="transition-opacity hover:opacity-70">
               {t('Licenses')}
+              <NewTabHint />
             </Link>
           </li>
         </ul>

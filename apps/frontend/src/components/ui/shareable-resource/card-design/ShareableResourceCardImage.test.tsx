@@ -29,7 +29,7 @@ describe('ShareableResourceCardImage', () => {
       />
     );
 
-    expect(screen.getByAltText('My resource logo')).toHaveAttribute(
+    expect(screen.getByAltText('Accessibility.LogoAlt')).toHaveAttribute(
       'src',
       '/document/images/service-1/logo-1'
     );
@@ -46,5 +46,19 @@ describe('ShareableResourceCardImage', () => {
     );
 
     expect(screen.getByTestId('fallback-logo')).toBeInTheDocument();
+  });
+
+  it('renders filigran fallback icon when the service instance id is empty', () => {
+    findDocumentLogoMock.mockReturnValue({ id: 'logo-1' });
+
+    testRender(
+      <ShareableResourceCardImage
+        document={{ name: 'My resource' } as DocumentItemFragment}
+        serviceInstanceId=""
+      />
+    );
+
+    expect(screen.getByTestId('fallback-logo')).toBeInTheDocument();
+    expect(screen.queryByAltText('My resource logo')).not.toBeInTheDocument();
   });
 });

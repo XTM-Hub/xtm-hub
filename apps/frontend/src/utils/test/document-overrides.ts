@@ -16,3 +16,12 @@ type FieldValue<U, K extends PropertyKey> = U extends unknown
 export type DocumentOverrides = {
   [K in FieldNames<DocumentItemFragment>]?: FieldValue<DocumentItemFragment, K>;
 };
+
+/**
+ * Minimal document for component tests that only read a few fields: the
+ * overrides are typed (`DocumentOverrides`), so a misspelled field fails at
+ * compile time, and the one cast to the discriminated union lives here.
+ */
+export const buildDocumentFixture = (
+  overrides: DocumentOverrides = {}
+): DocumentItemFragment => overrides as DocumentItemFragment;

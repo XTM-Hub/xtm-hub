@@ -8,6 +8,7 @@ import UserService, {
   UserServiceId,
 } from '../../model/kanel/public/UserService';
 import { ErrorCode } from '../../utils/error/error.code';
+import { isValidEmail } from '../../utils/verify-email.util';
 import { UserServiceCapabilityHelper } from '../security-management/user-service-capability/user-service-capability.helper';
 import { SubscriptionDomain } from '../subscription/subscription.domain';
 import { UserServiceDomain } from './user-service.domain';
@@ -21,6 +22,11 @@ export const UserServiceApp = {
   ): Promise<UserService[]> => {
     if (emails.some((email) => email === user.email)) {
       throw new Error(ErrorCode.CantSubscribeYourself);
+    }
+    // The whole request is refused before any account is created: an address is attached to the organization its
+    // domain names, so a malformed one must never reach the lookup
+    if (!emails.every(isValidEmail)) {
+      throw new Error(ErrorCode.InvalidEmail);
     }
     const [subscription] =
       await SubscriptionDomain.loadSubscriptionWithOrganizationAndCapabilitiesBy(

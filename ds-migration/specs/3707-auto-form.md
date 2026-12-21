@@ -229,3 +229,18 @@ product: `Enum.test.tsx` covers it.
 - Instruction drift (`hub-review`): `.claude/rules/design-system.md`, `.claude/rules/frontend.md` and `AGENTS.md` still
   name `@filigran/ui` as the fallback import, which now resolves to deleted files until cleanup 3708 removes the
   aliases (#3708).
+
+## Amendment — no accordion in AutoForm (2026-12-07)
+
+Added after the item was done, on the branch `fix/autoform-nested-accordion`. The design system's Accordion forbids
+nesting (Accordion RFC, Q16, decided on 2026-12-02), and no `AutoForm` schema has an object field today, so the
+accordion is removed from `AutoForm` altogether instead of being kept for a case nobody uses.
+
+- `AutoFormObject` stacks its fields in a `div.space-y-5`; there is no `Accordion` root and no `AccordionItem`.
+- An object field, like an array field, renders only through a component `fieldType` in `fieldConfig`, which receives
+  the whole value and owns its layout. An object without one throws; an array without one is skipped.
+- `FieldConfig` is flat (one `FieldConfigItem` per key) and `getDefaultValues` treats an object as a single value.
+- The analytics ID `common_form_section_toggle` is removed.
+- This supersedes "a nested object renders as an `AccordionItem`" (The component), "nested objects as accordion
+  buttons" (the meta notes), "a nested object opens from its accordion trigger" (the test) and "the nested-object
+  accordion buttons" (Accessibility and i18n).

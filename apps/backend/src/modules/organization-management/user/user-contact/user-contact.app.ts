@@ -1,10 +1,12 @@
 import {
   DeploymentRequestDeploymentType,
-  PlatformConfigurationStatus,
   PlatformIdentifier,
 } from '../../../../__generated__/resolvers-types';
 import { requestContext } from '../../../../context/request.context';
+import { DeploymentRequestId } from '../../../../model/kanel/public/DeploymentRequest';
+import { ServiceInstanceId } from '../../../../model/kanel/public/ServiceInstance';
 import { UserLoadUserBy } from '../../../../model/user';
+import { PlatformCredentialMatch } from '../../../../security/platform-credential';
 import {
   hubspotReachOutSalesHook,
   type ReachOutSalesPayload,
@@ -15,7 +17,7 @@ import {
   DeploymentRequestDomain,
   FullyQualifiedDeploymentRequest,
 } from '../../../deployment/deployment.domain';
-import { PlatformConfigurationDomain } from '../../../registration/platform-configuration/platform-configuration.domain';
+import { FullPlatformConfiguration } from '../../../registration/platform-configuration/platform-configuration.domain';
 import { OrganizationDomain } from '../../organization/organization.domain';
 import { UserDomain } from '../user-domain/user.domain';
 
@@ -125,60 +127,75 @@ const loadHubUserContact = async ({
   return { ...sender, message: `${platformIdentifier}: ${message}` };
 };
 
-/**
- * Resolves the contact of a platform calling without a Hub session: the requester of its trial deployment, or the
- * user who registered it. Throws when the platform id and token match neither, so the caller gets a real error.
- */
-const loadPlatformContact = async ({
-  message,
-  platformId,
-  platformToken,
-}: {
-  message: string;
-  platformId: string;
-  platformToken: string;
-}): Promise<ReachOutSalesPayload> => {
-  const trialRequest =
-    await DeploymentRequestDomain.loadTrialDeploymentRequestByPlatformToken(
-      platformToken
-    );
-  if (
-    trialRequest &&
-    (!trialRequest.platform_id || trialRequest.platform_id === platformId)
-  ) {
-    return buildTrialContact(trialRequest, message);
+// The user who registered the platform, in the organization subscribed to it. Undefined when that user is gone.
+const loadRegistrationContact = async (
+  { platformConfiguration, platformIdentifier }: FullPlatformConfiguration,
+  message: string
+): Promise<ReachOutSalesPayload | undefined> => {
+  const [registerer, organization] = await Promise.all([
+    UserDomain.loadUserBy({
+      'User.id': platformConfiguration.registerer_id,
+    }),
+    OrganizationDomain.loadOrganizationSubscribedToServiceInstance(
+      platformConfiguration.service_instance_id
+    ),
+  ]);
+  if (!registerer) {
+    return undefined;
   }
-
-  const registration =
-    await PlatformConfigurationDomain.loadResolvedConfigurationByPlatformAndToken(
-      { platform_id: platformId, token: platformToken }
-    );
-  if (
-    registration?.platformConfiguration.status ===
-    PlatformConfigurationStatus.Active
-  ) {
-    const { platformConfiguration, platformIdentifier } = registration;
-    const [registerer, organization] = await Promise.all([
-      UserDomain.loadUserBy({
-        'User.id': platformConfiguration.registerer_id,
-      }),
-      OrganizationDomain.loadOrganizationSubscribedToServiceInstance(
-        platformConfiguration.service_instance_id
-      ),
-    ]);
-    if (registerer) {
-      return {
-        email: registerer.email,
-        firstname: registerer.first_name,
-        lastname: registerer.last_name,
-        company: organization?.name ?? '',
-        message: `${platformIdentifier}: ${message}`,
-      };
-    }
-  }
-
-  throw new Error(ErrorCode.InvalidPlatformToken);
+  return {
+    email: registerer.email,
+    firstname: registerer.first_name,
+    lastname: registerer.last_name,
+    company: organization?.name ?? '',
+    message: `${platformIdentifier}: ${message}`,
+  };
 };
+
+const loadTrialContact = async (
+  conditions:
+    { id: DeploymentRequestId } | { service_instance_id: ServiceInstanceId },
+  message: string
+): Promise<ReachOutSalesPayload | undefined> => {
+  const trialRequest = await DeploymentRequestDomain.loadFullDeploymentRequest({
+    ...conditions,
+    type: DeploymentRequestDeploymentType.Trial,
+  });
+  return trialRequest ? buildTrialContact(trialRequest, message) : undefined;
+};
+
+/**
+ * Resolves the contact of an authenticated platform calling without a Hub session: the requester of its trial
+ * deployment, or the user who registered it. A platform that registered itself from a trial is still a trial for sales,
+ * so its trial contact wins over its registration's. Throws when the platform is not a trial nor a registration with a
+ * contact, so the caller gets a real error.
+ */
+const loadPlatformContact = async (
+  match: PlatformCredentialMatch,
+  message: string
+): Promise<ReachOutSalesPayload> => {
+  const contact =
+    match.credential === 'registration'
+      ? ((await loadTrialContact(
+          {
+            service_instance_id:
+              match.registration.platformConfiguration.service_instance_id,
+          },
+          message
+        )) ?? (await loadRegistrationContact(match.registration, message)))
+      : await loadTrialContact({ id: match.deploymentRequest.id }, message);
+  if (!contact) {
+    throw new Error(ErrorCode.InvalidPlatformToken);
+  }
+  return contact;
+};
+
+// Keyed on what the authentication established: the registered platform, or the trial's deployment request. Never on
+// a platform id the caller sent, which a trial not bound to a platform could change on each call.
+const rateLimitKeyOf = (match: PlatformCredentialMatch): string =>
+  match.credential === 'registration'
+    ? `platform:${match.platformId}`
+    : `trial:${match.deploymentRequest.id}`;
 
 export const UserContactApp = {
   /**
@@ -208,24 +225,19 @@ export const UserContactApp = {
   },
 
   /**
-   * Sends the message of a platform calling with its own id and token to sales. Throws when they match no trial or
+   * Sends the message of a platform to sales: one authenticated by its assertion, or one calling with its own id and
+   * token. Throws when the registration has no registerer left, or when the id and token match no trial or
    * registration; the delivery itself is best effort.
    */
   contactSalesFromPlatform: async ({
     message = DEFAULT_MESSAGE,
-    platformId,
-    platformToken,
+    match,
   }: {
     message?: string;
-    platformId: string;
-    platformToken: string;
+    match: PlatformCredentialMatch;
   }) => {
-    const contact = await loadPlatformContact({
-      message,
-      platformId,
-      platformToken,
-    });
-    await contactSalesRateLimiter.consumeOrThrow(`platform:${platformId}`);
+    const contact = await loadPlatformContact(match, message);
+    await contactSalesRateLimiter.consumeOrThrow(rateLimitKeyOf(match));
     await hubspotReachOutSalesHook(contact);
   },
 };

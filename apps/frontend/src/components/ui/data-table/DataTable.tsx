@@ -329,6 +329,7 @@ const DefaultToolbar = () => (
 
 export interface DataTableToolbarProps {
   search?: ReactNode;
+  searchClassName?: string;
   filters?: ReactNode;
   extraControls?: ReactNode;
   actions?: ReactNode;
@@ -337,6 +338,7 @@ export interface DataTableToolbarProps {
 
 const DataTableToolbar = ({
   search,
+  searchClassName,
   filters,
   extraControls,
   actions,
@@ -352,7 +354,11 @@ const DataTableToolbar = ({
       )}>
       {hasControls && (
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center">
-          {search && <div className="w-full sm:w-65">{search}</div>}
+          {search && (
+            <div className={cn('w-full sm:w-65', searchClassName)}>
+              {search}
+            </div>
+          )}
           {filters && (
             // contents: the filters stay flex items of the group, each sized here.
             <div className="contents *:w-full sm:*:w-50">{filters}</div>

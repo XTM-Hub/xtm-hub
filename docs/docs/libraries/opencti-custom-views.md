@@ -9,7 +9,7 @@ Currently, the library focuses on custom views that can be directly deployed to 
 ## Overview
 
 The OpenCTI custom views library represents a significant advancement in analyst productivity and threat intelligence accessibility.
-A [custom view](https://docs.opencti.io/latest/usage/custom-views/) is a widget-based dashboard scoped to a specific entity type
+A [custom view](https://filigran.io/docs/opencti/use/dashboards/custom-views/) is a widget-based dashboard scoped to a specific entity type
 (such as Malware, Campaign, or Vulnerability) that surfaces the most relevant information as a dedicated tab directly on entity detail pages.
 Instead of navigating across multiple tabs and datasets, analysts see contextual intelligence panels right where they work.
 

@@ -49,7 +49,7 @@ export const XtmPlatformTrialStatusPanel = ({
   const singleDateRow = dateRows.length === 1 ? dateRows[0] : undefined;
 
   return (
-    <div className="flex w-full flex-col gap-6 rounded layer-2 bg-elevation-default p-6">
+    <div className="flex h-full w-full flex-col gap-6 layer-2 bg-elevation-default p-6">
       <div className="flex flex-col gap-2">
         <div className="flex items-center justify-between gap-4">
           <div className="flex items-center text-content-base">
@@ -67,7 +67,7 @@ export const XtmPlatformTrialStatusPanel = ({
         )}
       </div>
 
-      <div className="flex flex-col items-center justify-center gap-6 rounded border border-[var(--border-elevation-subtle-layer-3)] px-6 py-16 text-center">
+      <div className="flex flex-1 flex-col items-center justify-center gap-6 rounded border border-[var(--border-elevation-subtle-layer-3)] px-6 py-16 text-center">
         <div className="flex flex-col gap-1">
           <p className="title-xs">
             {t(`Service.Trials.XtmPlatform.Page.Status.${state}.Title`)}

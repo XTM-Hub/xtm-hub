@@ -78,7 +78,9 @@ describe('TrialsProductValues', () => {
       />
     );
 
-    const link = screen.getByRole('link', { name: 'xtmone.example.io' });
+    const link = screen.getByRole('link', {
+      name: 'xtmone.example.io Accessibility.OpensInNewTab',
+    });
     expect(link).toHaveAttribute('href', 'https://xtmone.example.io/');
     expect(link).toHaveAttribute('target', '_blank');
   });

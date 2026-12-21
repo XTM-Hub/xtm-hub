@@ -23,6 +23,10 @@ const config: CodegenConfig = {
         addInfiniteQuery: true,
         reactQueryVersion: 5,
         avoidOptionals: true,
+        defaultScalarType: 'any',
+        // typescript-operations 7 types an ID input as `string | number`: keep the string the API and the cache use
+        scalars: { ID: 'string' },
+        importSchemaTypesFrom: 'graphql/generated',
       },
     },
     'graphql/mocks.ts': {

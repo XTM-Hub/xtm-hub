@@ -17,7 +17,7 @@ export const AddUser = () => {
 
   const refreshUsersList = useRefreshUsersList();
   // The resend operation makes the same addUser call as a creation.
-  const { mutate: createUser } = useUserResendInviteMutation<Error>(
+  const { mutate: createUser, isPending } = useUserResendInviteMutation<Error>(
     portalGraphqlClient,
     {
       // On the hook, not on mutate: the outcome is handled even if
@@ -52,9 +52,11 @@ export const AddUser = () => {
 
   return (
     <SheetWithPreventingDialog
+      busy={isPending}
       title={t('UserActions.AddUser')}
       setOpen={setOpenSheet}
       open={openSheet}
+      maskInClarity
       trigger={
         <Button {...analyticsId('organization_member_create')}>
           {t('UserActions.AddUser')}

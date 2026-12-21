@@ -78,9 +78,9 @@ using the Enterprise Edition, contact our Sales team.
 
 The trial comes with an EE license, with all the Enterprise Edition features of the three products:
 
-- [OpenCTI Enterprise Documentation](https://docs.opencti.io/latest/administration/enterprise/?h=edition)
-- [OpenAEV Enterprise Documentation](https://docs.openaev.io/latest/administration/enterprise/?h=enterprise)
-- [XTM One Editions and Licensing](https://docs.xtmone.io/latest/administration/editions-and-licensing/)
+- [OpenCTI Enterprise Documentation](https://filigran.io/docs/start/editions/)
+- [OpenAEV Enterprise Documentation](https://filigran.io/docs/start/editions/)
+- [XTM One Editions and Licensing](https://filigran.io/docs/xtm-one/administer/editions/)
 
 ## Trial Limitations
 

@@ -168,7 +168,7 @@ describe('PrivateNavigation component — open={true}', () => {
   it('renders section labels and bottom links in accordion mode', () => {
     const { container } = testRender(<PrivateNavigation open={true} />);
 
-    expect(screen.getByText('XTMPlatform')).toBeInTheDocument();
+    expect(screen.getByText('Home')).toBeInTheDocument();
     expect(screen.getByText('OpenCTI')).toBeInTheDocument();
     expect(screen.getByText('OpenAEV')).toBeInTheDocument();
     expect(screen.getByText('XTM One')).toBeInTheDocument();
@@ -180,10 +180,10 @@ describe('PrivateNavigation component — open={true}', () => {
 
     expect(
       container.querySelectorAll('div[data-orientation="horizontal"]')
-    ).toHaveLength(1);
+    ).toHaveLength(2);
   });
 
-  it('renders Users and Settings after Slack with a dedicated separator when user is authorized', async () => {
+  it('renders My team and Settings after Slack with a dedicated separator', async () => {
     const user = userEvent.setup();
 
     const { container } = testRender(<PrivateNavigation open={true} />, {
@@ -195,9 +195,11 @@ describe('PrivateNavigation component — open={true}', () => {
       },
     });
 
-    const slackLink = screen.getByRole('link', { name: 'Slack' });
+    const slackLink = screen.getByRole('link', {
+      name: 'Slack Accessibility.OpensInNewTab',
+    });
     const usersLink = screen.getByRole('link', {
-      name: 'Users',
+      name: 'MyTeam',
     });
 
     expect(
@@ -253,14 +255,14 @@ describe('PrivateNavigation component — open={true}', () => {
     expect(screen.queryByText('SettingsCommunity')).not.toBeInTheDocument();
   });
 
-  it('renders XTM Platform as a link, not as an accordion trigger', () => {
+  it('renders Home as a link, not as an accordion trigger', () => {
     testRender(<PrivateNavigation open={true} />);
 
-    const xtmPlatformLink = screen.getByRole('link', {
-      name: 'XTMPlatform',
+    const homeLink = screen.getByRole('link', {
+      name: 'Home',
     });
-    expect(xtmPlatformLink).toBeInTheDocument();
-    expect(xtmPlatformLink).not.toHaveAttribute('aria-expanded');
+    expect(homeLink).toBeInTheDocument();
+    expect(homeLink).not.toHaveAttribute('aria-expanded');
   });
 
   it('expands OpenCTI accordion and renders expected sub-links', async () => {
@@ -291,21 +293,21 @@ describe('PrivateNavigation component — open={true}', () => {
 
     await expandSection(user, 'OpenCTI');
 
-    const liveDemoLink = screen.getByRole('link', { name: 'LiveDemo' });
+    const liveDemoLink = screen.getByRole('link', {
+      name: 'LiveDemo Accessibility.OpensInNewTab',
+    });
     expect(liveDemoLink).toHaveAttribute('target', '_blank');
     expect(liveDemoLink).toHaveAttribute('rel', 'noopener noreferrer');
   });
 
-  it('applies active style when current pathname matches XTM Platform link', () => {
+  it('applies active style when current pathname matches Home link', () => {
     vi.mocked(usePathname).mockReturnValue(`/${APP_PATH}`);
     testRender(<PrivateNavigation open={true} />);
 
-    const xtmPlatformLink = screen.getByRole('link', {
-      name: 'XTMPlatform',
+    const homeLink = screen.getByRole('link', {
+      name: 'Home',
     });
-    expect(xtmPlatformLink).toHaveClass(
-      'bg-filigran-brand-primary-transparency-10'
-    );
+    expect(homeLink).toHaveClass('bg-filigran-brand-primary-transparency-10');
   });
 
   it('renders nested MyProduct dropdown links for OpenCTI with tooltip url', async () => {
@@ -351,16 +353,14 @@ describe('PrivateNavigation component — open={false}', () => {
     });
   });
 
-  it('renders section buttons and keeps XTM Platform as link', () => {
+  it('renders section buttons and keeps Home as link', () => {
     testRender(<PrivateNavigation open={false} />);
 
     expect(screen.getByRole('button', { name: 'OpenCTI' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'OpenAEV' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'XTM One' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'OpenCRQ' })).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'XTMPlatform' })
-    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Home' })).toBeInTheDocument();
   });
 
   it('renders bottom link labels as sr-only in closed mode', () => {

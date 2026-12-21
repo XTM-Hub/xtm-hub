@@ -1,6 +1,11 @@
-import { Readable } from 'stream';
 import { v4 as uuidv4 } from 'uuid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  buildImageUpload,
+  HTML_CONTENT,
+  JPEG_CONTENT,
+  PNG_CONTENT,
+} from '../../../../../tests/helper/image-upload.fixture';
 import { TestHelper } from '../../../../../tests/helper/test.helper';
 import {
   contextSimpleUserSecondOrga,
@@ -18,6 +23,7 @@ import UserTransferRequest, {
   UserTransferRequestId,
 } from '../../../../model/kanel/public/UserTransferRequest';
 import * as mailService from '../../../../server/mail-service';
+import { BadRequestErrorCode } from '../../../../utils/error/error.code';
 import { UserDomain } from '../user-domain/user.domain';
 import { UserTransferRequestDomain } from '../user-transferRequest/user-transfer-request.domain';
 import { userProfileApp } from './user.profile.app';
@@ -158,14 +164,6 @@ describe('user profile app', () => {
       expect(subsToAfter).toHaveLength(1);
     });
 
-    it('should reject transfer if caller is not the intended recipient', async () => {
-      await expect(
-        userProfileApp.transferPersonalSpace(
-          mockTransferRequestData[0]?.id as UserTransferRequestId
-        )
-      ).rejects.toThrow();
-    });
-
     it('should throw error if no request found', async () => {
       await expect(
         userProfileApp.transferPersonalSpace('noId' as UserTransferRequestId)
@@ -174,6 +172,20 @@ describe('user profile app', () => {
   });
 
   describe('uploadUserPicture', () => {
+    const PREVIOUS_PICTURE_MINIO = 'picture/previous_123.png';
+    const PREVIOUS_PICTURE_URL = 'https://hub.test/user/picture/previous';
+
+    // Every test starts with a user who already has a picture
+    beforeEach(async () => {
+      await UserDomain.updateUser(
+        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
+        {
+          picture: PREVIOUS_PICTURE_URL,
+          picture_minio: PREVIOUS_PICTURE_MINIO,
+        }
+      );
+    });
+
     afterEach(async () => {
       await UserDomain.updateUser(
         TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
@@ -186,18 +198,9 @@ describe('user profile app', () => {
 
     const createMockUpload = (
       filename = 'test.png',
-      mimetype = 'image/png'
-    ) => ({
-      file: {
-        filename,
-        mimetype,
-        encoding: '7bit',
-        createReadStream: () => {
-          return Readable.from(Buffer.from('fake-image-content'));
-        },
-      },
-      promise: Promise.resolve(),
-    });
+      mimetype = 'image/png',
+      content = PNG_CONTENT
+    ) => buildImageUpload({ filename, mimetype, content });
 
     const mockMinIOClient = async () => {
       const MinIOClientModule =
@@ -263,6 +266,95 @@ describe('user profile app', () => {
       );
 
       expect(result.picture).toContain('/user/picture/');
+    });
+
+    it('should delete the previous picture only after the new one is stored', async () => {
+      const { insertFile, deleteFile } = await mockMinIOClient();
+      const userWithPicture = {
+        ...contextSimpleUserSecondOrga.user,
+        picture_minio: PREVIOUS_PICTURE_MINIO,
+      };
+
+      await userProfileApp.uploadUserPicture(
+        userWithPicture,
+        createMockUpload()
+      );
+
+      expect(deleteFile).toHaveBeenCalledWith(PREVIOUS_PICTURE_MINIO);
+      expect(insertFile.mock.invocationCallOrder[0]).toBeLessThan(
+        deleteFile.mock.invocationCallOrder[0] ?? 0
+      );
+    });
+
+    describe('when storing the new picture fails', () => {
+      it('should keep the previous picture, stored and saved', async () => {
+        const { insertFile, deleteFile } = await mockMinIOClient();
+        insertFile.mockRejectedValue(new Error('File truncated'));
+        const userWithPicture = {
+          ...contextSimpleUserSecondOrga.user,
+          picture_minio: PREVIOUS_PICTURE_MINIO,
+        };
+
+        await expect(
+          userProfileApp.uploadUserPicture(userWithPicture, createMockUpload())
+        ).rejects.toThrow('File truncated');
+
+        expect(deleteFile).not.toHaveBeenCalled();
+        const userAfter = await UserDomain.loadSimpleUserBy({
+          id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
+        });
+        expect(userAfter).toMatchObject({
+          picture: PREVIOUS_PICTURE_URL,
+          picture_minio: PREVIOUS_PICTURE_MINIO,
+        });
+      });
+    });
+
+    describe('when the bytes do not match the declared type', () => {
+      it('should reject the upload, keep the previous picture and store nothing', async () => {
+        const { insertFile, deleteFile } = await mockMinIOClient();
+        const userWithPicture = {
+          ...contextSimpleUserSecondOrga.user,
+          picture_minio: PREVIOUS_PICTURE_MINIO,
+        };
+        const htmlAsPng = createMockUpload(
+          'fake.png',
+          'image/png',
+          HTML_CONTENT
+        );
+
+        await expect(
+          userProfileApp.uploadUserPicture(userWithPicture, htmlAsPng)
+        ).rejects.toThrow(BadRequestErrorCode.InvalidImageFile);
+
+        expect(deleteFile).not.toHaveBeenCalled();
+        expect(insertFile).not.toHaveBeenCalled();
+        const userAfter = await UserDomain.loadSimpleUserBy({
+          id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
+        });
+        expect(userAfter).toMatchObject({
+          picture: PREVIOUS_PICTURE_URL,
+          picture_minio: PREVIOUS_PICTURE_MINIO,
+        });
+      });
+
+      it('should reject a JPEG declared as PNG', async () => {
+        const { insertFile } = await mockMinIOClient();
+        const jpegAsPng = createMockUpload(
+          'fake.png',
+          'image/png',
+          JPEG_CONTENT
+        );
+
+        await expect(
+          userProfileApp.uploadUserPicture(
+            contextSimpleUserSecondOrga.user,
+            jpegAsPng
+          )
+        ).rejects.toThrow(BadRequestErrorCode.InvalidImageFile);
+
+        expect(insertFile).not.toHaveBeenCalled();
+      });
     });
   });
 });

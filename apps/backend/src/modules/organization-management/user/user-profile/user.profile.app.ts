@@ -1,10 +1,8 @@
 import config from 'config';
 import { EditMeUserInput } from '../../../../__generated__/resolvers-types';
-import { requestContext } from '../../../../context/request.context';
 import { UserTransferRequestId } from '../../../../model/kanel/public/UserTransferRequest';
 import { UserLoadUserBy } from '../../../../model/user';
 import { sendMail } from '../../../../server/mail-service';
-import { updateUserSession } from '../../../../session-store-manager';
 import { auth0Client } from '../../../../thirdparty/auth0/client';
 import { MinIOClient } from '../../../../thirdparty/minio/client';
 import { logApp } from '../../../../utils/app-logger.util';
@@ -14,7 +12,6 @@ import {
   UnknownErrorCode,
 } from '../../../../utils/error/error.code';
 import { mapToGraphQLError } from '../../../../utils/error/error.mapping';
-import { ForbiddenAccess } from '../../../../utils/error/error.util';
 import { stripNulls } from '../../../../utils/typescript';
 import { isValidEmail } from '../../../../utils/verify-email.util';
 import { DocumentHelper } from '../../../document/document.helper';
@@ -69,21 +66,14 @@ export const userProfileApp = {
       logApp.error(toError(err));
     }
 
-    const user = await UserDomain.loadUserDetails({
-      'User.id': meUser.id,
-    });
-
-    updateUserSession(user);
-
     return UserHelper.updateAndDispatchUser(meUser.id);
   },
   uploadUserPicture: async (meUser: UserLoadUserBy, document: Upload) => {
-    await DocumentUploadsHelper.waitForUploads(document);
+    // Waits for the upload, then refuses a file that is not a picture of its declared type. Only its leading bytes are
+    // read: a file the storage refuses later (too large) fails at the store below
+    await DocumentUploadsHelper.assertPictureUploads(document);
 
-    if (meUser.picture_minio) {
-      await deletePicture(meUser.picture_minio);
-    }
-
+    // The previous picture is deleted last: while the new one is not stored and saved, the user keeps the old one
     const minioName = await uploadPictureToMinIO(meUser.id, document.file);
     const pictureUrl = buildPictureUrl(meUser.id);
 
@@ -91,6 +81,10 @@ export const userProfileApp = {
       picture: pictureUrl,
       picture_minio: minioName,
     });
+
+    if (meUser.picture_minio && meUser.picture_minio !== minioName) {
+      await deletePicture(meUser.picture_minio);
+    }
 
     return UserHelper.updateAndDispatchUser(meUser.id);
   },
@@ -147,16 +141,11 @@ export const userProfileApp = {
   ) => {
     try {
       const userTransferRequest =
-        await UserTransferRequestDomain.loadUserTransfer({
-          id: transferPersonalSpaceId,
-        });
+        await UserTransferRequestDomain.loadUserTransferById(
+          transferPersonalSpaceId
+        );
       if (!userTransferRequest) {
         throw new Error();
-      }
-
-      const user = requestContext.requireUser();
-      if (userTransferRequest.to_user_id !== user.id) {
-        throw ForbiddenAccess(ErrorCode.UserIsNotInOrganization);
       }
 
       const fromUser = await UserDomain.loadSimpleUserBy({

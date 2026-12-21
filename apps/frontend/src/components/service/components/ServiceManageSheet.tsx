@@ -47,6 +47,7 @@ export const ServiceManageSheet = ({
     ServiceForm,
     handleAddSheet,
     handleUpdateSheet,
+    isSubmitting,
   } = useServiceContext();
 
   const userCanUpdate = useServiceCapability(
@@ -96,6 +97,7 @@ export const ServiceManageSheet = ({
       <>
         {userCanUpdate && (
           <SheetWithPreventingDialog
+            busy={isSubmitting}
             open={openSheet}
             setOpen={setOpenSheet}
             trigger={
@@ -131,6 +133,7 @@ export const ServiceManageSheet = ({
     <>
       {userCanUpdate && (
         <SheetWithPreventingDialog
+          busy={isSubmitting}
           open={openSheet}
           setOpen={setOpenSheet}
           trigger={

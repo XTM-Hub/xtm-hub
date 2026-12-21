@@ -1,6 +1,18 @@
 import { isDevelopment } from '@/lib/utils';
+import type { TypedDocumentString } from '@graphql/generated';
 
 type Variables = Record<string, unknown>;
+
+/** A generated document, or the plain text of one. The generated documents are `TypedDocumentString` objects. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type GraphqlDocument = string | TypedDocumentString<any, any>;
+
+/**
+ * The text of a document: what goes over the wire, and what the helpers below read. A generated document is a
+ * `TypedDocumentString` object, so this hands them the primitive string.
+ */
+export const documentToString = (document: GraphqlDocument): string =>
+  document.toString();
 
 export const SENSITIVE_FIELD_KEYS = new Set([
   'password',
@@ -41,6 +53,25 @@ export function buildCookieHeader(
 ): string | undefined {
   if (!cookieList?.length) return undefined;
   return cookieList.map((ck) => `${ck.name}=${ck.value}`).join('; ');
+}
+
+// The API's answer for a record that does not exist or that the caller cannot see. Copied from apps/backend/src, since
+// the frontend image is built from apps/frontend alone
+export const NOT_FOUND_ERROR_CODE = 'NOT_FOUND';
+
+// An IPv4 or IPv6 address (IPv4-mapped included) and nothing else: the value ends up in a header of the API call
+const IP_ADDRESS = /^[0-9a-f:.]{2,45}$/i;
+
+/**
+ * The address of the visitor, from the `X-Forwarded-For` the ingress sent to this server: its last entry, the one the
+ * ingress wrote itself. The entries before it were written by the visitor or by a proxy upstream, and are left out so
+ * a forged value never reaches the API. Undefined when there is none, or when it is not an IP address.
+ */
+export function extractClientAddress(
+  forwardedFor: string | null | undefined
+): string | undefined {
+  const address = forwardedFor?.split(',').at(-1)?.trim();
+  return address && IP_ADDRESS.test(address) ? address : undefined;
 }
 
 export class UnauthenticatedError extends Error {

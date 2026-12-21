@@ -154,6 +154,19 @@ describe('createSseSchemaDetailsOptions', () => {
       expect(payload.errors?.[0].message).toContain('introspection');
     });
 
+    it('should refuse a __type probe', async () => {
+      // Given / When
+      const { payload } = await postOperation(
+        url,
+        '{ __type(name: "User") { name fields { name } } }'
+      );
+
+      // Then
+      expect(payload.data).toBeUndefined();
+      expect(payload.errors?.[0].message).toContain('introspection');
+      expect(JSON.stringify(payload)).not.toContain('email');
+    });
+
     it('should not suggest schema names when a single connection request is rejected', async () => {
       // Given
       const query = 'mutation { autoRegisterPlatfrm }';

@@ -13,8 +13,13 @@ import {
   OrderingMode,
   PlatformContract,
   PlatformIdentifier,
+  SaasPlatformContractEnd,
+  SaasPlatformHealth,
+  SaasPlatformHubConnection,
   SaasPlatformMetricsPeriod,
   SaasPlatformOrdering,
+  SaasPlatformPlan,
+  SaasPlatformQuickFilter,
   SaasProduct,
 } from '../../__generated__/resolvers-types';
 import { requestContext } from '../../context/request.context';
@@ -376,7 +381,7 @@ describe('product information app', () => {
       orderBy: SaasPlatformOrdering.Plan,
       orderMode: OrderingMode.Desc,
       searchTerm: 'filigran',
-      product: SaasProduct.Oaev,
+      products: [SaasProduct.Oaev],
     };
     const pageInfo = {
       startCursor: btoa('21'),
@@ -384,6 +389,10 @@ describe('product information app', () => {
       hasNextPage: false,
       hasPreviousPage: false,
     };
+
+    afterEach(() => {
+      vi.useRealTimers();
+    });
 
     const mockSaasManagerPage = (totalCount = 1) =>
       vi
@@ -412,6 +421,50 @@ describe('product information app', () => {
 
       // Then
       expect(callSpy).toHaveBeenCalledExactlyOnceWith(args);
+    });
+
+    it('should read the page of the plans, the contract ends, the hub connections, the health and the quick filter asked for', async () => {
+      // Given
+      vi.useFakeTimers({
+        toFake: ['Date'],
+        now: new Date('2026-10-28T12:00:00.000Z'),
+      });
+      const callSpy = mockSaasManagerPage();
+      const plans = [SaasPlatformPlan.L, SaasPlatformPlan.Xl];
+      const hubConnections = [SaasPlatformHubConnection.Connected];
+      const health = [SaasPlatformHealth.Healthy];
+
+      // When
+      await ProductInformationApp.loadSaasManagerPlatforms({
+        ...args,
+        plans,
+        contractEnds: [SaasPlatformContractEnd.Ended],
+        hubConnections,
+        health,
+        quickFilter: SaasPlatformQuickFilter.RenewalsUnder_90Days,
+      });
+
+      // Then the end dates of the quick filter stay apart from those of the contract ends
+      expect(callSpy).toHaveBeenCalledExactlyOnceWith({
+        ...args,
+        plans,
+        hubConnections,
+        health,
+        endDateRanges: [
+          { to: { at: '2026-10-28T12:00:00.000Z', included: true } },
+        ],
+        quickFilter: {
+          health: [],
+          endDateRanges: [
+            {
+              from: { at: '2026-10-28T12:00:00.000Z', included: false },
+              to: { at: '2027-01-25T12:00:00.000Z', included: true },
+            },
+            { to: { at: '2026-10-28T12:00:00.000Z', included: true } },
+          ],
+          hubConnections: [],
+        },
+      });
     });
 
     it('should return the platforms of the page with the total count', async () => {

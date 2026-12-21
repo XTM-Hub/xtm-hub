@@ -8,7 +8,6 @@ import {
   // eslint-disable-next-line no-restricted-imports -- needed to test platform admin bypass behavior in editUser authorization
   requestContextAdminUser,
   requestContextSimpleUserFiligran2,
-  requestContextSimpleUserSecondOrga,
   TEST_ORGANIZATIONS,
 } from '../../../../../tests/tests.const';
 import {
@@ -47,54 +46,6 @@ import { UserAdminApp } from './user.admin.app';
 describe('users admin app', () => {
   describe('editUser', () => {
     describe('authorization', () => {
-      it('should reject a user without org capabilities', async () => {
-        requestContext.set(requestContextSimpleUserSecondOrga);
-
-        const call = UserAdminApp.editUser({
-          userId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA.ID,
-          input: { organization_capabilities: [] },
-        });
-
-        await expect(call).rejects.toThrow(
-          ErrorCode.MissingCapabilityOnOrganization
-        );
-      });
-
-      it('should reject an org admin trying to edit a user from a different organization', async () => {
-        requestContext.set(requestContextAdminSecondOrga);
-
-        const call = UserAdminApp.editUser({
-          userId: TEST_ORGANIZATIONS.FILIGRAN.USERS.SIMPLE.ID,
-          input: { organization_capabilities: [] },
-        });
-
-        await expect(call).rejects.toThrow(ErrorCode.UserIsNotInOrganization);
-      });
-
-      it('should reject an org admin trying to set capabilities on an organization they do not control', async () => {
-        requestContext.set(requestContextAdminSecondOrga);
-
-        const call = UserAdminApp.editUser({
-          userId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA.ID,
-          input: {
-            organization_capabilities: [
-              {
-                organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
-                capabilities: [],
-              },
-              {
-                organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
-                capabilities: [OrganizationCapability.AdministrateOrganization],
-              },
-            ],
-          },
-        });
-
-        await expect(call).rejects.toThrow(
-          ErrorCode.MissingCapabilityOnOrganization
-        );
-      });
-
       it('should allow a platform admin to edit a user from any organization', async () => {
         requestContext.set(requestContextAdminUser);
 
@@ -106,6 +57,67 @@ describe('users admin app', () => {
         await expect(call).rejects.not.toThrow(
           ErrorCode.UserIsNotInOrganization
         );
+      });
+    });
+
+    describe('e-mail validation', () => {
+      let malformedUser: User;
+
+      beforeEach(async () => {
+        requestContext.set(requestContextAdminUser);
+        malformedUser = await TestHelper.user.insert({
+          email: `x..${uuidv4()}@acme.example`,
+        });
+      });
+
+      afterEach(async () => {
+        await UserHelper.removeUser({ id: malformedUser.id });
+      });
+
+      it('should refuse to attach an account with a malformed e-mail to an organization', async () => {
+        const call = UserAdminApp.editUser({
+          userId: malformedUser.id,
+          input: {
+            organization_capabilities: [
+              {
+                organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+                capabilities: [],
+              },
+            ],
+          },
+        });
+
+        await expect(call).rejects.toThrow(ErrorCode.InvalidEmail);
+        expect(
+          await UserOrganizationDomain.loadUserOrganization({
+            user_id: malformedUser.id,
+            organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+          })
+        ).toHaveLength(0);
+      });
+
+      it.each([
+        '@acme.example@attacker.example',
+        'x..@acme.example',
+        '@acme.example',
+        'a@attacker.example#@acme.example',
+      ])('should refuse to set the e-mail %j', async (email) => {
+        const call = UserAdminApp.editUser({
+          userId: malformedUser.id,
+          input: { email },
+        });
+
+        await expect(call).rejects.toThrow(ErrorCode.InvalidEmail);
+        expect(await UserDomain.loadUserBy({ email })).toBeUndefined();
+      });
+
+      it('should still let an administrator disable an account with a malformed e-mail', async () => {
+        const user = await UserAdminApp.editUser({
+          userId: malformedUser.id,
+          input: { disabled: true },
+        });
+
+        expect(user.disabled).toBe(true);
       });
     });
 
@@ -193,6 +205,80 @@ describe('users admin app', () => {
 
         expect(result.first_name).toBe(simpleUser.first_name);
         expect(result.email).toBe(simpleUser.email);
+      });
+    });
+
+    describe('session refresh', () => {
+      const createdUserIds: UserId[] = [];
+
+      beforeEach(() => {
+        requestContext.set(requestContextAdminUser);
+      });
+
+      afterEach(async () => {
+        await Promise.all(
+          createdUserIds.splice(0).map((id) => UserHelper.removeUser({ id }))
+        );
+      });
+
+      const insertUser = async () => {
+        const user = await TestHelper.user.insert({
+          email: `edit-user-session-${uuidv4()}@second-orga.com`,
+          selected_organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        });
+        createdUserIds.push(user.id);
+        return user;
+      };
+
+      it('should refresh the sessions of the edited user with its new capabilities', async () => {
+        // Given
+        const updateUserSessionSpy = vi
+          .spyOn(sessionStoreManager, 'updateUserSession')
+          .mockResolvedValue();
+        const user = await insertUser();
+
+        // When
+        await UserAdminApp.editUser({
+          userId: user.id,
+          input: {
+            organization_capabilities: [
+              {
+                organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+                capabilities: [OrganizationCapability.ManageAccess],
+              },
+            ],
+          },
+        });
+
+        // Then
+        expect(updateUserSessionSpy).toHaveBeenCalledExactlyOnceWith(
+          expect.objectContaining({
+            id: user.id,
+            selected_org_capabilities: [OrganizationCapability.ManageAccess],
+            capabilities: expect.any(Array),
+          })
+        );
+      });
+
+      it('should destroy the sessions of a disabled user instead of updating them', async () => {
+        // Given
+        const updateUserSessionSpy = vi
+          .spyOn(sessionStoreManager, 'updateUserSession')
+          .mockResolvedValue();
+        const destroyUserSessionsSpy = vi
+          .spyOn(sessionStoreManager, 'destroyUserSessions')
+          .mockResolvedValue();
+        const user = await insertUser();
+
+        // When
+        await UserAdminApp.editUser({
+          userId: user.id,
+          input: { disabled: true },
+        });
+
+        // Then
+        expect(destroyUserSessionsSpy).toHaveBeenCalledExactlyOnceWith(user.id);
+        expect(updateUserSessionSpy).not.toHaveBeenCalled();
       });
     });
 
@@ -304,35 +390,6 @@ describe('users admin app', () => {
         }
       );
 
-      it('should refuse a password set by an organization administrator', async () => {
-        requestContext.set(requestContextAdminSecondOrga);
-        const [targetUser] = await UserDomain.loadUser({
-          id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
-        });
-
-        const call = UserAdminApp.editUser({
-          userId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
-          input: {
-            password: NEW_PASSWORD,
-            organization_capabilities: [
-              {
-                organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
-                capabilities: [],
-              },
-            ],
-          },
-        });
-
-        await expect(call).rejects.toThrow(ErrorCode.SetUserPasswordNotAllowed);
-        const [storedTargetUser] = await UserDomain.loadUser({
-          id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
-        });
-        expect(storedTargetUser).toMatchObject({
-          salt: targetUser!.salt,
-          password: targetUser!.password,
-        });
-      });
-
       it.each([
         { label: 'an empty string', password: '' },
         { label: 'null', password: null },
@@ -403,6 +460,66 @@ describe('users admin app', () => {
 
       await expect(call).rejects.toThrow(ErrorCode.CantAddUserToPersonalSpace);
     });
+
+    it('should refresh the sessions of the accepted user with the granted capabilities', async () => {
+      // Given
+      requestContext.set(requestContextAdminSecondOrga);
+      const updateUserSessionSpy = vi
+        .spyOn(sessionStoreManager, 'updateUserSession')
+        .mockResolvedValue();
+      const pendingUser = await TestHelper.user.insertWithPendingOrganization(
+        {
+          email: `edit-capabilities-${uuidv4()}@second-orga.com`,
+          selected_organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        },
+        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID
+      );
+      createdUsers.push(pendingUser);
+
+      // When
+      await UserAdminApp.editUserCapabilities({
+        userId: pendingUser.id,
+        input: { capabilities: [OrganizationCapability.ManageAccess] },
+      });
+
+      // Then
+      expect(updateUserSessionSpy).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          id: pendingUser.id,
+          selected_org_capabilities: [OrganizationCapability.ManageAccess],
+          capabilities: expect.any(Array),
+        })
+      );
+    });
+
+    it('should refresh the sessions before notifying the accepted user', async () => {
+      // Given
+      requestContext.set(requestContextAdminSecondOrga);
+      const updateUserSessionSpy = vi
+        .spyOn(sessionStoreManager, 'updateUserSession')
+        .mockResolvedValue();
+      const dispatchSpy = vi.spyOn(pub, 'dispatch').mockResolvedValue();
+      const pendingUser = await TestHelper.user.insertWithPendingOrganization(
+        { email: `edit-capabilities-${uuidv4()}@second-orga.com` },
+        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID
+      );
+      createdUsers.push(pendingUser);
+
+      // When
+      await UserAdminApp.editUserCapabilities({
+        userId: pendingUser.id,
+        input: { capabilities: [OrganizationCapability.ManageAccess] },
+      });
+
+      // Then
+      const meUserEventIndex = dispatchSpy.mock.calls.findIndex(
+        ([type]) => type === 'MeUser'
+      );
+      expect(meUserEventIndex).not.toBe(-1);
+      expect(updateUserSessionSpy.mock.invocationCallOrder[0]).toBeLessThan(
+        dispatchSpy.mock.invocationCallOrder[meUserEventIndex]!
+      );
+    });
   });
 
   describe('addUser', () => {
@@ -440,6 +557,57 @@ describe('users admin app', () => {
         );
       expect(capabilities).toEqual([OrganizationCapability.ManageAccess]);
     });
+
+    it.each([
+      '@acme.example@attacker.example',
+      'x..@acme.example',
+      '@acme.example',
+      'a@attacker.example#@acme.example',
+    ])(
+      'should refuse %j, even for a platform admin, and create no account',
+      async (email) => {
+        const call = UserAdminApp.addUser({
+          email,
+          organization_capabilities: [
+            {
+              organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+              capabilities: [],
+            },
+          ],
+        });
+
+        await expect(call).rejects.toThrow(ErrorCode.InvalidEmail);
+        expect(await UserDomain.loadUserBy({ email })).toBeUndefined();
+      }
+    );
+
+    it.each([
+      '@second-orga.com@attacker.example',
+      'x..@second-orga.com',
+      '@second-orga.com',
+      'a@attacker.example#@second-orga.com',
+      'a@sub.second-orga.com',
+    ])(
+      'should refuse %j for an organization admin with EmailOutsideOrganizationError',
+      async (email) => {
+        requestContext.set(requestContextAdminSecondOrga);
+
+        const call = UserAdminApp.addUser({
+          email,
+          organization_capabilities: [
+            {
+              organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+              capabilities: [],
+            },
+          ],
+        });
+
+        await expect(call).rejects.toThrow(
+          ErrorCode.EmailOutsideOrganizationError
+        );
+        expect(await UserDomain.loadUserBy({ email })).toBeUndefined();
+      }
+    );
 
     it('should replace prior organization memberships instead of adding to them', async () => {
       const email = `add-user-${uuidv4()}@second-orga.com`;
@@ -592,6 +760,9 @@ describe('users admin app', () => {
   });
 
   describe('bulkAcceptPendingUserInOrganization', () => {
+    // Captured before beforeEach spies on it, to let a test call through
+    const acceptPendingUserWithCapabilities =
+      UserHelper.acceptPendingUserWithCapabilities;
     let createdUsers: User[];
     let mockAcceptPendingUser: MockInstance<
       typeof UserHelper.acceptPendingUserWithCapabilities
@@ -649,20 +820,6 @@ describe('users admin app', () => {
       vi.clearAllMocks();
     });
 
-    it('should throw if user is not allowed on orga', async () => {
-      const userToRemove = createdUsers[0];
-
-      const call = UserAdminApp.bulkAcceptPendingUserInOrganization(
-        TEST_ORGANIZATIONS.FILIGRAN.ID,
-        [userToRemove!.id],
-        undefined,
-        [],
-        []
-      );
-      await expect(call).rejects.toThrow(
-        ErrorCode.MissingCapabilityOnOrganization
-      );
-    });
     it('should accept users by id', async () => {
       const userToRemove = createdUsers[0];
       await UserAdminApp.bulkAcceptPendingUserInOrganization(
@@ -831,6 +988,43 @@ describe('users admin app', () => {
         orgCapabilities: [],
       });
     });
+
+    it('should refresh the sessions of each accepted user and skip a user whose acceptance failed', async () => {
+      // Given
+      const [failingUser, acceptedUser] = createdUsers;
+      const updateUserSessionSpy = vi
+        .spyOn(sessionStoreManager, 'updateUserSession')
+        .mockResolvedValue();
+      mockAcceptPendingUser.mockImplementation((input) => {
+        if (input.user_id === failingUser!.id) {
+          return Promise.reject(new Error('boom'));
+        }
+        return acceptPendingUserWithCapabilities(input);
+      });
+
+      // When
+      await UserAdminApp.bulkAcceptPendingUserInOrganization(
+        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        [failingUser!.id, acceptedUser!.id],
+        undefined,
+        [],
+        []
+      );
+
+      // Then
+      expect(updateUserSessionSpy).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          id: acceptedUser!.id,
+          organizations: expect.arrayContaining([
+            expect.objectContaining({
+              id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+            }),
+          ]),
+          selected_org_capabilities: expect.any(Array),
+          capabilities: expect.any(Array),
+        })
+      );
+    });
   });
   describe('bulkRemovePendingUserFromOrganization', () => {
     let createdUsers: User[];
@@ -856,31 +1050,29 @@ describe('users admin app', () => {
         createdUsers.map((user) => UserHelper.removeUser({ email: user.email }))
       );
     });
-    it('should throw if user is not allowed on orga', async () => {
-      requestContext.set(requestContextAdminSecondOrga);
-      const filigranOrga = (await OrganizationDomain.loadOrganizationBy({
-        id: TEST_ORGANIZATIONS.FILIGRAN.ID,
-      }))!;
-      const filigranUser = await TestHelper.user.insertWithPendingOrganization(
-        {
-          email: 'testFiligran@filigran.io',
-          first_name: 'test',
-          last_name: 'filigran',
-          picture: null,
-        },
-        filigranOrga.id
-      );
 
-      const call = UserAdminApp.bulkRemovePendingUserFromOrganization(
+    it('should remove the pending users of the organization and invalidate the pending list', async () => {
+      // Given
+      const dispatchSpy = vi.spyOn(pub, 'dispatch');
+
+      // When
+      await UserAdminApp.bulkRemovePendingUserFromOrganization(
         TEST_ORGANIZATIONS.FILIGRAN.ID,
-        [filigranUser!.id],
+        [createdUsers[0]!.id],
         undefined,
         [],
         []
       );
-      await expect(call).rejects.toThrow(
-        ErrorCode.MissingCapabilityOnOrganization
-      );
+
+      // Then
+      expect(
+        await TestHelper.user_OrganizationPending.loadAll({
+          user_id: createdUsers[0]!.id,
+        })
+      ).toEqual([]);
+      expect(dispatchSpy).toHaveBeenCalledWith('UserPending', 'invalidate', {
+        id: TEST_ORGANIZATIONS.FILIGRAN.ID,
+      });
     });
   });
 

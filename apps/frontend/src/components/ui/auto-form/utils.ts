@@ -139,29 +139,16 @@ export function getDefaultValues<Schema extends z.ZodObject>(
   for (const key of Object.keys(shape)) {
     const item = shape[key] as z.ZodTypeAny;
 
-    if (getBaseType(item) === 'object') {
-      const nestedDefaults = getDefaultValues(
-        getBaseSchema(item) as unknown as z.ZodObject,
-        fieldConfig?.[key] as FieldConfig<Record<string, unknown>> | undefined
-      );
-
-      if (nestedDefaults !== null) {
-        for (const [nestedKey, nestedValue] of Object.entries(nestedDefaults)) {
-          defaultValues[`${key}.${nestedKey}`] = nestedValue;
-        }
-      }
-    } else {
-      let defaultValue = getDefaultValueInZodStack(item);
-      const fieldConfigItem = fieldConfig?.[key] as FieldConfigItem | undefined;
-      if (
-        (defaultValue === null || defaultValue === '') &&
-        fieldConfigItem?.inputProps
-      ) {
-        defaultValue = fieldConfigItem.inputProps.defaultValue;
-      }
-      if (defaultValue !== undefined) {
-        defaultValues[key] = defaultValue;
-      }
+    let defaultValue = getDefaultValueInZodStack(item);
+    const fieldConfigItem = fieldConfig?.[key] as FieldConfigItem | undefined;
+    if (
+      (defaultValue === null || defaultValue === '') &&
+      fieldConfigItem?.inputProps
+    ) {
+      defaultValue = fieldConfigItem.inputProps.defaultValue;
+    }
+    if (defaultValue !== undefined) {
+      defaultValues[key] = defaultValue;
     }
   }
 

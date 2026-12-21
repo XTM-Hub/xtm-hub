@@ -9,7 +9,7 @@ Currently, the library focuses on playbooks that can be directly deployed to Ope
 ## Overview
 
 The OpenCTI playbooks library represents a significant advancement in threat intelligence automation accessibility.
-The library features pre-built [playbooks](https://docs.opencti.io/latest/usage/playbook-automation/) that have been curated by the Filigran team,
+The library features pre-built [playbooks](https://filigran.io/docs/opencti/use/automate/playbooks/) that have been curated by the Filigran team,
 ensuring high-quality, relevant automation content.
 
 **Playbooks are an OpenCTI Enterprise Edition feature.** Running a playbook on your OpenCTI product requires an EE license, whether the playbook is deployed in one click from the Hub or downloaded and imported manually.

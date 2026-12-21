@@ -13,13 +13,28 @@ import {
   CreateCompetitorInput,
   OrderingMode,
   PageInfo,
+  PortalCapability,
   UpdateCompetitorInput,
 } from '../../../__generated__/resolvers-types';
+import { CapabilityPortalId } from '../../../model/kanel/public/CapabilityPortal';
 import { CompetitorId } from '../../../model/kanel/public/Competitor';
 import { ErrorType } from '../../../utils/error/error.type';
 import { CompetitorApp } from './competitor.app';
 import { CompetitorDomain } from './competitor.domain';
 import competitorResolver from './competitor.resolver';
+
+const competitorManagerContext = {
+  ...contextSimpleUserFiligran2,
+  user: {
+    ...contextSimpleUserFiligran2.user,
+    capabilities: [
+      {
+        id: 'holder-modify-competitors' as CapabilityPortalId,
+        name: PortalCapability.ModifyCompetitors,
+      },
+    ],
+  },
+} as typeof contextSimpleUserFiligran2;
 
 describe('competitors GraphQL query', () => {
   it('should delegate to CompetitorDomain.loadCompetitors and return result', async () => {
@@ -58,7 +73,7 @@ describe('competitors GraphQL query', () => {
     const result = await competitorResolver.Query!.competitors!(
       {},
       args,
-      contextSimpleUserFiligran2,
+      competitorManagerContext,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -81,7 +96,7 @@ describe('competitors GraphQL query', () => {
         orderMode: OrderingMode.Asc,
         orderBy: CompetitorOrdering.Name,
       },
-      contextSimpleUserFiligran2,
+      competitorManagerContext,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -110,7 +125,7 @@ describe('create competitor GraphQL mutation', () => {
     const result = await competitorResolver.Mutation!.createCompetitor!(
       {},
       { input },
-      contextSimpleUserFiligran2,
+      competitorManagerContext,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -134,7 +149,7 @@ describe('create competitor GraphQL mutation', () => {
     const call = competitorResolver.Mutation!.createCompetitor!(
       {},
       { input },
-      contextSimpleUserFiligran2,
+      competitorManagerContext,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -161,7 +176,7 @@ describe('update competitor GraphQL mutation', () => {
     const result = await competitorResolver.Mutation!.updateCompetitor!(
       {},
       { input },
-      contextSimpleUserFiligran2,
+      competitorManagerContext,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -187,7 +202,7 @@ describe('update competitor GraphQL mutation', () => {
     const call = competitorResolver.Mutation!.updateCompetitor!(
       {},
       { input },
-      contextSimpleUserFiligran2,
+      competitorManagerContext,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -212,7 +227,7 @@ describe('delete competitor GraphQL mutation', () => {
     const result = await competitorResolver.Mutation!.deleteCompetitor!(
       {},
       { id },
-      contextSimpleUserFiligran2,
+      competitorManagerContext,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -232,7 +247,7 @@ describe('delete competitor GraphQL mutation', () => {
     const call = competitorResolver.Mutation!.deleteCompetitor!(
       {},
       { id },
-      contextSimpleUserFiligran2,
+      competitorManagerContext,
       GRAPHQL_RESOLVE_INFO
     );
 

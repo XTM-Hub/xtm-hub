@@ -37,7 +37,7 @@ const EditVotableFeature = ({
 }) => {
   const t = useTranslate();
   const queryClient = useQueryClient();
-  const [openSheet, handleOpenSheet] = useSheetOpenState(open, onClose);
+  const sheet = useSheetOpenState(open, onClose);
 
   const handleError = (error: unknown) => {
     const errorMessage =
@@ -52,17 +52,21 @@ const EditVotableFeature = ({
   const handleSuccess = () => {
     showSnackbar({ severity: 'success', title: t('Utils.Success') });
     invalidateVotingRoundQueries(queryClient);
-    handleOpenSheet(false);
+    sheet.setOpen(false);
   };
 
-  const { mutate: updateVotableFeature } = useVotableFeatureUpdateMutation(
-    portalGraphqlClient,
-    { onSuccess: handleSuccess, onError: handleError }
-  );
+  const { mutate: updateVotableFeature, isPending: isUpdating } =
+    useVotableFeatureUpdateMutation(portalGraphqlClient, {
+      onSuccess: handleSuccess,
+      onError: handleError,
+    });
 
   // An illustration cannot travel through graphql-request, which serialises
   // every variable as JSON, so it goes through a multipart request instead.
-  const { mutate: updateVotableFeatureWithIllustration } = useMutation({
+  const {
+    mutate: updateVotableFeatureWithIllustration,
+    isPending: isUpdatingWithIllustration,
+  } = useMutation({
     mutationFn: ({
       variables,
       files,
@@ -79,10 +83,11 @@ const EditVotableFeature = ({
     onError: handleError,
   });
 
-  const { mutate: deleteVotableFeature } = useVotableFeatureDeleteMutation(
-    portalGraphqlClient,
-    { onSuccess: handleSuccess, onError: handleError }
-  );
+  const { mutate: deleteVotableFeature, isPending: isDeleting } =
+    useVotableFeatureDeleteMutation(portalGraphqlClient, {
+      onSuccess: handleSuccess,
+      onError: handleError,
+    });
 
   const onUpdate = (values: VotableFeatureFormValues) => {
     const files = extractIllustrationFiles(values);
@@ -107,14 +112,13 @@ const EditVotableFeature = ({
 
   return (
     <SheetWithPreventingDialog
+      busy={isUpdating || isUpdatingWithIllustration || isDeleting}
       title={t('VotingRound.Feature.Actions.Edit')}
-      setOpen={handleOpenSheet}
-      open={openSheet}>
+      {...sheet}>
       <VotableFeatureForm
         key={feature.id}
         feature={feature}
         serviceInstanceId={serviceInstanceId}
-        onClose={() => handleOpenSheet(false)}
         handleDelete={() => deleteVotableFeature({ id: feature.id })}
         handleSubmit={onUpdate}
       />

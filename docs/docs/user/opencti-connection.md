@@ -4,7 +4,7 @@ To utilize features such as one-click deployments, your OpenCTI product must be 
 6.7.10).
 
 The connection process is initiated from your OpenCTI product. For more detailed information, please refer to
-the [OpenCTI documentation](https://docs.opencti.io/latest/administration/hub). You can also connect your product from
+the [OpenCTI documentation](https://filigran.io/docs/opencti/configure/xtm-hub/). You can also connect your product from
 several places in XTM Hub:
 
 - From the header in the top right corner, click on "X connected products" and then click "Connect your product +"

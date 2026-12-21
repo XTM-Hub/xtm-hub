@@ -19,7 +19,10 @@ import {
   UnknownError,
 } from '../../../../utils/error/error.util';
 import { isEmpty } from '../../../../utils/utils';
-import { extractDomain } from '../../../../utils/verify-email.util';
+import {
+  extractDomain,
+  isValidEmail,
+} from '../../../../utils/verify-email.util';
 import { OrganizationDomain } from '../../organization/organization.domain';
 import { UserDomain } from '../user-domain/user.domain';
 import { UserOrganizationDomain } from '../user-organization/user-organization.domain';
@@ -131,6 +134,12 @@ export const UserProvisioningApp = {
     mode: 'replace' | 'add';
     organizationForWelcomeEmail?: Organization;
   }): Promise<UserLoadUserBy> => {
+    // The sink of the admin add-user paths, the platform admin ones included. The subscription path
+    // (`UserServiceApp.addUserService`) does not end here and validates the address itself
+    if (!isValidEmail(userData.email)) {
+      throw new Error(ErrorCode.InvalidEmail);
+    }
+
     const { user, organizationsWithRemovedPending } = await withTransaction(
       async () => {
         for (const { organization_id } of orgCapabilities) {

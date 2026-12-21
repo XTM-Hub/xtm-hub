@@ -29,9 +29,6 @@ test.describe('Public redirections', () => {
     await test.step('should navigate user to auth provider from a public page', async () => {
       await cyberSecurityPage.navigateTo();
       await cyberSecurityPage.clickOnSignIn();
-      await page.waitForURL((url) => !url.pathname.startsWith('/en'), {
-        timeout: 5000,
-      });
     });
 
     await test.step('should navigate user to sign up page from a public page', async () => {

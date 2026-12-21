@@ -1,5 +1,8 @@
 export enum UnauthenticatedErrorCode {
   Unauthenticated = 'UNAUTHENTICATED',
+  PlatformAssertionInvalid = 'PLATFORM_ASSERTION_INVALID',
+  PlatformKeyMismatch = 'PLATFORM_KEY_MISMATCH',
+  PlatformTokenRefused = 'PLATFORM_TOKEN_REFUSED',
 }
 
 export enum ForbiddenErrorCode {
@@ -52,6 +55,7 @@ export enum ForbiddenErrorCode {
   VotingRoundClosed = 'VOTING_ROUND_CLOSED',
   DeleteVotingRoundBlockedByVotes = 'DELETE_VOTING_ROUND_BLOCKED_BY_VOTES',
   DeleteVotableFeatureBlockedByVotes = 'DELETE_VOTABLE_FEATURE_BLOCKED_BY_VOTES',
+  DeleteEpicBlockedByProductRelease = 'DELETE_EPIC_BLOCKED_BY_PRODUCT_RELEASE',
   VotableFeatureProductLocked = 'VOTABLE_FEATURE_PRODUCT_LOCKED',
   CopyFeaturesFromAnotherRoadmap = 'COPY_FEATURES_FROM_ANOTHER_ROADMAP',
   OpenVotingRoundWithoutActiveFeature = 'OPEN_VOTING_ROUND_WITHOUT_ACTIVE_FEATURE',
@@ -63,6 +67,7 @@ export enum ForbiddenErrorCode {
 export enum BadRequestErrorCode {
   InvalidApiToken = 'INVALID_API_TOKEN',
   InvalidImageUrl = 'INVALID_IMAGE_URL',
+  InvalidImageFile = 'INVALID_IMAGE_FILE',
   InvalidPlatformConfiguration = 'INVALID_PLATFORM_CONFIGURATION',
   PlatformNotRegistered = 'PLATFORM_NOT_REGISTERED',
   InvalidPlatformIdentifier = 'INVALID_PLATFORM_IDENTIFIER',
@@ -71,9 +76,11 @@ export enum BadRequestErrorCode {
   MissingStartOrEndDate = 'MISSING_START_OR_END_DATE',
   DeploymentRequestStatusUpdateNotAllowed = 'DEPLOYMENT_REQUEST_STATUS_UPDATE_NOT_ALLOWED',
   InvalidPlatformId = 'INVALID_PLATFORM_ID',
+  InvalidPlatformKeyEnrollment = 'INVALID_PLATFORM_KEY_ENROLLMENT',
+  InvalidPlatformPublicKey = 'INVALID_PLATFORM_PUBLIC_KEY',
   InvalidPlatformVersion = 'INVALID_PLATFORM_VERSION',
+  InvalidReleaseDate = 'INVALID_RELEASE_DATE',
   ServiceGroupsLinkedToMultipleServiceInstances = 'SERVICE_GROUPS_LINKED_TO_MULTIPLE_SERVICE_INSTANCES',
-  OrganizationDoesNotMatchSelectedOrganization = 'ORGANIZATIONS_DOES_NOT_MATCH_SELECTED_ORGANIZATION',
   DeploymentRequestHubStatusNotQueued = 'DEPLOYMENT_REQUEST_HUB_STATUS_NOT_QUEUED',
   DocumentMissingMetadata = 'DOCUMENT_MISSING_METADATA',
   InvalidSSOGroupRolePortal = 'INVALID_SSO_GROUP_ROLE_PORTAL',
@@ -108,6 +115,14 @@ export enum BadRequestErrorCode {
   MetaDescriptionMatchesTitle = 'META_DESCRIPTION_MATCHES_TITLE',
   InvalidDocumentCreationStatus = 'INVALID_DOCUMENT_CREATION_STATUS',
   InvalidSaasManagerInstance = 'INVALID_SAAS_MANAGER_INSTANCE',
+  InvalidFilterKey = 'INVALID_FILTER_KEY',
+  InvalidOrderBy = 'INVALID_ORDER_BY',
+  InvalidSaasPlatformContractEndRange = 'INVALID_SAAS_PLATFORM_CONTRACT_END_RANGE',
+  InvalidIdentifier = 'INVALID_IDENTIFIER',
+  InvalidInput = 'INVALID_INPUT',
+  ProductReleaseSectionShared = 'PRODUCT_RELEASE_SECTION_SHARED',
+  ProductReleaseSectionDescriptionTooLong = 'PRODUCT_RELEASE_SECTION_DESCRIPTION_TOO_LONG',
+  InvalidProductReleaseEpic = 'INVALID_PRODUCT_RELEASE_EPIC',
 }
 
 export enum UnknownErrorCode {
@@ -160,10 +175,13 @@ export enum AlreadyExistsErrorCode {
   OrganizationSameDomainExists = 'ORGANIZATION_SAME_DOMAIN_EXISTS',
   DocumentUniqueSlugError = 'DOCUMENT_UNIQUE_SLUG_ERROR',
   FreeTrialAlreadyExists = 'FREE_TRIAL_ALREADY_EXISTS',
+  PlatformPublicKeyAlreadyEnrolled = 'PLATFORM_PUBLIC_KEY_ALREADY_ENROLLED',
+  PlatformAlreadyRegistered = 'PLATFORM_ALREADY_REGISTERED',
   CompetitorDomainAlreadyExists = 'COMPETITOR_DOMAIN_ALREADY_EXISTS',
   DeploymentFeedbackAlreadyExists = 'DEPLOYMENT_FEEDBACK_ALREADY_EXISTS',
   SSOGroupRolePortalAlreadyExists = 'SSO_GROUP_ROLE_PORTAL_ALREADY_EXISTS',
   RolePortalAlreadyExists = 'ROLE_PORTAL_ALREADY_EXISTS',
+  ProductReleaseDraftAlreadyExists = 'PRODUCT_RELEASE_DRAFT_ALREADY_EXISTS',
 }
 
 export enum NotFoundErrorCode {

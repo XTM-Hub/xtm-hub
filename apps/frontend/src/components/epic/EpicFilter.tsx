@@ -1,10 +1,10 @@
 'use client';
-import { FiligranProductMapping } from '@/components/epic/epic-item/FiligranProductMapping';
 import { FILIGRAN_PRODUCTS_ORDER } from '@/components/epic/filigran-products';
 import { AppCombobox } from '@/components/ui/AppCombobox';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { toComboboxOptionIds } from '@/utils/design-system/combobox';
+import { FiligranProductMapping } from '@/utils/filigran-product';
 import { SearchField, Switch } from '@filigran/design-system';
 import { FiligranProduct } from '@graphql/generated';
 import React, { useMemo } from 'react';

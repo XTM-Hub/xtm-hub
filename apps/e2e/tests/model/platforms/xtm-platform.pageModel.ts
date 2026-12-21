@@ -1,6 +1,7 @@
 import { Page, Request } from '@playwright/test';
 import { expect } from '../../fixtures/baseFixtures';
 import { XtmHubRegistrationTab } from '../register.pageModel';
+import { withNewsFeedToastsDismissed } from './opencti-news-feed-toasts.util';
 
 // Any real platform the tests run against (OpenCTI, OpenAEV, XTM One), started by
 // xtm-hub-dev/docker-compose-ci-{opencti,openaev,xtmone}.yml.
@@ -96,7 +97,11 @@ export default class XtmPlatformPage {
     // OpenCTI shows its login form on any URL, so first wait for the form to go, then for the home page:
     // OpenAEV redirects there after login.
     await expect(this.page.getByLabel('Login')).toBeHidden();
-    await this.page.waitForURL(/\/(dashboard|admin)/);
+    // The sign-in runs a chain of redirects: an intermediate address can match the pattern and be
+    // left before it loads, which aborts a wait on its load. Poll the address, then wait for the
+    // page that stays to load.
+    await expect(this.page).toHaveURL(/\/(dashboard|admin)/);
+    await this.page.waitForLoadState('load');
   }
 
   async navigateToExperience() {
@@ -130,14 +135,19 @@ export default class XtmPlatformPage {
 
   // Starts the connection or disconnection process and returns the XTM Hub tab it opens.
   async openXtmHubTab(buttonName: string) {
-    await this.getXtmHubCard()
-      .getByRole('button', { name: buttonName })
-      .click();
+    // The News Feed toasts of OpenCTI can cover both buttons (OpenAEV has none, so the handler never fires there).
+    await withNewsFeedToastsDismissed(this.page, async () => {
+      await this.getXtmHubCard()
+        .getByRole('button', { name: buttonName })
+        .click();
+    });
     const xtmHubTabPromise = this.page.waitForEvent('popup');
-    await this.page
-      .getByRole('dialog')
-      .getByRole('button', { name: 'Continue', exact: true })
-      .click();
+    await withNewsFeedToastsDismissed(this.page, () =>
+      this.page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Continue', exact: true })
+        .click()
+    );
     const xtmHubTab = await xtmHubTabPromise;
     await xtmHubTab.waitForLoadState();
     return xtmHubTab;
@@ -167,7 +177,9 @@ export default class XtmPlatformPage {
   // Opens the platform's page in XTM Hub from its SaaS metrics, in a new tab.
   async openSeeMetricsTab() {
     const xtmHubTabPromise = this.page.context().waitForEvent('page');
-    await this.getSeeMetricsLink().click();
+    await withNewsFeedToastsDismissed(this.page, () =>
+      this.getSeeMetricsLink().click()
+    );
     const xtmHubTab = await xtmHubTabPromise;
     await xtmHubTab.waitForLoadState();
     return xtmHubTab;

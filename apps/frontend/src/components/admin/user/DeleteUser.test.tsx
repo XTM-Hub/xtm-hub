@@ -154,4 +154,13 @@ describe('DeleteUser', () => {
 
     expect(setOpen).toHaveBeenCalledWith(false);
   });
+
+  it('should mask the confirm dialog from Clarity recordings', () => {
+    renderDeleteUser();
+
+    expect(screen.getByRole('alertdialog')).toHaveAttribute(
+      'data-clarity-mask',
+      'true'
+    );
+  });
 });

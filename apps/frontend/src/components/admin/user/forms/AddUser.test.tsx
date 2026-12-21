@@ -155,4 +155,19 @@ describe('AddUser', () => {
       })
     );
   });
+
+  it('should mask the opened sheet from Clarity recordings', async () => {
+    // Given
+    mockMutationHook(mocks.useUserResendInviteMutation, 'success');
+    const { user } = testRender(<AddUser />);
+
+    // When
+    await user.click(screen.getByRole('button', { name: SHEET_TITLE }));
+
+    // Then
+    expect(screen.getByRole('dialog')).toHaveAttribute(
+      'data-clarity-mask',
+      'true'
+    );
+  });
 });

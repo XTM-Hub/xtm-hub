@@ -33,31 +33,65 @@
   "CSMBoard": {
     "Customer": "Customer",
     "Organization": "Organization",
-    "Administrators": "Administrators",
     "Products": "Products",
     "ProductVersion": "Version: {version}",
-    "AllProducts": "All products",
     "Plan": "Plan",
+    "Plans": "Plans",
     "Health": "Health",
     "Healthy": "Healthy",
+    "Sla": "SLA",
     "HealthSla": "SLA {percent}",
     "HealthDatabase": "Database {percent}",
     "HealthFileStorage": "File storage {percent}",
     "Database": "Database",
     "FileStorage": "File storage",
     "Availability": "Availability",
-    "Version": "Version",
     "ContractEnd": "Contract end",
+    "ContractEndUnder30Days": "Under 30 days",
+    "ContractEndUnder60Days": "Under 60 days",
+    "ContractEndUnder90Days": "Under 90 days",
+    "ContractEndEnded": "Ended",
+    "ContractEndCustom": "Custom",
+    "ContractEndFrom": "From",
+    "ContractEndTo": "To",
+    "ContractEndRangeInvalid": "Pick a date on or after the From date.",
+    "HubConnection": "Hub connection",
     "EndsIn": "in {days} d",
     "ContractEnded": "Ended",
     "Link": "SaaS metrics",
     "AskCustomer": "Ask your customer to connect their product",
     "ViewMetrics": "View metrics",
     "SearchPlatform": "Search platform",
+    "SearchPlatformPlaceholder": "Customer, organization or admin email",
     "ClearSearch": "Clear search",
+    "QuickFilters": {
+      "Title": "Quick filters",
+      "CountUnavailable": "Count unavailable",
+      "NeedsAttention": {
+        "Label": "Needs attention",
+        "Hint": "Health issue or renewal soon"
+      },
+      "Renewals": {
+        "Label": "Renewals < 90 days",
+        "Hint": "Contract end under 90 days"
+      },
+      "Storage": {
+        "Label": "Storage over 80%",
+        "Hint": "Database or file storage"
+      },
+      "Sla": {
+        "Label": "SLA below 99.98%",
+        "Hint": "Availability this month"
+      },
+      "NotConnected": {
+        "Label": "Not connected to Hub",
+        "Hint": "No customer metrics page"
+      }
+    },
     "Tour": {
       "Table": "This board lists every SaaS platform from the SaaS Manager, with the data it reports.",
-      "Search": "Search for a platform by customer name.",
+      "Search": "Search for a platform by customer name, organization or organization admin email.",
+      "Filters": "Narrow the list down by product, plan, contract end, Hub connection or health, and combine the filters as you need.",
       "ProductFilter": "Show only the platforms of one product.",
       "HubColumns": "These columns fill in once the customer connects their product to XTM Hub. Click \"{viewMetrics}\" for more metrics on the platform.",
       "HoverDetails": "Hover over a cell in these columns for details: administrator emails, product version and exact contract end date.",
@@ -350,6 +384,10 @@
       "CANT_REQUEST_FREE_TRIAL_IN_PERSONAL_SPACE": "You cannot request a free trial in your personal space",
       "CANT_SUBSCRIBE_YOURSELF": "You cannot add yourself",
       "CAPABILITY_PORTAL_NOT_FOUND": "Unknown capability",
+      "INVALID_PRODUCT_RELEASE_EPIC": "One of the selected epics cannot be added to this product section.",
+      "PRODUCT_RELEASE_DRAFT_ALREADY_EXISTS": "A draft release already exists.",
+      "PRODUCT_RELEASE_SECTION_DESCRIPTION_TOO_LONG": "The product section description is too long.",
+      "PRODUCT_RELEASE_SECTION_SHARED": "This product section has already been shared and can no longer be edited.",
       "SSO_GROUP_ROLE_PORTAL_NOT_FOUND": "SSO group mapping not found",
       "SSO_GROUP_ROLE_PORTAL_ALREADY_EXISTS": "This SSO group is already mapped to this role",
       "ROLE_PORTAL_NOT_FOUND": "Role not found",
@@ -364,6 +402,7 @@
       "CONTACT_TOO_LONG": "The contact is too long",
       "CREATE_DEPLOYMENT_REQUEST_ERROR": "Error occurred while creating a deployment request",
       "DELETE_DOCUMENT_ERROR": "Error while deleting document",
+      "DELETE_EPIC_BLOCKED_BY_PRODUCT_RELEASE": "This epic is used in a release and cannot be deleted.",
       "DELETE_EPIC_ERROR": "An error occurred while deleting the epic.",
       "DELETE_ORGANIZATION_BLOCKED_BY_CONNECTED_PRODUCT": "This organization cannot be deleted because it has a connected product.",
       "DELETE_ORGANIZATION_ERROR": "Error while deleting organization",
@@ -410,12 +449,18 @@
       "INVALID_DOCUMENT_CREATION_STATUS": "A resource can only be created as a draft or in validation",
       "INVALID_DOCUMENT_STATUS_TRANSITION": "This status change is not allowed for this resource",
       "INVALID_EMAIL": "The email should be in valid format.",
+      "INVALID_IDENTIFIER": "The identifier is not valid.",
+      "INVALID_IMAGE_FILE": "The picture is not valid: its content does not match its file type",
       "INVALID_IMAGE_URL": "The image URL is not valid",
+      "INVALID_INPUT": "The request contains an invalid value.",
       "INVALID_MANIFEST_VERSION_FORMAT": "The manifest version format is invalid",
       "INVALID_PLATFORM_CONFIGURATION": "Platform configuration is invalid",
       "INVALID_PLATFORM_ID": "An unknown error occurred",
       "INVALID_PLATFORM_IDENTIFIER": "Platform identifier is invalid",
+      "INVALID_PLATFORM_PUBLIC_KEY": "The public key sent by the product is not valid",
       "INVALID_PLATFORM_VERSION": "Invalid platform version",
+      "INVALID_RELEASE_DATE": "Invalid release date",
+      "INVALID_SAAS_PLATFORM_CONTRACT_END_RANGE": "The contract end range is invalid: the start date must be on or before the end date.",
       "INVALID_SSO_GROUP_ROLE_PORTAL": "Invalid SSO group or role",
       "INVALID_ROLE_PORTAL": "Invalid role",
       "IS_PLATFORM_REGISTERED_UNKNOWN_ERROR": "An unknown error occurred during product connection",
@@ -441,10 +486,11 @@
       "ORGANIZATION_NOT_FOUND": "Organization not found",
       "ORGANIZATION_SAME_DOMAIN_EXISTS": "An organization with the same domain already exists",
       "ORGANIZATION_SAME_NAME_EXISTS": "An organization with the same name already exists",
-      "ORGANIZATIONS_DOES_NOT_MATCH_SELECTED_ORGANIZATION": "You are not allowed to do this",
       "PENDING_USER_NOT_FOUND": "This user has no pending request to join the organization",
       "PLATFORM_CONFIGURATION_NOT_FOUND": "Platform configuration was not found",
       "PLATFORM_NOT_REGISTERED": "The platform is not connected",
+      "PLATFORM_ALREADY_REGISTERED": "This product is already connected to XTM Hub: disconnect it first to connect it again",
+      "PLATFORM_PUBLIC_KEY_ALREADY_ENROLLED": "Another connection of this product already uses this public key",
       "PLATFORM_TYPE_NOT_SUPPORTED": "The platform type is not supported",
       "REFRESH_USER_PLATFORM_TOKEN_UNKNOWN_ERROR": "An unknown error occurred while refreshing user platform token",
       "REGISTER_PLATFORM_UNKNOWN_ERROR": "An unknown error occurred during platform registration",
@@ -720,7 +766,8 @@
     "LiveDemo": "Live Demo",
     "Documentation": "Documentation",
     "Scenarios": "Scenarios",
-    "XTMRoadmap": "XTM Platform Roadmap",
+    "XTMRoadmap": "Roadmap",
+    "XTMReleases": "Releases",
     "FeatureVoting": "Feature Voting",
     "FiligranAcademy": "Filigran Academy",
     "Blog": "Blog",
@@ -729,7 +776,8 @@
     "AICatalog": "AI Catalog",
     "ComingSoon": "Coming soon",
     "MyProduct": "My product",
-    "MyProducts": "My products"
+    "MyProducts": "My products",
+    "MainNavigation": "Main navigation"
   },
   "MenuLinks": {
     "Home": "Home",
@@ -737,7 +785,7 @@
     "Security": "Security",
     "Settings": "Settings",
     "SettingsLabel": "Settings menu",
-    "Users": "Users",
+    "MyTeam": "My team",
     "NewsFeed": "News feed",
     "VotingRound": "Feature voting",
     "Roles": "Roles",
@@ -830,6 +878,10 @@
     "SearchOrganizationWithEmail": "Search organization with email..."
   },
   "OrganizationForm": {
+    "Administrators": "Administrators",
+    "AdministratorsPopoverTitle": "Administrators ({count})",
+    "CopyAdministratorEmail": "Copy {email}",
+    "CopyAll": "Copy all",
     "CreateOrganization": "Create organization",
     "DeleteOrganization": "Delete organization",
     "Domains": "Domains",
@@ -841,8 +893,13 @@
       "DuplicateName": "An organization with this name already exists",
       "Name": "Organization name is required"
     },
+    "Members": "Members",
     "Name": "Name",
-    "SureDeleteOrganization": "Are you sure you want to delete this organization {organizationName}? This action can not be undone."
+    "NoAdministrator": "No administrator",
+    "OtherAdministrators": "+{count} more {count, plural, one {administrator} other {administrators}}",
+    "SeeMembers": "See members",
+    "SureDeleteOrganization": "Are you sure you want to delete this organization {organizationName}? This action can not be undone.",
+    "Total": "Total"
   },
   "OrganizationInServiceAction": {
     "AddOrganization": "Subscribe organization to the",
@@ -1082,7 +1139,9 @@
       "TransferPersoSpace": "Transfer personal space",
       "Transfer": "Transfer",
       "TransferConfirmSentence": "Are you sure you want to transfer your personal space's subscriptions? While the new user has not confirmed by email, it won't be effective."
-    }
+    },
+    "AvatarAlt": "Avatar of {name}",
+    "AvatarAltWithoutName": "Avatar"
   },
   "Register": {
     "AnotherOrganization": {
@@ -1328,6 +1387,7 @@
       "opencti_registration": "OpenCTI Registration",
       "xtm_platform_bundle": "XTM Platform Trial",
       "xtm_platform_roadmap": "XTM Platform Roadmap",
+      "xtm_platform_releases": "XTM Platform Releases",
       "xtmone_registration": "XTM One Registration"
     },
     "Capabilities": {
@@ -1419,6 +1479,10 @@
       "slack": {
         "Name": "Slack",
         "Description": "Connect with our growing threat management community (5000+ members). Share your experiences and find the support you need."
+      },
+      "xtm-platform-releases": {
+        "Name": "XTM Platform Releases",
+        "Description": "Explore the monthly releases of the XTM Platform: what's new in OpenCTI, OpenAEV, XTM One and XTM Hub."
       },
       "xtm-platform-roadmap": {
         "Name": "XTM Platform Roadmap",
@@ -1681,6 +1745,7 @@
       "Retry": "Retry",
       "ViewTab": "Select tab view",
       "ViewList": "Select list view",
+      "DisplayMode": "Display mode",
       "ClearAllFilters": "Clear all",
       "Filters": "Filters",
       "FilterInformation": "About this filter",
@@ -1792,6 +1857,7 @@
         "Author": "Author",
         "BasicInformation": "Basic information",
         "OpenCTIDocumentation": "OpenCTI Documentation",
+        "OpensInNewTab": "(opens in a new tab)",
         "Downloads": "Downloads",
         "LastUpdatedAt": "Last updated at",
         "Overview": "Overview",
@@ -2382,6 +2448,7 @@
     "Enable": "Enable",
     "Organization": "Organization",
     "RemoveUser": "Remove user",
+    "RemoveUserSelf": "You cannot remove yourself from the organization",
     "SearchUser": "Search user...",
     "SureDeleteUser": "Are you sure you want to delete {email}? This action cannot be undone.",
     "UpdateUser": "Update user - {email}",
@@ -2414,7 +2481,6 @@
     }
   },
   "UserListPage": {
-    "Action": "Action",
     "Country": "Country",
     "Email": "Email",
     "FirstName": "First name",
@@ -2433,14 +2499,12 @@
     "Roles": "Roles",
     "Status": "Status",
     "TabTitle": "Users",
-    "Title": "Users list",
     "UserForm": {
       "Email": "Email",
       "Password": "Password",
       "SelectOrganization": "Select an organization",
       "SelectRoles": "Select roles"
-    },
-    "Capability": "Capability"
+    }
   },
   "Utils": {
     "Cancel": "Cancel",
@@ -2467,6 +2531,8 @@
     "NotFound": "Not found",
     "OpenMenu": "Open menu",
     "Reset": "Reset",
+    "SeeLess": "See less",
+    "SeeMore": "See more",
     "ServiceNotFound": "Service not found",
     "Success": "Success",
     "Update": "Update",
@@ -2532,8 +2598,129 @@
       "RemoveFile": "Remove {fileName}",
       "Trigger": "Select your file"
     },
+    "MarkdownField": {
+      "AddImages": "Paste, drop, or click to add images",
+      "AskAi": "Ask AI",
+      "Bold": "Bold",
+      "Code": "Code",
+      "DropImages": "Release to upload images",
+      "Heading": "Heading",
+      "Image": "Add an image",
+      "Italic": "Italic",
+      "LimitExceeded": "You have exceeded the character limit",
+      "LimitWarning": "You are approaching the character limit",
+      "Link": "Link",
+      "List": "List",
+      "ListCheck": "Checklist",
+      "ListOrdered": "Numbered list",
+      "More": "More formatting",
+      "Preview": "Preview",
+      "Quote": "Quote",
+      "Strikethrough": "Strikethrough",
+      "Toolbar": "Formatting",
+      "Uploading": "Uploading image",
+      "UrlPlaceholder": "url",
+      "ViewMode": "Display mode",
+      "Write": "Write"
+    },
     "SearchField": {
       "Clear": "Clear search"
+    },
+    "RichTextField": {
+      "Toolbar": "Formatting",
+      "More": "More",
+      "TextStyle": "Text style",
+      "Paragraph": "Paragraph",
+      "Heading": "Heading {level}",
+      "FontFamily": "Font family",
+      "FontSize": "Font size",
+      "DefaultOption": "Default",
+      "FontSizeTiny": "Tiny",
+      "FontSizeSmall": "Small",
+      "FontSizeNormal": "Normal",
+      "FontSizeBig": "Big",
+      "FontSizeHuge": "Huge",
+      "Bold": "Bold",
+      "Italic": "Italic",
+      "Underline": "Underline",
+      "Strikethrough": "Strikethrough",
+      "Script": "Script",
+      "Subscript": "Subscript",
+      "Superscript": "Superscript",
+      "TextColor": "Text color",
+      "BackgroundColor": "Background color",
+      "Highlight": "Highlight",
+      "ResetColor": "Reset color",
+      "Alignment": "Alignment",
+      "AlignLeft": "Align left",
+      "AlignCenter": "Align center",
+      "AlignRight": "Align right",
+      "Justify": "Justify",
+      "Lists": "Lists",
+      "BulletList": "Bullet list",
+      "NumberedList": "Numbered list",
+      "Indent": "Indent",
+      "Outdent": "Outdent",
+      "Insert": "Insert",
+      "Link": "Link",
+      "Image": "Image",
+      "Table": "Table",
+      "Blockquote": "Quote",
+      "Code": "Code",
+      "CodeBlock": "Code block",
+      "HorizontalRule": "Horizontal rule",
+      "Undo": "Undo",
+      "Redo": "Redo",
+      "EnterFullscreen": "Fullscreen",
+      "ExitFullscreen": "Exit fullscreen",
+      "Apply": "Apply",
+      "Cancel": "Cancel",
+      "AddLink": "Add link",
+      "EditLink": "Edit link",
+      "LinkText": "Text",
+      "LinkTextPlaceholder": "Link text",
+      "Url": "URL",
+      "UrlPlaceholder": "https://",
+      "RemoveLink": "Remove link",
+      "InvalidUrl": "Use an http, https or mailto link",
+      "AddImage": "Add image",
+      "ByUrl": "By URL",
+      "Upload": "Upload",
+      "ImageUrl": "Image URL",
+      "AltText": "Alt text",
+      "AltTextPlaceholder": "Optional description",
+      "Tooltip": "Tooltip",
+      "TooltipPlaceholder": "Optional tooltip on hover",
+      "ChooseImage": "Choose image",
+      "EmbeddedNotice": "Image will be embedded in the content.",
+      "ImageOptions": "Image options",
+      "AltTextOptionPlaceholder": "Description for accessibility",
+      "TooltipOptionPlaceholder": "Tooltip on hover",
+      "Caption": "Caption",
+      "CaptionPlaceholder": "Caption below image",
+      "ImageLink": "Link",
+      "ImageRejectedFormat": "File format not supported. Use SVG, JPG, PNG, GIF or WEBP.",
+      "ImageRejectedSize": "File is too large. Maximum size: {size} MB",
+      "ImageRejectedUpload": "The image could not be uploaded.",
+      "TableSize": "{rows}x{columns}",
+      "HeaderRow": "Header row",
+      "TableOperations": "Table options",
+      "Row": "Row",
+      "Column": "Column",
+      "Header": "Header",
+      "Cells": "Cells",
+      "AddRowAbove": "Add row above",
+      "AddRowBelow": "Add row below",
+      "DeleteRow": "Delete row",
+      "AddColumnBefore": "Add column before",
+      "AddColumnAfter": "Add column after",
+      "DeleteColumn": "Delete column",
+      "ToggleHeaderRow": "Toggle header row",
+      "ToggleHeaderColumn": "Toggle header column",
+      "MergeCells": "Merge cells",
+      "SplitCell": "Split cell",
+      "InsertNestedTable": "Insert nested table",
+      "DeleteTable": "Delete table"
     }
   },
   "Platform": {
@@ -2726,5 +2913,52 @@
     "PreviousStep": "Go to previous step",
     "NextStep": "Go to next step",
     "GoToStep": "Go to step {step}"
+  },
+  "SkipLink": {
+    "Label": "Skip to main content"
+  },
+  "Accessibility": {
+    "LogoAlt": "{name} logo",
+    "IllustrationAlt": "Illustration of {name}",
+    "PictureAlt": "Picture of {name}",
+    "HomeLinkLabel": "XTM Hub by Filigran",
+    "OpensInNewTab": "(opens in a new tab)"
+  },
+  "ProductRelease": {
+    "Draft": "Draft",
+    "NewRelease": "New release",
+    "Empty": "No release found.",
+    "LoadingMore": "Loading more releases",
+    "LoadMoreError": "The next releases could not be loaded.",
+    "LoadMoreRetry": "Retry",
+    "Github": {
+      "OpenOnGithub": "Open on GitHub",
+      "OpenReleases": "Open the {product} releases on GitHub",
+      "Release": "GitHub release"
+    },
+    "Description": "Description",
+    "Create": {
+      "MissingCapability": "You need a product manager role (Manage OpenCTI, Manage OpenAEV, Manage XTM Hub or Manage XTM One) on XTM Platform Releases to create a release.",
+      "DraftExists": "A draft release already exists."
+    },
+    "Form": {
+      "SheetTitle": "Create a release",
+      "SaveDraft": "Save draft",
+      "SectionShared": "This product section has already been shared and can no longer be edited.",
+      "MissingProductCapability": "You need the Manage {product} role on XTM Platform Releases to edit this product section.",
+      "Product": "Product",
+      "DraftStatus": "Draft",
+      "SectionNotSaved": "{product} was not saved",
+      "SectionsSaved": "Saved: {products}"
+    },
+    "Section": {
+      "Description": "Description & key features",
+      "CompletedEpics": "Completed epics",
+      "CompletedEpicsPlaceholder": "Select epics...",
+      "NoCompletedEpics": "No completed epic",
+      "DescriptionPlaceholder": "Key features and how they work for the user",
+      "CompletedEpicsInfoLabel": "About completed epics",
+      "CompletedEpicsInfo": "Active roadmap epics of this product that are not finished yet. Pick the ones delivered in this release."
+    }
   }
 }

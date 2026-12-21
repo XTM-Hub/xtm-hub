@@ -1,12 +1,11 @@
 'use client';
 
+import { isEscapeFromExpandedCombobox } from '@/components/ui/escape-from-expanded-combobox.utils';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { cn } from '@/lib/utils';
 import { Icon, IconButton, Paper } from '@filigran/design-system';
 import * as SheetPrimitive from '@radix-ui/react-dialog';
 import * as React from 'react';
-
-const EXPANDED_COMBOBOX_SELECTOR = '[role="combobox"][aria-expanded="true"]';
 
 const Sheet = SheetPrimitive.Root;
 
@@ -16,29 +15,13 @@ export interface SheetContentProps extends Omit<
   React.ComponentPropsWithoutRef<typeof SheetPrimitive.Content>,
   'asChild' | 'title'
 > {
-  side?: 'left' | 'right';
   closeLabel: string;
 }
 
 const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
-  (
-    {
-      side = 'right',
-      className,
-      children,
-      closeLabel,
-      onEscapeKeyDown,
-      ...props
-    },
-    ref
-  ) => {
+  ({ className, children, closeLabel, onEscapeKeyDown, ...props }, ref) => {
     const handleEscapeKeyDown = (event: KeyboardEvent) => {
-      // Radix catches Escape on the document before the input sees it, so an
-      // open suggestion list would close the whole sheet instead of itself.
-      if (
-        event.target instanceof Element &&
-        event.target.matches(EXPANDED_COMBOBOX_SELECTOR)
-      ) {
+      if (isEscapeFromExpandedCombobox(event)) {
         event.preventDefault();
         return;
       }
@@ -57,8 +40,7 @@ const SheetContent = React.forwardRef<HTMLDivElement, SheetContentProps>(
             elevation={2}
             padding={0}
             className={cn(
-              'fixed inset-y-0 z-[var(--fds-z-overlay,50)] flex h-full w-full flex-col rounded-none pt-16 shadow-global-shadow outline-none md:w-1/2',
-              side === 'left' ? 'left-0' : 'right-0',
+              'fixed inset-y-0 left-0 z-[var(--fds-z-overlay,50)] flex h-full w-full flex-col rounded-none pt-16 shadow-global-shadow outline-none md:w-1/2',
               className
             )}>
             <div className="h-full overflow-y-auto px-6 pt-6">{children}</div>
@@ -112,35 +94,4 @@ const SheetTitle = React.forwardRef<
 ));
 SheetTitle.displayName = 'SheetTitle';
 
-const SheetDescription = React.forwardRef<
-  HTMLParagraphElement,
-  React.ComponentPropsWithoutRef<typeof SheetPrimitive.Description>
->(({ className, ...props }, ref) => (
-  <SheetPrimitive.Description
-    ref={ref}
-    className={cn('m-0 content-base text-default-primary', className)}
-    {...props}
-  />
-));
-SheetDescription.displayName = 'SheetDescription';
-
-const SheetFooter = ({
-  className,
-  ...props
-}: React.HTMLAttributes<HTMLDivElement>) => (
-  <div
-    className={cn('flex items-center justify-end gap-2 pb-6', className)}
-    {...props}
-  />
-);
-SheetFooter.displayName = 'SheetFooter';
-
-export {
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetFooter,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-};
+export { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger };

@@ -95,11 +95,11 @@ describe('news-feed.helper', () => {
         originalBlogpostSupport;
     });
 
-    it('is enabled from OpenCTI 7.261106.0 and the OpenAEV placeholder 3.261118.0, and disabled for XTM One in the shipped configuration', () => {
+    it('is enabled from OpenCTI 7.261106.0 and OpenAEV 3.261210.0, and disabled for XTM One in the shipped configuration', () => {
       // Given the shipped configuration
       expect(RequiredPlatformVersions.NewsFeedBlogpostSupport).toEqual({
         [PlatformIdentifier.Opencti]: '7.261106.0',
-        [PlatformIdentifier.Openaev]: '3.261118.0',
+        [PlatformIdentifier.Openaev]: '3.261210.0',
         [PlatformIdentifier.Xtmone]: null,
       });
 
@@ -116,17 +116,17 @@ describe('news-feed.helper', () => {
           '7.261105.0'
         )
       ).toBe(false);
-      // And OpenAEV follows its placeholder version
+      // And OpenAEV follows its release version
       expect(
         doesPlatformSupportBlogpostNewsFeed(
           PlatformIdentifier.Openaev,
-          '3.261118.0'
+          '3.261210.0'
         )
       ).toBe(true);
       expect(
         doesPlatformSupportBlogpostNewsFeed(
           PlatformIdentifier.Openaev,
-          '3.261117.0'
+          '3.261209.0'
         )
       ).toBe(false);
       // And XTM One never gets blogposts, whatever its version
@@ -203,12 +203,14 @@ describe('news-feed.helper', () => {
         originalGithubReleaseLtsSupport;
     });
 
-    it.each([
-      ['a non-LTS', '99.0.0'],
-      ['an LTS', '99.0.0-lts.1'],
-    ])(
-      'should return false for %s OpenCTI version when the shipped configuration is used',
-      (_description, version) => {
+    it.each`
+      description                                    | version           | expected
+      ${'a non-LTS version below the shipped gate'}  | ${'7.261203.0'}   | ${false}
+      ${'a non-LTS version at the shipped gate'}     | ${'7.261204.0'}   | ${true}
+      ${'an LTS version, the shipped LTS gate null'} | ${'99.0.0-lts.1'} | ${false}
+    `(
+      'should return $expected for $description ($version) when the shipped configuration is used',
+      ({ version, expected }) => {
         // Given the shipped configuration, left untouched
 
         // When
@@ -218,7 +220,28 @@ describe('news-feed.helper', () => {
         );
 
         // Then
-        expect(result).toBe(false);
+        expect(result).toBe(expected);
+      }
+    );
+
+    it.each`
+      description                                    | version               | expected
+      ${'a non-LTS version below the shipped gate'}  | ${'3.261209.0'}       | ${false}
+      ${'a non-LTS version at the shipped gate'}     | ${'3.261210.0'}       | ${true}
+      ${'an LTS version, the shipped LTS gate null'} | ${'3.261210.0-lts.1'} | ${false}
+    `(
+      'should return $expected for OpenAEV $description ($version) when the shipped configuration is used',
+      ({ version, expected }) => {
+        // Given the shipped configuration, left untouched
+
+        // When
+        const result = doesPlatformSupportGithubReleaseNewsFeed(
+          PlatformIdentifier.Openaev,
+          version
+        );
+
+        // Then
+        expect(result).toBe(expected);
       }
     );
 

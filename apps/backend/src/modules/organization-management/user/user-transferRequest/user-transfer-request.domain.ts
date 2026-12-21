@@ -1,10 +1,11 @@
 import { db } from '../../../../../knexfile';
 import { UserId } from '../../../../model/kanel/public/User';
 import UserTransferRequest, {
+  UserTransferRequestId,
   UserTransferRequestInitializer,
   UserTransferRequestMutator,
 } from '../../../../model/kanel/public/UserTransferRequest';
-import { addPrefixToObject } from '../../../../utils/typescript';
+import { isUuid } from '../../../../utils/uuid.util';
 
 export const UserTransferRequestDomain = {
   insertNewUserTransfer: (
@@ -15,13 +16,13 @@ export const UserTransferRequestDomain = {
       .returning('*');
   },
 
-  loadUserTransfer: (
-    field:
-      | addPrefixToObject<UserTransferRequestMutator, 'User_TransferRequest.'>
-      | UserTransferRequestMutator
-  ) => {
-    return db<UserTransferRequest>('User_TransferRequest').where(field).first();
-  },
+  // A malformed id would reach the query as a Postgres error
+  loadUserTransferById: (id: string) =>
+    isUuid(id)
+      ? db<UserTransferRequest>('User_TransferRequest')
+          .where({ id: id as UserTransferRequestId })
+          .first()
+      : Promise.resolve(undefined),
 
   deleteUserTransferRequest: async (field: UserTransferRequestMutator) => {
     return db<UserTransferRequest>('User_TransferRequest')

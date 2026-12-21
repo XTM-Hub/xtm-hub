@@ -173,7 +173,9 @@ describe('ConnectedProductItem', () => {
     );
 
     expect(
-      screen.getByLabelText('Header.ConnectedProducts.GoToPlatform')
+      screen.getByLabelText(
+        'Header.ConnectedProducts.GoToPlatform Accessibility.OpensInNewTab'
+      )
     ).toBeInTheDocument();
   });
 

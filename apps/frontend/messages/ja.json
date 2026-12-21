@@ -33,31 +33,65 @@
   "CSMBoard": {
     "Customer": "顧客",
     "Organization": "組織",
-    "Administrators": "管理者",
     "Products": "製品",
     "ProductVersion": "バージョン: {version}",
-    "AllProducts": "すべての製品",
     "Plan": "プラン",
+    "Plans": "プラン",
     "Health": "ヘルス",
     "Healthy": "正常",
+    "Sla": "SLA",
     "HealthSla": "SLA {percent}",
     "HealthDatabase": "データベース {percent}",
     "HealthFileStorage": "ファイルストレージ {percent}",
     "Database": "データベース",
     "FileStorage": "ファイルストレージ",
     "Availability": "可用性",
-    "Version": "バージョン",
     "ContractEnd": "契約終了日",
+    "ContractEndUnder30Days": "30日未満",
+    "ContractEndUnder60Days": "60日未満",
+    "ContractEndUnder90Days": "90日未満",
+    "ContractEndEnded": "終了",
+    "ContractEndCustom": "カスタム",
+    "ContractEndFrom": "開始日",
+    "ContractEndTo": "終了日",
+    "ContractEndRangeInvalid": "開始日と同じか、それより後の日付を選択してください。",
+    "HubConnection": "Hubへの接続",
     "EndsIn": "あと{days}日",
     "ContractEnded": "終了",
     "Link": "SaaS指標",
     "AskCustomer": "製品を接続するようお客様に依頼してください",
     "ViewMetrics": "メトリクスを見る",
     "SearchPlatform": "プラットフォーム検索",
+    "SearchPlatformPlaceholder": "顧客、組織、または管理者のメールアドレス",
     "ClearSearch": "検索をクリア",
+    "QuickFilters": {
+      "Title": "クイックフィルター",
+      "CountUnavailable": "件数を取得できません",
+      "NeedsAttention": {
+        "Label": "要対応",
+        "Hint": "ヘルスの問題または更新が近い"
+      },
+      "Renewals": {
+        "Label": "更新 90日未満",
+        "Hint": "契約終了まで90日未満"
+      },
+      "Storage": {
+        "Label": "ストレージ使用率 80%超",
+        "Hint": "データベースまたはファイルストレージ"
+      },
+      "Sla": {
+        "Label": "SLA 99.98%未満",
+        "Hint": "今月の可用性"
+      },
+      "NotConnected": {
+        "Label": "Hub未接続",
+        "Hint": "顧客メトリクスページなし"
+      }
+    },
     "Tour": {
       "Table": "この表には、SaaS Manager のすべての SaaS プラットフォームと、そこから取得したデータが表示されます。",
-      "Search": "顧客名でプラットフォームを検索できます。",
+      "Search": "顧客名、組織、または組織管理者のメールアドレスでプラットフォームを検索できます。",
+      "Filters": "製品、プラン、契約終了日、Hub への接続、ヘルスでリストを絞り込めます。フィルターは自由に組み合わせられます。",
       "ProductFilter": "特定の製品のプラットフォームだけを表示できます。",
       "HubColumns": "顧客が製品を XTM Hub に接続すると、これらの列に情報が表示されます。「{viewMetrics}」をクリックすると、プラットフォームの詳細なメトリクスを確認できます。",
       "HoverDetails": "これらの列のセルにカーソルを合わせると、管理者のメールアドレス、製品のバージョン、正確な契約終了日などの詳細が表示されます。",
@@ -350,6 +384,10 @@
       "CANT_REQUEST_FREE_TRIAL_IN_PERSONAL_SPACE": "個人的なスペースで無料体験を申し込むことはできない",
       "CANT_SUBSCRIBE_YOURSELF": "自分を追加することはできません",
       "CAPABILITY_PORTAL_NOT_FOUND": "不明なケイパビリティです",
+      "INVALID_PRODUCT_RELEASE_EPIC": "選択したエピックの一部は、この製品セクションに追加できません。",
+      "PRODUCT_RELEASE_DRAFT_ALREADY_EXISTS": "リリースの下書きがすでに存在します。",
+      "PRODUCT_RELEASE_SECTION_DESCRIPTION_TOO_LONG": "製品セクションの説明が長すぎます。",
+      "PRODUCT_RELEASE_SECTION_SHARED": "この製品セクションはすでに共有されているため、編集できません。",
       "SSO_GROUP_ROLE_PORTAL_NOT_FOUND": "SSOグループのマッピングが見つかりません",
       "SSO_GROUP_ROLE_PORTAL_ALREADY_EXISTS": "このSSOグループはすでにこのロールにマッピングされています",
       "ROLE_PORTAL_NOT_FOUND": "ロールが見つかりません",
@@ -364,6 +402,7 @@
       "CONTACT_TOO_LONG": "連絡先が長すぎます",
       "CREATE_DEPLOYMENT_REQUEST_ERROR": "配備要求の作成中にエラーが発生しました",
       "DELETE_DOCUMENT_ERROR": "ドキュメントの削除中にエラーが発生した",
+      "DELETE_EPIC_BLOCKED_BY_PRODUCT_RELEASE": "このエピックはリリースで使用されているため削除できません。",
       "DELETE_EPIC_ERROR": "エピックの削除中にエラーが発生した。",
       "DELETE_ORGANIZATION_BLOCKED_BY_CONNECTED_PRODUCT": "この組織は接続された製品があるため削除できません。",
       "DELETE_ORGANIZATION_ERROR": "組織削除時のエラー",
@@ -410,12 +449,18 @@
       "INVALID_DOCUMENT_CREATION_STATUS": "リソースは下書きまたは検証中としてのみ作成できます",
       "INVALID_DOCUMENT_STATUS_TRANSITION": "このリソースではこのステータスの変更は許可されていません",
       "INVALID_EMAIL": "電子メールは有効な形式でなければなりません。",
+      "INVALID_IDENTIFIER": "識別子が無効です。",
+      "INVALID_IMAGE_FILE": "画像が無効です。内容がファイルの種類と一致しません",
       "INVALID_IMAGE_URL": "画像のURLが不正",
+      "INVALID_INPUT": "リクエストに無効な値が含まれています。",
       "INVALID_MANIFEST_VERSION_FORMAT": "マニフェストのバージョン形式が無効です",
       "INVALID_PLATFORM_CONFIGURATION": "プラットフォーム設定が無効です",
       "INVALID_PLATFORM_ID": "不明なエラーが発生した",
       "INVALID_PLATFORM_IDENTIFIER": "プラットフォーム識別子が無効",
+      "INVALID_PLATFORM_PUBLIC_KEY": "製品から送信された公開鍵が無効です",
       "INVALID_PLATFORM_VERSION": "プラットフォームのバージョンが無効です",
+      "INVALID_SAAS_PLATFORM_CONTRACT_END_RANGE": "契約終了日の範囲が無効です。開始日は終了日と同じか、それより前の日付にしてください。",
+      "INVALID_RELEASE_DATE": "リリース日が無効です",
       "INVALID_SSO_GROUP_ROLE_PORTAL": "SSOグループまたはロールが無効です",
       "INVALID_ROLE_PORTAL": "ロールが無効です",
       "IS_PLATFORM_REGISTERED_UNKNOWN_ERROR": "製品の接続中に不明なエラーが発生しました",
@@ -441,10 +486,11 @@
       "ORGANIZATION_NOT_FOUND": "組織が見つかりません",
       "ORGANIZATION_SAME_DOMAIN_EXISTS": "同じドメインの組織が既に存在する",
       "ORGANIZATION_SAME_NAME_EXISTS": "同じ名前の組織がすでに存在する",
-      "ORGANIZATIONS_DOES_NOT_MATCH_SELECTED_ORGANIZATION": "こんなことは許されない",
       "PENDING_USER_NOT_FOUND": "このユーザーには組織への参加リクエストがありません",
       "PLATFORM_CONFIGURATION_NOT_FOUND": "プラットフォーム設定が見つかりません",
       "PLATFORM_NOT_REGISTERED": "製品が接続されていません",
+      "PLATFORM_ALREADY_REGISTERED": "この製品はすでに XTM Hub に接続されています。再接続するには、先に接続を解除してください",
+      "PLATFORM_PUBLIC_KEY_ALREADY_ENROLLED": "この製品の別の接続がすでにこの公開鍵を使用しています",
       "PLATFORM_TYPE_NOT_SUPPORTED": "プラットフォームがサポートされていない",
       "REFRESH_USER_PLATFORM_TOKEN_UNKNOWN_ERROR": "ユーザープラットフォームトークンの更新中に不明なエラーが発生した",
       "REGISTER_PLATFORM_UNKNOWN_ERROR": "プラットフォーム登録時に不明なエラーが発生した",
@@ -720,7 +766,8 @@
     "LiveDemo": "ライブデモ",
     "Documentation": "ドキュメント",
     "Scenarios": "ユースケース",
-    "XTMRoadmap": "XTM Platform ロードマップ",
+    "XTMRoadmap": "ロードマップ",
+    "XTMReleases": "リリース",
     "FeatureVoting": "機能への投票",
     "FiligranAcademy": "Filigran Academy",
     "Blog": "ブログ",
@@ -729,7 +776,8 @@
     "AICatalog": "AIカタログ",
     "ComingSoon": "近日公開予定",
     "MyProduct": "私の製品",
-    "MyProducts": "私の製品"
+    "MyProducts": "私の製品",
+    "MainNavigation": "メインナビゲーション"
   },
   "MenuLinks": {
     "Home": "ホーム",
@@ -737,7 +785,7 @@
     "Security": "セキュリティ",
     "Settings": "設定",
     "SettingsLabel": "設定メニュー",
-    "Users": "ユーザー",
+    "MyTeam": "マイチーム",
     "NewsFeed": "ニュースフィード",
     "VotingRound": "機能への投票",
     "Roles": "ロール",
@@ -830,6 +878,10 @@
     "SearchOrganizationWithEmail": "組織をEメールで検索..."
   },
   "OrganizationForm": {
+    "Administrators": "管理者",
+    "AdministratorsPopoverTitle": "管理者 ({count})",
+    "CopyAdministratorEmail": "{email} をコピー",
+    "CopyAll": "すべてコピー",
     "CreateOrganization": "組織を作成",
     "DeleteOrganization": "組織を削除する",
     "Domains": "ドメイン",
@@ -841,8 +893,13 @@
       "DuplicateName": "この名前の組織は既に存在する",
       "Name": "組織名は必須です"
     },
+    "Members": "メンバー",
     "Name": "組織名",
-    "SureDeleteOrganization": "本当にこの組織 {organizationName} を削除しますか？この操作は取り消せません。"
+    "NoAdministrator": "管理者なし",
+    "OtherAdministrators": "+{count} {count, plural, other {人の他の管理者}}",
+    "SeeMembers": "メンバーを見る",
+    "SureDeleteOrganization": "本当にこの組織 {organizationName} を削除しますか？この操作は取り消せません。",
+    "Total": "合計"
   },
   "OrganizationInServiceAction": {
     "AddOrganization": "組織を",
@@ -1082,7 +1139,9 @@
       "TransferPersoSpace": "パーソナルスペースの譲渡",
       "Transfer": "移動",
       "TransferConfirmSentence": "パーソナルスペースを移管しますか？新しいユーザーがメールで確認していない間は、有効になりません。"
-    }
+    },
+    "AvatarAlt": "{name}のアバター",
+    "AvatarAltWithoutName": "アバター"
   },
   "Register": {
     "AnotherOrganization": {
@@ -1328,6 +1387,7 @@
       "opencti_registration": "OpenCTI 登録",
       "xtm_platform_bundle": "XTM Platform トライアル",
       "xtm_platform_roadmap": "XTM Platform ロードマップ",
+      "xtm_platform_releases": "XTM Platform リリース",
       "xtmone_registration": "XTM One 登録"
     },
     "Capabilities": {
@@ -1419,6 +1479,10 @@
       "slack": {
         "Name": "Slack",
         "Description": "成長を続ける脅威管理コミュニティ (メンバー5,000人以上) に参加しましょう。経験を共有し、必要なサポートを得られます。"
+      },
+      "xtm-platform-releases": {
+        "Name": "XTM Platform リリース",
+        "Description": "XTM Platform の月次リリースで、OpenCTI、OpenAEV、XTM One、XTM Hub の最新情報をご確認ください。"
       },
       "xtm-platform-roadmap": {
         "Name": "XTM Platform ロードマップ",
@@ -1681,6 +1745,7 @@
       "Retry": "再試行",
       "ViewTab": "タブ表示を選択",
       "ViewList": "リスト表示を選択",
+      "DisplayMode": "表示モード",
       "ClearAllFilters": "すべてクリア",
       "Filters": "フィルター",
       "FilterInformation": "このフィルターについて",
@@ -1792,6 +1857,7 @@
         "Author": "著者",
         "BasicInformation": "基本情報",
         "OpenCTIDocumentation": "OpenCTI ドキュメント",
+        "OpensInNewTab": "(新しいタブで開きます)",
         "Downloads": "ダウンロード",
         "LastUpdatedAt": "最終更新日",
         "Overview": "概要",
@@ -2382,6 +2448,7 @@
     "Enable": "有効にする",
     "Organization": "組織",
     "RemoveUser": "ユーザー削除",
+    "RemoveUserSelf": "自分自身を組織から削除することはできません",
     "SearchUser": "ユーザーを検索...",
     "SureDeleteUser": "{email} を削除してもよろしいですか？この操作は取り消せません。",
     "UpdateUser": "ユーザーを更新する - {email}",
@@ -2414,7 +2481,6 @@
     }
   },
   "UserListPage": {
-    "Action": "アクション",
     "Country": "国名",
     "Email": "Eメール",
     "FirstName": "ファーストネーム",
@@ -2433,14 +2499,12 @@
     "Roles": "役割",
     "Status": "地位",
     "TabTitle": "ユーザー",
-    "Title": "ユーザーリスト",
     "UserForm": {
       "Email": "メール",
       "Password": "パスワード",
       "SelectOrganization": "組織を選択",
       "SelectRoles": "役割を選択"
-    },
-    "Capability": "能力"
+    }
   },
   "Utils": {
     "Cancel": "キャンセル",
@@ -2467,6 +2531,8 @@
     "NotFound": "見つからない",
     "OpenMenu": "メニューを開く",
     "Reset": "リセット",
+    "SeeLess": "折りたたむ",
+    "SeeMore": "もっと見る",
     "ServiceNotFound": "サービスが見つかりません",
     "Success": "サクセス",
     "Update": "更新",
@@ -2532,8 +2598,129 @@
       "RemoveFile": "{fileName}を削除",
       "Trigger": "ファイルを選択"
     },
+    "MarkdownField": {
+      "AddImages": "貼り付け、ドロップ、またはクリックして画像を追加",
+      "AskAi": "AIに質問",
+      "Bold": "太字",
+      "Code": "コード",
+      "DropImages": "離すと画像をアップロードします",
+      "Heading": "見出し",
+      "Image": "画像を追加",
+      "Italic": "斜体",
+      "LimitExceeded": "文字数の上限を超えています",
+      "LimitWarning": "文字数の上限に近づいています",
+      "Link": "リンク",
+      "List": "リスト",
+      "ListCheck": "チェックリスト",
+      "ListOrdered": "番号付きリスト",
+      "More": "その他の書式",
+      "Preview": "プレビュー",
+      "Quote": "引用",
+      "Strikethrough": "取り消し線",
+      "Toolbar": "書式",
+      "Uploading": "画像をアップロード中",
+      "UrlPlaceholder": "url",
+      "ViewMode": "表示モード",
+      "Write": "編集"
+    },
     "SearchField": {
       "Clear": "検索をクリア"
+    },
+    "RichTextField": {
+      "Toolbar": "書式",
+      "More": "その他",
+      "TextStyle": "テキストスタイル",
+      "Paragraph": "段落",
+      "Heading": "見出し {level}",
+      "FontFamily": "フォント",
+      "FontSize": "フォントサイズ",
+      "DefaultOption": "デフォルト",
+      "FontSizeTiny": "極小",
+      "FontSizeSmall": "小",
+      "FontSizeNormal": "標準",
+      "FontSizeBig": "大",
+      "FontSizeHuge": "特大",
+      "Bold": "太字",
+      "Italic": "斜体",
+      "Underline": "下線",
+      "Strikethrough": "取り消し線",
+      "Script": "上付き・下付き",
+      "Subscript": "下付き文字",
+      "Superscript": "上付き文字",
+      "TextColor": "文字色",
+      "BackgroundColor": "背景色",
+      "Highlight": "ハイライト",
+      "ResetColor": "色をリセット",
+      "Alignment": "配置",
+      "AlignLeft": "左揃え",
+      "AlignCenter": "中央揃え",
+      "AlignRight": "右揃え",
+      "Justify": "両端揃え",
+      "Lists": "リスト",
+      "BulletList": "箇条書き",
+      "NumberedList": "番号付きリスト",
+      "Indent": "インデントを増やす",
+      "Outdent": "インデントを減らす",
+      "Insert": "挿入",
+      "Link": "リンク",
+      "Image": "画像",
+      "Table": "表",
+      "Blockquote": "引用",
+      "Code": "コード",
+      "CodeBlock": "コードブロック",
+      "HorizontalRule": "水平線",
+      "Undo": "元に戻す",
+      "Redo": "やり直す",
+      "EnterFullscreen": "全画面表示",
+      "ExitFullscreen": "全画面表示を終了",
+      "Apply": "適用",
+      "Cancel": "キャンセル",
+      "AddLink": "リンクを追加",
+      "EditLink": "リンクを編集",
+      "LinkText": "テキスト",
+      "LinkTextPlaceholder": "リンクテキスト",
+      "Url": "URL",
+      "UrlPlaceholder": "https://",
+      "RemoveLink": "リンクを削除",
+      "InvalidUrl": "http、https、mailto のリンクを使用してください",
+      "AddImage": "画像を追加",
+      "ByUrl": "URL で指定",
+      "Upload": "アップロード",
+      "ImageUrl": "画像の URL",
+      "AltText": "代替テキスト",
+      "AltTextPlaceholder": "説明 (任意)",
+      "Tooltip": "ツールチップ",
+      "TooltipPlaceholder": "ホバー時のツールチップ (任意)",
+      "ChooseImage": "画像を選択",
+      "EmbeddedNotice": "画像はコンテンツに埋め込まれます。",
+      "ImageOptions": "画像オプション",
+      "AltTextOptionPlaceholder": "アクセシビリティ用の説明",
+      "TooltipOptionPlaceholder": "ホバー時のツールチップ",
+      "Caption": "キャプション",
+      "CaptionPlaceholder": "画像の下のキャプション",
+      "ImageLink": "リンク",
+      "ImageRejectedFormat": "サポートされていないファイル形式です。SVG、JPG、PNG、GIF、WEBP を使用してください。",
+      "ImageRejectedSize": "ファイルが大きすぎます。最大サイズ: {size} MB",
+      "ImageRejectedUpload": "画像をアップロードできませんでした。",
+      "TableSize": "{rows}x{columns}",
+      "HeaderRow": "見出し行",
+      "TableOperations": "表のオプション",
+      "Row": "行",
+      "Column": "列",
+      "Header": "見出し",
+      "Cells": "セル",
+      "AddRowAbove": "上に行を追加",
+      "AddRowBelow": "下に行を追加",
+      "DeleteRow": "行を削除",
+      "AddColumnBefore": "左に列を追加",
+      "AddColumnAfter": "右に列を追加",
+      "DeleteColumn": "列を削除",
+      "ToggleHeaderRow": "見出し行の切り替え",
+      "ToggleHeaderColumn": "見出し列の切り替え",
+      "MergeCells": "セルを結合",
+      "SplitCell": "セルを分割",
+      "InsertNestedTable": "入れ子の表を挿入",
+      "DeleteTable": "表を削除"
     }
   },
   "Platform": {
@@ -2726,5 +2913,52 @@
     "PreviousStep": "前のステップへ移動",
     "NextStep": "次のステップへ移動",
     "GoToStep": "ステップ {step} へ移動"
+  },
+  "SkipLink": {
+    "Label": "メインコンテンツへスキップ"
+  },
+  "Accessibility": {
+    "LogoAlt": "{name} のロゴ",
+    "IllustrationAlt": "{name} のイラスト",
+    "PictureAlt": "{name} の画像",
+    "HomeLinkLabel": "Filigran の XTM Hub",
+    "OpensInNewTab": "（新しいタブで開きます）"
+  },
+  "ProductRelease": {
+    "Draft": "下書き",
+    "NewRelease": "新しいリリース",
+    "Empty": "リリースが見つかりません。",
+    "LoadingMore": "さらにリリースを読み込み中",
+    "LoadMoreError": "次のリリースを読み込めませんでした。",
+    "LoadMoreRetry": "再試行",
+    "Github": {
+      "OpenOnGithub": "GitHub で開く",
+      "OpenReleases": "{product} のリリースを GitHub で開く",
+      "Release": "GitHub リリース"
+    },
+    "Description": "説明",
+    "Create": {
+      "MissingCapability": "リリースを作成するには、XTM Platform Releases でプロダクトマネージャーのロール (Manage OpenCTI、Manage OpenAEV、Manage XTM Hub、Manage XTM One のいずれか) が必要です。",
+      "DraftExists": "リリースの下書きがすでに存在します。"
+    },
+    "Form": {
+      "SheetTitle": "リリースを作成",
+      "SaveDraft": "下書きを保存",
+      "SectionShared": "この製品セクションはすでに共有されているため、編集できません。",
+      "MissingProductCapability": "この製品セクションを編集するには、XTM Platform Releases で Manage {product} ロールが必要です。",
+      "Product": "製品",
+      "DraftStatus": "下書き",
+      "SectionNotSaved": "{product} は保存されませんでした",
+      "SectionsSaved": "保存しました: {products}"
+    },
+    "Section": {
+      "Description": "説明と主な機能",
+      "CompletedEpics": "完了したエピック",
+      "CompletedEpicsPlaceholder": "エピックを選択...",
+      "NoCompletedEpics": "完了したエピックはありません",
+      "DescriptionPlaceholder": "主な機能と、ユーザーにとっての使い方",
+      "CompletedEpicsInfoLabel": "完了したエピックについて",
+      "CompletedEpicsInfo": "この製品のロードマップで有効かつ未完了のエピックです。このリリースで提供されたものを選択してください。"
+    }
   }
 }

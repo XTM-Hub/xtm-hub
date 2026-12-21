@@ -28,7 +28,7 @@ import useDecodedParams from '@/hooks/use-decoded-params';
 import { useDocumentCounter } from '@/hooks/use-document-counter';
 import { filterDocumentImages, findDocumentLogo } from '@/utils/documents';
 import { getResourcePageFiligranWebsiteUtm } from '@/utils/filigran-website-utm';
-import { PUBLIC_CYBERSECURITY_SOLUTIONS_PATH } from '@/utils/path/constant';
+import { publicResourcePath } from '@/utils/path/public-resource-path';
 import { EntityTypeOrFiligranLogo } from '@/utils/shareable-resources/entity-type';
 import {
   getDocumentEntityTypes,
@@ -109,7 +109,9 @@ const ShareableResourceSlug = ({
           <div className="w-24 shrink-0 rounded overflow-hidden">
             <Image
               src={`/document/images/${serviceInstance.id}/${logo.id}`}
-              alt={`${documentData.name} logo`}
+              alt={t('Accessibility.LogoAlt', {
+                name: documentData.name ?? '',
+              })}
               width={96}
               height={96}
               loading="lazy"
@@ -133,7 +135,7 @@ const ShareableResourceSlug = ({
                 analyticsId="resource_share"
                 documentId={documentData.id}
                 onShare={incrementShareNumber}
-                url={`${settings!.base_url_front}/${PUBLIC_CYBERSECURITY_SOLUTIONS_PATH}/${documentData?.service_instance?.slug}/${documentData?.slug}`}
+                url={`${settings!.base_url_front}/${publicResourcePath(serviceInstance.slug!, documentData.slug!)}`}
               />
               {shouldShowOneClickDeployComponent ? (
                 <>

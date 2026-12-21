@@ -4,7 +4,7 @@ To utilize features such as one-click deployments, your OpenAEV product must be 
 2.0.0).
 
 The connection process is initiated from your OpenAEV product. For more detailed information, please refer to
-the [OpenAEV documentation](https://docs.openaev.io/latest/administration/hub). You can also connect your product from
+the [OpenAEV documentation](https://filigran.io/docs/openaev/administer/xtm-hub/). You can also connect your product from
 several places in XTM Hub:
 
 - From the header in the top right corner, click on "X connected products" and then click "Connect your product +"

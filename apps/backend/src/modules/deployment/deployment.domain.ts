@@ -16,6 +16,7 @@ import DeploymentRequest, {
   DeploymentRequestMutator,
 } from '../../model/kanel/public/DeploymentRequest';
 import { OrganizationId } from '../../model/kanel/public/Organization';
+import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { auth0Client } from '../../thirdparty/auth0/client';
 import { ErrorCode, UnknownErrorCode } from '../../utils/error/error.code';
 import { prefixObjectKeys } from '../../utils/utils';
@@ -190,14 +191,18 @@ export const DeploymentRequestDomain = {
   loadTrialDeploymentRequestByPlatformToken: async (
     platformToken: string
   ): Promise<FullyQualifiedDeploymentRequest> => {
-    return getDeploymentRequestWithUserDataQuery()
-      .where(
-        'DeploymentRequest.type',
-        '=',
-        DeploymentRequestDeploymentType.Trial
-      )
-      .where('DeploymentRequest.platform_token', '=', platformToken)
-      .first();
+    return (
+      getDeploymentRequestWithUserDataQuery()
+        .where(
+          'DeploymentRequest.type',
+          '=',
+          DeploymentRequestDeploymentType.Trial
+        )
+        .where('DeploymentRequest.platform_token', '=', platformToken)
+        // A trial whose registration holds a key no longer vouches for its token.
+        .whereNull('DeploymentRequest.platform_token_consumed_at')
+        .first()
+    );
   },
 
   loadBundlesToExpire: async (): Promise<DeploymentRequest[]> => {
@@ -235,6 +240,32 @@ export const DeploymentRequestDomain = {
       .update(data)
       .returning('*');
     return deploymentRequest;
+  },
+
+  /**
+   * Marks the platform token of the deployment requests of a service instance consumed (a trial whose registration now
+   * holds a key): it no longer authenticates anything. Per service instance, so each OpenAEV tenant moves on its own.
+   */
+  consumePlatformTokensOfServiceInstance: async (
+    serviceInstanceId: ServiceInstanceId
+  ): Promise<void> => {
+    await db<DeploymentRequest>('DeploymentRequest')
+      .where('service_instance_id', '=', serviceInstanceId)
+      .whereNull('platform_token_consumed_at')
+      .update({ platform_token_consumed_at: new Date() });
+  },
+
+  /**
+   * Consumes the platform token of one deployment request, if nobody consumed it yet: of two concurrent calls with the
+   * same token, only the first gets true.
+   */
+  consumePlatformToken: async (id: DeploymentRequestId): Promise<boolean> => {
+    const consumed = await db<DeploymentRequest>('DeploymentRequest')
+      .where('id', '=', id)
+      .whereNull('platform_token_consumed_at')
+      .update({ platform_token_consumed_at: new Date() })
+      .returning('id');
+    return consumed.length > 0;
   },
 
   updateDeploymentRequestByIdIfTargetState: async (

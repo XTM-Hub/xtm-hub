@@ -1,5 +1,6 @@
 'use client';
 
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 
@@ -18,6 +19,7 @@ export const SaasListTourDocumentation = () => {
         rel="noopener noreferrer"
         className="text-filigran-brand-primary underline">
         {chunks}
+        <NewTabHint />
       </a>
     ),
   });

@@ -22,14 +22,20 @@ import {
   PlatformContract,
   ServiceDefinitionIdentifier,
   ServiceInstanceTag,
+  ServiceRestriction,
 } from '../../../__generated__/resolvers-types';
 import { requestContext } from '../../../context/request.context';
 import PlatformConfiguration from '../../../model/kanel/public/PlatformConfiguration';
 import ServiceInstance, {
   ServiceInstanceId,
 } from '../../../model/kanel/public/ServiceInstance';
+import { XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID } from '../../../portal.const';
 import { PlatformConfigurationInput } from '../../registration/registration.domain';
+import { ServiceCapabilityDomain } from '../../security-management/service-capability/service-capability.domain';
 import { ServiceInstanceDomain } from './service-instance.domain';
+
+const FILIGRAN = TEST_ORGANIZATIONS.FILIGRAN.ID;
+const SECOND_ORGANIZATION = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID;
 
 const {
   getUserJoined,
@@ -44,6 +50,8 @@ const {
   loadServiceInstanceSubscriptionsByIds,
   loadServiceInstancesByIds,
   loadSubscribedServiceInstancesByIdentifier,
+  isServiceInstancePublic,
+  isServiceInstanceSubscribedByOrganization,
   loadSubscriptionByServiceInstanceAndOrganization,
   updatePlatformConfigurationByServiceInstanceId,
   updateServiceInstance,
@@ -951,6 +959,42 @@ describe('service instance domain', () => {
     });
   });
 
+  describe('loadServiceInstanceBy', () => {
+    it('should return the hidden releases service and its five roles when loading it by its constant id', async () => {
+      // When
+      const serviceInstance = await ServiceInstanceDomain.loadServiceInstanceBy(
+        { id: XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID }
+      );
+      const serviceDefinition =
+        await ServiceInstanceDomain.loadServiceDefinitionByServiceInstance(
+          XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID
+        );
+      const capabilities =
+        await ServiceCapabilityDomain.loadServiceCapabilitiesBy({
+          service_definition_id: serviceInstance?.service_definition_id,
+        });
+
+      // Then
+      expect({
+        slug: serviceInstance?.slug,
+        public: serviceInstance?.public,
+        identifier: serviceDefinition?.identifier,
+        capabilities: capabilities.map(({ name }) => name).sort(),
+      }).toEqual({
+        slug: 'xtm-platform-releases',
+        public: false,
+        identifier: ServiceDefinitionIdentifier.XtmPlatformReleases,
+        capabilities: [
+          ServiceRestriction.ManageMarketing,
+          ServiceRestriction.ManageOpenaev,
+          ServiceRestriction.ManageOpencti,
+          ServiceRestriction.ManageXtmhub,
+          ServiceRestriction.ManageXtmone,
+        ],
+      });
+    });
+  });
+
   describe('loadServiceInstances', () => {
     const publicServiceInstanceId = uuidv4() as ServiceInstanceId;
     const privateServiceInstanceId = uuidv4() as ServiceInstanceId;
@@ -1053,6 +1097,148 @@ describe('service instance domain', () => {
         privateServiceInstanceId
       );
       expect(bySlug).toBeUndefined();
+    });
+  });
+
+  describe('isServiceInstancePublic', () => {
+    let publicInstanceId: ServiceInstanceId;
+    let hiddenInstanceId: ServiceInstanceId;
+    let hiddenSubscribedByFiligranId: ServiceInstanceId;
+    let publicSubscribedByFiligranId: ServiceInstanceId;
+
+    beforeEach(async () => {
+      publicInstanceId = (
+        await TestHelper.serviceInstanceScene.create({ isPublic: true })
+      ).serviceInstance.id;
+      hiddenInstanceId = (
+        await TestHelper.serviceInstanceScene.create({ isPublic: false })
+      ).serviceInstance.id;
+      hiddenSubscribedByFiligranId = (
+        await TestHelper.serviceInstanceScene.create({
+          isPublic: false,
+          subscribedBy: [FILIGRAN],
+        })
+      ).serviceInstance.id;
+      publicSubscribedByFiligranId = (
+        await TestHelper.serviceInstanceScene.create({
+          isPublic: true,
+          subscribedBy: [FILIGRAN],
+        })
+      ).serviceInstance.id;
+    });
+
+    afterEach(async () => {
+      await TestHelper.serviceInstanceScene.cleanupAll();
+    });
+
+    it.each([
+      { label: 'a public service instance', id: () => publicInstanceId },
+      {
+        label: 'a public service instance that is subscribed',
+        id: () => publicSubscribedByFiligranId,
+      },
+    ])('should be true for $label', async ({ id }) => {
+      // When
+      const result = await isServiceInstancePublic(id());
+
+      // Then
+      expect(result).toBe(true);
+    });
+
+    it.each([
+      { label: 'a non public service instance', id: () => hiddenInstanceId },
+      {
+        label: 'a non public service instance that is subscribed',
+        id: () => hiddenSubscribedByFiligranId,
+      },
+      {
+        label: 'an unknown service instance',
+        id: () => uuidv4() as ServiceInstanceId,
+      },
+    ])('should be false for $label', async ({ id }) => {
+      // When
+      const result = await isServiceInstancePublic(id());
+
+      // Then
+      expect(result).toBe(false);
+    });
+  });
+
+  describe('isServiceInstanceSubscribedByOrganization', () => {
+    let publicInstanceId: ServiceInstanceId;
+    let hiddenSubscribedByFiligranId: ServiceInstanceId;
+    let publicSubscribedByFiligranId: ServiceInstanceId;
+
+    beforeEach(async () => {
+      publicInstanceId = (
+        await TestHelper.serviceInstanceScene.create({ isPublic: true })
+      ).serviceInstance.id;
+      hiddenSubscribedByFiligranId = (
+        await TestHelper.serviceInstanceScene.create({
+          isPublic: false,
+          subscribedBy: [FILIGRAN],
+        })
+      ).serviceInstance.id;
+      publicSubscribedByFiligranId = (
+        await TestHelper.serviceInstanceScene.create({
+          isPublic: true,
+          subscribedBy: [FILIGRAN],
+        })
+      ).serviceInstance.id;
+    });
+
+    afterEach(async () => {
+      await TestHelper.serviceInstanceScene.cleanupAll();
+    });
+
+    it.each([
+      {
+        label: 'a non public service instance',
+        id: () => hiddenSubscribedByFiligranId,
+      },
+      {
+        label: 'a public service instance',
+        id: () => publicSubscribedByFiligranId,
+      },
+    ])(
+      'should be true for the organization that subscribes to $label',
+      async ({ id }) => {
+        // When
+        const result = await isServiceInstanceSubscribedByOrganization(
+          FILIGRAN,
+          id()
+        );
+
+        // Then
+        expect(result).toBe(true);
+      }
+    );
+
+    it.each([
+      {
+        label: 'a service instance another organization subscribes to',
+        id: () => hiddenSubscribedByFiligranId,
+        organizationId: SECOND_ORGANIZATION,
+      },
+      {
+        label: 'a public service instance nobody subscribes to',
+        id: () => publicInstanceId,
+        organizationId: FILIGRAN,
+      },
+      {
+        label: 'an unknown service instance',
+        id: () => uuidv4() as ServiceInstanceId,
+        organizationId: FILIGRAN,
+      },
+    ])('should be false for $label', async ({ id, organizationId }) => {
+      // When
+      const result = await isServiceInstanceSubscribedByOrganization(
+        organizationId,
+        id()
+      );
+
+      // Then
+      expect(result).toBe(false);
     });
   });
 });

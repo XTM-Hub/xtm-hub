@@ -209,7 +209,7 @@ export const ProfileApiTokens = () => {
             {t('ApiTokens.Create.Open')}
           </Button>
         }>
-        <CardTitle as="h3">{t('ApiTokens.Title')}</CardTitle>
+        <CardTitle as="h2">{t('ApiTokens.Title')}</CardTitle>
       </CardHeader>
       <CardDescription clamp={0}>{t('ApiTokens.Description')}</CardDescription>
       <CardContent clamp={0}>

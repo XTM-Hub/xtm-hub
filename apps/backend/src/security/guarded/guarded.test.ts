@@ -1,4 +1,5 @@
 import type { Request } from 'express';
+import { generateKeyPair } from 'jose';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
@@ -29,7 +30,7 @@ import {
 import {
   PLATFORM_ID_HEADER,
   PLATFORM_TOKEN_HEADER,
-} from '../../modules/security-management/token/platform-token.util';
+} from '../../modules/security-management/token/platform-headers.const';
 import {
   CAPABILITY_BYPASS,
   PLATFORM_USER_UUID,
@@ -43,10 +44,11 @@ import {
   UnauthenticatedErrorCode,
 } from '../../utils/error/error.code';
 import { ErrorType } from '../../utils/error/error.type';
-import { SYSTEM_TOKEN_HEADER } from '../system-token';
+import { SYSTEM_TOKEN_HEADER } from '../util/token-headers';
 import { allow, DenialCode, deny, Guard, GuardResult } from './guard.types';
 import { Guarded, Public } from './guarded.decorator';
 import { platformCallerGuard, systemCallerGuard } from './guards/caller.guard';
+import { sessionOrPlatformCallerGuard } from './guards/custom/session-or-platform.guard';
 import { portalCapabilityGuard } from './guards/portal.guard';
 import {
   buildPlatformPrincipal,
@@ -137,6 +139,10 @@ class TestResolvers {
 
   @Guarded(platformCallerGuard({ credential: 'deploymentRequest' }))
   static readonly deploymentRequestOnly: TestResolver = (...args) =>
+    resolve(...args);
+
+  @Guarded(sessionOrPlatformCallerGuard())
+  static readonly sessionOrPlatform: TestResolver = (...args) =>
     resolve(...args);
 
   @Guarded(failingPrincipalGuard)
@@ -576,6 +582,9 @@ describe('buildPlatformPrincipal', () => {
       expect(principal).toEqual({
         kind: 'platform',
         actorId: PLATFORM_USER_UUID,
+        organizationCapabilities: [
+          OrganizationCapability.ManagePlatformRegistration,
+        ],
         platformId: PLATFORM_ID,
         organization: PLATFORM_ORGANIZATION,
         credential: 'registration',
@@ -619,6 +628,9 @@ describe('buildPlatformPrincipal', () => {
     expect(principal).toEqual({
       kind: 'platform',
       actorId: PLATFORM_USER_UUID,
+      organizationCapabilities: [
+        OrganizationCapability.ManagePlatformRegistration,
+      ],
       platformId: PLATFORM_ID,
       organization: PLATFORM_ORGANIZATION,
       credential: 'deploymentRequest',
@@ -865,6 +877,80 @@ describe('buildPlatformPrincipal', () => {
     }
   );
 
+  describe('with an assertion', () => {
+    const cleanups: (() => Promise<void>)[] = [];
+
+    const givenKeyedCaller = async () => {
+      const caller = await TestHelper.keyedPlatformCaller.create();
+      cleanups.push(caller.cleanup);
+      return caller;
+    };
+    const withAssertion = (assertion: string) =>
+      withPlatformHeaders(
+        TestHelper.keyedPlatformCaller.assertionHeaders(assertion)
+      );
+
+    afterEach(async () => {
+      await Promise.all(cleanups.splice(0).map((cleanup) => cleanup()));
+    });
+
+    it('should build a platform caller from the registration of the key', async () => {
+      // Given
+      const caller = await givenKeyedCaller();
+
+      // When
+      const principal = await buildPlatformPrincipal('registration')(
+        withAssertion(await caller.sign())
+      );
+
+      // Then
+      expect(principal).toMatchObject({
+        kind: 'platform',
+        actorId: PLATFORM_USER_UUID,
+        credential: 'registration',
+        platformId: caller.platformId,
+        organization: { id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID },
+        registration: expect.objectContaining({
+          platformConfiguration: expect.objectContaining({
+            service_instance_id: caller.serviceInstanceId,
+          }),
+        }),
+      });
+    });
+
+    it('should build an anonymous principal when the deployment request credential is required', async () => {
+      // Given
+      vi.spyOn(logApp, 'warn').mockImplementation(() => undefined);
+      const caller = await givenKeyedCaller();
+
+      // When
+      const principal = await buildPlatformPrincipal('deploymentRequest')(
+        withAssertion(await caller.sign())
+      );
+
+      // Then
+      expect(principal).toEqual({ kind: 'anonymous' });
+    });
+
+    it('should throw the PLATFORM_KEY_MISMATCH error rather than build an anonymous principal when another key signed the assertion', async () => {
+      // Given
+      const caller = await givenKeyedCaller();
+      const { privateKey } = await generateKeyPair('Ed25519');
+
+      // When
+      const call = buildPlatformPrincipal('registration')(
+        withAssertion(await caller.sign({ key: privateKey }))
+      );
+
+      // Then
+      await expect(call).rejects.toMatchObject({
+        name: ErrorType.Unauthenticated,
+        message: UnauthenticatedErrorCode.PlatformKeyMismatch,
+        extensions: { code: UnauthenticatedErrorCode.PlatformKeyMismatch },
+      });
+    });
+  });
+
   it('should let the error through when a lookup fails', async () => {
     // Given
     const failure = new Error('database unavailable');
@@ -980,6 +1066,50 @@ describe('@Guarded decorator', () => {
       user: platformUser,
     });
     expect(context).toEqual(snapshot);
+  });
+
+  it('should call the resolver with a copied context holding a platform user without any capability and the platform caller when a registered platform calls an operation open to sessions', async () => {
+    // Given
+    givenRegistration(PLATFORM_ORGANIZATION);
+    const context = withPlatformHeaders(platformHeaders());
+    const contactUser = expect.objectContaining({
+      id: PLATFORM_USER_UUID,
+      selected_organization_id: PLATFORM_ORGANIZATION.id,
+      organizations: [PLATFORM_ORGANIZATION],
+      capabilities: [],
+      roles_portal: [],
+      selected_org_capabilities: [],
+      organization_capabilities: [
+        expect.objectContaining({
+          organization: PLATFORM_ORGANIZATION,
+          capabilities: [],
+        }),
+      ],
+    });
+
+    // When
+    await TestResolvers.sessionOrPlatform(PARENT, ARGS, context, INFO);
+
+    // Then
+    expect(resolve).toHaveBeenCalledExactlyOnceWith(
+      PARENT,
+      ARGS,
+      {
+        ...context,
+        user: contactUser,
+        platformCaller: expect.objectContaining({
+          kind: 'platform',
+          credential: 'registration',
+          organizationCapabilities: [],
+          platformId: PLATFORM_ID,
+          organization: PLATFORM_ORGANIZATION,
+        }),
+      },
+      INFO
+    );
+    expect(requestContext.update).toHaveBeenCalledExactlyOnceWith({
+      user: contactUser,
+    });
   });
 
   it.each([
@@ -1397,6 +1527,9 @@ describe('requirePlatformCaller', () => {
   const registrationCaller: PlatformPrincipal = {
     kind: 'platform',
     actorId: PLATFORM_USER_UUID,
+    organizationCapabilities: [
+      OrganizationCapability.ManagePlatformRegistration,
+    ],
     platformId: PLATFORM_ID,
     organization: PLATFORM_ORGANIZATION,
     credential: 'registration',

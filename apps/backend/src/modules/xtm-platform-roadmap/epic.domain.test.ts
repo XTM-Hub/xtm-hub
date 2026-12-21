@@ -3,10 +3,26 @@ import { TestHelper } from '../../../tests/helper/test.helper';
 import { TEST_ORGANIZATIONS } from '../../../tests/tests.const';
 import {
   EpicOrdering,
+  FiligranProduct,
   OrderingMode,
+  ProductReleaseStatus,
+  Timeline,
 } from '../../__generated__/resolvers-types';
-import { SYSTEM_USER_UUID } from '../../portal.const';
+import { EpicMutator } from '../../model/kanel/public/Epic';
+import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
+import { ADMIN_UUID, SYSTEM_USER_UUID } from '../../portal.const';
 import { EpicDomain } from './epic.domain';
+
+const givenEpic = async (data: EpicMutator) => {
+  const epic = await TestHelper.epic.create({
+    uploader_id: ADMIN_UUID,
+    ...data,
+  });
+  if (!epic) {
+    throw new Error('The epic was not created');
+  }
+  return epic;
+};
 
 describe('epicDomain', () => {
   afterEach(async () => {
@@ -145,6 +161,93 @@ describe('epicDomain', () => {
           TEST_ORGANIZATIONS.FILIGRAN.USERS.SIMPLE2.ID
         )
       ).resolves.toBeUndefined();
+    });
+  });
+
+  describe('loadActiveUnfinishedEpics', () => {
+    it('should return only the active unfinished epics of the product when inactive, finished and other product epics exist', async () => {
+      // Given
+      const releaseEpic = await givenEpic({
+        products: [FiligranProduct.Openaev, FiligranProduct.Opencti],
+        timeline: Timeline.Next,
+      });
+      const hidden = [
+        await givenEpic({ products: [FiligranProduct.Opencti], active: false }),
+        await givenEpic({
+          products: [FiligranProduct.Opencti],
+          timeline: Timeline.Finished,
+        }),
+        await givenEpic({ products: [FiligranProduct.Openaev] }),
+      ];
+      const createdIds = [releaseEpic.id, ...hidden.map(({ id }) => id)];
+
+      // When
+      const result = await EpicDomain.loadActiveUnfinishedEpics(
+        FiligranProduct.Opencti
+      );
+
+      // Then
+      expect(
+        result.map(({ id }) => id).filter((id) => createdIds.includes(id))
+      ).toEqual([releaseEpic.id]);
+    });
+  });
+
+  describe('loadProductReleaseSectionEpics', () => {
+    const createdReleaseIds: ProductReleaseId[] = [];
+
+    afterEach(async () => {
+      for (const id of createdReleaseIds.splice(0)) {
+        await TestHelper.productRelease.delete({ id });
+      }
+    });
+
+    it('should return every epic linked to the section, inactive and finished included, when another section has links too', async () => {
+      // Given
+      const release = await TestHelper.productRelease.create({
+        status: ProductReleaseStatus.Draft,
+      });
+      createdReleaseIds.push(release.id);
+      const section = await TestHelper.productReleaseSection.create({
+        product_release_id: release.id,
+        product: FiligranProduct.Opencti,
+      });
+      const otherSection = await TestHelper.productReleaseSection.create({
+        product_release_id: release.id,
+        product: FiligranProduct.Openaev,
+      });
+      const linked = await givenEpic({ products: [FiligranProduct.Opencti] });
+      const inactive = await givenEpic({
+        products: [FiligranProduct.Opencti],
+        active: false,
+      });
+      const finished = await givenEpic({
+        products: [FiligranProduct.Opencti],
+        timeline: Timeline.Finished,
+      });
+      const linkedElsewhere = await givenEpic({
+        products: [FiligranProduct.Opencti, FiligranProduct.Openaev],
+      });
+      for (const epic of [linked, inactive, finished]) {
+        await TestHelper.productReleaseSectionEpic.create({
+          product_release_section_id: section.id,
+          epic_id: epic.id,
+        });
+      }
+      await TestHelper.productReleaseSectionEpic.create({
+        product_release_section_id: otherSection.id,
+        epic_id: linkedElsewhere.id,
+      });
+
+      // When
+      const result = await EpicDomain.loadProductReleaseSectionEpics(
+        section.id
+      );
+
+      // Then
+      expect(result.map(({ id }) => id).sort()).toEqual(
+        [linked.id, inactive.id, finished.id].sort()
+      );
     });
   });
 });

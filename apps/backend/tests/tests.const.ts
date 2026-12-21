@@ -13,6 +13,7 @@ import CapabilityPortal, {
   CapabilityPortalId,
 } from '../src/model/kanel/public/CapabilityPortal';
 import { OrganizationId } from '../src/model/kanel/public/Organization';
+import { RolePortalId } from '../src/model/kanel/public/RolePortal';
 import { ServiceCapabilityId } from '../src/model/kanel/public/ServiceCapability';
 import { ServiceDefinitionId } from '../src/model/kanel/public/ServiceDefinition';
 import { ServiceInstanceId } from '../src/model/kanel/public/ServiceInstance';
@@ -24,6 +25,7 @@ import type { DeploymentRequestDataLoaders } from '../src/modules/deployment/dep
 import type { DocumentDataLoaders } from '../src/modules/document/document.dataloader';
 import type { FeatureVotingDataLoaders } from '../src/modules/feature-voting/feature-voting.dataloader';
 import type { NewsFeedDataLoaders } from '../src/modules/news-feed/news-feed.dataloader';
+import type { ProductReleaseDataLoaders } from '../src/modules/product-release/product-release.dataloader';
 import type { RegistrationDataLoaders } from '../src/modules/registration/registration.dataloader';
 import type { ServiceInstanceDataLoaders } from '../src/modules/service/instance/service-instance.dataloader';
 import type { SubscriptionDataLoaders } from '../src/modules/subscription/subscription.dataloader';
@@ -32,7 +34,7 @@ import {
   PLATFORM_ORGANIZATION_UUID,
   SYSTEM_USER_CONTEXT,
 } from '../src/portal.const';
-import { SYSTEM_TOKEN_HEADER } from '../src/security/system-token';
+import { SYSTEM_TOKEN_HEADER } from '../src/security/util/token-headers';
 
 export const GRAPHQL_RESOLVE_INFO = {} as GraphQLResolveInfo;
 
@@ -158,6 +160,62 @@ export const TEST_SUBSCRIPTIONS = {
     SERVICE_INSTANCE_ID:
       'b382537e-1cfd-4316-bd1d-ec83f4e1ef54' as ServiceInstanceId,
   },
+};
+
+// Seeded in tests/seeds/05-insert-access-matrix-personas.js: the users behind the personas of the access matrix, and
+// the pools of users the matrix grants one capability each. None holds a capability at rest.
+const accessMatrixUser = (suffix: string) =>
+  `acce5500-0000-4000-8000-${suffix}` as UserId;
+const accessMatrixRole = (suffix: string) =>
+  `acce5500-0000-4000-8000-${suffix}` as RolePortalId;
+
+export const ACCESS_MATRIX = {
+  USERS: {
+    FILIGRAN_MEMBER: {
+      ID: accessMatrixUser('000000000001'),
+      EMAIL: 'access-matrix-filigran-member@filigran.io',
+    },
+    SERVICE_STRANGER: { ID: accessMatrixUser('000000000002') },
+    // Same rights as FILIGRAN_MEMBER: told apart from it by data owned by or addressed to FILIGRAN_MEMBER
+    OTHER_FILIGRAN_MEMBER: {
+      ID: accessMatrixUser('000000000007'),
+      EMAIL: 'access-matrix-other-filigran-member@filigran.io',
+    },
+    OTHER_PORTAL_CAPABILITIES_HOLDER: {
+      ID: accessMatrixUser('000000000003'),
+      ROLE_ID: accessMatrixRole('000000000103'),
+    },
+    OTHER_ORGANIZATION_CAPABILITIES_HOLDER: {
+      ID: accessMatrixUser('000000000004'),
+    },
+    OTHER_SERVICE_CAPABILITIES_HOLDER: { ID: accessMatrixUser('000000000005') },
+    // A member of no organization: only its personal space
+    PLATFORM_ADMIN: { ID: accessMatrixUser('000000000006') },
+  },
+  PORTAL_HOLDERS: [
+    {
+      USER_ID: accessMatrixUser('000000000011'),
+      ROLE_ID: accessMatrixRole('000000000111'),
+    },
+    {
+      USER_ID: accessMatrixUser('000000000012'),
+      ROLE_ID: accessMatrixRole('000000000112'),
+    },
+    {
+      USER_ID: accessMatrixUser('000000000013'),
+      ROLE_ID: accessMatrixRole('000000000113'),
+    },
+  ],
+  ORGANIZATION_HOLDER_USER_IDS: [
+    accessMatrixUser('000000000021'),
+    accessMatrixUser('000000000022'),
+    accessMatrixUser('000000000023'),
+    accessMatrixUser('000000000024'),
+  ],
+  SERVICE_HOLDER_USER_IDS: [
+    accessMatrixUser('000000000031'),
+    accessMatrixUser('000000000032'),
+  ],
 };
 
 // Document summaries (meta_description). Prefixed with the longest product and type, "OpenCTI Integration: " or
@@ -308,14 +366,15 @@ export const contextAdminSecondOrga: PortalContext = {
     organization_capabilities: [
       {
         id: 12,
-        organization: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        organization: { id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID },
         capabilities: ['ADMINISTRATE_ORGANIZATION'],
       },
       {
         id: 13,
-        organization:
-          TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA
+        organization: {
+          id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.ADMIN_ORGA
             .PERSONAL_SPACE_ID,
+        },
         capabilities: ['ADMINISTRATE_ORGANIZATION'],
       },
     ],
@@ -359,7 +418,7 @@ export const contextRegistererUserSecondOrga: PortalContext = {
     organization_capabilities: [
       {
         id: 14,
-        organization: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        organization: { id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID },
         capabilities: ['MANAGE_PLATFORM_REGISTRATION'],
       },
     ],
@@ -432,6 +491,73 @@ export const requestContextSimpleUserSecondOrga = {
   portalContext: contextSimpleUserSecondOrga,
 };
 
+// The dataloaders of a test context answer empty, so that a resolver under test needs no database for its fields
+export const TEST_DATA_LOADERS = {
+  deploymentRequest: {
+    childrenByParentLoader: { load: () => Promise.resolve([]) },
+  } as unknown as DeploymentRequestDataLoaders,
+  document: {
+    documentByIdLoader: { load: () => Promise.resolve(null) },
+    uploaderLoader: { load: () => Promise.resolve(null) },
+    uploaderOrganizationLoader: { load: () => Promise.resolve(null) },
+    childrenDocumentsLoader: { load: () => Promise.resolve([]) },
+    imagesByDocumentIdLoader: { load: () => Promise.resolve([]) },
+    useCasesByDocumentIdLoader: { load: () => Promise.resolve([]) },
+    solutionCategoriesByDocumentIdLoader: { load: () => Promise.resolve([]) },
+    integrationTypeLoader: { load: () => Promise.resolve(null) },
+    serviceInstanceByIdLoader: { load: () => Promise.resolve(undefined) },
+    subscriptionByServiceInstanceLoader: {
+      load: () => Promise.resolve(null),
+    },
+  } as unknown as DocumentDataLoaders,
+  featureVoting: {
+    roundFeaturesByRoundIdLoader: { load: () => Promise.resolve([]) },
+    useCasesByFeatureIdLoader: { load: () => Promise.resolve([]) },
+  } as unknown as FeatureVotingDataLoaders,
+  newsFeed: {
+    metadataByNewsFeedItemIdLoader: { load: () => Promise.resolve([]) },
+  } as unknown as NewsFeedDataLoaders,
+  productRelease: {
+    sectionsByProductReleaseIdLoader: { load: () => Promise.resolve([]) },
+    latestVersionBySectionIdLoader: { load: () => Promise.resolve(null) },
+  } as unknown as ProductReleaseDataLoaders,
+  registration: {
+    registeredPlatformByServiceInstanceLoader: {
+      load: () => Promise.resolve(null),
+    },
+  } as unknown as RegistrationDataLoaders,
+  serviceInstance: {
+    linksByServiceInstanceLoader: { load: () => Promise.resolve([]) },
+    serviceDefinitionByServiceInstanceLoader: {
+      load: () => Promise.resolve(undefined),
+    },
+    organizationSubscribedLoader: { load: () => Promise.resolve(false) },
+    capabilitiesLoader: { load: () => Promise.resolve([]) },
+    userJoinedLoader: { load: () => Promise.resolve(false) },
+    subscriptionsByServiceInstanceLoader: {
+      load: () => Promise.resolve([]),
+    },
+    serviceInstanceByIdLoader: { load: () => Promise.resolve(undefined) },
+  } as unknown as ServiceInstanceDataLoaders,
+  subscription: {
+    serviceInstanceBySubscriptionServiceInstanceIdLoader: {
+      load: () => Promise.resolve(undefined),
+    },
+    organizationBySubscriptionOrganizationIdLoader: {
+      load: () => Promise.resolve(undefined),
+    },
+    subscriptionCapabilitiesBySubscriptionIdLoader: {
+      load: () => Promise.resolve([]),
+    },
+    userServicesBySubscriptionIdLoader: {
+      load: () => Promise.resolve([]),
+    },
+    serviceCapabilityBySubscriptionCapabilityIdLoader: {
+      load: () => Promise.resolve(undefined),
+    },
+  } as unknown as SubscriptionDataLoaders,
+};
+
 export const contextSimpleUserFiligran2: PortalContext = {
   user: {
     id: TEST_ORGANIZATIONS.FILIGRAN.USERS.SIMPLE2.ID,
@@ -480,67 +606,7 @@ export const contextSimpleUserFiligran2: PortalContext = {
       },
     ],
   },
-  dataLoaders: {
-    deploymentRequest: {
-      childrenByParentLoader: { load: () => Promise.resolve([]) },
-    } as unknown as DeploymentRequestDataLoaders,
-    document: {
-      documentByIdLoader: { load: () => Promise.resolve(null) },
-      uploaderLoader: { load: () => Promise.resolve(null) },
-      uploaderOrganizationLoader: { load: () => Promise.resolve(null) },
-      childrenDocumentsLoader: { load: () => Promise.resolve([]) },
-      imagesByDocumentIdLoader: { load: () => Promise.resolve([]) },
-      useCasesByDocumentIdLoader: { load: () => Promise.resolve([]) },
-      solutionCategoriesByDocumentIdLoader: { load: () => Promise.resolve([]) },
-      integrationTypeLoader: { load: () => Promise.resolve(null) },
-      serviceInstanceByIdLoader: { load: () => Promise.resolve(undefined) },
-      subscriptionByServiceInstanceLoader: {
-        load: () => Promise.resolve(null),
-      },
-    } as unknown as DocumentDataLoaders,
-    featureVoting: {
-      roundFeaturesByRoundIdLoader: { load: () => Promise.resolve([]) },
-      useCasesByFeatureIdLoader: { load: () => Promise.resolve([]) },
-    } as unknown as FeatureVotingDataLoaders,
-    newsFeed: {
-      metadataByNewsFeedItemIdLoader: { load: () => Promise.resolve([]) },
-    } as unknown as NewsFeedDataLoaders,
-    registration: {
-      registeredPlatformByServiceInstanceLoader: {
-        load: () => Promise.resolve(null),
-      },
-    } as unknown as RegistrationDataLoaders,
-    serviceInstance: {
-      linksByServiceInstanceLoader: { load: () => Promise.resolve([]) },
-      serviceDefinitionByServiceInstanceLoader: {
-        load: () => Promise.resolve(undefined),
-      },
-      organizationSubscribedLoader: { load: () => Promise.resolve(false) },
-      capabilitiesLoader: { load: () => Promise.resolve([]) },
-      userJoinedLoader: { load: () => Promise.resolve(false) },
-      subscriptionsByServiceInstanceLoader: {
-        load: () => Promise.resolve([]),
-      },
-      serviceInstanceByIdLoader: { load: () => Promise.resolve(undefined) },
-    } as unknown as ServiceInstanceDataLoaders,
-    subscription: {
-      serviceInstanceBySubscriptionServiceInstanceIdLoader: {
-        load: () => Promise.resolve(undefined),
-      },
-      organizationBySubscriptionOrganizationIdLoader: {
-        load: () => Promise.resolve(undefined),
-      },
-      subscriptionCapabilitiesBySubscriptionIdLoader: {
-        load: () => Promise.resolve([]),
-      },
-      userServicesBySubscriptionIdLoader: {
-        load: () => Promise.resolve([]),
-      },
-      serviceCapabilityBySubscriptionCapabilityIdLoader: {
-        load: () => Promise.resolve(undefined),
-      },
-    } as unknown as SubscriptionDataLoaders,
-  },
+  dataLoaders: TEST_DATA_LOADERS,
 } as unknown as PortalContext;
 
 export const requestContextSimpleUserFiligran2 = {
@@ -548,7 +614,7 @@ export const requestContextSimpleUserFiligran2 = {
   portalContext: contextSimpleUserFiligran2,
 };
 
-// Matches system_token_hash in config/default.json
+// Matches system_token.hash in config/default.json
 export const TEST_SYSTEM_TOKEN = 'changeMe';
 
 // A machine request has no session, and the resolvers under test read neither res nor dataLoaders
@@ -558,5 +624,3 @@ const systemTokenContext = (token: string): PortalContext =>
   }) as unknown as PortalContext;
 
 export const contextSystemToken = systemTokenContext(TEST_SYSTEM_TOKEN);
-
-export const contextInvalidSystemToken = systemTokenContext('invalid-token');

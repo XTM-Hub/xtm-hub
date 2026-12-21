@@ -5,5 +5,5 @@ input GiveDeploymentFeedbackInput {
 }
 
 extend type Mutation {
-  giveDeploymentFeedback(input: GiveDeploymentFeedbackInput!): Success! @auth
+  giveDeploymentFeedback(input: GiveDeploymentFeedbackInput!): Success!
 }

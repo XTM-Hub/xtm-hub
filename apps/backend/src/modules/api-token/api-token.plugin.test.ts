@@ -73,31 +73,22 @@ describe('apiTokenOperationRefusal', () => {
     }
   );
 
-  it.each([
-    'changeSelectedOrganization',
-    'login',
-    'logout',
-    'addUser',
-    'refreshUserPlatformToken',
-    'registerPlatform',
-    'resetPassword',
-    'editMeUser',
-    'uploadUserPicture',
-    'requestTransferPersonalSpace',
-    'transferPersonalSpace',
-  ])('should refuse %s to every token, admin included', (field) => {
-    for (const scope of Object.values(ApiTokenScope)) {
-      expect(apiTokenOperationRefusal(scope, 'mutation', ['me', field])).toBe(
-        ForbiddenErrorCode.NotAllowedWithApiToken
-      );
+  it.each(['refreshUserPlatformToken', 'registerPlatform'])(
+    'should refuse %s to every token, admin included',
+    (field) => {
+      for (const scope of Object.values(ApiTokenScope)) {
+        expect(apiTokenOperationRefusal(scope, 'mutation', ['me', field])).toBe(
+          ForbiddenErrorCode.NotAllowedWithApiToken
+        );
+      }
     }
-  });
+  );
 
-  it('should refuse a personal space transfer hidden in a fragment to an admin token', () => {
+  it('should refuse a platform token refresh hidden in a fragment to an admin token', () => {
     const fields = rootFields(`
-      mutation Hidden { ...Transfer }
-      fragment Transfer on Mutation {
-        requestTransferPersonalSpace(new_email: "other@example.test") { success }
+      mutation Hidden { ...Refresh }
+      fragment Refresh on Mutation {
+        refreshUserPlatformToken { token }
       }
     `);
 

@@ -26,7 +26,7 @@ export const XtmPlatformTrialPitch = () => {
         </p>
       </div>
 
-      <div className="flex flex-col gap-6 pr-30">
+      <div className="flex flex-col gap-6">
         {PITCH_PRODUCTS.map((platformIdentifier) => {
           const { name, Icon, iconClassName } =
             PlatformMetadataMapping[platformIdentifier];

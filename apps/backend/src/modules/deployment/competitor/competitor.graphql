@@ -49,14 +49,11 @@ extend type Query {
     after: ID
     orderBy: CompetitorOrdering!
     orderMode: OrderingMode!
-  ): CompetitorConnection! @auth(portalCapa: MODIFY_COMPETITORS)
+  ): CompetitorConnection!
 }
 
 extend type Mutation {
   createCompetitor(input: CreateCompetitorInput!): Competitor!
-    @auth(portalCapa: MODIFY_COMPETITORS)
   updateCompetitor(input: UpdateCompetitorInput!): Competitor!
-    @auth(portalCapa: MODIFY_COMPETITORS)
   deleteCompetitor(id: CompetitorId!): Competitor!
-    @auth(portalCapa: MODIFY_COMPETITORS)
 }

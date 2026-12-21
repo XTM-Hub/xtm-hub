@@ -11,6 +11,7 @@ import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { SubscriptionId } from '../../model/kanel/public/Subscription';
 import * as mailService from '../../server/mail-service';
 import { ErrorCode } from '../../utils/error/error.code';
+import { UserDomain } from '../organization-management/user/user-domain/user.domain';
 import { SubscriptionDomain } from '../subscription/subscription.domain';
 import { UserServiceApp } from './user-service.app';
 
@@ -66,6 +67,59 @@ describe('user service app', () => {
           user_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
         },
       ]);
+    });
+
+    describe('with a malformed e-mail address', () => {
+      // The domain of the organization the caller manages: the lookup reads the text after the last "@", so each of
+      // these used to resolve to this organization
+      const organizationDomain =
+        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.EMAIL.split('@')[1];
+      const malformedEmails = (id: string) => [
+        `a@attacker.example,${id}@${organizationDomain}`,
+        `${id}..@${organizationDomain}`,
+        `@${organizationDomain}`,
+        `${id}%00@${organizationDomain}`,
+        `${id}@attacker.example#@${organizationDomain}`,
+      ];
+
+      it('should refuse the whole request before any account is created or any mail is sent', async () => {
+        // Given
+        const sendMail = vi
+          .spyOn(mailService, 'sendMail')
+          .mockResolvedValue(undefined);
+        sendMail.mockClear();
+        requestContext.set(requestContextAdminSecondOrga);
+        const id = uuidv4();
+        const validEmail =
+          TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.EMAIL;
+        const serviceInstanceId = uuidv4() as ServiceInstanceId;
+        const subscriptionId = uuidv4() as SubscriptionId;
+        await TestHelper.serviceInstance.create({
+          id: serviceInstanceId,
+          name: 'user-service-app-test-malformed-email',
+        });
+        await SubscriptionDomain.createSubscription({
+          id: subscriptionId,
+          organization_id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+          service_instance_id: serviceInstanceId,
+          start_date: new Date(),
+          end_date: null,
+        });
+
+        // When / Then
+        for (const email of malformedEmails(id)) {
+          await expect(
+            UserServiceApp.addUserService(
+              requestContextAdminSecondOrga.user,
+              subscriptionId,
+              [validEmail, email],
+              []
+            )
+          ).rejects.toThrow(ErrorCode.InvalidEmail);
+          expect(await UserDomain.loadSimpleUserBy({ email })).toBeUndefined();
+        }
+        expect(sendMail).not.toHaveBeenCalled();
+      });
     });
   });
 });

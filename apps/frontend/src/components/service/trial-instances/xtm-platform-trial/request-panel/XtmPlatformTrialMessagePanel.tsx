@@ -13,7 +13,7 @@ export const XtmPlatformTrialMessagePanel = ({
   details,
   actions,
 }: XtmPlatformTrialMessagePanelProps) => (
-  <div className="flex h-full flex-col gap-4 rounded p-4 layer-2 bg-elevation-default lg:min-h-[346px]">
+  <div className="flex h-full flex-col gap-4 p-4 layer-2 bg-elevation-default">
     <div className="flex flex-1 flex-col items-center justify-center gap-8 rounded border border-[var(--border-elevation-default-layer-1)]">
       <div className="flex flex-col gap-2 text-center">
         <p className="title-xs">{title}</p>

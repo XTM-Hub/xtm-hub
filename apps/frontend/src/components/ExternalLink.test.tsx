@@ -17,7 +17,9 @@ describe('ExternalLink', () => {
     );
 
     // Then
-    const link = screen.getByRole('link', { name: URL });
+    const link = screen.getByRole('link', {
+      name: `${URL} Accessibility.OpensInNewTab`,
+    });
     expect(link).toHaveAttribute('href', `${URL}/`);
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noopener noreferrer');
@@ -35,7 +37,9 @@ describe('ExternalLink', () => {
 
     // Then
     expect(
-      screen.getByRole('link', { name: 'opencti.example.com:8080' })
+      screen.getByRole('link', {
+        name: 'opencti.example.com:8080 Accessibility.OpensInNewTab',
+      })
     ).toHaveAttribute('href', 'https://opencti.example.com:8080/');
   });
 
@@ -87,7 +91,9 @@ describe('ExternalLink', () => {
     );
 
     // When
-    fireEvent.click(screen.getByRole('link', { name: URL }));
+    fireEvent.click(
+      screen.getByRole('link', { name: `${URL} Accessibility.OpensInNewTab` })
+    );
 
     // Then
     expect(onRowClick).not.toHaveBeenCalled();

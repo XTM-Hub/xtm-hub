@@ -8,7 +8,9 @@ import {
 import DeploymentRequest, {
   DeploymentRequestId,
 } from '../../../model/kanel/public/DeploymentRequest';
-import Organization from '../../../model/kanel/public/Organization';
+import Organization, {
+  OrganizationId,
+} from '../../../model/kanel/public/Organization';
 import ServiceGroupModel, {
   ServiceGroupId,
 } from '../../../model/kanel/public/ServiceGroup';
@@ -30,6 +32,7 @@ import {
 import { logApp } from '../../../utils/app-logger.util';
 import { ErrorCode } from '../../../utils/error/error.code';
 import { formatName } from '../../../utils/format';
+import { OrganizationDomain } from '../../organization-management/organization/organization.domain';
 import { UserDomain } from '../../organization-management/user/user-domain/user.domain';
 import { PlatformConfigurationDomain } from '../../registration/platform-configuration/platform-configuration.domain';
 import { TelemetryApp } from '../../telemetry/telemetry.app';
@@ -52,6 +55,48 @@ export type TrialAccessTelemetryContext = {
 const MS_PER_DAY = 1000 * 60 * 60 * 24;
 
 export const ServiceGroupHelper = {
+  // `bundleOrganizationId` is the organization subscribed to the service instance, which is not the selected one of a platform admin
+  loadBundle: async (
+    serviceInstanceId: ServiceInstanceId
+  ): Promise<{
+    bundleDeploymentRequest: DeploymentRequest;
+    bundleOrganizationId: OrganizationId;
+  }> => {
+    const bundleDeploymentRequest =
+      await DeploymentRequestDomain.loadDeploymentRequestBy({
+        service_instance_id: serviceInstanceId,
+      });
+    if (!bundleDeploymentRequest) {
+      throw new Error(ErrorCode.DeploymentRequestNotFound);
+    }
+
+    const organization =
+      await OrganizationDomain.loadOrganizationSubscribedToServiceInstance(
+        serviceInstanceId
+      );
+    if (!organization) {
+      throw new Error(ErrorCode.SubscriptionNotFound);
+    }
+
+    return { bundleDeploymentRequest, bundleOrganizationId: organization.id };
+  },
+
+  loadBundleWithChildren: async (
+    serviceInstanceId: ServiceInstanceId
+  ): Promise<{
+    bundleDeploymentRequest: DeploymentRequest;
+    bundleOrganizationId: OrganizationId;
+    children: DeploymentRequest[];
+  }> => {
+    const { bundleDeploymentRequest, bundleOrganizationId } =
+      await ServiceGroupHelper.loadBundle(serviceInstanceId);
+
+    const children = await DeploymentRequestDomain.loadDeploymentRequestsBy({
+      parent_id: bundleDeploymentRequest.id,
+    });
+
+    return { bundleDeploymentRequest, bundleOrganizationId, children };
+  },
   buildUserGroupsDiff: (
     oldUsers: ServiceGroupUser[],
     newUsers: UpdateGroupsPayload

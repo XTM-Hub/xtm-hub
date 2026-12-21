@@ -20,6 +20,15 @@ const getUpdateButton = () =>
   screen.getByRole('button', { name: 'ProfilePage.UpdateProfile' });
 
 describe('ProfileFormEdit', () => {
+  it('should identify the purpose of the name fields for autofill', () => {
+    // When
+    testRender(<ProfileFormEdit onSubmit={vi.fn()} />, { me: ME });
+
+    // Then
+    expect(getFirstNameInput()).toHaveAttribute('autocomplete', 'given-name');
+    expect(getLastNameInput()).toHaveAttribute('autocomplete', 'family-name');
+  });
+
   it('should prefill the form with the identity of the signed-in user', async () => {
     // Given / When
     testRender(<ProfileFormEdit onSubmit={vi.fn()} />, { me: ME });

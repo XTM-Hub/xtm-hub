@@ -1,16 +1,18 @@
 import type { GraphQLType } from 'graphql';
+import { toGlobalId } from 'graphql-relay/node/node.js';
+import { v4 as uuidv4 } from 'uuid';
 import { describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
-import { SERVICES } from '../../../tests/tests.const';
+import { TEST_ORGANIZATIONS } from '../../../tests/tests.const';
 import {
   NewsFeedRedirectInput,
   NewsFeedUtmContent,
-  OneClickDeployInput,
   PlatformIdentifier,
   ServiceDefinitionIdentifier,
 } from '../../__generated__/resolvers-types';
 import { DocumentId } from '../../model/kanel/public/Document';
-import { UnauthenticatedErrorCode } from '../../utils/error/error.code';
+import { OrganizationId } from '../../model/kanel/public/Organization';
+import { NotFoundErrorCode } from '../../utils/error/error.code';
 import { TelemetryApp } from './telemetry.app';
 
 const NAMESPACE_TYPE = 'SendTelemetryMutation';
@@ -19,21 +21,7 @@ const NAMESPACE_TYPE = 'SendTelemetryMutation';
 const namedTypeName = (type: GraphQLType): string =>
   'ofType' in type ? namedTypeName(type.ofType) : type.name;
 
-const LOGGED_IN = {
-  anonymous: UnauthenticatedErrorCode.Unauthenticated,
-  user: 'allowed',
-  admin: 'allowed',
-} as const;
-
 const RESOURCE_ID = '3e7f1a9c-2b4d-4c8e-a6f1-7d9b2e5c1a08' as DocumentId;
-
-const ONE_CLICK_DEPLOY_INPUT: OneClickDeployInput = {
-  service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID,
-  platform_service_instance_id: SERVICES.INSTANCES.EPIC.ID,
-  resource_id: RESOURCE_ID,
-  resource_title: 'My Resource',
-  platform_identifier: PlatformIdentifier.Opencti,
-};
 
 const NEWS_FEED_REDIRECT_INPUT: NewsFeedRedirectInput = {
   service_identifier: ServiceDefinitionIdentifier.OpenctiCustomDashboards,
@@ -74,25 +62,133 @@ describe('reachability of the SendTelemetryMutation namespace', () => {
   });
 });
 
-describe('sendTelemetryEvent oneClickDeploy mutation', () => {
-  TestHelper.expectAccessMatrix({
-    operation: `mutation ($input: OneClickDeployInput!) {
-      sendTelemetryEvent { oneClickDeploy(input: $input) { result } }
-    }`,
-    // Mocked: it reads the user from the request context, not from the row
-    guarded: () =>
-      vi
-        .spyOn(TelemetryApp, 'sendOneClickDeployEvent')
-        .mockResolvedValue(undefined),
-    expected: LOGGED_IN,
-    prepare: () =>
-      Promise.resolve({
-        variables: { input: ONE_CLICK_DEPLOY_INPUT },
-        expectedData: {
-          sendTelemetryEvent: { oneClickDeploy: { result: true } },
+const ONE_CLICK_DEPLOY_OPERATION = `mutation ($input: OneClickDeployInput!) {
+  sendTelemetryEvent { oneClickDeploy(input: $input) { result } }
+}`;
+
+const FILIGRAN = TEST_ORGANIZATIONS.FILIGRAN.ID;
+const NOT_FOUND = NotFoundErrorCode.NotFound;
+
+// Mocked: it reads the user from the request context, not from the row
+const spyOnSendOneClickDeployEvent = () =>
+  vi
+    .spyOn(TelemetryApp, 'sendOneClickDeployEvent')
+    .mockResolvedValue(undefined);
+
+interface OneClickDeployScene {
+  isPublic: boolean;
+  serviceSubscribedBy: OrganizationId[];
+  platformSubscribedBy?: OrganizationId[];
+}
+
+const prepareOneClickDeploy =
+  ({
+    isPublic,
+    serviceSubscribedBy,
+    platformSubscribedBy = [FILIGRAN],
+  }: OneClickDeployScene) =>
+  async () => {
+    const service = await TestHelper.serviceInstanceScene.create({
+      isPublic,
+      subscribedBy: serviceSubscribedBy,
+    });
+    const platform = await TestHelper.serviceInstanceScene.create({
+      isPublic: false,
+      subscribedBy: platformSubscribedBy,
+    });
+    return {
+      variables: {
+        input: {
+          service_instance_id: service.serviceInstance.id,
+          platform_service_instance_id: toGlobalId(
+            'RegisteredPlatform',
+            platform.serviceInstance.id
+          ),
+          resource_id: uuidv4(),
+          resource_title: 'My Resource',
+          platform_identifier: PlatformIdentifier.Opencti,
         },
-        cleanup: () => Promise.resolve(),
-      }),
+      },
+      expectedData: {
+        sendTelemetryEvent: { oneClickDeploy: { result: true } },
+      },
+      cleanup: async () => {
+        await service.cleanup();
+        await platform.cleanup();
+      },
+    };
+  };
+
+describe('sendTelemetryEvent oneClickDeploy mutation on a private service the organization subscribes to', () => {
+  TestHelper.expectAccessMatrix({
+    operation: ONE_CLICK_DEPLOY_OPERATION,
+    guarded: spyOnSendOneClickDeployEvent,
+    expected: {
+      ...TestHelper.expectedAccess.LOGGED_IN,
+      secondOrgaAdmin: NOT_FOUND,
+      'secondOrgaAdmin.token': NOT_FOUND,
+    },
+    prepare: prepareOneClickDeploy({
+      isPublic: false,
+      serviceSubscribedBy: [FILIGRAN],
+    }),
+  });
+});
+
+describe('sendTelemetryEvent oneClickDeploy mutation on a private service the organization does not subscribe to', () => {
+  TestHelper.expectAccessMatrix({
+    operation: ONE_CLICK_DEPLOY_OPERATION,
+    guarded: spyOnSendOneClickDeployEvent,
+    expected: {
+      ...TestHelper.expectedAccess.LOGGED_IN,
+      filigranMember: NOT_FOUND,
+      'filigranMember.token': NOT_FOUND,
+      secondOrgaAdmin: NOT_FOUND,
+      'secondOrgaAdmin.token': NOT_FOUND,
+      otherPortalCapabilitiesHolder: NOT_FOUND,
+      otherOrganizationCapabilitiesHolder: NOT_FOUND,
+    },
+    prepare: prepareOneClickDeploy({
+      isPublic: false,
+      serviceSubscribedBy: [],
+    }),
+  });
+});
+
+describe('sendTelemetryEvent oneClickDeploy mutation on a public service the organization does not subscribe to', () => {
+  TestHelper.expectAccessMatrix({
+    operation: ONE_CLICK_DEPLOY_OPERATION,
+    guarded: spyOnSendOneClickDeployEvent,
+    expected: {
+      ...TestHelper.expectedAccess.LOGGED_IN,
+      secondOrgaAdmin: NOT_FOUND,
+      'secondOrgaAdmin.token': NOT_FOUND,
+    },
+    prepare: prepareOneClickDeploy({
+      isPublic: true,
+      serviceSubscribedBy: [],
+    }),
+  });
+});
+
+describe('sendTelemetryEvent oneClickDeploy mutation on a platform the organization does not subscribe to', () => {
+  TestHelper.expectAccessMatrix({
+    operation: ONE_CLICK_DEPLOY_OPERATION,
+    guarded: spyOnSendOneClickDeployEvent,
+    expected: {
+      ...TestHelper.expectedAccess.LOGGED_IN,
+      filigranMember: NOT_FOUND,
+      'filigranMember.token': NOT_FOUND,
+      secondOrgaAdmin: NOT_FOUND,
+      'secondOrgaAdmin.token': NOT_FOUND,
+      otherPortalCapabilitiesHolder: NOT_FOUND,
+      otherOrganizationCapabilitiesHolder: NOT_FOUND,
+    },
+    prepare: prepareOneClickDeploy({
+      isPublic: true,
+      serviceSubscribedBy: [],
+      platformSubscribedBy: [],
+    }),
   });
 });
 
@@ -106,7 +202,7 @@ describe('sendTelemetryEvent newsFeedRedirect mutation', () => {
       vi
         .spyOn(TelemetryApp, 'sendResourceNewsFeedRedirectEvent')
         .mockResolvedValue(undefined),
-    expected: LOGGED_IN,
+    expected: TestHelper.expectedAccess.LOGGED_IN,
     prepare: () =>
       Promise.resolve({
         variables: { input: NEWS_FEED_REDIRECT_INPUT },

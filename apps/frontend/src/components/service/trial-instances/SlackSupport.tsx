@@ -1,4 +1,5 @@
 'use client';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsLinkType } from '@/lib/analytics/analytics.context';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
@@ -17,6 +18,7 @@ export const SlackSupportButton = () => {
         target="_blank"
         rel="noopener noreferrer">
         {t('Service.Trials.NeedSupport')}
+        <NewTabHint />
       </Link>
     </Button>
   );

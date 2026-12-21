@@ -62,7 +62,7 @@ const ShareableResourceCarousel = ({
                 objectFit="cover"
                 objectPosition="top"
                 src={`/document/images/${serviceInstance.id}/${name}`}
-                alt={`A picture of ${name}`}
+                alt={t('Accessibility.PictureAlt', { name: name ?? '' })}
               />
             </CarouselItem>
           ))}
@@ -91,7 +91,7 @@ const ShareableResourceCarousel = ({
                       fill
                       objectFit="contain"
                       src={`/document/images/${serviceInstance.id}/${name}`}
-                      alt={`A picture of ${name}`}
+                      alt={t('Accessibility.PictureAlt', { name: name ?? '' })}
                     />
                   </CarouselItem>
                 ))}

@@ -1,6 +1,7 @@
 import { VOTING_PRODUCTS } from '@/components/feature-voting/feature-voting.const';
 import { ServiceFormUseCasesField } from '@/components/service/form/UseCasesField';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
+import { DrawerForm } from '@/components/ui/DrawerForm';
 import {
   Form,
   FormControl,
@@ -9,9 +10,9 @@ import {
   FormLabel,
   FormMessage,
 } from '@/components/ui/form';
-import MarkdownInput from '@/components/ui/MarkdownInput';
+import { MarkdownRenderer } from '@/components/ui/markdown-renderer/MarkdownRenderer';
 import { SelectField } from '@/components/ui/SelectField';
-import { SheetFooter } from '@/components/ui/sheet';
+import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import {
@@ -19,11 +20,14 @@ import {
   getFileSelectLabels,
   toFileSelectValue,
 } from '@/utils/design-system/file-select';
+import { getMarkdownFieldLabels } from '@/utils/design-system/markdown-field';
 import {
   Button,
+  DrawerFooter,
   FileSelect,
   IconButton,
   Input,
+  MarkdownField,
   Switch,
 } from '@filigran/design-system';
 import { DeleteIcon } from '@filigran/icon';
@@ -74,17 +78,16 @@ export type VotableFeatureFormValues = z.infer<typeof votableFeatureFormSchema>;
 const VotableFeatureForm = ({
   feature,
   serviceInstanceId,
-  onClose,
   handleDelete,
   handleSubmit,
 }: {
   feature?: VotableFeatureFormModel;
   serviceInstanceId: string;
-  onClose: () => void;
   handleDelete?: () => void;
   handleSubmit: (values: VotableFeatureFormValues) => void;
 }) => {
   const t = useTranslate();
+  const { handleCloseSheet } = useDialogContext();
   const formSchema = useMemo(() => buildVotableFeatureFormSchema(t), [t]);
   const form = useForm<VotableFeatureFormValues>({
     resolver: zodResolver(formSchema),
@@ -114,9 +117,7 @@ const VotableFeatureForm = ({
 
   return (
     <Form {...form}>
-      <form
-        className="w-full space-y-4"
-        onSubmit={form.handleSubmit(handleSubmit)}>
+      <DrawerForm onSubmit={form.handleSubmit(handleSubmit)}>
         <FormField
           control={form.control}
           name="title"
@@ -166,18 +167,25 @@ const VotableFeatureForm = ({
         <FormField
           control={form.control}
           name="description"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>{t('VotingRound.Feature.Description')}</FormLabel>
-              <FormControl>
-                <MarkdownInput
-                  value={field.value}
-                  onChange={(value) => field.onChange(value ?? '')}
-                  placeholder={t('VotingRound.Feature.DescriptionPlaceholder')}
+          render={({ field, fieldState }) => (
+            <MarkdownField
+              name={field.name}
+              ref={field.ref}
+              label={t('VotingRound.Feature.Description')}
+              placeholder={t('VotingRound.Feature.DescriptionPlaceholder')}
+              rows={6}
+              value={field.value}
+              onValueChange={field.onChange}
+              onBlur={field.onBlur}
+              error={fieldState.error?.message}
+              labels={getMarkdownFieldLabels(t)}
+              renderPreview={(source) => (
+                <MarkdownRenderer
+                  source={source}
+                  linkAnalyticsId="roadmap_description_link_open"
                 />
-              </FormControl>
-              <FormMessage />
-            </FormItem>
+              )}
+            />
           )}
         />
         <FormField
@@ -267,7 +275,7 @@ const VotableFeatureForm = ({
             />
           )}
         />
-        <SheetFooter className={feature ? 'sm:justify-between pb-0' : 'pt-2'}>
+        <DrawerFooter>
           {feature && (
             <ConfirmDialog
               confirmAnalyticsId="admin_votable_feature_deletion_confirm"
@@ -276,6 +284,7 @@ const VotableFeatureForm = ({
               destructive
               trigger={
                 <Button
+                  className="mr-auto"
                   variant="destructive"
                   priority="secondary"
                   {...analyticsId('admin_votable_feature_delete')}>
@@ -283,26 +292,26 @@ const VotableFeatureForm = ({
                 </Button>
               }
               onConfirm={() => handleDelete!()}>
-              {t('VotingRound.Dialog.DeleteFeature', { title: feature.title })}
+              {t('VotingRound.Dialog.DeleteFeature', {
+                title: feature.title,
+              })}
             </ConfirmDialog>
           )}
-          <div className="flex gap-2">
-            <Button
-              priority="secondary"
-              type="button"
-              {...analyticsId('admin_form_cancel')}
-              onClick={onClose}>
-              {t('Utils.Cancel')}
-            </Button>
-            <Button
-              disabled={!form.formState.isDirty}
-              type="submit"
-              {...analyticsId('admin_votable_feature_submit')}>
-              {t('Utils.Validate')}
-            </Button>
-          </div>
-        </SheetFooter>
-      </form>
+          <Button
+            priority="secondary"
+            type="button"
+            {...analyticsId('admin_form_cancel')}
+            onClick={(e) => handleCloseSheet(e)}>
+            {t('Utils.Cancel')}
+          </Button>
+          <Button
+            disabled={!form.formState.isDirty}
+            type="submit"
+            {...analyticsId('admin_votable_feature_submit')}>
+            {t('Utils.Validate')}
+          </Button>
+        </DrawerFooter>
+      </DrawerForm>
     </Form>
   );
 };

@@ -1,7 +1,7 @@
-import RoleSheetFormFooter from '@/components/admin/role/RoleSheetFormFooter';
 import { AppCombobox } from '@/components/ui/AppCombobox';
 import { AutoForm } from '@/components/ui/auto-form';
 import { useFormField } from '@/components/ui/form';
+import { SheetFormFooter } from '@/components/ui/SheetFormFooter';
 import { useTranslate } from '@/hooks/use-translate';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import { RolePortalsQuery, useRolePortalsQuery } from '@graphql/generated';
@@ -78,6 +78,7 @@ const SsoGroupRolePortalForm = ({
 
   return (
     <AutoForm
+      drawer
       formSchema={formSchema}
       values={ssoGroupRolePortal}
       onSubmit={(values) => handleSubmit(values)}
@@ -91,8 +92,9 @@ const SsoGroupRolePortalForm = ({
         },
       }}>
       {({ isDirty }) => (
-        <RoleSheetFormFooter
+        <SheetFormFooter
           isDirty={isDirty}
+          submitLabel={t('Utils.Validate')}
           submitAnalyticsId="admin_sso_group_mapping_submit"
         />
       )}

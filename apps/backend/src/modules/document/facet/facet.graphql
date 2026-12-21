@@ -1,8 +1,3 @@
-type FacetBucket {
-  value: String!
-  count: Int!
-}
-
 type Facet {
   integration_type: [FacetBucket!]!
   license_type: [FacetBucket!]!

@@ -20,6 +20,7 @@ import Document, {
 } from '../../model/kanel/public/Document';
 import { ObjectSolutionCategoryObjectId } from '../../model/kanel/public/ObjectSolutionCategory';
 import { ObjectUseCaseObjectId } from '../../model/kanel/public/ObjectUseCase';
+import { OrganizationId } from '../../model/kanel/public/Organization';
 import ServiceDefinition from '../../model/kanel/public/ServiceDefinition';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { SolutionCategoryId } from '../../model/kanel/public/SolutionCategory';
@@ -35,6 +36,7 @@ import { shareCountRateLimiter } from '../../utils/rate-limit.util';
 import { NewsFeedApp } from '../news-feed/news-feed.app';
 import { OrganizationDomain } from '../organization-management/organization/organization.domain';
 import { UserDomain } from '../organization-management/user/user-domain/user.domain';
+import { PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE } from '../product-release/product-release.const';
 import { RegistrationApp } from '../registration/registration.app';
 import { ServiceDefinitionDomain } from '../service/definition/service-definition.domain';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
@@ -51,10 +53,16 @@ import {
   DOCUMENT_TYPE,
   DocumentHelper,
   DocumentTypeMappedByServiceDefinition,
+  Document as DocumentWithUseCases,
   ManageableServiceDefinitionIdentifier,
   ServiceDefinitionIdentifiersByPlatformIdentifier,
 } from './document.helper';
 import { DocumentListOptions } from './document.model';
+import {
+  assertCanAttributeDocument,
+  assertOwnsDocument,
+  isUserRestrictedToPublishedDocument,
+} from './document.security';
 import { DocumentUploadsHelper, Upload } from './document.uploads.helper';
 import {
   DocumentChildrenDomain,
@@ -119,6 +127,15 @@ const notifyInValidation = async (
   );
 };
 
+// The logo and the images are pictures: refuse them before the first write, the source document is not checked
+const assertPicturesAreValid = async (
+  logo: Upload | undefined,
+  images: Upload[] | undefined
+) => {
+  await DocumentUploadsHelper.assertPictureUploads(logo);
+  await DocumentUploadsHelper.assertPictureUploads(images);
+};
+
 const NOT_PUBLISHED_REMINDER_LIMIT_PER_STATUS = 5;
 
 export const DocumentApp = {
@@ -138,6 +155,9 @@ export const DocumentApp = {
     images?: Upload[];
   }) => {
     DocumentHelper.assertCreationStatus(input.status);
+    await assertCanAttributeDocument(requestContext.requireUser(), {
+      uploaderId: input.uploader_id,
+    });
 
     const serviceDefinition =
       await ServiceDefinitionDomain.loadServiceDefinitionByServiceInstance(
@@ -153,6 +173,8 @@ export const DocumentApp = {
       summary: input.meta_description,
       name: input.name,
     });
+
+    await assertPicturesAreValid(logo, images);
 
     const [sourceDocumentFile] = await DocumentUploadsHelper.processUploads(
       sourceDocument,
@@ -322,6 +344,8 @@ export const DocumentApp = {
     images?: Upload[];
     input: MutationUpdateDocumentArgsResolverType['input'];
   }) => {
+    const user = requestContext.requireUser();
+
     const serviceDefinition =
       await ServiceDefinitionDomain.loadServiceDefinitionByServiceInstance(
         serviceInstanceId
@@ -341,6 +365,12 @@ export const DocumentApp = {
     if (documentBeforeUpdate.service_instance_id !== serviceInstanceId) {
       throw new Error(ErrorCode.DocumentNotFound);
     }
+
+    assertOwnsDocument(user, documentBeforeUpdate);
+    await assertCanAttributeDocument(user, {
+      uploaderId: input.uploader_id,
+      uploaderOrganizationId: input.uploader_organization_id,
+    });
 
     const metaDescription = DocumentHelper.validateUpdatedMetaDescription({
       serviceDefinitionIdentifier:
@@ -363,6 +393,8 @@ export const DocumentApp = {
       DocumentHelper.retrieveDocumentTypeFromServiceDefinition(
         serviceDefinition.identifier as ManageableServiceDefinitionIdentifier
       );
+    await assertPicturesAreValid(logo, images);
+
     const [sourceDocumentFile] = await DocumentUploadsHelper.processUploads(
       sourceDocument,
       serviceInstanceId
@@ -428,9 +460,11 @@ export const DocumentApp = {
     );
 
     const updatedDocument = await withTransaction(async () => {
-      const user = requestContext.requireUser();
-      const uploader_organization_id = input.uploader_organization_id ?? null;
-      const uploader_id = input.uploader_id ?? user.id;
+      // Attribution not asked for keeps the stored publisher
+      const uploader_organization_id = (input.uploader_organization_id ??
+        documentBeforeUpdate.uploader_organization_id) as OrganizationId | null;
+      const uploader_id =
+        input.uploader_id ?? documentBeforeUpdate.uploader_id ?? user.id;
 
       const file = DocumentHelper.isDocumentFileRequired({
         documentType,
@@ -753,6 +787,7 @@ export const DocumentApp = {
     documentId: DocumentId,
     serviceInstanceId: ServiceInstanceId
   ): Promise<T> => {
+    const user = requestContext.requireUser();
     const documentFromDb = await DocumentDomain.loadDocumentBy({
       id: documentId,
       service_instance_id: serviceInstanceId,
@@ -761,6 +796,7 @@ export const DocumentApp = {
     if (!documentFromDb) {
       throw new Error('Document not found');
     }
+    assertOwnsDocument(user, documentFromDb);
 
     const childIds = await DocumentChildrenDomain.loadChildrenIds(documentId);
     // Get all minio_name before their deletion
@@ -1011,10 +1047,38 @@ export const DocumentApp = {
     return { resources };
   },
 
-  loadDocument: async (documentId: DocumentId) => {
-    return DocumentHelper.loadDocumentWithCountersById(
+  loadReadableDocument: async (
+    documentId: DocumentId,
+    serviceInstanceId: ServiceInstanceId
+  ) => {
+    const publishedOnly = await isUserRestrictedToPublishedDocument(
+      requestContext.requireUser(),
+      serviceInstanceId
+    );
+    const document = await DocumentDomain.loadDocumentBy(
+      { id: documentId, service_instance_id: serviceInstanceId },
+      { accessibleOnly: true, publishedOnly }
+    );
+    if (!document || document.type === PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE) {
+      throw new Error(ErrorCode.DocumentNotFound);
+    }
+    return document;
+  },
+
+  loadDocument: async (
+    documentId: DocumentId,
+    serviceInstanceId: ServiceInstanceId
+  ) => {
+    const document = await DocumentApp.loadReadableDocument(
       documentId,
+      serviceInstanceId
+    );
+    const [hydrated] = await DocumentMetadataDomain.hydrateMetadata(
+      [document as DocumentWithUseCases],
       ALL_METADATA_KEYS
+    );
+    return DocumentHelper.updateDocumentWithCounters(
+      hydrated as DocumentWithUseCases
     );
   },
 

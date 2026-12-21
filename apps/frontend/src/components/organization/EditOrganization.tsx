@@ -3,6 +3,7 @@ import { organizationFormSchema } from '@/components/organization/OrganizationFo
 import { invalidateOrganizationQueries } from '@/components/organization/organization-query-invalidation';
 import { SheetWithPreventingDialog } from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
+import { useSheetOpenState } from '@/hooks/use-sheet-open-state';
 import { useTranslate } from '@/hooks/use-translate';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import {
@@ -14,22 +15,21 @@ import { z } from 'zod';
 
 interface EditOrganizationProps {
   organization: OrganizationItemFragment;
-  open: boolean;
-  setOpen: (open: boolean) => void;
+  onClose: () => void;
 }
 
 export const EditOrganization = ({
   organization,
-  open,
-  setOpen,
+  onClose,
 }: EditOrganizationProps) => {
   const t = useTranslate();
   const queryClient = useQueryClient();
+  const sheet = useSheetOpenState(true, onClose);
   const { mutate: editOrganization, isPending } = useOrganizationEditMutation(
     portalGraphqlClient,
     {
       onSuccess: async (_data, { input }) => {
-        setOpen(false);
+        sheet.setOpen(false);
         showSnackbar({
           severity: 'success',
           title: t('Utils.Success'),
@@ -61,8 +61,8 @@ export const EditOrganization = ({
   };
   return (
     <SheetWithPreventingDialog
-      open={open}
-      setOpen={setOpen}
+      busy={isPending}
+      {...sheet}
       title={t('OrganizationForm.EditOrganization')}>
       <OrganizationForm
         organization={organization}

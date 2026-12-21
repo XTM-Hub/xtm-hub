@@ -1,8 +1,10 @@
+import { type FilterAnalyticsIds } from '@/components/service/components/header/filter/filter-analytics-ids';
 import { FilterSidebar } from '@/components/service/components/header/filter/FilterSidebar';
 import { ServiceListFilterKey } from '@/components/service/components/header/ServiceListHeader';
 import { AppServiceListStorageKeyContext } from '@/components/service/components/ServiceListStorageKeyContext';
 import { LogicalMultiSelectFormField } from '@/components/ui/shareable-resource/logical-multi-select/LogicalMultiSelectFormField';
 import { useServiceListStorage } from '@/hooks/use-service-list-storage';
+import { ANALYTICS_ID_ATTRIBUTE } from '@/lib/analytics/analytics.consts';
 import { ServiceListStorageKey } from '@/utils/filters-storage.utils';
 import testRender, {
   testRenderHook,
@@ -19,6 +21,12 @@ const CLEAR_ALL_LABEL = 'Service.List.ClearAllFilters';
 const FILTER_TITLE = 'license-type-filter';
 const CHECKBOX_LABEL = 'license-type-checkbox';
 const SELECTION = { 'selected-id': [] };
+const OWN_ANALYTICS_IDS: FilterAnalyticsIds = {
+  filtersOpen: 'admin_saas_filters_open',
+  filtersRemove: 'admin_saas_filters_remove',
+  sectionToggle: 'admin_saas_filter_section_toggle',
+  infoOpen: 'admin_saas_filter_info_open',
+};
 
 const LicenseTypeFilter = () => {
   const { licenseTypes, setLicenseTypes } = useServiceListStorage(STORAGE_KEY);
@@ -161,5 +169,42 @@ describe('FilterSidebar', () => {
     expect(onRecoverableError).not.toHaveBeenCalled();
     act(() => root?.unmount());
     container.remove();
+  });
+
+  it('should clear the filters of a list that keeps them itself, outside any service list', async () => {
+    // Given a list with an active filter it keeps itself
+    const clearFilters = vi.fn();
+    const { user } = testRender(
+      <FilterSidebar
+        filters={filters}
+        clearState={{ hasActiveFilters: true, clearFilters }}
+      />
+    );
+
+    // When the user clears all the filters
+    await user.click(screen.getByRole('button', { name: CLEAR_ALL_LABEL }));
+
+    // Then the list clears them
+    expect(clearFilters).toHaveBeenCalledTimes(1);
+  });
+
+  it('should tag the controls with the analytics ids of the list', () => {
+    // Given / When
+    testRender(
+      <FilterSidebar
+        filters={filters}
+        clearState={{ hasActiveFilters: true, clearFilters: vi.fn() }}
+        analyticsIds={OWN_ANALYTICS_IDS}
+      />
+    );
+
+    // Then
+    expect(
+      screen.getByRole('button', { name: CLEAR_ALL_LABEL })
+    ).toHaveAttribute(ANALYTICS_ID_ATTRIBUTE, OWN_ANALYTICS_IDS.filtersRemove);
+    expect(screen.getByRole('button', { name: FILTER_TITLE })).toHaveAttribute(
+      ANALYTICS_ID_ATTRIBUTE,
+      OWN_ANALYTICS_IDS.sectionToggle
+    );
   });
 });

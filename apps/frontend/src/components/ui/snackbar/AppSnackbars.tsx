@@ -41,7 +41,7 @@ export const AppSnackbars = ({ children }: AppSnackbarsProps) => {
         />
       ))}
       {/* The overlays painted after this portal sit at the same z-50. Placed
-          below the sticky header so messages never cover its buttons. */}
+          below the header so messages never cover its buttons. */}
       <SnackbarViewport className="top-22 z-[100]" />
     </SnackbarProvider>
   );

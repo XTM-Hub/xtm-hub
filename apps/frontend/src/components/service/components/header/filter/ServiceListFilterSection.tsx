@@ -1,6 +1,10 @@
 import {
+  type FilterAnalyticsIds,
+  RESOURCE_FILTER_ANALYTICS_IDS,
+} from '@/components/service/components/header/filter/filter-analytics-ids';
+import {
+  FilterMap,
   ServiceListFilter,
-  ServiceListFilterMap,
 } from '@/components/service/components/header/ServiceListHeader';
 import {
   Accordion,
@@ -9,7 +13,10 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import { useTranslate } from '@/hooks/use-translate';
-import { analyticsId } from '@/lib/analytics/analytics.ids';
+import {
+  type AnalyticsElementId,
+  analyticsId,
+} from '@/lib/analytics/analytics.ids';
 import { cn } from '@/lib/utils';
 import {
   Icon,
@@ -25,15 +32,19 @@ import { useMemo } from 'react';
 type FilterDescriptionDisplay = 'tooltip' | 'text';
 
 interface ServiceListFilterSectionProps {
-  filters: ServiceListFilterMap;
+  filters: FilterMap;
   descriptionDisplay?: FilterDescriptionDisplay;
+  analyticsIds?: FilterAnalyticsIds;
 }
 
 interface FilterDescriptionProps {
   description: string;
 }
 
-const FilterInfoButton = ({ description }: FilterDescriptionProps) => {
+const FilterInfoButton = ({
+  description,
+  analyticsElementId,
+}: FilterDescriptionProps & { analyticsElementId: AnalyticsElementId }) => {
   const t = useTranslate();
 
   return (
@@ -41,7 +52,7 @@ const FilterInfoButton = ({ description }: FilterDescriptionProps) => {
       <Tooltip>
         <TooltipTrigger asChild>
           <IconButton
-            {...analyticsId('resource_filter_info_open')}
+            {...analyticsId(analyticsElementId)}
             size="sm"
             priority="tertiary"
             aria-label={t('Service.List.FilterInformation')}
@@ -71,6 +82,7 @@ const FilterDescriptionText = ({ description }: FilterDescriptionProps) => (
 export const ServiceListFilterSection = ({
   filters,
   descriptionDisplay = 'tooltip',
+  analyticsIds = RESOURCE_FILTER_ANALYTICS_IDS,
 }: ServiceListFilterSectionProps) => {
   const filtersList = useMemo(() => {
     const visibleFilters = Object.entries(filters).filter(
@@ -80,7 +92,10 @@ export const ServiceListFilterSection = ({
     return visibleFilters.map(([filterKey, filter], index) => {
       const infoButton = descriptionDisplay === 'tooltip' &&
         filter.description && (
-          <FilterInfoButton description={filter.description} />
+          <FilterInfoButton
+            description={filter.description}
+            analyticsElementId={analyticsIds.infoOpen}
+          />
         );
       const descriptionText = descriptionDisplay === 'text' &&
         filter.description && (
@@ -119,7 +134,7 @@ export const ServiceListFilterSection = ({
             className="border-0">
             <div className="relative">
               <AccordionTrigger
-                {...analyticsId('resource_filter_section_toggle')}
+                {...analyticsId(analyticsIds.sectionToggle)}
                 className="p-2 hover:cursor-pointer content-compact-medium">
                 {filter.title ?? filterKey}
               </AccordionTrigger>
@@ -139,7 +154,7 @@ export const ServiceListFilterSection = ({
         </Accordion>
       );
     });
-  }, [filters, descriptionDisplay]);
+  }, [filters, descriptionDisplay, analyticsIds]);
 
   return <div className="flex w-full flex-col">{filtersList}</div>;
 };

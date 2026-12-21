@@ -4,6 +4,7 @@ import { db } from '../../knexfile';
 import {
   Locale,
   ServiceDefinitionIdentifier,
+  ServiceRestriction,
 } from '../../src/__generated__/resolvers-types';
 import SEOServiceInstance, {
   SEOServiceInstanceMutator,
@@ -31,6 +32,10 @@ import ServiceLink, {
   ServiceLinkId,
   ServiceLinkMutator,
 } from '../../src/model/kanel/public/ServiceLink';
+import Subscription, {
+  SubscriptionId,
+  SubscriptionMutator,
+} from '../../src/model/kanel/public/Subscription';
 import SubscriptionCapability, {
   SubscriptionCapabilityId,
   SubscriptionCapabilityInitializer,
@@ -95,6 +100,25 @@ export const TestServiceHelper = {
     delete: async (field: ServiceCapabilityMutator) => {
       await db<ServiceCapability>('Service_Capability').where(field).del();
     },
+    loadAllOfSubscription: async (
+      subscription_id: SubscriptionId,
+      names: ServiceRestriction[]
+    ): Promise<ServiceCapability[]> => {
+      return db<ServiceCapability>('Service_Capability')
+        .join(
+          'ServiceInstance',
+          'ServiceInstance.service_definition_id',
+          'Service_Capability.service_definition_id'
+        )
+        .join(
+          'Subscription',
+          'Subscription.service_instance_id',
+          'ServiceInstance.id'
+        )
+        .where('Subscription.id', subscription_id)
+        .whereIn('Service_Capability.name', names)
+        .select('Service_Capability.*');
+    },
   },
   serviceInstance: {
     create: async (
@@ -113,6 +137,12 @@ export const TestServiceHelper = {
         .onConflict()
         .ignore();
       return serviceInstance!;
+    },
+    update: async (
+      field: ServiceInstanceMutator,
+      data: ServiceInstanceMutator
+    ): Promise<void> => {
+      await db<ServiceInstance>('ServiceInstance').where(field).update(data);
     },
     delete: async (field: ServiceInstanceMutator) => {
       await db<ServiceInstance>('ServiceInstance').where(field).del();
@@ -215,6 +245,28 @@ export const TestServiceHelper = {
     },
     delete: async (field: ServiceGroupUserMutator) => {
       await db<ServiceGroupUser>('ServiceGroup_User').where(field).del();
+    },
+  },
+  subscription: {
+    create: async (data?: Partial<Subscription>): Promise<Subscription> => {
+      const [subscription] = await db<Subscription>('Subscription')
+        .insert({
+          id: uuidv4() as SubscriptionId,
+          ...data,
+        })
+        .returning('*');
+      return subscription!;
+    },
+    delete: async (field: SubscriptionMutator) => {
+      await db<Subscription>('Subscription').where(field).del();
+    },
+    load: async (
+      field: SubscriptionMutator
+    ): Promise<Subscription | undefined> => {
+      return db<Subscription>('Subscription').where(field).select('*').first();
+    },
+    loadAll: async (field: SubscriptionMutator): Promise<Subscription[]> => {
+      return db<Subscription[]>('Subscription').where(field).select('*');
     },
   },
   subscriptionCapability: {

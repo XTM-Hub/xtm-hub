@@ -115,6 +115,15 @@ export const SHAREABLE_RESOURCE_LIBRARY_MAPPING = {
   [ShareableResourceType.OPENCTI_PLAYBOOK]: 'Playbooks',
 } as const satisfies Record<ShareableResourceType, string>;
 
+/** i18n keys of the library names, matching `SHAREABLE_RESOURCE_LIBRARY_MAPPING`. */
+export const SHAREABLE_RESOURCE_LIBRARY_LABEL_KEYS = {
+  [ShareableResourceType.OPENAEV_SCENARIO]: 'Menu.Scenarios',
+  [ShareableResourceType.OPENCTI_INTEGRATION]: 'Menu.Integrations',
+  [ShareableResourceType.OPENCTI_CUSTOM_DASHBOARD]: 'Menu.CustomDashboards',
+  [ShareableResourceType.OPENCTI_CUSTOM_VIEW]: 'Menu.CustomViews',
+  [ShareableResourceType.OPENCTI_PLAYBOOK]: 'Menu.Playbooks',
+} as const satisfies Record<ShareableResourceType, string>;
+
 export const SHAREABLE_RESOURCE_SERVICE_DEFINITION_IDENTIFIER_MAPPING: Record<
   ShareableResourceType,
   ServiceDefinitionIdentifier

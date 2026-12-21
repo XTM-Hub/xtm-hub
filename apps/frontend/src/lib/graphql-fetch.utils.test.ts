@@ -1,6 +1,9 @@
+import { TypedDocumentString } from '@graphql/generated';
 import { describe, expect, it, vi } from 'vitest';
 import {
   buildCookieHeader,
+  documentToString,
+  extractClientAddress,
   extractOperationName,
   extractOperationType,
   findOperationName,
@@ -300,5 +303,55 @@ describe('resolveActiveCacheConfig', () => {
       next: { revalidate: 3600 },
     };
     expect(resolveActiveCacheConfig(options)).toEqual(options);
+  });
+});
+
+describe('extractClientAddress', () => {
+  it.each`
+    forwardedFor                     | expected
+    ${'198.51.100.20'}               | ${'198.51.100.20'}
+    ${'203.0.113.7, 198.51.100.20'}  | ${'198.51.100.20'}
+    ${'203.0.113.7,198.51.100.20 '}  | ${'198.51.100.20'}
+    ${'2001:db8::1'}                 | ${'2001:db8::1'}
+    ${'::ffff:198.51.100.20'}        | ${'::ffff:198.51.100.20'}
+    ${'198.51.100.20, unknown'}      | ${undefined}
+    ${'198.51.100.20\r\nX-Other: 1'} | ${undefined}
+    ${'x'.repeat(100)}               | ${undefined}
+    ${''}                            | ${undefined}
+    ${null}                          | ${undefined}
+    ${undefined}                     | ${undefined}
+  `(
+    'should answer $expected when X-Forwarded-For is $forwardedFor',
+    ({ forwardedFor, expected }) => {
+      // When
+      const address = extractClientAddress(forwardedFor);
+
+      // Then
+      expect(address).toBe(expected);
+    }
+  );
+});
+
+describe('documentToString', () => {
+  const QUERY = 'query Epics { epics { totalCount } }';
+
+  it('should return a plain document unchanged', () => {
+    // Given a document sent as text
+    // When it is turned into the text of the request
+    // Then the text is the same
+    expect(documentToString(QUERY)).toBe(QUERY);
+  });
+
+  it('should return the text of a generated document', () => {
+    // Given a document the way codegen emits it: an object, not a string
+    const document = new TypedDocumentString<unknown, unknown>(QUERY);
+
+    // When it is turned into the text of the request
+    const text = documentToString(document);
+
+    // Then the wire text is the query, and the operation helpers can read it
+    expect(typeof text).toBe('string');
+    expect(text).toBe(QUERY);
+    expect(findOperationName(text)).toBe('Epics');
   });
 });

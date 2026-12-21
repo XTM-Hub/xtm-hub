@@ -55,7 +55,9 @@ const ShareableResourceConnectorSlugPublic = async ({
           <div className="w-24 shrink-0 rounded overflow-hidden">
             <Image
               src={`/document/images/${serviceInstance.id}/${logo.id}`}
-              alt={`${documentData.name} logo`}
+              alt={t('Accessibility.LogoAlt', {
+                name: documentData.name ?? '',
+              })}
               width={96}
               height={96}
               loading="lazy"

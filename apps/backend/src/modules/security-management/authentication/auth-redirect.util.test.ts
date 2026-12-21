@@ -19,6 +19,7 @@ describe('resolveSafeRedirect', () => {
       ${'/app/manage?tab=members'}           | ${'/app/manage?tab=members'}
       ${'/'}                                 | ${'/'}
       ${'/%5cevil.test'}                     | ${'/%5cevil.test'}
+      ${'/app/./manage'}                     | ${'/app/manage'}
     `('should keep same-site path "$path"', ({ path, expected }) => {
       expect(resolveSafeRedirect(btoa(path))).toBe(expected);
     });
@@ -37,6 +38,11 @@ describe('resolveSafeRedirect', () => {
       ${'/app\u0000'}            | ${'NUL byte'}
       ${'/app\tx'}               | ${'tab control character'}
       ${'evil.test/path'}        | ${'schemeless host'}
+      ${'/.//evil.test'}         | ${'dot segment normalised to a double slash'}
+      ${'/..//evil.test'}        | ${'parent segment normalised to a double slash'}
+      ${'/%2e//evil.test'}       | ${'percent-encoded dot segment normalised to a double slash'}
+      ${'/%2e%2e//evil.test'}    | ${'percent-encoded parent segment normalised to a double slash'}
+      ${'/./\\evil.test'}        | ${'dot segment followed by a backslash'}
     `('should reject $description', ({ path }) => {
       expect(resolveSafeRedirect(btoa(path))).toBeUndefined();
     });

@@ -40,6 +40,7 @@ import {
 } from '../../../portal.const';
 import {
   restrictDocumentToAccessibleServiceInstance,
+  restrictDocumentToAccessibleServiceInstanceUnlessAdminPlatform,
   restrictDocumentToPublicServiceInstance,
   restrictDocumentToPublished,
   restrictDocumentToUserOrganization,
@@ -213,11 +214,20 @@ export const DocumentDomain = {
   },
 
   loadDocumentBy: async (
-    field: DocumentMutator
+    field: DocumentMutator,
+    { accessibleOnly = false, publishedOnly = false } = {}
   ): Promise<DocumentModel | undefined> => {
     return db<DocumentModel>('Document')
       .where(field)
       .select('Document.*')
+      .modify((qb) => {
+        if (accessibleOnly) {
+          qb.tap(restrictDocumentToAccessibleServiceInstance);
+        }
+        if (publishedOnly) {
+          qb.tap(restrictDocumentToPublished);
+        }
+      })
       .first();
   },
 
@@ -301,6 +311,7 @@ export const DocumentDomain = {
   },
 
   buildUploaderQuery: (documentIds: readonly string[]) => {
+    // eslint-disable-next-line local/table-owner
     return db<WithDocumentId<User>>('User')
       .leftJoin('Document', 'Document.uploader_id', 'User.id')
       .whereIn('Document.id', documentIds)
@@ -315,6 +326,7 @@ export const DocumentDomain = {
   },
 
   buildUploaderOrganizationQuery: (documentIds: readonly string[]) => {
+    // eslint-disable-next-line local/table-owner
     return db<WithDocumentId<Organization>>('Organization')
       .leftJoin(
         'Document',
@@ -365,7 +377,7 @@ export const DocumentDomain = {
     const loadDocumentQuery = db<Document>('Document')
       .select(['Document.*'])
       .tap(restrictDocumentToUserOrganization)
-      .tap(restrictDocumentToAccessibleServiceInstance)
+      .tap(restrictDocumentToAccessibleServiceInstanceUnlessAdminPlatform)
       .where(field)
       .modify(applyDecouplingRestriction(field['Document.type'] as string))
       // draft, in_validation, published: the status names sort in that order
@@ -648,6 +660,13 @@ export const DocumentDomain = {
     await db<Document>('Document').whereIn('id', ids).delete();
   },
 
+  deleteDocumentsWhereIdIn: (
+    documentIds: Knex.QueryBuilder
+  ): Promise<Pick<Document, 'id' | 'minio_name'>[]> =>
+    db<Document>('Document')
+      .whereIn('id', documentIds)
+      .delete(['id', 'minio_name']),
+
   loadNewestDocuments: async (
     limit: number,
     include_metadata: DocumentMetadataKeyCode[] = [],
@@ -682,9 +701,12 @@ export const DocumentDomain = {
     include_metadata: DocumentMetadataKeyCode[] = [],
     documentTypes?: DOCUMENT_TYPE[]
   ): Promise<Document[]> => {
+    // eslint-disable-next-line local/table-owner
     const deployCounts = db('OneClickDeployment')
       .select('resource_id')
-      .count('* as deploy_count')
+      // One platform tenant counts once: repeated deployments cannot push a document up the ranking.
+      // A row value with a NULL tenant is still non-null, so a platform without tenant counts as one
+      .select(dbRaw('count(DISTINCT (platform_id, tenant_id)) as deploy_count'))
       .modify((qb) => {
         if (documentTypes?.length) {
           qb.whereIn(
@@ -699,6 +721,7 @@ export const DocumentDomain = {
     const documents = await db<Document>('Document')
       .select('Document.*')
       .join(deployCounts, 'deploy_counts.resource_id', 'Document.id')
+      .tap(restrictDocumentToPublished)
       .tap(restrictDocumentToAccessibleServiceInstance)
       .groupBy(['Document.id'])
       .orderByRaw('MAX("deploy_counts"."deploy_count") DESC')

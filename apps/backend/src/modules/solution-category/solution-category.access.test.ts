@@ -6,18 +6,8 @@ import {
   OrderingMode,
   SolutionCategoryOrdering,
 } from '../../__generated__/resolvers-types';
-import {
-  ForbiddenErrorCode,
-  UnauthenticatedErrorCode,
-} from '../../utils/error/error.code';
 import { solutionCategoryApp } from './solution-category.app';
 import { solutionCategoryDomain } from './solution-category.domain';
-
-const ADMIN_ONLY = {
-  anonymous: UnauthenticatedErrorCode.Unauthenticated,
-  user: ForbiddenErrorCode.ForbiddenAccess,
-  admin: 'allowed',
-} as const;
 
 // The matrix spies on the guarded function after prepare(), so fixtures made here are not counted
 const createSolutionCategory = () =>
@@ -40,7 +30,7 @@ describe('solutionCategories query', () => {
       }
     }`,
     guarded: () => vi.spyOn(solutionCategoryDomain, 'loadSolutionCategories'),
-    expected: { anonymous: 'allowed', user: 'allowed', admin: 'allowed' },
+    expected: TestHelper.expectedAccess.PUBLIC,
     prepare: async () => {
       const category = await createSolutionCategory();
       return {
@@ -67,14 +57,7 @@ describe('addSolutionCategory mutation', () => {
       addSolutionCategory(input: $input) { name product }
     }`,
     guarded: () => vi.spyOn(solutionCategoryDomain, 'insertSolutionCategory'),
-    // A token never carries BYPASS: the admin scope keeps the capabilities of its user, this one included
-    expected: {
-      ...ADMIN_ONLY,
-      tokenRead: ForbiddenErrorCode.ReadOnlyApiToken,
-      tokenReadWrite: ForbiddenErrorCode.ForbiddenAccess,
-      tokenAdmin: ForbiddenErrorCode.ForbiddenAccess,
-      tokenOtherOrganization: ForbiddenErrorCode.ForbiddenAccess,
-    },
+    expected: TestHelper.expectedAccess.PLATFORM_ADMIN_ONLY,
     prepare: () => {
       const name = `access-matrix-add-${uuidv4()}`;
       return Promise.resolve({
@@ -96,7 +79,7 @@ describe('editSolutionCategory mutation', () => {
       editSolutionCategory(id: $id, input: $input) { name }
     }`,
     guarded: () => vi.spyOn(solutionCategoryApp, 'editSolutionCategoryById'),
-    expected: ADMIN_ONLY,
+    expected: TestHelper.expectedAccess.PLATFORM_ADMIN_ONLY,
     prepare: async () => {
       const category = await createSolutionCategory();
       const name = `access-matrix-edit-${uuidv4()}`;
@@ -119,7 +102,7 @@ describe('deleteSolutionCategory mutation', () => {
       deleteSolutionCategory(id: $id) { name }
     }`,
     guarded: () => vi.spyOn(solutionCategoryApp, 'deleteSolutionCategoryBy'),
-    expected: ADMIN_ONLY,
+    expected: TestHelper.expectedAccess.PLATFORM_ADMIN_ONLY,
     prepare: async () => {
       const category = await createSolutionCategory();
       return {

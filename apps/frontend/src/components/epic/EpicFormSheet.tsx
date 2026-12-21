@@ -122,6 +122,7 @@ export const EpicFormSheet = ({
   };
   return (
     <SheetWithPreventingDialog
+      busy={isCreating || isUpdating}
       analyticsContext={epic && analyticsEpic(epic.title)}
       open={openSheet}
       setOpen={setOpenSheet}

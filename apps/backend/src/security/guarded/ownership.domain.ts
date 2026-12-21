@@ -27,6 +27,45 @@ const OWNERSHIP: Partial<Record<DatabaseType, Ownership>> = {
     organizationColumn: 'Subscription.organization_id',
     serviceInstanceColumn: 'Subscription.service_instance_id',
   },
+  DeploymentRequest: {
+    idColumn: 'DeploymentRequest.id',
+    organizationColumn: 'DeploymentRequest.organization_requester_id',
+  },
+  // An instance nobody subscribes to has no owner: it is not found, an admin included
+  ServiceInstance: {
+    idColumn: 'ServiceInstance.id',
+    join: {
+      table: 'Subscription',
+      column: 'ServiceInstance.id',
+      ownerColumn: 'Subscription.service_instance_id',
+    },
+    organizationColumn: 'Subscription.organization_id',
+  },
+  ServiceGroup: {
+    idColumn: 'ServiceGroup.id',
+    join: {
+      table: 'Subscription',
+      column: 'ServiceGroup.service_instance_id',
+      ownerColumn: 'Subscription.service_instance_id',
+    },
+    organizationColumn: 'Subscription.organization_id',
+    serviceInstanceColumn: 'ServiceGroup.service_instance_id',
+  },
+  // A user belongs to the organizations they are a member of
+  User: {
+    idColumn: 'User.id',
+    join: {
+      table: 'User_Organization',
+      column: 'User.id',
+      ownerColumn: 'User_Organization.user_id',
+    },
+    organizationColumn: 'User_Organization.organization_id',
+  },
+  // A pending user belongs to the organizations they wait to join: the ids are user ids
+  User_Organization_Pending: {
+    idColumn: 'User_Organization_Pending.user_id',
+    organizationColumn: 'User_Organization_Pending.organization_id',
+  },
 };
 
 export const ownershipOf = (table: DatabaseType): Ownership => {

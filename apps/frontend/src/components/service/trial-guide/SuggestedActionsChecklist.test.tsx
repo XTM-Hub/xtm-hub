@@ -13,7 +13,7 @@ const buildChecklistItems = (
     titleKey: 'Service.TrialGuide.Opencti.ChecklistItems.ActivateFeeds.Title',
     descriptionKey:
       'Service.TrialGuide.Opencti.ChecklistItems.ActivateFeeds.Description',
-    readMoreUrl: 'https://docs.opencti.io/',
+    readMoreUrl: 'https://filigran.io/docs/opencti/',
     ...(overrides?.[0] ?? {}),
   },
   {
@@ -21,7 +21,7 @@ const buildChecklistItems = (
     titleKey: 'Service.TrialGuide.Opencti.ChecklistItems.ConfigurePir.Title',
     descriptionKey:
       'Service.TrialGuide.Opencti.ChecklistItems.ConfigurePir.Description',
-    readMoreUrl: 'https://docs.opencti.io/',
+    readMoreUrl: 'https://filigran.io/docs/opencti/',
     ...(overrides?.[1] ?? {}),
   },
 ];

@@ -309,7 +309,7 @@ describe('PublicDocumentsList', () => {
     await user.clear(searchInput);
     await user.type(searchInput, 'search-updated');
     await user.click(
-      screen.getByRole('button', { name: 'Service.List.ViewTab' })
+      screen.getByRole('radio', { name: 'Service.List.ViewTab' })
     );
 
     // Then

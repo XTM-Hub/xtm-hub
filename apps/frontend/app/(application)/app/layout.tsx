@@ -6,10 +6,10 @@ import { AdminBanner } from '@/components/admin/AdminBanner';
 import { TestEnvBanner } from '@/components/admin/TestEnvBanner';
 import { EditionModeBanner } from '@/components/content-translation/EditionModeBanner';
 import { EditModeContentObserver } from '@/components/content-translation/EditModeContentObserver';
-import HeaderComponent from '@/components/Header';
 import { AppShell } from '@/components/layout/AppShell';
 import MeContext from '@/components/me/MeContext';
 import PrivateMenu from '@/components/menu/PrivateMenu';
+import { PrivateHeaderContent } from '@/components/PrivateHeaderContent';
 import { ReactQueryProvider } from '@/components/ReactQueryProvider';
 import { PrivateXtmPlatformTrialBanner } from '@/components/service/trial-instances/banner/xtm-platform-trial/PrivateXtmPlatformTrialBanner';
 import SettingsContext from '@/components/settings/SettingsContext';
@@ -86,7 +86,7 @@ const RootLayout = async ({ children }: RootLayoutProps) => {
                 <AppShell
                   banners={banners}
                   menu={<PrivateMenu />}
-                  headerContent={<HeaderComponent />}
+                  headerContent={<PrivateHeaderContent />}
                   contentClassName="p-3 sm:p-6">
                   {children}
                 </AppShell>

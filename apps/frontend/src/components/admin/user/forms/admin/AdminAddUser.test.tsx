@@ -195,4 +195,19 @@ describe('AdminAddUser', () => {
       })
     );
   });
+
+  it('should mask the opened sheet from Clarity recordings', async () => {
+    // Given
+    mockMutationHook(mocks.useUserAdminResendInviteMutation, 'success');
+    const { user } = testRender(<AdminAddUser />);
+
+    // When
+    await user.click(screen.getByRole('button', { name: SHEET_TITLE }));
+
+    // Then
+    expect(screen.getByRole('dialog')).toHaveAttribute(
+      'data-clarity-mask',
+      'true'
+    );
+  });
 });

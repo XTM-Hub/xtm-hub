@@ -75,6 +75,7 @@ export const DeleteUser = ({
       confirmAnalyticsId="admin_user_deletion_confirm"
       confirmLabel={t('Utils.Delete')}
       destructive
+      maskInClarity
       title={t('UserActions.DeleteUser')}
       open={open}
       onOpenChange={setOpen}

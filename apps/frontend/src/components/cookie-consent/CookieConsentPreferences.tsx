@@ -16,6 +16,7 @@ import {
   setCategoryConsent,
 } from '@/components/cookie-consent/cookie-consent.utils';
 import { useConsent } from '@/components/cookie-consent/CookieConsentProvider';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import {
@@ -148,9 +149,10 @@ export const CookieConsentPreferences = () => {
                                     )}
                                     href={service.readMoreUrl}
                                     target="_blank"
-                                    rel="noreferrer"
+                                    rel="noopener noreferrer"
                                     className="body-compact-link">
                                     {t('ReadMore')}
+                                    <NewTabHint />
                                   </a>
                                 ) : null}
                                 {service.officialWebsiteUrl ? (
@@ -160,9 +162,10 @@ export const CookieConsentPreferences = () => {
                                     )}
                                     href={service.officialWebsiteUrl}
                                     target="_blank"
-                                    rel="noreferrer"
+                                    rel="noopener noreferrer"
                                     className="body-compact-link">
                                     {t('ViewOfficialWebsite')}
+                                    <NewTabHint />
                                   </a>
                                 ) : null}
                               </div>

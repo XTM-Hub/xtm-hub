@@ -11,6 +11,12 @@ export const STATUS_FAMILIES = [
 // SaaS Manager lists only the instances in service to the Hub.
 export const IN_SERVICE_STATUS_FAMILY = STATUS_FAMILIES[0];
 
+// A day, read at its midnight UTC, or a date with its seconds and its offset.
+export const IsoDayOrDateTime = z.union([
+  z.iso.date(),
+  z.iso.datetime({ offset: true }),
+]);
+
 // The objects are loose: a field SaaS Manager adds still passes, and is stored with the rest of the data.
 const StorageUsage = z
   .looseObject({
@@ -31,8 +37,8 @@ const InstanceData = z.looseObject({
   product: z.string().nullish(),
   commercial_model: z.string().nullish(),
   start_date: z.iso.date().nullish(),
-  // A day, or a date with its offset, of which the list serves the UTC day.
-  end_date: z.union([z.iso.date(), z.iso.datetime({ offset: true })]).nullish(),
+  // The list shows, filters and orders on its instant.
+  end_date: IsoDayOrDateTime.nullish(),
   sla_cmtd: z.number().nullish(),
   storage: z
     .looseObject({

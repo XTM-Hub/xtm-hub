@@ -1,6 +1,9 @@
 import VotingRoundForm from '@/components/admin/voting-round/VotingRoundForm';
+import { createRenderInSheet } from '@/utils/test/render-in-sheet';
 import testRender from '@/utils/test/test-render';
 import { screen, waitFor } from '@testing-library/react';
+
+const renderInSheet = createRenderInSheet('VotingRound');
 
 const SERVICE_INSTANCES = [{ id: 'instance-1', name: 'XTM Platform Roadmap' }];
 
@@ -10,10 +13,9 @@ describe('VotingRoundForm', () => {
   describe('form validation', () => {
     it('should not submit when the name is too short', async () => {
       const handleSubmit = vi.fn();
-      const { user } = testRender(
+      const { user } = renderInSheet(
         <VotingRoundForm
           serviceInstances={SERVICE_INSTANCES}
-          onClose={vi.fn()}
           handleSubmit={handleSubmit}
         />
       );
@@ -28,10 +30,9 @@ describe('VotingRoundForm', () => {
 
     it('should submit the name and description', async () => {
       const handleSubmit = vi.fn();
-      const { user } = testRender(
+      const { user } = renderInSheet(
         <VotingRoundForm
           serviceInstances={SERVICE_INSTANCES}
-          onClose={vi.fn()}
           handleSubmit={handleSubmit}
         />
       );
@@ -62,10 +63,9 @@ describe('VotingRoundForm', () => {
   describe('banner style', () => {
     it('should default a new round to the default identity', async () => {
       const handleSubmit = vi.fn();
-      const { user } = testRender(
+      const { user } = renderInSheet(
         <VotingRoundForm
           serviceInstances={SERVICE_INSTANCES}
-          onClose={vi.fn()}
           handleSubmit={handleSubmit}
         />
       );
@@ -85,7 +85,7 @@ describe('VotingRoundForm', () => {
     });
 
     it('should prefill the identity of the edited round', () => {
-      testRender(
+      renderInSheet(
         <VotingRoundForm
           votingRound={{
             id: 'round-1',
@@ -93,7 +93,6 @@ describe('VotingRoundForm', () => {
             name: 'Feature vote #1',
             theme: 'thread',
           }}
-          onClose={vi.fn()}
           handleDelete={vi.fn()}
           handleSubmit={vi.fn()}
         />
@@ -107,7 +106,7 @@ describe('VotingRoundForm', () => {
 
   describe('actions', () => {
     it('should prefill the values of the edited round', () => {
-      testRender(
+      renderInSheet(
         <VotingRoundForm
           votingRound={{
             id: 'round-1',
@@ -115,7 +114,6 @@ describe('VotingRoundForm', () => {
             name: 'Feature vote #1',
             description: 'First round',
           }}
-          onClose={vi.fn()}
           handleDelete={vi.fn()}
           handleSubmit={vi.fn()}
         />
@@ -125,30 +123,39 @@ describe('VotingRoundForm', () => {
       expect(screen.getByDisplayValue('First round')).toBeInTheDocument();
     });
 
-    it('should call onClose when cancelling', async () => {
-      const onClose = vi.fn();
-      const { user } = testRender(
-        <VotingRoundForm
-          onClose={onClose}
-          handleSubmit={vi.fn()}
-        />
+    it('should close the panel when cancelling', async () => {
+      const setOpen = vi.fn();
+      const { user } = renderInSheet(
+        <VotingRoundForm handleSubmit={vi.fn()} />,
+        { setOpen }
       );
 
       await user.click(screen.getByRole('button', { name: /Utils.Cancel/i }));
 
-      expect(onClose).toHaveBeenCalledTimes(1);
+      expect(setOpen).toHaveBeenCalledWith(false);
+    });
+
+    it('should not close the panel when cancelling while the save is in flight', async () => {
+      const setOpen = vi.fn();
+      const { user } = renderInSheet(
+        <VotingRoundForm handleSubmit={vi.fn()} />,
+        { busy: true, setOpen }
+      );
+
+      await user.click(screen.getByRole('button', { name: /Utils.Cancel/i }));
+
+      expect(setOpen).not.toHaveBeenCalled();
     });
 
     it('should call handleDelete after confirming the deletion', async () => {
       const handleDelete = vi.fn();
-      const { user } = testRender(
+      const { user } = renderInSheet(
         <VotingRoundForm
           votingRound={{
             id: 'round-1',
             service_instance_id: 'instance-1',
             name: 'Feature vote #1',
           }}
-          onClose={vi.fn()}
           handleDelete={handleDelete}
           handleSubmit={vi.fn()}
         />
@@ -165,7 +172,7 @@ describe('VotingRoundForm', () => {
     });
 
     it('should not offer the copy-features field when editing an existing round', () => {
-      testRender(
+      renderInSheet(
         <VotingRoundForm
           votingRound={{
             id: 'round-1',
@@ -173,7 +180,6 @@ describe('VotingRoundForm', () => {
             name: 'Feature vote #1',
           }}
           copySources={[{ id: 'round-0', name: 'Feature vote #0' }]}
-          onClose={vi.fn()}
           handleDelete={vi.fn()}
           handleSubmit={vi.fn()}
         />
@@ -191,11 +197,10 @@ describe('VotingRoundForm', () => {
 
     const renderNewRound = (handleSubmit = vi.fn()) => ({
       handleSubmit,
-      ...testRender(
+      ...renderInSheet(
         <VotingRoundForm
           serviceInstances={SERVICE_INSTANCES}
           copySources={[COPY_SOURCE]}
-          onClose={vi.fn()}
           handleSubmit={handleSubmit}
         />
       ),

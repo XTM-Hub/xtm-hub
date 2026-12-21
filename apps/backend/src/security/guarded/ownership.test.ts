@@ -1,5 +1,7 @@
+import { v4 as uuidv4 } from 'uuid';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
+import { TEST_ORGANIZATIONS } from '../../../tests/tests.const';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import {
   ForbiddenErrorCode,
@@ -291,5 +293,221 @@ describe('belongTo', () => {
 
     // Then
     expect(build).toThrow('No ownership is mapped for the table Epic');
+  });
+});
+
+describe('belongTo on the deployment tables', () => {
+  const FILIGRAN = TEST_ORGANIZATIONS.FILIGRAN.ID;
+  const SECOND_ORGANIZATION = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID;
+  const ADMIN_CHECKED = { kind: 'admin' } as const;
+  const checkedFor = (organizationId: typeof FILIGRAN) =>
+    ({ kind: 'organization', organizationId }) as const;
+
+  const cleanups: (() => Promise<void>)[] = [];
+
+  afterEach(async () => {
+    for (const cleanup of cleanups.splice(0)) {
+      await cleanup();
+    }
+  });
+
+  const givenSubscribedInstance = async () => {
+    const { cleanup, ...instance } =
+      await TestHelper.serviceInstanceWithGroup.createSubscribed();
+    cleanups.push(cleanup);
+    return instance;
+  };
+
+  const givenUnsubscribedInstance = async () => {
+    const { cleanup, ...instance } =
+      await TestHelper.serviceInstanceWithGroup.createUnsubscribed();
+    cleanups.push(cleanup);
+    return instance;
+  };
+
+  it('should allow an admin on a service instance an organization subscribes to', async () => {
+    // Given
+    const { serviceInstanceId } = await givenSubscribedInstance();
+
+    // When
+    const result = await belongTo<{ ids: string[] }>(
+      'ServiceInstance',
+      ({ ids }) => ids
+    )(buildUserPrincipal(), { ids: [serviceInstanceId] }, ADMIN_CHECKED);
+
+    // Then
+    expect(result).toEqual({ allowed: true });
+  });
+
+  it('should refuse with NOT_FOUND an admin on a service instance nobody subscribes to', async () => {
+    // Given
+    const { serviceInstance } = await givenUnsubscribedInstance();
+
+    // When
+    const result = await belongTo<{ ids: string[] }>(
+      'ServiceInstance',
+      ({ ids }) => ids
+    )(buildUserPrincipal(), { ids: [serviceInstance.id] }, ADMIN_CHECKED);
+
+    // Then
+    expect(result).toEqual({
+      allowed: false,
+      code: NotFoundErrorCode.NotFound,
+    });
+  });
+
+  it('should refuse with NOT_FOUND an admin on a group of a service instance nobody subscribes to', async () => {
+    // Given
+    const { serviceGroup } = await givenUnsubscribedInstance();
+
+    // When
+    const result = await belongTo<{ ids: string[] }>(
+      'ServiceGroup',
+      ({ ids }) => ids
+    )(buildUserPrincipal(), { ids: [serviceGroup.id] }, ADMIN_CHECKED);
+
+    // Then
+    expect(result).toEqual({
+      allowed: false,
+      code: NotFoundErrorCode.NotFound,
+    });
+  });
+
+  it.each([
+    { table: 'ServiceInstance', pick: 'serviceInstanceId' },
+    { table: 'ServiceGroup', pick: 'serviceGroupId' },
+    { table: 'DeploymentRequest', pick: 'deploymentRequestId' },
+  ] as const)(
+    'should allow the organization its own $table and refuse another organization with NOT_FOUND',
+    async ({ table, pick }) => {
+      // Given
+      const scene = await givenSubscribedInstance();
+      const ids = {
+        serviceInstanceId: scene.serviceInstanceId,
+        serviceGroupId: scene.serviceGroup.id,
+        deploymentRequestId: scene.deploymentRequest.id,
+      };
+      const check = belongTo<typeof ids>(table, (args) => [args[pick]]);
+
+      // When
+      const owner = await check(
+        buildUserPrincipal(),
+        ids,
+        checkedFor(FILIGRAN)
+      );
+      const foreign = await check(
+        buildUserPrincipal(),
+        ids,
+        checkedFor(SECOND_ORGANIZATION)
+      );
+
+      // Then
+      expect(owner).toEqual({ allowed: true });
+      expect(foreign).toEqual({
+        allowed: false,
+        code: NotFoundErrorCode.NotFound,
+      });
+    }
+  );
+
+  it('should refuse with NOT_FOUND a group of another service instance than the one the request names', async () => {
+    // Given
+    const { serviceGroup } = await givenSubscribedInstance();
+
+    // When
+    const result = await belongTo<{
+      ids: string[];
+      instanceId: ServiceInstanceId;
+    }>('ServiceGroup', ({ ids }) => ids, {
+      serviceInstance: fromArg('instanceId'),
+    })(
+      buildUserPrincipal(),
+      { ids: [serviceGroup.id], instanceId: uuidv4() as ServiceInstanceId },
+      checkedFor(FILIGRAN)
+    );
+
+    // Then
+    expect(result).toEqual({
+      allowed: false,
+      code: NotFoundErrorCode.NotFound,
+    });
+  });
+
+  it('should refuse with NOT_FOUND an unknown request, an admin included', async () => {
+    // When
+    const result = await belongTo<{ ids: string[] }>(
+      'DeploymentRequest',
+      ({ ids }) => ids
+    )(buildUserPrincipal(), { ids: [uuidv4()] }, ADMIN_CHECKED);
+
+    // Then
+    expect(result).toEqual({
+      allowed: false,
+      code: NotFoundErrorCode.NotFound,
+    });
+  });
+
+  describe('on the User table', () => {
+    const checkUsers = belongTo<{ ids: string[] }>('User', ({ ids }) => ids);
+
+    it('should allow the users of the organization and refuse one of another organization with NOT_FOUND', async () => {
+      // Given
+      const member = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID;
+      const { user: outsider } =
+        await TestHelper.user.insertInOrganization(FILIGRAN);
+      cleanups.push(async () => {
+        await TestHelper.user_Organization.delete({ user_id: outsider.id });
+        await TestHelper.user.delete({ id: outsider.id });
+      });
+
+      // When
+      const members = await checkUsers(
+        buildUserPrincipal(),
+        { ids: [member] },
+        checkedFor(SECOND_ORGANIZATION)
+      );
+      const withOutsider = await checkUsers(
+        buildUserPrincipal(),
+        { ids: [member, outsider.id] },
+        checkedFor(SECOND_ORGANIZATION)
+      );
+
+      // Then
+      expect(members).toEqual({ allowed: true });
+      expect(withOutsider).toEqual({
+        allowed: false,
+        code: NotFoundErrorCode.NotFound,
+      });
+    });
+
+    it('should allow an admin a user of any organization and refuse a user without organization with NOT_FOUND', async () => {
+      // Given
+      const member = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID;
+      const withoutOrganization = await TestHelper.user.insert({
+        email: `user-${uuidv4()}@filigran.io`,
+      });
+      cleanups.push(() =>
+        TestHelper.user.delete({ id: withoutOrganization.id })
+      );
+
+      // When
+      const anyOrganization = await checkUsers(
+        buildUserPrincipal(),
+        { ids: [member] },
+        ADMIN_CHECKED
+      );
+      const noOrganization = await checkUsers(
+        buildUserPrincipal(),
+        { ids: [withoutOrganization.id] },
+        ADMIN_CHECKED
+      );
+
+      // Then
+      expect(anyOrganization).toEqual({ allowed: true });
+      expect(noOrganization).toEqual({
+        allowed: false,
+        code: NotFoundErrorCode.NotFound,
+      });
+    });
   });
 });
