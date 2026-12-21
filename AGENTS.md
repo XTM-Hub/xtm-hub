@@ -90,6 +90,7 @@ purpose, not `@` includes: those would load every rule in every session.
 | Tests | [`testing.md`](.claude/rules/testing.md) | |
 | `apps/e2e` | [`e2e.md`](.claude/rules/e2e.md) | |
 | Workflows, Docker, Helm chart | [`ci.md`](.claude/rules/ci.md) | |
+| A functional use case (purpose, concepts, invariants, design choices, owner) | the matching `.claude/rules/use-cases/<use-case>.md` | |
 
 Agents live in `.claude/agents/`. For implementation work under `apps/backend` or `apps/frontend`, use the matching
 agent, or follow its instructions if your tool cannot delegate. Splitting a branch into commits is

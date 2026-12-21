@@ -11,6 +11,7 @@
 @../.claude/rules/graphql.md
 @../.claude/rules/migrations.md
 @../.claude/rules/testing.md
+@../.claude/rules/use-cases/api-tokens-and-limits.md
 
 Before changing any instruction, rule, skill or agent file, use the `hub-review` skill.
 
