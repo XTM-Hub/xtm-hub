@@ -13,6 +13,11 @@ import ProductRelease, {
 import ProductReleaseSection, {
   ProductReleaseSectionId,
 } from '../../model/kanel/public/ProductReleaseSection';
+import { PgBossProducer } from '../../thirdparty/pgboss/producer';
+import {
+  TEAMS_NOTIFICATION_QUEUES,
+  TeamsNotificationJobData,
+} from '../../thirdparty/pgboss/teams-notification.jobs';
 import { isUniqueConstraintViolation } from '../../utils/error/error-guard.util';
 import {
   AlreadyExistsErrorCode,
@@ -36,6 +41,7 @@ import {
   SingleDraftIndexName,
 } from './product-release.domain';
 import {
+  buildProductReleasePublishedPayload,
   extractProductReleaseImageIds,
   sanitizeSectionDescription,
 } from './product-release.helper';
@@ -214,6 +220,36 @@ export const ProductReleaseApp = {
     }
     await ProductReleaseApp.deleteReleaseImagesMissingFromDescription(id);
     return updated;
+  },
+
+  publishProductRelease: async ({
+    id,
+    ...marketing
+  }: ProductReleaseMarketing & {
+    id: ProductReleaseId;
+  }): Promise<ProductReleaseModel> => {
+    validateMarketingLength(marketing);
+    if (!marketing.title.trim() || !marketing.description.trim()) {
+      throw new Error(BadRequestErrorCode.ProductReleaseMarketingIncomplete);
+    }
+    const published = await withTransaction(async () => {
+      const productRelease = await ProductReleaseDomain.publishFullySharedDraft(
+        id,
+        marketing
+      );
+      if (!productRelease) {
+        throw new Error(await loadMarketingRefusalCode(id));
+      }
+      await PgBossProducer.send<
+        TeamsNotificationJobData<'product_release_published'>
+      >(TEAMS_NOTIFICATION_QUEUES.SEND, {
+        event: 'product_release_published',
+        payload: buildProductReleasePublishedPayload({ id, ...marketing }),
+      });
+      return productRelease;
+    });
+    await ProductReleaseApp.deleteReleaseImagesMissingFromDescription(id);
+    return published;
   },
 
   getDate: ({

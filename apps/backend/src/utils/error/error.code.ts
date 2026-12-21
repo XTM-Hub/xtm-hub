@@ -127,6 +127,7 @@ export enum BadRequestErrorCode {
   ProductReleaseSectionsNotShared = 'PRODUCT_RELEASE_SECTIONS_NOT_SHARED',
   ProductReleaseTitleTooLong = 'PRODUCT_RELEASE_TITLE_TOO_LONG',
   ProductReleaseDescriptionTooLong = 'PRODUCT_RELEASE_DESCRIPTION_TOO_LONG',
+  ProductReleaseMarketingIncomplete = 'PRODUCT_RELEASE_MARKETING_INCOMPLETE',
 }
 
 export enum UnknownErrorCode {

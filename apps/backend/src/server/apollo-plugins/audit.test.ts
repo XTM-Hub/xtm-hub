@@ -866,6 +866,7 @@ describe('the audited mutations', () => {
     'createProductRelease',
     'updateProductReleaseSection',
     'updateProductReleaseMarketing',
+    'publishProductRelease',
     // The caller's own profile, and what the frontend or the platforms report
     'editMeUser',
     'uploadUserPicture',

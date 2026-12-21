@@ -76,6 +76,17 @@ export const ProductReleaseDomain = {
   ): Promise<ProductRelease | undefined> =>
     updateFullySharedDraft(id, { title, description }),
 
+  publishFullySharedDraft: (
+    id: ProductReleaseId,
+    { title, description }: ProductReleaseMarketing
+  ): Promise<ProductRelease | undefined> =>
+    updateFullySharedDraft(id, {
+      title,
+      description,
+      status: ProductReleaseStatus.Published,
+      external_published_at: new Date(),
+    }),
+
   loadDraftProductRelease: (): Promise<ProductRelease | undefined> =>
     db<ProductRelease>('ProductRelease')
       .where({ status: ProductReleaseStatus.Draft })

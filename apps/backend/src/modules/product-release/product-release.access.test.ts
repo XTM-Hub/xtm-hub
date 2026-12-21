@@ -9,6 +9,7 @@ import {
   ServiceRestriction,
 } from '../../__generated__/resolvers-types';
 import { XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID } from '../../portal.const';
+import { PgBossProducer } from '../../thirdparty/pgboss/producer';
 import {
   BadRequestErrorCode,
   ForbiddenErrorCode,
@@ -27,6 +28,9 @@ const UPDATE_PRODUCT_RELEASE_SECTION = `mutation ($id: ID!, $description: String
 }`;
 const UPDATE_PRODUCT_RELEASE_MARKETING = `mutation ($id: ID!, $title: String!, $description: String!) {
   updateProductReleaseMarketing(id: $id, title: $title, description: $description) { title }
+}`;
+const PUBLISH_PRODUCT_RELEASE = `mutation ($id: ID!, $title: String!, $description: String!) {
+  publishProductRelease(id: $id, title: $title, description: $description) { title }
 }`;
 const SECTION_DESCRIPTION = '<p>What is new</p>';
 const UNKNOWN_SECTION_ID = '0f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b';
@@ -243,6 +247,11 @@ const MARKETING_OPERATIONS = [
     operation: UPDATE_PRODUCT_RELEASE_MARKETING,
     guarded: () => vi.spyOn(ProductReleaseApp, 'updateMarketing'),
   },
+  {
+    name: 'publishProductRelease',
+    operation: PUBLISH_PRODUCT_RELEASE,
+    guarded: () => vi.spyOn(ProductReleaseApp, 'publishProductRelease'),
+  },
 ] as const;
 
 describe('createProductRelease mutation', () => {
@@ -402,6 +411,7 @@ describe('product release operations as a member of the releases service', () =>
     'should answer $name when the member holds MANAGE_MARKETING',
     async ({ name, operation }) => {
       // Given
+      vi.spyOn(PgBossProducer, 'send').mockResolvedValue('job-id');
       const scene = track(await buildScene({ sharedAt: MARKETING_SHARED_AT }));
       const userId = await TestHelper.releasesScene.createMember(
         scene,
@@ -520,6 +530,26 @@ describe('updateProductReleaseMarketing mutation', () => {
         expectedData: {
           updateProductReleaseMarketing: { title: MARKETING_TITLE },
         },
+        cleanup: scene.cleanup,
+      };
+    },
+  });
+});
+
+describe('publishProductRelease mutation', () => {
+  beforeEach(() => {
+    vi.spyOn(PgBossProducer, 'send').mockResolvedValue('job-id');
+  });
+
+  TestHelper.expectAccessMatrix({
+    operation: PUBLISH_PRODUCT_RELEASE,
+    guarded: () => vi.spyOn(ProductReleaseApp, 'publishProductRelease'),
+    expected: TestHelper.releasesScene.refusedOutsideTheService,
+    prepare: async () => {
+      const scene = await buildScene({ sharedAt: MARKETING_SHARED_AT });
+      return {
+        variables: marketingVariablesOf(scene.draft.id),
+        expectedData: { publishProductRelease: { title: MARKETING_TITLE } },
         cleanup: scene.cleanup,
       };
     },

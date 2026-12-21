@@ -133,6 +133,18 @@ class ProductReleaseMutations {
         description,
       })
     );
+
+  @Guarded(marketingWriterGuard())
+  static readonly publishProductRelease: NonNullable<
+    MutationResolvers['publishProductRelease']
+  > = (_, { id, title, description }) =>
+    run(() =>
+      ProductReleaseApp.publishProductRelease({
+        id: assertUuid<ProductReleaseId>(id),
+        title,
+        description,
+      })
+    );
 }
 
 const resolvers: Resolvers = {

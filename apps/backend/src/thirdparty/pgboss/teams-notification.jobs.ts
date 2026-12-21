@@ -19,6 +19,11 @@ export interface TeamsNotificationPayloadMap {
     total_by_status: { draft: number; in_validation: number };
     resources: TeamsResourceItem[];
   };
+  product_release_published: {
+    title: string;
+    description: string;
+    release_link: string;
+  };
 }
 
 export type TeamsNotificationEvent = keyof TeamsNotificationPayloadMap;

@@ -52,4 +52,9 @@ type Mutation {
     title: String!
     description: String!
   ): ProductRelease!
+  publishProductRelease(
+    id: ID!
+    title: String!
+    description: String!
+  ): ProductRelease!
 }
