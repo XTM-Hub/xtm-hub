@@ -1,0 +1,19 @@
+# The Probe fails fast on a cluster without the Prometheus operator CRD.
+suite: gateway no probe crd
+templates:
+  - templates/gateway-probe.yaml
+release:
+  name: rel
+  namespace: ns
+capabilities:
+  apiVersions:
+    - gateway.networking.k8s.io/v1
+set:
+  gatewayApi.mode: kgateway
+  gatewayApi.probe.enabled: true
+  gatewayApi.probe.proberUrl: blackbox:9115
+tests:
+  - it: fails the render
+    asserts:
+      - failedTemplate:
+          errorMessage: 'gatewayApi.probe.enabled requires the Prometheus operator Probe CRD (monitoring.coreos.com/v1) on the target cluster'

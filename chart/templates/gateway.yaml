@@ -63,7 +63,11 @@ metadata:
     external-dns.alpha.kubernetes.io/controller: ignore
     {{- end }}
     external-dns.alpha.kubernetes.io/ttl: "120"
+    {{- if include "gatewayApi.dnsOnGateway" $ }}
     prometheus.io/probe: "true"
+    {{- else }}
+    prometheus.io/probe: "false"
+    {{- end }}
 spec:
   hostnames:
     - {{ $host }}

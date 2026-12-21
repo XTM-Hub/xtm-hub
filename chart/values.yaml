@@ -19,6 +19,17 @@ gatewayApi:
   pool:
     name: gateway-pool
     namespace: kgateway-system
+  # -- Availability probe once the DNS is on kgateway ("kgateway" mode, or "dual" with dnsOwner
+  # "kgateway"), where the Blackbox probe of the Ingress stops: a Prometheus operator Probe
+  # (monitoring.coreos.com/v1) for the host of the route. Required in those modes.
+  probe:
+    enabled: false
+    # -- Blackbox exporter that runs the probe (host:port), and the path of its probe endpoint.
+    proberUrl: ""
+    proberPath: /probe
+    module: http_2xx
+    # -- Job label of the probe metrics. Empty = probe/<namespace>/<name>.
+    jobName: ""
 xtmhub:
   node_env: "production"
   api:

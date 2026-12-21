@@ -11,7 +11,12 @@ metadata:
     {{- end }}
     external-dns.alpha.kubernetes.io/hostname: {{ tpl .Values.xtmhub.host . }}
     external-dns.alpha.kubernetes.io/ttl: "120"
+    {{- /* probed through its DNS: once the DNS is on kgateway, the Probe of the route takes over */}}
+    {{- if include "gatewayApi.dnsOnGateway" $ }}
+    prometheus.io/probe: "false"
+    {{- else }}
     prometheus.io/probe: "true"
+    {{- end }}
     {{- if eq .Values.ingressClass "nginx" }}
     {{- if .Values.xtmhub.wwwRedirect }}
     nginx.ingress.kubernetes.io/from-to-www-redirect: "true"

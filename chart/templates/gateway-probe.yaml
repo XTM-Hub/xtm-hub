@@ -1,0 +1,33 @@
+{{- /* The platform Blackbox discovery only reads Ingresses: once the DNS is on kgateway, this Probe checks the host instead. */ -}}
+{{- if include "gatewayApi.dnsOnGateway" $ }}
+{{- $probe := .Values.gatewayApi.probe }}
+{{- if not $probe.enabled }}
+{{- fail "gatewayApi.probe.enabled must be true when DNS is owned by kgateway (gatewayApi.mode: kgateway or dual with gatewayApi.dnsOwner: kgateway)" }}
+{{- end }}
+{{- if not (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/Probe") }}
+{{- fail "gatewayApi.probe.enabled requires the Prometheus operator Probe CRD (monitoring.coreos.com/v1) on the target cluster" }}
+{{- end }}
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: {{ .Release.Namespace }}-{{ .Release.Name }}-probe
+  labels:
+    prometheus.io/probe: "true"
+spec:
+  {{- with $probe.jobName }}
+  jobName: {{ . | quote }}
+  {{- end }}
+  module: {{ $probe.module }}
+  prober:
+    url: {{ required "gatewayApi.probe.proberUrl is required with gatewayApi.probe.enabled" $probe.proberUrl }}
+    path: {{ $probe.proberPath }}
+  targets:
+    staticConfig:
+      static:
+        - https://{{ tpl .Values.xtmhub.host . }}/
+      relabelingConfigs:
+        # the host as instance, as for the Blackbox probes of the Ingresses
+        - sourceLabels: [__param_target]
+          regex: 'https://([^/]+)/.*'
+          targetLabel: instance
+{{- end }}

@@ -9,6 +9,19 @@ is HTTPS and its annotations carry the mTLS settings.
 Anything but `dual` or `kgateway` for `gatewayApi.mode`, and anything but `kgateway` for
 `gatewayApi.dnsOwner`, is `nginx`, a typo included: check the rendered resources after changing them.
 
+## Availability probe (`gatewayApi.probe`)
+
+The platform Blackbox discovery only reads Ingresses. Once the DNS is on kgateway (`kgateway` mode, or
+`dual` with `gatewayApi.dnsOwner: kgateway`), the Ingress stops being probed (`prometheus.io/probe:
+"false"`) and the chart renders a Prometheus operator Probe for the host instead, so the host is probed
+once, on the side that serves it.
+
+`gatewayApi.probe.enabled: true` is therefore required in those modes, and the upgrade fails without it,
+rather than leaving the instance unmonitored. Before switching the DNS:
+
+- the target cluster must have the Probe CRD (`monitoring.coreos.com/v1`);
+- `gatewayApi.probe.proberUrl` must point to the Blackbox exporter (`host:port`).
+
 ## Client addresses and management whitelists
 
 The Hub API needs the original client address when its DNS moves to kgateway, even when management
