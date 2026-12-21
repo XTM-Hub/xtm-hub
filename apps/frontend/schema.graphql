@@ -254,6 +254,8 @@ type Mutation {
   contactUs(message: String, platformId: ID, platformIdentifier: PlatformIdentifier, deploymentRequestType: DeploymentRequestDeploymentType): Success!
   createProductRelease: ProductRelease!
   updateProductReleaseSection(id: ID!, description: String!, epicIds: [ID!]!): ProductReleaseSection!
+  updateProductReleaseMarketing(id: ID!, title: String!, description: String!): ProductRelease!
+  publishProductRelease(id: ID!, title: String!, description: String!): ProductRelease!
   registerPlatform(input: RegisterPlatformInput!): RegistrationResponse!
   unregisterPlatform(input: UnregisterPlatformInput!): Success!
 

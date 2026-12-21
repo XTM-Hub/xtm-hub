@@ -39,8 +39,12 @@ export const ProductReleaseCreation = ({
     }
     setOpen(nextOpen);
   };
-  const { manageCapabilities, isProductManager, canReadReleases } =
-    useProductReleaseCapabilities(serviceInstance);
+  const {
+    manageCapabilities,
+    isProductManager,
+    managesMarketing,
+    canReadReleases,
+  } = useProductReleaseCapabilities(serviceInstance);
 
   const { data, isLoading } = useDraftProductReleaseQuery(
     portalGraphqlClient,
@@ -99,7 +103,9 @@ export const ProductReleaseCreation = ({
               draft.sections,
               manageCapabilities
             )}
+            managesMarketing={managesMarketing}
             onDirtyChange={setIsDirty}
+            onPublished={() => setOpen(false)}
           />
         </Drawer>
       )}

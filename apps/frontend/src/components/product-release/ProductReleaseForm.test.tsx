@@ -3,11 +3,18 @@ import testRender from '@/utils/test/test-render';
 import { Drawer } from '@filigran/design-system';
 import {
   FiligranProduct,
+  ProductReleaseFieldsFragment,
   useActiveUnfinishedEpicsQuery,
+  usePublishProductReleaseMutation,
+  useUpdateProductReleaseMarketingMutation,
   useUpdateProductReleaseSectionMutation,
 } from '@graphql/generated';
 import { screen } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  ProductReleaseDescriptionMaxLength,
+  ProductReleaseTitleMaxLength,
+} from './product-release-form.schema';
 import { makeRelease, makeSection } from './product-release.fixtures';
 import { ProductReleaseForm } from './ProductReleaseForm';
 
@@ -22,6 +29,8 @@ vi.mock('@graphql/generated', async (importOriginal) => {
   return {
     ...actual,
     useUpdateProductReleaseSectionMutation: vi.fn(),
+    useUpdateProductReleaseMarketingMutation: vi.fn(),
+    usePublishProductReleaseMutation: vi.fn(),
     useActiveUnfinishedEpicsQuery: Object.assign(vi.fn(), {
       getKey: actual.useActiveUnfinishedEpicsQuery.getKey,
     }),
@@ -38,17 +47,39 @@ const SHARED_AT = '2026-12-01T10:00:00.000Z';
 const SECTION_SHARED_ERROR = 'PRODUCT_RELEASE_SECTION_SHARED';
 const SECTION_NOT_SAVED = 'ProductRelease.Form.SectionNotSaved';
 const SECTIONS_SAVED = 'ProductRelease.Form.SectionsSaved';
+const MARKETING_TITLE = 'ProductRelease.Form.Title';
+const MARKETING_DESCRIPTION = 'ProductRelease.Description';
+const PUBLISH = 'ProductRelease.Publish.Action';
+const CONFIRM = 'Utils.Confirm';
+const RELEASE_TITLE = 'OpenCTI 6.8: automate your playbooks end to end';
+const RELEASE_DESCRIPTION = 'Playbooks now run from detection to response.';
+const NEW_RELEASE_TITLE = 'OpenCTI 6.9: faster investigations';
+const MARKETING_SAVE_ERROR = 'PRODUCT_RELEASE_PUBLISHED';
+const PUBLISH_ERROR = 'PRODUCT_RELEASE_SECTIONS_NOT_SHARED';
+const SHARED_SECTIONS = [
+  makeSection(FiligranProduct.Opencti, { shared_at: SHARED_AT }),
+  makeSection(FiligranProduct.Openaev, { shared_at: SHARED_AT }),
+];
 
 const renderForm = (
   sections: Parameters<typeof makeRelease>[0],
-  editableProducts: FiligranProduct[]
+  editableProducts: FiligranProduct[],
+  {
+    managesMarketing = false,
+    marketing,
+  }: {
+    managesMarketing?: boolean;
+    marketing?: Pick<ProductReleaseFieldsFragment, 'title' | 'description'>;
+  } = {}
 ) =>
   testRender(
     <Drawer open>
       <ProductReleaseForm
-        release={makeRelease(sections)}
+        release={makeRelease(sections, marketing)}
         editableProducts={new Set(editableProducts)}
+        managesMarketing={managesMarketing}
         onDirtyChange={vi.fn()}
+        onPublished={vi.fn()}
       />
     </Drawer>
   );
@@ -60,6 +91,11 @@ describe('ProductReleaseForm', () => {
       vi.mocked(useUpdateProductReleaseSectionMutation),
       'success'
     );
+    mockMutationHook(
+      vi.mocked(useUpdateProductReleaseMarketingMutation),
+      'success'
+    );
+    mockMutationHook(vi.mocked(usePublishProductReleaseMutation), 'success');
     vi.mocked(useActiveUnfinishedEpicsQuery).mockReturnValue({
       data: { activeUnfinishedEpics: [EPIC] },
       isLoading: false,
@@ -253,6 +289,379 @@ describe('ProductReleaseForm', () => {
       expect(
         showSnackbarMock.mock.calls.map(([snackbar]) => snackbar.title)
       ).toEqual([SECTION_NOT_SAVED, SECTIONS_SAVED])
+    );
+  });
+
+  it('should let the user edit the marketing part when they manage the marketing and every section is shared', () => {
+    // When
+    renderForm(SHARED_SECTIONS, [], { managesMarketing: true });
+
+    // Then
+    expect(
+      screen.getByRole('textbox', { name: new RegExp(MARKETING_TITLE) })
+    ).toBeEnabled();
+  });
+
+  it.each([
+    {
+      context: 'the user does not manage the marketing',
+      sections: SHARED_SECTIONS,
+      managesMarketing: false,
+    },
+    {
+      context: 'a section is not shared yet',
+      sections: [
+        makeSection(FiligranProduct.Opencti, { shared_at: SHARED_AT }),
+        makeSection(FiligranProduct.Openaev),
+      ],
+      managesMarketing: true,
+    },
+  ])(
+    'should show the marketing part read-only when $context',
+    ({ sections, managesMarketing }) => {
+      // When
+      renderForm(sections, [], { managesMarketing });
+
+      // Then
+      expect(
+        screen.getByRole('textbox', { name: new RegExp(MARKETING_TITLE) })
+      ).toBeDisabled();
+      expect(
+        screen.getByRole('textbox', {
+          name: new RegExp(MARKETING_DESCRIPTION),
+        })
+      ).toBeDisabled();
+    }
+  );
+
+  it('should save the marketing part when the user saves the draft of a release whose sections are all shared', async () => {
+    // Given
+    const updateMarketing = mockMutationHook(
+      vi.mocked(useUpdateProductReleaseMarketingMutation),
+      'success',
+      {
+        data: {
+          updateProductReleaseMarketing: {
+            id: makeRelease(SHARED_SECTIONS).id,
+            title: RELEASE_TITLE,
+            description: RELEASE_DESCRIPTION,
+          },
+        },
+      }
+    );
+    const { user } = renderForm(SHARED_SECTIONS, [], {
+      managesMarketing: true,
+      marketing: { title: '', description: '' },
+    });
+    await user.click(
+      screen.getByRole('textbox', { name: new RegExp(MARKETING_TITLE) })
+    );
+    await user.paste(RELEASE_TITLE);
+    await user.click(
+      screen.getByRole('textbox', { name: new RegExp(MARKETING_DESCRIPTION) })
+    );
+    await user.paste(RELEASE_DESCRIPTION);
+
+    // When
+    await user.click(screen.getByRole('button', { name: SAVE_DRAFT }));
+
+    // Then
+    expect(updateMarketing).toHaveBeenCalledWith({
+      id: makeRelease(SHARED_SECTIONS).id,
+      title: RELEASE_TITLE,
+      description: RELEASE_DESCRIPTION,
+    });
+  });
+
+  it('should save the draft when the marketing description is still empty', async () => {
+    // Given
+    const updateMarketing = mockMutationHook(
+      vi.mocked(useUpdateProductReleaseMarketingMutation),
+      'success',
+      {
+        data: {
+          updateProductReleaseMarketing: {
+            id: makeRelease(SHARED_SECTIONS).id,
+            title: RELEASE_TITLE,
+            description: '',
+          },
+        },
+      }
+    );
+    const { user } = renderForm(SHARED_SECTIONS, [], {
+      managesMarketing: true,
+      marketing: { title: '', description: '' },
+    });
+    await user.click(
+      screen.getByRole('textbox', { name: new RegExp(MARKETING_TITLE) })
+    );
+    await user.paste(RELEASE_TITLE);
+
+    // When
+    await user.click(screen.getByRole('button', { name: SAVE_DRAFT }));
+
+    // Then
+    expect(updateMarketing).toHaveBeenCalledWith({
+      id: makeRelease(SHARED_SECTIONS).id,
+      title: RELEASE_TITLE,
+      description: '',
+    });
+  });
+
+  it('should confirm the save when the marketing part is saved', async () => {
+    // Given
+    mockMutationHook(
+      vi.mocked(useUpdateProductReleaseMarketingMutation),
+      'success',
+      {
+        data: {
+          updateProductReleaseMarketing: {
+            id: makeRelease(SHARED_SECTIONS).id,
+            title: RELEASE_TITLE,
+            description: RELEASE_DESCRIPTION,
+          },
+        },
+      }
+    );
+    const { user } = renderForm(SHARED_SECTIONS, [], {
+      managesMarketing: true,
+      marketing: { title: RELEASE_TITLE, description: RELEASE_DESCRIPTION },
+    });
+
+    // When
+    await user.click(screen.getByRole('button', { name: SAVE_DRAFT }));
+
+    // Then
+    await vi.waitFor(() =>
+      expect(showSnackbarMock).toHaveBeenCalledWith({
+        severity: 'success',
+        title: 'Utils.Success',
+      })
+    );
+  });
+
+  it('should show the server error when saving the marketing part fails', async () => {
+    // Given
+    mockMutationHook(
+      vi.mocked(useUpdateProductReleaseMarketingMutation),
+      'error',
+      { error: new Error(MARKETING_SAVE_ERROR) }
+    );
+    const { user } = renderForm(SHARED_SECTIONS, [], {
+      managesMarketing: true,
+      marketing: { title: RELEASE_TITLE, description: RELEASE_DESCRIPTION },
+    });
+
+    // When
+    await user.click(screen.getByRole('button', { name: SAVE_DRAFT }));
+
+    // Then
+    await vi.waitFor(() =>
+      expect(showSnackbarMock).toHaveBeenCalledWith({
+        severity: 'error',
+        title: 'Utils.Error',
+        description: `Error.Server.${MARKETING_SAVE_ERROR}`,
+      })
+    );
+  });
+
+  it.each([
+    {
+      field: 'title',
+      label: MARKETING_TITLE,
+      text: 'a'.repeat(ProductReleaseTitleMaxLength + 1),
+      error: 'Error.Server.PRODUCT_RELEASE_TITLE_TOO_LONG',
+    },
+    {
+      field: 'description',
+      label: MARKETING_DESCRIPTION,
+      text: 'a'.repeat(ProductReleaseDescriptionMaxLength + 1),
+      error: 'Error.Server.PRODUCT_RELEASE_DESCRIPTION_TOO_LONG',
+    },
+  ])(
+    'should refuse to save the draft and show $error when the marketing $field is too long',
+    async ({ label, text, error }) => {
+      // Given
+      const updateMarketing = mockMutationHook(
+        vi.mocked(useUpdateProductReleaseMarketingMutation),
+        'success'
+      );
+      const { user } = renderForm(SHARED_SECTIONS, [], {
+        managesMarketing: true,
+        marketing: { title: '', description: '' },
+      });
+      await user.click(
+        screen.getByRole('textbox', { name: new RegExp(label) })
+      );
+      await user.paste(text);
+
+      // When
+      await user.click(screen.getByRole('button', { name: SAVE_DRAFT }));
+
+      // Then
+      expect(await screen.findByText(error)).toBeInTheDocument();
+      expect(updateMarketing).not.toHaveBeenCalled();
+    }
+  );
+
+  it('should tell where the release will be published when the publication is possible', async () => {
+    // Given
+    const { user } = renderForm(SHARED_SECTIONS, [], {
+      managesMarketing: true,
+      marketing: { title: RELEASE_TITLE, description: RELEASE_DESCRIPTION },
+    });
+
+    // When
+    await user.hover(screen.getByRole('button', { name: PUBLISH }));
+
+    // Then
+    expect(
+      await screen.findByRole('tooltip', {
+        name: 'ProductRelease.Publish.Destinations',
+      })
+    ).toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      context: 'the user does not manage the marketing',
+      sections: SHARED_SECTIONS,
+      managesMarketing: false,
+      marketing: { title: RELEASE_TITLE, description: RELEASE_DESCRIPTION },
+      reason: 'ProductRelease.Publish.MissingCapability',
+    },
+    {
+      context: 'a section is not shared yet',
+      sections: [makeSection(FiligranProduct.Opencti)],
+      managesMarketing: true,
+      marketing: { title: RELEASE_TITLE, description: RELEASE_DESCRIPTION },
+      reason: 'ProductRelease.Publish.SectionsNotShared',
+    },
+    {
+      context: 'the title is blank',
+      sections: SHARED_SECTIONS,
+      managesMarketing: true,
+      marketing: { title: '  ', description: RELEASE_DESCRIPTION },
+      reason: 'ProductRelease.Publish.MarketingIncomplete',
+    },
+    {
+      context: 'the description is empty',
+      sections: SHARED_SECTIONS,
+      managesMarketing: true,
+      marketing: { title: RELEASE_TITLE, description: null },
+      reason: 'ProductRelease.Publish.MarketingIncomplete',
+    },
+  ])(
+    'should disable the publication and say why when $context',
+    async ({ sections, managesMarketing, marketing, reason }) => {
+      // Given
+      const { user } = renderForm(sections, [], {
+        managesMarketing,
+        marketing,
+      });
+
+      // When
+      await user.tab();
+      await user.tab({ shift: true });
+
+      // Then
+      expect(screen.getByRole('button', { name: PUBLISH })).toBeDisabled();
+      expect(
+        await screen.findByRole('tooltip', { name: reason })
+      ).toBeInTheDocument();
+    }
+  );
+
+  it('should publish the release with the current marketing values when the user confirms the publication', async () => {
+    // Given
+    const publishRelease = mockMutationHook(
+      vi.mocked(usePublishProductReleaseMutation),
+      'success',
+      {
+        data: {
+          publishProductRelease: {
+            id: makeRelease(SHARED_SECTIONS).id,
+            title: NEW_RELEASE_TITLE,
+            description: RELEASE_DESCRIPTION,
+          },
+        },
+      }
+    );
+    const { user } = renderForm(SHARED_SECTIONS, [], {
+      managesMarketing: true,
+      marketing: { title: RELEASE_TITLE, description: RELEASE_DESCRIPTION },
+    });
+    const titleField = screen.getByRole('textbox', {
+      name: new RegExp(MARKETING_TITLE),
+    });
+    await user.clear(titleField);
+    await user.click(titleField);
+    await user.paste(NEW_RELEASE_TITLE);
+    await user.click(screen.getByRole('button', { name: PUBLISH }));
+
+    // When
+    await user.click(await screen.findByRole('button', { name: CONFIRM }));
+
+    // Then
+    await vi.waitFor(() =>
+      expect(publishRelease).toHaveBeenCalledWith({
+        id: makeRelease(SHARED_SECTIONS).id,
+        title: NEW_RELEASE_TITLE,
+        description: RELEASE_DESCRIPTION,
+      })
+    );
+  });
+
+  it('should confirm the publication when the release is published', async () => {
+    // Given
+    mockMutationHook(vi.mocked(usePublishProductReleaseMutation), 'success', {
+      data: {
+        publishProductRelease: {
+          id: makeRelease(SHARED_SECTIONS).id,
+          title: RELEASE_TITLE,
+          description: RELEASE_DESCRIPTION,
+        },
+      },
+    });
+    const { user } = renderForm(SHARED_SECTIONS, [], {
+      managesMarketing: true,
+      marketing: { title: RELEASE_TITLE, description: RELEASE_DESCRIPTION },
+    });
+    await user.click(screen.getByRole('button', { name: PUBLISH }));
+
+    // When
+    await user.click(await screen.findByRole('button', { name: CONFIRM }));
+
+    // Then
+    await vi.waitFor(() =>
+      expect(showSnackbarMock).toHaveBeenCalledWith({
+        severity: 'success',
+        title: 'ProductRelease.Publish.Published',
+      })
+    );
+  });
+
+  it('should show the server error when the publication fails', async () => {
+    // Given
+    mockMutationHook(vi.mocked(usePublishProductReleaseMutation), 'error', {
+      error: new Error(PUBLISH_ERROR),
+    });
+    const { user } = renderForm(SHARED_SECTIONS, [], {
+      managesMarketing: true,
+      marketing: { title: RELEASE_TITLE, description: RELEASE_DESCRIPTION },
+    });
+    await user.click(screen.getByRole('button', { name: PUBLISH }));
+
+    // When
+    await user.click(await screen.findByRole('button', { name: CONFIRM }));
+
+    // Then
+    await vi.waitFor(() =>
+      expect(showSnackbarMock).toHaveBeenCalledWith({
+        severity: 'error',
+        title: 'Utils.Error',
+        description: `Error.Server.${PUBLISH_ERROR}`,
+      })
     );
   });
 });

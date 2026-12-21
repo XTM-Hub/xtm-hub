@@ -7,6 +7,7 @@ import {
   useActiveUnfinishedEpicsQuery,
   useCreateProductReleaseMutation,
   useDraftProductReleaseQuery,
+  usePublishProductReleaseMutation,
   useServiceUserCapabilitiesQuery,
   useUpdateProductReleaseSectionMutation,
 } from '@graphql/generated';
@@ -31,6 +32,7 @@ vi.mock('@graphql/generated', async (importOriginal) => {
     }),
     useCreateProductReleaseMutation: vi.fn(),
     useUpdateProductReleaseSectionMutation: vi.fn(),
+    usePublishProductReleaseMutation: vi.fn(),
     useActiveUnfinishedEpicsQuery: Object.assign(vi.fn(), {
       getKey: actual.useActiveUnfinishedEpicsQuery.getKey,
     }),
@@ -45,6 +47,19 @@ const CREATED_RELEASE = makeRelease([makeSection(FiligranProduct.Opencti)]);
 const COMPLETED_EPICS = 'ProductRelease.Section.CompletedEpics';
 const UNSAVED_CHANGES = 'DialogActions.PreventSheetTitle';
 const EPIC = { id: 'epic-1', title: 'Attack paths' };
+const PUBLISH = 'ProductRelease.Publish.Action';
+const CONFIRM = 'Utils.Confirm';
+const PUBLISHABLE_RELEASE = makeRelease(
+  [
+    makeSection(FiligranProduct.Opencti, {
+      shared_at: '2026-12-01T10:00:00.000Z',
+    }),
+  ],
+  {
+    title: 'OpenCTI 6.8: automate your playbooks end to end',
+    description: 'Playbooks now run from detection to response.',
+  }
+);
 
 const givenServiceCapabilities = (restrictions: ServiceRestriction[]) =>
   vi.mocked(useServiceUserCapabilitiesQuery).mockReturnValue({
@@ -57,13 +72,13 @@ const givenDraft = (draft: DraftProductReleaseQuery['draftProductRelease']) =>
     isLoading: false,
   } as ReturnType<typeof useDraftProductReleaseQuery>);
 
-const givenCreationSucceeds = () => {
+const givenCreationSucceeds = (release = CREATED_RELEASE) => {
   const createRelease = mockMutationHook(
     vi.mocked(useCreateProductReleaseMutation),
     'success',
-    { data: { createProductRelease: CREATED_RELEASE } }
+    { data: { createProductRelease: release } }
   );
-  createRelease.mockImplementation(() => givenDraft(CREATED_RELEASE));
+  createRelease.mockImplementation(() => givenDraft(release));
   return createRelease;
 };
 
@@ -83,6 +98,7 @@ describe('ProductReleaseCreation', () => {
       vi.mocked(useUpdateProductReleaseSectionMutation),
       'success'
     );
+    mockMutationHook(vi.mocked(usePublishProductReleaseMutation), 'success');
     vi.mocked(useActiveUnfinishedEpicsQuery).mockReturnValue({
       data: { activeUnfinishedEpics: [] },
       isLoading: false,
@@ -187,5 +203,36 @@ describe('ProductReleaseCreation', () => {
     expect(
       screen.getByRole('dialog', { name: SHEET_TITLE })
     ).toBeInTheDocument();
+  });
+
+  it('should close the drawer when the release is published', async () => {
+    // Given
+    givenServiceCapabilities([
+      ServiceRestriction.ManageOpencti,
+      ServiceRestriction.ManageMarketing,
+    ]);
+    givenCreationSucceeds(PUBLISHABLE_RELEASE);
+    mockMutationHook(vi.mocked(usePublishProductReleaseMutation), 'success', {
+      data: {
+        publishProductRelease: {
+          id: PUBLISHABLE_RELEASE.id,
+          title: PUBLISHABLE_RELEASE.title,
+          description: PUBLISHABLE_RELEASE.description,
+        },
+      },
+    });
+    const { user } = renderCreation();
+    await user.click(screen.getByRole('button', { name: CREATE }));
+    await user.click(await screen.findByRole('button', { name: PUBLISH }));
+
+    // When
+    await user.click(await screen.findByRole('button', { name: CONFIRM }));
+
+    // Then
+    await vi.waitFor(() =>
+      expect(
+        screen.queryByRole('dialog', { name: SHEET_TITLE })
+      ).not.toBeInTheDocument()
+    );
   });
 });

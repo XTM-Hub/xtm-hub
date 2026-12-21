@@ -5,11 +5,14 @@ import {
 } from '@/components/product-release/product-release-form.schema';
 import { showProductReleaseError } from '@/components/product-release/product-release-snackbar';
 import {
+  isProductReleaseMarketingEditable,
   isProductReleaseSectionEditable,
   sanitizeSectionDescription,
 } from '@/components/product-release/product-release.utils';
+import { ProductReleaseMarketingFields } from '@/components/product-release/ProductReleaseMarketingFields';
 import { ProductReleaseSectionFields } from '@/components/product-release/ProductReleaseSectionFields';
 import { SettingsContext } from '@/components/settings/EnvPortalContext';
+import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DisabledActionTooltip } from '@/components/ui/DisabledActionTooltip';
 import { Form } from '@/components/ui/form';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
@@ -30,23 +33,31 @@ import {
   TabsList,
   TabsTrigger,
   Text,
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
 } from '@filigran/design-system';
 import {
   FiligranProduct,
   ProductReleaseFieldsFragment,
   ProductReleaseSectionFieldsFragment,
+  usePublishProductReleaseMutation,
+  useUpdateProductReleaseMarketingMutation,
   useUpdateProductReleaseSectionMutation,
 } from '@graphql/generated';
 import { productReleaseKeys } from '@graphql/product-release/product-release.keys';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
 import { useContext, useEffect, useState } from 'react';
-import { useForm } from 'react-hook-form';
+import { useForm, useWatch } from 'react-hook-form';
 
 interface ProductReleaseFormProps {
   release: ProductReleaseFieldsFragment;
   editableProducts: ReadonlySet<FiligranProduct>;
+  managesMarketing: boolean;
   onDirtyChange: (isDirty: boolean) => void;
+  onPublished: () => void;
 }
 
 const toSectionValues = (
@@ -60,7 +71,9 @@ const toSectionValues = (
 export const ProductReleaseForm = ({
   release,
   editableProducts,
+  managesMarketing,
   onDirtyChange,
+  onPublished,
 }: ProductReleaseFormProps) => {
   const t = useTranslate();
   const queryClient = useQueryClient();
@@ -74,6 +87,8 @@ export const ProductReleaseForm = ({
   const form = useForm<ProductReleaseFormValues>({
     resolver: zodResolver(productReleaseFormSchema),
     defaultValues: {
+      title: release.title ?? '',
+      description: release.description ?? '',
       sections: Object.fromEntries(
         sections.map((section) => [
           section.id,
@@ -91,6 +106,60 @@ export const ProductReleaseForm = ({
   const [isSaving, setIsSaving] = useState(false);
   const { mutateAsync: updateSection } =
     useUpdateProductReleaseSectionMutation(portalGraphqlClient);
+
+  const isMarketingEditable = isProductReleaseMarketingEditable(
+    sections,
+    managesMarketing
+  );
+  const [title, description] = useWatch({
+    control: form.control,
+    name: ['title', 'description'],
+  });
+  const [isPublishConfirmOpen, setIsPublishConfirmOpen] = useState(false);
+
+  const resetMarketingFields = (
+    savedRelease: Pick<ProductReleaseFieldsFragment, 'title' | 'description'>
+  ) => {
+    form.resetField('title', { defaultValue: savedRelease.title ?? '' });
+    form.resetField('description', {
+      defaultValue: savedRelease.description ?? '',
+    });
+  };
+
+  const { mutate: updateMarketing, isPending: isSavingMarketing } =
+    useUpdateProductReleaseMarketingMutation(portalGraphqlClient, {
+      onSuccess: async ({ updateProductReleaseMarketing }) => {
+        resetMarketingFields(updateProductReleaseMarketing);
+        showSnackbar({ severity: 'success', title: t('Utils.Success') });
+        await queryClient.invalidateQueries({
+          queryKey: productReleaseKeys.draft(),
+        });
+      },
+      onError: (error) => showProductReleaseError(t, error),
+    });
+
+  const { mutate: publishRelease, isPending: isPublishing } =
+    usePublishProductReleaseMutation(portalGraphqlClient, {
+      onSuccess: async ({ publishProductRelease }) => {
+        resetMarketingFields(publishProductRelease);
+        showSnackbar({
+          severity: 'success',
+          title: t('ProductRelease.Publish.Published'),
+        });
+        onPublished();
+        await Promise.all([
+          queryClient.invalidateQueries({
+            queryKey: productReleaseKeys.draft(),
+          }),
+          queryClient.invalidateQueries({
+            queryKey: productReleaseKeys.all(),
+          }),
+        ]);
+      },
+      onError: (error) => showProductReleaseError(t, error),
+    });
+
+  const isBusy = isSaving || isSavingMarketing || isPublishing;
 
   const { dirtyFields } = form.formState;
   const changedSections = sections.filter(
@@ -135,6 +204,14 @@ export const ProductReleaseForm = ({
   };
 
   const handleSubmit = async (values: ProductReleaseFormValues) => {
+    if (isMarketingEditable) {
+      updateMarketing({
+        id: release.id,
+        title: values.title,
+        description: values.description,
+      });
+      return;
+    }
     setIsSaving(true);
     const outcomes = await Promise.all(
       sectionsToSave.map((section) =>
@@ -176,20 +253,41 @@ export const ProductReleaseForm = ({
     });
   };
 
+  const canSaveDraft = isMarketingEditable || sectionsToSave.length > 0;
+
   const saveButton = (
     <Button
       {...analyticsId('release_draft_submit')}
       priority="secondary"
       type="submit"
-      disabled={sectionsToSave.length === 0 || isSaving}>
+      disabled={!canSaveDraft || isBusy}>
       {t('ProductRelease.Form.SaveDraft')}
+    </Button>
+  );
+
+  const publishDisabledReason = !managesMarketing
+    ? t('ProductRelease.Publish.MissingCapability')
+    : !isMarketingEditable
+      ? t('ProductRelease.Publish.SectionsNotShared')
+      : !title.trim() || !description.trim()
+        ? t('ProductRelease.Publish.MarketingIncomplete')
+        : undefined;
+
+  const publishButton = (
+    <Button
+      {...analyticsId('release_publication_open')}
+      priority="primary"
+      type="button"
+      disabled={!!publishDisabledReason || isBusy}
+      onClick={() => setIsPublishConfirmOpen(true)}>
+      {t('ProductRelease.Publish.Action')}
     </Button>
   );
 
   return (
     <DrawerContent
       size="md"
-      busy={isSaving}>
+      busy={isBusy}>
       <DrawerHeader
         title={t('ProductRelease.Form.SheetTitle')}
         closeLabel={t('Utils.Close')}
@@ -203,6 +301,8 @@ export const ProductReleaseForm = ({
       <Form {...form}>
         <DrawerBody asChild>
           <form onSubmit={form.handleSubmit(handleSubmit)}>
+            <ProductReleaseMarketingFields editable={isMarketingEditable} />
+            <Separator />
             {activeSection && (
               <section className="flex flex-col gap-4">
                 <Text
@@ -245,17 +345,48 @@ export const ProductReleaseForm = ({
             )}
             <Separator className="mt-auto" />
             <DrawerFooter className="mt-0">
-              {activeSection && sectionsToSave.length === 0 ? (
+              {activeSection && !canSaveDraft ? (
                 <DisabledActionTooltip reason={readOnlyReason(activeSection)}>
                   {saveButton}
                 </DisabledActionTooltip>
               ) : (
                 saveButton
               )}
+              {publishDisabledReason ? (
+                <DisabledActionTooltip reason={publishDisabledReason}>
+                  {publishButton}
+                </DisabledActionTooltip>
+              ) : (
+                <TooltipProvider>
+                  <Tooltip>
+                    <TooltipTrigger asChild>{publishButton}</TooltipTrigger>
+                    <TooltipContent>
+                      {t('ProductRelease.Publish.Destinations')}
+                    </TooltipContent>
+                  </Tooltip>
+                </TooltipProvider>
+              )}
             </DrawerFooter>
           </form>
         </DrawerBody>
       </Form>
+      <ConfirmDialog
+        confirmAnalyticsId="release_publication_confirm"
+        title={t('ProductRelease.Publish.ConfirmTitle')}
+        description={t('ProductRelease.Publish.ConfirmDescription')}
+        confirmLabel={t('Utils.Confirm')}
+        open={isPublishConfirmOpen}
+        onOpenChange={setIsPublishConfirmOpen}
+        onConfirm={() =>
+          void form.handleSubmit((values) =>
+            publishRelease({
+              id: release.id,
+              title: values.title,
+              description: values.description,
+            })
+          )()
+        }
+      />
     </DrawerContent>
   );
 };

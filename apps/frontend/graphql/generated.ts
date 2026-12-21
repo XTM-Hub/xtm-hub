@@ -1300,6 +1300,7 @@ export type Mutation = {
   logout: Scalars['ID']['output'];
   newProductVersion: Success;
   publishContentTranslationDrafts: Array<ContentTranslationEntry>;
+  publishProductRelease: ProductRelease;
   purgeSaasManagerInstances: SaasManagerSyncResult;
   refreshPlatformRegistrationConnectivityStatus: RefreshPlatformRegistrationConnectivityStatusResponse;
   refreshPlatformRegistrationConnectivityStatusAllTenants: RefreshPlatformRegistrationConnectivityStatusAllTenantsResponse;
@@ -1326,6 +1327,7 @@ export type Mutation = {
   updateDocument: Document;
   updateEpic: Epic;
   updatePlatformServiceMetadata: Maybe<RegisteredPlatform>;
+  updateProductReleaseMarketing: ProductRelease;
   updateProductReleaseSection: ProductReleaseSection;
   updateRolePortal: RolePortal;
   updateSSOGroupRolePortal: SsoGroupRolePortal;
@@ -1668,6 +1670,13 @@ export type MutationNewProductVersionArgs = {
 };
 
 
+export type MutationPublishProductReleaseArgs = {
+  description: Scalars['String']['input'];
+  id: Scalars['ID']['input'];
+  title: Scalars['String']['input'];
+};
+
+
 export type MutationPurgeSaasManagerInstancesArgs = {
   before: Scalars['Date']['input'];
 };
@@ -1788,6 +1797,13 @@ export type MutationUpdateEpicArgs = {
 
 export type MutationUpdatePlatformServiceMetadataArgs = {
   input: UpdatePlatformServiceMetadataInput;
+};
+
+
+export type MutationUpdateProductReleaseMarketingArgs = {
+  description: Scalars['String']['input'];
+  id: Scalars['ID']['input'];
+  title: Scalars['String']['input'];
 };
 
 
@@ -4906,6 +4922,24 @@ export type UpdateProductReleaseSectionMutationVariables = Exact<{
 
 
 export type UpdateProductReleaseSectionMutation = { updateProductReleaseSection: { id: string, product: Types.FiligranProduct, description: string, shared_at: any, latestVersion: string | null, epics: Array<{ id: string, title: string }> } };
+
+export type UpdateProductReleaseMarketingMutationVariables = Exact<{
+  id: string;
+  title: string;
+  description: string;
+}>;
+
+
+export type UpdateProductReleaseMarketingMutation = { updateProductReleaseMarketing: { id: string, title: string | null, description: string | null } };
+
+export type PublishProductReleaseMutationVariables = Exact<{
+  id: string;
+  title: string;
+  description: string;
+}>;
+
+
+export type PublishProductReleaseMutation = { publishProductRelease: { id: string, title: string | null, description: string | null } };
 
 export type ProductReleaseEpicFieldsFragment = { id: string, title: string };
 
@@ -11004,6 +11038,68 @@ export const useUpdateProductReleaseSectionMutation = <
 useUpdateProductReleaseSectionMutation.getKey = () => ['UpdateProductReleaseSection'];
 useUpdateProductReleaseSectionMutation.getRootKey = () => ['UpdateProductReleaseSection'] as const;
 useUpdateProductReleaseSectionMutation.fetcher = (client: GraphQLClient, variables: UpdateProductReleaseSectionMutationVariables, headers?: RequestInit['headers']) => fetcher<UpdateProductReleaseSectionMutation, UpdateProductReleaseSectionMutationVariables>(client, UpdateProductReleaseSectionDocument, variables, headers);
+
+export const UpdateProductReleaseMarketingDocument = new TypedDocumentString(`
+    mutation UpdateProductReleaseMarketing($id: ID!, $title: String!, $description: String!) {
+  updateProductReleaseMarketing(id: $id, title: $title, description: $description) {
+    id
+    title
+    description
+  }
+}
+    `);
+
+export const useUpdateProductReleaseMarketingMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<UpdateProductReleaseMarketingMutation, TError, UpdateProductReleaseMarketingMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<UpdateProductReleaseMarketingMutation, TError, UpdateProductReleaseMarketingMutationVariables, TContext>(
+      {
+    mutationKey: ['UpdateProductReleaseMarketing'],
+    mutationFn: (variables?: UpdateProductReleaseMarketingMutationVariables) => fetcher<UpdateProductReleaseMarketingMutation, UpdateProductReleaseMarketingMutationVariables>(client, UpdateProductReleaseMarketingDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+useUpdateProductReleaseMarketingMutation.getKey = () => ['UpdateProductReleaseMarketing'];
+useUpdateProductReleaseMarketingMutation.getRootKey = () => ['UpdateProductReleaseMarketing'] as const;
+useUpdateProductReleaseMarketingMutation.fetcher = (client: GraphQLClient, variables: UpdateProductReleaseMarketingMutationVariables, headers?: RequestInit['headers']) => fetcher<UpdateProductReleaseMarketingMutation, UpdateProductReleaseMarketingMutationVariables>(client, UpdateProductReleaseMarketingDocument, variables, headers);
+
+export const PublishProductReleaseDocument = new TypedDocumentString(`
+    mutation PublishProductRelease($id: ID!, $title: String!, $description: String!) {
+  publishProductRelease(id: $id, title: $title, description: $description) {
+    id
+    title
+    description
+  }
+}
+    `);
+
+export const usePublishProductReleaseMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<PublishProductReleaseMutation, TError, PublishProductReleaseMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<PublishProductReleaseMutation, TError, PublishProductReleaseMutationVariables, TContext>(
+      {
+    mutationKey: ['PublishProductRelease'],
+    mutationFn: (variables?: PublishProductReleaseMutationVariables) => fetcher<PublishProductReleaseMutation, PublishProductReleaseMutationVariables>(client, PublishProductReleaseDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+usePublishProductReleaseMutation.getKey = () => ['PublishProductRelease'];
+usePublishProductReleaseMutation.getRootKey = () => ['PublishProductRelease'] as const;
+usePublishProductReleaseMutation.fetcher = (client: GraphQLClient, variables: PublishProductReleaseMutationVariables, headers?: RequestInit['headers']) => fetcher<PublishProductReleaseMutation, PublishProductReleaseMutationVariables>(client, PublishProductReleaseDocument, variables, headers);
 
 export const DraftProductReleaseDocument = new TypedDocumentString(`
     query DraftProductRelease {

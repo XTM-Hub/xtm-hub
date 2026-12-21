@@ -36,6 +36,12 @@ export const isProductReleaseSectionEditable = (
   editableProducts: ReadonlySet<FiligranProduct>
 ): boolean => !section.shared_at && editableProducts.has(section.product);
 
+export const isProductReleaseMarketingEditable = (
+  sections: readonly Pick<ProductReleaseSectionFieldsFragment, 'shared_at'>[],
+  managesMarketing: boolean
+): boolean =>
+  managesMarketing && sections.every(({ shared_at }) => !!shared_at);
+
 const SectionDescriptionAllowedTags = [
   'p',
   'br',
