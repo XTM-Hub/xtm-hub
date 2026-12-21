@@ -1,3 +1,4 @@
+import { v4 as uuidv4 } from 'uuid';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
@@ -5,18 +6,24 @@ import {
   ProductReleaseStatus,
   Timeline,
 } from '../../__generated__/resolvers-types';
+import { DocumentId } from '../../model/kanel/public/Document';
 import { EpicId, EpicMutator } from '../../model/kanel/public/Epic';
+import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
 import { ADMIN_UUID } from '../../portal.const';
+import { MinIOClient } from '../../thirdparty/minio/client';
 import {
   AlreadyExistsErrorCode,
   BadRequestErrorCode,
 } from '../../utils/error/error.code';
+import { assertUuid } from '../../utils/uuid.util';
 import { ProductReleaseApp } from './product-release.app';
 import {
+  PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
   ProductReleaseProducts,
   ProductReleaseSectionDescriptionMaxLength,
 } from './product-release.const';
 import { ProductReleaseDomain } from './product-release.domain';
+import { productReleaseImageUrl } from './product-release.helper';
 
 const CREATED_AT = new Date('2026-12-01T10:00:00.000Z');
 const EXTERNAL_PUBLISHED_AT = new Date('2026-12-20T10:00:00.000Z');
@@ -403,5 +410,125 @@ describe('updateSection', () => {
       id: section.id,
     });
     expect(saved).toMatchObject({ description: SAVED_DESCRIPTION });
+  });
+});
+
+describe('images missing from a description', () => {
+  const REMOVED_IMAGE_MINIO_NAME = 'removed-release-image';
+
+  const createdReleaseIds: ProductReleaseId[] = [];
+
+  const givenDraft = async (description?: string | null) => {
+    const release = await TestHelper.productRelease.create({
+      status: ProductReleaseStatus.Draft,
+      description,
+    });
+    createdReleaseIds.push(release.id);
+    return release;
+  };
+
+  const givenSectionWithImages = async (
+    description: (keptId: DocumentId) => string
+  ) => {
+    const keptId = assertUuid<DocumentId>(uuidv4());
+    const release = await givenDraft();
+    const section = await TestHelper.productReleaseSection.create({
+      product_release_id: release.id,
+      description: description(keptId),
+    });
+    await TestHelper.productReleaseImage.create(
+      { product_release_section_id: section.id },
+      { id: keptId }
+    );
+    await TestHelper.productReleaseImage.create({
+      product_release_section_id: section.id,
+    });
+    return { section, keptId };
+  };
+
+  const loadImageIds = async () =>
+    (
+      await TestHelper.document.loadAll({
+        type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+      })
+    ).map(({ id }) => id);
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    for (const id of createdReleaseIds.splice(0)) {
+      await TestHelper.productRelease.delete({ id });
+    }
+    await TestHelper.document.delete({
+      type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+    });
+  });
+
+  it('should delete only the section image the description no longer shows when it still shows the other one', async () => {
+    // Given
+    vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
+    const { section, keptId } = await givenSectionWithImages(
+      (id) => `<p><img src="${productReleaseImageUrl(id)}" alt="diagram"></p>`
+    );
+
+    // When
+    await ProductReleaseApp.deleteSectionImagesMissingFromDescription(
+      section.id
+    );
+
+    // Then
+    expect(await loadImageIds()).toEqual([keptId]);
+  });
+
+  it.each([
+    { label: 'no image', description: 'No image left' },
+    { label: 'no description', description: null },
+  ])(
+    'should delete every image of the release when the release shows $label',
+    async ({ description }) => {
+      // Given
+      vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
+      const release = await givenDraft(description);
+      await TestHelper.productReleaseImage.create({
+        product_release_id: release.id,
+      });
+      await TestHelper.productReleaseImage.create({
+        product_release_id: release.id,
+      });
+
+      // When
+      await ProductReleaseApp.deleteReleaseImagesMissingFromDescription(
+        release.id
+      );
+
+      // Then
+      expect(await loadImageIds()).toEqual([]);
+    }
+  );
+
+  it('should delete the stored file of the release image the description no longer shows', async () => {
+    // Given
+    const deleteFile = vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
+    const keptId = assertUuid<DocumentId>(uuidv4());
+    const release = await givenDraft(
+      `![diagram](${productReleaseImageUrl(keptId)})`
+    );
+    await TestHelper.productReleaseImage.create(
+      { product_release_id: release.id },
+      { id: keptId }
+    );
+    await TestHelper.productReleaseImage.create(
+      { product_release_id: release.id },
+      { minio_name: REMOVED_IMAGE_MINIO_NAME }
+    );
+
+    // When
+    await ProductReleaseApp.deleteReleaseImagesMissingFromDescription(
+      release.id
+    );
+
+    // Then
+    expect(deleteFile).toHaveBeenCalledExactlyOnceWith(
+      REMOVED_IMAGE_MINIO_NAME
+    );
   });
 });

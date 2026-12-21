@@ -1,5 +1,8 @@
 import config from 'config';
 import sanitizeHtml from 'sanitize-html';
+import { DocumentId } from '../../model/kanel/public/Document';
+import { assertUuid, isUuid } from '../../utils/uuid.util';
+import { PRODUCT_RELEASE_IMAGE_PATH } from './product-release.const';
 
 const OwnImagePath = /^\/document\/images\/[\w+=-]+\/[\w+=-]+$/;
 const LinkScheme = /^(https?|mailto):/i;
@@ -123,3 +126,17 @@ const ProductReleaseSectionSanitizeOptions: sanitizeHtml.IOptions = {
 
 export const sanitizeSectionDescription = (description: string): string =>
   sanitizeHtml(description, ProductReleaseSectionSanitizeOptions);
+
+const ImageUrlPattern = new RegExp(
+  `${PRODUCT_RELEASE_IMAGE_PATH}/(?<id>[0-9a-fA-F-]{36})`,
+  'g'
+);
+
+export const productReleaseImageUrl = (documentId: DocumentId): string =>
+  `${PRODUCT_RELEASE_IMAGE_PATH}/${documentId}`;
+
+export const extractProductReleaseImageIds = (text: string): DocumentId[] =>
+  [...text.matchAll(ImageUrlPattern)].flatMap(({ groups }) => {
+    const id = groups?.id?.toLowerCase();
+    return id && isUuid(id) ? [assertUuid<DocumentId>(id)] : [];
+  });

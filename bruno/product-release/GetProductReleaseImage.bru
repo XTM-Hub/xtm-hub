@@ -1,0 +1,35 @@
+meta {
+  name: GetProductReleaseImage
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/productRelease/images/{{documentId}}
+  body: none
+  auth: none
+}
+
+headers {
+  x-xtm-hub-token: {{xtm-hub-token}}
+}
+
+docs {
+  Returns a release image (a document of type product_release_image) with its stored image type, Cache-Control:
+  no-store and the sandboxing Content-Security-Policy of stored files. Requires the PRODUCT_RELEASE feature flag.
+
+  Ensure xtm-hub-token and documentId (the uuid of the document) are defined in environment. With the
+  x-xtm-hub-token header, the call is judged on the system token alone (scope READ_PRODUCT_RELEASE_IMAGES). Without it,
+  send the cookie instead (or nothing, for a published release on a public service). The rule follows the status of
+  the image's release:
+  - published: a platform admin or a member of an organization subscribed to the XTM Platform Releases service, or
+    anyone when that service is public
+  - draft: a platform admin or a member holding MANAGE_OPENCTI, MANAGE_OPENAEV, MANAGE_XTMHUB, MANAGE_XTMONE or
+    MANAGE_MARKETING on the XTM Platform Releases service
+
+  Answers:
+  - 200 with the image
+  - 401 when the token is invalid, or without token nor session when the image is not served to anyone
+  - 404 for any other refusal, an id that is not a uuid or a document that is not a release image
+  - 429 when the rate limit is exceeded (300 requests per minute per IP)
+}

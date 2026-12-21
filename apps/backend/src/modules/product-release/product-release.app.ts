@@ -1,11 +1,15 @@
+import { Knex } from 'knex';
 import {
   ProductReleaseConnection,
   ProductReleaseStatus,
   QueryProductReleasesArgs,
 } from '../../__generated__/resolvers-types';
 import { withTransaction } from '../../context/database.context';
+import { DocumentId } from '../../model/kanel/public/Document';
 import { EpicId } from '../../model/kanel/public/Epic';
-import ProductRelease from '../../model/kanel/public/ProductRelease';
+import ProductRelease, {
+  ProductReleaseId,
+} from '../../model/kanel/public/ProductRelease';
 import ProductReleaseSection, {
   ProductReleaseSectionId,
 } from '../../model/kanel/public/ProductReleaseSection';
@@ -16,8 +20,11 @@ import {
   NotFoundErrorCode,
 } from '../../utils/error/error.code';
 import { isUuid } from '../../utils/uuid.util';
+import { DocumentHelper } from '../document/document.helper';
+import { DocumentDomain } from '../document/domain/document.domain';
 import { EpicApp } from '../xtm-platform-roadmap/epic.app';
 import {
+  PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
   ProductReleaseProducts,
   ProductReleaseSectionDescriptionMaxLength,
 } from './product-release.const';
@@ -25,7 +32,10 @@ import {
   ProductReleaseDomain,
   SingleDraftIndexName,
 } from './product-release.domain';
-import { sanitizeSectionDescription } from './product-release.helper';
+import {
+  extractProductReleaseImageIds,
+  sanitizeSectionDescription,
+} from './product-release.helper';
 
 const validateProductReleaseSectionEpicIds = async (
   section: Pick<ProductReleaseSection, 'id' | 'product'>,
@@ -46,6 +56,23 @@ const validateProductReleaseSectionEpicIds = async (
     throw new Error(BadRequestErrorCode.InvalidProductReleaseEpic);
   }
   return uniqueIds;
+};
+
+const deleteImagesMissingFromDescription = async (
+  loadDescription: () => Promise<string | null | undefined>,
+  documentIdsExcept: (keptIds: DocumentId[]) => Knex.QueryBuilder
+) => {
+  const deletedDocuments = await withTransaction(async () => {
+    const description = await loadDescription();
+    return DocumentDomain.deleteDocumentsWhereIdIn(
+      documentIdsExcept(extractProductReleaseImageIds(description ?? ''))
+    );
+  });
+  await DocumentHelper.deleteObsoleteFiles(
+    deletedDocuments.flatMap(({ minio_name }) =>
+      minio_name ? [minio_name] : []
+    )
+  );
 };
 
 const MIN_PRODUCT_RELEASES_PAGE_SIZE = 1;
@@ -154,4 +181,37 @@ export const ProductReleaseApp = {
     'status' | 'created_at' | 'external_published_at'
   >) =>
     status === ProductReleaseStatus.Draft ? created_at : external_published_at,
+
+  loadImage: (documentId: DocumentId) =>
+    DocumentDomain.loadDocumentBy({
+      id: documentId,
+      type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+    }),
+
+  loadStatusOfReleaseOfImage: (documentId: DocumentId) =>
+    ProductReleaseDomain.loadStatusOfReleaseOfImage(documentId),
+
+  deleteSectionImagesMissingFromDescription: (
+    sectionId: ProductReleaseSectionId
+  ) =>
+    deleteImagesMissingFromDescription(
+      async () =>
+        (await ProductReleaseDomain.loadSectionById(sectionId))?.description,
+      (keptIds) =>
+        ProductReleaseDomain.loadSectionDocumentIdsExcept(sectionId, keptIds)
+    ),
+
+  deleteReleaseImagesMissingFromDescription: (
+    productReleaseId: ProductReleaseId
+  ) =>
+    deleteImagesMissingFromDescription(
+      async () =>
+        (await ProductReleaseDomain.loadProductReleaseById(productReleaseId))
+          ?.description,
+      (keptIds) =>
+        ProductReleaseDomain.loadReleaseDocumentIdsExcept(
+          productReleaseId,
+          keptIds
+        )
+    ),
 };
