@@ -1,4 +1,5 @@
 import type { Express, Request, Response } from 'express';
+import { toGlobalId } from 'graphql-relay/node/node.js';
 import { Readable } from 'stream';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../../tests/helper/test.helper';
@@ -50,15 +51,17 @@ const getImageHandler = (): Handler => {
 
 const buildRequest = ({
   documentId,
+  encodedId = toGlobalId('Document', documentId ?? ''),
   headers = {},
   sessionUser,
 }: {
-  documentId: string;
+  documentId?: string;
+  encodedId?: string;
   headers?: Record<string, string>;
   sessionUser?: UserLoadUserBy;
 }): Request =>
   ({
-    params: { documentId },
+    params: { documentId: encodedId },
     headers,
     header: (name: string) => headers[name.toLowerCase()],
     session: { user: sessionUser },
@@ -301,10 +304,10 @@ describe('productReleaseImageEndpoint', () => {
       },
     },
     {
-      label: 'a platform admin asks for an id that is not a uuid',
+      label: 'a platform admin asks for an id that is not an encoded id',
       buildRequestOf: async () =>
         buildRequest({
-          documentId: NOT_A_UUID,
+          encodedId: NOT_A_UUID,
           sessionUser: await givenPlatformAdmin(),
         }),
     },

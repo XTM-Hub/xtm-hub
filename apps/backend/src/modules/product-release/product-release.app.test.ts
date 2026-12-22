@@ -829,7 +829,7 @@ describe('release marketing', () => {
           event: 'product_release_published',
           payload: {
             title: MARKETING_TITLE,
-            description: `![diagram](${BASE_URL_FRONT}/productRelease/images/${imageId})`,
+            description: `![diagram](${BASE_URL_FRONT}${productReleaseImageUrl(imageId)})`,
             release_link: `${BASE_URL_FRONT}/cybersecurity-solutions/xtm-platform-releases?releaseId=${release.id}`,
           },
         }
