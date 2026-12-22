@@ -26,6 +26,7 @@ import Document from '../../../model/kanel/public/Document';
 import { OrganizationId } from '../../../model/kanel/public/Organization';
 import { ServiceInstanceId } from '../../../model/kanel/public/ServiceInstance';
 import { UserLoadUserBy } from '../../../model/user';
+import { PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE } from '../../../modules/product-release/product-release.const';
 import { UserServiceCapabilityHelper } from '../../../modules/security-management/user-service-capability/user-service-capability.helper';
 import { TelemetryApp } from '../../../modules/telemetry/telemetry.app';
 import { CAPABILITY_BYPASS } from '../../../portal.const';
@@ -646,6 +647,23 @@ describe('document file routes access', () => {
       const image = await createDocument(instanceId, {
         ...imageOverrides,
         status: DocumentStatus.Draft,
+      });
+
+      // When
+      const res = await callImage(instanceId, image.id);
+
+      // Then
+      expect(res.status).toHaveBeenCalledWith(404);
+      expect(res.json).toHaveBeenCalledExactlyOnceWith(NOT_FOUND_BODY);
+      expect(downloadFileMock).not.toHaveBeenCalled();
+    });
+
+    it('should refuse a release image of the public service instance in the path', async () => {
+      // Given
+      const instanceId = SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID;
+      const image = await createDocument(instanceId, {
+        ...imageOverrides,
+        type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
       });
 
       // When

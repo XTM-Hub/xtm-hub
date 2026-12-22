@@ -22,6 +22,8 @@ import { DocumentId } from '../../model/kanel/public/Document';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { PortalContext } from '../../model/portal-context';
 import { MinIOClient } from '../../thirdparty/minio/client';
+import { ErrorCode } from '../../utils/error/error.code';
+import { PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE } from '../product-release/product-release.const';
 import { OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE } from '../shareable-resource/opencti/custom-dashboard/custom-dashboard.model';
 import {
   CsvFeed,
@@ -276,5 +278,28 @@ describe('increment shared counter', () => {
       resource_id: documentId,
       resource_title: 'Csv Feed',
     });
+  });
+
+  it('should refuse to share a release image and send no telemetry event', async () => {
+    // Given
+    const releaseImage = await TestHelper.document.create({
+      type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+      mime_type: 'image/png',
+      minio_name: 'release-image',
+    });
+    const telemetrySpy = vi
+      .spyOn(TelemetryApp, 'sendTelemetryEvent')
+      .mockResolvedValue();
+
+    // When
+    const share = documentResolver.Mutation.incrementShareNumberDocument(
+      {},
+      { documentId: releaseImage.id },
+      {}
+    );
+
+    // Then
+    await expect(share).rejects.toThrow(ErrorCode.DocumentNotFound);
+    expect(telemetrySpy).not.toHaveBeenCalled();
   });
 });
