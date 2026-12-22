@@ -1,6 +1,12 @@
 'use client';
 import { NO_VALUE } from '@/components/product-release/ProductReleaseGithubReleases';
 import type { ProductReleaseFormValues } from '@/components/product-release/product-release-form.schema';
+import {
+  ProductReleaseImageAcceptTypes,
+  ProductReleaseImageMaxSize,
+  type TrackImageUpload,
+  uploadProductReleaseSectionImage,
+} from '@/components/product-release/product-release-image-upload';
 import { AppCombobox } from '@/components/ui/AppCombobox';
 import { FieldInfoTip } from '@/components/ui/FieldInfoTip';
 import { FormField } from '@/components/ui/form';
@@ -22,6 +28,7 @@ const DescriptionHeight = 88;
 interface ProductReleaseSectionFieldsProps {
   section: ProductReleaseSectionFieldsFragment;
   editable: boolean;
+  trackImageUpload: TrackImageUpload;
 }
 
 const SelectableEpics = ({
@@ -122,10 +129,17 @@ const ReadOnlyGithubReleases = ({
 export const ProductReleaseSectionFields = ({
   section,
   editable,
+  trackImageUpload,
 }: ProductReleaseSectionFieldsProps) => {
   const t = useTranslate();
   const { control } = useFormContext<ProductReleaseFormValues>();
-  const labels = useMemo(() => getRichTextFieldLabels(t), [t]);
+  const labels = useMemo(
+    () => ({
+      ...getRichTextFieldLabels(t),
+      imageRejectedFormat: t('ProductRelease.Form.ImageRejectedFormat'),
+    }),
+    [t]
+  );
   const descriptionLabelId = useId();
 
   return (
@@ -161,6 +175,13 @@ export const ProductReleaseSectionFields = ({
               taskList={false}
               sourceHtml={false}
               labels={labels}
+              onImageUpload={(file) =>
+                trackImageUpload(() =>
+                  uploadProductReleaseSectionImage(section.id, file)
+                )
+              }
+              acceptImageTypes={ProductReleaseImageAcceptTypes}
+              maxImageSize={ProductReleaseImageMaxSize}
             />
           </div>
         )}

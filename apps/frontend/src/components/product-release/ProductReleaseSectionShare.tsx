@@ -22,6 +22,7 @@ interface ProductReleaseSectionShareProps {
   editable: boolean;
   description: string;
   epicCount: number;
+  isUploadingImage: boolean;
   beforeShare: () => Promise<boolean>;
 }
 
@@ -36,6 +37,7 @@ export const ProductReleaseSectionShare = ({
   editable,
   description,
   epicCount,
+  isUploadingImage,
   beforeShare,
 }: ProductReleaseSectionShareProps) => {
   const t = useTranslate();
@@ -115,6 +117,16 @@ export const ProductReleaseSectionShare = ({
     return null;
   }
 
+  const getShareDisabledReason = () => {
+    if (!hasContent(description, epicCount)) {
+      return t('ProductRelease.Section.ShareDisabledReason');
+    }
+    if (isUploadingImage) {
+      return t('ProductRelease.Form.ImageUploading');
+    }
+    return undefined;
+  };
+
   const shareButton = (
     <Button
       {...analyticsId('release_teams_share_open')}
@@ -131,10 +143,10 @@ export const ProductReleaseSectionShare = ({
     </Button>
   );
 
-  if (!hasContent(description, epicCount)) {
+  const disabledReason = getShareDisabledReason();
+  if (disabledReason) {
     return (
-      <DisabledActionTooltip
-        reason={t('ProductRelease.Section.ShareDisabledReason')}>
+      <DisabledActionTooltip reason={disabledReason}>
         <Button
           type="button"
           priority="secondary"

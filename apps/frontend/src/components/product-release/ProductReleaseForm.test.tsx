@@ -11,7 +11,7 @@ import {
   useUpdateProductReleaseMarketingMutation,
   useUpdateProductReleaseSectionMutation,
 } from '@graphql/generated';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ProductReleaseDescriptionMaxLength,
@@ -25,6 +25,20 @@ const { showSnackbarMock } = vi.hoisted(() => ({ showSnackbarMock: vi.fn() }));
 vi.mock('@/components/ui/snackbar/snackbar-store', () => ({
   showSnackbar: showSnackbarMock,
 }));
+
+const { uploadMarketingImageMock } = vi.hoisted(() => ({
+  uploadMarketingImageMock:
+    vi.fn<(id: string, file: File) => Promise<string>>(),
+}));
+
+vi.mock('./product-release-image-upload', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('./product-release-image-upload')>();
+  return {
+    ...actual,
+    uploadProductReleaseMarketingImage: uploadMarketingImageMock,
+  };
+});
 
 vi.mock('@graphql/generated', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@graphql/generated')>();
@@ -784,5 +798,81 @@ describe('ProductReleaseForm', () => {
         description: `Error.Server.${PUBLISH_ERROR}`,
       })
     );
+  });
+
+  describe('while an image is uploading', () => {
+    const IMAGE_URL =
+      '/productRelease/images/RG9jdW1lbnQ6N2IyZTNjNGQtNWU2Zi00YTcwLThjOGQtOWUwZjFhMmIzYzRk';
+
+    const findImageInput = () => {
+      const input =
+        document.querySelector<HTMLInputElement>('input[type="file"]');
+      if (!input) {
+        throw new Error('The marketing field has no image input');
+      }
+      return input;
+    };
+
+    const givenPendingUpload = async () => {
+      let resolveUpload: (url: string) => void = () => undefined;
+      uploadMarketingImageMock.mockReturnValue(
+        new Promise<string>((resolve) => {
+          resolveUpload = resolve;
+        })
+      );
+      const { user } = renderForm(SHARED_SECTIONS, [], {
+        managesMarketing: true,
+        marketing: { title: RELEASE_TITLE, description: RELEASE_DESCRIPTION },
+      });
+      await user.upload(
+        findImageInput(),
+        new File(['x'], 'diagram.png', { type: 'image/png' })
+      );
+      return { resolveUpload };
+    };
+
+    it('should disable Save draft and Publish until the image is stored', async () => {
+      // Given
+      const { resolveUpload } = await givenPendingUpload();
+
+      // Then
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: SAVE_DRAFT })).toBeDisabled()
+      );
+      expect(screen.getByRole('button', { name: PUBLISH })).toBeDisabled();
+
+      // When
+      await act(async () => resolveUpload(IMAGE_URL));
+
+      // Then
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: SAVE_DRAFT })).toBeEnabled()
+      );
+      expect(screen.getByRole('button', { name: PUBLISH })).toBeEnabled();
+      expect(uploadMarketingImageMock).toHaveBeenCalledExactlyOnceWith(
+        'release-draft',
+        expect.any(File)
+      );
+    });
+
+    it('should enable Save draft again when the upload fails', async () => {
+      // Given
+      uploadMarketingImageMock.mockRejectedValue(new Error('UPLOAD_FAILED'));
+      const { user } = renderForm(SHARED_SECTIONS, [], {
+        managesMarketing: true,
+        marketing: { title: RELEASE_TITLE, description: RELEASE_DESCRIPTION },
+      });
+
+      // When
+      await user.upload(
+        findImageInput(),
+        new File(['x'], 'diagram.png', { type: 'image/png' })
+      );
+
+      // Then
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: SAVE_DRAFT })).toBeEnabled()
+      );
+    });
   });
 });

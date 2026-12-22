@@ -2955,6 +2955,8 @@
       "SheetTitle": "Créer une release",
       "SaveDraft": "Enregistrer le brouillon",
       "SectionShared": "Cette section produit a déjà été partagée et ne peut plus être modifiée.",
+      "ImageUploading": "Une image est en cours de téléversement. Attendez qu'il se termine.",
+      "ImageRejectedFormat": "Format de fichier non pris en charge. Utilisez JPG, PNG ou GIF.",
       "MissingProductCapability": "Vous devez avoir le rôle Manage {product} sur XTM Platform Releases pour modifier cette section produit.",
       "Product": "Produit",
       "DraftStatus": "Brouillon",

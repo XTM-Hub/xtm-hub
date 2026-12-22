@@ -2955,6 +2955,8 @@
       "SheetTitle": "Create a release",
       "SaveDraft": "Save draft",
       "SectionShared": "This product section has already been shared and can no longer be edited.",
+      "ImageUploading": "An image is still uploading. Wait for it to finish.",
+      "ImageRejectedFormat": "File format not supported. Use JPG, PNG or GIF.",
       "MissingProductCapability": "You need the Manage {product} role on XTM Platform Releases to edit this product section.",
       "Product": "Product",
       "DraftStatus": "Draft",

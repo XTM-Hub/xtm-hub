@@ -2955,6 +2955,8 @@
       "SheetTitle": "リリースを作成",
       "SaveDraft": "下書きを保存",
       "SectionShared": "この製品セクションはすでに共有されているため、編集できません。",
+      "ImageUploading": "画像をアップロードしています。完了するまでお待ちください。",
+      "ImageRejectedFormat": "ファイル形式はサポートされていません。JPG、PNG、GIF を使用してください。",
       "MissingProductCapability": "この製品セクションを編集するには、XTM Platform Releases で Manage {product} ロールが必要です。",
       "Product": "製品",
       "DraftStatus": "下書き",

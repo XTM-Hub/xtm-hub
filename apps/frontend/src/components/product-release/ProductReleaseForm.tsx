@@ -3,6 +3,7 @@ import {
   productReleaseFormSchema,
   type ProductReleaseFormValues,
 } from '@/components/product-release/product-release-form.schema';
+import { type TrackImageUpload } from '@/components/product-release/product-release-image-upload';
 import { showProductReleaseError } from '@/components/product-release/product-release-snackbar';
 import {
   isProductReleaseMarketingEditable,
@@ -163,6 +164,20 @@ export const ProductReleaseForm = ({
 
   const isBusy = isSaving || isSavingMarketing || isPublishing;
 
+  const [pendingImageUploads, setPendingImageUploads] = useState(0);
+  const isUploadingImage = pendingImageUploads > 0;
+  const trackImageUpload: TrackImageUpload = async (startUpload) => {
+    if (isBusy) {
+      throw new Error('PRODUCT_RELEASE_SAVE_IN_PROGRESS');
+    }
+    setPendingImageUploads((count) => count + 1);
+    try {
+      return await startUpload();
+    } finally {
+      setPendingImageUploads((count) => count - 1);
+    }
+  };
+
   const { dirtyFields } = form.formState;
   const watchedSections = useWatch({ control: form.control, name: 'sections' });
   const changedSections = sections.filter(
@@ -291,12 +306,23 @@ export const ProductReleaseForm = ({
 
   const canSaveDraft = isMarketingEditable || sectionsToSave.length > 0;
 
+  const getSaveDisabledReason = () => {
+    if (activeSection && !canSaveDraft) {
+      return readOnlyReason(activeSection);
+    }
+    if (isUploadingImage) {
+      return t('ProductRelease.Form.ImageUploading');
+    }
+    return undefined;
+  };
+  const saveDisabledReason = getSaveDisabledReason();
+
   const saveButton = (
     <Button
       {...analyticsId('release_draft_submit')}
       priority="secondary"
       type="submit"
-      disabled={!canSaveDraft || isBusy}>
+      disabled={!canSaveDraft || isBusy || isUploadingImage}>
       {t('ProductRelease.Form.SaveDraft')}
     </Button>
   );
@@ -310,6 +336,9 @@ export const ProductReleaseForm = ({
     }
     if (!title.trim() || !description.trim()) {
       return t('ProductRelease.Publish.MarketingIncomplete');
+    }
+    if (isUploadingImage) {
+      return t('ProductRelease.Form.ImageUploading');
     }
     return undefined;
   };
@@ -343,7 +372,11 @@ export const ProductReleaseForm = ({
       <Form {...form}>
         <DrawerBody asChild>
           <form onSubmit={form.handleSubmit(handleSubmit)}>
-            <ProductReleaseMarketingFields editable={isMarketingEditable} />
+            <ProductReleaseMarketingFields
+              productReleaseId={release.id}
+              editable={isMarketingEditable}
+              trackImageUpload={trackImageUpload}
+            />
             <Separator />
             {activeSection && (
               <section className="flex flex-col gap-4">
@@ -382,6 +415,7 @@ export const ProductReleaseForm = ({
                           section,
                           editableProducts
                         )}
+                        trackImageUpload={trackImageUpload}
                       />
                       <div className="flex justify-end">
                         <ProductReleaseSectionShare
@@ -396,6 +430,7 @@ export const ProductReleaseForm = ({
                           epicCount={
                             watchedSections?.[section.id]?.epicIds?.length ?? 0
                           }
+                          isUploadingImage={isUploadingImage}
                           beforeShare={() => saveBeforeShare(section)}
                         />
                       </div>
@@ -406,8 +441,8 @@ export const ProductReleaseForm = ({
             )}
             <Separator className="mt-auto" />
             <DrawerFooter className="mt-0">
-              {activeSection && !canSaveDraft ? (
-                <DisabledActionTooltip reason={readOnlyReason(activeSection)}>
+              {saveDisabledReason ? (
+                <DisabledActionTooltip reason={saveDisabledReason}>
                   {saveButton}
                 </DisabledActionTooltip>
               ) : (
