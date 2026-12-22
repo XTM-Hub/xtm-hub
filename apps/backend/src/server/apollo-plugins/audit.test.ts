@@ -865,6 +865,8 @@ describe('the audited mutations', () => {
     'deleteEpic',
     'createProductRelease',
     'updateProductReleaseSection',
+    'uploadProductReleaseSectionImage',
+    'uploadProductReleaseMarketingImage',
     'updateProductReleaseMarketing',
     'publishProductRelease',
     'shareProductReleaseSection',

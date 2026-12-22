@@ -1,6 +1,9 @@
 import config from 'config';
+import { FileUpload } from 'graphql-upload/processRequest.mjs';
+import { Readable } from 'stream';
 import { v4 as uuidv4 } from 'uuid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { WEBP_CONTENT } from '../../../tests/helper/image-upload.fixture';
 import type { Cleanup } from '../../../tests/helper/test.helper';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
@@ -28,12 +31,14 @@ import {
   UnknownErrorCode,
 } from '../../utils/error/error.code';
 import { assertUuid } from '../../utils/uuid.util';
+import { Upload } from '../document/document.uploads.helper';
 import { DocumentDomain } from '../document/domain/document.domain';
 import { ProductReleaseApp } from './product-release.app';
 import {
   PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
   ProductReleaseDescriptionMaxLength,
   ProductReleaseFirstShareBaselineVersion,
+  ProductReleaseImageMaxBytes,
   ProductReleaseProducts,
   ProductReleaseSectionDescriptionMaxLength,
   ProductReleaseTitleMaxLength,
@@ -41,6 +46,7 @@ import {
 import { ProductReleaseDomain } from './product-release.domain';
 import {
   buildProductReleaseLink,
+  extractProductReleaseImageIds,
   productReleaseImageUrl,
 } from './product-release.helper';
 
@@ -1541,6 +1547,372 @@ describe('shareSection', () => {
       expect(
         queuedPayloads('product_release_ready_for_marketing')
       ).toHaveLength(1);
+    });
+  });
+});
+
+describe('image upload', () => {
+  const PNG_BYTES = Buffer.from([
+    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00,
+  ]);
+  const SVG_BYTES = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>');
+  const STORED_MINIO_NAME = 'stored-release-image';
+
+  const createdReleaseIds: ProductReleaseId[] = [];
+
+  const givenUpload = (
+    mimetype = 'image/png',
+    bytes: Buffer = PNG_BYTES
+  ): Upload => {
+    const file = {
+      filename: 'diagram.png',
+      mimetype,
+      encoding: '7bit',
+      createReadStream: () => Readable.from([bytes]),
+    } as FileUpload;
+    return { file, promise: Promise.resolve(file) };
+  };
+
+  const givenRelease = async (sharedAt: (Date | null)[]) => {
+    const release = await TestHelper.productRelease.create({
+      status: ProductReleaseStatus.Draft,
+    });
+    createdReleaseIds.push(release.id);
+    const sections = [];
+    for (const [index, shared_at] of sharedAt.entries()) {
+      sections.push(
+        await TestHelper.productReleaseSection.create({
+          product_release_id: release.id,
+          product: ProductReleaseProducts[index],
+          shared_at,
+        })
+      );
+    }
+    return { release, sections };
+  };
+
+  const loadImageIds = async () =>
+    (
+      await TestHelper.document.loadAll({
+        type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+      })
+    ).map(({ id }) => id);
+
+  beforeEach(() => {
+    vi.spyOn(MinIOClient, 'sendFile').mockResolvedValue({
+      minioName: STORED_MINIO_NAME,
+    } as Awaited<ReturnType<typeof MinIOClient.sendFile>>);
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    for (const id of createdReleaseIds.splice(0)) {
+      await TestHelper.productRelease.delete({ id });
+    }
+    await TestHelper.document.delete({
+      type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+    });
+  });
+
+  describe('uploadSectionImage', () => {
+    it('should return the url the clean-up reads and link the image to the section', async () => {
+      // Given
+      const {
+        sections: [section],
+      } = await givenRelease([null]);
+
+      // When
+      const url = await ProductReleaseApp.uploadSectionImage(
+        section!.id,
+        givenUpload()
+      );
+
+      // Then
+      const [imageId] = await loadImageIds();
+      expect(url).toBe(productReleaseImageUrl(imageId!));
+      expect(extractProductReleaseImageIds(`<img src="${url}">`)).toEqual([
+        imageId,
+      ]);
+      expect(
+        await TestHelper.productReleaseSectionDocument.loadAll({
+          product_release_section_id: section!.id,
+        })
+      ).toMatchObject([
+        { product_release_section_id: section!.id, document_id: imageId },
+      ]);
+    });
+
+    it('should store the image under a generated name, not the one the client sent', async () => {
+      // Given
+      const {
+        sections: [section],
+      } = await givenRelease([null]);
+
+      // When
+      await ProductReleaseApp.uploadSectionImage(section!.id, givenUpload());
+
+      // Then
+      const [file] = vi.mocked(MinIOClient.sendFile).mock.calls[0]!;
+      expect(file.filename).toMatch(/^[0-9a-f-]{36}\.png$/);
+      const [image] = await TestHelper.document.loadAll({
+        type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+      });
+      expect(image!.file_name).toBe(file.filename);
+    });
+
+    it('should refuse the image and delete it when the section is shared right after the image is linked', async () => {
+      // Given
+      const {
+        sections: [section],
+      } = await givenRelease([null]);
+      const deleteFile = vi
+        .spyOn(MinIOClient, 'deleteFile')
+        .mockResolvedValue();
+      const insertLink = ProductReleaseDomain.insertImageLinkOfEditableSection;
+      vi.spyOn(
+        ProductReleaseDomain,
+        'insertImageLinkOfEditableSection'
+      ).mockImplementation(async (sectionId, documentId) => {
+        const linked = await insertLink(sectionId, documentId);
+        await ProductReleaseDomain.markEditableSectionShared(sectionId);
+        return linked;
+      });
+
+      // When
+      const upload = ProductReleaseApp.uploadSectionImage(
+        section!.id,
+        givenUpload()
+      );
+
+      // Then
+      await expect(upload).rejects.toThrow(
+        BadRequestErrorCode.ProductReleaseSectionShared
+      );
+      expect(await loadImageIds()).toEqual([]);
+      expect(deleteFile).toHaveBeenCalledExactlyOnceWith(STORED_MINIO_NAME);
+    });
+
+    it.each([
+      {
+        label: 'a section that is shared',
+        given: async () => {
+          const {
+            sections: [section],
+          } = await givenRelease([SHARED_AT]);
+          return section!.id;
+        },
+        code: BadRequestErrorCode.ProductReleaseSectionShared,
+      },
+      {
+        label: 'a section that does not exist',
+        given: async () => assertUuid<ProductReleaseSectionId>(uuidv4()),
+        code: NotFoundErrorCode.NotFound,
+      },
+    ])(
+      'should refuse $label, keep no image and delete the stored file',
+      async ({ given, code }) => {
+        // Given
+        const sectionId = await given();
+        const deleteFile = vi
+          .spyOn(MinIOClient, 'deleteFile')
+          .mockResolvedValue();
+
+        // When
+        const upload = ProductReleaseApp.uploadSectionImage(
+          sectionId,
+          givenUpload()
+        );
+
+        // Then
+        await expect(upload).rejects.toThrow(code);
+        expect(await loadImageIds()).toEqual([]);
+        expect(deleteFile).toHaveBeenCalledExactlyOnceWith(STORED_MINIO_NAME);
+      }
+    );
+
+    it.each([
+      {
+        label: 'an SVG',
+        mimetype: 'image/svg+xml',
+        bytes: SVG_BYTES,
+      },
+      {
+        label: 'a WebP image',
+        mimetype: 'image/webp',
+        bytes: WEBP_CONTENT,
+      },
+      {
+        label: 'a file whose bytes are not a picture',
+        mimetype: 'image/png',
+        bytes: Buffer.from('not a picture'),
+      },
+    ])('should refuse $label before storing anything', async (data) => {
+      // Given
+      const {
+        sections: [section],
+      } = await givenRelease([null]);
+
+      // When
+      const upload = ProductReleaseApp.uploadSectionImage(
+        section!.id,
+        givenUpload(data.mimetype, data.bytes)
+      );
+
+      // Then
+      await expect(upload).rejects.toThrow(
+        BadRequestErrorCode.InvalidImageFile
+      );
+      expect(MinIOClient.sendFile).not.toHaveBeenCalled();
+    });
+  });
+
+  it('should refuse an image over the size limit and keep no image', async () => {
+    // Given
+    const {
+      sections: [section],
+    } = await givenRelease([null]);
+    vi.spyOn(MinIOClient, 'sendFile').mockImplementation(async (file) => {
+      for await (const chunk of file.createReadStream()) {
+        void chunk;
+      }
+      return { minioName: STORED_MINIO_NAME };
+    });
+    vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
+    const oversized = Buffer.concat([
+      PNG_BYTES,
+      Buffer.alloc(ProductReleaseImageMaxBytes),
+    ]);
+
+    // When
+    const upload = ProductReleaseApp.uploadSectionImage(
+      section!.id,
+      givenUpload('image/png', oversized)
+    );
+
+    // Then
+    await expect(upload).rejects.toThrow(BadRequestErrorCode.InvalidImageFile);
+    expect(await loadImageIds()).toEqual([]);
+  });
+
+  describe('uploadMarketingImage', () => {
+    it('should link the image to the release when every section is shared', async () => {
+      // Given
+      const { release } = await givenRelease([SHARED_AT, SHARED_AT]);
+
+      // When
+      const url = await ProductReleaseApp.uploadMarketingImage(
+        release.id,
+        givenUpload()
+      );
+
+      // Then
+      const [imageId] = await loadImageIds();
+      expect(url).toBe(productReleaseImageUrl(imageId!));
+      expect(
+        await TestHelper.productReleaseDocument.loadAll({
+          product_release_id: release.id,
+        })
+      ).toMatchObject([
+        { product_release_id: release.id, document_id: imageId },
+      ]);
+    });
+
+    it('should refuse the image and delete it when the release is published right after the image is linked', async () => {
+      // Given
+      const { release } = await givenRelease([SHARED_AT, SHARED_AT]);
+      const deleteFile = vi
+        .spyOn(MinIOClient, 'deleteFile')
+        .mockResolvedValue();
+      const insertLink = ProductReleaseDomain.insertImageLinkOfFullySharedDraft;
+      vi.spyOn(
+        ProductReleaseDomain,
+        'insertImageLinkOfFullySharedDraft'
+      ).mockImplementation(async (releaseId, documentId) => {
+        const linked = await insertLink(releaseId, documentId);
+        await ProductReleaseDomain.publishFullySharedDraft(releaseId, {
+          title: 'Release',
+          description: 'Description',
+        });
+        return linked;
+      });
+
+      // When
+      const upload = ProductReleaseApp.uploadMarketingImage(
+        release.id,
+        givenUpload()
+      );
+
+      // Then
+      await expect(upload).rejects.toThrow(
+        BadRequestErrorCode.ProductReleasePublished
+      );
+      expect(await loadImageIds()).toEqual([]);
+      expect(deleteFile).toHaveBeenCalledExactlyOnceWith(STORED_MINIO_NAME);
+    });
+
+    it('should refuse the image when a section is not shared', async () => {
+      // Given
+      const { release } = await givenRelease([SHARED_AT, null]);
+      vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
+
+      // When
+      const upload = ProductReleaseApp.uploadMarketingImage(
+        release.id,
+        givenUpload()
+      );
+
+      // Then
+      await expect(upload).rejects.toThrow(
+        BadRequestErrorCode.ProductReleaseSectionsNotShared
+      );
+      expect(await loadImageIds()).toEqual([]);
+    });
+  });
+
+  describe('updateSection', () => {
+    it('should delete the image the saved description no longer shows', async () => {
+      // Given
+      vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
+      const {
+        sections: [section],
+      } = await givenRelease([null]);
+      const keptUrl = await ProductReleaseApp.uploadSectionImage(
+        section!.id,
+        givenUpload()
+      );
+      await ProductReleaseApp.uploadSectionImage(section!.id, givenUpload());
+      const [keptId] = extractProductReleaseImageIds(keptUrl);
+
+      // When
+      await ProductReleaseApp.updateSection({
+        id: section!.id,
+        description: `<p><img src="${keptUrl}"></p>`,
+        epicIds: [],
+      });
+
+      // Then
+      expect(await loadImageIds()).toEqual([keptId]);
+    });
+
+    it('should save the description when the image clean-up fails', async () => {
+      // Given
+      const {
+        sections: [section],
+      } = await givenRelease([null]);
+      vi.spyOn(
+        ProductReleaseApp,
+        'deleteSectionImagesMissingFromDescription'
+      ).mockRejectedValue(new Error('clean-up failed'));
+
+      // When
+      const updated = await ProductReleaseApp.updateSection({
+        id: section!.id,
+        description: '<p>Saved</p>',
+        epicIds: [],
+      });
+
+      // Then
+      expect(updated.description).toBe('<p>Saved</p>');
     });
   });
 });
