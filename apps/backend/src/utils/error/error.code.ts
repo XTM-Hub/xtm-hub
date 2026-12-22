@@ -123,6 +123,11 @@ export enum BadRequestErrorCode {
   ProductReleaseSectionShared = 'PRODUCT_RELEASE_SECTION_SHARED',
   ProductReleaseSectionDescriptionTooLong = 'PRODUCT_RELEASE_SECTION_DESCRIPTION_TOO_LONG',
   InvalidProductReleaseEpic = 'INVALID_PRODUCT_RELEASE_EPIC',
+  ProductReleasePublished = 'PRODUCT_RELEASE_PUBLISHED',
+  ProductReleaseSectionsNotShared = 'PRODUCT_RELEASE_SECTIONS_NOT_SHARED',
+  ProductReleaseTitleTooLong = 'PRODUCT_RELEASE_TITLE_TOO_LONG',
+  ProductReleaseDescriptionTooLong = 'PRODUCT_RELEASE_DESCRIPTION_TOO_LONG',
+  ProductReleaseMarketingIncomplete = 'PRODUCT_RELEASE_MARKETING_INCOMPLETE',
 }
 
 export enum UnknownErrorCode {

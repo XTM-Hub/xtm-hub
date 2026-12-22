@@ -1,3 +1,4 @@
+import config from 'config';
 import { v4 as uuidv4 } from 'uuid';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
@@ -11,16 +12,22 @@ import { EpicId, EpicMutator } from '../../model/kanel/public/Epic';
 import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
 import { ADMIN_UUID } from '../../portal.const';
 import { MinIOClient } from '../../thirdparty/minio/client';
+import { PgBossProducer } from '../../thirdparty/pgboss/producer';
+import { TEAMS_NOTIFICATION_QUEUES } from '../../thirdparty/pgboss/teams-notification.jobs';
 import {
   AlreadyExistsErrorCode,
   BadRequestErrorCode,
+  NotFoundErrorCode,
 } from '../../utils/error/error.code';
 import { assertUuid } from '../../utils/uuid.util';
+import { DocumentDomain } from '../document/domain/document.domain';
 import { ProductReleaseApp } from './product-release.app';
 import {
   PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+  ProductReleaseDescriptionMaxLength,
   ProductReleaseProducts,
   ProductReleaseSectionDescriptionMaxLength,
+  ProductReleaseTitleMaxLength,
 } from './product-release.const';
 import { ProductReleaseDomain } from './product-release.domain';
 import { productReleaseImageUrl } from './product-release.helper';
@@ -30,6 +37,7 @@ const EXTERNAL_PUBLISHED_AT = new Date('2026-12-20T10:00:00.000Z');
 const SHARED_AT = new Date('2026-12-10T10:00:00.000Z');
 const SAVED_DESCRIPTION = '<p>Saved</p>';
 const UNKNOWN_EPIC_ID = '0f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b';
+const BASE_URL_FRONT = config.get<string>('base_url_front');
 
 describe('loadPublishedProductReleases', () => {
   afterEach(() => {
@@ -531,4 +539,401 @@ describe('images missing from a description', () => {
       REMOVED_IMAGE_MINIO_NAME
     );
   });
+});
+
+describe('release marketing', () => {
+  const MARKETING_TITLE = 'December release';
+  const MARKETING_DESCRIPTION = '## What is new';
+  const PUBLISHED_AT = new Date('2026-12-21T09:00:00.000Z');
+
+  const createdReleaseIds: ProductReleaseId[] = [];
+
+  const givenRelease = async ({
+    status = ProductReleaseStatus.Draft,
+    sharedAt = [SHARED_AT, SHARED_AT],
+    description = null,
+  }: {
+    status?: ProductReleaseStatus;
+    sharedAt?: (Date | null)[];
+    description?: string | null;
+  } = {}) => {
+    const release = await TestHelper.productRelease.create({
+      status,
+      description,
+      external_published_at:
+        status === ProductReleaseStatus.Published
+          ? EXTERNAL_PUBLISHED_AT
+          : null,
+    });
+    createdReleaseIds.push(release.id);
+    for (const [index, shared_at] of sharedAt.entries()) {
+      await TestHelper.productReleaseSection.create({
+        product_release_id: release.id,
+        product: ProductReleaseProducts[index],
+        shared_at,
+      });
+    }
+    return release;
+  };
+
+  const givenReleaseShowingImage = async () => {
+    const imageId = assertUuid<DocumentId>(uuidv4());
+    const release = await givenRelease({
+      description: `![diagram](${productReleaseImageUrl(imageId)})`,
+    });
+    await TestHelper.productReleaseImage.create(
+      { product_release_id: release.id },
+      { id: imageId }
+    );
+    return release;
+  };
+
+  const loadImageIds = async () =>
+    (
+      await TestHelper.document.loadAll({
+        type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+      })
+    ).map(({ id }) => id);
+
+  const refusals = [
+    {
+      label: 'a section of the release is not shared',
+      given: () => givenRelease({ sharedAt: [SHARED_AT, null] }),
+      code: BadRequestErrorCode.ProductReleaseSectionsNotShared,
+    },
+    {
+      label: 'the release is published',
+      given: () => givenRelease({ status: ProductReleaseStatus.Published }),
+      code: BadRequestErrorCode.ProductReleasePublished,
+    },
+    {
+      label: 'the release does not exist',
+      given: async () => ({ id: assertUuid<ProductReleaseId>(uuidv4()) }),
+      code: NotFoundErrorCode.NotFound,
+    },
+  ];
+
+  afterEach(async () => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    for (const id of createdReleaseIds.splice(0)) {
+      await TestHelper.productRelease.delete({ id });
+    }
+    await TestHelper.document.delete({
+      type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+    });
+  });
+
+  describe('updateMarketing', () => {
+    it.each([
+      {
+        label: 'filled',
+        title: MARKETING_TITLE,
+        description: MARKETING_DESCRIPTION,
+      },
+      { label: 'empty', title: '', description: '' },
+    ])(
+      'should save the $label title and description when every section is shared',
+      async ({ title, description }) => {
+        // Given
+        const release = await givenRelease();
+
+        // When
+        await ProductReleaseApp.updateMarketing({
+          id: release.id,
+          title,
+          description,
+        });
+
+        // Then
+        expect(
+          await ProductReleaseDomain.loadProductReleaseById(release.id)
+        ).toMatchObject({
+          title,
+          description,
+          status: ProductReleaseStatus.Draft,
+        });
+      }
+    );
+
+    it.each(refusals)(
+      'should refuse with $code when $label',
+      async ({ given, code }) => {
+        // Given
+        const release = await given();
+
+        // When
+        const update = ProductReleaseApp.updateMarketing({
+          id: release.id,
+          title: MARKETING_TITLE,
+          description: MARKETING_DESCRIPTION,
+        });
+
+        // Then
+        await expect(update).rejects.toThrow(code);
+      }
+    );
+
+    it.each([
+      {
+        label: 'the title and the description are at their maximum length',
+        title: 'a'.repeat(ProductReleaseTitleMaxLength),
+        description: 'a'.repeat(ProductReleaseDescriptionMaxLength),
+        outcome: 'saved',
+      },
+      {
+        label: 'the title is one character too long',
+        title: 'a'.repeat(ProductReleaseTitleMaxLength + 1),
+        description: MARKETING_DESCRIPTION,
+        outcome: BadRequestErrorCode.ProductReleaseTitleTooLong,
+      },
+      {
+        label: 'the description is one character too long',
+        title: MARKETING_TITLE,
+        description: 'a'.repeat(ProductReleaseDescriptionMaxLength + 1),
+        outcome: BadRequestErrorCode.ProductReleaseDescriptionTooLong,
+      },
+    ])(
+      'should answer $outcome when $label',
+      async ({ title, description, outcome }) => {
+        // Given
+        const release = await givenRelease();
+
+        // When
+        const update = ProductReleaseApp.updateMarketing({
+          id: release.id,
+          title,
+          description,
+        }).then(
+          () => 'saved',
+          (error: Error) => error.message
+        );
+
+        // Then
+        expect(await update).toBe(outcome);
+      }
+    );
+
+    it('should delete the release image when the saved description no longer shows it', async () => {
+      // Given
+      vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
+      const release = await givenReleaseShowingImage();
+
+      // When
+      await ProductReleaseApp.updateMarketing({
+        id: release.id,
+        title: MARKETING_TITLE,
+        description: MARKETING_DESCRIPTION,
+      });
+
+      // Then
+      expect(await loadImageIds()).toEqual([]);
+    });
+  });
+
+  describe('publishProductRelease', () => {
+    it('should publish the release with its title, description and publication date when every section is shared', async () => {
+      // Given
+      vi.spyOn(PgBossProducer, 'send').mockResolvedValue('job-id');
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(PUBLISHED_AT);
+      const release = await givenRelease();
+
+      // When
+      await ProductReleaseApp.publishProductRelease({
+        id: release.id,
+        title: MARKETING_TITLE,
+        description: MARKETING_DESCRIPTION,
+      });
+
+      // Then
+      expect(
+        await ProductReleaseDomain.loadProductReleaseById(release.id)
+      ).toMatchObject({
+        title: MARKETING_TITLE,
+        description: MARKETING_DESCRIPTION,
+        status: ProductReleaseStatus.Published,
+        external_published_at: PUBLISHED_AT,
+      });
+    });
+
+    it('should enqueue the product_release_published event with public image urls when the release is published', async () => {
+      // Given
+      const send = vi.spyOn(PgBossProducer, 'send').mockResolvedValue('job-id');
+      const imageId = assertUuid<DocumentId>(uuidv4());
+      const description = `![diagram](${productReleaseImageUrl(imageId)})`;
+      const release = await givenRelease();
+
+      // When
+      await ProductReleaseApp.publishProductRelease({
+        id: release.id,
+        title: MARKETING_TITLE,
+        description,
+      });
+
+      // Then
+      expect(send).toHaveBeenCalledExactlyOnceWith(
+        TEAMS_NOTIFICATION_QUEUES.SEND,
+        {
+          event: 'product_release_published',
+          payload: {
+            title: MARKETING_TITLE,
+            description: `![diagram](${BASE_URL_FRONT}/productRelease/images/${imageId})`,
+            release_link: `${BASE_URL_FRONT}/cybersecurity-solutions/xtm-platform-releases?releaseId=${release.id}`,
+          },
+        }
+      );
+    });
+
+    it('should keep the release a draft when the event cannot be enqueued', async () => {
+      // Given
+      vi.spyOn(PgBossProducer, 'send').mockRejectedValue(
+        new Error('queue unavailable')
+      );
+      const release = await givenRelease();
+
+      // When
+      await ProductReleaseApp.publishProductRelease({
+        id: release.id,
+        title: MARKETING_TITLE,
+        description: MARKETING_DESCRIPTION,
+      }).catch(() => undefined);
+
+      // Then
+      expect(
+        await ProductReleaseDomain.loadProductReleaseById(release.id)
+      ).toMatchObject({
+        title: null,
+        status: ProductReleaseStatus.Draft,
+      });
+    });
+
+    it.each([
+      { label: 'title', title: '  ', description: MARKETING_DESCRIPTION },
+      { label: 'description', title: MARKETING_TITLE, description: '\n' },
+    ])(
+      'should refuse with PRODUCT_RELEASE_MARKETING_INCOMPLETE when the $label is blank',
+      async ({ title, description }) => {
+        // Given
+        const release = await givenRelease();
+
+        // When
+        const publication = ProductReleaseApp.publishProductRelease({
+          id: release.id,
+          title,
+          description,
+        });
+
+        // Then
+        await expect(publication).rejects.toThrow(
+          BadRequestErrorCode.ProductReleaseMarketingIncomplete
+        );
+      }
+    );
+
+    it.each([
+      {
+        label: 'title',
+        title: 'a'.repeat(ProductReleaseTitleMaxLength + 1),
+        description: MARKETING_DESCRIPTION,
+        code: BadRequestErrorCode.ProductReleaseTitleTooLong,
+      },
+      {
+        label: 'description',
+        title: MARKETING_TITLE,
+        description: 'a'.repeat(ProductReleaseDescriptionMaxLength + 1),
+        code: BadRequestErrorCode.ProductReleaseDescriptionTooLong,
+      },
+    ])(
+      'should refuse with $code when the $label is one character too long',
+      async ({ title, description, code }) => {
+        // Given
+        const send = vi
+          .spyOn(PgBossProducer, 'send')
+          .mockResolvedValue('job-id');
+        const release = await givenRelease();
+
+        // When
+        const publication = ProductReleaseApp.publishProductRelease({
+          id: release.id,
+          title,
+          description,
+        });
+
+        // Then
+        await expect(publication).rejects.toThrow(code);
+        expect(send).not.toHaveBeenCalled();
+      }
+    );
+
+    it.each(refusals)(
+      'should refuse with $code when $label',
+      async ({ given, code }) => {
+        // Given
+        const send = vi
+          .spyOn(PgBossProducer, 'send')
+          .mockResolvedValue('job-id');
+        const release = await given();
+
+        // When
+        const publication = ProductReleaseApp.publishProductRelease({
+          id: release.id,
+          title: MARKETING_TITLE,
+          description: MARKETING_DESCRIPTION,
+        });
+
+        // Then
+        await expect(publication).rejects.toThrow(code);
+        expect(send).not.toHaveBeenCalled();
+      }
+    );
+
+    it('should delete the release image when the published description no longer shows it', async () => {
+      // Given
+      vi.spyOn(PgBossProducer, 'send').mockResolvedValue('job-id');
+      vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
+      const release = await givenReleaseShowingImage();
+
+      // When
+      await ProductReleaseApp.publishProductRelease({
+        id: release.id,
+        title: MARKETING_TITLE,
+        description: MARKETING_DESCRIPTION,
+      });
+
+      // Then
+      expect(await loadImageIds()).toEqual([]);
+    });
+  });
+
+  it.each([
+    { mutation: 'updateMarketing', run: ProductReleaseApp.updateMarketing },
+    {
+      mutation: 'publishProductRelease',
+      run: ProductReleaseApp.publishProductRelease,
+    },
+  ])(
+    'should return the saved release when $mutation cannot delete the removed images',
+    async ({ run }) => {
+      // Given
+      vi.spyOn(PgBossProducer, 'send').mockResolvedValue('job-id');
+      vi.spyOn(DocumentDomain, 'deleteDocumentsWhereIdIn').mockRejectedValue(
+        new Error('database unavailable')
+      );
+      const release = await givenRelease();
+
+      // When
+      const saved = run({
+        id: release.id,
+        title: MARKETING_TITLE,
+        description: MARKETING_DESCRIPTION,
+      });
+
+      // Then
+      await expect(saved).resolves.toMatchObject({
+        id: release.id,
+        title: MARKETING_TITLE,
+      });
+    }
+  );
 });

@@ -388,6 +388,11 @@
       "PRODUCT_RELEASE_DRAFT_ALREADY_EXISTS": "リリースの下書きがすでに存在します。",
       "PRODUCT_RELEASE_SECTION_DESCRIPTION_TOO_LONG": "製品セクションの説明が長すぎます。",
       "PRODUCT_RELEASE_SECTION_SHARED": "この製品セクションはすでに共有されているため、編集できません。",
+      "PRODUCT_RELEASE_PUBLISHED": "このリリースはすでに公開されているため、編集できません。",
+      "PRODUCT_RELEASE_SECTIONS_NOT_SHARED": "マーケティング部分を編集したりリリースを公開したりするには、すべての製品セクションを共有する必要があります。",
+      "PRODUCT_RELEASE_TITLE_TOO_LONG": "リリースのタイトルが長すぎます。",
+      "PRODUCT_RELEASE_DESCRIPTION_TOO_LONG": "リリースの説明が長すぎます。",
+      "PRODUCT_RELEASE_MARKETING_INCOMPLETE": "リリースを公開するには、タイトルと説明が必要です。",
       "SSO_GROUP_ROLE_PORTAL_NOT_FOUND": "SSOグループのマッピングが見つかりません",
       "SSO_GROUP_ROLE_PORTAL_ALREADY_EXISTS": "このSSOグループはすでにこのロールにマッピングされています",
       "ROLE_PORTAL_NOT_FOUND": "ロールが見つかりません",
@@ -2949,7 +2954,21 @@
       "Product": "製品",
       "DraftStatus": "下書き",
       "SectionNotSaved": "{product} は保存されませんでした",
-      "SectionsSaved": "保存しました: {products}"
+      "SectionsSaved": "保存しました: {products}",
+      "Marketing": "マーケティング",
+      "Title": "タイトル",
+      "TitlePlaceholder": "例: OpenCTI 6.8: プレイブックをエンドツーエンドで自動化",
+      "DescriptionPlaceholder": "このリリースがもたらすものを数文で"
+    },
+    "Publish": {
+      "Action": "外部に公開",
+      "Destinations": "このリリースを Slack のお知らせチャンネルに公開します。",
+      "MissingCapability": "リリースを公開するには、XTM Platform Releases で Manage Marketing ロールが必要です。",
+      "SectionsNotShared": "リリースを公開するには、すべての製品セクションを共有する必要があります。",
+      "MarketingIncomplete": "リリースを公開するには、マーケティングのタイトルと説明を入力してください。",
+      "ConfirmTitle": "外部に公開",
+      "ConfirmDescription": "このリリースを共有すると、Slack のお知らせチャンネルに公開されます。公開後は変更できません。",
+      "Published": "リリースを公開しました"
     },
     "Section": {
       "Description": "説明と主な機能",

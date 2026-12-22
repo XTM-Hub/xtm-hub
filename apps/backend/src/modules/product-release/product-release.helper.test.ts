@@ -5,11 +5,13 @@ import { assertUuid } from '../../utils/uuid.util';
 import {
   extractProductReleaseImageIds,
   productReleaseImageUrl,
+  rewriteProductReleaseImageLinksToPublicUrls,
   sanitizeSectionDescription,
 } from './product-release.helper';
 
 const OWN_IMAGE_PATH = '/document/images/c2VydmljZQ==/ZG9jdW1lbnQ=';
 const OWN_IMAGE_URL = `${new URL(config.get<string>('base_url_front')).origin}${OWN_IMAGE_PATH}`;
+const BASE_URL_FRONT = config.get<string>('base_url_front');
 
 describe('sanitizeSectionDescription', () => {
   it.each([
@@ -181,4 +183,42 @@ describe('extractProductReleaseImageIds', () => {
     // Then
     expect(ids).toEqual([IMAGE_ID]);
   });
+});
+
+describe('rewriteProductReleaseImageLinksToPublicUrls', () => {
+  const FIRST_IMAGE_ID = assertUuid<DocumentId>(
+    '5f0c1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b'
+  );
+  const SECOND_IMAGE_ID = assertUuid<DocumentId>(
+    '6a1d2b3c-4d5e-4f60-9b7c-8d9e0f1a2b3c'
+  );
+  const publicUrlOf = (id: DocumentId) =>
+    `${BASE_URL_FRONT}/productRelease/images/${id}`;
+
+  it.each([
+    {
+      label: 'two Markdown images',
+      text: `![first](${productReleaseImageUrl(FIRST_IMAGE_ID)}) and ![second](${productReleaseImageUrl(SECOND_IMAGE_ID)})`,
+      expected: `![first](${publicUrlOf(FIRST_IMAGE_ID)}) and ![second](${publicUrlOf(SECOND_IMAGE_ID)})`,
+    },
+    {
+      label: 'an image id in uppercase',
+      text: `![first](${productReleaseImageUrl(assertUuid<DocumentId>(FIRST_IMAGE_ID.toUpperCase()))})`,
+      expected: `![first](${publicUrlOf(FIRST_IMAGE_ID)})`,
+    },
+    {
+      label: 'no release image',
+      text: '![logo](https://example.com/logo.png)',
+      expected: '![logo](https://example.com/logo.png)',
+    },
+  ])(
+    'should answer the public image urls when the text holds $label',
+    ({ text, expected }) => {
+      // When
+      const result = rewriteProductReleaseImageLinksToPublicUrls(text);
+
+      // Then
+      expect(result).toBe(expected);
+    }
+  );
 });

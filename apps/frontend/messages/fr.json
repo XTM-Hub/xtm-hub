@@ -388,6 +388,11 @@
       "PRODUCT_RELEASE_DRAFT_ALREADY_EXISTS": "Un brouillon de release existe déjà.",
       "PRODUCT_RELEASE_SECTION_DESCRIPTION_TOO_LONG": "La description de la section produit est trop longue.",
       "PRODUCT_RELEASE_SECTION_SHARED": "Cette section produit a déjà été partagée et ne peut plus être modifiée.",
+      "PRODUCT_RELEASE_PUBLISHED": "Cette release a déjà été publiée et ne peut plus être modifiée.",
+      "PRODUCT_RELEASE_SECTIONS_NOT_SHARED": "Toutes les sections produit doivent être partagées avant de pouvoir modifier la partie marketing ou publier la release.",
+      "PRODUCT_RELEASE_TITLE_TOO_LONG": "Le titre de la release est trop long.",
+      "PRODUCT_RELEASE_DESCRIPTION_TOO_LONG": "La description de la release est trop longue.",
+      "PRODUCT_RELEASE_MARKETING_INCOMPLETE": "Le titre et la description de la release sont obligatoires pour la publier.",
       "SSO_GROUP_ROLE_PORTAL_NOT_FOUND": "Association de groupe SSO introuvable",
       "SSO_GROUP_ROLE_PORTAL_ALREADY_EXISTS": "Ce groupe SSO est déjà associé à ce rôle",
       "ROLE_PORTAL_NOT_FOUND": "Rôle introuvable",
@@ -2949,7 +2954,21 @@
       "Product": "Produit",
       "DraftStatus": "Brouillon",
       "SectionNotSaved": "{product} n’a pas été enregistré",
-      "SectionsSaved": "Enregistré : {products}"
+      "SectionsSaved": "Enregistré : {products}",
+      "Marketing": "Marketing",
+      "Title": "Titre",
+      "TitlePlaceholder": "ex. OpenCTI 6.8 : automatisez vos playbooks de bout en bout",
+      "DescriptionPlaceholder": "Ce que cette release apporte, en quelques phrases"
+    },
+    "Publish": {
+      "Action": "Publier en externe",
+      "Destinations": "Publie cette release dans le canal Slack des annonces.",
+      "MissingCapability": "Vous devez avoir le rôle Manage Marketing sur XTM Platform Releases pour publier une release.",
+      "SectionsNotShared": "Toutes les sections produit doivent être partagées avant de pouvoir publier la release.",
+      "MarketingIncomplete": "Renseignez le titre et la description marketing pour publier la release.",
+      "ConfirmTitle": "Publier en externe",
+      "ConfirmDescription": "Partager cette release la publiera dans le canal Slack des annonces. Elle ne pourra plus être modifiée ensuite.",
+      "Published": "Release publiée"
     },
     "Section": {
       "Description": "Description et fonctionnalités clés",

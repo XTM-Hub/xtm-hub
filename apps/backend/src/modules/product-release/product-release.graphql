@@ -47,4 +47,14 @@ type Mutation {
     description: String!
     epicIds: [ID!]!
   ): ProductReleaseSection!
+  updateProductReleaseMarketing(
+    id: ID!
+    title: String!
+    description: String!
+  ): ProductRelease!
+  publishProductRelease(
+    id: ID!
+    title: String!
+    description: String!
+  ): ProductRelease!
 }

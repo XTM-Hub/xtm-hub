@@ -4,7 +4,9 @@ import {
   MutationUpdateProductReleaseSectionArgs,
   QueryResolvers,
   Resolvers,
+  ServiceRestriction,
 } from '../../__generated__/resolvers-types';
+import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
 import { ProductReleaseSectionId } from '../../model/kanel/public/ProductReleaseSection';
 import { XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID } from '../../portal.const';
 import { Guarded } from '../../security/guarded/guarded.decorator';
@@ -49,6 +51,15 @@ const run = async <T>(call: () => Promise<T>): Promise<T> => {
     throw mapToGraphQLError(error);
   }
 };
+
+const marketingWriterGuard = () =>
+  allOf(
+    featureFlagGuard(FeatureFlag.ProductRelease),
+    serviceGuard({
+      serviceInstance: releasesServiceInstance,
+      capabilities: [ServiceRestriction.ManageMarketing],
+    })
+  );
 
 class ProductReleaseQueries {
   @Guarded(
@@ -108,6 +119,30 @@ class ProductReleaseMutations {
         id: assertUuid<ProductReleaseSectionId>(id),
         description,
         epicIds: epicIds.map((epicId) => extractId(epicId)),
+      })
+    );
+
+  @Guarded(marketingWriterGuard())
+  static readonly updateProductReleaseMarketing: NonNullable<
+    MutationResolvers['updateProductReleaseMarketing']
+  > = (_, { id, title, description }) =>
+    run(() =>
+      ProductReleaseApp.updateMarketing({
+        id: assertUuid<ProductReleaseId>(id),
+        title,
+        description,
+      })
+    );
+
+  @Guarded(marketingWriterGuard())
+  static readonly publishProductRelease: NonNullable<
+    MutationResolvers['publishProductRelease']
+  > = (_, { id, title, description }) =>
+    run(() =>
+      ProductReleaseApp.publishProductRelease({
+        id: assertUuid<ProductReleaseId>(id),
+        title,
+        description,
       })
     );
 }

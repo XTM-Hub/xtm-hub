@@ -63,4 +63,33 @@ describe('useProductReleaseCapabilities', () => {
       expect([...result.current.manageCapabilities]).toEqual(expected);
     }
   );
+
+  it.each([
+    {
+      role: 'manages the marketing',
+      restrictions: [ServiceRestriction.ManageMarketing],
+      expected: true,
+    },
+    {
+      role: 'manages a product only',
+      restrictions: [ServiceRestriction.ManageOpencti],
+      expected: false,
+    },
+  ])(
+    'should report whether the user manages the marketing as $expected when the user $role',
+    ({ restrictions, expected }) => {
+      // Given
+      vi.mocked(useServiceUserCapabilitiesQuery).mockReturnValue({
+        data: makeServiceCapabilities(restrictions),
+      } as ReturnType<typeof useServiceUserCapabilitiesQuery>);
+
+      // When
+      const { result } = testRenderHook(() =>
+        useProductReleaseCapabilities(SERVICE_INSTANCE)
+      );
+
+      // Then
+      expect(result.current.managesMarketing).toBe(expected);
+    }
+  );
 });

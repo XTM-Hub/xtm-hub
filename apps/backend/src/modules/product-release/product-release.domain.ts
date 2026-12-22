@@ -13,6 +13,7 @@ import { DocumentId } from '../../model/kanel/public/Document';
 import { EpicId } from '../../model/kanel/public/Epic';
 import ProductRelease, {
   ProductReleaseId,
+  ProductReleaseMutator,
 } from '../../model/kanel/public/ProductRelease';
 import ProductReleaseSection, {
   ProductReleaseSectionId,
@@ -43,7 +44,49 @@ const loadLinkedDocumentIdsExcept = (
     .where(OWNER_COLUMN_OF_IMAGE_LINK[linkTable], ownerId)
     .whereNotIn('document_id', keptDocumentIds);
 
+const updateFullySharedDraft = async (
+  id: ProductReleaseId,
+  changes: ProductReleaseMutator
+): Promise<ProductRelease | undefined> => {
+  const [productRelease] = await db<ProductRelease>('ProductRelease')
+    .where({ id, status: ProductReleaseStatus.Draft })
+    .whereNotExists(
+      db<ProductReleaseSection>('ProductReleaseSection')
+        .whereRaw('?? = ??', [
+          'ProductReleaseSection.product_release_id',
+          'ProductRelease.id',
+        ])
+        .whereNull('ProductReleaseSection.shared_at')
+        .select('ProductReleaseSection.id')
+    )
+    .update(changes)
+    .returning('*');
+  return productRelease;
+};
+
+export interface ProductReleaseMarketing {
+  title: string;
+  description: string;
+}
+
 export const ProductReleaseDomain = {
+  updateMarketingOfFullySharedDraft: (
+    id: ProductReleaseId,
+    { title, description }: ProductReleaseMarketing
+  ): Promise<ProductRelease | undefined> =>
+    updateFullySharedDraft(id, { title, description }),
+
+  publishFullySharedDraft: (
+    id: ProductReleaseId,
+    { title, description }: ProductReleaseMarketing
+  ): Promise<ProductRelease | undefined> =>
+    updateFullySharedDraft(id, {
+      title,
+      description,
+      status: ProductReleaseStatus.Published,
+      external_published_at: new Date(),
+    }),
+
   loadDraftProductRelease: (): Promise<ProductRelease | undefined> =>
     db<ProductRelease>('ProductRelease')
       .where({ status: ProductReleaseStatus.Draft })

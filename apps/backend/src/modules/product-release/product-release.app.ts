@@ -13,6 +13,12 @@ import ProductRelease, {
 import ProductReleaseSection, {
   ProductReleaseSectionId,
 } from '../../model/kanel/public/ProductReleaseSection';
+import { PgBossProducer } from '../../thirdparty/pgboss/producer';
+import {
+  TEAMS_NOTIFICATION_QUEUES,
+  TeamsNotificationJobData,
+} from '../../thirdparty/pgboss/teams-notification.jobs';
+import { logApp } from '../../utils/app-logger.util';
 import { isUniqueConstraintViolation } from '../../utils/error/error-guard.util';
 import {
   AlreadyExistsErrorCode,
@@ -25,14 +31,18 @@ import { DocumentDomain } from '../document/domain/document.domain';
 import { EpicApp } from '../xtm-platform-roadmap/epic.app';
 import {
   PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+  ProductReleaseDescriptionMaxLength,
   ProductReleaseProducts,
   ProductReleaseSectionDescriptionMaxLength,
+  ProductReleaseTitleMaxLength,
 } from './product-release.const';
 import {
   ProductReleaseDomain,
+  ProductReleaseMarketing,
   SingleDraftIndexName,
 } from './product-release.domain';
 import {
+  buildProductReleasePublishedPayload,
   extractProductReleaseImageIds,
   sanitizeSectionDescription,
 } from './product-release.helper';
@@ -73,6 +83,40 @@ const deleteImagesMissingFromDescription = async (
       minio_name ? [minio_name] : []
     )
   );
+};
+
+const validateMarketingLength = ({
+  title,
+  description,
+}: ProductReleaseMarketing) => {
+  if (title.length > ProductReleaseTitleMaxLength) {
+    throw new Error(BadRequestErrorCode.ProductReleaseTitleTooLong);
+  }
+  if (description.length > ProductReleaseDescriptionMaxLength) {
+    throw new Error(BadRequestErrorCode.ProductReleaseDescriptionTooLong);
+  }
+};
+
+const loadMarketingRefusalCode = async (id: ProductReleaseId) => {
+  const productRelease = await ProductReleaseDomain.loadProductReleaseById(id);
+  if (!productRelease) {
+    return NotFoundErrorCode.NotFound;
+  }
+  return productRelease.status === ProductReleaseStatus.Published
+    ? BadRequestErrorCode.ProductReleasePublished
+    : BadRequestErrorCode.ProductReleaseSectionsNotShared;
+};
+
+// S3 deletions cannot be rolled back, so they run once the transaction is committed
+const deleteRemovedReleaseImages = async (id: ProductReleaseId) => {
+  try {
+    await ProductReleaseApp.deleteReleaseImagesMissingFromDescription(id);
+  } catch (error) {
+    logApp.error('Unable to delete the images removed from a release', {
+      error,
+      productReleaseId: id,
+    });
+  }
 };
 
 const MIN_PRODUCT_RELEASES_PAGE_SIZE = 1;
@@ -170,6 +214,61 @@ export const ProductReleaseApp = {
       await ProductReleaseDomain.replaceSectionEpics(id, selectedEpicIds);
       return updated;
     });
+  },
+
+  updateMarketing: async ({
+    id,
+    title,
+    description,
+  }: ProductReleaseMarketing & {
+    id: ProductReleaseId;
+  }): Promise<ProductReleaseModel> => {
+    validateMarketingLength({ title, description });
+    const updated =
+      await ProductReleaseDomain.updateMarketingOfFullySharedDraft(id, {
+        title,
+        description,
+      });
+    if (!updated) {
+      throw new Error(await loadMarketingRefusalCode(id));
+    }
+    await deleteRemovedReleaseImages(id);
+    return updated;
+  },
+
+  publishProductRelease: async ({
+    id,
+    title,
+    description,
+  }: ProductReleaseMarketing & {
+    id: ProductReleaseId;
+  }): Promise<ProductReleaseModel> => {
+    validateMarketingLength({ title, description });
+    if (!title.trim() || !description.trim()) {
+      throw new Error(BadRequestErrorCode.ProductReleaseMarketingIncomplete);
+    }
+    const published = await withTransaction(async () => {
+      const productRelease = await ProductReleaseDomain.publishFullySharedDraft(
+        id,
+        { title, description }
+      );
+      if (!productRelease) {
+        throw new Error(await loadMarketingRefusalCode(id));
+      }
+      await PgBossProducer.send<
+        TeamsNotificationJobData<'product_release_published'>
+      >(TEAMS_NOTIFICATION_QUEUES.SEND, {
+        event: 'product_release_published',
+        payload: buildProductReleasePublishedPayload({
+          id,
+          title,
+          description,
+        }),
+      });
+      return productRelease;
+    });
+    await deleteRemovedReleaseImages(id);
+    return published;
   },
 
   getDate: ({

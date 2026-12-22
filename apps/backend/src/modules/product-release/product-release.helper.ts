@@ -1,6 +1,8 @@
 import config from 'config';
 import sanitizeHtml from 'sanitize-html';
 import { DocumentId } from '../../model/kanel/public/Document';
+import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
+import { TeamsNotificationPayloadMap } from '../../thirdparty/pgboss/teams-notification.jobs';
 import { assertUuid, isUuid } from '../../utils/uuid.util';
 import { PRODUCT_RELEASE_IMAGE_PATH } from './product-release.const';
 
@@ -140,3 +142,32 @@ export const extractProductReleaseImageIds = (text: string): DocumentId[] =>
     const id = groups?.id?.toLowerCase();
     return id && isUuid(id) ? [assertUuid<DocumentId>(id)] : [];
   });
+
+const ProductReleasePagePath = '/cybersecurity-solutions/xtm-platform-releases';
+
+const buildProductReleaseLink = (productReleaseId: ProductReleaseId): string =>
+  `${config.get<string>('base_url_front')}${ProductReleasePagePath}?releaseId=${productReleaseId}`;
+
+export const rewriteProductReleaseImageLinksToPublicUrls = (
+  text: string
+): string =>
+  text.replace(ImageUrlPattern, (match, id: string) => {
+    const documentId = id.toLowerCase();
+    return isUuid(documentId)
+      ? `${config.get<string>('base_url_front')}${productReleaseImageUrl(assertUuid<DocumentId>(documentId))}`
+      : match;
+  });
+
+export const buildProductReleasePublishedPayload = ({
+  id,
+  title,
+  description,
+}: {
+  id: ProductReleaseId;
+  title: string;
+  description: string;
+}): TeamsNotificationPayloadMap['product_release_published'] => ({
+  title,
+  description: rewriteProductReleaseImageLinksToPublicUrls(description),
+  release_link: buildProductReleaseLink(id),
+});

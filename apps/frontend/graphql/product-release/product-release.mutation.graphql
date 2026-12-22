@@ -17,3 +17,31 @@ mutation UpdateProductReleaseSection(
     ...ProductReleaseSectionFields
   }
 }
+
+mutation UpdateProductReleaseMarketing(
+  $id: ID!
+  $title: String!
+  $description: String!
+) {
+  updateProductReleaseMarketing(
+    id: $id
+    title: $title
+    description: $description
+  ) {
+    id
+    title
+    description
+  }
+}
+
+mutation PublishProductRelease(
+  $id: ID!
+  $title: String!
+  $description: String!
+) {
+  publishProductRelease(id: $id, title: $title, description: $description) {
+    id
+    title
+    description
+  }
+}
