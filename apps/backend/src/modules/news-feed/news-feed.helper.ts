@@ -67,6 +67,15 @@ export const doesPlatformSupportGithubReleaseNewsFeed = (
   return isPlatformVersionAtLeast(requiredVersions[identifier], version);
 };
 
+export const doesPlatformSupportProductReleaseNewsFeed = (
+  identifier: PlatformIdentifier,
+  version?: string | null
+): boolean =>
+  isPlatformVersionAtLeast(
+    RequiredPlatformVersions.NewsFeedProductReleaseSupport[identifier],
+    version
+  );
+
 export const NewsFeedHelper = {
   // Number of newest blog posts kept per product
   getBlogpostLimit: (): number => {

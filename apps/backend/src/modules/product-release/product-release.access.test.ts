@@ -5,6 +5,7 @@ import { TEST_ORGANIZATIONS } from '../../../tests/tests.const';
 import {
   FeatureFlag,
   FiligranProduct,
+  NewsFeedItemType,
   ProductReleaseStatus,
   ServiceRestriction,
   Timeline,
@@ -763,6 +764,12 @@ describe('updateProductReleaseMarketing mutation', () => {
 describe('publishProductRelease mutation', () => {
   beforeEach(() => {
     vi.spyOn(PgBossProducer, 'send').mockResolvedValue('job-id');
+  });
+
+  afterEach(async () => {
+    await TestHelper.newsFeed.deleteItem({
+      type: NewsFeedItemType.ProductRelease,
+    });
   });
 
   TestHelper.expectAccessMatrix({

@@ -180,6 +180,25 @@ export const ProductReleaseDomain = {
         'ProductVersion.version'
       ),
 
+  loadVersionsByReleaseId: (
+    productReleaseId: ProductReleaseId
+  ): Promise<{ product: FiligranProduct; version: string }[]> =>
+    db('ProductReleaseSection_ProductVersion')
+      .join(
+        'ProductVersion',
+        'ProductVersion.id',
+        'ProductReleaseSection_ProductVersion.product_version_id'
+      )
+      .join(
+        'ProductReleaseSection',
+        'ProductReleaseSection.id',
+        'ProductReleaseSection_ProductVersion.section_id'
+      )
+      .where('ProductReleaseSection.product_release_id', productReleaseId)
+      .whereRaw('"ProductVersion".product = "ProductReleaseSection".product')
+      .orderBy('ProductVersion.version_padded', 'desc')
+      .select('ProductReleaseSection.product', 'ProductVersion.version'),
+
   loadSectionById: (
     id: ProductReleaseSectionId
   ): Promise<ProductReleaseSection | undefined> =>

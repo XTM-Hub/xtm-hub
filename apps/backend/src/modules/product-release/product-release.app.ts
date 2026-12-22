@@ -35,6 +35,7 @@ import { DocumentHelper } from '../document/document.helper';
 import { DocumentDomain } from '../document/domain/document.domain';
 import { ManageProductVersionApp } from '../manage-product-version/manage-product-version.app';
 import { ManageProductVersionDomain } from '../manage-product-version/manage-product-version.domain';
+import { NewsFeedApp } from '../news-feed/news-feed.app';
 import { UserServiceDomain } from '../user-service/user-service.domain';
 import { EpicApp } from '../xtm-platform-roadmap/epic.app';
 import {
@@ -292,6 +293,15 @@ export const ProductReleaseApp = {
       if (!productRelease) {
         throw new Error(await loadMarketingRefusalCode(id));
       }
+      if (!productRelease.external_published_at) {
+        throw new Error(UnknownErrorCode.UnknownError);
+      }
+      await NewsFeedApp.createProductReleaseNewsFeedItems({
+        productReleaseId: id,
+        title,
+        publishedAt: productRelease.external_published_at,
+        productVersions: await ProductReleaseDomain.loadVersionsByReleaseId(id),
+      });
       await PgBossProducer.send<
         TeamsNotificationJobData<'product_release_published'>
       >(TEAMS_NOTIFICATION_QUEUES.SEND, {

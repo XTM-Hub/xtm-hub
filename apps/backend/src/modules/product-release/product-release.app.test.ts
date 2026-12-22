@@ -5,6 +5,9 @@ import type { Cleanup } from '../../../tests/helper/test.helper';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
   FiligranProduct,
+  NewsFeedItemMetadataKey,
+  NewsFeedItemType,
+  PlatformIdentifier,
   ProductReleaseStatus,
   ServiceRestriction,
   Timeline,
@@ -29,6 +32,7 @@ import {
 } from '../../utils/error/error.code';
 import { assertUuid } from '../../utils/uuid.util';
 import { DocumentDomain } from '../document/domain/document.domain';
+import { NewsFeedDomain } from '../news-feed/news-feed.domain';
 import { ProductReleaseApp } from './product-release.app';
 import {
   PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
@@ -667,6 +671,9 @@ describe('release marketing', () => {
   afterEach(async () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    await TestHelper.newsFeed.deleteItem({
+      type: NewsFeedItemType.ProductRelease,
+    });
     for (const id of createdReleaseIds.splice(0)) {
       await TestHelper.productRelease.delete({ id });
     }
@@ -938,6 +945,170 @@ describe('release marketing', () => {
         expect(send).not.toHaveBeenCalled();
       }
     );
+
+    describe('news feed items', () => {
+      const createdVersionIds: ProductVersionId[] = [];
+
+      const loadReleaseItems = () =>
+        TestHelper.newsFeed.loadItems({
+          type: NewsFeedItemType.ProductRelease,
+        });
+
+      const loadMetadataByProduct = async () => {
+        const entries = await Promise.all(
+          (await loadReleaseItems()).map(async (item) => {
+            const metadata = await TestHelper.newsFeed.loadMetadata({
+              news_feed_item_id: item.id,
+            });
+            return [
+              item.platform_identifier,
+              {
+                item,
+                metadata: Object.fromEntries(
+                  metadata.map(({ key, value }) => [key, value])
+                ),
+              },
+            ] as const;
+          })
+        );
+        return Object.fromEntries(entries);
+      };
+
+      const givenSectionVersions = async (
+        releaseId: ProductReleaseId,
+        product: FiligranProduct,
+        versions: string[]
+      ) => {
+        const [section] = await TestHelper.productReleaseSection.loadAll({
+          product_release_id: releaseId,
+          product,
+        });
+        for (const version of versions) {
+          const productVersion = await TestHelper.productVersion.create({
+            product,
+            version,
+          });
+          createdVersionIds.push(productVersion.id);
+          await TestHelper.productReleaseSectionProductVersion.create({
+            section_id: section!.id,
+            product_version_id: productVersion.id,
+          });
+        }
+      };
+
+      const givenReleaseOfAllProducts = () =>
+        givenRelease({
+          sharedAt: ProductReleaseProducts.map(() => SHARED_AT),
+        });
+
+      const publish = (id: ProductReleaseId) =>
+        ProductReleaseApp.publishProductRelease({
+          id,
+          title: MARKETING_TITLE,
+          description: MARKETING_DESCRIPTION,
+        });
+
+      beforeEach(() => {
+        vi.spyOn(PgBossProducer, 'send').mockResolvedValue('job-id');
+      });
+
+      afterEach(async () => {
+        for (const id of createdVersionIds.splice(0)) {
+          await TestHelper.productVersion.delete({ id });
+        }
+      });
+
+      it('should create one item per product with the title, the publication date and its versions, newest first', async () => {
+        // Given
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(PUBLISHED_AT);
+        const release = await givenReleaseOfAllProducts();
+        await givenSectionVersions(release.id, FiligranProduct.Opencti, [
+          '7.990101.0',
+          '7.990102.0',
+        ]);
+        await givenSectionVersions(release.id, FiligranProduct.Openaev, [
+          '3.990101.0',
+        ]);
+
+        // When
+        await publish(release.id);
+
+        // Then
+        expect(await loadReleaseItems()).toHaveLength(2);
+        const byProduct = await loadMetadataByProduct();
+        for (const [platformIdentifier, versions] of [
+          [PlatformIdentifier.Opencti, ['7.990102.0', '7.990101.0']],
+          [PlatformIdentifier.Openaev, ['3.990101.0']],
+        ] as const) {
+          const { item, metadata } = byProduct[platformIdentifier]!;
+          expect(item).toMatchObject({
+            title: MARKETING_TITLE,
+            key: release.id,
+            creation_date: PUBLISHED_AT,
+            is_deleted: false,
+          });
+          expect(metadata).toEqual({
+            [NewsFeedItemMetadataKey.UrlPath]: `redirect/news-feed/${item.id}`,
+            [NewsFeedItemMetadataKey.ProductReleaseId]: release.id,
+            [NewsFeedItemMetadataKey.ProductVersions]: JSON.stringify(versions),
+          });
+        }
+      });
+
+      it('should create items without versions metadata when the release has no version', async () => {
+        // Given
+        const release = await givenReleaseOfAllProducts();
+
+        // When
+        await publish(release.id);
+
+        // Then
+        const byProduct = await loadMetadataByProduct();
+        expect(Object.keys(byProduct).sort()).toEqual([
+          PlatformIdentifier.Openaev,
+          PlatformIdentifier.Opencti,
+        ]);
+        for (const { item, metadata } of Object.values(byProduct)) {
+          expect(metadata).toEqual({
+            [NewsFeedItemMetadataKey.UrlPath]: `redirect/news-feed/${item.id}`,
+            [NewsFeedItemMetadataKey.ProductReleaseId]: release.id,
+          });
+        }
+      });
+
+      it('should keep the release a draft, without any item, when an item cannot be provisioned', async () => {
+        // Given
+        vi.spyOn(NewsFeedDomain, 'provisionNewsFeedItem')
+          .mockResolvedValueOnce()
+          .mockRejectedValueOnce(new Error('database unavailable'));
+        const release = await givenReleaseOfAllProducts();
+
+        // When
+        const publication = publish(release.id);
+
+        // Then
+        await expect(publication).rejects.toThrow('database unavailable');
+        expect(
+          await ProductReleaseDomain.loadProductReleaseById(release.id)
+        ).toMatchObject({ status: ProductReleaseStatus.Draft, title: null });
+        expect(await loadReleaseItems()).toEqual([]);
+      });
+
+      it('should create no item when the publication is refused', async () => {
+        // Given
+        const release = await givenRelease({ sharedAt: [SHARED_AT, null] });
+
+        // When
+        const publication = publish(release.id);
+
+        // Then
+        await expect(publication).rejects.toThrow(
+          BadRequestErrorCode.ProductReleaseSectionsNotShared
+        );
+        expect(await loadReleaseItems()).toEqual([]);
+      });
+    });
 
     it('should delete the release image when the published description no longer shows it', async () => {
       // Given
