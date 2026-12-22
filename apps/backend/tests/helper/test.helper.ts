@@ -71,6 +71,7 @@ import ProductReleaseSectionEpic, {
 } from '../../src/model/kanel/public/ProductReleaseSectionEpic';
 import ProductReleaseSectionProductVersion, {
   ProductReleaseSectionProductVersionInitializer,
+  ProductReleaseSectionProductVersionMutator,
 } from '../../src/model/kanel/public/ProductReleaseSectionProductVersion';
 import ProductVersion, {
   ProductVersionId,
@@ -461,6 +462,15 @@ export const TestHelper = {
       await db<ProductReleaseSectionProductVersion>(
         'ProductReleaseSection_ProductVersion'
       ).insert(data);
+    },
+    loadAll: async (
+      field: ProductReleaseSectionProductVersionMutator
+    ): Promise<ProductReleaseSectionProductVersion[]> => {
+      return db<ProductReleaseSectionProductVersion[]>(
+        'ProductReleaseSection_ProductVersion'
+      )
+        .where(field)
+        .select('*');
     },
   },
   productReleaseDocument: {

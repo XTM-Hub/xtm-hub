@@ -283,6 +283,13 @@ export const TestServiceHelper = {
         .returning('*');
       return subscriptionCapability!;
     },
+    load: async (
+      field: SubscriptionCapabilityMutator
+    ): Promise<SubscriptionCapability | undefined> => {
+      return db<SubscriptionCapability>('Subscription_Capability')
+        .where(field)
+        .first();
+    },
     delete: async (field: SubscriptionCapabilityMutator) => {
       await db<SubscriptionCapability>('Subscription_Capability')
         .where(field)

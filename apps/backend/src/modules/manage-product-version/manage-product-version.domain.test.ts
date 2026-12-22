@@ -214,4 +214,68 @@ describe('manageProductVersionDomain', () => {
       expect(result.map((row) => row.version)).toEqual(['6.4.0']);
     });
   });
+  describe('loading the versions of a product to attach to a share', () => {
+    const UNTIL = new Date('2026-12-10T10:00:00.000Z');
+
+    // Inserted out of version order, and the hotfix is created after 7.261208.0 with a lower version
+    beforeEach(async () => {
+      await TestHelper.productVersion.delete({});
+      for (const [product, version, created_at] of [
+        [FiligranProduct.Opencti, '7.261205.0', '2026-12-05T10:00:00.000Z'],
+        [FiligranProduct.Opencti, '7.261211.0', '2026-12-11T10:00:00.000Z'],
+        [FiligranProduct.Opencti, '7.261201.1', '2026-12-09T10:00:00.000Z'],
+        [FiligranProduct.Opencti, '7.261208.0', '2026-12-08T10:00:00.000Z'],
+        [FiligranProduct.Opencti, '7.261201.0', '2026-12-01T10:00:00.000Z'],
+        [FiligranProduct.Openaev, '3.261206.0', '2026-12-06T10:00:00.000Z'],
+      ] as const) {
+        await TestHelper.productVersion.create({
+          product,
+          version,
+          created_at: new Date(created_at),
+        });
+      }
+    });
+
+    afterEach(async () => {
+      await TestHelper.productVersion.delete({});
+    });
+
+    it('should load the versions of the product created after a date and up to another, the highest version first', async () => {
+      // When
+      const result =
+        await ManageProductVersionDomain.loadProductVersionsCreatedBetween(
+          FiligranProduct.Opencti,
+          { after: new Date('2026-12-01T10:00:00.000Z'), until: UNTIL }
+        );
+
+      // Then
+      expect(result.map((row) => row.version)).toEqual([
+        '7.261208.0',
+        '7.261205.0',
+        '7.261201.1',
+      ]);
+    });
+
+    it('should load the versions of the product after a version and up to a date, the highest version first', async () => {
+      // When
+      const result =
+        await ManageProductVersionDomain.loadProductVersionsAfterVersion(
+          FiligranProduct.Opencti,
+          {
+            afterVersionPadded:
+              ManifestFragmentHelper.validateAndFormatManifestVersion(
+                '7.261201.0'
+              ),
+            until: UNTIL,
+          }
+        );
+
+      // Then
+      expect(result.map((row) => row.version)).toEqual([
+        '7.261208.0',
+        '7.261205.0',
+        '7.261201.1',
+      ]);
+    });
+  });
 });
