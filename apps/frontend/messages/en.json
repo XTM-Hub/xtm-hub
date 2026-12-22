@@ -2966,7 +2966,7 @@
       "MissingCapability": "You need the Manage Marketing role on XTM Platform Releases to publish a release.",
       "SectionsNotShared": "Every product section must be shared before the release can be published.",
       "MarketingIncomplete": "Fill in the marketing title and description to publish the release.",
-      "ConfirmTitle": "Publish Externally",
+      "ConfirmTitle": "Publish externally",
       "ConfirmDescription": "Sharing this release will publish it in the Slack announcements channel. It cannot be modified afterwards.",
       "Published": "Release published"
     },

@@ -204,6 +204,13 @@ export const ProductReleaseForm = ({
     });
   };
 
+  const handlePublish = (values: ProductReleaseFormValues) =>
+    publishRelease({
+      id: release.id,
+      title: values.title,
+      description: values.description,
+    });
+
   const handleSubmit = async (values: ProductReleaseFormValues) => {
     if (isMarketingEditable) {
       updateMarketing({
@@ -266,13 +273,19 @@ export const ProductReleaseForm = ({
     </Button>
   );
 
-  const publishDisabledReason = !managesMarketing
-    ? t('ProductRelease.Publish.MissingCapability')
-    : !isMarketingEditable
-      ? t('ProductRelease.Publish.SectionsNotShared')
-      : !title.trim() || !description.trim()
-        ? t('ProductRelease.Publish.MarketingIncomplete')
-        : undefined;
+  const getPublishDisabledReason = () => {
+    if (!managesMarketing) {
+      return t('ProductRelease.Publish.MissingCapability');
+    }
+    if (!isMarketingEditable) {
+      return t('ProductRelease.Publish.SectionsNotShared');
+    }
+    if (!title.trim() || !description.trim()) {
+      return t('ProductRelease.Publish.MarketingIncomplete');
+    }
+    return undefined;
+  };
+  const publishDisabledReason = getPublishDisabledReason();
 
   const publishButton = (
     <Button
@@ -381,15 +394,7 @@ export const ProductReleaseForm = ({
         confirmLabel={t('Utils.Confirm')}
         open={isPublishConfirmOpen}
         onOpenChange={setIsPublishConfirmOpen}
-        onConfirm={() =>
-          void form.handleSubmit((values) =>
-            publishRelease({
-              id: release.id,
-              title: values.title,
-              description: values.description,
-            })
-          )()
-        }
+        onConfirm={() => void form.handleSubmit(handlePublish)()}
       />
     </DrawerContent>
   );
