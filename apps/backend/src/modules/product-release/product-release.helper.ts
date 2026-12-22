@@ -1,10 +1,14 @@
 import config from 'config';
 import sanitizeHtml from 'sanitize-html';
+import portalConfig from '../../config';
 import { DocumentId } from '../../model/kanel/public/Document';
 import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
 import { TeamsNotificationPayloadMap } from '../../thirdparty/pgboss/teams-notification.jobs';
 import { assertUuid, isUuid } from '../../utils/uuid.util';
-import { PRODUCT_RELEASE_IMAGE_PATH } from './product-release.const';
+import {
+  PRODUCT_RELEASE_IMAGE_PATH,
+  ProductReleaseProduct,
+} from './product-release.const';
 
 const OwnImagePath = /^\/document\/images\/[\w+=-]+\/[\w+=-]+$/;
 const LinkScheme = /^(https?|mailto):/i;
@@ -145,7 +149,9 @@ export const extractProductReleaseImageIds = (text: string): DocumentId[] =>
 
 const ProductReleasePagePath = '/cybersecurity-solutions/xtm-platform-releases';
 
-const buildProductReleaseLink = (productReleaseId: ProductReleaseId): string =>
+export const buildProductReleaseLink = (
+  productReleaseId: ProductReleaseId
+): string =>
   `${config.get<string>('base_url_front')}${ProductReleasePagePath}?releaseId=${productReleaseId}`;
 
 export const rewriteProductReleaseImageLinksToPublicUrls = (
@@ -171,3 +177,46 @@ export const buildProductReleasePublishedPayload = ({
   description: rewriteProductReleaseImageLinksToPublicUrls(description),
   release_link: buildProductReleaseLink(id),
 });
+
+const OwnImageSourcePattern = new RegExp(
+  `src="[^"]*${ImageUrlPattern.source}"`,
+  'g'
+);
+
+const absoluteProductReleaseImageUrl = (documentId: DocumentId): string =>
+  `${new URL(config.get<string>('base_url_front')).origin}${productReleaseImageUrl(documentId)}`;
+
+// A reader outside the Hub cannot resolve a relative src
+export const toAbsoluteImageSources = (
+  description: string
+): { description: string; images: string[] } => {
+  const images = new Set<string>();
+  const absolute = description.replace(
+    OwnImageSourcePattern,
+    (_source, id: string) => {
+      const url = absoluteProductReleaseImageUrl(
+        assertUuid<DocumentId>(id.toLowerCase())
+      );
+      images.add(url);
+      return `src="${url}"`;
+    }
+  );
+  return { description: absolute, images: [...images] };
+};
+
+export const buildTeamsChannelUrl = (
+  product: ProductReleaseProduct
+): string | null => {
+  const { channel_id, group_id } =
+    portalConfig.product_release_teams_channels[product];
+  return channel_id && group_id
+    ? `https://teams.microsoft.com/l/channel/${encodeURIComponent(channel_id)}/channel?groupId=${encodeURIComponent(group_id)}`
+    : null;
+};
+
+// Markup and non-breaking spaces alone are not content, an image alone neither
+export const hasDescriptionContent = (description: string): boolean =>
+  description
+    .replace(/<[^>]*>/g, '')
+    .replace(/&nbsp;|&#160;/gi, ' ')
+    .trim() !== '';

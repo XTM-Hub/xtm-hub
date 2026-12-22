@@ -7,8 +7,14 @@ import {
   FiligranProduct,
   ProductReleaseStatus,
   ServiceRestriction,
+  Timeline,
 } from '../../__generated__/resolvers-types';
-import { XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID } from '../../portal.const';
+import portalConfig from '../../config';
+import { EpicId } from '../../model/kanel/public/Epic';
+import {
+  ADMIN_UUID,
+  XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID,
+} from '../../portal.const';
 import { PgBossProducer } from '../../thirdparty/pgboss/producer';
 import {
   BadRequestErrorCode,
@@ -18,7 +24,10 @@ import {
 } from '../../utils/error/error.code';
 import * as FeatureFlagUtil from '../../utils/feature-flag.util';
 import { ProductReleaseApp } from './product-release.app';
-import { ProductReleaseProducts } from './product-release.const';
+import {
+  ProductReleaseFirstShareBaselineVersion,
+  ProductReleaseProducts,
+} from './product-release.const';
 import { ProductReleaseDomain } from './product-release.domain';
 
 const DRAFT_PRODUCT_RELEASE = '{ draftProductRelease { id } }';
@@ -32,7 +41,11 @@ const UPDATE_PRODUCT_RELEASE_MARKETING = `mutation ($id: ID!, $title: String!, $
 const PUBLISH_PRODUCT_RELEASE = `mutation ($id: ID!, $title: String!, $description: String!) {
   publishProductRelease(id: $id, title: $title, description: $description) { title }
 }`;
+const SHARE_PRODUCT_RELEASE_SECTION = `mutation ($id: ID!) {
+  shareProductReleaseSection(id: $id) { product }
+}`;
 const SECTION_DESCRIPTION = '<p>What is new</p>';
+const BASELINE_VERSION = '7.261101.0';
 const UNKNOWN_SECTION_ID = '0f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b';
 const UNKNOWN_RELEASE_ID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 const MARKETING_TITLE = 'December release';
@@ -57,6 +70,21 @@ const PRODUCT_MANAGER_CAPABILITIES = [
     capability: ServiceRestriction.ManageXtmone,
   },
 ] as const;
+
+// Every MANAGE_* capability against every product section: only the capability of the product writes its section
+const SECTION_WRITER_MATRIX = [
+  ...PRODUCT_MANAGER_CAPABILITIES.map(({ capability }) => capability),
+  ServiceRestriction.ManageMarketing,
+].flatMap((capability) =>
+  ProductReleaseProducts.map((product) => ({
+    capability,
+    product,
+    allowed: PRODUCT_MANAGER_CAPABILITIES.some(
+      (manager) =>
+        manager.capability === capability && manager.product === product
+    ),
+  }))
+);
 
 const buildScene = async ({ sharedAt }: { sharedAt?: Date } = {}) => {
   const scene = await TestHelper.releasesScene.create();
@@ -105,13 +133,20 @@ const sectionOf = (
 const spyOnDraft = () =>
   vi.spyOn(ProductReleaseDomain, 'loadDraftProductRelease');
 
+const baselines = { ...ProductReleaseFirstShareBaselineVersion };
+
 beforeEach(() => {
+  for (const product of ProductReleaseProducts) {
+    ProductReleaseFirstShareBaselineVersion[product] = BASELINE_VERSION;
+  }
+  vi.spyOn(PgBossProducer, 'send').mockResolvedValue('job-id');
   vi.spyOn(FeatureFlagUtil, 'isFeatureEnabled').mockImplementation(
     (flag) => flag === FeatureFlag.ProductRelease
   );
 });
 
 afterEach(() => {
+  Object.assign(ProductReleaseFirstShareBaselineVersion, baselines);
   vi.restoreAllMocks();
 });
 
@@ -229,6 +264,47 @@ const buildCreationScene = async () => {
   return scene;
 };
 
+const buildShareScene = async () => {
+  const scene = await TestHelper.releasesScene.create();
+  try {
+    const epicIds: EpicId[] = [];
+    const draft = await TestHelper.productRelease.create({
+      status: ProductReleaseStatus.Draft,
+    });
+    // The release goes first, with its sections and their links: an epic stays restricted while a section links it
+    const deleteReleaseAndEpics = async () => {
+      await TestHelper.productRelease.delete({ id: draft.id });
+      for (const id of epicIds.splice(0)) {
+        await TestHelper.epic.delete({ id });
+      }
+    };
+    scene.onCleanup(deleteReleaseAndEpics);
+    const sections = [];
+    for (const product of ProductReleaseProducts) {
+      const section = await TestHelper.productReleaseSection.create({
+        product_release_id: draft.id,
+        product,
+        description: SECTION_DESCRIPTION,
+      });
+      const epic = await TestHelper.epic.create({
+        products: [product],
+        timeline: Timeline.Now,
+        uploader_id: ADMIN_UUID,
+      });
+      epicIds.push(epic!.id);
+      await TestHelper.productReleaseSectionEpic.create({
+        product_release_section_id: section.id,
+        epic_id: epic!.id,
+      });
+      sections.push(section);
+    }
+    return { ...scene, sections, deleteReleaseAndEpics };
+  } catch (error) {
+    await scene.cleanup();
+    throw error;
+  }
+};
+
 const updateVariablesOf = (id: string) => ({
   id,
   description: SECTION_DESCRIPTION,
@@ -288,6 +364,154 @@ describe('updateProductReleaseSection mutation', () => {
       };
     },
   });
+});
+
+describe('shareProductReleaseSection mutation', () => {
+  TestHelper.expectAccessMatrix({
+    operation: SHARE_PRODUCT_RELEASE_SECTION,
+    guarded: () => vi.spyOn(ProductReleaseApp, 'shareSection'),
+    expected: TestHelper.releasesScene.refusedOutsideTheService,
+    prepare: async () => {
+      const scene = await buildShareScene();
+      return {
+        variables: { id: sectionOf(scene, FiligranProduct.Opencti).id },
+        expectedData: {
+          shareProductReleaseSection: { product: FiligranProduct.Opencti },
+        },
+        cleanup: scene.cleanup,
+      };
+    },
+  });
+});
+
+describe('shareProductReleaseSection mutation as a member of the releases service', () => {
+  const executeAsUser = TestHelper.useGraphqlAsUser();
+  const cleanups: Cleanup[] = [];
+
+  afterEach(async () => {
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      await cleanup();
+    }
+  });
+
+  const shareAsHolderOf = async (
+    capability: (typeof TestHelper.releasesScene.manageCapabilities)[number],
+    product: FiligranProduct
+  ) => {
+    const scene = await buildShareScene();
+    cleanups.push(scene.cleanup);
+    const userId = await TestHelper.releasesScene.createMember(
+      scene,
+      capability
+    );
+    // Sharing makes the member the updater of the epics: they go before the member does
+    scene.onCleanup(scene.deleteReleaseAndEpics);
+    return executeAsUser(userId, SHARE_PRODUCT_RELEASE_SECTION, {
+      id: sectionOf(scene, product).id,
+    });
+  };
+
+  it.each(SECTION_WRITER_MATRIX.filter(({ allowed }) => allowed))(
+    'should share the $product section when the member holds $capability',
+    async ({ capability, product }) => {
+      // When
+      const { data, errors } = await shareAsHolderOf(capability, product);
+
+      // Then
+      expect(errors).toBeUndefined();
+      expect(data).toMatchObject({ shareProductReleaseSection: { product } });
+    }
+  );
+
+  it.each(SECTION_WRITER_MATRIX.filter(({ allowed }) => !allowed))(
+    'should refuse to share the $product section with MISSING_CAPABILITY_ON_SERVICE when the member holds $capability',
+    async ({ capability, product }) => {
+      // Given
+      const guarded = vi.spyOn(ProductReleaseApp, 'shareSection');
+
+      // When
+      const { errors } = await shareAsHolderOf(capability, product);
+
+      // Then
+      expect(errors?.[0]?.message).toBe(
+        ForbiddenErrorCode.MissingCapabilityOnService
+      );
+      expect(guarded).not.toHaveBeenCalled();
+    }
+  );
+});
+
+describe('shareProductReleaseSection mutation as a platform admin', () => {
+  const executeAs = TestHelper.useGraphqlAs();
+  const cleanups: Cleanup[] = [];
+
+  afterEach(async () => {
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      await cleanup();
+    }
+  });
+
+  it.each(ProductReleaseProducts)(
+    'should share the %s section',
+    async (product) => {
+      // Given
+      const scene = await buildShareScene();
+      cleanups.push(scene.cleanup);
+
+      // When
+      const { data, errors } = await executeAs(
+        'platformAdmin',
+        SHARE_PRODUCT_RELEASE_SECTION,
+        { id: sectionOf(scene, product).id }
+      );
+
+      // Then
+      expect(errors).toBeUndefined();
+      expect(data).toMatchObject({ shareProductReleaseSection: { product } });
+    }
+  );
+
+  it('should refuse with PRODUCT_RELEASE_SECTION_SHARED when the section is already shared', async () => {
+    // Given
+    const scene = await buildShareScene();
+    cleanups.push(scene.cleanup);
+    const variables = { id: sectionOf(scene, FiligranProduct.Opencti).id };
+    await executeAs('platformAdmin', SHARE_PRODUCT_RELEASE_SECTION, variables);
+
+    // When
+    const { errors } = await executeAs(
+      'platformAdmin',
+      SHARE_PRODUCT_RELEASE_SECTION,
+      variables
+    );
+
+    // Then
+    expect(errors?.[0]?.message).toBe(
+      BadRequestErrorCode.ProductReleaseSectionShared
+    );
+  });
+
+  it.each([
+    { label: 'unknown', id: UNKNOWN_SECTION_ID },
+    { label: 'not a uuid', id: 'not-a-uuid' },
+  ])(
+    'should refuse with NOT_FOUND when the section id is $label',
+    async ({ id }) => {
+      // Given
+      const guarded = vi.spyOn(ProductReleaseApp, 'shareSection');
+
+      // When
+      const { errors } = await executeAs(
+        'platformAdmin',
+        SHARE_PRODUCT_RELEASE_SECTION,
+        { id }
+      );
+
+      // Then
+      expect(errors?.[0]?.message).toBe(NotFoundErrorCode.NotFound);
+      expect(guarded).not.toHaveBeenCalled();
+    }
+  );
 });
 
 describe('product release operations as a member of the releases service', () => {
@@ -605,6 +829,11 @@ describe('new product release operations when PRODUCT_RELEASE is disabled', () =
       variables: marketingVariablesOf(UNKNOWN_RELEASE_ID),
       guarded,
     })),
+    {
+      operation: SHARE_PRODUCT_RELEASE_SECTION,
+      variables: { id: UNKNOWN_SECTION_ID },
+      guarded: () => vi.spyOn(ProductReleaseApp, 'shareSection'),
+    },
   ])(
     'should refuse $operation with NOT_FOUND when the caller is a platform admin',
     async ({ operation, variables, guarded }) => {
@@ -655,6 +884,7 @@ const buildPublishedScene = async ({ subscribed = true } = {}) => {
     );
     return {
       ...scene,
+      published,
       publishedExpectedData: {
         productReleases: {
           edges: [{ node: { id: toGlobalId('ProductRelease', published.id) } }],
@@ -740,20 +970,7 @@ describe('productReleases query once the service is public', () => {
   TestHelper.expectAccessMatrix({
     operation: PRODUCT_RELEASES,
     guarded: spyOnPublished,
-    expected: {
-      anonymous: 'allowed',
-      filigranMember: 'allowed',
-      'filigranMember.token': 'allowed',
-      secondOrgaAdmin: 'allowed',
-      'secondOrgaAdmin.token': 'allowed',
-      platformAdmin: 'allowed',
-      system: 'allowed',
-      platform: 'allowed',
-      'platform.assertion': 'allowed',
-      'platform.refusedAssertion': 'allowed',
-      otherPortalCapabilitiesHolder: 'allowed',
-      otherOrganizationCapabilitiesHolder: 'allowed',
-    },
+    expected: TestHelper.expectedAccess.PUBLIC,
     prepare: async () => {
       const scene = await buildPublishedScene();
       try {
@@ -830,4 +1047,115 @@ describe('productReleases query when PRODUCT_RELEASE is disabled', () => {
       expect(guarded).not.toHaveBeenCalled();
     }
   );
+});
+
+const PRODUCT_RELEASE_TEAMS_CHANNELS =
+  '{ productReleaseTeamsChannels { product url } }';
+const OPENCTI_CHANNEL_URL =
+  'https://teams.microsoft.com/l/channel/19%3Aopencti%40thread.tacv2/channel?groupId=opencti-group';
+
+const channels = portalConfig.product_release_teams_channels;
+const initialChannels = { ...channels };
+
+// Only OpenCTI is configured, whatever the local config defines for the other products
+const configureOpenctiChannel = () => {
+  beforeEach(() => {
+    for (const product of ProductReleaseProducts) {
+      channels[product] = { channel_id: '', group_id: '' };
+    }
+    channels[FiligranProduct.Opencti] = {
+      channel_id: '19:opencti@thread.tacv2',
+      group_id: 'opencti-group',
+    };
+  });
+  afterEach(() => {
+    Object.assign(channels, initialChannels);
+  });
+};
+
+const teamsChannelsData = {
+  productReleaseTeamsChannels: ProductReleaseProducts.map((product) => ({
+    product,
+    url: product === FiligranProduct.Opencti ? OPENCTI_CHANNEL_URL : null,
+  })),
+};
+
+describe('productReleaseTeamsChannels query', () => {
+  configureOpenctiChannel();
+
+  TestHelper.expectAccessMatrix({
+    operation: PRODUCT_RELEASE_TEAMS_CHANNELS,
+    guarded: () => vi.spyOn(ProductReleaseApp, 'loadTeamsChannels'),
+    expected: TestHelper.releasesScene.refusedOutsideTheService,
+    prepare: async () => {
+      const scene = await TestHelper.releasesScene.create();
+      return {
+        variables: {},
+        expectedData: teamsChannelsData,
+        cleanup: scene.cleanup,
+      };
+    },
+  });
+});
+
+// The access matrix grants a persona the generic ACCESS and MANAGE_ACCESS only: the MANAGE_* capabilities of the
+// releases service are specific to it, so its members are built here
+describe('productReleaseTeamsChannels query as a member of the releases service', () => {
+  const executeAsUser = TestHelper.useGraphqlAsUser();
+  const cleanups: Cleanup[] = [];
+  configureOpenctiChannel();
+
+  afterEach(async () => {
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      await cleanup();
+    }
+  });
+
+  it.each(TestHelper.releasesScene.manageCapabilities)(
+    'should answer the channels when the member holds %s',
+    async (capability) => {
+      // Given
+      const scene = await TestHelper.releasesScene.create();
+      cleanups.push(scene.cleanup);
+      const userId = await TestHelper.releasesScene.createMember(
+        scene,
+        capability
+      );
+
+      // When
+      const { data, errors } = await executeAsUser(
+        userId,
+        PRODUCT_RELEASE_TEAMS_CHANNELS,
+        {}
+      );
+
+      // Then
+      expect(errors).toBeUndefined();
+      expect(data).toMatchObject(teamsChannelsData);
+    }
+  );
+
+  it('should refuse with MISSING_CAPABILITY_ON_SERVICE when the member holds only ACCESS', async () => {
+    // Given
+    const guarded = vi.spyOn(ProductReleaseApp, 'loadTeamsChannels');
+    const scene = await TestHelper.releasesScene.create();
+    cleanups.push(scene.cleanup);
+    const userId = await TestHelper.releasesScene.createMember(
+      scene,
+      ServiceRestriction.Access
+    );
+
+    // When
+    const { errors } = await executeAsUser(
+      userId,
+      PRODUCT_RELEASE_TEAMS_CHANNELS,
+      {}
+    );
+
+    // Then
+    expect(errors?.[0]?.message).toBe(
+      ForbiddenErrorCode.MissingCapabilityOnService
+    );
+    expect(guarded).not.toHaveBeenCalled();
+  });
 });

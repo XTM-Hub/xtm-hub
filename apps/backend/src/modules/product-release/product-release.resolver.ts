@@ -1,6 +1,7 @@
 import {
   FeatureFlag,
   MutationResolvers,
+  MutationShareProductReleaseSectionArgs,
   MutationUpdateProductReleaseSectionArgs,
   QueryResolvers,
   Resolvers,
@@ -33,7 +34,11 @@ import { ProductReleaseDomain } from './product-release.domain';
 
 const releasesServiceInstance = () => XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID;
 
-const loadSectionOfArgs = ({ id }: MutationUpdateProductReleaseSectionArgs) =>
+const loadSectionOfArgs = ({
+  id,
+}:
+  | MutationUpdateProductReleaseSectionArgs
+  | MutationShareProductReleaseSectionArgs) =>
   isUuid(id)
     ? ProductReleaseDomain.loadSectionById(
         assertUuid<ProductReleaseSectionId>(id)
@@ -74,6 +79,20 @@ class ProductReleaseQueries {
   static readonly draftProductRelease: NonNullable<
     QueryResolvers['draftProductRelease']
   > = () => ProductReleaseApp.loadDraftProductRelease();
+
+  // The channels are internal to Filigran: the readers of the draft only
+  @Guarded(
+    allOf(
+      featureFlagGuard(FeatureFlag.ProductRelease),
+      serviceGuard({
+        serviceInstance: releasesServiceInstance,
+        capabilities: ProductReleaseReadCapabilities,
+      })
+    )
+  )
+  static readonly productReleaseTeamsChannels: NonNullable<
+    QueryResolvers['productReleaseTeamsChannels']
+  > = () => ProductReleaseApp.loadTeamsChannels();
 
   @Guarded(
     allOf(
@@ -144,6 +163,22 @@ class ProductReleaseMutations {
         title,
         description,
       })
+    );
+
+  @Guarded(
+    allOf(
+      featureFlagGuard(FeatureFlag.ProductRelease),
+      productReleaseSectionWriterGuard<MutationShareProductReleaseSectionArgs>({
+        serviceInstance: releasesServiceInstance,
+        product: productOfSection,
+      })
+    )
+  )
+  static readonly shareProductReleaseSection: NonNullable<
+    MutationResolvers['shareProductReleaseSection']
+  > = (_, { id }) =>
+    run(() =>
+      ProductReleaseApp.shareSection(assertUuid<ProductReleaseSectionId>(id))
     );
 }
 

@@ -1,23 +1,31 @@
 import config from 'config';
 import { v4 as uuidv4 } from 'uuid';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import type { Cleanup } from '../../../tests/helper/test.helper';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
   FiligranProduct,
   ProductReleaseStatus,
+  ServiceRestriction,
   Timeline,
 } from '../../__generated__/resolvers-types';
+import portalConfig from '../../config';
+import { requestContext } from '../../context/request.context';
 import { DocumentId } from '../../model/kanel/public/Document';
 import { EpicId, EpicMutator } from '../../model/kanel/public/Epic';
 import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
+import { ProductReleaseSectionId } from '../../model/kanel/public/ProductReleaseSection';
+import { ProductVersionId } from '../../model/kanel/public/ProductVersion';
 import { ADMIN_UUID } from '../../portal.const';
 import { MinIOClient } from '../../thirdparty/minio/client';
 import { PgBossProducer } from '../../thirdparty/pgboss/producer';
 import { TEAMS_NOTIFICATION_QUEUES } from '../../thirdparty/pgboss/teams-notification.jobs';
+import { logApp } from '../../utils/app-logger.util';
 import {
   AlreadyExistsErrorCode,
   BadRequestErrorCode,
   NotFoundErrorCode,
+  UnknownErrorCode,
 } from '../../utils/error/error.code';
 import { assertUuid } from '../../utils/uuid.util';
 import { DocumentDomain } from '../document/domain/document.domain';
@@ -25,12 +33,16 @@ import { ProductReleaseApp } from './product-release.app';
 import {
   PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
   ProductReleaseDescriptionMaxLength,
+  ProductReleaseFirstShareBaselineVersion,
   ProductReleaseProducts,
   ProductReleaseSectionDescriptionMaxLength,
   ProductReleaseTitleMaxLength,
 } from './product-release.const';
 import { ProductReleaseDomain } from './product-release.domain';
-import { productReleaseImageUrl } from './product-release.helper';
+import {
+  buildProductReleaseLink,
+  productReleaseImageUrl,
+} from './product-release.helper';
 
 const CREATED_AT = new Date('2026-12-01T10:00:00.000Z');
 const EXTERNAL_PUBLISHED_AT = new Date('2026-12-20T10:00:00.000Z');
@@ -38,6 +50,7 @@ const SHARED_AT = new Date('2026-12-10T10:00:00.000Z');
 const SAVED_DESCRIPTION = '<p>Saved</p>';
 const UNKNOWN_EPIC_ID = '0f1e2d3c-4b5a-4987-8a6b-5c4d3e2f1a0b';
 const BASE_URL_FRONT = config.get<string>('base_url_front');
+const UNKNOWN_SECTION_ID = '1a2b3c4d-5e6f-4a7b-8c9d-0e1f2a3b4c5d';
 
 describe('loadPublishedProductReleases', () => {
   afterEach(() => {
@@ -63,6 +76,44 @@ describe('loadPublishedProductReleases', () => {
     // Then
     expect(load).toHaveBeenNthCalledWith(1, { first: 1, searchTerm: 'zebra' });
     expect(load).toHaveBeenNthCalledWith(2, { first: 20, searchTerm: 'zebra' });
+  });
+});
+
+describe('loadTeamsChannels', () => {
+  const channels = portalConfig.product_release_teams_channels;
+  const initialChannels = { ...channels };
+
+  afterEach(() => {
+    Object.assign(channels, initialChannels);
+  });
+
+  it('should answer one entry per product, with no url for the products that are not configured', () => {
+    // Given
+    for (const product of ProductReleaseProducts) {
+      channels[product] = { channel_id: '', group_id: '' };
+    }
+    channels[FiligranProduct.Opencti] = {
+      channel_id: '19:abc@thread.tacv2',
+      group_id: 'd1e2f3',
+    };
+    channels[FiligranProduct.Openaev] = {
+      channel_id: '19:abc@thread.tacv2',
+      group_id: '',
+    };
+
+    // When
+    const result = ProductReleaseApp.loadTeamsChannels();
+
+    // Then
+    expect(result).toEqual(
+      ProductReleaseProducts.map((product) => ({
+        product,
+        url:
+          product === FiligranProduct.Opencti
+            ? 'https://teams.microsoft.com/l/channel/19%3Aabc%40thread.tacv2/channel?groupId=d1e2f3'
+            : null,
+      }))
+    );
   });
 });
 
@@ -936,4 +987,560 @@ describe('release marketing', () => {
       });
     }
   );
+});
+
+describe('shareSection', () => {
+  const PREVIOUS_SHARED_AT = new Date('2026-12-05T10:00:00.000Z');
+  const SHARED_DESCRIPTION = '<p>What is new</p>';
+  const RELEASE_TITLE = 'Release 7.1';
+  const OWN_ORIGIN = new URL(config.get<string>('base_url_front')).origin;
+
+  const createdReleaseIds: ProductReleaseId[] = [];
+  const createdEpicIds: EpicId[] = [];
+  const createdVersionIds: ProductVersionId[] = [];
+  const cleanups: Cleanup[] = [];
+  const BASELINE_VERSION = '7.261101.0';
+  const baselines = { ...ProductReleaseFirstShareBaselineVersion };
+  let send: ReturnType<typeof mockSend>;
+
+  const mockSend = () =>
+    vi.spyOn(PgBossProducer, 'send').mockResolvedValue('job-id');
+
+  const givenRelease = async (status = ProductReleaseStatus.Draft) => {
+    const release = await TestHelper.productRelease.create({
+      status,
+      title: RELEASE_TITLE,
+      external_published_at:
+        status === ProductReleaseStatus.Published
+          ? EXTERNAL_PUBLISHED_AT
+          : null,
+    });
+    createdReleaseIds.push(release.id);
+    return release;
+  };
+
+  const givenEpic = async (product = FiligranProduct.Opencti) => {
+    const epic = await TestHelper.epic.create({
+      uploader_id: ADMIN_UUID,
+      products: [product],
+      timeline: Timeline.Now,
+    });
+    if (!epic) {
+      throw new Error('The epic was not created');
+    }
+    createdEpicIds.push(epic.id);
+    return epic;
+  };
+
+  const givenSection = async ({
+    releaseId,
+    product = FiligranProduct.Opencti,
+    description = SHARED_DESCRIPTION,
+    shared_at = null,
+    withEpic = true,
+  }: {
+    releaseId: ProductReleaseId;
+    product?: FiligranProduct;
+    description?: string;
+    shared_at?: Date | null;
+    withEpic?: boolean;
+  }) => {
+    const section = await TestHelper.productReleaseSection.create({
+      product_release_id: releaseId,
+      product,
+      description,
+      shared_at,
+    });
+    const epic = withEpic ? await givenEpic(product) : undefined;
+    if (epic) {
+      await TestHelper.productReleaseSectionEpic.create({
+        product_release_section_id: section.id,
+        epic_id: epic.id,
+      });
+    }
+    return { section, epic };
+  };
+
+  const givenVersion = async (
+    product: FiligranProduct,
+    version: string,
+    created_at: Date
+  ) => {
+    const productVersion = await TestHelper.productVersion.create({
+      product,
+      version,
+      created_at,
+    });
+    createdVersionIds.push(productVersion.id);
+    return productVersion;
+  };
+
+  const queuedPayloads = (event: string) =>
+    send.mock.calls
+      .map(([, job]) => job as { event: string; payload: unknown })
+      .filter((job) => job.event === event)
+      .map(({ payload }) => payload);
+
+  const sharedAtOf = async (id: ProductReleaseSectionId) =>
+    (await TestHelper.productReleaseSection.loadAll({ id }))[0]?.shared_at;
+
+  const timelineOf = async (id: EpicId) =>
+    (await TestHelper.epic.load({ id }))?.timeline;
+
+  // The migrations pre-register the OpenCTI versions, recorded after the dates of these tests
+  beforeEach(async () => {
+    await TestHelper.productVersion.delete({});
+    for (const product of ProductReleaseProducts) {
+      ProductReleaseFirstShareBaselineVersion[product] = BASELINE_VERSION;
+    }
+    send = mockSend();
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    Object.assign(ProductReleaseFirstShareBaselineVersion, baselines);
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      await cleanup();
+    }
+    for (const id of createdReleaseIds.splice(0)) {
+      await TestHelper.productRelease.delete({ id });
+    }
+    for (const id of createdEpicIds.splice(0)) {
+      await TestHelper.epic.delete({ id });
+    }
+    for (const id of createdVersionIds.splice(0)) {
+      await TestHelper.productVersion.delete({ id });
+    }
+  });
+
+  it('should set shared_at and finish only the linked epics of the section', async () => {
+    // Given
+    const release = await givenRelease();
+    const { section, epic } = await givenSection({ releaseId: release.id });
+    const otherSection = await givenSection({
+      releaseId: release.id,
+      product: FiligranProduct.Openaev,
+    });
+    const unlinkedEpic = await givenEpic();
+
+    // When
+    const shared = await ProductReleaseApp.shareSection(section.id);
+
+    // Then
+    expect(shared).toMatchObject({ id: section.id });
+    expect(await sharedAtOf(section.id)).toBeInstanceOf(Date);
+    expect(await timelineOf(epic!.id)).toBe(Timeline.Finished);
+    expect(await timelineOf(unlinkedEpic.id)).toBe(Timeline.Now);
+    expect(await timelineOf(otherSection.epic!.id)).toBe(Timeline.Now);
+    expect(await sharedAtOf(otherSection.section.id)).toBeNull();
+  });
+
+  it('should queue the product shared event with the description as stored and no version when none is recorded after the baseline', async () => {
+    // Given
+    const release = await givenRelease();
+    const { section } = await givenSection({ releaseId: release.id });
+
+    // When
+    await ProductReleaseApp.shareSection(section.id);
+
+    // Then
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      TEAMS_NOTIFICATION_QUEUES.SEND,
+      {
+        event: 'product_release_product_shared',
+        payload: {
+          product: FiligranProduct.Opencti,
+          release_title: RELEASE_TITLE,
+          author_email: requestContext.requireUser().email,
+          description: SHARED_DESCRIPTION,
+          images: [],
+          latest_version: null,
+          release_link: buildProductReleaseLink(release.id),
+        },
+      }
+    );
+    expect(
+      await TestHelper.productReleaseSectionProductVersion.loadAll({
+        section_id: section.id,
+      })
+    ).toEqual([]);
+  });
+
+  it('should refuse with PRODUCT_RELEASE_FIRST_SHARE_BASELINE_MISSING and write nothing when it is the first share of the product and no baseline is set', async () => {
+    // Given
+    ProductReleaseFirstShareBaselineVersion[FiligranProduct.Opencti] = null;
+    await givenVersion(
+      FiligranProduct.Opencti,
+      '7.261201.0',
+      new Date('2026-12-01T10:00:00.000Z')
+    );
+    const release = await givenRelease();
+    const { section, epic } = await givenSection({ releaseId: release.id });
+
+    // When
+    const share = ProductReleaseApp.shareSection(section.id);
+
+    // Then
+    await expect(share).rejects.toThrow(
+      UnknownErrorCode.ProductReleaseFirstShareBaselineMissing
+    );
+    expect(await sharedAtOf(section.id)).toBeNull();
+    expect(await timelineOf(epic!.id)).toBe(Timeline.Now);
+    expect(
+      await TestHelper.productReleaseSectionProductVersion.loadAll({
+        section_id: section.id,
+      })
+    ).toEqual([]);
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('should attach the versions of the product created since its previous share and announce the highest one', async () => {
+    // Given
+    const previousRelease = await givenRelease(ProductReleaseStatus.Published);
+    await givenSection({
+      releaseId: previousRelease.id,
+      shared_at: PREVIOUS_SHARED_AT,
+      withEpic: false,
+    });
+    await givenVersion(
+      FiligranProduct.Opencti,
+      '7.261203.0',
+      new Date('2026-12-04T10:00:00.000Z')
+    );
+    const highest = await givenVersion(
+      FiligranProduct.Opencti,
+      '7.261207.0',
+      new Date('2026-12-06T10:00:00.000Z')
+    );
+    const createdLast = await givenVersion(
+      FiligranProduct.Opencti,
+      '7.261205.1',
+      new Date('2026-12-07T10:00:00.000Z')
+    );
+    await givenVersion(
+      FiligranProduct.Openaev,
+      '3.261208.0',
+      new Date('2026-12-08T10:00:00.000Z')
+    );
+    const release = await givenRelease();
+    const { section } = await givenSection({ releaseId: release.id });
+
+    // When
+    await ProductReleaseApp.shareSection(section.id);
+
+    // Then
+    const links = await TestHelper.productReleaseSectionProductVersion.loadAll({
+      section_id: section.id,
+    });
+    expect(
+      links.map(({ product_version_id }) => product_version_id).sort()
+    ).toEqual([highest.id, createdLast.id].sort());
+    expect(queuedPayloads('product_release_product_shared')).toMatchObject([
+      {
+        latest_version: {
+          version: '7.261207.0',
+          created_at: '2026-12-06T10:00:00.000Z',
+        },
+      },
+    ]);
+  });
+
+  it('should attach the versions after the baseline of the product when it is the first share', async () => {
+    // Given
+    ProductReleaseFirstShareBaselineVersion[FiligranProduct.Opencti] =
+      '7.261201.0';
+    await givenVersion(
+      FiligranProduct.Opencti,
+      '7.260901.0',
+      new Date('2026-12-01T10:00:00.000Z')
+    );
+    await givenVersion(
+      FiligranProduct.Opencti,
+      '7.261201.0',
+      new Date('2026-12-02T10:00:00.000Z')
+    );
+    const after = await givenVersion(
+      FiligranProduct.Opencti,
+      '7.261208.0',
+      new Date('2026-12-03T10:00:00.000Z')
+    );
+    const release = await givenRelease();
+    const { section } = await givenSection({ releaseId: release.id });
+
+    // When
+    await ProductReleaseApp.shareSection(section.id);
+
+    // Then
+    const links = await TestHelper.productReleaseSectionProductVersion.loadAll({
+      section_id: section.id,
+    });
+    expect(links).toMatchObject([
+      { section_id: section.id, product_version_id: after.id },
+    ]);
+  });
+
+  it('should send the images of the description as absolute urls that all appear as a src of the description', async () => {
+    // Given
+    const firstId = assertUuid<DocumentId>(uuidv4());
+    const secondId = assertUuid<DocumentId>(uuidv4());
+    const release = await givenRelease();
+    const { section } = await givenSection({
+      releaseId: release.id,
+      description: `<p>Intro</p><p><img src="${productReleaseImageUrl(firstId)}" alt="a"></p><p><img src="${OWN_ORIGIN}${productReleaseImageUrl(secondId)}" alt="b"></p><p><img src="${productReleaseImageUrl(firstId)}" alt="again"></p>`,
+    });
+
+    // When
+    await ProductReleaseApp.shareSection(section.id);
+
+    // Then
+    const [payload] = queuedPayloads('product_release_product_shared') as {
+      description: string;
+      images: string[];
+    }[];
+    expect(payload?.images).toEqual([
+      `${OWN_ORIGIN}${productReleaseImageUrl(firstId)}`,
+      `${OWN_ORIGIN}${productReleaseImageUrl(secondId)}`,
+    ]);
+    for (const image of payload!.images) {
+      expect(payload!.description).toContain(`src="${image}"`);
+    }
+    expect(payload?.description).not.toContain('src="/productRelease');
+  });
+
+  it.each([
+    {
+      label: 'the description is empty',
+      description: '  ',
+      withEpic: true,
+      error: BadRequestErrorCode.ProductReleaseSectionDescriptionRequired,
+    },
+    {
+      label: 'the description is an empty paragraph',
+      description: '<p></p>',
+      withEpic: true,
+      error: BadRequestErrorCode.ProductReleaseSectionDescriptionRequired,
+    },
+    {
+      label: 'the description is a paragraph with a line break only',
+      description: '<p><br></p>',
+      withEpic: true,
+      error: BadRequestErrorCode.ProductReleaseSectionDescriptionRequired,
+    },
+    {
+      label: 'no epic is linked',
+      description: SHARED_DESCRIPTION,
+      withEpic: false,
+      error: BadRequestErrorCode.ProductReleaseSectionEpicRequired,
+    },
+  ])(
+    'should refuse with $error and write nothing when $label',
+    async ({ description, withEpic, error }) => {
+      // Given
+      const release = await givenRelease();
+      const { section, epic } = await givenSection({
+        releaseId: release.id,
+        description,
+        withEpic,
+      });
+
+      // When
+      const share = ProductReleaseApp.shareSection(section.id);
+
+      // Then
+      await expect(share).rejects.toThrow(error);
+      expect(await sharedAtOf(section.id)).toBeNull();
+      if (epic) {
+        expect(await timelineOf(epic.id)).toBe(Timeline.Now);
+      }
+      expect(send).not.toHaveBeenCalled();
+    }
+  );
+
+  it.each([
+    {
+      label: 'already shared',
+      status: ProductReleaseStatus.Draft,
+      shared_at: SHARED_AT,
+    },
+    {
+      label: 'of a published release',
+      status: ProductReleaseStatus.Published,
+      shared_at: null,
+    },
+  ])(
+    'should refuse with PRODUCT_RELEASE_SECTION_SHARED and write nothing when the section is $label',
+    async ({ status, shared_at }) => {
+      // Given
+      const release = await givenRelease(status);
+      const { section, epic } = await givenSection({
+        releaseId: release.id,
+        shared_at,
+      });
+
+      // When
+      const share = ProductReleaseApp.shareSection(section.id);
+
+      // Then
+      await expect(share).rejects.toThrow(
+        BadRequestErrorCode.ProductReleaseSectionShared
+      );
+      expect(await sharedAtOf(section.id)).toEqual(shared_at);
+      expect(await timelineOf(epic!.id)).toBe(Timeline.Now);
+      expect(send).not.toHaveBeenCalled();
+    }
+  );
+
+  it('should refuse with NOT_FOUND when the section does not exist', async () => {
+    // When
+    const share = ProductReleaseApp.shareSection(
+      assertUuid<ProductReleaseSectionId>(UNKNOWN_SECTION_ID)
+    );
+
+    // Then
+    await expect(share).rejects.toThrow(NotFoundErrorCode.NotFound);
+  });
+
+  it('should roll back the share when the message cannot be queued', async () => {
+    // Given
+    send.mockRejectedValue(new Error('queue down'));
+    const release = await givenRelease();
+    const { section, epic } = await givenSection({ releaseId: release.id });
+
+    // When
+    const share = ProductReleaseApp.shareSection(section.id);
+
+    // Then
+    await expect(share).rejects.toThrow('queue down');
+    expect(await sharedAtOf(section.id)).toBeNull();
+    expect(await timelineOf(epic!.id)).toBe(Timeline.Now);
+  });
+
+  it('should share once and queue one message when two shares of the section run concurrently', async () => {
+    // Given
+    const release = await givenRelease();
+    const { section } = await givenSection({ releaseId: release.id });
+
+    // When
+    const results = await Promise.allSettled([
+      ProductReleaseApp.shareSection(section.id),
+      ProductReleaseApp.shareSection(section.id),
+    ]);
+
+    // Then
+    expect(
+      results.map((result) =>
+        result.status === 'rejected' ? result.reason.message : 'shared'
+      )
+    ).toEqual(
+      expect.arrayContaining([
+        'shared',
+        BadRequestErrorCode.ProductReleaseSectionShared,
+      ])
+    );
+    expect(queuedPayloads('product_release_product_shared')).toHaveLength(1);
+  });
+
+  describe('when the fourth section is shared', () => {
+    const givenFourSections = async () => {
+      const release = await givenRelease();
+      const sections = [];
+      for (const product of ProductReleaseProducts) {
+        sections.push(
+          (await givenSection({ releaseId: release.id, product })).section
+        );
+      }
+      return sections;
+    };
+
+    const givenMarketingMember = async () => {
+      const scene = await TestHelper.releasesScene.create();
+      cleanups.push(scene.cleanup);
+      const marketing = await TestHelper.releasesScene.createMember(
+        scene,
+        ServiceRestriction.ManageMarketing
+      );
+      await TestHelper.releasesScene.createMember(
+        scene,
+        ServiceRestriction.ManageOpencti
+      );
+      return (await TestHelper.user.load({ id: marketing })).email;
+    };
+
+    it('should queue no marketing message before the fourth share', async () => {
+      // Given
+      const [first, second, third] = await givenFourSections();
+
+      // When
+      await ProductReleaseApp.shareSection(first!.id);
+      await ProductReleaseApp.shareSection(second!.id);
+      await ProductReleaseApp.shareSection(third!.id);
+
+      // Then
+      expect(queuedPayloads('product_release_product_shared')).toHaveLength(3);
+      expect(queuedPayloads('product_release_ready_for_marketing')).toEqual([]);
+    });
+
+    it('should queue the marketing message with the emails of the MANAGE_MARKETING holders', async () => {
+      // Given
+      const marketingEmail = await givenMarketingMember();
+      const sections = await givenFourSections();
+
+      // When
+      for (const { id } of sections) {
+        await ProductReleaseApp.shareSection(id);
+      }
+
+      // Then
+      expect(queuedPayloads('product_release_product_shared')).toHaveLength(4);
+      expect(queuedPayloads('product_release_ready_for_marketing')).toEqual([
+        {
+          release_link: buildProductReleaseLink(
+            sections[0]!.product_release_id
+          ),
+          emails: [marketingEmail],
+        },
+      ]);
+    });
+
+    it('should log a warning and still queue the marketing message when nobody holds MANAGE_MARKETING', async () => {
+      // Given
+      const warn = vi.spyOn(logApp, 'warn').mockReturnThis();
+      const sections = await givenFourSections();
+
+      // When
+      for (const { id } of sections) {
+        await ProductReleaseApp.shareSection(id);
+      }
+
+      // Then
+      expect(warn).toHaveBeenCalledOnce();
+      expect(queuedPayloads('product_release_ready_for_marketing')).toEqual([
+        {
+          release_link: buildProductReleaseLink(
+            sections[0]!.product_release_id
+          ),
+          emails: [],
+        },
+      ]);
+    });
+
+    it('should queue the marketing message once when the last two shares run concurrently', async () => {
+      // Given
+      const [first, second, third, fourth] = await givenFourSections();
+      await ProductReleaseApp.shareSection(first!.id);
+      await ProductReleaseApp.shareSection(second!.id);
+
+      // When
+      await Promise.all([
+        ProductReleaseApp.shareSection(third!.id),
+        ProductReleaseApp.shareSection(fourth!.id),
+      ]);
+
+      // Then
+      expect(queuedPayloads('product_release_product_shared')).toHaveLength(4);
+      expect(
+        queuedPayloads('product_release_ready_for_marketing')
+      ).toHaveLength(1);
+    });
+  });
 });
