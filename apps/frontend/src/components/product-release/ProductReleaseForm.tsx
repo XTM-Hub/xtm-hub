@@ -335,8 +335,8 @@ export const ProductReleaseForm = ({
                         value={section.id}
                         icon={FiligranProductMapping[section.product].logo}
                         className={cn(
-                          section.product === FiligranProduct.Xtmone &&
-                            '[&_svg]:text-icon-default data-[state=active]:text-filigran-ia-primary data-[state=active]:[&_svg]:text-filigran-ia-primary'
+                          'data-[state=active]:text-(--product-color)',
+                          FiligranProductMapping[section.product].colorClassName
                         )}
                         {...analyticsId('release_section_select')}>
                         {t(`PlatformIdentifier.${section.product}`)}
