@@ -64,3 +64,10 @@ query ActiveUnfinishedEpics($product: FiligranProduct!) {
     ...ProductReleaseEpicFields
   }
 }
+
+query ProductReleaseTeamsChannels {
+  productReleaseTeamsChannels {
+    product
+    url
+  }
+}

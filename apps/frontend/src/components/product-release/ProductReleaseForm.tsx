@@ -11,6 +11,7 @@ import {
 } from '@/components/product-release/product-release.utils';
 import { ProductReleaseMarketingFields } from '@/components/product-release/ProductReleaseMarketingFields';
 import { ProductReleaseSectionFields } from '@/components/product-release/ProductReleaseSectionFields';
+import { ProductReleaseSectionShare } from '@/components/product-release/ProductReleaseSectionShare';
 import { SettingsContext } from '@/components/settings/EnvPortalContext';
 import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DisabledActionTooltip } from '@/components/ui/DisabledActionTooltip';
@@ -163,6 +164,7 @@ export const ProductReleaseForm = ({
   const isBusy = isSaving || isSavingMarketing || isPublishing;
 
   const { dirtyFields } = form.formState;
+  const watchedSections = useWatch({ control: form.control, name: 'sections' });
   const changedSections = sections.filter(
     (section) =>
       isProductReleaseSectionEditable(section, editableProducts) &&
@@ -210,6 +212,32 @@ export const ProductReleaseForm = ({
       title: values.title,
       description: values.description,
     });
+  const saveBeforeShare = async (
+    section: ProductReleaseSectionFieldsFragment
+  ) => {
+    if (!dirtyFields.sections?.[section.id]) {
+      return true;
+    }
+    setIsSaving(true);
+    try {
+      await saveSection(section, form.getValues());
+      await queryClient.invalidateQueries({
+        queryKey: productReleaseKeys.draft(),
+      });
+      return true;
+    } catch (error) {
+      showProductReleaseError(
+        t,
+        error,
+        t('ProductRelease.Form.SectionNotSaved', {
+          product: t(`PlatformIdentifier.${section.product}`),
+        })
+      );
+      return false;
+    } finally {
+      setIsSaving(false);
+    }
+  };
 
   const handleSubmit = async (values: ProductReleaseFormValues) => {
     if (isMarketingEditable) {
@@ -347,7 +375,7 @@ export const ProductReleaseForm = ({
                     <TabsContent
                       key={section.id}
                       value={section.id}
-                      className="pt-4">
+                      className="flex flex-col gap-4 pt-4">
                       <ProductReleaseSectionFields
                         section={section}
                         editable={isProductReleaseSectionEditable(
@@ -355,6 +383,22 @@ export const ProductReleaseForm = ({
                           editableProducts
                         )}
                       />
+                      <div className="flex justify-end">
+                        <ProductReleaseSectionShare
+                          section={section}
+                          editable={isProductReleaseSectionEditable(
+                            section,
+                            editableProducts
+                          )}
+                          description={
+                            watchedSections?.[section.id]?.description ?? ''
+                          }
+                          epicCount={
+                            watchedSections?.[section.id]?.epicIds?.length ?? 0
+                          }
+                          beforeShare={() => saveBeforeShare(section)}
+                        />
+                      </div>
                     </TabsContent>
                   ))}
                 </Tabs>

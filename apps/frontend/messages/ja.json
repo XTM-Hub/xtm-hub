@@ -393,6 +393,9 @@
       "PRODUCT_RELEASE_TITLE_TOO_LONG": "リリースのタイトルが長すぎます。",
       "PRODUCT_RELEASE_DESCRIPTION_TOO_LONG": "リリースの説明が長すぎます。",
       "PRODUCT_RELEASE_MARKETING_INCOMPLETE": "リリースを公開するには、タイトルと説明が必要です。",
+      "PRODUCT_RELEASE_SECTION_DESCRIPTION_REQUIRED": "この製品セクションを共有するには説明が必要です。",
+      "PRODUCT_RELEASE_SECTION_EPIC_REQUIRED": "この製品セクションを共有するには、少なくとも1つのエピックが必要です。",
+      "PRODUCT_RELEASE_FIRST_SHARE_BASELINE_MISSING": "リリースのベースラインが設定されていません。管理者にお問い合わせください。",
       "SSO_GROUP_ROLE_PORTAL_NOT_FOUND": "SSOグループのマッピングが見つかりません",
       "SSO_GROUP_ROLE_PORTAL_ALREADY_EXISTS": "このSSOグループはすでにこのロールにマッピングされています",
       "ROLE_PORTAL_NOT_FOUND": "ロールが見つかりません",
@@ -2975,9 +2978,18 @@
       "CompletedEpics": "完了したエピック",
       "CompletedEpicsPlaceholder": "エピックを選択...",
       "NoCompletedEpics": "完了したエピックはありません",
+      "LatestGithubRelease": "最新のGitHubリリース",
+      "LatestGithubReleaseOnShare": "Teamsで共有する際に、最新のGitHubリリースが添付されます。",
       "DescriptionPlaceholder": "主な機能と、ユーザーにとっての使い方",
       "CompletedEpicsInfoLabel": "完了したエピックについて",
-      "CompletedEpicsInfo": "この製品のロードマップで有効かつ未完了のエピックです。このリリースで提供されたものを選択してください。"
+      "CompletedEpicsInfo": "この製品のロードマップで有効かつ未完了のエピックです。このリリースで提供されたものを選択してください。",
+      "Share": "Teamsで共有",
+      "ShareDialogTitle": "Teamsで共有",
+      "ShareDialogDescription": "Teamsで共有すると、リリースノートを含むTeamsメッセージが適切なチャンネルに送信され、その後は編集できなくなります。",
+      "ShareConfirm": "確認",
+      "SeeOnTeams": "Teamsで見る",
+      "TeamsChannelNotConfigured": "この製品のTeamsチャンネルは設定されていません。",
+      "ShareDisabledReason": "Teamsで共有するには、説明と1つ以上のエピックを追加してください。"
     }
   }
 }

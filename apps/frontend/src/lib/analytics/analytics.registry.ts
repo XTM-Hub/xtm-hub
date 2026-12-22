@@ -424,6 +424,11 @@ export const ANALYTICS_ELEMENT_IDS = {
   },
   release_publication_open: { action: 'Publish release externally' },
   release_section_select: { action: 'Show release product section' },
+  release_teams_link_open: { action: 'Open product channel on Teams' },
+  release_teams_share_confirm: {
+    action: 'Confirm share of release section on Teams',
+  },
+  release_teams_share_open: { action: 'Open share on Teams confirmation' },
   resource_actions_open: { action: 'Open resource actions menu' },
   resource_card_view_select: { action: 'Switch to card view' },
   resource_create: { action: 'Add resource' },
