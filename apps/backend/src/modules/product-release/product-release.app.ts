@@ -107,6 +107,7 @@ const loadMarketingRefusalCode = async (id: ProductReleaseId) => {
     : BadRequestErrorCode.ProductReleaseSectionsNotShared;
 };
 
+// S3 deletions cannot be rolled back, so they run once the transaction is committed
 const deleteRemovedReleaseImages = async (id: ProductReleaseId) => {
   try {
     await ProductReleaseApp.deleteReleaseImagesMissingFromDescription(id);
@@ -217,16 +218,17 @@ export const ProductReleaseApp = {
 
   updateMarketing: async ({
     id,
-    ...marketing
+    title,
+    description,
   }: ProductReleaseMarketing & {
     id: ProductReleaseId;
   }): Promise<ProductReleaseModel> => {
-    validateMarketingLength(marketing);
+    validateMarketingLength({ title, description });
     const updated =
-      await ProductReleaseDomain.updateMarketingOfFullySharedDraft(
-        id,
-        marketing
-      );
+      await ProductReleaseDomain.updateMarketingOfFullySharedDraft(id, {
+        title,
+        description,
+      });
     if (!updated) {
       throw new Error(await loadMarketingRefusalCode(id));
     }
@@ -236,18 +238,19 @@ export const ProductReleaseApp = {
 
   publishProductRelease: async ({
     id,
-    ...marketing
+    title,
+    description,
   }: ProductReleaseMarketing & {
     id: ProductReleaseId;
   }): Promise<ProductReleaseModel> => {
-    validateMarketingLength(marketing);
-    if (!marketing.title.trim() || !marketing.description.trim()) {
+    validateMarketingLength({ title, description });
+    if (!title.trim() || !description.trim()) {
       throw new Error(BadRequestErrorCode.ProductReleaseMarketingIncomplete);
     }
     const published = await withTransaction(async () => {
       const productRelease = await ProductReleaseDomain.publishFullySharedDraft(
         id,
-        marketing
+        { title, description }
       );
       if (!productRelease) {
         throw new Error(await loadMarketingRefusalCode(id));
@@ -256,7 +259,11 @@ export const ProductReleaseApp = {
         TeamsNotificationJobData<'product_release_published'>
       >(TEAMS_NOTIFICATION_QUEUES.SEND, {
         event: 'product_release_published',
-        payload: buildProductReleasePublishedPayload({ id, ...marketing }),
+        payload: buildProductReleasePublishedPayload({
+          id,
+          title,
+          description,
+        }),
       });
       return productRelease;
     });
