@@ -67,6 +67,24 @@
   "hubspot_webhook_url": "HUBSPOT_WEBHOOK_URL",
   "teams_notification_webhook_url": "TEAMS_NOTIFICATION_WEBHOOK_URL",
   "teams_notification_webhook_token": "TEAMS_NOTIFICATION_WEBHOOK_TOKEN",
+  "product_release_teams_channels": {
+    "opencti": {
+      "channel_id": "PRODUCT_RELEASE_TEAMS_OPENCTI_CHANNEL_ID",
+      "group_id": "PRODUCT_RELEASE_TEAMS_OPENCTI_GROUP_ID"
+    },
+    "openaev": {
+      "channel_id": "PRODUCT_RELEASE_TEAMS_OPENAEV_CHANNEL_ID",
+      "group_id": "PRODUCT_RELEASE_TEAMS_OPENAEV_GROUP_ID"
+    },
+    "xtmhub": {
+      "channel_id": "PRODUCT_RELEASE_TEAMS_XTMHUB_CHANNEL_ID",
+      "group_id": "PRODUCT_RELEASE_TEAMS_XTMHUB_GROUP_ID"
+    },
+    "xtmone": {
+      "channel_id": "PRODUCT_RELEASE_TEAMS_XTMONE_CHANNEL_ID",
+      "group_id": "PRODUCT_RELEASE_TEAMS_XTMONE_GROUP_ID"
+    }
+  },
   "blog_api": {
     "base_url": "BLOG_API_BASE_URL",
     "timeout_ms": {
