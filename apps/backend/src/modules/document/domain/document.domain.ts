@@ -232,8 +232,10 @@ export const DocumentDomain = {
   },
 
   /**
-   * The document, once published and on a service instance the caller of the request may see: a public one, or one
-   * the selected organization of the user subscribes to. A caller without a session only sees public ones.
+   * The document, once published and on a service instance the caller of the request may see: a public one, one
+   * the selected organization of the user subscribes to, or any one for a platform admin. A caller without a
+   * session only sees public ones. A document with no service instance is never returned: the service instance
+   * restriction lets it through, having none to check.
    */
   loadShareableDocumentById: async (
     id: DocumentId
@@ -241,8 +243,9 @@ export const DocumentDomain = {
     db<Document>('Document')
       .select('Document.*')
       .where('Document.id', '=', id)
+      .whereNotNull('Document.service_instance_id')
       .tap(restrictDocumentToPublished)
-      .tap(restrictDocumentToAccessibleServiceInstance)
+      .tap(restrictDocumentToAccessibleServiceInstanceUnlessAdminPlatform)
       .first(),
 
   loadDocumentsWithMetadataByIds: async <T extends Document>(

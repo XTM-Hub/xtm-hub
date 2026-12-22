@@ -548,6 +548,46 @@ describe('document visibility by id', () => {
       }
     );
 
+    it('should refuse a draft to a platform admin, before counting the share', async () => {
+      // Given a platform admin, who can open the draft through the document query
+      const { draft } = await givenScene();
+
+      // When
+      const { data, errors } = await executeAs(
+        'platformAdmin',
+        SHARE_MUTATION,
+        shareVariables(draft.id)
+      );
+
+      // Then
+      expect(errors?.[0]?.message).toBe(NotFoundErrorCode.DocumentNotFound);
+      expect(data?.incrementShareNumberDocument ?? null).toBeNull();
+      expect(sendTelemetryEventSpy).not.toHaveBeenCalled();
+    });
+
+    it.each(['anonymous', 'platformAdmin'] as const)(
+      'should refuse %s a published document with no service instance',
+      async (persona) => {
+        // Given
+        const document = await TestHelper.document.create({
+          name: 'unattached document',
+          status: DocumentStatus.Published,
+        });
+        cleanups.push(() => TestHelper.document.delete({ id: document.id }));
+
+        // When
+        const { data, errors } = await executeAs(
+          persona,
+          SHARE_MUTATION,
+          shareVariables(document.id)
+        );
+
+        // Then
+        expect(errors?.[0]?.message).toBe(NotFoundErrorCode.DocumentNotFound);
+        expect(data?.incrementShareNumberDocument ?? null).toBeNull();
+      }
+    );
+
     it.each(['anonymous', 'secondOrgaAdmin'] as const)(
       'should refuse %s a published document of a private service instance, before counting the share',
       async (persona) => {
@@ -576,6 +616,28 @@ describe('document visibility by id', () => {
       // When
       const { data, errors } = await executeAsUser(
         userId,
+        SHARE_MUTATION,
+        shareVariables(published.id)
+      );
+
+      // Then
+      expect(errors).toBeUndefined();
+      expect(data).toMatchObject({
+        incrementShareNumberDocument: {
+          name: 'published document',
+          share_number: 0,
+        },
+      });
+      expect(sendTelemetryEventSpy).toHaveBeenCalledTimes(1);
+    });
+
+    it('should share a published document of a private service instance as a platform admin', async () => {
+      // Given a platform admin, unsubscribed to the service instance
+      const { published } = await givenScene({ isPublic: false });
+
+      // When
+      const { data, errors } = await executeAs(
+        'platformAdmin',
         SHARE_MUTATION,
         shareVariables(published.id)
       );

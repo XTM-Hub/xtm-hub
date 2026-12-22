@@ -30,11 +30,7 @@ import {
   type TeamsNotificationJobData,
 } from '../../thirdparty/pgboss/teams-notification.jobs';
 import { logApp } from '../../utils/app-logger.util';
-import {
-  ErrorCode,
-  NotFoundErrorCode,
-  UnknownErrorCode,
-} from '../../utils/error/error.code';
+import { ErrorCode, UnknownErrorCode } from '../../utils/error/error.code';
 import { ForbiddenAccess } from '../../utils/error/error.util';
 import { shareCountRateLimiter } from '../../utils/rate-limit.util';
 import { NewsFeedApp } from '../news-feed/news-feed.app';
@@ -1052,8 +1048,9 @@ export const DocumentApp = {
   },
 
   /**
-   * The document, once published and on a service instance the caller of the request may see. An unknown service
-   * instance answers like a hidden document, the same as one the caller may not see.
+   * The document, on its own service instance when that instance is visible to the caller. Unpublished only to
+   * someone allowed to see them there: a platform admin, or a holder of UPLOAD. An unknown service instance answers
+   * like a hidden document, the same as one the caller may not see.
    */
   loadReadableDocument: async (
     documentId: DocumentId,
@@ -1068,7 +1065,7 @@ export const DocumentApp = {
     } catch (error) {
       if (
         error instanceof Error &&
-        error.message === NotFoundErrorCode.ServiceDefinitionNotFound
+        error.message === ErrorCode.ServiceDefinitionNotFound
       ) {
         throw new Error(ErrorCode.DocumentNotFound, { cause: error });
       }
