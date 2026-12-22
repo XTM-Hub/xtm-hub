@@ -415,6 +415,8 @@ export const ANALYTICS_ELEMENT_IDS = {
   release_description_link_open: {
     action: 'Open link from release description',
   },
+  release_actions_open: { action: 'Open release actions menu' },
+  release_draft_edit: { action: 'Edit draft release' },
   release_draft_submit: { action: 'Save release draft' },
   release_github_link_open: { action: 'Open product releases on GitHub' },
   release_item_toggle: { action: 'Expand or collapse release' },

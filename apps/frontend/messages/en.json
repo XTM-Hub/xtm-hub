@@ -2939,6 +2939,8 @@
     "LoadingMore": "Loading more releases",
     "LoadMoreError": "The next releases could not be loaded.",
     "LoadMoreRetry": "Retry",
+    "OpenActions": "Open release actions",
+    "Update": "Update",
     "Github": {
       "OpenOnGithub": "Open on GitHub",
       "OpenReleases": "Open the {product} releases on GitHub",

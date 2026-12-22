@@ -24,8 +24,23 @@ vi.mock('@graphql/generated', async (importOriginal) => ({
 }));
 
 vi.mock('@/components/product-release/ProductReleaseLibrary', () => ({
-  ProductReleaseLibrary: ({ showDraft }: { showDraft: boolean }) => (
-    <div data-testid="release-library">{String(showDraft)}</div>
+  ProductReleaseLibrary: ({
+    showDraft,
+    onUpdateDraft,
+  }: {
+    showDraft: boolean;
+    onUpdateDraft?: () => void;
+  }) => (
+    <div data-testid="release-library">
+      {String(showDraft)}
+      {onUpdateDraft && (
+        <button
+          type="button"
+          onClick={onUpdateDraft}>
+          update-draft
+        </button>
+      )}
+    </div>
   ),
 }));
 
@@ -247,4 +262,27 @@ describe('XTM platform releases page', () => {
       expect(screen.getByTestId('release-library')).toHaveTextContent(expected);
     }
   );
+
+  it('should let a product manager update the draft from the library', async () => {
+    // Given
+    givenCapabilities([RELEASE_ROLE_CAPABILITY]);
+
+    // When
+    await renderPage();
+
+    // Then
+    expect(
+      screen.getByRole('button', { name: 'update-draft' })
+    ).toBeInTheDocument();
+  });
+
+  it('should not let a user without a product role update the draft', async () => {
+    // When
+    await renderPage();
+
+    // Then
+    expect(
+      screen.queryByRole('button', { name: 'update-draft' })
+    ).not.toBeInTheDocument();
+  });
 });

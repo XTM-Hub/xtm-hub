@@ -2939,6 +2939,8 @@
     "LoadingMore": "Chargement des releases suivantes",
     "LoadMoreError": "Les releases suivantes n'ont pas pu être chargées.",
     "LoadMoreRetry": "Réessayer",
+    "OpenActions": "Ouvrir les actions de la release",
+    "Update": "Modifier",
     "Github": {
       "OpenOnGithub": "Ouvrir sur GitHub",
       "OpenReleases": "Ouvrir les releases de {product} sur GitHub",
