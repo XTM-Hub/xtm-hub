@@ -18,6 +18,7 @@ import {
   TEAMS_NOTIFICATION_QUEUES,
   TeamsNotificationJobData,
 } from '../../thirdparty/pgboss/teams-notification.jobs';
+import { logApp } from '../../utils/app-logger.util';
 import { isUniqueConstraintViolation } from '../../utils/error/error-guard.util';
 import {
   AlreadyExistsErrorCode,
@@ -104,6 +105,17 @@ const loadMarketingRefusalCode = async (id: ProductReleaseId) => {
   return productRelease.status === ProductReleaseStatus.Published
     ? BadRequestErrorCode.ProductReleasePublished
     : BadRequestErrorCode.ProductReleaseSectionsNotShared;
+};
+
+const deleteRemovedReleaseImages = async (id: ProductReleaseId) => {
+  try {
+    await ProductReleaseApp.deleteReleaseImagesMissingFromDescription(id);
+  } catch (error) {
+    logApp.error('Unable to delete the images removed from a release', {
+      error,
+      productReleaseId: id,
+    });
+  }
 };
 
 const MIN_PRODUCT_RELEASES_PAGE_SIZE = 1;
@@ -218,7 +230,7 @@ export const ProductReleaseApp = {
     if (!updated) {
       throw new Error(await loadMarketingRefusalCode(id));
     }
-    await ProductReleaseApp.deleteReleaseImagesMissingFromDescription(id);
+    await deleteRemovedReleaseImages(id);
     return updated;
   },
 
@@ -248,7 +260,7 @@ export const ProductReleaseApp = {
       });
       return productRelease;
     });
-    await ProductReleaseApp.deleteReleaseImagesMissingFromDescription(id);
+    await deleteRemovedReleaseImages(id);
     return published;
   },
 

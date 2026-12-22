@@ -20,6 +20,7 @@ import {
   NotFoundErrorCode,
 } from '../../utils/error/error.code';
 import { assertUuid } from '../../utils/uuid.util';
+import { DocumentDomain } from '../document/domain/document.domain';
 import { ProductReleaseApp } from './product-release.app';
 import {
   PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
@@ -904,4 +905,35 @@ describe('release marketing', () => {
       expect(await loadImageIds()).toEqual([]);
     });
   });
+
+  it.each([
+    { mutation: 'updateMarketing', run: ProductReleaseApp.updateMarketing },
+    {
+      mutation: 'publishProductRelease',
+      run: ProductReleaseApp.publishProductRelease,
+    },
+  ])(
+    'should return the saved release when $mutation cannot delete the removed images',
+    async ({ run }) => {
+      // Given
+      vi.spyOn(PgBossProducer, 'send').mockResolvedValue('job-id');
+      vi.spyOn(DocumentDomain, 'deleteDocumentsWhereIdIn').mockRejectedValue(
+        new Error('database unavailable')
+      );
+      const release = await givenRelease();
+
+      // When
+      const saved = run({
+        id: release.id,
+        title: MARKETING_TITLE,
+        description: MARKETING_DESCRIPTION,
+      });
+
+      // Then
+      await expect(saved).resolves.toMatchObject({
+        id: release.id,
+        title: MARKETING_TITLE,
+      });
+    }
+  );
 });
