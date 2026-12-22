@@ -1,12 +1,17 @@
 import config from 'config';
-import { describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it } from 'vitest';
+import { FiligranProduct } from '../../__generated__/resolvers-types';
+import portalConfig from '../../config';
 import { DocumentId } from '../../model/kanel/public/Document';
 import { assertUuid } from '../../utils/uuid.util';
 import {
+  buildTeamsChannelUrl,
   extractProductReleaseImageIds,
+  hasDescriptionContent,
   productReleaseImageUrl,
   rewriteProductReleaseImageLinksToPublicUrls,
   sanitizeSectionDescription,
+  toAbsoluteImageSources,
 } from './product-release.helper';
 
 const OWN_IMAGE_PATH = '/document/images/c2VydmljZQ==/ZG9jdW1lbnQ=';
@@ -219,6 +224,110 @@ describe('rewriteProductReleaseImageLinksToPublicUrls', () => {
 
       // Then
       expect(result).toBe(expected);
+    }
+  );
+});
+
+describe('toAbsoluteImageSources', () => {
+  const ORIGIN = new URL(config.get<string>('base_url_front')).origin;
+  const FIRST_ID = assertUuid<DocumentId>(
+    '3f2b8c1e-0d4a-4b6f-9a7e-1c5d2e8f4a60'
+  );
+  const SECOND_ID = assertUuid<DocumentId>(
+    '7a9c4e21-5b3d-4c8f-8e16-2d0f6b9a1c35'
+  );
+
+  it('should make every own image source absolute and list each image once', () => {
+    // Given
+    const description = `<p><img src="${productReleaseImageUrl(FIRST_ID)}" alt="a"></p><p><img src="${ORIGIN}${productReleaseImageUrl(SECOND_ID)}"></p><p><img src="${productReleaseImageUrl(FIRST_ID)}"></p>`;
+
+    // When
+    const result = toAbsoluteImageSources(description);
+
+    // Then
+    expect(result.images).toEqual([
+      `${ORIGIN}${productReleaseImageUrl(FIRST_ID)}`,
+      `${ORIGIN}${productReleaseImageUrl(SECOND_ID)}`,
+    ]);
+    for (const image of result.images) {
+      expect(result.description).toContain(`src="${image}"`);
+    }
+    expect(result.description).not.toContain('src="/');
+  });
+
+  it('should leave a description without image as it is', () => {
+    // When
+    const result = toAbsoluteImageSources('<p>No image</p>');
+
+    // Then
+    expect(result).toEqual({ description: '<p>No image</p>', images: [] });
+  });
+});
+
+describe('buildTeamsChannelUrl', () => {
+  const channels = portalConfig.product_release_teams_channels;
+  const initial = { ...channels[FiligranProduct.Opencti] };
+
+  afterEach(() => {
+    channels[FiligranProduct.Opencti] = { ...initial };
+  });
+
+  it('should build the channel link from the channel and group ids of the product', () => {
+    // Given
+    channels[FiligranProduct.Opencti] = {
+      channel_id: '19:abc@thread.tacv2',
+      group_id: 'd1e2f3',
+    };
+
+    // When
+    const url = buildTeamsChannelUrl(FiligranProduct.Opencti);
+
+    // Then
+    expect(url).toBe(
+      'https://teams.microsoft.com/l/channel/19%3Aabc%40thread.tacv2/channel?groupId=d1e2f3'
+    );
+  });
+
+  it.each([
+    { channel_id: '', group_id: 'd1e2f3' },
+    { channel_id: '19:abc@thread.tacv2', group_id: '' },
+  ])('should answer null when an id is not configured', (ids) => {
+    // Given
+    channels[FiligranProduct.Opencti] = ids;
+
+    // When
+    const url = buildTeamsChannelUrl(FiligranProduct.Opencti);
+
+    // Then
+    expect(url).toBeNull();
+  });
+});
+
+describe('hasDescriptionContent', () => {
+  it.each([
+    '',
+    '   ',
+    '<p></p>',
+    '<p><br></p>',
+    '<p>&nbsp;</p>',
+    '<p> &#160; </p>',
+    '<p><img src="/document/images/YQ==/Yg=="></p>',
+  ])('should answer false for the description %j', (description) => {
+    // When
+    const hasContent = hasDescriptionContent(description);
+
+    // Then
+    expect(hasContent).toBe(false);
+  });
+
+  it.each(['<p>Release notes</p>', '<p><strong>New</strong></p>'])(
+    'should answer true for the description %j',
+    (description) => {
+      // When
+      const hasContent = hasDescriptionContent(description);
+
+      // Then
+      expect(hasContent).toBe(true);
     }
   );
 });

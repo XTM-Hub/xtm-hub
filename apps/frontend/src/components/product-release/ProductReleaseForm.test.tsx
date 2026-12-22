@@ -5,11 +5,13 @@ import {
   FiligranProduct,
   ProductReleaseFieldsFragment,
   useActiveUnfinishedEpicsQuery,
+  useProductReleaseTeamsChannelsQuery,
   usePublishProductReleaseMutation,
+  useShareProductReleaseSectionMutation,
   useUpdateProductReleaseMarketingMutation,
   useUpdateProductReleaseSectionMutation,
 } from '@graphql/generated';
-import { screen } from '@testing-library/react';
+import { screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ProductReleaseDescriptionMaxLength,
@@ -28,11 +30,14 @@ vi.mock('@graphql/generated', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@graphql/generated')>();
   return {
     ...actual,
+    useProductReleaseTeamsChannelsQuery: vi.fn(),
     useUpdateProductReleaseSectionMutation: vi.fn(),
     useUpdateProductReleaseMarketingMutation: vi.fn(),
     usePublishProductReleaseMutation: vi.fn(),
+    useShareProductReleaseSectionMutation: vi.fn(),
     useActiveUnfinishedEpicsQuery: Object.assign(vi.fn(), {
       getKey: actual.useActiveUnfinishedEpicsQuery.getKey,
+      getRootKey: actual.useActiveUnfinishedEpicsQuery.getRootKey,
     }),
   };
 });
@@ -46,6 +51,8 @@ const EPIC = { id: 'epic-1', title: 'Attack paths' };
 const SHARED_AT = '2026-12-01T10:00:00.000Z';
 const SECTION_SHARED_ERROR = 'PRODUCT_RELEASE_SECTION_SHARED';
 const SECTION_NOT_SAVED = 'ProductRelease.Form.SectionNotSaved';
+const SHARE_ON_TEAMS = 'ProductRelease.Section.Share';
+const CONFIRM_SHARE = 'ProductRelease.Section.ShareConfirm';
 const SECTIONS_SAVED = 'ProductRelease.Form.SectionsSaved';
 const MARKETING_TITLE = 'ProductRelease.Form.Title';
 const MARKETING_DESCRIPTION = 'ProductRelease.Description';
@@ -96,6 +103,14 @@ describe('ProductReleaseForm', () => {
       'success'
     );
     mockMutationHook(vi.mocked(usePublishProductReleaseMutation), 'success');
+    mockMutationHook(
+      vi.mocked(useShareProductReleaseSectionMutation),
+      'success'
+    );
+    vi.mocked(useProductReleaseTeamsChannelsQuery).mockReturnValue({
+      data: { productReleaseTeamsChannels: [] },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useProductReleaseTeamsChannelsQuery>);
     vi.mocked(useActiveUnfinishedEpicsQuery).mockReturnValue({
       data: { activeUnfinishedEpics: [EPIC] },
       isLoading: false,
@@ -141,7 +156,7 @@ describe('ProductReleaseForm', () => {
     }
   );
 
-  it('should list the linked epics under the completed epics heading when the tab is read-only', () => {
+  it('should show the linked epics as chips of a disabled field when the tab is read-only', () => {
     // When
     renderForm(
       [makeSection(FiligranProduct.Opencti, { epics: [EPIC] })],
@@ -149,9 +164,42 @@ describe('ProductReleaseForm', () => {
     );
 
     // Then
+    expect(screen.getByText(EPIC.title)).toBeInTheDocument();
+    expect(screen.getByRole('combobox')).toBeDisabled();
     expect(
-      screen.getByRole('list', { name: COMPLETED_EPICS })
-    ).toHaveTextContent(EPIC.title);
+      screen.queryByRole('textbox', {
+        name: /ProductRelease.Section.LatestGithubRelease/,
+      })
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText('ProductRelease.Section.LatestGithubReleaseOnShare')
+    ).toBeInTheDocument();
+  });
+
+  it('should show the latest GitHub version of the product once the section is shared', () => {
+    // When
+    renderForm(
+      [
+        makeSection(FiligranProduct.Opencti, {
+          epics: [EPIC],
+          latestVersion: '7.1.0',
+          shared_at: SHARED_AT,
+        }),
+      ],
+      [FiligranProduct.Opencti]
+    );
+
+    // Then
+    expect(
+      screen.getByRole('textbox', {
+        name: /ProductRelease.Section.LatestGithubRelease/,
+      })
+    ).toHaveValue('7.1.0');
+    expect(
+      screen.getByRole('textbox', {
+        name: /ProductRelease.Section.LatestGithubRelease/,
+      })
+    ).toBeDisabled();
   });
 
   it('should save the section of the active tab when no tab has unsaved changes', async () => {
@@ -216,6 +264,79 @@ describe('ProductReleaseForm', () => {
     expect(updateSection.mock.calls.map(([variables]) => variables.id)).toEqual(
       [openctiSection.id, openaevSection.id]
     );
+  });
+
+  it('should save the unsaved changes then share when the user confirms sharing on Teams', async () => {
+    // Given
+    const updateSection = mockMutationHook(
+      vi.mocked(useUpdateProductReleaseSectionMutation),
+      'success',
+      {
+        data: {
+          updateProductReleaseSection: makeSection(FiligranProduct.Opencti, {
+            description: OPENAEV_DESCRIPTION,
+            epics: [EPIC],
+          }),
+        },
+      }
+    );
+    const shareSection = mockMutationHook(
+      vi.mocked(useShareProductReleaseSectionMutation),
+      'success'
+    );
+    const section = makeSection(FiligranProduct.Opencti, {
+      description: OPENAEV_DESCRIPTION,
+    });
+    const { user } = renderForm([section], [FiligranProduct.Opencti]);
+    expect(screen.getByRole('button', { name: SHARE_ON_TEAMS })).toBeDisabled();
+    await user.click(screen.getByRole('combobox', { name: COMPLETED_EPICS }));
+    await user.click(screen.getByRole('option', { name: EPIC.title }));
+
+    // When
+    await user.click(screen.getByRole('button', { name: SHARE_ON_TEAMS }));
+    await user.click(screen.getByRole('button', { name: CONFIRM_SHARE }));
+
+    // Then
+    await waitFor(() => expect(shareSection).toHaveBeenCalledTimes(1));
+    expect(updateSection).toHaveBeenCalledWith({
+      id: section.id,
+      description: OPENAEV_DESCRIPTION,
+      epicIds: [EPIC.id],
+    });
+    expect(updateSection.mock.invocationCallOrder[0]).toBeLessThan(
+      shareSection.mock.invocationCallOrder[0]
+    );
+  });
+
+  it('should not share when saving the unsaved changes fails', async () => {
+    // Given
+    mockMutationHook(
+      vi.mocked(useUpdateProductReleaseSectionMutation),
+      'error',
+      { error: new Error(SECTION_SHARED_ERROR) }
+    );
+    const shareSection = mockMutationHook(
+      vi.mocked(useShareProductReleaseSectionMutation),
+      'success'
+    );
+    const { user } = renderForm(
+      [
+        makeSection(FiligranProduct.Opencti, {
+          description: OPENAEV_DESCRIPTION,
+        }),
+      ],
+      [FiligranProduct.Opencti]
+    );
+    await user.click(screen.getByRole('combobox', { name: COMPLETED_EPICS }));
+    await user.click(screen.getByRole('option', { name: EPIC.title }));
+
+    // When
+    await user.click(screen.getByRole('button', { name: SHARE_ON_TEAMS }));
+    await user.click(screen.getByRole('button', { name: CONFIRM_SHARE }));
+
+    // Then
+    await waitFor(() => expect(showSnackbarMock).toHaveBeenCalled());
+    expect(shareSection).not.toHaveBeenCalled();
   });
 
   it('should disable Save draft when the active tab is read-only and no other tab has unsaved changes', () => {

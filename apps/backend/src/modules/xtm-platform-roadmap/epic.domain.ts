@@ -60,6 +60,18 @@ export const EpicDomain = {
     }
     return updated;
   },
+  finishEpics: async (
+    ids: readonly EpicId[],
+    updaterId: UserId
+  ): Promise<void> => {
+    await db<Epic>('Epic')
+      .whereIn('id', [...ids])
+      .update({
+        timeline: Timeline.Finished,
+        updater_id: updaterId,
+        updated_at: new Date(),
+      });
+  },
   deleteEpicBy: async (field: EpicMutator) => {
     await db<Epic>('Epic').where(field).delete();
   },

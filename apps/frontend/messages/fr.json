@@ -393,6 +393,9 @@
       "PRODUCT_RELEASE_TITLE_TOO_LONG": "Le titre de la release est trop long.",
       "PRODUCT_RELEASE_DESCRIPTION_TOO_LONG": "La description de la release est trop longue.",
       "PRODUCT_RELEASE_MARKETING_INCOMPLETE": "Le titre et la description de la release sont obligatoires pour la publier.",
+      "PRODUCT_RELEASE_SECTION_DESCRIPTION_REQUIRED": "Cette section produit a besoin d’une description avant de pouvoir être partagée.",
+      "PRODUCT_RELEASE_SECTION_EPIC_REQUIRED": "Cette section produit a besoin d’au moins un epic avant de pouvoir être partagée.",
+      "PRODUCT_RELEASE_FIRST_SHARE_BASELINE_MISSING": "La version de référence de la release n’est pas configurée. Veuillez contacter un administrateur.",
       "SSO_GROUP_ROLE_PORTAL_NOT_FOUND": "Association de groupe SSO introuvable",
       "SSO_GROUP_ROLE_PORTAL_ALREADY_EXISTS": "Ce groupe SSO est déjà associé à ce rôle",
       "ROLE_PORTAL_NOT_FOUND": "Rôle introuvable",
@@ -2936,6 +2939,8 @@
     "LoadingMore": "Chargement des releases suivantes",
     "LoadMoreError": "Les releases suivantes n'ont pas pu être chargées.",
     "LoadMoreRetry": "Réessayer",
+    "OpenActions": "Ouvrir les actions de la release",
+    "Update": "Modifier",
     "Github": {
       "OpenOnGithub": "Ouvrir sur GitHub",
       "OpenReleases": "Ouvrir les releases de {product} sur GitHub",
@@ -2975,9 +2980,18 @@
       "CompletedEpics": "Epics terminés",
       "CompletedEpicsPlaceholder": "Sélectionner des epics...",
       "NoCompletedEpics": "Aucun epic terminé",
+      "LatestGithubRelease": "Dernière version GitHub",
+      "LatestGithubReleaseOnShare": "La dernière version GitHub sera rattachée lors du partage sur Teams.",
       "DescriptionPlaceholder": "Fonctionnalités clés et leur intérêt pour l’utilisateur",
       "CompletedEpicsInfoLabel": "À propos des epics terminés",
-      "CompletedEpicsInfo": "Epics actifs de la roadmap de ce produit, pas encore terminés. Choisissez ceux livrés dans cette release."
+      "CompletedEpicsInfo": "Epics actifs de la roadmap de ce produit, pas encore terminés. Choisissez ceux livrés dans cette release.",
+      "Share": "Partager sur Teams",
+      "ShareDialogTitle": "Partager sur Teams",
+      "ShareDialogDescription": "Le partage sur Teams enverra un message Teams avec la note de release dans le canal approprié et vous ne pourrez plus la modifier.",
+      "ShareConfirm": "Confirmer",
+      "SeeOnTeams": "Voir sur Teams",
+      "TeamsChannelNotConfigured": "Le canal Teams n’est pas configuré pour ce produit.",
+      "ShareDisabledReason": "Ajoutez une description et au moins un epic pour partager sur Teams."
     }
   }
 }

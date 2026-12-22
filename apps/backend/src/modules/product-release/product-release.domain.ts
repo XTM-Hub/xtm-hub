@@ -1,6 +1,7 @@
 import { Knex } from 'knex';
 import {
   db,
+  dbRaw,
   paginate,
   PRODUCT_RELEASE_PUBLICATION_ORDERING,
 } from '../../../knexfile';
@@ -19,6 +20,8 @@ import ProductReleaseSection, {
   ProductReleaseSectionId,
 } from '../../model/kanel/public/ProductReleaseSection';
 import ProductReleaseSectionEpic from '../../model/kanel/public/ProductReleaseSectionEpic';
+import ProductReleaseSectionProductVersion from '../../model/kanel/public/ProductReleaseSectionProductVersion';
+import { ProductVersionId } from '../../model/kanel/public/ProductVersion';
 import { ProductReleaseProducts } from './product-release.const';
 
 export interface PublishedProductReleasesArgs {
@@ -68,6 +71,23 @@ export interface ProductReleaseMarketing {
   title: string;
   description: string;
 }
+
+const updateEditableSection = async (
+  id: ProductReleaseSectionId,
+  values: Knex.DbRecord<ProductReleaseSection>
+): Promise<ProductReleaseSection | undefined> => {
+  const [section] = await db<ProductReleaseSection>('ProductReleaseSection')
+    .where({ id, shared_at: null })
+    .whereIn(
+      'product_release_id',
+      db<ProductRelease>('ProductRelease')
+        .where({ status: ProductReleaseStatus.Draft })
+        .select('id')
+    )
+    .update(values)
+    .returning('*');
+  return section;
+};
 
 export const ProductReleaseDomain = {
   updateMarketingOfFullySharedDraft: (
@@ -187,21 +207,52 @@ export const ProductReleaseDomain = {
     );
   },
 
-  updateEditableSectionDescription: async (
+  updateEditableSectionDescription: (
     id: ProductReleaseSectionId,
     description: string
-  ): Promise<ProductReleaseSection | undefined> => {
-    const [section] = await db<ProductReleaseSection>('ProductReleaseSection')
-      .where({ id, shared_at: null })
-      .whereIn(
-        'product_release_id',
-        db<ProductRelease>('ProductRelease')
-          .where({ status: ProductReleaseStatus.Draft })
-          .select('id')
-      )
-      .update({ description })
-      .returning('*');
-    return section;
+  ): Promise<ProductReleaseSection | undefined> =>
+    updateEditableSection(id, { description }),
+
+  lockDraftProductRelease: (
+    id: ProductReleaseId
+  ): Promise<ProductRelease | undefined> =>
+    db<ProductRelease>('ProductRelease')
+      .where({ id, status: ProductReleaseStatus.Draft })
+      .forUpdate()
+      .first(),
+
+  markEditableSectionShared: (
+    id: ProductReleaseSectionId
+  ): Promise<ProductReleaseSection | undefined> =>
+    updateEditableSection(id, { shared_at: dbRaw('now()') }),
+
+  loadPreviousSharedAt: async (
+    section: Pick<ProductReleaseSection, 'id' | 'product'>
+  ): Promise<Date | null> => {
+    const previous = await db<ProductReleaseSection>('ProductReleaseSection')
+      .where({ product: section.product })
+      .whereNot({ id: section.id })
+      .whereNotNull('shared_at')
+      .max<{ shared_at: Date | null }>({ shared_at: 'shared_at' })
+      .first();
+    return previous?.shared_at ?? null;
+  },
+
+  insertSectionProductVersions: async (
+    id: ProductReleaseSectionId,
+    productVersionIds: readonly ProductVersionId[]
+  ): Promise<void> => {
+    if (productVersionIds.length === 0) {
+      return;
+    }
+    await db<ProductReleaseSectionProductVersion>(
+      'ProductReleaseSection_ProductVersion'
+    ).insert(
+      productVersionIds.map((productVersionId) => ({
+        section_id: id,
+        product_version_id: productVersionId,
+      }))
+    );
   },
 
   replaceSectionEpics: (

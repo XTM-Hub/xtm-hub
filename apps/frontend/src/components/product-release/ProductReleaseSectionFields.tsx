@@ -1,4 +1,5 @@
 'use client';
+import { NO_VALUE } from '@/components/product-release/ProductReleaseGithubReleases';
 import type { ProductReleaseFormValues } from '@/components/product-release/product-release-form.schema';
 import { AppCombobox } from '@/components/ui/AppCombobox';
 import { FieldInfoTip } from '@/components/ui/FieldInfoTip';
@@ -7,7 +8,7 @@ import { useTranslate } from '@/hooks/use-translate';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import { toComboboxOptionIds } from '@/utils/design-system/combobox';
 import { getRichTextFieldLabels } from '@/utils/design-system/rich-text-field';
-import { Chip, Text } from '@filigran/design-system';
+import { Input, Text } from '@filigran/design-system';
 import { RichTextField } from '@filigran/design-system/rich-text-field';
 import {
   ProductReleaseSectionFieldsFragment,
@@ -77,36 +78,44 @@ const ReadOnlyEpics = ({
   section,
 }: Pick<ProductReleaseSectionFieldsProps, 'section'>) => {
   const t = useTranslate();
-  const headingId = useId();
+  const epicOptions = useMemo(
+    () =>
+      toComboboxOptionIds(
+        section.epics,
+        (epic) => epic.id,
+        (epic) => epic.title
+      ),
+    [section.epics]
+  );
 
   return (
-    <div className="flex flex-col gap-2">
-      <Text
-        as="h3"
-        id={headingId}
-        variant="content-compact-medium"
-        className="text-input-label">
-        {t('ProductRelease.Section.CompletedEpics')}
-      </Text>
-      {section.epics.length > 0 ? (
-        <ul
-          aria-labelledby={headingId}
-          className="flex flex-wrap gap-2">
-          {section.epics.map((epic) => (
-            <li key={epic.id}>
-              <Chip label={epic.title} />
-            </li>
-          ))}
-        </ul>
-      ) : (
-        <Text
-          as="p"
-          variant="content-base"
-          className="text-default-secondary">
-          {t('ProductRelease.Section.NoCompletedEpics')}
-        </Text>
-      )}
-    </div>
+    <AppCombobox
+      formField
+      multiple
+      disabled
+      required
+      label={t('ProductRelease.Section.CompletedEpics')}
+      placeholder={t('ProductRelease.Section.NoCompletedEpics')}
+      options={epicOptions.ids}
+      getOptionLabel={epicOptions.getOptionLabel}
+      value={section.epics.map((epic) => epic.id)}
+      onValueChange={() => undefined}
+    />
+  );
+};
+
+const ReadOnlyGithubReleases = ({
+  section,
+}: Pick<ProductReleaseSectionFieldsProps, 'section'>) => {
+  const t = useTranslate();
+
+  return (
+    <Input
+      disabled
+      required
+      label={t('ProductRelease.Section.LatestGithubRelease')}
+      value={section.latestVersion ?? NO_VALUE}
+    />
   );
 };
 
@@ -117,6 +126,7 @@ export const ProductReleaseSectionFields = ({
   const t = useTranslate();
   const { control } = useFormContext<ProductReleaseFormValues>();
   const labels = useMemo(() => getRichTextFieldLabels(t), [t]);
+  const descriptionLabelId = useId();
 
   return (
     <div className="flex flex-col gap-4">
@@ -124,26 +134,51 @@ export const ProductReleaseSectionFields = ({
         control={control}
         name={`sections.${section.id}.description`}
         render={({ field }) => (
-          <RichTextField
-            label={t('ProductRelease.Section.Description')}
-            placeholder={t('ProductRelease.Section.DescriptionPlaceholder')}
-            name={field.name}
-            value={field.value}
-            onValueChange={field.onChange}
-            onBlur={field.onBlur}
-            readOnly={!editable}
-            height={DescriptionHeight}
-            pageBreak={false}
-            taskList={false}
-            sourceHtml={false}
-            labels={labels}
-          />
+          <div className="flex flex-col gap-2">
+            <Text
+              as="span"
+              id={descriptionLabelId}
+              variant="content-compact-medium"
+              className="text-input-label">
+              {t('ProductRelease.Section.Description')}
+              <span
+                aria-hidden="true"
+                className={editable ? 'text-input-required' : undefined}>
+                {' '}
+                *
+              </span>
+            </Text>
+            <RichTextField
+              aria-labelledby={descriptionLabelId}
+              placeholder={t('ProductRelease.Section.DescriptionPlaceholder')}
+              name={field.name}
+              value={field.value}
+              onValueChange={field.onChange}
+              onBlur={field.onBlur}
+              readOnly={!editable}
+              height={DescriptionHeight}
+              pageBreak={false}
+              taskList={false}
+              sourceHtml={false}
+              labels={labels}
+            />
+          </div>
         )}
       />
       {editable ? (
         <SelectableEpics section={section} />
       ) : (
         <ReadOnlyEpics section={section} />
+      )}
+      {section.shared_at ? (
+        <ReadOnlyGithubReleases section={section} />
+      ) : (
+        <Text
+          as="p"
+          variant="content-compact"
+          className="text-default-secondary">
+          {t('ProductRelease.Section.LatestGithubReleaseOnShare')}
+        </Text>
       )}
     </div>
   );

@@ -16,7 +16,7 @@ import {
 import { ProductReleaseListFieldsFragment } from '@graphql/generated';
 import { useMemo } from 'react';
 
-const NO_VALUE = '-';
+export const NO_VALUE = '-';
 
 interface ProductReleaseGithubReleasesProps {
   sections: ProductReleaseListFieldsFragment['sections'];

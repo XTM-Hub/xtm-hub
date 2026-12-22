@@ -15,7 +15,7 @@ import {
   ServiceRestriction,
 } from '@graphql/generated';
 import Link from 'next/link';
-import { useContext } from 'react';
+import { useContext, useState } from 'react';
 
 const RELEASES_TITLE_KEY = 'Service.Cards.xtm-platform-releases.Name';
 
@@ -25,7 +25,9 @@ interface PageLoaderProps {
 
 const PageLoader = ({ serviceInstance }: PageLoaderProps) => {
   const t = useTranslate();
-  const { canReadReleases } = useProductReleaseCapabilities(serviceInstance);
+  const { canReadReleases, isProductManager } =
+    useProductReleaseCapabilities(serviceInstance);
+  const [isDraftOpen, setIsDraftOpen] = useState(false);
   const { hasOrganizationCapability } = useContext(PortalContext);
   const { hasCapability, subscriptionId } =
     useServiceCapabilityWithSubscriptionId(
@@ -62,10 +64,19 @@ const PageLoader = ({ serviceInstance }: PageLoaderProps) => {
               </Link>
             </Button>
           )}
-          <ProductReleaseCreation serviceInstance={serviceInstance} />
+          <ProductReleaseCreation
+            serviceInstance={serviceInstance}
+            open={isDraftOpen}
+            onOpenChange={setIsDraftOpen}
+          />
         </div>
       </div>
-      <ProductReleaseLibrary showDraft={canReadReleases} />
+      <ProductReleaseLibrary
+        showDraft={canReadReleases}
+        onUpdateDraft={
+          isProductManager ? () => setIsDraftOpen(true) : undefined
+        }
+      />
     </>
   );
 };

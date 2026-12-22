@@ -1318,6 +1318,7 @@ export type Mutation = {
   saveContentTranslationDraft: Array<ContentTranslationEntry>;
   sendTelemetryEvent: Maybe<SendTelemetryMutation>;
   setVotingRoundStatus: Array<VotingRound>;
+  shareProductReleaseSection: ProductReleaseSection;
   transferPersonalSpace: Success;
   unregisterPlatform: Success;
   updateBundleUserGroups: Array<BundleUserServiceGroup>;
@@ -1743,6 +1744,11 @@ export type MutationSaveContentTranslationDraftArgs = {
 export type MutationSetVotingRoundStatusArgs = {
   id: Scalars['VotingRoundId']['input'];
   status: VotingRoundStatus;
+};
+
+
+export type MutationShareProductReleaseSectionArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -2290,6 +2296,12 @@ export enum ProductReleaseStatus {
   Published = 'published'
 }
 
+export type ProductReleaseTeamsChannel = {
+  __typename?: 'ProductReleaseTeamsChannel';
+  product: FiligranProduct;
+  url: Maybe<Scalars['String']['output']>;
+};
+
 export type ProductUseCaseInput = {
   platform_identifier: PlatformIdentifier;
   use_case: DeploymentRequestUseCase;
@@ -2362,6 +2374,7 @@ export type Query = {
   pendingUsers: UserConnection;
   platformAssociatedOrganization: Maybe<Organization>;
   platformTrialStatus: PlatformTrialStatus;
+  productReleaseTeamsChannels: Array<ProductReleaseTeamsChannel>;
   productReleases: ProductReleaseConnection;
   publicDocumentBySlug: Maybe<Document>;
   publicDocumentSlugsByServiceSlug: Array<PublicDocumentSlugInfo>;
@@ -4941,6 +4954,13 @@ export type PublishProductReleaseMutationVariables = Exact<{
 
 export type PublishProductReleaseMutation = { publishProductRelease: { id: string, title: string | null, description: string | null } };
 
+export type ShareProductReleaseSectionMutationVariables = Exact<{
+  id: string;
+}>;
+
+
+export type ShareProductReleaseSectionMutation = { shareProductReleaseSection: { id: string, product: Types.FiligranProduct, description: string, shared_at: any, latestVersion: string | null, epics: Array<{ id: string, title: string }> } };
+
 export type ProductReleaseEpicFieldsFragment = { id: string, title: string };
 
 export type ProductReleaseSectionFieldsFragment = { id: string, product: Types.FiligranProduct, description: string, shared_at: any, latestVersion: string | null, epics: Array<{ id: string, title: string }> };
@@ -4969,6 +4989,11 @@ export type ActiveUnfinishedEpicsQueryVariables = Exact<{
 
 
 export type ActiveUnfinishedEpicsQuery = { activeUnfinishedEpics: Array<{ id: string, title: string }> };
+
+export type ProductReleaseTeamsChannelsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type ProductReleaseTeamsChannelsQuery = { productReleaseTeamsChannels: Array<{ product: Types.FiligranProduct, url: string | null }> };
 
 export type RegisteredPlatformsListQueryVariables = Exact<{
   input: Types.RegisteredPlatformsInput;
@@ -11101,6 +11126,48 @@ usePublishProductReleaseMutation.getKey = () => ['PublishProductRelease'];
 usePublishProductReleaseMutation.getRootKey = () => ['PublishProductRelease'] as const;
 usePublishProductReleaseMutation.fetcher = (client: GraphQLClient, variables: PublishProductReleaseMutationVariables, headers?: RequestInit['headers']) => fetcher<PublishProductReleaseMutation, PublishProductReleaseMutationVariables>(client, PublishProductReleaseDocument, variables, headers);
 
+export const ShareProductReleaseSectionDocument = new TypedDocumentString(`
+    mutation ShareProductReleaseSection($id: ID!) {
+  shareProductReleaseSection(id: $id) {
+    ...ProductReleaseSectionFields
+  }
+}
+    fragment ProductReleaseEpicFields on Epic {
+  id
+  title
+}
+fragment ProductReleaseSectionFields on ProductReleaseSection {
+  id
+  product
+  description
+  shared_at
+  latestVersion
+  epics {
+    ...ProductReleaseEpicFields
+  }
+}`);
+
+export const useShareProductReleaseSectionMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<ShareProductReleaseSectionMutation, TError, ShareProductReleaseSectionMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<ShareProductReleaseSectionMutation, TError, ShareProductReleaseSectionMutationVariables, TContext>(
+      {
+    mutationKey: ['ShareProductReleaseSection'],
+    mutationFn: (variables?: ShareProductReleaseSectionMutationVariables) => fetcher<ShareProductReleaseSectionMutation, ShareProductReleaseSectionMutationVariables>(client, ShareProductReleaseSectionDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+useShareProductReleaseSectionMutation.getKey = () => ['ShareProductReleaseSection'];
+useShareProductReleaseSectionMutation.getRootKey = () => ['ShareProductReleaseSection'] as const;
+useShareProductReleaseSectionMutation.fetcher = (client: GraphQLClient, variables: ShareProductReleaseSectionMutationVariables, headers?: RequestInit['headers']) => fetcher<ShareProductReleaseSectionMutation, ShareProductReleaseSectionMutationVariables>(client, ShareProductReleaseSectionDocument, variables, headers);
+
 export const DraftProductReleaseDocument = new TypedDocumentString(`
     query DraftProductRelease {
   draftProductRelease {
@@ -11305,6 +11372,60 @@ export const useInfiniteActiveUnfinishedEpicsQuery = <
 useInfiniteActiveUnfinishedEpicsQuery.getKey = (variables: ActiveUnfinishedEpicsQueryVariables) => ['ActiveUnfinishedEpics.infinite', variables];
 useInfiniteActiveUnfinishedEpicsQuery.getRootKey = () => ['ActiveUnfinishedEpics.infinite'] as const;
 useActiveUnfinishedEpicsQuery.fetcher = (client: GraphQLClient, variables: ActiveUnfinishedEpicsQueryVariables, headers?: RequestInit['headers']) => fetcher<ActiveUnfinishedEpicsQuery, ActiveUnfinishedEpicsQueryVariables>(client, ActiveUnfinishedEpicsDocument, variables, headers);
+
+export const ProductReleaseTeamsChannelsDocument = new TypedDocumentString(`
+    query ProductReleaseTeamsChannels {
+  productReleaseTeamsChannels {
+    product
+    url
+  }
+}
+    `);
+
+export const useProductReleaseTeamsChannelsQuery = <
+      TData = ProductReleaseTeamsChannelsQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: ProductReleaseTeamsChannelsQueryVariables,
+      options?: Omit<UseQueryOptions<ProductReleaseTeamsChannelsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<ProductReleaseTeamsChannelsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<ProductReleaseTeamsChannelsQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['ProductReleaseTeamsChannels'] : ['ProductReleaseTeamsChannels', variables],
+    queryFn: fetcher<ProductReleaseTeamsChannelsQuery, ProductReleaseTeamsChannelsQueryVariables>(client, ProductReleaseTeamsChannelsDocument, variables, headers),
+    ...options
+  }
+    )};
+
+useProductReleaseTeamsChannelsQuery.getKey = (variables?: ProductReleaseTeamsChannelsQueryVariables) => variables === undefined ? ['ProductReleaseTeamsChannels'] : ['ProductReleaseTeamsChannels', variables];
+useProductReleaseTeamsChannelsQuery.getRootKey = () => ['ProductReleaseTeamsChannels'] as const;
+export const useInfiniteProductReleaseTeamsChannelsQuery = <
+      TData = InfiniteData<ProductReleaseTeamsChannelsQuery>,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: ProductReleaseTeamsChannelsQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<ProductReleaseTeamsChannelsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<ProductReleaseTeamsChannelsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useInfiniteQuery<ProductReleaseTeamsChannelsQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? variables === undefined ? ['ProductReleaseTeamsChannels.infinite'] : ['ProductReleaseTeamsChannels.infinite', variables],
+      queryFn: (metaData) => fetcher<ProductReleaseTeamsChannelsQuery, ProductReleaseTeamsChannelsQueryVariables>(client, ProductReleaseTeamsChannelsDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteProductReleaseTeamsChannelsQuery.getKey = (variables?: ProductReleaseTeamsChannelsQueryVariables) => variables === undefined ? ['ProductReleaseTeamsChannels.infinite'] : ['ProductReleaseTeamsChannels.infinite', variables];
+useInfiniteProductReleaseTeamsChannelsQuery.getRootKey = () => ['ProductReleaseTeamsChannels.infinite'] as const;
+useProductReleaseTeamsChannelsQuery.fetcher = (client: GraphQLClient, variables?: ProductReleaseTeamsChannelsQueryVariables, headers?: RequestInit['headers']) => fetcher<ProductReleaseTeamsChannelsQuery, ProductReleaseTeamsChannelsQueryVariables>(client, ProductReleaseTeamsChannelsDocument, variables, headers);
 
 export const RegisteredPlatformsListDocument = new TypedDocumentString(`
     query RegisteredPlatformsList($input: RegisteredPlatformsInput!) {

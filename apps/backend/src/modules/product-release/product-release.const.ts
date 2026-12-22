@@ -28,6 +28,18 @@ export const ProductReleaseReadCapabilities = [
   ServiceRestriction.ManageMarketing,
 ] as const;
 
+// The last version already announced before the Hub existed, per product: the first share attaches the versions
+// released after it. null attaches none.
+export const ProductReleaseFirstShareBaselineVersion: Record<
+  ProductReleaseProduct,
+  string | null
+> = {
+  [FiligranProduct.Opencti]: null,
+  [FiligranProduct.Openaev]: null,
+  [FiligranProduct.Xtmhub]: null,
+  [FiligranProduct.Xtmone]: null,
+};
+
 export const ProductReleaseSectionDescriptionMaxLength = 60_000;
 
 export const ProductReleaseTitleMaxLength = 160;

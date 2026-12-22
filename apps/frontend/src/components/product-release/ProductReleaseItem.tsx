@@ -1,21 +1,25 @@
 'use client';
 import { ProductReleaseGithubReleases } from '@/components/product-release/ProductReleaseGithubReleases';
+import { IconActions, IconActionsItem } from '@/components/ui/IconActions';
 import { ExpandableContent } from '@/components/ui/expandable-content';
 import { MarkdownRenderer } from '@/components/ui/markdown-renderer';
 import { useTranslate } from '@/hooks/use-translate';
+import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { Chip } from '@filigran/design-system';
-import { LogoFiligranIcon } from '@filigran/icon';
+import { LogoFiligranIcon, MoreVertIcon } from '@filigran/icon';
 import { ProductReleaseListFieldsFragment } from '@graphql/generated';
 import { useId } from 'react';
 
 interface ProductReleaseItemProps {
   release: ProductReleaseListFieldsFragment;
   isDraft?: boolean;
+  onUpdate?: () => void;
 }
 
 export const ProductReleaseItem = ({
   release,
   isDraft = false,
+  onUpdate,
 }: ProductReleaseItemProps) => {
   const t = useTranslate('ProductRelease');
   const githubTitleId = useId();
@@ -42,6 +46,22 @@ export const ProductReleaseItem = ({
             className="inset-ring-0"
             label={t('Draft')}
           />
+        )
+      }
+      actions={
+        isDraft &&
+        onUpdate && (
+          <IconActions
+            analyticsId="release_actions_open"
+            contentClassName="min-w-0"
+            aria-label={t('OpenActions')}
+            icon={<MoreVertIcon className="size-4 text-icon-highlight" />}>
+            <IconActionsItem
+              {...analyticsId('release_draft_edit')}
+              onClick={onUpdate}>
+              {t('Update')}
+            </IconActionsItem>
+          </IconActions>
         )
       }>
       {({ expanded, cut }) => (

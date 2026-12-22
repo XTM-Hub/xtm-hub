@@ -1309,6 +1309,7 @@ export type Mutation = {
   saveContentTranslationDraft: Array<ContentTranslationEntry>;
   sendTelemetryEvent?: Maybe<SendTelemetryMutation>;
   setVotingRoundStatus: Array<VotingRound>;
+  shareProductReleaseSection: ProductReleaseSection;
   transferPersonalSpace: Success;
   unregisterPlatform: Success;
   updateBundleUserGroups: Array<BundleUserServiceGroup>;
@@ -1734,6 +1735,11 @@ export type MutationSaveContentTranslationDraftArgs = {
 export type MutationSetVotingRoundStatusArgs = {
   id: Scalars['VotingRoundId']['input'];
   status: VotingRoundStatus;
+};
+
+
+export type MutationShareProductReleaseSectionArgs = {
+  id: Scalars['ID']['input'];
 };
 
 
@@ -2281,6 +2287,12 @@ export enum ProductReleaseStatus {
   Published = 'published'
 }
 
+export type ProductReleaseTeamsChannel = {
+  __typename?: 'ProductReleaseTeamsChannel';
+  product: FiligranProduct;
+  url?: Maybe<Scalars['String']['output']>;
+};
+
 export type ProductUseCaseInput = {
   platform_identifier: PlatformIdentifier;
   use_case: DeploymentRequestUseCase;
@@ -2353,6 +2365,7 @@ export type Query = {
   pendingUsers: UserConnection;
   platformAssociatedOrganization?: Maybe<Organization>;
   platformTrialStatus: PlatformTrialStatus;
+  productReleaseTeamsChannels: Array<ProductReleaseTeamsChannel>;
   productReleases: ProductReleaseConnection;
   publicDocumentBySlug?: Maybe<Document>;
   publicDocumentSlugsByServiceSlug: Array<PublicDocumentSlugInfo>;
@@ -4331,6 +4344,7 @@ export type ResolversTypes = ResolversObject<{
   ProductReleaseEdge: ResolverTypeWrapper<Omit<ProductReleaseEdge, 'node'> & { node: ResolversTypes['ProductRelease'] }>;
   ProductReleaseSection: ResolverTypeWrapper<ProductReleaseSectionModel>;
   ProductReleaseStatus: ProductReleaseStatus;
+  ProductReleaseTeamsChannel: ResolverTypeWrapper<ProductReleaseTeamsChannel>;
   ProductUseCaseInput: ProductUseCaseInput;
   ProvisionedNewsFeedItem: ResolverTypeWrapper<ProvisionedNewsFeedItem>;
   PublicDocumentSlugInfo: ResolverTypeWrapper<PublicDocumentSlugInfo>;
@@ -4625,6 +4639,7 @@ export type ResolversParentTypes = ResolversObject<{
   ProductReleaseConnection: Omit<ProductReleaseConnection, 'edges'> & { edges: Array<ResolversParentTypes['ProductReleaseEdge']> };
   ProductReleaseEdge: Omit<ProductReleaseEdge, 'node'> & { node: ResolversParentTypes['ProductRelease'] };
   ProductReleaseSection: ProductReleaseSectionModel;
+  ProductReleaseTeamsChannel: ProductReleaseTeamsChannel;
   ProductUseCaseInput: ProductUseCaseInput;
   ProvisionedNewsFeedItem: ProvisionedNewsFeedItem;
   PublicDocumentSlugInfo: PublicDocumentSlugInfo;
@@ -5403,6 +5418,7 @@ export type MutationResolvers<ContextType = PortalContext, ParentType extends Re
   saveContentTranslationDraft?: Resolver<Array<ResolversTypes['ContentTranslationEntry']>, ParentType, ContextType, RequireFields<MutationSaveContentTranslationDraftArgs, 'input'>>;
   sendTelemetryEvent?: Resolver<Maybe<ResolversTypes['SendTelemetryMutation']>, ParentType, ContextType>;
   setVotingRoundStatus?: Resolver<Array<ResolversTypes['VotingRound']>, ParentType, ContextType, RequireFields<MutationSetVotingRoundStatusArgs, 'id' | 'status'>>;
+  shareProductReleaseSection?: Resolver<ResolversTypes['ProductReleaseSection'], ParentType, ContextType, RequireFields<MutationShareProductReleaseSectionArgs, 'id'>>;
   transferPersonalSpace?: Resolver<ResolversTypes['Success'], ParentType, ContextType, RequireFields<MutationTransferPersonalSpaceArgs, 'requestId'>>;
   unregisterPlatform?: Resolver<ResolversTypes['Success'], ParentType, ContextType, RequireFields<MutationUnregisterPlatformArgs, 'input'>>;
   updateBundleUserGroups?: Resolver<Array<ResolversTypes['BundleUserServiceGroup']>, ParentType, ContextType, RequireFields<MutationUpdateBundleUserGroupsArgs, 'input' | 'serviceInstanceId'>>;
@@ -5669,6 +5685,11 @@ export type ProductReleaseSectionResolvers<ContextType = PortalContext, ParentTy
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type ProductReleaseTeamsChannelResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['ProductReleaseTeamsChannel'] = ResolversParentTypes['ProductReleaseTeamsChannel']> = ResolversObject<{
+  product?: Resolver<ResolversTypes['FiligranProduct'], ParentType, ContextType>;
+  url?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+}>;
+
 export type ProvisionedNewsFeedItemResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['ProvisionedNewsFeedItem'] = ResolversParentTypes['ProvisionedNewsFeedItem']> = ResolversObject<{
   creation_date?: Resolver<ResolversTypes['Date'], ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
@@ -5721,6 +5742,7 @@ export type QueryResolvers<ContextType = PortalContext, ParentType extends Resol
   pendingUsers?: Resolver<ResolversTypes['UserConnection'], ParentType, ContextType, RequireFields<QueryPendingUsersArgs, 'first' | 'orderBy' | 'orderMode'>>;
   platformAssociatedOrganization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType, RequireFields<QueryPlatformAssociatedOrganizationArgs, 'platformId'>>;
   platformTrialStatus?: Resolver<ResolversTypes['PlatformTrialStatus'], ParentType, ContextType, RequireFields<QueryPlatformTrialStatusArgs, 'organizationId'>>;
+  productReleaseTeamsChannels?: Resolver<Array<ResolversTypes['ProductReleaseTeamsChannel']>, ParentType, ContextType>;
   productReleases?: Resolver<ResolversTypes['ProductReleaseConnection'], ParentType, ContextType, RequireFields<QueryProductReleasesArgs, 'first'>>;
   publicDocumentBySlug?: Resolver<Maybe<ResolversTypes['Document']>, ParentType, ContextType, RequireFields<QueryPublicDocumentBySlugArgs, 'serviceInstanceId' | 'slug'>>;
   publicDocumentSlugsByServiceSlug?: Resolver<Array<ResolversTypes['PublicDocumentSlugInfo']>, ParentType, ContextType, RequireFields<QueryPublicDocumentSlugsByServiceSlugArgs, 'serviceInstanceSlug'>>;
@@ -6547,6 +6569,7 @@ export type Resolvers<ContextType = PortalContext> = ResolversObject<{
   ProductReleaseConnection?: ProductReleaseConnectionResolvers<ContextType>;
   ProductReleaseEdge?: ProductReleaseEdgeResolvers<ContextType>;
   ProductReleaseSection?: ProductReleaseSectionResolvers<ContextType>;
+  ProductReleaseTeamsChannel?: ProductReleaseTeamsChannelResolvers<ContextType>;
   ProvisionedNewsFeedItem?: ProvisionedNewsFeedItemResolvers<ContextType>;
   PublicDocumentSlugInfo?: PublicDocumentSlugInfoResolvers<ContextType>;
   Query?: QueryResolvers<ContextType>;

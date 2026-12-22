@@ -120,11 +120,17 @@ export const TestUserHelper = {
         throw new Error('The user service was not created');
       }
       for (const { id } of serviceCapabilities) {
+        const capabilityOfSubscription = {
+          subscription_id,
+          service_capability_id: id,
+        };
         const subscriptionCapability =
-          await TestServiceHelper.subscriptionCapability.create({
-            subscription_id,
-            service_capability_id: id,
-          });
+          (await TestServiceHelper.subscriptionCapability.load(
+            capabilityOfSubscription
+          )) ??
+          (await TestServiceHelper.subscriptionCapability.create(
+            capabilityOfSubscription
+          ));
         await TestUserHelper.user_ServiceCapability.create({
           user_service_id: userService.id,
           subscription_capability_id: subscriptionCapability.id,

@@ -393,6 +393,9 @@
       "PRODUCT_RELEASE_TITLE_TOO_LONG": "The release title is too long.",
       "PRODUCT_RELEASE_DESCRIPTION_TOO_LONG": "The release description is too long.",
       "PRODUCT_RELEASE_MARKETING_INCOMPLETE": "The release title and description are required to publish it.",
+      "PRODUCT_RELEASE_SECTION_DESCRIPTION_REQUIRED": "This product section needs a description before it can be shared.",
+      "PRODUCT_RELEASE_SECTION_EPIC_REQUIRED": "This product section needs at least one epic before it can be shared.",
+      "PRODUCT_RELEASE_FIRST_SHARE_BASELINE_MISSING": "The release baseline is not configured. Please contact an administrator.",
       "SSO_GROUP_ROLE_PORTAL_NOT_FOUND": "SSO group mapping not found",
       "SSO_GROUP_ROLE_PORTAL_ALREADY_EXISTS": "This SSO group is already mapped to this role",
       "ROLE_PORTAL_NOT_FOUND": "Role not found",
@@ -2936,6 +2939,8 @@
     "LoadingMore": "Loading more releases",
     "LoadMoreError": "The next releases could not be loaded.",
     "LoadMoreRetry": "Retry",
+    "OpenActions": "Open release actions",
+    "Update": "Update",
     "Github": {
       "OpenOnGithub": "Open on GitHub",
       "OpenReleases": "Open the {product} releases on GitHub",
@@ -2975,9 +2980,18 @@
       "CompletedEpics": "Completed epics",
       "CompletedEpicsPlaceholder": "Select epics...",
       "NoCompletedEpics": "No completed epic",
+      "LatestGithubRelease": "Latest GitHub release",
+      "LatestGithubReleaseOnShare": "The latest GitHub release will be attached when sharing on Teams.",
       "DescriptionPlaceholder": "Key features and how they work for the user",
       "CompletedEpicsInfoLabel": "About completed epics",
-      "CompletedEpicsInfo": "Active roadmap epics of this product that are not finished yet. Pick the ones delivered in this release."
+      "CompletedEpicsInfo": "Active roadmap epics of this product that are not finished yet. Pick the ones delivered in this release.",
+      "Share": "Share on Teams",
+      "ShareDialogTitle": "Share on Teams",
+      "ShareDialogDescription": "Sharing on Teams will send a Teams message with the release note to the appropriate channel and you will not be able to modify it.",
+      "ShareConfirm": "Confirm",
+      "SeeOnTeams": "See on Teams",
+      "TeamsChannelNotConfigured": "The Teams channel is not configured for this product.",
+      "ShareDisabledReason": "Add a description and at least one epic to share on Teams."
     }
   }
 }

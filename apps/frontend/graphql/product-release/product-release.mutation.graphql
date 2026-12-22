@@ -45,3 +45,9 @@ mutation PublishProductRelease(
     description
   }
 }
+
+mutation ShareProductReleaseSection($id: ID!) {
+  shareProductReleaseSection(id: $id) {
+    ...ProductReleaseSectionFields
+  }
+}
