@@ -137,6 +137,10 @@ one global allow-list — `searchAttributes` (`name`, `file_name`, `description`
 column is not searchable until its name is added to that list.** Declaring it on the GraphQL type and in the Kanel
 model changes nothing.
 
+A query whose caller may not read one of these columns takes it out of its own search with the `unsearchableColumns`
+option of `paginate`, or the matching argument of `applySearch`, as `pendingUsers` and its bulk actions do with
+`country`.
+
 This bites hardest when a migration moves existing text out of a searchable column into a new one: the content stays
 visible in the UI and silently stops matching any search. Adding a name to `searchAttributes` only affects tables that
 own a column of that name, so the change stays table-local in practice.

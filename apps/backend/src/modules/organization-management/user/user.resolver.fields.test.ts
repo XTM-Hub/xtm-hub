@@ -22,7 +22,7 @@ const SECOND_ORGANIZATION_ID = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID;
 const COLLEAGUE_LAST_LOGIN = new Date('2026-03-04T05:06:07.000Z');
 const COLLEAGUE_INVITATION_DATE = new Date('2026-01-02T03:04:05.000Z');
 
-const SENSITIVE_FIELDS_QUERY = `query ($searchTerm: String) {
+const GUARDED_FIELDS_QUERY = `query ($searchTerm: String) {
   users(first: 50, orderBy: email, orderMode: asc, searchTerm: $searchTerm) {
     edges {
       node {
@@ -38,7 +38,7 @@ const SENSITIVE_FIELDS_QUERY = `query ($searchTerm: String) {
   }
 }`;
 
-type SensitiveNode = {
+type GuardedNode = {
   id: string;
   email: string;
   country: string | null;
@@ -47,8 +47,8 @@ type SensitiveNode = {
   status: string | null;
   invitation_date: Date | string | null;
 };
-type SensitiveEdges = { node: SensitiveNode }[];
-type SensitiveFieldsData = { users: { edges: SensitiveEdges } };
+type GuardedEdges = { node: GuardedNode }[];
+type GuardedFieldsData = { users: { edges: GuardedEdges } };
 
 // Not a seeded user: every guarded field is set, and it selects the organization so it can be the caller too
 const insertColleague = async (
@@ -83,7 +83,7 @@ const insertColleague = async (
   };
 };
 
-const edgeOf = (edges: SensitiveEdges, userId: string) => {
+const edgeOf = (edges: GuardedEdges, userId: string) => {
   const index = edges.findIndex(
     ({ node }) => node.id === toGlobalId('User', userId)
   );
@@ -98,7 +98,7 @@ const edgeOf = (edges: SensitiveEdges, userId: string) => {
 const asInstant = (value: Date | string | null) =>
   value === null ? null : new Date(value);
 
-const expectGuardedFieldsOf = (node: SensitiveNode, user: User) => {
+const expectGuardedFieldsOf = (node: GuardedNode, user: User) => {
   expect(node).toMatchObject({
     country: user.country,
     disabled: user.disabled,
@@ -137,7 +137,7 @@ const expectFieldsRefusedUnder = (
   );
 };
 
-describe('users query - access to the sensitive User fields', () => {
+describe('users query - access to the guarded User fields', () => {
   const executeAsUser = TestHelper.useGraphqlAsUser();
   const executeAs = TestHelper.useGraphqlAs();
   let colleague: User;
@@ -157,7 +157,7 @@ describe('users query - access to the sensitive User fields', () => {
     OrganizationCapability.ManageAccess,
     OrganizationCapability.AdministrateOrganization,
   ])(
-    'should answer every sensitive field with no error, on self and on a colleague, when the caller holds %s',
+    'should answer every guarded field with no error, on self and on a colleague, when the caller holds %s',
     async (capability) => {
       // Given a caller of SECOND ORGA, of its own, holding the capability there, its 5 fields set
       const { colleague: caller, cleanup } = await insertColleague(
@@ -168,13 +168,13 @@ describe('users query - access to the sensitive User fields', () => {
         // When
         const { data, errors } = await executeAsUser(
           caller.id,
-          SENSITIVE_FIELDS_QUERY,
+          GUARDED_FIELDS_QUERY,
           {}
         );
 
         // Then
         expect(errors).toBeUndefined();
-        const { edges } = (data as unknown as SensitiveFieldsData).users;
+        const { edges } = (data as unknown as GuardedFieldsData).users;
         expectGuardedFieldsOf(edgeOf(edges, caller.id).node, caller);
         expectGuardedFieldsOf(edgeOf(edges, colleague.id).node, colleague);
       } finally {
@@ -183,19 +183,19 @@ describe('users query - access to the sensitive User fields', () => {
     }
   );
 
-  it('should answer every sensitive field of a colleague with no error when the caller holds BYPASS', async () => {
+  it('should answer every guarded field of a colleague with no error when the caller holds BYPASS', async () => {
     // Given a BYPASS caller, member of no organization
 
     // When
     const { data, errors } = await executeAs(
       'platformAdmin',
-      SENSITIVE_FIELDS_QUERY,
+      GUARDED_FIELDS_QUERY,
       { searchTerm: colleague.email }
     );
 
     // Then
     expect(errors).toBeUndefined();
-    const { edges } = (data as unknown as SensitiveFieldsData).users;
+    const { edges } = (data as unknown as GuardedFieldsData).users;
     expect(edges).toHaveLength(1);
     expectGuardedFieldsOf(edgeOf(edges, colleague.id).node, colleague);
   });
@@ -205,7 +205,7 @@ const ME_QUERY = `query {
   me { id country last_login disabled status invitation_date }
 }`;
 
-describe('me query - sensitive User fields of the caller', () => {
+describe('me query - guarded User fields of the caller', () => {
   const executeAsUser = TestHelper.useGraphqlAsUser();
 
   it('should answer their own country, and refuse their 4 other fields, when a member without any organization capability reads their own account', async () => {
@@ -218,7 +218,7 @@ describe('me query - sensitive User fields of the caller', () => {
       const { data, errors } = await executeAsUser(caller.id, ME_QUERY, {});
 
       // Then
-      expect((data as unknown as { me: SensitiveNode }).me).toMatchObject({
+      expect((data as unknown as { me: GuardedNode }).me).toMatchObject({
         country: caller.country,
         last_login: null,
         disabled: null,
@@ -254,11 +254,11 @@ const USER_SERVICES_QUERY = `query ($subscriptionId: SubscriptionId!) {
 
 type UserServicesData = {
   userServiceFromSubscription: {
-    edges: { node: { user: SensitiveNode } }[];
+    edges: { node: { user: GuardedNode } }[];
   };
 };
 
-describe('userServiceFromSubscription query - sensitive User fields of a colleague', () => {
+describe('userServiceFromSubscription query - guarded User fields of a colleague', () => {
   const executeAs = TestHelper.useGraphqlAs({
     capabilities: { service: [ServiceRestriction.ManageAccess] },
   });

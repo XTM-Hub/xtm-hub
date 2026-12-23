@@ -28,6 +28,7 @@ import { SubscriptionDomain } from './src/modules/subscription/subscription.doma
 import { useCaseDomain } from './src/modules/use-case/use-case.domain';
 import { UserServiceDomain } from './src/modules/user-service/user-service.domain';
 import { EpicDomain } from './src/modules/xtm-platform-roadmap/epic.domain';
+import { BadRequestErrorCode } from './src/utils/error/error.code';
 import {
   requestContextAdminSecondOrga,
   TEST_SUBSCRIPTIONS,
@@ -57,6 +58,12 @@ const orderedLoads = <T extends string>(
 const PAGE = { first: 1, orderMode: OrderingMode.Asc };
 const SUBSCRIPTION_ID = TEST_SUBSCRIPTIONS.FILIGRAN_COMMUNITY.ID;
 
+const PENDING_USER_ORDERINGS = [
+  UserOrdering.Email,
+  UserOrdering.FirstName,
+  UserOrdering.LastName,
+];
+
 const LOADS: OrderedLoad[] = [
   ...orderedLoads(
     'SubscriptionDomain.loadSubscriptions',
@@ -76,7 +83,7 @@ const LOADS: OrderedLoad[] = [
   ),
   ...orderedLoads(
     'UserOrganizationPendingDomain.loadPendingUsers',
-    Object.values(UserOrdering),
+    PENDING_USER_ORDERINGS,
     (orderBy) =>
       UserOrganizationPendingDomain.loadPendingUsers({ ...PAGE, orderBy })
   ),
@@ -156,6 +163,23 @@ describe('ordering through the domain loaders', () => {
 
       // Then
       await expect(result).resolves.toHaveProperty('edges');
+    }
+  );
+
+  it.each([
+    UserOrdering.Country,
+    UserOrdering.Disabled,
+    UserOrdering.LastLogin,
+    UserOrdering.InvitationDate,
+  ])(
+    'should refuse with INVALID_ORDER_BY when loadPendingUsers is ordered by %s',
+    async (orderBy) => {
+      // Given / When
+      const result = (async () =>
+        UserOrganizationPendingDomain.loadPendingUsers({ ...PAGE, orderBy }))();
+
+      // Then
+      await expect(result).rejects.toThrow(BadRequestErrorCode.InvalidOrderBy);
     }
   );
 });

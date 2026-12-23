@@ -2368,6 +2368,10 @@ export type Query = {
    */
   organizationMembers: OrganizationMemberConnection;
   organizations: OrganizationConnection;
+  /**
+   * Accepts the orderings email, first_name and last_name only (INVALID_ORDER_BY otherwise). The search does not cover
+   * country.
+   */
   pendingUsers: UserConnection;
   platformAssociatedOrganization?: Maybe<Organization>;
   platformTrialStatus: PlatformTrialStatus;

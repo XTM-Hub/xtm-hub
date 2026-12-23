@@ -4,6 +4,7 @@ import { AppCombobox } from '@/components/ui/AppCombobox';
 import { useKeepSelectedOptions } from '@/hooks/use-keep-selected-options';
 import { useTranslate } from '@/hooks/use-translate';
 import { portalGraphqlClient } from '@/lib/graphql-client';
+import { throwOnFirstLoadError } from '@/lib/query-client';
 import { DEBOUNCE_TIME } from '@/utils/constant';
 import {
   PortalCapability,
@@ -60,8 +61,7 @@ const SelectUsersFormField = ({
     placeholderData: keepPreviousData,
     // A failed first load reaches the error page; a failed background
     // refetch keeps the options shown.
-    throwOnError: (_error: unknown, query: { state: { data: unknown } }) =>
-      query.state.data === undefined,
+    throwOnError: throwOnFirstLoadError,
   };
   const usersQuery = useUsersForPickerQuery(portalGraphqlClient, search, {
     ...queryOptions,
