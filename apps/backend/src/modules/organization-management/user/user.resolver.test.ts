@@ -1781,8 +1781,7 @@ describe('user fields of the caller of a request', () => {
 });
 
 describe('user country field resolver', () => {
-  // country has no @auth directive, so createSecureFieldResolver never lazy-loads caller.capabilities for it:
-  // the resolver must load it itself, the same way, before it can check the capabilities
+  // The capabilities are not loaded yet: the field has to load them itself
   const countryResolver = usersResolver.User?.country;
   if (typeof countryResolver !== 'function') {
     throw new Error('User.country must be a resolver function');
@@ -1792,8 +1791,7 @@ describe('user country field resolver', () => {
     context: PortalContext
   ) =>
     countryResolver(
-      // The parent type is the whole User the query loads (email is required): the resolver reads id and country
-      // only, so the fixture holds those two and is widened here, once
+      // Only id and country are read: the fixture is widened here, once
       source as Parameters<typeof countryResolver>[0],
       {},
       context,

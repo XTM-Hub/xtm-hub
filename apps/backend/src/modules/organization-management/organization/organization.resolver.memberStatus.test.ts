@@ -19,14 +19,7 @@ import { ErrorType } from '../../../utils/error/error.type';
 import { AuthHelper } from '../../security-management/capability/auth.helper';
 import { OrganizationHelper } from './organization.helper';
 
-// Issue #4558: the status of the members of an organization is read with ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS or
-// MANAGE_PLATFORM_REGISTRATION on the listed organization, or BYPASS.
-//
-// Not an access matrix: the matrix proves who may call an operation, with one refusal per call and no data. Here the
-// organizationMembers query is open to every member, and status is refused on its own, in a partial answer (data and
-// errors together). The capability is checked on the listed organization, read from the database: the callers that
-// hold it on another organization than the listed one, and the API token bound to another organization, are users this
-// file creates, since a persona holds its capabilities on Filigran only.
+// Not an access matrix: status is refused on its own, in a partial answer, and checked on the listed organization
 const FILIGRAN_ID = TEST_ORGANIZATIONS.FILIGRAN.ID;
 const SECOND_ID = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID;
 const PAGE_SIZE = 100;
@@ -62,8 +55,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-// Members of their own, with a known status and a common email prefix the search narrows the page to: no seeded user
-// is changed, and the page does not depend on how many members the organization has
+// A common email prefix keeps the page independent of the seeded members
 const insertMembers = async (organizationId: OrganizationId) => {
   const searchTerm = `member-status-${uuidv4()}`;
   const emails: string[] = [];
@@ -408,8 +400,7 @@ describe('organizationMembers query - status of the members for a capability on 
 describe('organizationMembers query - status of the members for an API token', () => {
   const executeAsToken = TestHelper.useGraphqlAsToken();
 
-  // A READ_ORGANIZATION_MEMBERS holder lists any organization, and holds MANAGE_ACCESS on both: only the reach of
-  // its token, bound to Filigran, tells the two organizations apart
+  // The caller manages both organizations: only the reach of its token tells them apart
   const givenTokenOfFiligran = async () => {
     const caller = await insertCaller({
       selectedOrganizationId: FILIGRAN_ID,

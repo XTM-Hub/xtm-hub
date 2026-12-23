@@ -2079,9 +2079,8 @@ export type OrganizationMember = {
   id: Scalars['UserId']['output'];
   last_name?: Maybe<Scalars['String']['output']>;
   /**
-   * Visible to a reader with ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS or MANAGE_PLATFORM_REGISTRATION on the listed
-   * organization, or BYPASS. Resolved manually (see organization.resolver.ts): the @auth directive would check the
-   * selected organization. A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+   * Requires ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS or MANAGE_PLATFORM_REGISTRATION on the listed organization, or
+   * BYPASS. A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
    */
   status?: Maybe<UserAccountStatus>;
 };
@@ -2410,9 +2409,8 @@ export type Query = {
   userServiceCapabilities: UserServiceCapabilitiesResponse;
   userServiceFromSubscription?: Maybe<UserServiceConnection>;
   /**
-   * The user directory: the users of the selected organization, for its administrators, who hold ADMINISTRATE_ORGANIZATION
-   * or MANAGE_ACCESS on it. BYPASS is allowed too, and the platform administrator role gets the users of every
-   * organization. The user pickers list the members of an organization with organizationMembers instead.
+   * The users of the selected organization, of every organization for the platform administrator role. Requires
+   * ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the selected organization, or BYPASS.
    */
   users: UserConnection;
   usersWithCapabilitiesInOrganization: Array<OrganizationMemberContact>;
@@ -3812,40 +3810,28 @@ export type User = Node & {
   /** Same access rule as User.country. */
   capabilities?: Maybe<Array<Capability>>;
   /**
-   * Visible to the user themselves, or to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on their selected
-   * organization when the user is a member of it, or with BYPASS. The same rule applies to organizations,
-   * organization_capabilities, capabilities, roles_portal and selected_org_capabilities.
-   * Apart from those two cases, it is not available for users who are not yet, or no longer, members of the selected
-   * organization.
+   * Visible to the user themselves, to a reader with BYPASS, or to one with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS
+   * on their selected organization when the user is a member of it.
    * A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
    */
   country?: Maybe<Scalars['String']['output']>;
-  /**
-   * Visible to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on their selected organization when the user is a
-   * member of it, or with BYPASS. The same rule applies to last_login, status and invitation_date.
-   * This is the rule of User.country, except that reading one's own account gives no access by itself.
-   * Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
-   */
+  /** Same access rule as User.country, except that reading one's own account gives no access by itself. */
   disabled?: Maybe<Scalars['Boolean']['output']>;
   email: Scalars['String']['output'];
   first_name?: Maybe<Scalars['String']['output']>;
+  /** Same access rule as User.country. */
   has_replied_satisfaction?: Maybe<HasRepliedSatisfaction>;
   id: Scalars['ID']['output'];
-  /**
-   * Same access rule as User.disabled.
-   * Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
-   */
+  /** Same access rule as User.disabled. */
   invitation_date?: Maybe<Scalars['Date']['output']>;
-  /**
-   * Same access rule as User.disabled.
-   * Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
-   */
+  /** Same access rule as User.disabled. */
   last_login?: Maybe<Scalars['Date']['output']>;
   last_name?: Maybe<Scalars['String']['output']>;
   /** Same access rule as User.country. */
   organization_capabilities?: Maybe<Array<OrganizationCapabilities>>;
   /** Same access rule as User.country. */
   organizations?: Maybe<Array<Organization>>;
+  /** Same access rule as User.country. */
   pending_organization_id?: Maybe<Scalars['OrganizationId']['output']>;
   picture?: Maybe<Scalars['String']['output']>;
   /** Same access rule as User.country. */
@@ -3853,12 +3839,9 @@ export type User = Node & {
   selected_language?: Maybe<Scalars['String']['output']>;
   /** Same access rule as User.country. */
   selected_org_capabilities?: Maybe<Array<OrganizationCapability>>;
+  /** Same access rule as User.country. */
   selected_organization_id?: Maybe<Scalars['OrganizationId']['output']>;
-  /**
-   * Same access rule as User.disabled.
-   * Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. The trial
-   * user picker reads the status of the members of an organization with OrganizationMember.status.
-   */
+  /** Same access rule as User.disabled. */
   status?: Maybe<UserAccountStatus>;
 };
 

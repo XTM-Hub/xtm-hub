@@ -62,10 +62,7 @@ import {
   recipientOfTransferRequest,
 } from './user.security';
 
-// A guarded User field: read by a caller canReadGuardedUserFields allows and, when `self` is set, by the user themselves
-// whatever their capabilities. The authentication check, the lazy load of the capabilities and the refusal messages are
-// those of the @auth directive (createSecureFieldResolver in directive.resolver.ts), so every refused field reads the
-// same
+// Refuses like the @auth directive. `self` lets users read their own value whatever their capabilities
 const guardedUserField =
   <Value>(read: (user: User) => Value, { self }: { self: boolean }) =>
   async (
@@ -128,8 +125,7 @@ class UserQueries {
       capabilities: input.capabilities,
     });
 
-  // The user directory: the users of the selected organization, of every organization for the platform administrator
-  // role (UserDomain.loadUserConnection)
+  // The platform administrator role gets the users of every organization
   @Guarded(manageOrganizationUsers())
   static readonly users: NonNullable<QueryResolvers['users']> = async (
     _,
@@ -541,8 +537,6 @@ const resolvers: Resolvers = {
       { self: true }
     ),
     country: guardedUserField(({ country }) => country, { self: true }),
-    // Their @auth directive refuses a caller without capability, the user themselves included: what is left to check
-    // here is that the user belongs to the organization of the caller
     disabled: guardedUserField(({ disabled }) => disabled, { self: false }),
     last_login: guardedUserField(({ last_login }) => last_login, {
       self: false,
@@ -551,6 +545,18 @@ const resolvers: Resolvers = {
     invitation_date: guardedUserField(
       ({ invitation_date }) => invitation_date,
       { self: false }
+    ),
+    selected_organization_id: guardedUserField(
+      ({ selected_organization_id }) => selected_organization_id,
+      { self: true }
+    ),
+    pending_organization_id: guardedUserField(
+      ({ pending_organization_id }) => pending_organization_id,
+      { self: true }
+    ),
+    has_replied_satisfaction: guardedUserField(
+      ({ has_replied_satisfaction }) => has_replied_satisfaction,
+      { self: true }
     ),
   },
   Query: { ...UserQueries },

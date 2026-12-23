@@ -178,9 +178,7 @@ describe('login mutation', () => {
 });
 
 describe('users query', () => {
-  // The user directory, for those who manage the users of the selected organization. The query asks for the members of
-  // Filigran, one of which matches the search: secondOrgaAdmin manages SECOND ORGA and is answered none, platformAdmin
-  // has the platform administrator role, which reads every organization
+  // secondOrgaAdmin is answered none of the Filigran members; the platform administrator role reads every organization
   const MEMBER_OF_FILIGRAN_ONLY = {
     users: { edges: [{ node: { email: FILIGRAN_MEMBER_EMAIL } }] },
   };

@@ -37,6 +37,9 @@ const GUARDED_FIELDS = [
   'last_login',
   'status',
   'invitation_date',
+  'selected_organization_id',
+  'pending_organization_id',
+  'has_replied_satisfaction',
 ] as const;
 
 const USER_SELECTION = `email organizations { id } organization_capabilities { id }
@@ -108,8 +111,7 @@ const refusalsUnder = (errors: FormattedErrors | undefined, path: ErrorPath) =>
 const refusalOf = (fields: readonly string[], message: string) =>
   expect.arrayContaining(fields.map((field) => ({ message, field })));
 
-// A service of Filigran, whose user service belongs to a member the scene creates, and a service group of Filigran the
-// target belongs to
+// A user service and a service group of Filigran, to reach another user
 const createPaths = async (targetUserId: UserId, readerIds: UserId[]) => {
   const service = await TestHelper.userServiceScene.create();
   const group = await TestHelper.serviceInstanceWithGroup.createSubscribed();
@@ -174,7 +176,7 @@ describe('membership fields of another User', () => {
   let target: Awaited<ReturnType<typeof insertMember>>;
 
   beforeAll(async () => {
-    // The user services of a subscription are read by a loader the test context stubs
+    // The test context stubs this loader
     TEST_DATA_LOADERS.subscription = SubscriptionDataLoader.create();
     target = await insertMember(FILIGRAN_ID);
   });
@@ -388,7 +390,7 @@ describe('membership fields of a User read through the service group operations'
   );
 });
 
-// The field resolvers, called with a parent user the reader may not share an organization with
+// A direct call reaches a user the reader may share no organization with
 describe('guarded User field resolvers - organization of the user', () => {
   type FieldResolver = (
     parent: unknown,
@@ -469,7 +471,7 @@ describe('guarded User fields of a pending user', () => {
         reader.user.id,
         `query ($searchTerm: String) {
           pendingUsers(first: 1, orderBy: email, orderMode: asc, searchTerm: $searchTerm) {
-            edges { node { ${USER_SELECTION} country disabled last_login status invitation_date } }
+            edges { node { ${USER_SELECTION} country disabled last_login status invitation_date selected_organization_id pending_organization_id has_replied_satisfaction } }
           }
         }`,
         { searchTerm: pending.user.email }

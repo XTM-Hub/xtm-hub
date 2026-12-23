@@ -31,7 +31,7 @@ import {
   isUserRestrictedToOwnOrganizationMembers,
 } from './organization.security';
 
-// canReadStatus is shared by the members of a page: checked once, on the first status asked
+// The capability to read the status is checked once per page, on the first status asked
 export type OrganizationMemberModel = OrganizationMember & {
   canReadStatus: () => Promise<boolean>;
 };
@@ -80,9 +80,9 @@ export const OrganizationApp = {
         searchTerm,
       }
     );
-    let readsStatus: Promise<boolean> | undefined;
+    let statusAllowed: Promise<boolean> | undefined;
     const canReadStatus = () =>
-      (readsStatus ??= canReadMemberStatus(user, organization.id));
+      (statusAllowed ??= canReadMemberStatus(user, organization.id));
     return {
       ...connection,
       edges: connection.edges.map((edge) => ({

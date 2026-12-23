@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { TestHelper } from '../../../../tests/helper/test.helper';
 import { TEST_ORGANIZATIONS } from '../../../../tests/tests.const';
 import {
+  HasRepliedSatisfaction,
   OrderingMode,
   OrganizationCapability,
   ServiceRestriction,
@@ -13,15 +14,9 @@ import { OrganizationId } from '../../../model/kanel/public/Organization';
 import User from '../../../model/kanel/public/User';
 import { ROLE_REQUIREMENTS_NOT_MET_MESSAGE } from '../../../security/directive-graphql/directive.model';
 import { ErrorType } from '../../../utils/error/error.type';
+import usersResolver from './user.resolver';
 
-// Issue #4558: country, disabled, last_login, status and invitation_date are the 5 User fields the UsersList admin
-// screen shows. country has no @auth directive (it is self-or-capability, resolved manually in user.resolver.ts); the
-// other 4 carry @auth(orgaCapa: [...]).
-//
-// The users query is restricted to organization administrators (ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the
-// selected organization, or BYPASS): who may call it is the access matrix of user.access.test.ts. This file covers the
-// answer of the 5 fields to the callers the query allows, and the refusal of each field to a caller without capability,
-// through the paths open to such callers: me, for the own row, and userServiceFromSubscription, for a colleague.
+// What the guarded fields answer, and their refusals to a caller without capability
 const SECOND_ORGANIZATION_ID = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID;
 
 const COLLEAGUE_LAST_LOGIN = new Date('2026-03-04T05:06:07.000Z');
@@ -55,8 +50,7 @@ type SensitiveNode = {
 type SensitiveEdges = { node: SensitiveNode }[];
 type SensitiveFieldsData = { users: { edges: SensitiveEdges } };
 
-// A member of its own, so that no seeded user is changed: its guarded fields are all set, its country unique to it,
-// and it selects the organization, so that it can also be the caller, with the organization capabilities given
+// Not a seeded user: every guarded field is set, and it selects the organization so it can be the caller too
 const insertColleague = async (
   organizationId: OrganizationId,
   capabilities: OrganizationCapability[] = []
@@ -89,7 +83,6 @@ const insertColleague = async (
   };
 };
 
-// Edge order is whatever orderBy/orderMode sends, never assumed: a node is found by its relay id
 const edgeOf = (edges: SensitiveEdges, userId: string) => {
   const index = edges.findIndex(
     ({ node }) => node.id === toGlobalId('User', userId)
@@ -101,7 +94,7 @@ const edgeOf = (edges: SensitiveEdges, userId: string) => {
   return { index, node: edge.node };
 };
 
-// The Date scalar answers the value as the resolver returns it: compared as an instant
+// The Date scalar answers the value as the resolver returns it
 const asInstant = (value: Date | string | null) =>
   value === null ? null : new Date(value);
 
@@ -127,8 +120,7 @@ const forbiddenFieldError = (path: (string | number)[]) =>
     extensions: { code: ErrorType.ForbiddenAccess },
   });
 
-// Exactly these fields refused under this path: each is answered null with its own refusal, and no other error falls
-// under the path
+// Each field has its own refusal, and no other error falls under the path
 const expectFieldsRefusedUnder = (
   errors: FormattedErrors | undefined,
   path: (string | number)[],
@@ -192,7 +184,7 @@ describe('users query - access to the sensitive User fields', () => {
   );
 
   it('should answer every sensitive field of a colleague with no error when the caller holds BYPASS', async () => {
-    // Given platformAdmin: BYPASS, a member of no organization, who sees every user
+    // Given a BYPASS caller, member of no organization
 
     // When
     const { data, errors } = await executeAs(
@@ -316,4 +308,106 @@ describe('userServiceFromSubscription query - sensitive User fields of a colleag
       await scene.cleanup();
     }
   });
+});
+
+const ACCOUNT_FIELDS = [
+  'selected_organization_id',
+  'pending_organization_id',
+  'has_replied_satisfaction',
+] as const;
+
+describe('account fields of a User - own account, colleague and anonymous caller', () => {
+  const executeAsUser = TestHelper.useGraphqlAsUser();
+  const executeAs = TestHelper.useGraphqlAs({
+    capabilities: { service: [ServiceRestriction.ManageAccess] },
+  });
+
+  it('should answer them when a member without capability reads their own account', async () => {
+    // Given a member of SECOND ORGA; pending_organization_id is not stored, so it answers null
+    const { colleague: caller, cleanup } = await insertColleague(
+      SECOND_ORGANIZATION_ID
+    );
+    try {
+      await TestHelper.user.update(
+        { id: caller.id },
+        { has_replied_satisfaction: HasRepliedSatisfaction.Yes }
+      );
+
+      // When
+      const { data, errors } = await executeAsUser(
+        caller.id,
+        `query { me { ${ACCOUNT_FIELDS.join(' ')} } }`,
+        {}
+      );
+
+      // Then
+      expect({ data, errors }).toEqual({
+        data: {
+          me: {
+            selected_organization_id: toGlobalId(
+              'Organization',
+              SECOND_ORGANIZATION_ID
+            ),
+            pending_organization_id: null,
+            has_replied_satisfaction: HasRepliedSatisfaction.Yes,
+          },
+        },
+        errors: undefined,
+      });
+    } finally {
+      await cleanup();
+    }
+  });
+
+  it('should refuse them when a service manager without organization capability reads a colleague', async () => {
+    // Given a service of Filigran the persona manages, where a colleague has a user service
+    const scene = await TestHelper.userServiceScene.create();
+    try {
+      // When
+      const { data, errors } = await executeAs(
+        'holds:service:MANAGE_ACCESS',
+        `query ($subscriptionId: SubscriptionId!) {
+          userServiceFromSubscription(first: 50, orderBy: email, orderMode: asc, subscription_id: $subscriptionId) {
+            edges { node { user { id ${ACCOUNT_FIELDS.join(' ')} } } }
+          }
+        }`,
+        { subscriptionId: scene.subscription.id },
+        { serviceInstanceId: scene.serviceInstance.id }
+      );
+
+      // Then
+      const { edges } = (data as unknown as UserServicesData)
+        .userServiceFromSubscription;
+      const index = edges.findIndex(
+        ({ node }) => node.user.id === toGlobalId('User', scene.targetUserId)
+      );
+      expectFieldsRefusedUnder(
+        errors,
+        ['userServiceFromSubscription', 'edges', index, 'node', 'user'],
+        [...ACCOUNT_FIELDS]
+      );
+    } finally {
+      await scene.cleanup();
+    }
+  });
+
+  it.each(ACCOUNT_FIELDS)(
+    'should refuse %s when the caller is anonymous',
+    async (field) => {
+      // Given a request without a session
+      const resolve = usersResolver.User![field] as unknown as (
+        parent: unknown,
+        args: unknown,
+        context: unknown
+      ) => Promise<unknown>;
+
+      // When
+      const call = resolve({ id: uuidv4() }, {}, {});
+
+      // Then
+      await expect(call).rejects.toThrow(
+        'Not authorized: You are not authenticated'
+      );
+    }
+  );
 });

@@ -22,10 +22,7 @@ import { UserTransferRequestDomain } from './user-transferRequest/user-transfer-
 type OrganizationSource<Args> =
   Source<Args, OrganizationId> | AsyncSource<Args, OrganizationId>;
 
-// Who manages the users of an organization: the guard of the user management operations, the users query included,
-// and the @auth(orgaCapa: [...]) of disabled, last_login, status and invitation_date in user.graphql (checked by
-// user.security.test.ts). The same capabilities guard the other guarded User fields
-export const MANAGE_ORGANIZATION_USERS_CAPABILITIES = [
+const MANAGE_ORGANIZATION_USERS_CAPABILITIES = [
   OrganizationCapability.AdministrateOrganization,
   OrganizationCapability.ManageAccess,
 ];
@@ -44,8 +41,7 @@ export const manageOrganizationUsers = <Args>(
     : manage(selectedOrganization);
 };
 
-// The memberships asked while resolving a list are read in one query, per caller of a request. Nothing is cached: the
-// caller of a subscription outlives a membership
+// Batches the memberships of a list in one query. No cache: a subscription caller outlives a membership
 const membershipLoaders = new WeakMap<
   UserLoadUserBy,
   DataLoader<UserId, boolean>
@@ -71,8 +67,7 @@ const membershipLoaderOf = (caller: UserLoadUserBy) => {
   return loader;
 };
 
-// Whether the caller may read the guarded User fields of this user: BYPASS, or one of the capabilities on the selected
-// organization and a user who is a member of it. The capabilities must already be loaded on the caller
+// The capabilities must already be loaded on the caller
 export const canReadGuardedUserFields = async (
   caller: UserLoadUserBy,
   userId: UserId

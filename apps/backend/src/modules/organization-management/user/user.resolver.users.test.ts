@@ -16,13 +16,7 @@ import { ErrorType } from '../../../utils/error/error.type';
 import { OrganizationHelper } from '../organization/organization.helper';
 import { UserDomain } from './user-domain/user.domain';
 
-// Issue #4558: the users query, the user directory, is restricted to organization administrators: ADMINISTRATE_ORGANIZATION
-// or MANAGE_ACCESS on the selected organization, or BYPASS. Without the platform administrator role, it answers the
-// users of the selected organization only.
-//
-// Who may call it is the access matrix of user.access.test.ts. This file covers what the matrix cannot carry: the rows
-// each caller gets, the callers whose capabilities no persona holds (a service manager, MANAGE_ACCESS on another
-// organization only), and the API token of a user whose session selects another organization than the token.
+// What the access matrix cannot carry: the rows of each caller, and callers no persona stands for
 const FILIGRAN_ID = TEST_ORGANIZATIONS.FILIGRAN.ID;
 const SECOND_ID = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID;
 
@@ -70,8 +64,7 @@ const MISSING_CAPABILITY = {
   code: ErrorType.ForbiddenAccess,
 };
 
-// Members of their own, sharing an email prefix the search narrows the page to: no seeded user is changed, and the
-// page does not depend on how many users the organizations have
+// A common email prefix keeps the page independent of the seeded users
 const insertMembers = async (organizationIds: OrganizationId[]) => {
   const searchTerm = `users-query-${uuidv4()}`;
   const idOf: Partial<Record<OrganizationId, string>> = {};
@@ -266,8 +259,7 @@ describe('users query - callers no persona stands for', () => {
   });
 });
 
-// A personal space is administrated by its owner: the guard lets the owner in, and the only user of the space is the
-// owner
+// The owner administrates its personal space, and is its only user
 describe('users query - personal space selected', () => {
   const executeAsUser = TestHelper.useGraphqlAsUser();
 

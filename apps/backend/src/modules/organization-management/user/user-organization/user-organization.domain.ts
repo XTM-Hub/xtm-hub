@@ -34,7 +34,6 @@ import { OrganizationDomain } from '../../organization/organization.domain';
 import { UserOrganizationPendingDomain } from '../user-pending/user-organization-pending.domain';
 
 export const UserOrganizationDomain = {
-  // Which of the users are members of the organization
   loadMemberUserIds: async (
     organizationId: OrganizationId,
     userIds: readonly UserId[]

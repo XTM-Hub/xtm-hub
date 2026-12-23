@@ -39,25 +39,16 @@ type User implements Node {
   first_name: String
   last_name: String
   picture: String
-  # The guarded fields are resolved in user.resolver.ts. The orgaCapa of disabled, last_login, status and invitation_date
-  # are MANAGE_ORGANIZATION_USERS_CAPABILITIES (user.security.ts): change them together
   """
-  Visible to the user themselves, or to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on their selected
-  organization when the user is a member of it, or with BYPASS. The same rule applies to organizations,
-  organization_capabilities, capabilities, roles_portal and selected_org_capabilities.
-  Apart from those two cases, it is not available for users who are not yet, or no longer, members of the selected
-  organization.
+  Visible to the user themselves, to a reader with BYPASS, or to one with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS
+  on their selected organization when the user is a member of it.
   A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
   """
   country: String
   selected_language: String
-  """
-  Visible to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on their selected organization when the user is a
-  member of it, or with BYPASS. The same rule applies to last_login, status and invitation_date.
-  This is the rule of User.country, except that reading one's own account gives no access by itself.
-  Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
-  """
-  disabled: Boolean @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
+  "Same access rule as User.country, except that reading one's own account gives no access by itself."
+  disabled: Boolean
+  "Same access rule as User.country."
   selected_organization_id: OrganizationId
   "Same access rule as User.country."
   organizations: [Organization!]
@@ -69,25 +60,15 @@ type User implements Node {
   roles_portal: [RolePortal!]
   "Same access rule as User.country."
   selected_org_capabilities: [OrganizationCapability!]
-  """
-  Same access rule as User.disabled.
-  Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
-  """
-  last_login: Date @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
+  "Same access rule as User.disabled."
+  last_login: Date
+  "Same access rule as User.country."
   pending_organization_id: OrganizationId
-  """
-  Same access rule as User.disabled.
-  Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. The trial
-  user picker reads the status of the members of an organization with OrganizationMember.status.
-  """
+  "Same access rule as User.disabled."
   status: UserAccountStatus
-    @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
-  """
-  Same access rule as User.disabled.
-  Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
-  """
+  "Same access rule as User.disabled."
   invitation_date: Date
-    @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
+  "Same access rule as User.country."
   has_replied_satisfaction: HasRepliedSatisfaction
 }
 
@@ -120,9 +101,8 @@ type Query {
     input: UsersWithCapabilitiesInOrganizationInput!
   ): [OrganizationMemberContact!]!
   """
-  The user directory: the users of the selected organization, for its administrators, who hold ADMINISTRATE_ORGANIZATION
-  or MANAGE_ACCESS on it. BYPASS is allowed too, and the platform administrator role gets the users of every
-  organization. The user pickers list the members of an organization with organizationMembers instead.
+  The users of the selected organization, of every organization for the platform administrator role. Requires
+  ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the selected organization, or BYPASS.
   """
   users(
     first: Int!
