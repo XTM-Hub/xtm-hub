@@ -5,6 +5,7 @@ import {
   ANALYTICS_LIBRARY_ATTRIBUTE,
   ANALYTICS_LINK_TYPE_ATTRIBUTE,
   ANALYTICS_LINK_TYPES,
+  ANALYTICS_PANEL_CLOSE_LABEL_ATTRIBUTE,
   ANALYTICS_PRODUCT_ATTRIBUTE,
   ANALYTICS_RESOURCE_ID_ATTRIBUTE,
   ANALYTICS_RESOURCE_NAME_ATTRIBUTE,
@@ -104,12 +105,46 @@ interface TrackedElement {
   elementId: AnalyticsElementId;
 }
 
+// Declared once and typed, so a rename in the registry fails the type-check
+const PANEL_CLOSE_ELEMENT_ID =
+  'common_panel_close' satisfies AnalyticsElementId;
+
+// The design system draws the close control in the header and gives it no
+// attribute to match: it is the button of the panel's header, the part that
+// holds the panel's title. A control of the body with the same label is not it.
+const isInPanelHeader = (element: Element, panel: Element): boolean => {
+  const title = splitIdReferences(panel.getAttribute('aria-labelledby'))
+    .map((id) => document.getElementById(id))
+    .find((label) => label !== null);
+  const section = Array.from(panel.children).find((child) =>
+    child.contains(element)
+  );
+  return !!title && !!section && section.contains(title);
+};
+
+const isPanelCloseControl = (element: Element): boolean => {
+  const label = readAttribute(element, 'aria-label');
+  // The panel itself, not a dialog opened inside it
+  const panel = element.closest('[role="dialog"]');
+  return (
+    element.matches('button') &&
+    label !== undefined &&
+    panel !== null &&
+    readAttribute(panel, ANALYTICS_PANEL_CLOSE_LABEL_ATTRIBUTE) === label &&
+    isInPanelHeader(element, panel)
+  );
+};
+
 export const findTrackedElement = (
   target: EventTarget | null
 ): TrackedElement | null => {
   const element =
     target instanceof Element ? target.closest(INTERACTIVE_SELECTOR) : null;
-  const elementId = readAttribute(element, ANALYTICS_ID_ATTRIBUTE);
+  const elementId =
+    readAttribute(element, ANALYTICS_ID_ATTRIBUTE) ??
+    (element && isPanelCloseControl(element)
+      ? PANEL_CLOSE_ELEMENT_ID
+      : undefined);
   return element &&
     elementId &&
     isAnalyticsElementId(elementId) &&

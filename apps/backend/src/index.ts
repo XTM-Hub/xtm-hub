@@ -5,9 +5,9 @@ import express from 'express';
 
 import config from 'config';
 import { SessionData } from 'express-session/index.js';
+import { printSchema } from 'graphql';
 import { createHandler } from 'graphql-sse/lib/use/express';
 import graphqlUploadExpress from 'graphql-upload/graphqlUploadExpress.mjs';
-import { printSchema } from 'graphql/utilities/index.js';
 import { createServer } from 'http';
 import fs from 'node:fs';
 import { dbMigration } from '../knexfile';
@@ -25,6 +25,7 @@ import { DocumentDataLoader } from './modules/document/document.dataloader';
 import { FeatureVotingDataLoader } from './modules/feature-voting/feature-voting.dataloader';
 import { NewsFeedDataLoader } from './modules/news-feed/news-feed.dataloader';
 import { OrganizationDataLoader } from './modules/organization-management/organization/organization.dataloader';
+import { ProductReleaseDataLoader } from './modules/product-release/product-release.dataloader';
 import { RegistrationDataLoader } from './modules/registration/registration.dataloader';
 import { initAuthPlatform } from './modules/security-management/authentication/auth-platform';
 import { ServiceInstanceDataLoader } from './modules/service/instance/service-instance.dataloader';
@@ -49,9 +50,14 @@ import { requestContextMiddleware } from './server/request-context.middleware';
 import { createSseSchemaDetailsOptions } from './server/schema-details';
 import { securityHeadersMiddleware } from './server/security-headers.middleware';
 import {
+  getSessionCookieName,
+  isHostLockedWithoutTrustedProxy,
+} from './server/session/session-cookie-name';
+import {
   createSessionMiddlewares,
   SESSION_MAX_AGE,
 } from './server/session/session.middleware';
+import { GRAPHQL_UPLOAD_OPTIONS } from './server/upload-limits';
 import { getSessionStoreInstance } from './session-store-manager';
 import { initShutdown, registerShutdownHook } from './shutdown';
 import { esDbClient } from './thirdparty/elasticsearch/client';
@@ -118,9 +124,17 @@ app.set('trust proxy', portalConfig.trust_proxy);
 logApp.info('[TRUST-PROXY] Express trust proxy set', {
   trustProxy: portalConfig.trust_proxy,
 });
+const sessionCookieName = getSessionCookieName();
+if (
+  isHostLockedWithoutTrustedProxy(sessionCookieName, portalConfig.trust_proxy)
+) {
+  logApp.warn(
+    '[SESSION] The session cookie is host-locked but trust_proxy is false: behind a proxy that terminates TLS the browser drops the cookie. Set TRUST_PROXY to the number of proxy hops.'
+  );
+}
 const { sessionMiddleware, readOnlySessionMiddleware } =
   createSessionMiddlewares({
-    name: portalCookieName,
+    name: sessionCookieName,
     secret: portalCookieSecret,
     store: getSessionStoreInstance(),
   });
@@ -258,7 +272,7 @@ app.use(function (req, res, next) {
 });
 const httpServer = createServer(app);
 const schema = createSchema();
-app.use(graphqlUploadExpress());
+app.use(graphqlUploadExpress(GRAPHQL_UPLOAD_OPTIONS));
 
 if (
   !['production', 'staging', 'development'].includes(process.env.NODE_ENV ?? '')
@@ -322,6 +336,7 @@ const middlewareExpress = expressMiddleware(server, {
         featureVoting: FeatureVotingDataLoader.create(),
         newsFeed: NewsFeedDataLoader.create(),
         organization: OrganizationDataLoader.create(),
+        productRelease: ProductReleaseDataLoader.create(),
         registration: RegistrationDataLoader.create(),
         serviceInstance: ServiceInstanceDataLoader.create(),
         subscription: SubscriptionDataLoader.create(),

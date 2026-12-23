@@ -11,6 +11,7 @@ import {
 } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
+  CAPABILITY_READ_SAAS_METRICS,
   // eslint-disable-next-line no-restricted-imports
   contextBypassUser,
   requestContextAdminSecondOrga,
@@ -40,6 +41,7 @@ import {
   PlatformContract,
   PlatformIdentifier,
   PlatformInput,
+  PlatformKeyEnrollmentStatus,
   PlatformRegistrationConnectivityStatus,
   PlatformRegistrationStatus,
   RegisteredPlatformCredentialKind,
@@ -57,6 +59,7 @@ import ServiceInstance, {
 } from '../../model/kanel/public/ServiceInstance';
 import { SubscriptionId } from '../../model/kanel/public/Subscription';
 import { UserId } from '../../model/kanel/public/User';
+import { CAPABILITY_BYPASS } from '../../portal.const';
 import * as MailService from '../../server/mail-service';
 import { logApp } from '../../utils/app-logger.util';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
@@ -66,6 +69,7 @@ import {
   ErrorCode,
   ForbiddenErrorCode,
   NotFoundErrorCode,
+  UnauthenticatedErrorCode,
 } from '../../utils/error/error.code';
 import { RequiredPlatformVersions } from '../../utils/required-platform-version';
 import { DeploymentApp } from '../deployment/deployment.app';
@@ -75,6 +79,10 @@ import { NewsFeedDomain } from '../news-feed/news-feed.domain';
 import { OrganizationDomain } from '../organization-management/organization/organization.domain';
 import { SaasManagerInstanceDomain } from '../saas-manager-instance/saas-manager-instance.domain';
 import { AuthHelper } from '../security-management/capability/auth.helper';
+import {
+  authenticatePlatform,
+  PlatformAuthenticationOutcome,
+} from '../security-management/token/platform-authentication.util';
 import { SubscriptionDomain } from '../subscription/subscription.domain';
 import { TelemetryApp } from '../telemetry/telemetry.app';
 import {
@@ -90,6 +98,7 @@ import {
   ADMIN_REGISTERED_PLATFORMS_SEARCH_TERM_MAX_LENGTH,
   RegistrationDomain,
 } from './registration.domain';
+import { RegistrationEnrollKeyApp } from './registration.enroll-key.app';
 import { OPENAEV_DEFAULT_TENANT_ID } from './registration.helper';
 
 const BLOGPOST_REQUIRED_VERSION = '7.260901.0';
@@ -988,9 +997,16 @@ describe('registration app', () => {
         );
       });
 
-      it('should give up the key of a registration that is registered again with a token', async () => {
+      it('should give up the key of an unregistered registration that is registered again with a token', async () => {
         // Given
         const keyed = await TestHelper.keyedPlatformCaller.create();
+        await TestHelper.platformConfiguration.update(
+          { platform_id: keyed.platformId },
+          {
+            status: PlatformConfigurationStatus.Inactive,
+            unregistered_at: new Date(),
+          }
+        );
 
         // When
         const { token } = await RegistrationApp.registerPlatform({
@@ -1883,6 +1899,104 @@ describe('registration app', () => {
         );
       });
 
+      describe('a platform that enrolled a key', () => {
+        let signedJtis: string[];
+
+        // The platform replaces its token with a key, the way a product enrolls it.
+        const enrollKey = async () => {
+          const key = await TestHelper.platformKey.create({ platformId });
+          signedJtis = key.signedJtis;
+          const result = await RegistrationEnrollKeyApp.enrollPlatformKey({
+            input: { publicKey: key.publicJwk },
+            credentials: {
+              platformId,
+              token: ownerToken,
+              assertion: await key.sign(),
+            },
+          });
+          expect(result).toEqual({
+            status: PlatformKeyEnrollmentStatus.Enrolled,
+          });
+          return key;
+        };
+
+        beforeEach(() => {
+          signedJtis = [];
+        });
+
+        afterEach(async () => {
+          await TestHelper.platformAssertionJti.deleteAll(signedJtis);
+        });
+
+        it.each(unregistrations)(
+          'should unregister the platform and keep its key unused when $name unregisters it',
+          async ({ unregister }) => {
+            // Given
+            const key = await enrollKey();
+
+            // When
+            await unregister();
+
+            // Then
+            const registration = await loadRegistration();
+            expect(registration).toMatchObject({
+              status: PlatformConfigurationStatus.Inactive,
+              unregistered_at: expect.any(Date),
+              public_key_id: key.publicJwk.kid,
+              token: null,
+            });
+          }
+        );
+
+        it.each(unregistrations)(
+          'should no longer authenticate the platform with its key after $name unregistered it',
+          async ({ unregister }) => {
+            // Given
+            const key = await enrollKey();
+            const authenticateWithKey = async () =>
+              authenticatePlatform({
+                headers: TestHelper.keyedPlatformCaller.assertionHeaders(
+                  await key.sign()
+                ),
+              });
+            expect(await authenticateWithKey()).toMatchObject({
+              outcome: PlatformAuthenticationOutcome.AUTHENTICATED,
+            });
+            await unregister();
+
+            // When
+            const authentication = await authenticateWithKey();
+
+            // Then
+            expect(authentication).toMatchObject({
+              outcome: PlatformAuthenticationOutcome.REFUSED,
+              code: UnauthenticatedErrorCode.PlatformKeyMismatch,
+            });
+          }
+        );
+
+        it('should let the owner organization connect the platform again with a new token', async () => {
+          // Given
+          await enrollKey();
+          await unregisterAsOwnerOrganization();
+
+          // When
+          const { token } = await RegistrationApp.registerPlatform({
+            organizationId: OWNER_ORGANIZATION_ID,
+            platform: buildPlatform(),
+            identifier: PlatformIdentifier.Opencti,
+          });
+
+          // Then
+          expect(await loadRegistration()).toMatchObject({
+            status: PlatformConfigurationStatus.Active,
+            token,
+            public_key_id: null,
+            unregistered_at: null,
+          });
+        });
+      });
+
       describe('a trial', () => {
         const trials = [
           {
@@ -2403,6 +2517,50 @@ describe('registration app', () => {
       await TestHelper.saasManagerInstance.delete(pushedInstanceIds);
       pushedInstanceIds = [];
     });
+
+    it.each([
+      ['read the SaaS metrics', CAPABILITY_READ_SAAS_METRICS],
+      ['bypass', CAPABILITY_BYPASS],
+    ])(
+      'should return a platform of another organization to a user who can %s, and none to a plain member',
+      async (_, capability) => {
+        // Given a platform of the second organization
+        const platformId = uuidv4();
+        const serviceInstanceId = await RegistrationDomain.registerNewPlatform({
+          organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+          serviceDefinitionId: SERVICES.DEFINITIONS.OPENCTI_REGISTRATION.ID,
+          configuration: {
+            registerer_id:
+              TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.REGISTERER.ID,
+            platform_id: platformId,
+            platform_url: 'http://example.com',
+            platform_title: 'My OpenCTI platform',
+            platform_contract: PlatformContract.Ee,
+            platform_version: '6.7.17',
+            token: uuidv4(),
+          },
+          platformIdentifier: PlatformIdentifier.Opencti,
+        });
+
+        // When a member of the first organization asks, with and without the capability
+        requestContext.set(requestContextSimpleUserFiligran2);
+        const asPlainMember =
+          await RegistrationApp.loadRegisteredPlatform(serviceInstanceId);
+        requestContext.set({
+          ...requestContextSimpleUserFiligran2,
+          user: {
+            ...requestContextSimpleUserFiligran2.user,
+            capabilities: [capability],
+          },
+        });
+        const asSaasMetricsReader =
+          await RegistrationApp.loadRegisteredPlatform(serviceInstanceId);
+
+        // Then
+        expect(asPlainMember).toBeNull();
+        expect(asSaasMetricsReader).toMatchObject({ platform_id: platformId });
+      }
+    );
 
     it.each([CommercialModel.Saas, CommercialModel.Other])(
       'should return the %s commercial model of the platform',
@@ -4200,12 +4358,16 @@ describe('registration app, platform admin', () => {
       expect(sendMailSpy).not.toHaveBeenCalled();
     });
 
-    it('should do nothing on an inactive registration', async () => {
+    it('should do nothing on an unregistered registration', async () => {
       // Given
       const configuration = await createAdminFixture({
         title: 'Already unregistered',
         status: PlatformConfigurationStatus.Inactive,
       });
+      await TestHelper.platformConfiguration.update(
+        { service_instance_id: configuration.service_instance_id },
+        { unregistered_at: new Date() }
+      );
       const sendMailSpy = vi.spyOn(MailService, 'sendMail').mockResolvedValue();
       const telemetrySpy = vi
         .spyOn(TelemetryApp, 'sendTelemetryEvent')
@@ -4385,13 +4547,17 @@ describe('registration app, platform admin', () => {
         expect(telemetrySpy).toHaveBeenCalledOnce();
       });
 
-      it('should do nothing on an inactive trial registration', async () => {
+      it('should do nothing on an unregistered trial registration', async () => {
         // Given
         const configuration = await createAdminFixture({
           title: 'Inactive trial',
           status: PlatformConfigurationStatus.Inactive,
           contract: PlatformContract.Trial,
         });
+        await TestHelper.platformConfiguration.update(
+          { service_instance_id: configuration.service_instance_id },
+          { unregistered_at: new Date() }
+        );
         const sendMailSpy = vi
           .spyOn(MailService, 'sendMail')
           .mockResolvedValue();

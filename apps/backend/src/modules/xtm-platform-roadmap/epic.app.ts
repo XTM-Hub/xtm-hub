@@ -4,6 +4,7 @@ import {
   EpicConnection,
   EpicCountPerTimeline,
   EpicType,
+  FiligranProduct,
   QueryEpicsArgs,
   ServiceDefinitionIdentifier,
   ServiceRestriction,
@@ -12,11 +13,18 @@ import {
 import portalConfig from '../../config';
 import { requestContext } from '../../context/request.context';
 import Epic, { EpicId } from '../../model/kanel/public/Epic';
+import ProductReleaseSection, {
+  ProductReleaseSectionId,
+} from '../../model/kanel/public/ProductReleaseSection';
 import { isUserAdminPlatform } from '../../security/access';
 import { assertUserHasCapaOnService } from '../../security/guard';
 import { buildServiceLink, sendMail } from '../../server/mail-service';
 import { logApp } from '../../utils/app-logger.util';
-import { NotFoundErrorCode } from '../../utils/error/error.code';
+import { isForeignKeyViolation } from '../../utils/error/error-guard.util';
+import {
+  ForbiddenErrorCode,
+  NotFoundErrorCode,
+} from '../../utils/error/error.code';
 import { isRoadmapReminderDay } from '../../utils/roadmap-reminder.util';
 import { applyUpdate, stripNulls } from '../../utils/typescript';
 import { UserServiceCapabilityHelper } from '../security-management/user-service-capability/user-service-capability.helper';
@@ -61,6 +69,23 @@ export const EpicApp = {
   countEpicsPerTimeline: async (): Promise<EpicCountPerTimeline[]> => {
     return EpicDomain.countEpicsPerTimeline();
   },
+  finishEpics: async (epics: readonly Epic[]): Promise<void> => {
+    const updaterId = requestContext.requireUser().id;
+    await EpicDomain.finishEpics(
+      epics.map(({ id }) => id),
+      updaterId
+    );
+  },
+  loadActiveUnfinishedEpics: (product: FiligranProduct): Promise<Epic[]> =>
+    EpicDomain.loadActiveUnfinishedEpics(product),
+  countValidProductReleaseSectionEpics: (
+    section: Pick<ProductReleaseSection, 'id' | 'product'>,
+    epicIds: readonly EpicId[]
+  ): Promise<number> =>
+    EpicDomain.countValidProductReleaseSectionEpics(section, epicIds),
+  loadProductReleaseSectionEpics: (
+    sectionId: ProductReleaseSectionId
+  ): Promise<Epic[]> => EpicDomain.loadProductReleaseSectionEpics(sectionId),
   createEpic: async (input: CreateEpicInput): Promise<Epic> => {
     const user = requestContext.requireUser();
 
@@ -123,7 +148,16 @@ export const EpicApp = {
     ]);
 
     const [epic] = await EpicDomain.loadEpicsBy({ id: id });
-    await EpicDomain.deleteEpicBy({ id });
+    try {
+      await EpicDomain.deleteEpicBy({ id });
+    } catch (error) {
+      if (isForeignKeyViolation(error)) {
+        throw new Error(ForbiddenErrorCode.DeleteEpicBlockedByProductRelease, {
+          cause: error,
+        });
+      }
+      throw error;
+    }
     return epic;
   },
 

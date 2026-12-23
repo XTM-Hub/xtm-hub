@@ -1,0 +1,43 @@
+meta {
+  name: ActiveUnfinishedEpics
+  type: graphql
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/graphql-api
+  body: graphql
+  auth: inherit
+}
+
+headers {
+  cookie: {{cookie}}
+}
+
+body:graphql {
+  query ActiveUnfinishedEpics($product: FiligranProduct!) {
+    activeUnfinishedEpics(product: $product) {
+      id
+      title
+      timeline
+    }
+  }
+}
+
+body:graphql:vars {
+  {
+    "product": "opencti"
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
+
+docs {
+  Ensure cookie is defined in environment.
+  Requires the PRODUCT_RELEASE feature flag, and a platform admin or a member holding MANAGE_OPENCTI, MANAGE_OPENAEV,
+  MANAGE_XTMHUB, MANAGE_XTMONE or MANAGE_MARKETING on the XTM Platform Releases service.
+  Returns the active epics of the product whose timeline is not finished.
+}

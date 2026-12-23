@@ -50,14 +50,18 @@ const AddVotableFeature = ({
     });
   };
 
-  const { mutate: createVotableFeature } = useVotableFeatureCreateMutation(
-    portalGraphqlClient,
-    { onSuccess, onError }
-  );
+  const { mutate: createVotableFeature, isPending: isCreating } =
+    useVotableFeatureCreateMutation(portalGraphqlClient, {
+      onSuccess,
+      onError,
+    });
 
   // An illustration cannot travel through graphql-request, which serialises
   // every variable as JSON, so it goes through a multipart request instead.
-  const { mutate: createVotableFeatureWithIllustration } = useMutation({
+  const {
+    mutate: createVotableFeatureWithIllustration,
+    isPending: isCreatingWithIllustration,
+  } = useMutation({
     mutationFn: ({
       variables,
       files,
@@ -93,6 +97,7 @@ const AddVotableFeature = ({
 
   return (
     <SheetWithPreventingDialog
+      busy={isCreating || isCreatingWithIllustration}
       title={t('VotingRound.Feature.Actions.Add')}
       setOpen={setOpenSheet}
       open={openSheet}
@@ -103,7 +108,6 @@ const AddVotableFeature = ({
       }>
       <VotableFeatureForm
         serviceInstanceId={serviceInstanceId}
-        onClose={() => setOpenSheet(false)}
         handleSubmit={onSubmit}
       />
     </SheetWithPreventingDialog>

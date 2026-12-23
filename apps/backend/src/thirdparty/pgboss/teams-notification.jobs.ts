@@ -1,4 +1,7 @@
-import type { DocumentStatus } from '../../__generated__/resolvers-types';
+import type {
+  DocumentStatus,
+  FiligranProduct,
+} from '../../__generated__/resolvers-types';
 
 export interface TeamsResourceItem {
   name: string | null;
@@ -7,6 +10,11 @@ export interface TeamsResourceItem {
   short_description: string | null;
   link: string;
   author_email: string | null;
+}
+
+export interface TeamsProductReleaseSharedVersion {
+  version: string;
+  created_at: string;
 }
 
 export interface TeamsNotificationPayloadMap {
@@ -18,6 +26,24 @@ export interface TeamsNotificationPayloadMap {
     library: string;
     total_by_status: { draft: number; in_validation: number };
     resources: TeamsResourceItem[];
+  };
+  product_release_published: {
+    title: string;
+    description: string;
+    release_link: string;
+  };
+  product_release_product_shared: {
+    product: FiligranProduct;
+    release_title: string | null;
+    author_email: string;
+    description: string;
+    images: string[];
+    latest_version: TeamsProductReleaseSharedVersion | null;
+    release_link: string;
+  };
+  product_release_ready_for_marketing: {
+    release_link: string;
+    emails: string[];
   };
 }
 

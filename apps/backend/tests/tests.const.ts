@@ -25,6 +25,7 @@ import type { DeploymentRequestDataLoaders } from '../src/modules/deployment/dep
 import type { DocumentDataLoaders } from '../src/modules/document/document.dataloader';
 import type { FeatureVotingDataLoaders } from '../src/modules/feature-voting/feature-voting.dataloader';
 import type { NewsFeedDataLoaders } from '../src/modules/news-feed/news-feed.dataloader';
+import type { ProductReleaseDataLoaders } from '../src/modules/product-release/product-release.dataloader';
 import type { RegistrationDataLoaders } from '../src/modules/registration/registration.dataloader';
 import type { ServiceInstanceDataLoaders } from '../src/modules/service/instance/service-instance.dataloader';
 import type { SubscriptionDataLoaders } from '../src/modules/subscription/subscription.dataloader';
@@ -516,6 +517,10 @@ export const TEST_DATA_LOADERS = {
   newsFeed: {
     metadataByNewsFeedItemIdLoader: { load: () => Promise.resolve([]) },
   } as unknown as NewsFeedDataLoaders,
+  productRelease: {
+    sectionsByProductReleaseIdLoader: { load: () => Promise.resolve([]) },
+    latestVersionBySectionIdLoader: { load: () => Promise.resolve(null) },
+  } as unknown as ProductReleaseDataLoaders,
   registration: {
     registeredPlatformByServiceInstanceLoader: {
       load: () => Promise.resolve(null),

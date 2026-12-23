@@ -8,6 +8,7 @@ const MANIFEST_PATH = /^\/[^/]+\/[^/]+\/[^/]+\/manifests(?:\/|$)/;
 const VERSIONS_MATRIX_PATH = /^\/[^/]+\/versions-matrix(?:\/|$)/;
 const NEWS_FEED_REDIRECT_PATH = /^\/redirect\/news-feed\/[^/]+\/?$/;
 const NEWS_FEED_BLOGPOST_SYNC_PATH = /^\/webhooks\/news-feed\/blogposts\/?$/;
+const PRODUCT_RELEASE_IMAGE_PATH = /^\/productRelease\/images\/[^/]+\/?$/;
 
 export const manageRequest = async (request: NextRequest) => {
   const { pathname, search } = request.nextUrl;
@@ -34,6 +35,11 @@ export const manageRequest = async (request: NextRequest) => {
     );
   }
   if (pathname.startsWith('/user/picture')) {
+    return NextResponse.rewrite(
+      new URL(SERVER_HTTP_API + pathname + search, request.url)
+    );
+  }
+  if (PRODUCT_RELEASE_IMAGE_PATH.test(pathname)) {
     return NextResponse.rewrite(
       new URL(SERVER_HTTP_API + pathname + search, request.url)
     );

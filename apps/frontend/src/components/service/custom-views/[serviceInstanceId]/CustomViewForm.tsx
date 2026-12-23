@@ -134,6 +134,7 @@ export const CustomViewForm = ({
 
   return (
     <AutoForm
+      drawer
       onSubmit={(values, _methods) => {
         onSubmit(values as CustomViewFormValues);
       }}

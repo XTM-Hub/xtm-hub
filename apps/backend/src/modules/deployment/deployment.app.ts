@@ -45,6 +45,7 @@ import {
   XTM_HUB_DEV_TEAM_EMAIL,
   XTM_HUB_SUPPORT_EMAIL,
 } from '../../portal.const';
+import { isRequesterAllowedToReadAllPlatforms } from '../../security/access';
 import { buildXtmPlatformTrialLink, sendMail } from '../../server/mail-service';
 import {
   formatProductNames,
@@ -448,8 +449,10 @@ export const DeploymentApp = {
       return null;
     }
 
-    const [configuration] =
-      await RegistrationDomain.loadRegisteredPlatform(serviceInstanceId);
+    const [configuration] = await RegistrationDomain.loadRegisteredPlatform(
+      serviceInstanceId,
+      { skipOrganizationFilter: isRequesterAllowedToReadAllPlatforms() }
+    );
     const baseUrl =
       configuration?.platform_url ?? deploymentRequest.url ?? null;
     if (!baseUrl) {

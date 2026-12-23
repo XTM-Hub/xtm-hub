@@ -325,6 +325,7 @@ export const ANALYTICS_ELEMENT_IDS = {
   nav_opencti_section_toggle: { action: 'Expand or collapse OpenCTI section' },
   nav_product_about_open: { action: 'Open product page from navigation' },
   nav_production_open: { action: 'Go to production hub' },
+  nav_releases_open: { action: 'Open releases from navigation' },
   nav_roadmap_open: { action: 'Open roadmap from navigation' },
   nav_settings_section_toggle: {
     action: 'Expand or collapse settings section',
@@ -336,6 +337,9 @@ export const ANALYTICS_ELEMENT_IDS = {
   nav_users_open: { action: 'Open user management from navigation' },
   nav_xtm_one_section_toggle: { action: 'Expand or collapse XTM One section' },
   nav_xtm_platform_open: { action: 'Open XTM Platform page' },
+  nav_xtm_platform_section_toggle: {
+    action: 'Expand or collapse XTM Platform section',
+  },
 
   notification_panel_open: { action: 'Open notifications' },
   notification_pending_user_open: { action: 'Open pending user notification' },
@@ -370,6 +374,7 @@ export const ANALYTICS_ELEMENT_IDS = {
   organization_member_invite: { action: 'Resend member invitation' },
   organization_member_removal_confirm: { action: 'Confirm member removal' },
   organization_member_remove: { action: 'Remove member from organization' },
+  organization_member_row_edit: { action: 'Edit member from the row button' },
   organization_member_submit: { action: 'Save member' },
   organization_members_select: { action: 'Show organization members' },
   organization_workspaces_open: { action: 'Show workspace choices' },
@@ -406,6 +411,26 @@ export const ANALYTICS_ELEMENT_IDS = {
   platform_registration_cancel: { action: 'Cancel and go back to product' },
   platform_registration_submit: { action: 'Connect product to organization' },
 
+  release_create: { action: 'Create release' },
+  release_description_link_open: {
+    action: 'Open link from release description',
+  },
+  release_actions_open: { action: 'Open release actions menu' },
+  release_draft_edit: { action: 'Edit draft release' },
+  release_draft_submit: { action: 'Save release draft' },
+  release_github_link_open: { action: 'Open product releases on GitHub' },
+  release_item_toggle: { action: 'Expand or collapse release' },
+  release_list_refresh: { action: 'Retry loading releases' },
+  release_publication_confirm: {
+    action: 'Confirm external release publication',
+  },
+  release_publication_open: { action: 'Publish release externally' },
+  release_section_select: { action: 'Show release product section' },
+  release_teams_link_open: { action: 'Open product channel on Teams' },
+  release_teams_share_confirm: {
+    action: 'Confirm share of release section on Teams',
+  },
+  release_teams_share_open: { action: 'Open share on Teams confirmation' },
   resource_actions_open: { action: 'Open resource actions menu' },
   resource_card_view_select: { action: 'Switch to card view' },
   resource_create: { action: 'Add resource' },

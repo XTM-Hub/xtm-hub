@@ -1,0 +1,53 @@
+mutation CreateProductRelease {
+  createProductRelease {
+    ...ProductReleaseFields
+  }
+}
+
+mutation UpdateProductReleaseSection(
+  $id: ID!
+  $description: String!
+  $epicIds: [ID!]!
+) {
+  updateProductReleaseSection(
+    id: $id
+    description: $description
+    epicIds: $epicIds
+  ) {
+    ...ProductReleaseSectionFields
+  }
+}
+
+mutation UpdateProductReleaseMarketing(
+  $id: ID!
+  $title: String!
+  $description: String!
+) {
+  updateProductReleaseMarketing(
+    id: $id
+    title: $title
+    description: $description
+  ) {
+    id
+    title
+    description
+  }
+}
+
+mutation PublishProductRelease(
+  $id: ID!
+  $title: String!
+  $description: String!
+) {
+  publishProductRelease(id: $id, title: $title, description: $description) {
+    id
+    title
+    description
+  }
+}
+
+mutation ShareProductReleaseSection($id: ID!) {
+  shareProductReleaseSection(id: $id) {
+    ...ProductReleaseSectionFields
+  }
+}

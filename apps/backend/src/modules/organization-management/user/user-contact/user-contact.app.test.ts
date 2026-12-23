@@ -37,6 +37,7 @@ vi.mock('config', async (importOriginal) => {
     default: {
       get: vi.fn(mod.default.get.bind(mod.default)),
       has: mod.default.has.bind(mod.default),
+      util: mod.default.util,
     },
   };
 });
@@ -115,6 +116,23 @@ describe('user contact app', () => {
     it('should refuse a platform token that matches no trial', async () => {
       // When
       const call = UserContactApp.contactSales({ platformToken: uuidv4() });
+
+      // Then
+      await expect(call).rejects.toThrow(ErrorCode.InvalidPlatformToken);
+      expect(fetchSpy).not.toHaveBeenCalled();
+    });
+
+    it('should refuse the platform token of a trial that registered its public key', async () => {
+      // Given
+      const deploymentRequest =
+        await TestHelper.deploymentRequest.createWithServiceInstanceAndSubscription(
+          { platform_token_consumed_at: new Date() }
+        );
+
+      // When
+      const call = UserContactApp.contactSales({
+        platformToken: deploymentRequest.platform_token!,
+      });
 
       // Then
       await expect(call).rejects.toThrow(ErrorCode.InvalidPlatformToken);

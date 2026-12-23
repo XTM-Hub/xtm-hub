@@ -108,6 +108,7 @@ export const ServiceCapabilityDomain = {
   },
 
   getManageAccessLeft: async (userServiceId: UserServiceId) => {
+    // eslint-disable-next-line local/table-owner
     const userService = await db<UserService>('User_Service')
       .select('subscription_id')
       .tap(restrictUserServiceToUserOrganization)
@@ -117,6 +118,7 @@ export const ServiceCapabilityDomain = {
     if (!userService) {
       return false;
     }
+    // eslint-disable-next-line local/table-owner
     const result = await db<UserService>('User_Service')
       .tap(restrictUserServiceToUserOrganization)
       .leftJoin(

@@ -4,6 +4,7 @@ import { db } from '../../knexfile';
 import {
   Locale,
   ServiceDefinitionIdentifier,
+  ServiceRestriction,
 } from '../../src/__generated__/resolvers-types';
 import SEOServiceInstance, {
   SEOServiceInstanceMutator,
@@ -99,6 +100,25 @@ export const TestServiceHelper = {
     delete: async (field: ServiceCapabilityMutator) => {
       await db<ServiceCapability>('Service_Capability').where(field).del();
     },
+    loadAllOfSubscription: async (
+      subscription_id: SubscriptionId,
+      names: ServiceRestriction[]
+    ): Promise<ServiceCapability[]> => {
+      return db<ServiceCapability>('Service_Capability')
+        .join(
+          'ServiceInstance',
+          'ServiceInstance.service_definition_id',
+          'Service_Capability.service_definition_id'
+        )
+        .join(
+          'Subscription',
+          'Subscription.service_instance_id',
+          'ServiceInstance.id'
+        )
+        .where('Subscription.id', subscription_id)
+        .whereIn('Service_Capability.name', names)
+        .select('Service_Capability.*');
+    },
   },
   serviceInstance: {
     create: async (
@@ -117,6 +137,12 @@ export const TestServiceHelper = {
         .onConflict()
         .ignore();
       return serviceInstance!;
+    },
+    update: async (
+      field: ServiceInstanceMutator,
+      data: ServiceInstanceMutator
+    ): Promise<void> => {
+      await db<ServiceInstance>('ServiceInstance').where(field).update(data);
     },
     delete: async (field: ServiceInstanceMutator) => {
       await db<ServiceInstance>('ServiceInstance').where(field).del();
@@ -256,6 +282,13 @@ export const TestServiceHelper = {
         })
         .returning('*');
       return subscriptionCapability!;
+    },
+    load: async (
+      field: SubscriptionCapabilityMutator
+    ): Promise<SubscriptionCapability | undefined> => {
+      return db<SubscriptionCapability>('Subscription_Capability')
+        .where(field)
+        .first();
     },
     delete: async (field: SubscriptionCapabilityMutator) => {
       await db<SubscriptionCapability>('Subscription_Capability')

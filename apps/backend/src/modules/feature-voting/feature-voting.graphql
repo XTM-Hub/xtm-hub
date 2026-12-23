@@ -102,37 +102,32 @@ type Query {
   """
   currentVotingRound(service_instance_id: ServiceInstanceId!): VotingRound
   votingRounds(service_instance_id: ServiceInstanceId): [VotingRound!]!
-    @auth(portalCapa: [BYPASS])
-  votingRound(id: VotingRoundId!): VotingRound @auth(portalCapa: [BYPASS])
+  votingRound(id: VotingRoundId!): VotingRound
   votingRoundResults(id: VotingRoundId!): VotingRoundResults!
-    @auth(portalCapa: [BYPASS])
 }
 
 type Mutation {
-  voteForFeature(feature_id: VotableFeatureId!): [VotableFeature!]! @auth
+  voteForFeature(feature_id: VotableFeatureId!): [VotableFeature!]!
 
   createVotingRound(input: CreateVotingRoundInput!): VotingRound!
-    @auth(portalCapa: [BYPASS])
   updateVotingRound(
     id: VotingRoundId!
     input: UpdateVotingRoundInput!
-  ): VotingRound! @auth(portalCapa: [BYPASS])
+  ): VotingRound!
   setVotingRoundStatus(
     id: VotingRoundId!
     status: VotingRoundStatus!
-  ): [VotingRound!]! @auth(portalCapa: [BYPASS])
+  ): [VotingRound!]!
   deleteVotingRound(id: VotingRoundId!): VotingRound!
-    @auth(portalCapa: [BYPASS])
 
   createVotableFeature(
     input: CreateVotableFeatureInput!
     document: [Upload!]
-  ): VotableFeature! @auth(portalCapa: [BYPASS])
+  ): VotableFeature!
   updateVotableFeature(
     id: VotableFeatureId!
     input: UpdateVotableFeatureInput!
     document: [Upload!]
-  ): VotableFeature! @auth(portalCapa: [BYPASS])
+  ): VotableFeature!
   deleteVotableFeature(id: VotableFeatureId!): VotableFeature!
-    @auth(portalCapa: [BYPASS])
 }

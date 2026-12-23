@@ -142,6 +142,9 @@ type Query {
   pendingUsers(first: Int!, after: ID, orderBy: UserOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [Filter!]): UserConnection!
   registeredSaasPlatformData(input: RegisteredSaasPlatformDataInput!): SaasPlatformData
   saasManagerPlatforms(first: Int!, after: ID, orderBy: SaasPlatformOrdering!, orderMode: OrderingMode!, searchTerm: String, products: [SaasProduct!], plans: [SaasPlatformPlan!], contractEnds: [SaasPlatformContractEnd!], contractEndRange: SaasPlatformContractEndRangeInput, hubConnections: [SaasPlatformHubConnection!], health: [SaasPlatformHealth!], quickFilter: SaasPlatformQuickFilter): SaasPlatformConnection!
+  draftProductRelease: ProductRelease
+  productReleaseTeamsChannels: [ProductReleaseTeamsChannel!]!
+  productReleases(first: Int!, after: ID, searchTerm: String): ProductReleaseConnection!
   openCTIPlatformRegistrationStatus(input: OpenCTIPlatformRegistrationStatusInput!): OpenCTIPlatformRegistrationStatusResponse! @deprecated(reason: "Use `refreshPlatformRegistrationConnectivityStatus` instead. This field is no longer used in the OpenCTI platform due to refactoring and the addition of a version value in the endpoint.")
   isPlatformRegistered(input: IsPlatformRegisteredInput!): IsPlatformRegisteredResponse!
   canUnregisterPlatform(input: CanUnregisterPlatformInput!): CanUnregisterResponse!
@@ -182,6 +185,7 @@ type Query {
   userServiceFromSubscription(first: Int!, after: ID, orderBy: UserServiceOrdering!, orderMode: OrderingMode!, subscription_id: SubscriptionId!): UserServiceConnection
   epics(first: Int!, after: ID, orderBy: EpicOrdering!, orderMode: OrderingMode!, searchTerm: String): EpicConnection
   countEpicsPerTimeline: [EpicCountPerTimeline!]!
+  activeUnfinishedEpics(product: FiligranProduct!): [Epic!]!
 }
 
 type Mutation {
@@ -220,7 +224,7 @@ type Mutation {
   deleteVotableFeature(id: VotableFeatureId!): VotableFeature!
   frontendErrorLog(message: String!, codeStack: String, componentStack: String): Boolean
   newProductVersion(
-    product: PlatformIdentifier!
+    product: FiligranProduct!
     version: String!
 
     """
@@ -255,6 +259,11 @@ type Mutation {
   login(email: String!, password: String): User
   logout: ID!
   contactUs(message: String, platformId: ID, platformIdentifier: PlatformIdentifier, deploymentRequestType: DeploymentRequestDeploymentType): Success!
+  createProductRelease: ProductRelease!
+  updateProductReleaseSection(id: ID!, description: String!, epicIds: [ID!]!): ProductReleaseSection!
+  updateProductReleaseMarketing(id: ID!, title: String!, description: String!): ProductRelease!
+  publishProductRelease(id: ID!, title: String!, description: String!): ProductRelease!
+  shareProductReleaseSection(id: ID!): ProductReleaseSection!
   registerPlatform(input: RegisterPlatformInput!): RegistrationResponse!
   unregisterPlatform(input: UnregisterPlatformInput!): Success!
 
@@ -1106,7 +1115,7 @@ input UpdateVotableFeatureInput {
 }
 
 type RegisteredProductVersion {
-  product: PlatformIdentifier!
+  product: FiligranProduct!
   version: String!
   created_at: Date!
 }
@@ -1617,6 +1626,44 @@ input RegisteredSaasPlatformDataInput {
   metrics_period: SaasPlatformMetricsPeriod!
 }
 
+enum ProductReleaseStatus {
+  draft
+  published
+}
+
+type ProductRelease implements Node {
+  id: ID!
+  title: String
+  description: String
+  date: Date!
+  sections: [ProductReleaseSection!]!
+}
+
+type ProductReleaseSection implements Node {
+  id: ID!
+  product: FiligranProduct!
+  description: String!
+  shared_at: Date
+  latestVersion: String
+  epics: [Epic!]!
+}
+
+type ProductReleaseTeamsChannel {
+  product: FiligranProduct!
+  url: String
+}
+
+type ProductReleaseEdge {
+  cursor: String!
+  node: ProductRelease!
+}
+
+type ProductReleaseConnection {
+  totalCount: Int!
+  edges: [ProductReleaseEdge!]!
+  pageInfo: PageInfo!
+}
+
 enum PlatformConfigurationStatus {
   active
   inactive
@@ -1683,6 +1730,14 @@ input RegisterPlatformInput {
   organizationId: ID!
   platform: PlatformInput!
   identifier: PlatformIdentifier!
+
+  """
+  The public key of the platform, from its register link. With it, the registration holds this key and no token.
+  A registration that was not unregistered is never replaced: it is refused with PLATFORM_ALREADY_REGISTERED. An
+  unregistered one takes this key in place of the key or the token it held. Without it, the registration gets a new
+  token.
+  """
+  publicKey: PlatformPublicKeyInput
 }
 
 input CanUnregisterPlatformInput {
@@ -1691,7 +1746,10 @@ input CanUnregisterPlatformInput {
 }
 
 type RegistrationResponse {
-  token: String!
+  """
+  The token of a registration without public key, null when the platform registered with its public key.
+  """
+  token: String @deprecated(reason: "Register with publicKey instead: a registration with a public key gets no token.")
   organizationName: String
 }
 
@@ -1869,6 +1927,12 @@ input RegisteredPlatformByPlatformIdInput {
 input AutoRegisterPlatformInput {
   platform: PlatformInput!
   existing_users_count: Int
+
+  """
+  The public key of the trial platform. With it, the registration holds this key and no token, and the platform token
+  of the deployment request can no longer be used. Without it, the registration keeps that token.
+  """
+  publicKey: PlatformPublicKeyInput
 }
 
 """
@@ -2082,6 +2146,7 @@ enum ServiceDefinitionIdentifier {
   openaev_registration
   xtmone_registration
   xtm_platform_roadmap
+  xtm_platform_releases
   xtm_platform_bundle
 }
 
@@ -2213,6 +2278,7 @@ type SubscribedServiceInstanceConfiguration {
 enum FeatureFlag {
   DUMMY
   DECOUPLING_CONNECTORS
+  PRODUCT_RELEASE
 }
 
 type PlatformProvider {
@@ -2747,7 +2813,7 @@ input OneClickDeployInput {
   platform_identifier: PlatformIdentifier!
   service_instance_id: ServiceInstanceId!
   resource_id: DocumentId!
-  resource_title: String!
+  resource_title: String @deprecated(reason: "Ignored: the title is read from the document")
   platform_service_instance_id: ID!
 }
 
@@ -2960,6 +3026,7 @@ enum PortalCapability {
   MANAGE_SAAS_MANAGER_INSTANCES
   READ_SAAS_METRICS
   READ_ORGANIZATION_MEMBERS
+  READ_PRODUCT_RELEASE_IMAGES
 }
 
 enum OrganizationCapability {
@@ -2976,6 +3043,11 @@ enum ServiceRestriction {
   UPLOAD
   DELETE
   UPSERT
+  MANAGE_OPENCTI
+  MANAGE_OPENAEV
+  MANAGE_XTMHUB
+  MANAGE_XTMONE
+  MANAGE_MARKETING
 }
 
 interface Node {

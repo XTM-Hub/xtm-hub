@@ -1,4 +1,6 @@
+import { ORGANIZATION_MEMBERS_MAX_PAGE_SIZE } from '@/components/organization/members/organization-member-picker.utils';
 import { TrialsManageUsersForm } from '@/components/service/trial-instances/manage-users/TrialsManageUsersForm';
+import { SheetWithPreventingDialog } from '@/components/ui/SheetWithPreventingDialog';
 import { mockMutationHook } from '@/utils/test/mock-mutation-hook';
 import testRender from '@/utils/test/test-render';
 import {
@@ -133,7 +135,7 @@ vi.mock('@/components/Loader', () => ({
 // No search: as many members as a page of organizationMembers holds
 const FIRST_LOAD_VARIABLES: OrganizationMembersForPickerQueryVariables = {
   organizationId: ORGANIZATION_ID,
-  first: 100,
+  first: ORGANIZATION_MEMBERS_MAX_PAGE_SIZE,
   searchTerm: null,
 };
 
@@ -146,12 +148,16 @@ const lastQueryOptions = () =>
 
 const renderFormOf = (organizationId: string | undefined) =>
   testRender(
-    <TrialsManageUsersForm
-      onCancel={vi.fn()}
-      onCompleted={vi.fn()}
-      organizationId={organizationId}
-      serviceInstanceId={SERVICE_INSTANCE_ID}
-    />
+    <SheetWithPreventingDialog
+      open
+      setOpen={vi.fn()}
+      title="TrialsManageUsers">
+      <TrialsManageUsersForm
+        onCompleted={vi.fn()}
+        organizationId={organizationId}
+        serviceInstanceId={SERVICE_INSTANCE_ID}
+      />
+    </SheetWithPreventingDialog>
   );
 
 const renderTrialsManageUsersForm = () => {
@@ -160,19 +166,26 @@ const renderTrialsManageUsersForm = () => {
     .spyOn(queryClient, 'invalidateQueries')
     .mockResolvedValue();
   const onCompleted = vi.fn();
+  const setOpen = vi.fn();
+  // The form runs in a panel: it reports its save to it and Cancel closes through it
   const buildForm = () => (
-    <TrialsManageUsersForm
-      onCancel={vi.fn()}
-      onCompleted={onCompleted}
-      organizationId={ORGANIZATION_ID}
-      serviceInstanceId={SERVICE_INSTANCE_ID}
-    />
+    <SheetWithPreventingDialog
+      open
+      setOpen={setOpen}
+      title="TrialsManageUsers">
+      <TrialsManageUsersForm
+        onCompleted={onCompleted}
+        organizationId={ORGANIZATION_ID}
+        serviceInstanceId={SERVICE_INSTANCE_ID}
+      />
+    </SheetWithPreventingDialog>
   );
   const rendered = testRender(buildForm(), { queryClient });
   return {
     ...rendered,
     invalidateQueries,
     onCompleted,
+    setOpen,
     // Renders the groups query in a new state.
     updateServiceGroupsQuery: (
       result: ReturnType<typeof fetchedServiceGroups>
@@ -224,6 +237,31 @@ describe('TrialsManageUsersForm', () => {
     expect(
       screen.getByRole('button', { name: new RegExp(`^${VALIDATE_LABEL}`) })
     ).toBeDisabled();
+  });
+
+  it('should close the panel when cancelling', async () => {
+    // Given
+    const { user, setOpen } = renderTrialsManageUsersForm();
+
+    // When
+    await user.click(screen.getByRole('button', { name: 'Utils.Cancel' }));
+
+    // Then
+    expect(setOpen).toHaveBeenCalledWith(false);
+  });
+
+  it('should not close the panel when cancelling while the service groups update is in flight', async () => {
+    // Given a service groups update in flight
+    mockMutationHook(mocks.useUpdateServiceGroupsMutation, 'success', {
+      isPending: true,
+    });
+    const { user, setOpen } = renderTrialsManageUsersForm();
+
+    // When
+    await user.click(screen.getByRole('button', { name: 'Utils.Cancel' }));
+
+    // Then
+    expect(setOpen).not.toHaveBeenCalled();
   });
 
   it('should load a full page of members of the trial organization', () => {

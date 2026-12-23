@@ -19,34 +19,38 @@ const AddUseCase = () => {
   const t = useTranslate();
   const [openSheet, setOpenSheet] = useState(false);
   const queryClient = useQueryClient();
-  const { mutate: createUseCase } = useUseCaseAddMutation(portalGraphqlClient, {
-    onSuccess: (data: UseCaseAddMutation) => {
-      setOpenSheet(false);
-      const newUseCase = data.addUseCase;
-      if (newUseCase) {
-        queryClient.setQueriesData<UseCasesListQuery>(
-          { queryKey: useCaseListKeys.all() },
-          prependToQueryCache('useCases', { node: newUseCase })
-        );
-      }
-      showSnackbar({
-        severity: 'success',
-        title: t('Utils.Success'),
-      });
-    },
-    onError: (error: unknown) => {
-      const errorMessage =
-        error instanceof Error ? error.message : 'UnknownError';
-      showSnackbar({
-        severity: 'error',
-        title: t('Utils.Error'),
-        description: <>{t(`Error.Server.${errorMessage}`)}</>,
-      });
-    },
-  });
+  const { mutate: createUseCase, isPending } = useUseCaseAddMutation(
+    portalGraphqlClient,
+    {
+      onSuccess: (data: UseCaseAddMutation) => {
+        setOpenSheet(false);
+        const newUseCase = data.addUseCase;
+        if (newUseCase) {
+          queryClient.setQueriesData<UseCasesListQuery>(
+            { queryKey: useCaseListKeys.all() },
+            prependToQueryCache('useCases', { node: newUseCase })
+          );
+        }
+        showSnackbar({
+          severity: 'success',
+          title: t('Utils.Success'),
+        });
+      },
+      onError: (error: unknown) => {
+        const errorMessage =
+          error instanceof Error ? error.message : 'UnknownError';
+        showSnackbar({
+          severity: 'error',
+          title: t('Utils.Error'),
+          description: <>{t(`Error.Server.${errorMessage}`)}</>,
+        });
+      },
+    }
+  );
 
   return (
     <SheetWithPreventingDialog
+      busy={isPending}
       title={t('UseCaseActions.AddUseCase')}
       setOpen={setOpenSheet}
       open={openSheet}
@@ -55,10 +59,7 @@ const AddUseCase = () => {
           {t('UseCaseActions.AddUseCase')}
         </Button>
       }>
-      <UseCaseForm
-        onClose={() => setOpenSheet(false)}
-        handleSubmit={(input) => createUseCase({ input })}
-      />
+      <UseCaseForm handleSubmit={(input) => createUseCase({ input })} />
     </SheetWithPreventingDialog>
   );
 };

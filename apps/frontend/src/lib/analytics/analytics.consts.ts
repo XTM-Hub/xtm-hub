@@ -154,6 +154,9 @@ export const INTERNAL_TRAFFIC_TYPE = 'internal';
 export const INTERNAL_EMAIL_DOMAIN = 'filigran.io';
 
 export const ANALYTICS_ID_ATTRIBUTE = 'data-analytics-id';
+// Set on a design system panel: the accessible name of its own close control, which carries no analytics id
+export const ANALYTICS_PANEL_CLOSE_LABEL_ATTRIBUTE =
+  'data-analytics-panel-close-label';
 export const ANALYTICS_SECTION_ATTRIBUTE = 'data-analytics-section';
 export const ANALYTICS_RESOURCE_ID_ATTRIBUTE = 'data-analytics-resource-id';
 export const ANALYTICS_RESOURCE_NAME_ATTRIBUTE = 'data-analytics-resource-name';

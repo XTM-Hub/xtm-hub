@@ -1,13 +1,13 @@
 import { CapabilityDescription } from '@/components/admin/user/CapabilityDescription';
 import { userFormSchema } from '@/components/admin/user/forms/user-form.schema';
 import { CapabilityMultiSelect } from '@/components/ui/capability/MultiSelect';
+import { DrawerForm } from '@/components/ui/DrawerForm';
 import { Form, FormField } from '@/components/ui/form';
-import { SheetFooter } from '@/components/ui/sheet';
 import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { isEmpty } from '@/lib/utils';
-import { Button, Input } from '@filigran/design-system';
+import { Button, DrawerFooter, Input } from '@filigran/design-system';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
@@ -39,9 +39,7 @@ export const UserForm = ({ handleSubmit, validationSchema }: UserFormProps) => {
   };
   return (
     <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit(onSubmit)}
-        className="w-full space-y-6">
+      <DrawerForm onSubmit={form.handleSubmit(onSubmit)}>
         <FormField
           control={form.control}
           name="email"
@@ -68,7 +66,7 @@ export const UserForm = ({ handleSubmit, validationSchema }: UserFormProps) => {
           )}
         />
 
-        <SheetFooter className="pt-2">
+        <DrawerFooter>
           <Button
             priority="secondary"
             type="button"
@@ -82,8 +80,8 @@ export const UserForm = ({ handleSubmit, validationSchema }: UserFormProps) => {
             {...analyticsId('organization_member_submit')}>
             {t('Utils.Validate')}
           </Button>
-        </SheetFooter>
-      </form>
+        </DrawerFooter>
+      </DrawerForm>
     </Form>
   );
 };

@@ -1,7 +1,9 @@
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import {
+  documentToString,
   extractOperationName,
   findOperationName,
+  type GraphqlDocument,
   throwOnGraphqlErrors,
   UnauthenticatedError,
 } from '@/lib/graphql-fetch.utils';
@@ -47,7 +49,7 @@ export const useGraphqlSubscription = <
   TData,
   TVariables extends Record<string, unknown> = Record<string, unknown>,
 >(
-  document: string,
+  document: GraphqlDocument,
   variables: TVariables,
   { onNext, onError, enabled = true }: GraphqlSubscriptionOptions<TData>
 ): void => {
@@ -67,9 +69,10 @@ export const useGraphqlSubscription = <
   useEffect(() => {
     if (!enabled) return;
 
+    const query = documentToString(document);
     // Without a name, the API runs the document's only operation.
-    const operationName = findOperationName(document);
-    const operationLabel = extractOperationName(document);
+    const operationName = findOperationName(query);
+    const operationLabel = extractOperationName(query);
 
     const handleError = (error: unknown, isTransportError = false) => {
       // Same handling as the QueryClient: an expired session goes to the login
@@ -97,7 +100,7 @@ export const useGraphqlSubscription = <
     return getSseClient().subscribe<TData>(
       {
         ...(operationName && { operationName }),
-        query: document,
+        query,
         variables: variablesRef.current,
       },
       {

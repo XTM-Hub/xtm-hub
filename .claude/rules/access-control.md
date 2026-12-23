@@ -25,7 +25,7 @@ mechanisms coexist while modules migrate:
 
 | Mechanism | Where | Used by |
 | --- | --- | --- |
-| `@Public()` / `@Guarded(guard)` on the resolver | `src/security/guarded/` | Migrated modules (`solution-category`, `telemetry`, `manage-product-version`, `subscription`, `news-feed`, `user-service`, `user-service-capability`, `api-token`, `saas-manager-instance`, `service`, `deployment`, `user`; its four subscriptions keep `@auth`) |
+| `@Public()` / `@Guarded(guard)` on the resolver | `src/security/guarded/` | Migrated modules (`solution-category`, `telemetry`, `manage-product-version`, `subscription`, `news-feed`, `user-service`, `user-service-capability`, `api-token`, `saas-manager-instance`, `service`, `deployment`, `feature-voting`, `product-release`, `xtm-platform-roadmap` for `activeUnfinishedEpics` only, `user`; its four subscriptions keep `@auth`) |
 | `@auth`, `@service_capa`, `@system_token`, `@platform_token` in the `.graphql` file | `src/security/directive-graphql/` | Every other module. A field with no directive is public there |
 
 **An operation has a directive or a decorator, never both.** Migrating an operation removes its directive in the same
@@ -67,9 +67,10 @@ export default resolvers;
 - A user's memberships and capabilities are read from the session. Removing or demoting a member takes effect when
   `updateUserSession` or `destroyUserSessions` rewrites their sessions: a guard sees no change before that, and those
   helpers log a store error without failing the request.
-- A namespace type (a root field returning `{}`, such as `sendTelemetryEvent`) is guarded on its root field only,
-  and only while nothing else reaches that type (field, union or interface). Each one needs its own reachability
-  test, as in `telemetry.access.test.ts`.
+- A namespace type (a root field returning `{}`, such as `sendTelemetryEvent`) has a root field that is only a login
+  gate; each sub-field declares its own guard when its access differs. The root is guarded only while nothing else
+  reaches that type (field, union or interface). Each one needs its own reachability test, as in
+  `telemetry.access.test.ts`.
 
 ## Guards
 
@@ -84,6 +85,8 @@ export default resolvers;
 | `@Guarded(serviceGuard({ serviceInstance: fromArg('service_instance_id'), capabilities: [ServiceRestriction.X, …] }))` | A user with an access row on the selected organization's subscription to the service instance, holding one of the service capabilities; `BYPASS` always. The list cannot be empty | `UNAUTHENTICATED` (anonymous or disabled user), `NOT_FOUND` (no such service instance, or no access row on it), `MISSING_CAPABILITY_ON_SERVICE` (capability missing) |
 | `@Guarded(subscribedGuard({ serviceInstance: fromArg('service_instance_id') }))` | A member of the selected organization when it subscribes to the service instance, whatever the capabilities: use it to open a service to its subscribers, `serviceGuard` when a capability is needed. `BYPASS` always | `UNAUTHENTICATED` (anonymous or disabled user), `NOT_FOUND` (not a member, no subscription, no such service instance or no id) |
 | `@Guarded(publicServiceInstance({ serviceInstance: fromArg('service_instance_id') }))` | Anyone, anonymous included, on a public service instance: use it for an operation visitors may call, and put `loggedInGuard()` before it in an `allOf` to keep them out. Hands no `checked` | `NOT_FOUND` (hidden or unknown service instance, or no id) |
+| `@Guarded(allOf(featureFlagGuard(FeatureFlag.X), …))` | Anyone, anonymous included, while the feature flag is enabled: put it first in an `allOf` with the guard that decides who may call the operation, so a disabled feature answers like an unknown one. Hands no `checked` | `NOT_FOUND` (flag disabled, whoever the caller) |
+| `@Guarded(allOf(…, productReleaseSectionWriterGuard({ serviceInstance: source, product: source })))` | A member holding the `MANAGE_<PRODUCT>` capability of the product the `product` source gives, on the service instance the `serviceInstance` source gives; `BYPASS` always. It runs the `serviceGuard` of that capability itself | `UNAUTHENTICATED` (anonymous or disabled user), `NOT_FOUND` (no product from the source, or no access row on the service), `MISSING_CAPABILITY_ON_SERVICE` (capability of another product) |
 | `@Guarded(sessionCallerGuard())`, or `allOf(sessionCallerGuard(), …)` | A caller who is not authenticated by an API token. Never inside `anyOf`, which throws on it: see [Personal API tokens](#personal-api-tokens) | `UNAUTHENTICATED` (anonymous or disabled user), `NOT_ALLOWED_WITH_API_TOKEN` (API token caller) |
 | `@Guarded(sessionOrPlatformCallerGuard())` | A user session, or a platform authenticated by `authenticatePlatform` with either credential: an `Active` registration with a subscribed organization, or a deployment request token in any hub status, trial deployments with no platform id included. Only for an operation both the Hub and the platforms call | `INVALID_PLATFORM_TOKEN` (anonymous or disabled user and no platform, system caller), the code of a refused assertion or token, see [Machine callers](#machine-callers) |
 | `@Guarded(callerIsGuard({ user: source }))` | The user the source names and nobody else: `BYPASS` does not pass | `UNAUTHENTICATED` (anonymous or disabled user), `NOT_FOUND` (another user, or no user from the source) |
@@ -217,6 +220,20 @@ static readonly consumeProvisionedNewsFeedItems: NonNullable<MutationResolvers['
     return NewsFeedApp.consumeProvisionedNewsFeedItems({ registration });
   };
 ```
+
+## REST endpoints
+
+REST endpoints have no `@Guarded` yet. In the meantime, `GET /productRelease/images/:documentId`
+(`src/server/endpoints/product-release-image/`) declares its guards like a resolver would and evaluates them with their
+own `principalFrom` and `runGuard` (`src/security/guarded/guarded.decorator.ts`), with no lookup of its own of the
+session, the token or the capabilities: with the `x-xtm-hub-token` header it uses
+`systemCallerGuard([PortalCapability.ReadProductReleaseImages])`, a system scope with no `CapabilityPortal` row. Without
+it, the guard follows the status of the image's release: published, a public service instance or a member of a
+subscribed organization (`anyOf(publicServiceInstance, subscribedGuard)` on the releases service); draft or none, the
+`serviceGuard` of the releases service with `ProductReleaseReadCapabilities`
+(`src/modules/product-release/product-release.const.ts`). A refused anonymous principal answers 401, any other refusal
+404. `/document/visualize`, `/document/get` and the `document` query never serve a release image:
+`DocumentApp.loadReadableDocument` answers `DocumentNotFound` for one.
 
 ## Personal API tokens
 

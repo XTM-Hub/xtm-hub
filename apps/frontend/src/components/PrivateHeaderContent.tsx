@@ -134,7 +134,6 @@ export const PrivateHeaderContent = ({
               />
             </SheetTrigger>
             <SheetContent
-              side="left"
               closeLabel={t('Header.CloseMenu')}
               className="bg-gradient-default">
               <SheetHeader className="flex flex-row justify-between pl-4 bg-gradient-default">

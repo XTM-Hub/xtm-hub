@@ -5,7 +5,7 @@ community engagement hub. Full-stack TypeScript monorepo on Yarn workspaces.
 
 | Workspace | Path | Stack | Dev port |
 | --- | --- | --- | --- |
-| `@xtm-hub/backend` | `apps/backend` | Express 5, Apollo Server, GraphQL, Knex, PostgreSQL, Elasticsearch, Silo (S3) | 4002 |
+| `@xtm-hub/backend` | `apps/backend` | Express 5, Apollo Server, GraphQL, Knex, PostgreSQL, Elasticsearch, RustFS (S3) | 4002 |
 | `@xtm-hub/frontend` | `apps/frontend` | Next.js 16 (App Router + Turbopack), React 19, `@tanstack/react-query`, TailwindCSS 4, `@filigran/design-system` | 3002 |
 | `@xtm-hub/test_e2e` | `apps/e2e` | Playwright | — |
 
@@ -23,7 +23,7 @@ Pin shared dependency versions in its `catalog` block and reference them as `"ca
 ## Development
 
 ```bash
-docker compose -f xtm-hub-dev/docker-compose.yml up   # PostgreSQL, Silo (S3), Elasticsearch, Kibana, PgAdmin, Mailpit
+docker compose -f xtm-hub-dev/docker-compose.yml up   # PostgreSQL, RustFS (S3), Elasticsearch, Kibana, PgAdmin, Mailpit
 yarn dev:api                                          # backend on :4002
 yarn dev:front                                        # frontend on :3002, API first
 ```
@@ -37,7 +37,7 @@ yarn workspace @xtm-hub/backend  test:ci   # check-ts + lint + tests
 yarn workspace @xtm-hub/frontend test:ci   # lint + tests
 ```
 
-Backend tests need PostgreSQL and Silo (S3) running, target `test_database` via `VITEST_MODE=true` and run with
+Backend tests need PostgreSQL and RustFS (S3) running, target `test_database` via `VITEST_MODE=true` and run with
 `fileParallelism: false`. E2E tests need the frontend and backend already running. Add no tooling that does not
 already exist. The `typescript-eslint` version warning is non-blocking.
 
@@ -49,13 +49,30 @@ already exist. The `typescript-eslint` version warning is non-blocking.
   `apps/frontend/graphql/generated.ts`, `apps/frontend/graphql/mocks.ts`, `apps/backend/src/__generated__/`,
   `apps/backend/src/model/kanel/`.
 - **Never hardcode versions in documentation** — reference `.nvmrc`, `packageManager` or the `catalog` block.
-- **Frontend UI** follows [`design-system.md`](.claude/rules/design-system.md).
+- **Frontend UI** follows [`design-system.md`](.claude/rules/design-system.md) and the design system's own skill,
+  named in the *Filigran Design System — usage* block below.
 - **Frontend analytics IDs** follow [`frontend.md`](.claude/rules/frontend.md#analytics-ga4).
 - **After any GraphQL change** (backend schema or `apps/frontend/graphql/**` operation), regenerate
   and commit the derived files: what to run depends on what changed, see [`graphql.md`](.claude/rules/graphql.md).
 - **Before frontend `check-ts` on a fresh checkout**, run `yarn workspace @xtm-hub/frontend next typegen`, or you
   get bogus `@public/*.svg` errors from the gitignored `next-env.d.ts`.
 - Baseline coding rules: the [`coding-conventions`](.claude/skills/coding-conventions/SKILL.md) skill.
+
+<!-- filigran-design-system:begin (managed by install-skills) -->
+## Filigran Design System — usage
+
+Before building or changing UI that uses `@filigran/design-system`, read and follow the
+consumer skill shipped in the package. Path from the repository root:
+
+- UI under `apps/frontend/`: `node_modules/@filigran/design-system/skills/consumer/fds-code/SKILL.md`
+
+The file exists once the dependencies are installed.
+If it is missing, install them; do not work from memory. `node_modules` is
+ignored by git, so a search may skip it: open this exact path.
+
+Read it before adding a component, styling with tokens, migrating a MUI
+element, rendering an icon, or laying out the application shell.
+<!-- filigran-design-system:end -->
 
 ## Detailed instructions by area
 

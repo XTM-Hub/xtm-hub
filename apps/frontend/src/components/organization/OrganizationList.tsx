@@ -314,10 +314,7 @@ const OrganizationList = () => {
         <EditOrganization
           key={`edit-${editOrganization.id}`}
           organization={editOrganization}
-          open={!!editOrganization}
-          setOpen={(open) =>
-            setEditOrganization(open ? editOrganization : undefined)
-          }
+          onClose={() => setEditOrganization(undefined)}
         />
       )}
       {deleteOrganization && (

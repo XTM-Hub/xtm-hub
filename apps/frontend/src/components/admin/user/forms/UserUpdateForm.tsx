@@ -1,20 +1,22 @@
 import { CapabilityDescription } from '@/components/admin/user/CapabilityDescription';
 import { userEditFormSchema } from '@/components/admin/user/forms/user-form.schema';
-import { RemoveUserFromOrga } from '@/components/admin/user/RemoveUserFromOrga';
 import { useRefreshUsersList } from '@/components/admin/user/use-refresh-users-list';
 import { UsersListUser } from '@/components/admin/user/user-list.types';
 import { PortalContext } from '@/components/me/AppPortalContext';
 import { CapabilityMultiSelect } from '@/components/ui/capability/MultiSelect';
+import { DrawerForm } from '@/components/ui/DrawerForm';
 import { Form, FormField } from '@/components/ui/form';
-import { SheetFooter } from '@/components/ui/sheet';
-import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
+import {
+  useDialogContext,
+  useReportBusy,
+} from '@/components/ui/SheetWithPreventingDialog';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import useAdminPath from '@/hooks/use-admin-path';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
 import { isEmpty } from '@/lib/utils';
-import { Button } from '@filigran/design-system';
+import { Button, DrawerFooter } from '@filigran/design-system';
 import {
   EditUserCapabilitiesInput,
   useUserCapabilitiesEditMutation,
@@ -51,9 +53,8 @@ export const UserUpdateForm = ({ user, callback }: UserUpdateFormProps) => {
   setIsDirty(!isEmpty(form.formState.dirtyFields));
 
   const refreshUsersList = useRefreshUsersList();
-  const { mutate: updateUserMutation } = useUserCapabilitiesEditMutation<Error>(
-    portalGraphqlClient,
-    {
+  const { mutate: updateUserMutation, isPending } =
+    useUserCapabilitiesEditMutation<Error>(portalGraphqlClient, {
       // On the hook, not on mutate: the outcome is handled even if
       // the form is gone by then.
       onSuccess: () => {
@@ -72,8 +73,8 @@ export const UserUpdateForm = ({ user, callback }: UserUpdateFormProps) => {
           description: t(`Error.Server.${error.message}`),
         });
       },
-    }
-  );
+    });
+  useReportBusy(isPending);
 
   const updateUser = (values: z.infer<typeof userEditFormSchema>) => {
     const input: EditUserCapabilitiesInput = isAdminPath
@@ -87,9 +88,7 @@ export const UserUpdateForm = ({ user, callback }: UserUpdateFormProps) => {
   };
   return (
     <Form {...form}>
-      <form
-        onSubmit={form.handleSubmit(onSubmit)}
-        className="w-full space-y-6">
+      <DrawerForm onSubmit={form.handleSubmit(onSubmit)}>
         <CapabilityDescription />
         <FormField
           control={form.control}
@@ -104,25 +103,22 @@ export const UserUpdateForm = ({ user, callback }: UserUpdateFormProps) => {
           )}
         />
 
-        <SheetFooter className="justify-between sm:justify-between pb-0">
-          <RemoveUserFromOrga user={user} />
-          <div className="flex gap-2">
-            <Button
-              priority="secondary"
-              type="button"
-              {...analyticsId('organization_form_cancel')}
-              onClick={(e) => handleCloseSheet(e)}>
-              {t('Utils.Cancel')}
-            </Button>
-            <Button
-              disabled={!form.formState.isValid}
-              type="submit"
-              {...analyticsId('organization_member_submit')}>
-              {t('Utils.Validate')}
-            </Button>
-          </div>
-        </SheetFooter>
-      </form>
+        <DrawerFooter>
+          <Button
+            priority="secondary"
+            type="button"
+            {...analyticsId('organization_form_cancel')}
+            onClick={(e) => handleCloseSheet(e)}>
+            {t('Utils.Cancel')}
+          </Button>
+          <Button
+            disabled={!form.formState.isValid}
+            type="submit"
+            {...analyticsId('organization_member_submit')}>
+            {t('Utils.Validate')}
+          </Button>
+        </DrawerFooter>
+      </DrawerForm>
     </Form>
   );
 };

@@ -12,6 +12,9 @@ import Competitor, {
   CompetitorId,
   CompetitorMutator,
 } from '../../src/model/kanel/public/Competitor';
+import Document, {
+  DocumentMutator,
+} from '../../src/model/kanel/public/Document';
 import Epic, { EpicId, EpicMutator } from '../../src/model/kanel/public/Epic';
 import FeatureVote, {
   FeatureVoteInitializer,
@@ -46,6 +49,30 @@ import Organization, {
   OrganizationInitializer,
   OrganizationMutator,
 } from '../../src/model/kanel/public/Organization';
+import ProductRelease, {
+  ProductReleaseId,
+  ProductReleaseInitializer,
+  ProductReleaseMutator,
+} from '../../src/model/kanel/public/ProductRelease';
+import ProductReleaseDocument, {
+  ProductReleaseDocumentInitializer,
+} from '../../src/model/kanel/public/ProductReleaseDocument';
+import ProductReleaseSection, {
+  ProductReleaseSectionId,
+  ProductReleaseSectionInitializer,
+  ProductReleaseSectionMutator,
+} from '../../src/model/kanel/public/ProductReleaseSection';
+import ProductReleaseSectionDocument, {
+  ProductReleaseSectionDocumentInitializer,
+} from '../../src/model/kanel/public/ProductReleaseSectionDocument';
+import ProductReleaseSectionEpic, {
+  ProductReleaseSectionEpicInitializer,
+  ProductReleaseSectionEpicMutator,
+} from '../../src/model/kanel/public/ProductReleaseSectionEpic';
+import ProductReleaseSectionProductVersion, {
+  ProductReleaseSectionProductVersionInitializer,
+  ProductReleaseSectionProductVersionMutator,
+} from '../../src/model/kanel/public/ProductReleaseSectionProductVersion';
 import ProductVersion, {
   ProductVersionId,
   ProductVersionInitializer,
@@ -66,8 +93,10 @@ import VotingRound, {
   VotingRoundInitializer,
   VotingRoundMutator,
 } from '../../src/model/kanel/public/VotingRound';
+import { PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE } from '../../src/modules/product-release/product-release.const';
 import { ManifestFragmentHelper } from '../../src/modules/shareable-resource/manifest-fragment/manifest-fragment.helper';
 import { ManifestRebuildQueueStatus } from '../../src/modules/shareable-resource/manifest/manifest.consts';
+import { XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID } from '../../src/portal.const';
 import { TEST_ORGANIZATIONS } from '../tests.const';
 import {
   mockPlatformConfig,
@@ -83,6 +112,7 @@ import { TestGuardFixturesHelper } from './test.guard-fixtures.helper';
 import { TestNewsfeedHelper } from './test.newsfeed.helper';
 import { TestPlatformAssertionHelper } from './test.platform-assertion.helper';
 import { TestPlatformCallerHelper } from './test.platform-caller.helper';
+import { TestReleasesSceneHelper } from './test.releases-scene.helper';
 import { TestSaasManagerInstanceHelper } from './test.saas-manager-instance.helper';
 import { TestServiceInstanceSceneHelper } from './test.service-instance-scene.helper';
 import { TestServiceHelper } from './test.service.helper';
@@ -96,6 +126,7 @@ export type {
   SeedDocumentsResult,
 } from './perf/test.document.perf.helper';
 export { measureAvgDuration } from './perf/test.perf.helper';
+export type { Cleanup } from './test.releases-scene.helper';
 export { mockPlatformConfig };
 
 export const DEFAULT_ONE_CLICK_PLATFORM_ID =
@@ -119,6 +150,7 @@ export const TestHelper = {
   ...TestApiTokenHelper,
   ...TestGuardFixturesHelper,
   ...TestSaasManagerInstanceHelper,
+  ...TestReleasesSceneHelper,
   organization: {
     create: async (
       data?: Partial<OrganizationInitializer>
@@ -302,7 +334,7 @@ export const TestHelper = {
       const [row] = await db<Manifest>('Manifest')
         .insert({
           id: uuidv4() as ManifestId,
-          product: PlatformIdentifier.Opencti,
+          product: FiligranProduct.Opencti,
           version,
           version_padded:
             ManifestFragmentHelper.validateAndFormatManifestVersion(version),
@@ -376,6 +408,121 @@ export const TestHelper = {
       return db<VotableFeature[]>('VotableFeature').where(field).select('*');
     },
   },
+  productRelease: {
+    create: async (
+      data?: ProductReleaseInitializer
+    ): Promise<ProductRelease> => {
+      const [productRelease] = await db<ProductRelease>('ProductRelease')
+        .insert({ ...data })
+        .returning('*');
+      return productRelease!;
+    },
+    delete: async (field: ProductReleaseMutator): Promise<void> => {
+      await db<ProductRelease>('ProductRelease').where(field).del();
+    },
+  },
+  productReleaseSection: {
+    create: async (
+      data: Partial<ProductReleaseSectionInitializer> &
+        Pick<ProductReleaseSectionInitializer, 'product_release_id'>
+    ): Promise<ProductReleaseSection> => {
+      const [section] = await db<ProductReleaseSection>('ProductReleaseSection')
+        .insert({ product: FiligranProduct.Opencti, ...data })
+        .returning('*');
+      return section!;
+    },
+    loadAll: async (
+      field: ProductReleaseSectionMutator
+    ): Promise<ProductReleaseSection[]> => {
+      return db<ProductReleaseSection[]>('ProductReleaseSection')
+        .where(field)
+        .select('*');
+    },
+  },
+  productReleaseSectionEpic: {
+    create: async (
+      data: ProductReleaseSectionEpicInitializer
+    ): Promise<void> => {
+      await db<ProductReleaseSectionEpic>('ProductReleaseSection_Epic').insert(
+        data
+      );
+    },
+    loadAll: async (
+      field: ProductReleaseSectionEpicMutator
+    ): Promise<ProductReleaseSectionEpic[]> => {
+      return db<ProductReleaseSectionEpic[]>('ProductReleaseSection_Epic')
+        .where(field)
+        .select('*');
+    },
+  },
+  productReleaseSectionProductVersion: {
+    create: async (
+      data: ProductReleaseSectionProductVersionInitializer
+    ): Promise<void> => {
+      await db<ProductReleaseSectionProductVersion>(
+        'ProductReleaseSection_ProductVersion'
+      ).insert(data);
+    },
+    loadAll: async (
+      field: ProductReleaseSectionProductVersionMutator
+    ): Promise<ProductReleaseSectionProductVersion[]> => {
+      return db<ProductReleaseSectionProductVersion[]>(
+        'ProductReleaseSection_ProductVersion'
+      )
+        .where(field)
+        .select('*');
+    },
+  },
+  productReleaseDocument: {
+    create: async (
+      data: ProductReleaseDocumentInitializer
+    ): Promise<ProductReleaseDocument> => {
+      const [link] = await db<ProductReleaseDocument>('ProductRelease_Document')
+        .insert(data)
+        .returning('*');
+      return link!;
+    },
+  },
+  productReleaseSectionDocument: {
+    create: async (
+      data: ProductReleaseSectionDocumentInitializer
+    ): Promise<ProductReleaseSectionDocument> => {
+      const [link] = await db<ProductReleaseSectionDocument>(
+        'ProductReleaseSection_Document'
+      )
+        .insert(data)
+        .returning('*');
+      return link!;
+    },
+  },
+  productReleaseImage: {
+    create: async (
+      owner:
+        | { product_release_id: ProductReleaseId }
+        | { product_release_section_id: ProductReleaseSectionId },
+      data?: DocumentMutator
+    ): Promise<Document> => {
+      const image = await TestDocumentHelper.document.create({
+        type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+        mime_type: 'image/png',
+        minio_name: `product-release-image-${uuidv4()}`,
+        service_instance_id: XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID,
+        ...data,
+      });
+      if ('product_release_id' in owner) {
+        await TestHelper.productReleaseDocument.create({
+          ...owner,
+          document_id: image.id,
+        });
+      } else {
+        await TestHelper.productReleaseSectionDocument.create({
+          ...owner,
+          document_id: image.id,
+        });
+      }
+      return image;
+    },
+  },
   featureVote: {
     create: async (data: FeatureVoteInitializer): Promise<void> => {
       await db<FeatureVote>('FeatureVote').insert(data);
@@ -404,7 +551,7 @@ export const TestHelper = {
       const [row] = await db<ProductVersion>('ProductVersion')
         .insert({
           id: uuidv4() as ProductVersionId,
-          product: PlatformIdentifier.Opencti,
+          product: FiligranProduct.Opencti,
           version,
           version_padded:
             ManifestFragmentHelper.validateAndFormatManifestVersion(version),

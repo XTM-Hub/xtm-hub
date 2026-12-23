@@ -1,5 +1,8 @@
 import { db } from '../../../knexfile';
-import type { PlatformIdentifier } from '../../__generated__/resolvers-types';
+import type {
+  FiligranProduct,
+  PlatformIdentifier,
+} from '../../__generated__/resolvers-types';
 import type ProductVersion from '../../model/kanel/public/ProductVersion';
 import type { ProductVersionInitializer } from '../../model/kanel/public/ProductVersion';
 
@@ -11,6 +14,32 @@ interface LoadRegisteredProductVersionsOptions {
 }
 
 export const ManageProductVersionDomain = {
+  loadProductVersionsCreatedBetween: (
+    product: FiligranProduct,
+    { after, until }: { after: Date; until: Date }
+  ): Promise<ProductVersion[]> =>
+    db<ProductVersion>('ProductVersion')
+      .where('product', product)
+      .where('created_at', '>', after)
+      .where('created_at', '<=', until)
+      .orderBy([
+        { column: 'version_padded', order: 'desc' },
+        { column: 'id', order: 'desc' },
+      ]),
+
+  loadProductVersionsAfterVersion: (
+    product: FiligranProduct,
+    { afterVersionPadded, until }: { afterVersionPadded: string; until: Date }
+  ): Promise<ProductVersion[]> =>
+    db<ProductVersion>('ProductVersion')
+      .where('product', product)
+      .where('version_padded', '>', afterVersionPadded)
+      .where('created_at', '<=', until)
+      .orderBy([
+        { column: 'version_padded', order: 'desc' },
+        { column: 'id', order: 'desc' },
+      ]),
+
   registerProductVersion: async (
     initializer: ProductVersionInitializer
   ): Promise<void> => {
@@ -21,12 +50,12 @@ export const ManageProductVersionDomain = {
   },
 
   loadRegisteredProductVersions: async (
-    product: PlatformIdentifier,
+    product: FiligranProduct | PlatformIdentifier,
     options: LoadRegisteredProductVersionsOptions = {}
   ): Promise<ProductVersion[]> => {
     const { search, limit } = options;
     return db<ProductVersion>('ProductVersion')
-      .where({ product })
+      .where('product', product)
       .modify((queryBuilder) => {
         if (search) {
           queryBuilder.whereILike('version', `%${search}%`);

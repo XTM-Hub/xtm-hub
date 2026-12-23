@@ -1,0 +1,60 @@
+meta {
+  name: ProductReleases
+  type: graphql
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/graphql-api
+  body: graphql
+  auth: inherit
+}
+
+headers {
+  cookie: {{cookie}}
+}
+
+body:graphql {
+  query ProductReleases($first: Int!, $after: ID, $searchTerm: String) {
+    productReleases(first: $first, after: $after, searchTerm: $searchTerm) {
+      totalCount
+      pageInfo {
+        endCursor
+        hasNextPage
+      }
+      edges {
+        node {
+          id
+          title
+          description
+          date
+          sections {
+            id
+            product
+            description
+            shared_at
+            latestVersion
+          }
+        }
+      }
+    }
+  }
+}
+
+body:graphql:vars {
+  {
+    "first": 10
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
+
+docs {
+  Ensure cookie is defined in environment.
+  Requires the PRODUCT_RELEASE feature flag. Returns the published releases, newest first, never the draft.
+  Open to everyone once the XTM Platform Releases service is public; while it is hidden, reserved to platform admins and
+  members of an organization subscribed to that service, whatever their capabilities.
+}

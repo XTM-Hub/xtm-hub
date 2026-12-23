@@ -2,13 +2,13 @@ import { toGlobalId } from 'graphql-relay/node/node.js';
 import { v4 as uuidv4 } from 'uuid';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
-import { TEST_ORGANIZATIONS } from '../../../tests/tests.const';
-import { DocumentStatus } from '../../__generated__/resolvers-types';
-import { ServiceCapabilityId } from '../../model/kanel/public/ServiceCapability';
+import { SERVICES, TEST_ORGANIZATIONS } from '../../../tests/tests.const';
+import {
+  DocumentStatus,
+  ServiceRestriction,
+} from '../../__generated__/resolvers-types';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
-import { SubscriptionCapabilityId } from '../../model/kanel/public/SubscriptionCapability';
 import { UserId } from '../../model/kanel/public/User';
-import { UserServiceId } from '../../model/kanel/public/UserService';
 import {
   ForbiddenErrorCode,
   NotFoundErrorCode,
@@ -31,6 +31,7 @@ const buildScene = async () => {
   try {
     const serviceInstance = await TestHelper.serviceInstance.create({
       name: `document-access-${uuidv4()}`,
+      service_definition_id: SERVICES.DEFINITIONS.OPENCTI_INTEGRATIONS.ID,
     });
     cleanups.push(() =>
       TestHelper.serviceInstance.delete({ id: serviceInstance.id })
@@ -69,16 +70,12 @@ const givenServiceUser = async (
   const { user } = await TestHelper.user.insertInOrganization(
     TEST_ORGANIZATIONS.FILIGRAN.ID
   );
-  const serviceCapabilityIds: ServiceCapabilityId[] = [];
   // Rows go before what they reference: the access row, the capabilities of the subscription, then the user
   scene.onCleanup(async () => {
     await TestHelper.user_Service.delete({ user_id: user.id });
     await TestHelper.subscriptionCapability.delete({
       subscription_id: scene.subscription.id,
     });
-    for (const id of serviceCapabilityIds) {
-      await TestHelper.serviceCapability.delete({ id });
-    }
     await TestHelper.user_Organization.delete({ user_id: user.id });
     await TestHelper.user.delete({ id: user.id });
   });
@@ -90,26 +87,11 @@ const givenServiceUser = async (
     });
     return user.id;
   }
-  const userService = await TestHelper.user_Service.create({
+  await TestHelper.user_Service.createWithServiceCapabilities({
     user_id: user.id,
     subscription_id: scene.subscription.id,
+    capabilityNames: [ServiceRestriction.Upload, ServiceRestriction.Delete],
   });
-  for (const name of ['UPLOAD', 'DELETE']) {
-    const serviceCapability = await TestHelper.serviceCapability.create({
-      name,
-    });
-    serviceCapabilityIds.push(serviceCapability.id);
-    const subscriptionCapability =
-      await TestHelper.subscriptionCapability.create({
-        subscription_id: scene.subscription.id,
-        service_capability_id: serviceCapability.id,
-      });
-    await TestHelper.user_ServiceCapability.create({
-      user_service_id: userService!.id as UserServiceId,
-      subscription_capability_id:
-        subscriptionCapability.id as SubscriptionCapabilityId,
-    });
-  }
   return user.id;
 };
 

@@ -29,6 +29,7 @@ import { OptionalMetadata } from '../../utils/metadata';
 import { PlatformIdentifierToString } from '../../utils/platform';
 import { WithUseCases } from '../../utils/types';
 import { isValidUrl } from '../../utils/utils';
+import { PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE } from '../product-release/product-release.const';
 import {
   OPENAEV_SCENARIO_DOCUMENT_TYPE,
   OPENAEV_SCENARIO_METADATA,
@@ -127,7 +128,8 @@ export type DOCUMENT_TYPE =
   | typeof OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE
   | typeof OPENCTI_CUSTOM_VIEW_DOCUMENT_TYPE
   | typeof OPENAEV_SCENARIO_DOCUMENT_TYPE
-  | typeof OPENCTI_PLAYBOOK_DOCUMENT_TYPE;
+  | typeof OPENCTI_PLAYBOOK_DOCUMENT_TYPE
+  | typeof PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE;
 
 export const DocumentTypeMappedByServiceDefinition: Record<
   ManageableServiceDefinitionIdentifier,
@@ -738,21 +740,6 @@ export const DocumentHelper = {
       download_number,
       share_number,
     };
-  },
-
-  loadDocumentWithCountersById: async <T extends Document>(
-    id: string,
-    include_metadata: DocumentMetadataKeyCode[] = []
-  ) => {
-    const document: T = await DocumentDomain.loadDocumentWithMetadataById(
-      id,
-      include_metadata
-    );
-    if (!document) {
-      throw new Error(ErrorCode.DocumentNotFound);
-    }
-
-    return DocumentHelper.updateDocumentWithCounters(document);
   },
 
   loadSeoDocumentWithCountersBySlug: async <T extends Document>(

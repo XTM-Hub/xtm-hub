@@ -45,6 +45,7 @@ type AppComboboxBaseProps<T> = Omit<
 > & {
   /** Accessible name of the field, shown as its label unless `labelPosition` is `none`. */
   label: string;
+  infoTooltip?: ReactNode;
   labelPosition?: ComboboxLabelPosition;
   required?: boolean;
   /** Puts the field in error and shows the message below it. */
@@ -67,6 +68,7 @@ export type AppComboboxProps<T> = AppComboboxBaseProps<T> &
 
 export const AppCombobox = <T,>({
   label,
+  infoTooltip,
   labelPosition = 'top',
   required,
   error,
@@ -85,6 +87,13 @@ export const AppCombobox = <T,>({
 }: AppComboboxProps<T>) => {
   const t = useTranslate();
   const hasVisibleLabel = labelPosition !== 'none';
+  const fieldLabel = (
+    <ComboboxLabel
+      required={required}
+      className={infoTooltip ? 'mb-0' : undefined}>
+      {label}
+    </ComboboxLabel>
+  );
 
   return (
     <Combobox<T>
@@ -95,9 +104,15 @@ export const AppCombobox = <T,>({
       value={value}
       // The design system hands back the shape `multiple` selects.
       onValueChange={onValueChange as ComboboxProps<T>['onValueChange']}>
-      {hasVisibleLabel && (
-        <ComboboxLabel required={required}>{label}</ComboboxLabel>
-      )}
+      {hasVisibleLabel &&
+        (infoTooltip ? (
+          <div className="mb-2 flex items-center gap-1">
+            {fieldLabel}
+            {infoTooltip}
+          </div>
+        ) : (
+          fieldLabel
+        ))}
       <ComboboxField data-testid={testId}>
         {multiple && (
           <ComboboxChips

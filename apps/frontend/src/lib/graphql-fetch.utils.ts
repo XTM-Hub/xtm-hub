@@ -1,6 +1,18 @@
 import { isDevelopment } from '@/lib/utils';
+import type { TypedDocumentString } from '@graphql/generated';
 
 type Variables = Record<string, unknown>;
+
+/** A generated document, or the plain text of one. The generated documents are `TypedDocumentString` objects. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export type GraphqlDocument = string | TypedDocumentString<any, any>;
+
+/**
+ * The text of a document: what goes over the wire, and what the helpers below read. A generated document is a
+ * `TypedDocumentString` object, so this hands them the primitive string.
+ */
+export const documentToString = (document: GraphqlDocument): string =>
+  document.toString();
 
 export const SENSITIVE_FIELD_KEYS = new Set([
   'password',

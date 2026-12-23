@@ -37,6 +37,12 @@ const asRecord = (value: unknown): JsonRecord | undefined =>
 const asString = (value: unknown): string | undefined =>
   typeof value === 'string' ? value : undefined;
 
+// The credential a platform registration holds, as the audit log records it.
+const AuditedPlatformCredential = {
+  PublicKey: 'public_key',
+  Token: 'token',
+} as const;
+
 // The longest identifier read: a uuid, or a Relay global id wrapping one with a type name
 const MAX_ID_LENGTH = 200;
 
@@ -256,6 +262,10 @@ export const AUDITED_MUTATIONS: Partial<
         platform_url: asOrigin(platform?.url),
         platform_identifier: asString(input(args).identifier),
         organization_id: asId(input(args).organizationId),
+        // Which credential the registration now holds: its public key, or a new token.
+        credential: input(args).publicKey
+          ? AuditedPlatformCredential.PublicKey
+          : AuditedPlatformCredential.Token,
       };
     },
   },

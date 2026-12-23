@@ -51,6 +51,10 @@ export const getErrorNumberProperty = (
 };
 
 const POSTGRES_UNIQUE_VIOLATION_CODE = '23505';
+const POSTGRES_FOREIGN_KEY_VIOLATION_CODE = '23503';
+
+export const isForeignKeyViolation = (error: unknown): boolean =>
+  getErrorStringProperty(error, 'code') === POSTGRES_FOREIGN_KEY_VIOLATION_CODE;
 
 export const isUniqueConstraintViolation = (
   error: unknown,

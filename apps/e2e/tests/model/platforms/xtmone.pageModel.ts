@@ -29,27 +29,7 @@ export default class XtmOnePage {
     return this.page.getByText(text, { exact: true });
   }
 
-  // A fresh XTM One proposes its organization setup, in a dialog over the whole app, to its first administrator:
-  // answer it over the API so it never hides the Settings page.
-  private async dismissOrganizationSetupPrompt() {
-    const request = this.page.context().request;
-    const login = await request.post(`${getXtmOneUrl()}/api/v1/auth/login`, {
-      data: { email: XTMONE.adminEmail, password: XTMONE.adminPassword },
-    });
-    expect(login.ok()).toBeTruthy();
-    const { access_token: token } = await login.json();
-    const answer = await request.post(
-      `${getXtmOneUrl()}/api/v1/organization-context/setup-prompt`,
-      {
-        headers: { Authorization: `Bearer ${token}` },
-        data: { outcome: 'dismissed' },
-      }
-    );
-    expect(answer.ok()).toBeTruthy();
-  }
-
   async login() {
-    await this.dismissOrganizationSetupPrompt();
     await this.page.goto(`${getXtmOneUrl()}/login`);
     await this.page.getByLabel('Email').fill(XTMONE.adminEmail);
     await this.page

@@ -1,0 +1,67 @@
+enum ProductReleaseStatus {
+  draft
+  published
+}
+
+type ProductRelease implements Node {
+  id: ID!
+  title: String
+  description: String
+  date: Date!
+  sections: [ProductReleaseSection!]!
+}
+
+type ProductReleaseSection implements Node {
+  id: ID!
+  product: FiligranProduct!
+  description: String!
+  shared_at: Date
+  latestVersion: String
+  epics: [Epic!]!
+}
+
+type ProductReleaseTeamsChannel {
+  product: FiligranProduct!
+  url: String
+}
+
+type ProductReleaseEdge {
+  cursor: String!
+  node: ProductRelease!
+}
+
+type ProductReleaseConnection {
+  totalCount: Int!
+  edges: [ProductReleaseEdge!]!
+  pageInfo: PageInfo!
+}
+
+type Query {
+  draftProductRelease: ProductRelease
+  productReleaseTeamsChannels: [ProductReleaseTeamsChannel!]!
+  productReleases(
+    first: Int!
+    after: ID
+    searchTerm: String
+  ): ProductReleaseConnection!
+}
+
+type Mutation {
+  createProductRelease: ProductRelease!
+  updateProductReleaseSection(
+    id: ID!
+    description: String!
+    epicIds: [ID!]!
+  ): ProductReleaseSection!
+  updateProductReleaseMarketing(
+    id: ID!
+    title: String!
+    description: String!
+  ): ProductRelease!
+  publishProductRelease(
+    id: ID!
+    title: String!
+    description: String!
+  ): ProductRelease!
+  shareProductReleaseSection(id: ID!): ProductReleaseSection!
+}

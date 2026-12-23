@@ -6,12 +6,14 @@ import {
   type OperationDefinitionNode,
   OperationTypeNode,
   type SelectionSetNode,
+  specifiedRules,
+  validate,
   type ValidationContext,
   type ValidationRule,
 } from 'graphql';
-// The CommonJS build, like graphql-sse: validate() rejects a schema built by another copy of graphql
-import { specifiedRules, validate } from 'graphql/index.js';
 import {
+  argumentDefault,
+  type ArgumentWithDefault,
   clampPageSize,
   isIntType,
   MAX_PAGE_SIZE,
@@ -34,14 +36,24 @@ interface QueryCost {
   cost: number;
 }
 
+// Unpaginated lists an anonymous caller can read, each one a database read of every row of a service. Named
+// `Type.field`; every other unpaginated list counts as any field (see pageSizeOf).
+export const UNPAGINATED_PUBLIC_LISTS: ReadonlySet<string> = new Set([
+  'Query.publicDocumentsByServiceSlug',
+  'Query.publicDocumentSlugsByServiceSlug',
+]);
+// What one read of those lists costs at least, whatever is selected in it (nothing at all, or only __typename, still
+// loads every row). A fifth of MAX_QUERY_COST: one read is served, and a sixth one in the same operation is refused.
+export const UNPAGINATED_PUBLIC_LIST_COST = MAX_QUERY_COST / 5;
+
 const NO_COST: QueryCost = { depth: 0, aliases: 0, cost: 0 };
 
 // The parts of the graphql types the measure reads. Duck-typed, never `instanceof` nor `getNamedType`: a schema built
-// by the other copy of graphql the API loads (see the import above) fails those class tests
+// by another copy of graphql fails those class tests
 interface MeasuredField {
   type: unknown;
   // Left out on an input field, which a selection never reaches
-  args?: readonly { name: string; type: unknown; defaultValue?: unknown }[];
+  args?: readonly (ArgumentWithDefault & { name: string; type: unknown })[];
 }
 interface MeasuredType {
   name: string;
@@ -102,7 +114,7 @@ const pageSizeOf = (
   const size =
     setSizes.length > 0
       ? Math.max(...setSizes)
-      : pageSizeWhenMissing(mainPageSize.defaultValue);
+      : pageSizeWhenMissing(argumentDefault(mainPageSize));
   return Math.max(size, 1);
 };
 
@@ -161,7 +173,12 @@ const createCostMeasurer = (context: ValidationContext) => {
           : NO_COST;
         depth = Math.max(depth, child.depth + 1);
         aliases += child.aliases;
-        cost += 1 + pageSizeOf(selection, definition) * child.cost;
+        const fieldCost = 1 + pageSizeOf(selection, definition) * child.cost;
+        cost += UNPAGINATED_PUBLIC_LISTS.has(
+          `${parentType?.name}.${selection.name.value}`
+        )
+          ? Math.max(fieldCost, UNPAGINATED_PUBLIC_LIST_COST)
+          : fieldCost;
       } else {
         const child =
           selection.kind === Kind.INLINE_FRAGMENT

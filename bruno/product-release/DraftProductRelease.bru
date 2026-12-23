@@ -1,0 +1,48 @@
+meta {
+  name: DraftProductRelease
+  type: graphql
+  seq: 1
+}
+
+post {
+  url: {{baseUrl}}/graphql-api
+  body: graphql
+  auth: inherit
+}
+
+headers {
+  cookie: {{cookie}}
+}
+
+body:graphql {
+  query DraftProductRelease {
+    draftProductRelease {
+      id
+      title
+      description
+      date
+      sections {
+        id
+        product
+        description
+        shared_at
+        epics {
+          id
+          title
+        }
+      }
+    }
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
+
+docs {
+  Ensure cookie is defined in environment.
+  Requires the PRODUCT_RELEASE feature flag, and a platform admin or a member holding MANAGE_OPENCTI, MANAGE_OPENAEV,
+  MANAGE_XTMHUB, MANAGE_XTMONE or MANAGE_MARKETING on the XTM Platform Releases service.
+  Returns null when no release is in draft.
+}

@@ -104,6 +104,9 @@ const storeIllustration = async (
     return undefined;
   }
 
+  // Before the upload, which nothing rolls back: a refused picture must leave no stored file
+  await DocumentUploadsHelper.assertPictureUploads(uploads);
+
   const [file] = await DocumentUploadsHelper.processUploads(
     uploads,
     serviceInstanceId
