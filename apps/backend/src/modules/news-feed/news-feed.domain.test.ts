@@ -1807,6 +1807,7 @@ describe('newsFeedDomain', () => {
         updated: [openAevItem.id],
         dropped: [],
         restored: [],
+        titles: ['A new title'],
       });
       expect(
         await TestHelper.newsFeed.loadFirstItem({ id: openAevItem.id })
@@ -1875,6 +1876,107 @@ describe('newsFeedDomain', () => {
       expect(
         await TestHelper.newsFeed.loadFirstItem({ id: droppedItem.id })
       ).toMatchObject({ is_deleted: false, key: 'post-a' });
+    });
+
+    describe('titles', () => {
+      const givenItemsToUpdateRestoreAndDrop = async () => ({
+        updatedItem: await createBlogpost(PlatformIdentifier.Opencti, 'post-b'),
+        restoredItem: await createBlogpost(
+          PlatformIdentifier.Opencti,
+          'post-c',
+          { is_deleted: true }
+        ),
+        droppedItem: await createBlogpost(PlatformIdentifier.Opencti, 'post-d'),
+      });
+      const posts = [
+        buildPost('post-a', { title: 'Created title' }),
+        buildPost('post-b', { title: 'Updated title' }),
+        buildPost('post-c', { title: 'Restored title' }),
+      ];
+
+      it('should return the final titles of the items kept active, without the dropped item', async () => {
+        // Given
+        const { updatedItem, restoredItem, droppedItem } =
+          await givenItemsToUpdateRestoreAndDrop();
+
+        // When
+        const result = await NewsFeedDomain.reconcileBlogposts({
+          platformIdentifier: PlatformIdentifier.Opencti,
+          posts,
+        });
+
+        // Then
+        expect(result).toMatchObject({
+          updated: [updatedItem.id],
+          restored: [restoredItem.id],
+          dropped: [droppedItem.id],
+        });
+        expect(result.titles).toHaveLength(3);
+        expect(result.titles).toEqual(
+          expect.arrayContaining([
+            'Created title',
+            'Updated title',
+            'Restored title',
+          ])
+        );
+        expect(result.titles).not.toContain(droppedItem.title);
+        expect(
+          await TestHelper.newsFeed.loadItems({
+            platform_identifier: PlatformIdentifier.Opencti,
+            is_deleted: false,
+          })
+        ).toEqual(
+          expect.arrayContaining(
+            result.titles.map((title) => expect.objectContaining({ title }))
+          )
+        );
+      });
+
+      it('should list the title of an active item without key, which the synchronization leaves untouched', async () => {
+        // Given
+        const itemWithoutKey = await createBlogpost(
+          PlatformIdentifier.Opencti,
+          null,
+          { title: 'Title without key' }
+        );
+
+        // When
+        const result = await NewsFeedDomain.reconcileBlogposts({
+          platformIdentifier: PlatformIdentifier.Opencti,
+          posts: [buildPost('post-a', { title: 'Created title' })],
+        });
+
+        // Then
+        expect(result).toMatchObject({
+          updated: [],
+          restored: [],
+          dropped: [],
+        });
+        expect(result.created).toHaveLength(1);
+        expect(result.titles).toHaveLength(2);
+        expect(result.titles).toEqual(
+          expect.arrayContaining(['Created title', 'Title without key'])
+        );
+        expect(
+          await TestHelper.newsFeed.loadFirstItem({ id: itemWithoutKey.id })
+        ).toMatchObject({ is_deleted: false, key: null });
+      });
+
+      it('should return one title for each created, updated and restored item', async () => {
+        // Given
+        await givenItemsToUpdateRestoreAndDrop();
+
+        // When
+        const result = await NewsFeedDomain.reconcileBlogposts({
+          platformIdentifier: PlatformIdentifier.Opencti,
+          posts,
+        });
+
+        // Then
+        expect(result.titles).toHaveLength(
+          result.created.length + result.updated.length + result.restored.length
+        );
+      });
     });
 
     it('should neither match nor drop an active blog item without key', async () => {

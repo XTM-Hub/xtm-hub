@@ -19,7 +19,7 @@ const sendUnauthorized = (res: Response): void => {
   res.status(401).end();
 };
 
-// The one allowlist of what leaves the Hub: the counts, nothing else of the app result
+// Picks the counts only, so that nothing else of a result leaks through a spread
 const toCounts = ({
   created,
   updated,
@@ -45,8 +45,10 @@ export const NewsFeedBlogpostSyncEndpoint = {
       const result = await requestContext.run(SYSTEM_USER_CONTEXT, () =>
         NewsFeedApp.syncBlogposts()
       );
+      // The one allowlist of what leaves the Hub: the counts and the final titles, nothing else of the app result
       res.status(200).json({
         ...toCounts(result),
+        titles: result.titles,
         products: Object.fromEntries(
           Object.entries(result.products).map(([product, counts]) => [
             product,

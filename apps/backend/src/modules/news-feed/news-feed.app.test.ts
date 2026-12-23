@@ -2834,6 +2834,7 @@ describe('newsFeedApp', () => {
           },
           openaev: NO_CHANGE,
         },
+        titles: ['Blog post 1', 'Blog post 2', 'Blog post 3'],
       });
       expect(await TestHelper.newsFeed.loadItems()).toHaveLength(3);
       const firstPost = buildPost(1);
@@ -3053,6 +3054,26 @@ describe('newsFeedApp', () => {
       });
     });
 
+    it('should list the titles of the posts kept active, without the dropped one', async () => {
+      // Given
+      mockFeed(buildFeed(1, 2, 3));
+      await NewsFeedApp.syncBlogposts();
+      mockFeed([buildPost(1, { title: 'A new title' }), buildPost(3)]);
+
+      // When
+      const result = await NewsFeedApp.syncBlogposts();
+
+      // Then
+      expect(result).toMatchObject({
+        dropped: 1,
+        titles: ['A new title', 'Blog post 3'],
+      });
+      expect(await loadBlogpostItem('blog-post-2')).toMatchObject({
+        title: 'Blog post 2',
+        is_deleted: true,
+      });
+    });
+
     it('should restore a post that returns instead of creating a new item', async () => {
       // Given
       mockFeed(buildFeed(1, 2, 3));
@@ -3111,6 +3132,14 @@ describe('newsFeedApp', () => {
           },
           openaev: NO_CHANGE,
         },
+        titles: [
+          'Blog post 1',
+          'Blog post 2',
+          'Blog post 3',
+          'Blog post 4',
+          'Blog post 5',
+          'Blog post 6',
+        ],
       });
       expect(secondResult).toEqual({
         created: 0,
@@ -3126,6 +3155,14 @@ describe('newsFeedApp', () => {
           },
           openaev: NO_CHANGE,
         },
+        titles: [
+          'Blog post 1',
+          'Blog post 2',
+          'Blog post 3',
+          'Blog post 4',
+          'Blog post 5',
+          'Blog post 6',
+        ],
       });
       expect(await loadBlogpostState()).toEqual(stateAfterFirstCall);
     });
@@ -3199,6 +3236,7 @@ describe('newsFeedApp', () => {
           },
           openaev: NO_CHANGE,
         },
+        titles: ['Blog post 1', 'Blog post 2'],
       });
       expect(await TestHelper.newsFeed.loadProvisioned({})).toHaveLength(0);
     });
@@ -3384,6 +3422,7 @@ describe('newsFeedApp', () => {
           },
           openaev: NO_CHANGE,
         },
+        titles: [],
       });
       expect(
         await TestHelper.newsFeed.loadFirstItem({ id: droppedItem.id })
@@ -3607,6 +3646,31 @@ describe('newsFeedApp', () => {
               provisionedPlatforms: 0,
             },
           },
+          titles: [
+            'Blog post 1',
+            'Blog post 2',
+            'Blog post 4',
+            'Blog post 5',
+            'Blog post 6',
+          ],
+        });
+      });
+
+      it('should list a post kept for both products once, in the order of the products then of their feeds', async () => {
+        // Given
+        const sharedPost = buildSharedPost(1);
+        mockFeeds({
+          opencti: [sharedPost, buildPost(3)],
+          openaev: [sharedPost, buildOpenAevPost(2)],
+        });
+
+        // When
+        const result = await NewsFeedApp.syncBlogposts();
+
+        // Then
+        expect(result).toMatchObject({
+          created: 4,
+          titles: ['Blog post 1', 'Blog post 3', 'Blog post 2'],
         });
       });
 
@@ -3842,6 +3906,7 @@ describe('newsFeedApp', () => {
           created: 0,
           dropped: 0,
           products: { openaev: { created: 0, dropped: 0 } },
+          titles: ['A blog post without key'],
         });
         expect(
           await TestHelper.newsFeed.loadFirstItem({ id: itemWithoutKey.id })
@@ -3903,7 +3968,17 @@ describe('newsFeedApp', () => {
         );
         expect(logWarn).toHaveBeenCalledWith(
           'Synchronized the blog posts of some products only',
-          expect.objectContaining({ failedProducts: ['openaev'] })
+          {
+            synchronized: {
+              opencti: {
+                created: 1,
+                updated: 0,
+                dropped: 0,
+                provisionedPlatforms: 0,
+              },
+            },
+            failedProducts: ['openaev'],
+          }
         );
       });
 

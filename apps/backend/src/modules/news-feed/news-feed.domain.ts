@@ -42,6 +42,9 @@ export interface BlogpostReconciliation {
   updated: NewsFeedItemId[];
   dropped: NewsFeedItemId[];
   restored: NewsFeedItemId[];
+  // The final titles of all the active items of the product once reconciled: the posts kept (created, updated and
+  // restored) and the items without key, which the synchronization leaves untouched. Newest first.
+  titles: string[];
 }
 
 interface BlogpostMetadataRow {
@@ -521,7 +524,27 @@ export const NewsFeedDomain = {
       await db('NewsFeedItemMetadata').insert(metadataToInsert);
     }
 
-    return { created, updated, dropped, restored };
+    // Read once the changes are applied, so that the items without key (not managed by the synchronization, yet still
+    // active and given to a platform by the backfill) are listed too. Same order as the backfill.
+    const activeItems: Pick<NewsFeedItem, 'title'>[] = await db<NewsFeedItem>(
+      'NewsFeedItem'
+    )
+      .where({
+        platform_identifier: platformIdentifier,
+        type: NewsFeedItemType.BlogPost,
+        is_deleted: false,
+      })
+      .orderBy('creation_date', 'desc')
+      .orderBy('id', 'desc')
+      .select('title');
+
+    return {
+      created,
+      updated,
+      dropped,
+      restored,
+      titles: activeItems.map(({ title }) => title),
+    };
   },
 
   provisionNewsFeedItem: async (
