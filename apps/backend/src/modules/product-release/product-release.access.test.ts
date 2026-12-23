@@ -852,7 +852,7 @@ describe('release image uploads as a member of the releases service', () => {
     }
   });
 
-  it('should upload an image to the section of the product the member manages', async () => {
+  it('should upload an image when the member manages the product of the section', async () => {
     // Given
     vi.spyOn(ProductReleaseApp, 'uploadSectionImage').mockResolvedValue(
       IMAGE_URL

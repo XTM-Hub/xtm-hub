@@ -1601,7 +1601,7 @@ describe('image upload', () => {
   });
 
   describe('uploadSectionImage', () => {
-    it('should return the url the clean-up reads and link the image to the section', async () => {
+    it('should link the image to the section and return its url when the section is not shared', async () => {
       // Given
       const {
         sections: [section],
@@ -1628,7 +1628,7 @@ describe('image upload', () => {
       ]);
     });
 
-    it('should store the image under a generated name, not the one the client sent', async () => {
+    it('should store the image under a generated name when the client sends its own file name', async () => {
       // Given
       const {
         sections: [section],
@@ -1698,7 +1698,7 @@ describe('image upload', () => {
         code: NotFoundErrorCode.NotFound,
       },
     ])(
-      'should refuse $label, keep no image and delete the stored file',
+      'should refuse the upload, keep no image and delete the stored file when the upload targets $label',
       async ({ given, code }) => {
         // Given
         const sectionId = await given();
@@ -1763,7 +1763,7 @@ describe('image upload', () => {
           return { minioName: STORED_MINIO_NAME };
         });
 
-      it('should accept an image of exactly the size limit', async () => {
+      it('should accept an image when its size is exactly the limit', async () => {
         // Given
         const {
           sections: [section],
@@ -1785,7 +1785,7 @@ describe('image upload', () => {
         expect(url).toBe(productReleaseImageUrl(imageId!));
       });
 
-      it('should refuse an image over the size limit and keep no image', async () => {
+      it('should refuse an image and keep no image when it is over the size limit', async () => {
         // Given
         const {
           sections: [section],
@@ -1888,7 +1888,7 @@ describe('image upload', () => {
   });
 
   describe('updateSection image clean-up', () => {
-    it('should delete the image the saved description no longer shows', async () => {
+    it('should delete the image the saved description no longer shows when a section is saved', async () => {
       // Given
       vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
       const {

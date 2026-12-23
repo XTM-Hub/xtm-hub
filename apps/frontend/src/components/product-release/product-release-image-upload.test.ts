@@ -32,7 +32,7 @@ describe('getProductReleaseImageRejectionMessage', () => {
     reason: ProductReleaseImageRejectionReason;
     expected: string;
   }[])(
-    'should answer the message of the $reason refusal',
+    'should answer its message when the refusal reason is $reason',
     ({ reason, expected }) => {
       // When
       const message = getProductReleaseImageRejectionMessage(t, reason);

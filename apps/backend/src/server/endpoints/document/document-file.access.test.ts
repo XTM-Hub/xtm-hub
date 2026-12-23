@@ -658,7 +658,7 @@ describe('document file routes access', () => {
       expect(downloadFileMock).not.toHaveBeenCalled();
     });
 
-    it('should refuse a release image of the public service instance in the path', async () => {
+    it('should refuse a release image when the path names the public service instance', async () => {
       // Given
       const instanceId = SERVICES.INSTANCES.CUSTOM_DASHBOARDS.ID;
       const image = await createDocument(instanceId, {

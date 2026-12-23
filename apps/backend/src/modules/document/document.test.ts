@@ -314,7 +314,7 @@ describe('increment shared counter', () => {
     });
   });
 
-  it('should refuse to share a release image and send no telemetry event', async () => {
+  it('should refuse to share a release image and send no telemetry event when the shared document is a release image', async () => {
     // Given
     const releaseImage = await TestHelper.document.create({
       type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,

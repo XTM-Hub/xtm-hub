@@ -259,7 +259,7 @@ describe('ProductReleaseSectionShare', () => {
     }
   );
 
-  it('should disable the share button while an image is uploading', () => {
+  it('should disable the share button when an image is uploading', () => {
     // When
     renderShare({ overrides: READY, isUploadingImage: true });
 

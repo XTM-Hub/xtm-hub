@@ -834,7 +834,7 @@ describe('ProductReleaseForm', () => {
       return { resolveUpload };
     };
 
-    it('should disable Save draft and Publish until the image is stored', async () => {
+    it('should disable Save draft and Publish when an image is uploading, until it is stored', async () => {
       // Given
       const { resolveUpload } = await givenPendingUpload();
 
@@ -858,7 +858,7 @@ describe('ProductReleaseForm', () => {
       );
     });
 
-    it('should lock the other product tabs until the image is stored', async () => {
+    it('should lock the other product tabs when an image is uploading, until it is stored', async () => {
       // Given
       const { resolveUpload } = await givenPendingUpload();
 
@@ -876,7 +876,7 @@ describe('ProductReleaseForm', () => {
       );
     });
 
-    it('should not start an upload while a save is running', async () => {
+    it('should not start an upload when a save is running', async () => {
       // Given
       mockMutationHook(
         vi.mocked(useUpdateProductReleaseMarketingMutation),
@@ -905,7 +905,7 @@ describe('ProductReleaseForm', () => {
       );
     });
 
-    it('should not let the drawer close until the image is stored', async () => {
+    it('should keep the drawer open when an image is uploading, until it is stored', async () => {
       // Given
       const { resolveUpload } = await givenPendingUpload();
 
@@ -923,7 +923,7 @@ describe('ProductReleaseForm', () => {
       );
     });
 
-    it('should show the reason the server refused the image', async () => {
+    it('should show the reason the server refused the image when the upload fails', async () => {
       // Given
       uploadMarketingImageMock.mockRejectedValue(
         new Error(IMAGE_REFUSED_ERROR)

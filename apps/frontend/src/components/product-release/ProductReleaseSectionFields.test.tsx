@@ -90,7 +90,7 @@ describe('ProductReleaseSectionFields', () => {
     } as unknown as ReturnType<typeof useActiveUnfinishedEpicsQuery>);
   });
 
-  it('should upload the image to its section through the upload tracker', async () => {
+  it('should upload the image to its section through the upload tracker when an image is added to the editor', async () => {
     // Given
     uploadSectionImageMock.mockResolvedValue(IMAGE_URL);
     const trackImageUpload = vi.fn(<T,>(startUpload: () => Promise<T>) =>
@@ -111,7 +111,7 @@ describe('ProductReleaseSectionFields', () => {
     expect(trackImageUpload).toHaveBeenCalledOnce();
   });
 
-  it('should name the accepted formats in the refusal message of the editor', () => {
+  it('should name the accepted formats in the refusal message of the editor when the section field renders', () => {
     // When
     testRender(<Host trackImageUpload={(startUpload) => startUpload()} />);
 

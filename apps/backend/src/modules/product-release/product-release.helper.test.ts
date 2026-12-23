@@ -321,7 +321,7 @@ describe('toAbsoluteImageSources', () => {
     expect(result.description).not.toContain('src="/');
   });
 
-  it('should leave an image source that is not an encoded document id as it is and list nothing', () => {
+  it('should leave the image source as it is and list nothing when it is not an encoded document id', () => {
     // Given
     const description = `<p><img src="${PRODUCT_RELEASE_IMAGE_PATH}/${FIRST_ID}"></p>`;
 
