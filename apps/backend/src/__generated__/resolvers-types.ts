@@ -3700,14 +3700,17 @@ export type User = Node & {
   __typename?: 'User';
   capabilities?: Maybe<Array<Capability>>;
   /**
-   * Visible to the user themselves, or to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the
-   * organization. Resolved manually (see user.resolver.ts): there is no self-exception in the @auth directive.
-   * Only this field has the self-exception: disabled, last_login, status and invitation_date are refused to the user
-   * themselves too, without the capability.
+   * Visible to the user themselves, or to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on their selected
+   * organization when the user is a member of it, or with BYPASS. The same rule applies to organizations,
+   * organization_capabilities, capabilities, roles_portal and selected_org_capabilities.
    * A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
    */
   country?: Maybe<Scalars['String']['output']>;
-  /** Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. */
+  /**
+   * Visible to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on their selected organization when the user is a
+   * member of it, or with BYPASS. The same rule applies to last_login, status and invitation_date.
+   * Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+   */
   disabled?: Maybe<Scalars['Boolean']['output']>;
   email: Scalars['String']['output'];
   first_name?: Maybe<Scalars['String']['output']>;

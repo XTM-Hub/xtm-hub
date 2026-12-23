@@ -34,6 +34,19 @@ import { OrganizationDomain } from '../../organization/organization.domain';
 import { UserOrganizationPendingDomain } from '../user-pending/user-organization-pending.domain';
 
 export const UserOrganizationDomain = {
+  // Which of the users are members of the organization
+  loadMemberUserIds: async (
+    organizationId: OrganizationId,
+    userIds: readonly UserId[]
+  ): Promise<UserOrganization['user_id'][]> => {
+    const rows: Pick<UserOrganization, 'user_id'>[] =
+      await db<UserOrganization>('User_Organization')
+        .where({ organization_id: organizationId })
+        .whereIn('user_id', [...userIds])
+        .select('user_id');
+    return rows.map(({ user_id }) => user_id);
+  },
+
   insertNewUserOrganization: (
     field: UserOrganizationInitializer | UserOrganizationInitializer[]
   ): Promise<UserOrganization[]> => {

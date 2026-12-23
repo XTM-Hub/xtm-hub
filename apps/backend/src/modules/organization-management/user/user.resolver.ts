@@ -62,6 +62,33 @@ import {
   recipientOfTransferRequest,
 } from './user.security';
 
+// A guarded User field: read by a caller canReadGuardedUserFields allows and, when `self` is set, by the user themselves
+// whatever their capabilities. The authentication check, the lazy load of the capabilities and the refusal messages are
+// those of the @auth directive (createSecureFieldResolver in directive.resolver.ts), so every refused field reads the
+// same
+const guardedUserField =
+  <Value>(read: (user: User) => Value, { self }: { self: boolean }) =>
+  async (
+    user: User,
+    _args: unknown,
+    context: PortalContext
+  ): Promise<Awaited<Value>> => {
+    const caller = context.user;
+    if (!caller || !isAuthenticated(caller)) {
+      throw UnauthenticatedAccess('Not authorized: You are not authenticated');
+    }
+    if (self && user.id === caller.id) {
+      return await read(user);
+    }
+    if (!caller.capabilities) {
+      caller.capabilities = await UserDomain.getCapabilities(caller.id);
+    }
+    if (await canReadGuardedUserFields(caller, user.id as UserId)) {
+      return await read(user);
+    }
+    throw ForbiddenAccess(ROLE_REQUIREMENTS_NOT_MET_MESSAGE);
+  };
+
 const assertCanListenOrganizationUsers = (organizationId: string) =>
   securityGuard.assertUserIsAllowedOnOrganization(
     requestContext.requireUser(),
@@ -495,30 +522,36 @@ const resolvers: Resolvers = {
   UserId: createRelayIdScalar<UserId>('User'),
   User: {
     // For the caller of a request authenticated by an API token, the readers keep only what the token reaches
-    organizations: ({ id }, _) => UserDomain.getOrganizations(id),
-    capabilities: ({ id }, _) => UserDomain.getCapabilities(id),
-    roles_portal: ({ id }, _) => UserDomain.getRolesPortal(id),
-    // No @auth directive carries a self-exception, so this field checks the caller itself. The authentication check,
-    // the lazy load of the capabilities and the refusal messages are those of the @auth directive
-    // (createSecureFieldResolver in directive.resolver.ts), so a refused country reads like the other refused fields.
-    country: async ({ id, country }, _args, context) => {
-      const caller = context.user;
-      if (!caller || !isAuthenticated(caller)) {
-        throw UnauthenticatedAccess(
-          'Not authorized: You are not authenticated'
-        );
-      }
-      if (id === caller.id) {
-        return country;
-      }
-      if (!caller.capabilities) {
-        caller.capabilities = await UserDomain.getCapabilities(caller.id);
-      }
-      if (canReadGuardedUserFields(caller)) {
-        return country;
-      }
-      throw ForbiddenAccess(ROLE_REQUIREMENTS_NOT_MET_MESSAGE);
-    },
+    organizations: guardedUserField(
+      ({ id }) => UserDomain.getOrganizations(id),
+      { self: true }
+    ),
+    capabilities: guardedUserField(({ id }) => UserDomain.getCapabilities(id), {
+      self: true,
+    }),
+    roles_portal: guardedUserField(({ id }) => UserDomain.getRolesPortal(id), {
+      self: true,
+    }),
+    organization_capabilities: guardedUserField(
+      ({ organization_capabilities }) => organization_capabilities,
+      { self: true }
+    ),
+    selected_org_capabilities: guardedUserField(
+      ({ selected_org_capabilities }) => selected_org_capabilities,
+      { self: true }
+    ),
+    country: guardedUserField(({ country }) => country, { self: true }),
+    // Their @auth directive refuses a caller without capability, the user themselves included: what is left to check
+    // here is that the user belongs to the organization of the caller
+    disabled: guardedUserField(({ disabled }) => disabled, { self: false }),
+    last_login: guardedUserField(({ last_login }) => last_login, {
+      self: false,
+    }),
+    status: guardedUserField(({ status }) => status, { self: false }),
+    invitation_date: guardedUserField(
+      ({ invitation_date }) => invitation_date,
+      { self: false }
+    ),
   },
   Query: { ...UserQueries },
   Mutation: { ...UserMutations },

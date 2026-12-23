@@ -39,18 +39,19 @@ type User implements Node {
   first_name: String
   last_name: String
   picture: String
-  # The capabilities of country (user.resolver.ts) and the orgaCapa of disabled, last_login, status and invitation_date
+  # The guarded fields are resolved in user.resolver.ts. The orgaCapa of disabled, last_login, status and invitation_date
   # are MANAGE_ORGANIZATION_USERS_CAPABILITIES (user.security.ts): change them together
   """
-  Visible to the user themselves, or to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the
-  organization. Resolved manually (see user.resolver.ts): there is no self-exception in the @auth directive.
-  Only this field has the self-exception: disabled, last_login, status and invitation_date are refused to the user
-  themselves too, without the capability.
+  Visible to the user themselves, or to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on their selected
+  organization when the user is a member of it, or with BYPASS. The same rule applies to organizations,
+  organization_capabilities, capabilities, roles_portal and selected_org_capabilities.
   A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
   """
   country: String
   selected_language: String
   """
+  Visible to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on their selected organization when the user is a
+  member of it, or with BYPASS. The same rule applies to last_login, status and invitation_date.
   Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
   """
   disabled: Boolean @auth(orgaCapa: [ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS])
