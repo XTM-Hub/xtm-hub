@@ -17,7 +17,10 @@ import {
   SERVICES,
   TEST_ORGANIZATIONS,
 } from '../../../tests/tests.const';
-import { IntegrationType } from '../../__generated__/resolvers-types';
+import {
+  DocumentStatus,
+  IntegrationType,
+} from '../../__generated__/resolvers-types';
 import { requestContext } from '../../context/request.context';
 import { DocumentId } from '../../model/kanel/public/Document';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
@@ -320,6 +323,9 @@ describe('increment shared counter', () => {
       type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
       mime_type: 'image/png',
       minio_name: 'release-image',
+      // Shareable in every other respect, so only its type can refuse it
+      service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID,
+      status: DocumentStatus.Published,
     });
     const telemetrySpy = vi
       .spyOn(TelemetryApp, 'sendTelemetryEvent')
