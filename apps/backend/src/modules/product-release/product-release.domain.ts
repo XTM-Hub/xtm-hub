@@ -90,7 +90,7 @@ const insertImageLinkOfOwner = async (
       dbRaw('(??, ??) ?', [
         OWNER_COLUMN_OF_IMAGE_LINK[linkTable],
         'document_id',
-        owner.select('id', dbRaw('?::uuid', [documentId])),
+        owner.select('id', dbRaw('?', [documentId])),
       ])
     )
     .returning('document_id');

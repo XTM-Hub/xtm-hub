@@ -30,6 +30,6 @@ docs {
   Ensure cookie is defined in environment.
   Set id in operations to a section id of the draft, and pick an image file for part 0.
   Requires the PRODUCT_RELEASE feature flag, and a platform admin or a member holding the MANAGE_<PRODUCT> capability of the section's product on the XTM Platform Releases service.
-  Answers the path of the image, /productRelease/images/<document id>, to put in the description. Only PNG, JPEG, GIF
-  and WEBP are accepted. Refused with PRODUCT_RELEASE_SECTION_SHARED once the section is shared or the release is published.
+  Answers the path of the image, /productRelease/images/<encoded document id>, to put in the description. Only PNG, JPEG
+  and GIF of at most 5 MB are accepted. Refused with PRODUCT_RELEASE_SECTION_SHARED once the section is shared or the release is published.
 }

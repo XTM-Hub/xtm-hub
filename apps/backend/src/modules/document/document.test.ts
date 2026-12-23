@@ -8,6 +8,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { buildImageUpload } from '../../../tests/helper/image-upload.fixture';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
   contextSimpleUserSecondOrga,
@@ -80,6 +81,39 @@ describe('should call S3 to send file', () => {
     const callArguments = mockInsertFileInMinio?.mock?.calls?.[0]?.[0];
     expect(callArguments?.Bucket).toBe(expectedResult.Bucket);
     expect(callArguments?.Metadata).toMatchObject(expectedResult.Metadata);
+  });
+});
+
+describe('uploadNewFile', () => {
+  const STORED_MINIO_NAME = 'stored-picture';
+
+  beforeEach(() => {
+    vi.spyOn(MinIOClient, 'sendFile').mockResolvedValue({
+      minioName: STORED_MINIO_NAME,
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('should delete the stored file and rethrow when the document cannot be created', async () => {
+    // Given
+    vi.spyOn(
+      DocumentApp,
+      'createDocumentWithChildrenAndMetadata'
+    ).mockRejectedValue(new Error('insert failed'));
+    const deleteFile = vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
+
+    // When
+    const upload = DocumentHelper.uploadNewFile(
+      buildImageUpload(),
+      SERVICES.INSTANCES.INTEGRATIONS.ID
+    );
+
+    // Then
+    await expect(upload).rejects.toThrow('insert failed');
+    expect(deleteFile).toHaveBeenCalledExactlyOnceWith(STORED_MINIO_NAME);
   });
 });
 
