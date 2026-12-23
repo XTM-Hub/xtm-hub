@@ -467,7 +467,7 @@ describe('document visibility by id', () => {
       });
     });
 
-    it('should answer an unknown service instance like a hidden document', async () => {
+    it('should not return a document requested under an unknown service instance', async () => {
       // Given a user who is not a platform admin, whose restrictions depend on the service instance
       const { published } = await givenScene();
 
@@ -480,7 +480,7 @@ describe('document visibility by id', () => {
 
       // Then
       expect(errors?.[0]).toMatchObject({
-        message: NotFoundErrorCode.DocumentNotFound,
+        message: NotFoundErrorCode.ServiceDefinitionNotFound,
         extensions: { code: ErrorType.NotFound },
       });
       expect(data?.document ?? null).toBeNull();

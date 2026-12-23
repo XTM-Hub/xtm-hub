@@ -1049,28 +1049,16 @@ export const DocumentApp = {
 
   /**
    * The document, on its own service instance when that instance is visible to the caller. Unpublished only to
-   * someone allowed to see them there: a platform admin, or a holder of UPLOAD. An unknown service instance answers
-   * like a hidden document, the same as one the caller may not see.
+   * someone allowed to see them there: a platform admin, or a holder of UPLOAD.
    */
   loadReadableDocument: async (
     documentId: DocumentId,
     serviceInstanceId: ServiceInstanceId
   ) => {
-    let publishedOnly: boolean;
-    try {
-      publishedOnly = await isUserRestrictedToPublishedDocument(
-        requestContext.requireUser(),
-        serviceInstanceId
-      );
-    } catch (error) {
-      if (
-        error instanceof Error &&
-        error.message === ErrorCode.ServiceDefinitionNotFound
-      ) {
-        throw new Error(ErrorCode.DocumentNotFound, { cause: error });
-      }
-      throw error;
-    }
+    const publishedOnly = await isUserRestrictedToPublishedDocument(
+      requestContext.requireUser(),
+      serviceInstanceId
+    );
     const document = await DocumentDomain.loadDocumentBy(
       { id: documentId, service_instance_id: serviceInstanceId },
       { accessibleOnly: true, publishedOnly }
