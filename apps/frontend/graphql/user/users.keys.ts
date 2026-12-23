@@ -2,8 +2,13 @@ import {
   type PendingUsersQueryVariables,
   type UsersListQueryVariables,
   usePendingUsersQuery,
+  useUsersForPickerQuery,
   useUsersListQuery,
 } from '@graphql/generated';
+
+export const usersForPickerKeys = {
+  all: useUsersForPickerQuery.getRootKey,
+};
 
 export const pendingUsersKeys = {
   all: usePendingUsersQuery.getRootKey,

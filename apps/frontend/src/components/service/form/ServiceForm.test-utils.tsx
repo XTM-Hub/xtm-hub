@@ -204,7 +204,7 @@ export const renderServiceForm = <Values,>(
       },
     },
   } as ReturnType<typeof useUseCasesListQuery>);
-  // The members offered as authors.
+  // The authors offered
   vi.mocked(useOrganizationMembersForPickerQuery).mockReturnValue({
     data: { organizationMembers: { edges: [] } },
   } as unknown as ReturnType<typeof useOrganizationMembersForPickerQuery>);

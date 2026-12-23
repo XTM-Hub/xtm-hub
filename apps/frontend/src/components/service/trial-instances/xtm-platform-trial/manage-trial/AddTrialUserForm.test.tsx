@@ -28,6 +28,7 @@ import {
   organizationMembersForPickerKeys,
   organizationMembersForTrialPickerKeys,
 } from '@graphql/organization/organization.keys';
+import { usersForPickerKeys } from '@graphql/user/users.keys';
 import { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor } from '@testing-library/react';
 import { graphql, HttpResponse } from 'msw';
@@ -50,7 +51,7 @@ const bundleUserServiceGroupsResponse: BundleUserServiceGroupsQuery = {
   bundleUserServiceGroups: [],
 };
 
-// mockOrganizationMember defaults status to Expired; null = active user, labelled by plain email
+// The mock status defaults to Expired; null is an active user, labelled by plain email
 const usersResponse: OrganizationMembersForTrialPickerQuery = {
   __typename: 'Query',
   organizationMembers: mockOrganizationMemberConnection({
@@ -486,6 +487,7 @@ describe('AddTrialUserForm user search and invitations', () => {
       expect.arrayContaining([
         { queryKey: organizationMembersForPickerKeys.all() },
         { queryKey: organizationMembersForTrialPickerKeys.all() },
+        { queryKey: usersForPickerKeys.all() },
       ])
     );
   });

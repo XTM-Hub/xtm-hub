@@ -57,7 +57,7 @@ export const useTrialUserOptions = ({
     organizationId: organizationId ?? '',
     first: USERS_PAGE_SIZE,
     searchTerm: searchTerm || null,
-    // The organization of a trial is the selected one
+    // Checked on the selected organization, which is the one of the trial
     withStatus: canReadMemberStatus({
       hasCapability,
       hasOrganizationCapability,
@@ -74,7 +74,6 @@ export const useTrialUserOptions = ({
       queryKey: organizationMembersForTrialPickerKeys.list(usersVariables),
       enabled: canListOrganizationMembers(me, organizationId),
       placeholderData: keepPreviousData,
-      // An organization without a member list leaves the picker empty at once
       retry: retryUnlessOrganizationNotFound,
     }
   );

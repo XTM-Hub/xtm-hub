@@ -1,3 +1,20 @@
+# No guarded field: a refused one would fail the whole query
+query UsersForPicker($first: Int!, $searchTerm: String) {
+  users(
+    first: $first
+    orderBy: email
+    orderMode: asc
+    searchTerm: $searchTerm
+  ) {
+    edges {
+      node {
+        id
+        email
+      }
+    }
+  }
+}
+
 query PendingUsers(
   $first: Int!
   $after: ID

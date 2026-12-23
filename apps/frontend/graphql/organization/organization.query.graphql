@@ -86,8 +86,7 @@ query OrganizationMembers(
   }
 }
 
-# The options of the user pickers: never the status, which a member without
-# capability may not read and whose refusal would fail the whole query
+# No status: a refused one would fail the whole query
 query OrganizationMembersForPicker(
   $organizationId: OrganizationId!
   $first: Int!
@@ -107,8 +106,7 @@ query OrganizationMembersForPicker(
   }
 }
 
-# The trial user picker also reads the status, to warn when an expired member
-# is added, only for a reader who may read it (canReadMemberStatus)
+# withStatus only for a reader allowed to read it: a refusal fails the query
 query OrganizationMembersForTrialPicker(
   $organizationId: OrganizationId!
   $first: Int!

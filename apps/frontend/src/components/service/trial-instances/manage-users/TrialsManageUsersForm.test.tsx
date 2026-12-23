@@ -23,13 +23,11 @@ const OTHER_USER_ID = 'user-2';
 const OTHER_USER_EMAIL = 'other@filigran.io';
 const VALIDATE_LABEL = 'Utils.Validate';
 const ORGANIZATION_ID = 'organization-1';
-// The organizations testRender signs the user in with: its selected
-// organization, and its personal space
+// The organizations of the signed-in test user
 const SELECTED_ORGANIZATION_ID = 'org-test-456';
 const PERSONAL_SPACE_ID = 'mock_id';
 const LOADER_TEST_ID = 'loader';
-// The answer of organizationMembers for a personal space that is not the
-// user's, which a platform administrator reaches through its trial
+// The API's answer for a personal space that is not the user's
 const ORGANIZATION_NOT_FOUND = new Error('ORGANIZATION_NOT_FOUND');
 
 const USERS: OrganizationMembersForPickerQuery = {
@@ -132,7 +130,7 @@ vi.mock('@/components/Loader', () => ({
   default: () => <div data-testid="loader" />,
 }));
 
-// No search: as many members as a page of organizationMembers holds
+// The largest page the API answers
 const FIRST_LOAD_VARIABLES: OrganizationMembersForPickerQueryVariables = {
   organizationId: ORGANIZATION_ID,
   first: ORGANIZATION_MEMBERS_MAX_PAGE_SIZE,

@@ -15,10 +15,9 @@ const ACTIVE_USER = { id: 'user-1', email: 'active@filigran.io', status: null };
 const OTHER_USER = { id: 'user-2', email: 'other@filigran.io', status: null };
 const NEW_EMAIL = 'new@filigran.io';
 const ORGANIZATION_ID = 'org-1';
-// The personal space of the user testRenderHook signs in
+// The personal space of the signed-in test user
 const PERSONAL_SPACE_ID = 'mock_id';
-// The answer of organizationMembers for a personal space that is not the
-// user's, which a platform administrator may reach
+// The API's answer for a personal space that is not the user's
 const ORGANIZATION_NOT_FOUND = new Error('ORGANIZATION_NOT_FOUND');
 
 const graphqlMocks = vi.hoisted(() => ({
@@ -51,7 +50,7 @@ const renderUseTrialUserOptions = (
         organizationId,
         bundleUsers: [],
         canInviteUsers: true,
-        // Disables the organization domains query, covered by the form tests
+        // Disables the organization domains query
         canInviteOutsideOrganizationDomains: true,
       }),
     { me: generateMockUser(me) }

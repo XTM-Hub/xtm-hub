@@ -63,9 +63,7 @@ export const TrialsManageUsersForm = ({
   onCompleted,
 }: TrialsManageUsersFormProps) => {
   const { me } = useContext(PortalContext);
-  // The members of the organization of the trial, which a platform
-  // administrator may manage without being a member of it. No search: as many
-  // as a page holds.
+  // No search here: load as many members as a page holds
   const membersOrganizationId = organizationId ?? me?.selected_organization_id;
   const canListMembers = canListOrganizationMembers(me, membersOrganizationId);
   const { data: availableUsers, error: availableUsersError } =
@@ -79,8 +77,6 @@ export const TrialsManageUsersForm = ({
       {
         enabled: canListMembers,
         retry: retryUnlessOrganizationNotFound,
-        // The organization of a personal space has no member list: the form
-        // offers no one instead of reaching the error page
         throwOnError: throwOnFirstLoadErrorUnlessOrganizationNotFound,
       }
     );

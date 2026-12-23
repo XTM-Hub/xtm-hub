@@ -3,6 +3,8 @@ import testRender from '@/utils/test/test-render';
 import {
   OrganizationMembersForPickerQuery,
   OrganizationMembersForPickerQueryVariables,
+  PortalCapability,
+  UsersForPickerQueryVariables,
 } from '@graphql/generated';
 import { keepPreviousData } from '@tanstack/react-query';
 import { screen } from '@testing-library/react';
@@ -18,9 +20,10 @@ const DEFAULT_AUTHOR = {
   label: DEFAULT_AUTHOR_EMAIL,
 };
 const SEARCH_TERM = 'author';
+const ANY_USER_ID = 'user-3';
+const ANY_USER_EMAIL = 'outsider@example.com';
 const LOADING_MESSAGE = 'Utils.Loading';
-// The organizations testRender signs the user in with: its selected
-// organization, and its personal space
+// The organizations of the signed-in test user
 const SELECTED_ORGANIZATION_ID = 'org-test-456';
 const PERSONAL_SPACE_ID = 'mock_id';
 
@@ -46,6 +49,7 @@ const mocks = vi.hoisted(() => ({
   isLoading: false,
   isPlaceholderData: false,
   usersQuery: vi.fn(),
+  anyUsersQuery: vi.fn(),
 }));
 
 vi.mock('@graphql/generated', async (importOriginal) => {
@@ -53,6 +57,7 @@ vi.mock('@graphql/generated', async (importOriginal) => {
     await import('@/utils/test/mock-generated-query');
   return mockGeneratedQueryHooks(importOriginal, {
     useOrganizationMembersForPickerQuery: mocks.usersQuery,
+    useUsersForPickerQuery: mocks.anyUsersQuery,
   });
 });
 
@@ -88,6 +93,82 @@ describe('SelectUsersFormField', () => {
       isLoading: mocks.isLoading,
       isPlaceholderData: mocks.isPlaceholderData,
     }));
+    mocks.anyUsersQuery.mockImplementation(() => ({
+      data: {
+        users: {
+          edges: [{ node: { id: ANY_USER_ID, email: ANY_USER_EMAIL } }],
+        },
+      },
+      isLoading: false,
+      isPlaceholderData: false,
+    }));
+  });
+
+  it.each([
+    { space: 'an organization', organizationId: SELECTED_ORGANIZATION_ID },
+    { space: 'their personal space', organizationId: PERSONAL_SPACE_ID },
+  ])(
+    'should offer any user to a BYPASS reader when $space is selected',
+    async ({ organizationId }) => {
+      // Given
+      const { user } = testRender(
+        <SelectUsersFormField
+          label={LABEL}
+          onValueChange={vi.fn()}
+        />,
+        {
+          me: {
+            selected_organization_id: organizationId,
+            capabilities: [{ name: PortalCapability.Bypass }],
+          },
+        }
+      );
+
+      // When
+      await user.click(screen.getByRole('combobox', { name: LABEL }));
+
+      // Then
+      expect(
+        await screen.findByRole('option', { name: ANY_USER_EMAIL })
+      ).toBeInTheDocument();
+      expect({
+        anyUsers: mocks.anyUsersQuery.mock.lastCall?.[2].enabled,
+        members: lastQueryOptions().enabled,
+      }).toEqual({ anyUsers: true, members: false });
+    }
+  );
+
+  it('should search any user with the typed text when a BYPASS reader types', async () => {
+    // Given
+    const { user } = testRender(
+      <SelectUsersFormField
+        label={LABEL}
+        onValueChange={vi.fn()}
+      />,
+      { me: { capabilities: [{ name: PortalCapability.Bypass }] } }
+    );
+
+    // When
+    await user.type(screen.getByRole('combobox', { name: LABEL }), SEARCH_TERM);
+
+    // Then
+    const variables = mocks.anyUsersQuery.mock
+      .lastCall?.[1] as UsersForPickerQueryVariables;
+    expect(variables).toEqual({ first: 10, searchTerm: SEARCH_TERM });
+  });
+
+  it('should offer only the members when the reader does not hold BYPASS', async () => {
+    // Given
+    const { user } = renderSelectUsers();
+
+    // When
+    await user.click(screen.getByRole('combobox', { name: LABEL }));
+
+    // Then
+    expect(
+      await screen.findByRole('option', { name: AUTHOR_EMAIL })
+    ).toBeInTheDocument();
+    expect(mocks.anyUsersQuery.mock.lastCall?.[2].enabled).toBe(false);
   });
 
   it('should load the members when the selected organization is not a personal space', () => {

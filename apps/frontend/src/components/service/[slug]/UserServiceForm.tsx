@@ -55,7 +55,7 @@ interface UserServiceFormProps {
 
 const getUserOptionValue = ({ value }: { value: string }) => value;
 
-// The members offered to invite: a search narrows them
+// A search narrows the members offered
 const MEMBERS_PAGE_SIZE = 50;
 
 export const UserServiceForm = ({
@@ -234,8 +234,8 @@ export const UserServiceForm = ({
     );
   };
 
-  // The members of the organization of the subscription, which a platform
-  // administrator may manage without being a member of it
+  // A platform administrator may manage a subscription without being a member of
+  // its organization
   const membersOrganizationId = organizationId ?? me?.selected_organization_id;
   const canListMembers = canListOrganizationMembers(me, membersOrganizationId);
   const [usersSearchTerm, setUsersSearchTerm] = useState<string | null>(null);
@@ -253,8 +253,7 @@ export const UserServiceForm = ({
       // A search keeps the previous data, so the field never goes back to empty.
       placeholderData: keepPreviousData,
       retry: retryUnlessOrganizationNotFound,
-      // A failed first load reaches the error page, unless the organization
-      // has no member list; a failed background refetch keeps the options shown.
+      // A failed background refetch keeps the options shown
       throwOnError: throwOnFirstLoadErrorUnlessOrganizationNotFound,
     });
   const hasNoMemberList = isOrganizationNotFoundError(error);
@@ -291,7 +290,6 @@ export const UserServiceForm = ({
     [keptUsersOptions]
   );
 
-  // The form waits for the members before it renders, unless it lists none.
   if (canListMembers && !data && !hasNoMemberList) {
     return <Loader />;
   }
