@@ -14,7 +14,8 @@ export const isUserRestrictedToOwnOrganizationMembers = (
   ]);
 
 // The capabilities that read the account status of a member, ADMINISTRATE_ORGANIZATION and BYPASS implied
-// (AuthHelper.isUserAllowed). MANAGE_PLATFORM_REGISTRATION: the trial user picker warns when an expired member is added
+// (AuthHelper.isUserAllowed). MANAGE_PLATFORM_REGISTRATION: the trial user picker warns when an expired member is added.
+// The frontend asks for the status with the same ones (organization-member-picker.utils.ts): change them together
 const MEMBER_STATUS_CAPABILITIES = [
   OrganizationCapability.ManageAccess,
   OrganizationCapability.ManagePlatformRegistration,

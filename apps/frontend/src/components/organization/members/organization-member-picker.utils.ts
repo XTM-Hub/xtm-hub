@@ -1,8 +1,10 @@
+import type { Portal } from '@/components/me/AppPortalContext';
 import { PortalUser } from '@/components/me/portal-user.utils';
 import {
   retryUnlessUnauthenticated,
   throwOnFirstLoadError,
 } from '@/lib/query-client';
+import { OrganizationCapability, PortalCapability } from '@graphql/generated';
 
 // The most members a page of organizationMembers answers: the API brings a
 // larger page size down to it
@@ -14,6 +16,26 @@ export const ORGANIZATION_MEMBERS_MAX_PAGE_SIZE = 100;
 // tell apart. Copied from apps/backend/src, since the frontend image is built
 // from apps/frontend alone
 const ORGANIZATION_NOT_FOUND_ERROR = 'ORGANIZATION_NOT_FOUND';
+
+// The organization capabilities that read the status of a member, as
+// MEMBER_STATUS_CAPABILITIES of the API (organization.security.ts) does, where
+// ADMINISTRATE_ORGANIZATION is implied: change them together
+const MEMBER_STATUS_CAPABILITIES = [
+  OrganizationCapability.AdministrateOrganization,
+  OrganizationCapability.ManageAccess,
+  OrganizationCapability.ManagePlatformRegistration,
+];
+
+// Whether the user may read the status of the members of their selected
+// organization. A query that asks for it without this right fails as a whole
+export const canReadMemberStatus = ({
+  hasCapability,
+  hasOrganizationCapability,
+}: Pick<Portal, 'hasCapability' | 'hasOrganizationCapability'>): boolean =>
+  !!hasCapability?.(PortalCapability.Bypass) ||
+  MEMBER_STATUS_CAPABILITIES.some(
+    (capability) => !!hasOrganizationCapability?.(capability)
+  );
 
 // Whether a user picker can list the members of the organization.
 // organizationMembers refuses a personal space, whose only member is its

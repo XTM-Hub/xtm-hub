@@ -1,6 +1,7 @@
 import { PortalContext } from '@/components/me/AppPortalContext';
 import {
   canListOrganizationMembers,
+  canReadMemberStatus,
   retryUnlessOrganizationNotFound,
 } from '@/components/organization/members/organization-member-picker.utils';
 import { useKeepSelectedOptions } from '@/hooks/use-keep-selected-options';
@@ -43,7 +44,8 @@ export const useTrialUserOptions = ({
   canInviteOutsideOrganizationDomains,
 }: UseTrialUserOptionsParams) => {
   const t = useTranslate();
-  const { me } = useContext(PortalContext);
+  const { me, hasCapability, hasOrganizationCapability } =
+    useContext(PortalContext);
   const [searchTerm, setSearchTerm] = useState('');
   const [selectedValues, setSelectedValues] = useState<string[]>([]);
 
@@ -55,6 +57,11 @@ export const useTrialUserOptions = ({
     organizationId: organizationId ?? '',
     first: USERS_PAGE_SIZE,
     searchTerm: searchTerm || null,
+    // The organization of a trial is the selected one
+    withStatus: canReadMemberStatus({
+      hasCapability,
+      hasOrganizationCapability,
+    }),
   };
   const {
     data: usersData,

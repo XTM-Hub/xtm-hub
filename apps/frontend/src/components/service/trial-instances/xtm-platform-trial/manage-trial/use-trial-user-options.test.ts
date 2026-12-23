@@ -1,8 +1,13 @@
+import { PortalUser } from '@/components/me/portal-user.utils';
 import { toNewEmailEntry } from '@/components/service/trial-instances/xtm-platform-trial/manage-trial/manage-trial.const';
 import { useTrialUserOptions } from '@/components/service/trial-instances/xtm-platform-trial/manage-trial/use-trial-user-options';
 import { DEBOUNCE_TIME } from '@/utils/constant';
-import { testRenderHook } from '@/utils/test/test-render';
-import { OrganizationMembersForTrialPickerQueryVariables } from '@graphql/generated';
+import { generateMockUser, testRenderHook } from '@/utils/test/test-render';
+import {
+  OrganizationCapability,
+  OrganizationMembersForTrialPickerQueryVariables,
+  PortalCapability,
+} from '@graphql/generated';
 import { act } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -36,15 +41,20 @@ vi.mock('@/lib/graphql-client', () => ({
   portalGraphqlClient: { _mock: 'portalGraphqlClient' },
 }));
 
-const renderUseTrialUserOptions = (organizationId = ORGANIZATION_ID) =>
-  testRenderHook(() =>
-    useTrialUserOptions({
-      organizationId,
-      bundleUsers: [],
-      canInviteUsers: true,
-      // Disables the organization domains query, covered by the form tests
-      canInviteOutsideOrganizationDomains: true,
-    })
+const renderUseTrialUserOptions = (
+  organizationId = ORGANIZATION_ID,
+  me: Partial<PortalUser> = {}
+) =>
+  testRenderHook(
+    () =>
+      useTrialUserOptions({
+        organizationId,
+        bundleUsers: [],
+        canInviteUsers: true,
+        // Disables the organization domains query, covered by the form tests
+        canInviteOutsideOrganizationDomains: true,
+      }),
+    { me: generateMockUser(me) }
   );
 
 const search = (onUsersInputChange: (value: string) => void, value: string) => {
@@ -101,11 +111,79 @@ describe('useTrialUserOptions', () => {
         graphqlMocks.useOrganizationMembersForTrialPickerQuery.mock.lastCall
       ).toEqual([
         expect.anything(),
-        { organizationId, first: 50, searchTerm: null },
+        { organizationId, first: 50, searchTerm: null, withStatus: false },
         expect.objectContaining({ enabled: expected }),
       ]);
     }
   );
+
+  it('should list the members without asking for their status when the user holds no capability that reads it', () => {
+    // When
+    const { result } = renderUseTrialUserOptions();
+
+    // Then
+    const [, variables] =
+      graphqlMocks.useOrganizationMembersForTrialPickerQuery.mock.lastCall!;
+    expect({
+      withStatus: variables.withStatus,
+      emails: result.current.usersOptions.map(({ label }) => label),
+    }).toEqual({
+      withStatus: false,
+      emails: [ACTIVE_USER.email, OTHER_USER.email],
+    });
+  });
+
+  it.each([
+    {
+      holds: OrganizationCapability.AdministrateOrganization,
+      me: {
+        selected_org_capabilities: [
+          OrganizationCapability.AdministrateOrganization,
+        ],
+      },
+    },
+    {
+      holds: OrganizationCapability.ManageAccess,
+      me: {
+        selected_org_capabilities: [OrganizationCapability.ManageAccess],
+      },
+    },
+    {
+      holds: OrganizationCapability.ManagePlatformRegistration,
+      me: {
+        selected_org_capabilities: [
+          OrganizationCapability.ManagePlatformRegistration,
+        ],
+      },
+    },
+    {
+      holds: PortalCapability.Bypass,
+      me: { capabilities: [{ name: PortalCapability.Bypass }] },
+    },
+  ])(
+    'should ask for the status of the members when the user holds $holds',
+    ({ me }) => {
+      // When
+      renderUseTrialUserOptions(ORGANIZATION_ID, me);
+
+      // Then
+      const [, variables] =
+        graphqlMocks.useOrganizationMembersForTrialPickerQuery.mock.lastCall!;
+      expect(variables.withStatus).toBe(true);
+    }
+  );
+
+  it('should not ask for the status of the members when the user holds other organization capabilities only', () => {
+    // When
+    renderUseTrialUserOptions(ORGANIZATION_ID, {
+      selected_org_capabilities: [OrganizationCapability.ManageSubscription],
+    });
+
+    // Then
+    const [, variables] =
+      graphqlMocks.useOrganizationMembersForTrialPickerQuery.mock.lastCall!;
+    expect(variables.withStatus).toBe(false);
+  });
 
   it('should offer no member, without asking again, when the organization of the trial has no member list', () => {
     // Given
