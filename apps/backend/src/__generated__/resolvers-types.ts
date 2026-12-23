@@ -1327,6 +1327,8 @@ export type Mutation = {
   updateSubscription?: Maybe<SubscriptionModel>;
   updateVotableFeature: VotableFeature;
   updateVotingRound: VotingRound;
+  uploadProductReleaseMarketingImage: Scalars['String']['output'];
+  uploadProductReleaseSectionImage: Scalars['String']['output'];
   uploadUserPicture: User;
   upsertSaasManagerInstances: SaasManagerSyncResult;
   voteForFeature: Array<VotableFeature>;
@@ -1845,6 +1847,18 @@ export type MutationUpdateVotableFeatureArgs = {
 export type MutationUpdateVotingRoundArgs = {
   id: Scalars['VotingRoundId']['input'];
   input: UpdateVotingRoundInput;
+};
+
+
+export type MutationUploadProductReleaseMarketingImageArgs = {
+  document: Scalars['Upload']['input'];
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationUploadProductReleaseSectionImageArgs = {
+  document: Scalars['Upload']['input'];
+  id: Scalars['ID']['input'];
 };
 
 
@@ -5440,6 +5454,8 @@ export type MutationResolvers<ContextType = PortalContext, ParentType extends Re
   updateSubscription?: Resolver<Maybe<ResolversTypes['SubscriptionModel']>, ParentType, ContextType, RequireFields<MutationUpdateSubscriptionArgs, 'input' | 'subscription_id'>>;
   updateVotableFeature?: Resolver<ResolversTypes['VotableFeature'], ParentType, ContextType, RequireFields<MutationUpdateVotableFeatureArgs, 'id' | 'input'>>;
   updateVotingRound?: Resolver<ResolversTypes['VotingRound'], ParentType, ContextType, RequireFields<MutationUpdateVotingRoundArgs, 'id' | 'input'>>;
+  uploadProductReleaseMarketingImage?: Resolver<ResolversTypes['String'], ParentType, ContextType, RequireFields<MutationUploadProductReleaseMarketingImageArgs, 'document' | 'id'>>;
+  uploadProductReleaseSectionImage?: Resolver<ResolversTypes['String'], ParentType, ContextType, RequireFields<MutationUploadProductReleaseSectionImageArgs, 'document' | 'id'>>;
   uploadUserPicture?: Resolver<ResolversTypes['User'], ParentType, ContextType, RequireFields<MutationUploadUserPictureArgs, 'document'>>;
   upsertSaasManagerInstances?: Resolver<ResolversTypes['SaasManagerSyncResult'], ParentType, ContextType, RequireFields<MutationUpsertSaasManagerInstancesArgs, 'generatedAt' | 'instances'>>;
   voteForFeature?: Resolver<Array<ResolversTypes['VotableFeature']>, ParentType, ContextType, RequireFields<MutationVoteForFeatureArgs, 'feature_id'>>;

@@ -11,7 +11,7 @@ import {
   useUpdateProductReleaseMarketingMutation,
   useUpdateProductReleaseSectionMutation,
 } from '@graphql/generated';
-import { screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   ProductReleaseDescriptionMaxLength,
@@ -25,6 +25,20 @@ const { showSnackbarMock } = vi.hoisted(() => ({ showSnackbarMock: vi.fn() }));
 vi.mock('@/components/ui/snackbar/snackbar-store', () => ({
   showSnackbar: showSnackbarMock,
 }));
+
+const { uploadMarketingImageMock } = vi.hoisted(() => ({
+  uploadMarketingImageMock:
+    vi.fn<(id: string, file: File) => Promise<string>>(),
+}));
+
+vi.mock('./product-release-image-upload', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('./product-release-image-upload')>();
+  return {
+    ...actual,
+    uploadProductReleaseMarketingImage: uploadMarketingImageMock,
+  };
+});
 
 vi.mock('@graphql/generated', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@graphql/generated')>();
@@ -58,11 +72,14 @@ const MARKETING_TITLE = 'ProductRelease.Form.Title';
 const MARKETING_DESCRIPTION = 'ProductRelease.Description';
 const PUBLISH = 'ProductRelease.Publish.Action';
 const CONFIRM = 'Utils.Confirm';
+const CLOSE = 'Utils.Close';
 const RELEASE_TITLE = 'OpenCTI 6.8: automate your playbooks end to end';
 const RELEASE_DESCRIPTION = 'Playbooks now run from detection to response.';
 const NEW_RELEASE_TITLE = 'OpenCTI 6.9: faster investigations';
 const MARKETING_SAVE_ERROR = 'PRODUCT_RELEASE_PUBLISHED';
 const PUBLISH_ERROR = 'PRODUCT_RELEASE_SECTIONS_NOT_SHARED';
+const SAVE_IN_PROGRESS_ERROR = 'PRODUCT_RELEASE_SAVE_IN_PROGRESS';
+const IMAGE_REFUSED_ERROR = 'INVALID_IMAGE_FILE';
 const SHARED_SECTIONS = [
   makeSection(FiligranProduct.Opencti, { shared_at: SHARED_AT }),
   makeSection(FiligranProduct.Openaev, { shared_at: SHARED_AT }),
@@ -784,5 +801,172 @@ describe('ProductReleaseForm', () => {
         description: `Error.Server.${PUBLISH_ERROR}`,
       })
     );
+  });
+
+  describe('while an image is uploading', () => {
+    const IMAGE_URL =
+      '/productRelease/images/RG9jdW1lbnQ6N2IyZTNjNGQtNWU2Zi00YTcwLThjOGQtOWUwZjFhMmIzYzRk';
+
+    const findImageInput = () => {
+      const input =
+        document.querySelector<HTMLInputElement>('input[type="file"]');
+      if (!input) {
+        throw new Error('The marketing field has no image input');
+      }
+      return input;
+    };
+
+    const givenPendingUpload = async () => {
+      let resolveUpload: (url: string) => void = () => undefined;
+      uploadMarketingImageMock.mockReturnValue(
+        new Promise<string>((resolve) => {
+          resolveUpload = resolve;
+        })
+      );
+      const { user } = renderForm(SHARED_SECTIONS, [], {
+        managesMarketing: true,
+        marketing: { title: RELEASE_TITLE, description: RELEASE_DESCRIPTION },
+      });
+      await user.upload(
+        findImageInput(),
+        new File(['x'], 'diagram.png', { type: 'image/png' })
+      );
+      return { resolveUpload };
+    };
+
+    it('should disable Save draft and Publish when an image is uploading, until it is stored', async () => {
+      // Given
+      const { resolveUpload } = await givenPendingUpload();
+
+      // Then
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: SAVE_DRAFT })).toBeDisabled()
+      );
+      expect(screen.getByRole('button', { name: PUBLISH })).toBeDisabled();
+
+      // When
+      await act(async () => resolveUpload(IMAGE_URL));
+
+      // Then
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: SAVE_DRAFT })).toBeEnabled()
+      );
+      expect(screen.getByRole('button', { name: PUBLISH })).toBeEnabled();
+      expect(uploadMarketingImageMock).toHaveBeenCalledExactlyOnceWith(
+        'release-draft',
+        expect.any(File)
+      );
+    });
+
+    it('should lock the other product tabs when an image is uploading, until it is stored', async () => {
+      // Given
+      const { resolveUpload } = await givenPendingUpload();
+
+      // Then
+      await waitFor(() =>
+        expect(screen.getByRole('tab', { name: OPENAEV_TAB })).toBeDisabled()
+      );
+
+      // When
+      await act(async () => resolveUpload(IMAGE_URL));
+
+      // Then
+      await waitFor(() =>
+        expect(screen.getByRole('tab', { name: OPENAEV_TAB })).toBeEnabled()
+      );
+    });
+
+    it('should not start an upload when a save is running', async () => {
+      // Given
+      mockMutationHook(
+        vi.mocked(useUpdateProductReleaseMarketingMutation),
+        'success',
+        { isPending: true }
+      );
+      const { user } = renderForm(SHARED_SECTIONS, [], {
+        managesMarketing: true,
+        marketing: { title: RELEASE_TITLE, description: RELEASE_DESCRIPTION },
+      });
+
+      // When
+      await user.upload(
+        findImageInput(),
+        new File(['x'], 'diagram.png', { type: 'image/png' })
+      );
+
+      // Then
+      expect(uploadMarketingImageMock).not.toHaveBeenCalled();
+      await waitFor(() =>
+        expect(showSnackbarMock).toHaveBeenCalledWith({
+          severity: 'error',
+          title: 'Utils.Error',
+          description: `Error.Server.${SAVE_IN_PROGRESS_ERROR}`,
+        })
+      );
+    });
+
+    it('should keep the drawer open when an image is uploading, until it is stored', async () => {
+      // Given
+      const { resolveUpload } = await givenPendingUpload();
+
+      // Then
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: CLOSE })).toBeDisabled()
+      );
+
+      // When
+      await act(async () => resolveUpload(IMAGE_URL));
+
+      // Then
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: CLOSE })).toBeEnabled()
+      );
+    });
+
+    it('should show the reason the server refused the image when the upload fails', async () => {
+      // Given
+      uploadMarketingImageMock.mockRejectedValue(
+        new Error(IMAGE_REFUSED_ERROR)
+      );
+      const { user } = renderForm(SHARED_SECTIONS, [], {
+        managesMarketing: true,
+        marketing: { title: RELEASE_TITLE, description: RELEASE_DESCRIPTION },
+      });
+
+      // When
+      await user.upload(
+        findImageInput(),
+        new File(['x'], 'diagram.png', { type: 'image/png' })
+      );
+
+      // Then
+      await waitFor(() =>
+        expect(showSnackbarMock).toHaveBeenCalledWith({
+          severity: 'error',
+          title: 'Utils.Error',
+          description: `Error.Server.${IMAGE_REFUSED_ERROR}`,
+        })
+      );
+    });
+
+    it('should enable Save draft again when the upload fails', async () => {
+      // Given
+      uploadMarketingImageMock.mockRejectedValue(new Error('UPLOAD_FAILED'));
+      const { user } = renderForm(SHARED_SECTIONS, [], {
+        managesMarketing: true,
+        marketing: { title: RELEASE_TITLE, description: RELEASE_DESCRIPTION },
+      });
+
+      // When
+      await user.upload(
+        findImageInput(),
+        new File(['x'], 'diagram.png', { type: 'image/png' })
+      );
+
+      // Then
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: SAVE_DRAFT })).toBeEnabled()
+      );
+    });
   });
 });

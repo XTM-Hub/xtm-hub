@@ -47,11 +47,8 @@ const loadLinkedDocumentIdsExcept = (
     .where(OWNER_COLUMN_OF_IMAGE_LINK[linkTable], ownerId)
     .whereNotIn('document_id', keptDocumentIds);
 
-const updateFullySharedDraft = async (
-  id: ProductReleaseId,
-  changes: ProductReleaseMutator
-): Promise<ProductRelease | undefined> => {
-  const [productRelease] = await db<ProductRelease>('ProductRelease')
+const buildFullySharedDraftQuery = (id: ProductReleaseId) =>
+  db<ProductRelease>('ProductRelease')
     .where({ id, status: ProductReleaseStatus.Draft })
     .whereNotExists(
       db<ProductReleaseSection>('ProductReleaseSection')
@@ -61,10 +58,43 @@ const updateFullySharedDraft = async (
         ])
         .whereNull('ProductReleaseSection.shared_at')
         .select('ProductReleaseSection.id')
-    )
+    );
+
+const updateFullySharedDraft = async (
+  id: ProductReleaseId,
+  changes: ProductReleaseMutator
+): Promise<ProductRelease | undefined> => {
+  const [productRelease] = await buildFullySharedDraftQuery(id)
     .update(changes)
     .returning('*');
   return productRelease;
+};
+
+const buildEditableSectionQuery = (sectionId: ProductReleaseSectionId) =>
+  db<ProductReleaseSection>('ProductReleaseSection')
+    .where({ id: sectionId, shared_at: null })
+    .whereIn(
+      'product_release_id',
+      db<ProductRelease>('ProductRelease')
+        .where({ status: ProductReleaseStatus.Draft })
+        .select('id')
+    );
+
+const insertImageLinkOfOwner = async (
+  linkTable: keyof typeof OWNER_COLUMN_OF_IMAGE_LINK,
+  owner: Knex.QueryBuilder,
+  documentId: DocumentId
+): Promise<boolean> => {
+  const links = await db(linkTable)
+    .insert(
+      dbRaw('(??, ??) ?', [
+        OWNER_COLUMN_OF_IMAGE_LINK[linkTable],
+        'document_id',
+        owner.select('id', dbRaw('?', [documentId])),
+      ])
+    )
+    .returning('document_id');
+  return links.length > 0;
 };
 
 export interface ProductReleaseMarketing {
@@ -273,6 +303,36 @@ export const ProductReleaseDomain = {
       }))
     );
   },
+
+  insertImageLinkOfEditableSection: (
+    sectionId: ProductReleaseSectionId,
+    documentId: DocumentId
+  ): Promise<boolean> =>
+    insertImageLinkOfOwner(
+      'ProductReleaseSection_Document',
+      buildEditableSectionQuery(sectionId),
+      documentId
+    ),
+
+  checkSectionIsEditable: async (
+    sectionId: ProductReleaseSectionId
+  ): Promise<boolean> =>
+    !!(await buildEditableSectionQuery(sectionId).first('id')),
+
+  checkReleaseIsFullySharedDraft: async (
+    productReleaseId: ProductReleaseId
+  ): Promise<boolean> =>
+    !!(await buildFullySharedDraftQuery(productReleaseId).first('id')),
+
+  insertImageLinkOfFullySharedDraft: (
+    productReleaseId: ProductReleaseId,
+    documentId: DocumentId
+  ): Promise<boolean> =>
+    insertImageLinkOfOwner(
+      'ProductRelease_Document',
+      buildFullySharedDraftQuery(productReleaseId),
+      documentId
+    ),
 
   replaceSectionEpics: (
     id: ProductReleaseSectionId,

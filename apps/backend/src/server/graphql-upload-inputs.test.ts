@@ -81,6 +81,18 @@ const UPLOAD_INPUTS: Record<string, UploadInputClassification> = {
     appFile: 'src/modules/feature-voting/feature-voting.app.ts',
     behaviourTest: 'src/modules/feature-voting/feature-voting.app.test.ts',
   },
+  'Mutation.uploadProductReleaseSectionImage.document': {
+    kind: 'picture',
+    appFunction: 'ProductReleaseApp.uploadSectionImage',
+    appFile: 'src/modules/product-release/product-release.app.ts',
+    behaviourTest: 'src/modules/product-release/product-release.app.test.ts',
+  },
+  'Mutation.uploadProductReleaseMarketingImage.document': {
+    kind: 'picture',
+    appFunction: 'ProductReleaseApp.uploadMarketingImage',
+    appFile: 'src/modules/product-release/product-release.app.ts',
+    behaviourTest: 'src/modules/product-release/product-release.app.test.ts',
+  },
   'Mutation.createDocument.sourceDocument': {
     kind: 'not a picture',
     reason: 'the resource file (csv, json, archive...) is not an image',

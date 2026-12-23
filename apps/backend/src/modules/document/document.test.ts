@@ -8,6 +8,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { buildImageUpload } from '../../../tests/helper/image-upload.fixture';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
   contextSimpleUserSecondOrga,
@@ -22,6 +23,8 @@ import { DocumentId } from '../../model/kanel/public/Document';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { PortalContext } from '../../model/portal-context';
 import { MinIOClient } from '../../thirdparty/minio/client';
+import { ErrorCode } from '../../utils/error/error.code';
+import { PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE } from '../product-release/product-release.const';
 import { OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE } from '../shareable-resource/opencti/custom-dashboard/custom-dashboard.model';
 import {
   CsvFeed,
@@ -78,6 +81,39 @@ describe('should call S3 to send file', () => {
     const callArguments = mockInsertFileInMinio?.mock?.calls?.[0]?.[0];
     expect(callArguments?.Bucket).toBe(expectedResult.Bucket);
     expect(callArguments?.Metadata).toMatchObject(expectedResult.Metadata);
+  });
+});
+
+describe('uploadNewFile', () => {
+  const STORED_MINIO_NAME = 'stored-picture';
+
+  beforeEach(() => {
+    vi.spyOn(MinIOClient, 'sendFile').mockResolvedValue({
+      minioName: STORED_MINIO_NAME,
+    });
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it('should delete the stored file and rethrow when the document cannot be created', async () => {
+    // Given
+    vi.spyOn(
+      DocumentApp,
+      'createDocumentWithChildrenAndMetadata'
+    ).mockRejectedValue(new Error('insert failed'));
+    const deleteFile = vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
+
+    // When
+    const upload = DocumentHelper.uploadNewFile(
+      buildImageUpload(),
+      SERVICES.INSTANCES.INTEGRATIONS.ID
+    );
+
+    // Then
+    await expect(upload).rejects.toThrow('insert failed');
+    expect(deleteFile).toHaveBeenCalledExactlyOnceWith(STORED_MINIO_NAME);
   });
 });
 
@@ -276,5 +312,28 @@ describe('increment shared counter', () => {
       resource_id: documentId,
       resource_title: 'Csv Feed',
     });
+  });
+
+  it('should refuse to share a release image and send no telemetry event when the shared document is a release image', async () => {
+    // Given
+    const releaseImage = await TestHelper.document.create({
+      type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+      mime_type: 'image/png',
+      minio_name: 'release-image',
+    });
+    const telemetrySpy = vi
+      .spyOn(TelemetryApp, 'sendTelemetryEvent')
+      .mockResolvedValue();
+
+    // When
+    const share = documentResolver.Mutation.incrementShareNumberDocument(
+      {},
+      { documentId: releaseImage.id },
+      {}
+    );
+
+    // Then
+    await expect(share).rejects.toThrow(ErrorCode.DocumentNotFound);
+    expect(telemetrySpy).not.toHaveBeenCalled();
   });
 });

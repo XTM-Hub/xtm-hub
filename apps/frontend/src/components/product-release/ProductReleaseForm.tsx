@@ -3,6 +3,7 @@ import {
   productReleaseFormSchema,
   type ProductReleaseFormValues,
 } from '@/components/product-release/product-release-form.schema';
+import { type TrackImageUpload } from '@/components/product-release/product-release-image-upload';
 import { showProductReleaseError } from '@/components/product-release/product-release-snackbar';
 import {
   isProductReleaseMarketingEditable,
@@ -163,6 +164,23 @@ export const ProductReleaseForm = ({
 
   const isBusy = isSaving || isSavingMarketing || isPublishing;
 
+  const [pendingImageUploads, setPendingImageUploads] = useState(0);
+  const isUploadingImage = pendingImageUploads > 0;
+  const trackImageUpload: TrackImageUpload = async (startUpload) => {
+    setPendingImageUploads((count) => count + 1);
+    try {
+      if (isBusy) {
+        throw new Error('PRODUCT_RELEASE_SAVE_IN_PROGRESS');
+      }
+      return await startUpload();
+    } catch (error) {
+      showProductReleaseError(t, error);
+      throw error;
+    } finally {
+      setPendingImageUploads((count) => count - 1);
+    }
+  };
+
   const { dirtyFields } = form.formState;
   const watchedSections = useWatch({ control: form.control, name: 'sections' });
   const changedSections = sections.filter(
@@ -291,12 +309,23 @@ export const ProductReleaseForm = ({
 
   const canSaveDraft = isMarketingEditable || sectionsToSave.length > 0;
 
+  const getSaveDisabledReason = () => {
+    if (activeSection && !canSaveDraft) {
+      return readOnlyReason(activeSection);
+    }
+    if (isUploadingImage) {
+      return t('ProductRelease.Form.ImageUploading');
+    }
+    return undefined;
+  };
+  const saveDisabledReason = getSaveDisabledReason();
+
   const saveButton = (
     <Button
       {...analyticsId('release_draft_submit')}
       priority="secondary"
       type="submit"
-      disabled={!canSaveDraft || isBusy}>
+      disabled={!canSaveDraft || isBusy || isUploadingImage}>
       {t('ProductRelease.Form.SaveDraft')}
     </Button>
   );
@@ -310,6 +339,9 @@ export const ProductReleaseForm = ({
     }
     if (!title.trim() || !description.trim()) {
       return t('ProductRelease.Publish.MarketingIncomplete');
+    }
+    if (isUploadingImage) {
+      return t('ProductRelease.Form.ImageUploading');
     }
     return undefined;
   };
@@ -329,7 +361,7 @@ export const ProductReleaseForm = ({
   return (
     <DrawerContent
       size="md"
-      busy={isBusy}>
+      busy={isBusy || isUploadingImage}>
       <DrawerHeader
         title={t('ProductRelease.Form.SheetTitle')}
         closeLabel={t('Utils.Close')}
@@ -343,7 +375,11 @@ export const ProductReleaseForm = ({
       <Form {...form}>
         <DrawerBody asChild>
           <form onSubmit={form.handleSubmit(handleSubmit)}>
-            <ProductReleaseMarketingFields editable={isMarketingEditable} />
+            <ProductReleaseMarketingFields
+              productReleaseId={release.id}
+              editable={isMarketingEditable}
+              trackImageUpload={trackImageUpload}
+            />
             <Separator />
             {activeSection && (
               <section className="flex flex-col gap-4">
@@ -357,19 +393,34 @@ export const ProductReleaseForm = ({
                   value={activeSection.id}
                   onValueChange={setActiveSectionId}>
                   <TabsList>
-                    {sections.map((section) => (
-                      <TabsTrigger
-                        key={section.id}
-                        value={section.id}
-                        icon={FiligranProductMapping[section.product].logo}
-                        className={cn(
-                          'data-[state=active]:text-(--product-color)',
-                          FiligranProductMapping[section.product].colorClassName
-                        )}
-                        {...analyticsId('release_section_select')}>
-                        {t(`PlatformIdentifier.${section.product}`)}
-                      </TabsTrigger>
-                    ))}
+                    {sections.map((section) => {
+                      const isLockedByUpload =
+                        isUploadingImage && section.id !== activeSection.id;
+                      const tab = (
+                        <TabsTrigger
+                          key={section.id}
+                          value={section.id}
+                          disabled={isLockedByUpload}
+                          icon={FiligranProductMapping[section.product].logo}
+                          className={cn(
+                            'data-[state=active]:text-(--product-color)',
+                            FiligranProductMapping[section.product]
+                              .colorClassName
+                          )}
+                          {...analyticsId('release_section_select')}>
+                          {t(`PlatformIdentifier.${section.product}`)}
+                        </TabsTrigger>
+                      );
+                      return isLockedByUpload ? (
+                        <DisabledActionTooltip
+                          key={section.id}
+                          reason={t('ProductRelease.Form.ImageUploading')}>
+                          {tab}
+                        </DisabledActionTooltip>
+                      ) : (
+                        tab
+                      );
+                    })}
                   </TabsList>
                   {sections.map((section) => (
                     <TabsContent
@@ -382,6 +433,7 @@ export const ProductReleaseForm = ({
                           section,
                           editableProducts
                         )}
+                        trackImageUpload={trackImageUpload}
                       />
                       <div className="flex justify-end">
                         <ProductReleaseSectionShare
@@ -396,6 +448,7 @@ export const ProductReleaseForm = ({
                           epicCount={
                             watchedSections?.[section.id]?.epicIds?.length ?? 0
                           }
+                          isUploadingImage={isUploadingImage}
                           beforeShare={() => saveBeforeShare(section)}
                         />
                       </div>
@@ -406,8 +459,8 @@ export const ProductReleaseForm = ({
             )}
             <Separator className="mt-auto" />
             <DrawerFooter className="mt-0">
-              {activeSection && !canSaveDraft ? (
-                <DisabledActionTooltip reason={readOnlyReason(activeSection)}>
+              {saveDisabledReason ? (
+                <DisabledActionTooltip reason={saveDisabledReason}>
                   {saveButton}
                 </DisabledActionTooltip>
               ) : (

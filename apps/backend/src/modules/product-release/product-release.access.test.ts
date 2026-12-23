@@ -42,6 +42,14 @@ const UPDATE_PRODUCT_RELEASE_MARKETING = `mutation ($id: ID!, $title: String!, $
 const PUBLISH_PRODUCT_RELEASE = `mutation ($id: ID!, $title: String!, $description: String!) {
   publishProductRelease(id: $id, title: $title, description: $description) { title }
 }`;
+const UPLOAD_PRODUCT_RELEASE_SECTION_IMAGE = `mutation ($id: ID!, $document: Upload!) {
+  uploadProductReleaseSectionImage(id: $id, document: $document)
+}`;
+const UPLOAD_PRODUCT_RELEASE_MARKETING_IMAGE = `mutation ($id: ID!, $document: Upload!) {
+  uploadProductReleaseMarketingImage(id: $id, document: $document)
+}`;
+const IMAGE_URL =
+  '/productRelease/images/RG9jdW1lbnQ6NWYwYzFhMmItM2M0ZC00ZTVmLThhNmItN2M4ZDllMGYxYTJi';
 const SHARE_PRODUCT_RELEASE_SECTION = `mutation ($id: ID!) {
   shareProductReleaseSection(id: $id) { product }
 }`;
@@ -787,6 +795,179 @@ describe('publishProductRelease mutation', () => {
   });
 });
 
+const givenUploadVariables = async (id: string) => {
+  const { default: Upload } = await import('graphql-upload/Upload.mjs');
+  const document = new Upload();
+  document.resolve({
+    filename: 'diagram.png',
+    mimetype: 'image/png',
+    encoding: '7bit',
+    createReadStream: () => {
+      throw new Error('The image is not read');
+    },
+  });
+  return { id, document };
+};
+
+describe('uploadProductReleaseSectionImage mutation', () => {
+  TestHelper.expectAccessMatrix({
+    operation: UPLOAD_PRODUCT_RELEASE_SECTION_IMAGE,
+    guarded: () =>
+      vi
+        .spyOn(ProductReleaseApp, 'uploadSectionImage')
+        .mockResolvedValue(IMAGE_URL),
+    expected: TestHelper.releasesScene.refusedOutsideTheService,
+    prepare: async () => {
+      const scene = await buildScene();
+      return {
+        variables: await givenUploadVariables(
+          sectionOf(scene, FiligranProduct.Opencti).id
+        ),
+        expectedData: { uploadProductReleaseSectionImage: IMAGE_URL },
+        cleanup: scene.cleanup,
+      };
+    },
+  });
+});
+
+describe('uploadProductReleaseMarketingImage mutation', () => {
+  TestHelper.expectAccessMatrix({
+    operation: UPLOAD_PRODUCT_RELEASE_MARKETING_IMAGE,
+    guarded: () =>
+      vi
+        .spyOn(ProductReleaseApp, 'uploadMarketingImage')
+        .mockResolvedValue(IMAGE_URL),
+    expected: TestHelper.releasesScene.refusedOutsideTheService,
+    prepare: async () => {
+      const scene = await buildScene({ sharedAt: MARKETING_SHARED_AT });
+      return {
+        variables: await givenUploadVariables(scene.draft.id),
+        expectedData: { uploadProductReleaseMarketingImage: IMAGE_URL },
+        cleanup: scene.cleanup,
+      };
+    },
+  });
+});
+
+describe('release image uploads as a member of the releases service', () => {
+  const executeAsUser = TestHelper.useGraphqlAsUser();
+  const cleanups: Cleanup[] = [];
+
+  afterEach(async () => {
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      await cleanup();
+    }
+  });
+
+  it('should upload an image when the member manages the product of the section', async () => {
+    // Given
+    vi.spyOn(ProductReleaseApp, 'uploadSectionImage').mockResolvedValue(
+      IMAGE_URL
+    );
+    const scene = await buildScene();
+    cleanups.push(scene.cleanup);
+    const userId = await TestHelper.releasesScene.createMember(
+      scene,
+      ServiceRestriction.ManageOpencti
+    );
+
+    // When
+    const { data, errors } = await executeAsUser(
+      userId,
+      UPLOAD_PRODUCT_RELEASE_SECTION_IMAGE,
+      await givenUploadVariables(sectionOf(scene, FiligranProduct.Opencti).id)
+    );
+
+    // Then
+    expect(errors).toBeUndefined();
+    expect(data).toEqual({ uploadProductReleaseSectionImage: IMAGE_URL });
+  });
+
+  it('should upload an image to the release when the member holds MANAGE_MARKETING', async () => {
+    // Given
+    vi.spyOn(ProductReleaseApp, 'uploadMarketingImage').mockResolvedValue(
+      IMAGE_URL
+    );
+    const scene = await buildScene({ sharedAt: MARKETING_SHARED_AT });
+    cleanups.push(scene.cleanup);
+    const userId = await TestHelper.releasesScene.createMember(
+      scene,
+      ServiceRestriction.ManageMarketing
+    );
+
+    // When
+    const { data, errors } = await executeAsUser(
+      userId,
+      UPLOAD_PRODUCT_RELEASE_MARKETING_IMAGE,
+      await givenUploadVariables(scene.draft.id)
+    );
+
+    // Then
+    expect(errors).toBeUndefined();
+    expect(data).toEqual({ uploadProductReleaseMarketingImage: IMAGE_URL });
+  });
+
+  it.each([
+    {
+      label: 'the capability of another product',
+      capability: ServiceRestriction.ManageOpenaev,
+    },
+    {
+      label: 'MANAGE_MARKETING',
+      capability: ServiceRestriction.ManageMarketing,
+    },
+  ] as const)(
+    'should refuse to upload to the OpenCTI section with MISSING_CAPABILITY_ON_SERVICE when the member holds $label',
+    async ({ capability }) => {
+      // Given
+      const scene = await buildScene();
+      cleanups.push(scene.cleanup);
+      const userId = await TestHelper.releasesScene.createMember(
+        scene,
+        capability
+      );
+      const guarded = vi.spyOn(ProductReleaseApp, 'uploadSectionImage');
+
+      // When
+      const { errors } = await executeAsUser(
+        userId,
+        UPLOAD_PRODUCT_RELEASE_SECTION_IMAGE,
+        await givenUploadVariables(sectionOf(scene, FiligranProduct.Opencti).id)
+      );
+
+      // Then
+      expect(errors?.[0]?.message).toBe(
+        ForbiddenErrorCode.MissingCapabilityOnService
+      );
+      expect(guarded).not.toHaveBeenCalled();
+    }
+  );
+
+  it('should refuse to upload to the release with MISSING_CAPABILITY_ON_SERVICE when the member holds a product capability', async () => {
+    // Given
+    const scene = await buildScene({ sharedAt: MARKETING_SHARED_AT });
+    cleanups.push(scene.cleanup);
+    const userId = await TestHelper.releasesScene.createMember(
+      scene,
+      ServiceRestriction.ManageOpencti
+    );
+    const guarded = vi.spyOn(ProductReleaseApp, 'uploadMarketingImage');
+
+    // When
+    const { errors } = await executeAsUser(
+      userId,
+      UPLOAD_PRODUCT_RELEASE_MARKETING_IMAGE,
+      await givenUploadVariables(scene.draft.id)
+    );
+
+    // Then
+    expect(errors?.[0]?.message).toBe(
+      ForbiddenErrorCode.MissingCapabilityOnService
+    );
+    expect(guarded).not.toHaveBeenCalled();
+  });
+});
+
 describe('release marketing operations as a platform admin', () => {
   const executeAs = TestHelper.useGraphqlAs();
 
@@ -850,6 +1031,41 @@ describe('new product release operations when PRODUCT_RELEASE is disabled', () =
 
       // When
       const { errors } = await executeAs('platformAdmin', operation, variables);
+
+      // Then
+      expect(errors?.[0]?.message).toBe(NotFoundErrorCode.NotFound);
+      expect(spy).not.toHaveBeenCalled();
+    }
+  );
+});
+
+describe('release image uploads when PRODUCT_RELEASE is disabled', () => {
+  const executeAs = TestHelper.useGraphqlAs();
+
+  it.each([
+    {
+      operation: UPLOAD_PRODUCT_RELEASE_SECTION_IMAGE,
+      id: UNKNOWN_SECTION_ID,
+      guarded: () => vi.spyOn(ProductReleaseApp, 'uploadSectionImage'),
+    },
+    {
+      operation: UPLOAD_PRODUCT_RELEASE_MARKETING_IMAGE,
+      id: UNKNOWN_RELEASE_ID,
+      guarded: () => vi.spyOn(ProductReleaseApp, 'uploadMarketingImage'),
+    },
+  ])(
+    'should refuse $operation with NOT_FOUND when the caller is a platform admin',
+    async ({ operation, id, guarded }) => {
+      // Given
+      vi.spyOn(FeatureFlagUtil, 'isFeatureEnabled').mockReturnValue(false);
+      const spy = guarded();
+
+      // When
+      const { errors } = await executeAs(
+        'platformAdmin',
+        operation,
+        await givenUploadVariables(id)
+      );
 
       // Then
       expect(errors?.[0]?.message).toBe(NotFoundErrorCode.NotFound);

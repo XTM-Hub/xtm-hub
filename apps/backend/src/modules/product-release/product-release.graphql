@@ -53,6 +53,8 @@ type Mutation {
     description: String!
     epicIds: [ID!]!
   ): ProductReleaseSection!
+  uploadProductReleaseSectionImage(id: ID!, document: Upload!): String!
+  uploadProductReleaseMarketingImage(id: ID!, document: Upload!): String!
   updateProductReleaseMarketing(
     id: ID!
     title: String!

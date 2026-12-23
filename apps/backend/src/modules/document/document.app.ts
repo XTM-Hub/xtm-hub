@@ -1093,6 +1093,9 @@ export const DocumentApp = {
       documentId,
       []
     );
+    if (document.type === PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE) {
+      throw new Error(ErrorCode.DocumentNotFound);
+    }
     const documentWithCounters =
       await DocumentHelper.updateDocumentWithCounters(document);
     const { user, ip } = requestContext.get() ?? {};
