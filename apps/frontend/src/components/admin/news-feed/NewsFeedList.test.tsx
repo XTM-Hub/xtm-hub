@@ -202,6 +202,28 @@ describe('NewsFeedList', () => {
     );
   });
 
+  it('renders the product release label instead of a library label for a product release row', () => {
+    mocks.newsFeedItems = [
+      {
+        id: 'item-5',
+        title: 'Product release news',
+        type: NewsFeedItemType.ProductRelease,
+        creation_date: '2025-01-24T08:00:00.000Z',
+        tags: [],
+        is_deleted: false,
+        metadata: [],
+      },
+    ];
+
+    testRender(<NewsFeedList />);
+
+    const row = screen.getByText('Product release news').closest('tr')!;
+    expect(
+      within(row).getByText('NewsFeedAdminPage.ProductRelease')
+    ).toBeInTheDocument();
+    expect(within(row).queryByText('—')).not.toBeInTheDocument();
+  });
+
   it('renders the library label of a resource item', () => {
     testRender(<NewsFeedList />);
 

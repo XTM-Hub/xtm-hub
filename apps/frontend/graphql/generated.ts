@@ -1909,7 +1909,9 @@ export enum NewsFeedItemMetadataKey {
   DocumentId = 'document_id',
   ImageAlt = 'image_alt',
   ImageUrl = 'image_url',
+  ProductReleaseId = 'product_release_id',
   ProductVersion = 'product_version',
+  ProductVersions = 'product_versions',
   ReadMinutes = 'read_minutes',
   UrlPath = 'url_path'
 }
@@ -1917,6 +1919,7 @@ export enum NewsFeedItemMetadataKey {
 export enum NewsFeedItemType {
   BlogPost = 'BLOG_POST',
   GithubRelease = 'GITHUB_RELEASE',
+  ProductRelease = 'PRODUCT_RELEASE',
   ResourceCustomDashboard = 'RESOURCE_CUSTOM_DASHBOARD',
   ResourceCustomView = 'RESOURCE_CUSTOM_VIEW',
   ResourceIntegration = 'RESOURCE_INTEGRATION',
@@ -1939,6 +1942,7 @@ export enum NewsFeedUtmContent {
   Integration = 'integration',
   Other = 'other',
   Playbook = 'playbook',
+  ProductRelease = 'product_release',
   Scenario = 'scenario'
 }
 

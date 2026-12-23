@@ -1127,6 +1127,7 @@ enum NewsFeedItemType {
   RESOURCE_SCENARIO
   BLOG_POST
   GITHUB_RELEASE
+  PRODUCT_RELEASE
 }
 
 enum NewsFeedUtmMedium {
@@ -1139,6 +1140,7 @@ enum NewsFeedUtmContent {
   custom_view
   integration
   playbook
+  product_release
   scenario
   other
 }
@@ -1153,6 +1155,8 @@ enum NewsFeedItemMetadataKey {
   author_names
   read_minutes
   product_version
+  product_versions
+  product_release_id
 }
 
 type NewsFeedItemMetadata {

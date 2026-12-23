@@ -18,7 +18,9 @@ docs {
   Public endpoint, no auth required, rate limited per IP (60 requests per minute).
 
   itemId: id of a news feed item (UUID, not the Relay global id). Its type must have a destination builder,
-  today only BLOG_POST, built from the blog_post_slug metadata (appended to https://filigran.io/blog/).
+  BLOG_POST is built from the blog_post_slug metadata (appended to https://filigran.io/blog/), GITHUB_RELEASE from
+  the product_version metadata (release tag of the product repository, no utm parameter forwarded) and PRODUCT_RELEASE
+  from the product_release_id metadata (Hub releases page with ?releaseId=, utm parameters forwarded).
 
   Answers a 302 with Cache-Control: no-store:
   - to the destination built from the item type and metadata, e.g. https://filigran.io/blog/<slug>
