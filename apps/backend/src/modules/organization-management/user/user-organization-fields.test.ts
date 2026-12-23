@@ -108,7 +108,8 @@ const refusalsUnder = (errors: FormattedErrors | undefined, path: ErrorPath) =>
 const refusalOf = (fields: readonly string[], message: string) =>
   expect.arrayContaining(fields.map((field) => ({ message, field })));
 
-// A service and a service group of Filigran, where the target has a user service and belongs to the group
+// A service of Filigran, whose user service belongs to a member the scene creates, and a service group of Filigran the
+// target belongs to
 const createPaths = async (targetUserId: UserId, readerIds: UserId[]) => {
   const service = await TestHelper.userServiceScene.create();
   const group = await TestHelper.serviceInstanceWithGroup.createSubscribed();
@@ -445,4 +446,44 @@ describe('guarded User field resolvers - organization of the user', () => {
       expect(outcome).toBe('answered');
     }
   );
+});
+
+describe('guarded User fields of a pending user', () => {
+  const executeAsUser = TestHelper.useGraphqlAsUser();
+
+  it('should refuse the guarded fields when an administrator of the organization lists a pending user', async () => {
+    // Given a member of SECOND ORGA waiting to join Filigran, and an administrator of Filigran
+    const reader = await insertMember(FILIGRAN_ID, [
+      OrganizationCapability.AdministrateOrganization,
+    ]);
+    const pending = await insertMember(SECOND_ORGANIZATION_ID);
+    const request = {
+      user_id: pending.user.id,
+      organization_id: FILIGRAN_ID,
+    };
+    await TestHelper.user_OrganizationPending.create(request);
+
+    try {
+      // When
+      const { errors } = await executeAsUser(
+        reader.user.id,
+        `query ($searchTerm: String) {
+          pendingUsers(first: 1, orderBy: email, orderMode: asc, searchTerm: $searchTerm) {
+            edges { node { ${USER_SELECTION} country disabled last_login status invitation_date } }
+          }
+        }`,
+        { searchTerm: pending.user.email }
+      );
+
+      // Then
+      const userPath = ['pendingUsers', 'edges', 0, 'node'];
+      expect(
+        refusalsUnder(errors as unknown as FormattedErrors, userPath)
+      ).toEqual(refusalOf(GUARDED_FIELDS, ROLE_REQUIREMENTS_NOT_MET_MESSAGE));
+    } finally {
+      await TestHelper.user_OrganizationPending.delete(request);
+      await pending.cleanup();
+      await reader.cleanup();
+    }
+  });
 });

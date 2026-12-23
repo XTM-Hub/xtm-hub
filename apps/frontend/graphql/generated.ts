@@ -3817,17 +3817,21 @@ export enum UseCaseOrdering {
 
 export type User = Node & {
   __typename?: 'User';
+  /** Same access rule as User.country. */
   capabilities: Maybe<Array<Capability>>;
   /**
    * Visible to the user themselves, or to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on their selected
    * organization when the user is a member of it, or with BYPASS. The same rule applies to organizations,
    * organization_capabilities, capabilities, roles_portal and selected_org_capabilities.
+   * Apart from those two cases, it is not available for users who are not yet, or no longer, members of the selected
+   * organization.
    * A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
    */
   country: Maybe<Scalars['String']['output']>;
   /**
    * Visible to a reader with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on their selected organization when the user is a
    * member of it, or with BYPASS. The same rule applies to last_login, status and invitation_date.
+   * This is the rule of User.country, except that reading one's own account gives no access by itself.
    * Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
    */
   disabled: Maybe<Scalars['Boolean']['output']>;
@@ -3835,20 +3839,31 @@ export type User = Node & {
   first_name: Maybe<Scalars['String']['output']>;
   has_replied_satisfaction: Maybe<HasRepliedSatisfaction>;
   id: Scalars['ID']['output'];
-  /** Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. */
+  /**
+   * Same access rule as User.disabled.
+   * Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+   */
   invitation_date: Maybe<Scalars['Date']['output']>;
-  /** Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. */
+  /**
+   * Same access rule as User.disabled.
+   * Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+   */
   last_login: Maybe<Scalars['Date']['output']>;
   last_name: Maybe<Scalars['String']['output']>;
+  /** Same access rule as User.country. */
   organization_capabilities: Maybe<Array<OrganizationCapabilities>>;
+  /** Same access rule as User.country. */
   organizations: Maybe<Array<Organization>>;
   pending_organization_id: Maybe<Scalars['OrganizationId']['output']>;
   picture: Maybe<Scalars['String']['output']>;
+  /** Same access rule as User.country. */
   roles_portal: Maybe<Array<RolePortal>>;
   selected_language: Maybe<Scalars['String']['output']>;
+  /** Same access rule as User.country. */
   selected_org_capabilities: Maybe<Array<OrganizationCapability>>;
   selected_organization_id: Maybe<Scalars['OrganizationId']['output']>;
   /**
+   * Same access rule as User.disabled.
    * Nullable: a refused read answers null and adds a ForbiddenAccess error, without failing the whole query. The trial
    * user picker reads the status of the members of an organization with OrganizationMember.status.
    */
