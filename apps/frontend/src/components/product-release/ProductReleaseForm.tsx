@@ -167,12 +167,15 @@ export const ProductReleaseForm = ({
   const [pendingImageUploads, setPendingImageUploads] = useState(0);
   const isUploadingImage = pendingImageUploads > 0;
   const trackImageUpload: TrackImageUpload = async (startUpload) => {
-    if (isBusy) {
-      throw new Error('PRODUCT_RELEASE_SAVE_IN_PROGRESS');
-    }
     setPendingImageUploads((count) => count + 1);
     try {
+      if (isBusy) {
+        throw new Error('PRODUCT_RELEASE_SAVE_IN_PROGRESS');
+      }
       return await startUpload();
+    } catch (error) {
+      showProductReleaseError(t, error);
+      throw error;
     } finally {
       setPendingImageUploads((count) => count - 1);
     }
@@ -358,7 +361,7 @@ export const ProductReleaseForm = ({
   return (
     <DrawerContent
       size="md"
-      busy={isBusy}>
+      busy={isBusy || isUploadingImage}>
       <DrawerHeader
         title={t('ProductRelease.Form.SheetTitle')}
         closeLabel={t('Utils.Close')}

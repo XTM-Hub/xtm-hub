@@ -53,6 +53,7 @@ mutation UploadProductReleaseSectionImage($id: ID!, $document: Upload!) {
 mutation UploadProductReleaseMarketingImage($id: ID!, $document: Upload!) {
   uploadProductReleaseMarketingImage(id: $id, document: $document)
 }
+
 mutation ShareProductReleaseSection($id: ID!) {
   shareProductReleaseSection(id: $id) {
     ...ProductReleaseSectionFields

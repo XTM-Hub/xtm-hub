@@ -396,6 +396,7 @@
       "PRODUCT_RELEASE_SECTION_DESCRIPTION_REQUIRED": "この製品セクションを共有するには説明が必要です。",
       "PRODUCT_RELEASE_SECTION_EPIC_REQUIRED": "この製品セクションを共有するには、少なくとも1つのエピックが必要です。",
       "PRODUCT_RELEASE_FIRST_SHARE_BASELINE_MISSING": "リリースのベースラインが設定されていません。管理者にお問い合わせください。",
+      "PRODUCT_RELEASE_SAVE_IN_PROGRESS": "保存中です。完了するまで画像を追加しないでください。",
       "SSO_GROUP_ROLE_PORTAL_NOT_FOUND": "SSOグループのマッピングが見つかりません",
       "SSO_GROUP_ROLE_PORTAL_ALREADY_EXISTS": "このSSOグループはすでにこのロールにマッピングされています",
       "ROLE_PORTAL_NOT_FOUND": "ロールが見つかりません",

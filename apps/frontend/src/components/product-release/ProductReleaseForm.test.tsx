@@ -72,11 +72,14 @@ const MARKETING_TITLE = 'ProductRelease.Form.Title';
 const MARKETING_DESCRIPTION = 'ProductRelease.Description';
 const PUBLISH = 'ProductRelease.Publish.Action';
 const CONFIRM = 'Utils.Confirm';
+const CLOSE = 'Utils.Close';
 const RELEASE_TITLE = 'OpenCTI 6.8: automate your playbooks end to end';
 const RELEASE_DESCRIPTION = 'Playbooks now run from detection to response.';
 const NEW_RELEASE_TITLE = 'OpenCTI 6.9: faster investigations';
 const MARKETING_SAVE_ERROR = 'PRODUCT_RELEASE_PUBLISHED';
 const PUBLISH_ERROR = 'PRODUCT_RELEASE_SECTIONS_NOT_SHARED';
+const SAVE_IN_PROGRESS_ERROR = 'PRODUCT_RELEASE_SAVE_IN_PROGRESS';
+const IMAGE_REFUSED_ERROR = 'INVALID_IMAGE_FILE';
 const SHARED_SECTIONS = [
   makeSection(FiligranProduct.Opencti, { shared_at: SHARED_AT }),
   makeSection(FiligranProduct.Openaev, { shared_at: SHARED_AT }),
@@ -893,6 +896,57 @@ describe('ProductReleaseForm', () => {
 
       // Then
       expect(uploadMarketingImageMock).not.toHaveBeenCalled();
+      await waitFor(() =>
+        expect(showSnackbarMock).toHaveBeenCalledWith({
+          severity: 'error',
+          title: 'Utils.Error',
+          description: `Error.Server.${SAVE_IN_PROGRESS_ERROR}`,
+        })
+      );
+    });
+
+    it('should not let the drawer close until the image is stored', async () => {
+      // Given
+      const { resolveUpload } = await givenPendingUpload();
+
+      // Then
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: CLOSE })).toBeDisabled()
+      );
+
+      // When
+      await act(async () => resolveUpload(IMAGE_URL));
+
+      // Then
+      await waitFor(() =>
+        expect(screen.getByRole('button', { name: CLOSE })).toBeEnabled()
+      );
+    });
+
+    it('should show the reason the server refused the image', async () => {
+      // Given
+      uploadMarketingImageMock.mockRejectedValue(
+        new Error(IMAGE_REFUSED_ERROR)
+      );
+      const { user } = renderForm(SHARED_SECTIONS, [], {
+        managesMarketing: true,
+        marketing: { title: RELEASE_TITLE, description: RELEASE_DESCRIPTION },
+      });
+
+      // When
+      await user.upload(
+        findImageInput(),
+        new File(['x'], 'diagram.png', { type: 'image/png' })
+      );
+
+      // Then
+      await waitFor(() =>
+        expect(showSnackbarMock).toHaveBeenCalledWith({
+          severity: 'error',
+          title: 'Utils.Error',
+          description: `Error.Server.${IMAGE_REFUSED_ERROR}`,
+        })
+      );
     });
 
     it('should enable Save draft again when the upload fails', async () => {
