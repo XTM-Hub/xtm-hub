@@ -1,9 +1,13 @@
 import config from 'config';
-import { FileUpload } from 'graphql-upload/processRequest.mjs';
-import { Readable } from 'stream';
 import { v4 as uuidv4 } from 'uuid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { WEBP_CONTENT } from '../../../tests/helper/image-upload.fixture';
+import {
+  buildImageUpload,
+  HTML_CONTENT,
+  PNG_CONTENT,
+  SVG_CONTENT,
+  WEBP_CONTENT,
+} from '../../../tests/helper/image-upload.fixture';
 import type { Cleanup } from '../../../tests/helper/test.helper';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
@@ -31,7 +35,6 @@ import {
   UnknownErrorCode,
 } from '../../utils/error/error.code';
 import { assertUuid } from '../../utils/uuid.util';
-import { Upload } from '../document/document.uploads.helper';
 import { DocumentDomain } from '../document/domain/document.domain';
 import { ProductReleaseApp } from './product-release.app';
 import {
@@ -1552,26 +1555,9 @@ describe('shareSection', () => {
 });
 
 describe('image upload', () => {
-  const PNG_BYTES = Buffer.from([
-    0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00,
-  ]);
-  const SVG_BYTES = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>');
   const STORED_MINIO_NAME = 'stored-release-image';
 
   const createdReleaseIds: ProductReleaseId[] = [];
-
-  const givenUpload = (
-    mimetype = 'image/png',
-    bytes: Buffer = PNG_BYTES
-  ): Upload => {
-    const file = {
-      filename: 'diagram.png',
-      mimetype,
-      encoding: '7bit',
-      createReadStream: () => Readable.from([bytes]),
-    } as FileUpload;
-    return { file, promise: Promise.resolve(file) };
-  };
 
   const givenRelease = async (sharedAt: (Date | null)[]) => {
     const release = await TestHelper.productRelease.create({
@@ -1601,7 +1587,7 @@ describe('image upload', () => {
   beforeEach(() => {
     vi.spyOn(MinIOClient, 'sendFile').mockResolvedValue({
       minioName: STORED_MINIO_NAME,
-    } as Awaited<ReturnType<typeof MinIOClient.sendFile>>);
+    });
   });
 
   afterEach(async () => {
@@ -1624,7 +1610,7 @@ describe('image upload', () => {
       // When
       const url = await ProductReleaseApp.uploadSectionImage(
         section!.id,
-        givenUpload()
+        buildImageUpload()
       );
 
       // Then
@@ -1649,7 +1635,10 @@ describe('image upload', () => {
       } = await givenRelease([null]);
 
       // When
-      await ProductReleaseApp.uploadSectionImage(section!.id, givenUpload());
+      await ProductReleaseApp.uploadSectionImage(
+        section!.id,
+        buildImageUpload()
+      );
 
       // Then
       const [file] = vi.mocked(MinIOClient.sendFile).mock.calls[0]!;
@@ -1681,7 +1670,7 @@ describe('image upload', () => {
       // When
       const upload = ProductReleaseApp.uploadSectionImage(
         section!.id,
-        givenUpload()
+        buildImageUpload()
       );
 
       // Then
@@ -1720,7 +1709,7 @@ describe('image upload', () => {
         // When
         const upload = ProductReleaseApp.uploadSectionImage(
           sectionId,
-          givenUpload()
+          buildImageUpload()
         );
 
         // Then
@@ -1734,7 +1723,7 @@ describe('image upload', () => {
       {
         label: 'an SVG',
         mimetype: 'image/svg+xml',
-        bytes: SVG_BYTES,
+        bytes: SVG_CONTENT,
       },
       {
         label: 'a WebP image',
@@ -1744,7 +1733,7 @@ describe('image upload', () => {
       {
         label: 'a file whose bytes are not a picture',
         mimetype: 'image/png',
-        bytes: Buffer.from('not a picture'),
+        bytes: HTML_CONTENT,
       },
     ])('should refuse $label before storing anything', async (data) => {
       // Given
@@ -1755,7 +1744,7 @@ describe('image upload', () => {
       // When
       const upload = ProductReleaseApp.uploadSectionImage(
         section!.id,
-        givenUpload(data.mimetype, data.bytes)
+        buildImageUpload({ mimetype: data.mimetype, content: data.bytes })
       );
 
       // Then
@@ -1764,34 +1753,63 @@ describe('image upload', () => {
       );
       expect(MinIOClient.sendFile).not.toHaveBeenCalled();
     });
-  });
 
-  it('should refuse an image over the size limit and keep no image', async () => {
-    // Given
-    const {
-      sections: [section],
-    } = await givenRelease([null]);
-    vi.spyOn(MinIOClient, 'sendFile').mockImplementation(async (file) => {
-      for await (const chunk of file.createReadStream()) {
-        void chunk;
-      }
-      return { minioName: STORED_MINIO_NAME };
+    describe('with an image of the size limit', () => {
+      const consumeUploadedFile = () =>
+        vi.spyOn(MinIOClient, 'sendFile').mockImplementation(async (file) => {
+          for await (const chunk of file.createReadStream()) {
+            void chunk;
+          }
+          return { minioName: STORED_MINIO_NAME };
+        });
+
+      it('should accept an image of exactly the size limit', async () => {
+        // Given
+        const {
+          sections: [section],
+        } = await givenRelease([null]);
+        consumeUploadedFile();
+        const image = Buffer.concat([
+          PNG_CONTENT,
+          Buffer.alloc(ProductReleaseImageMaxBytes - PNG_CONTENT.length),
+        ]);
+
+        // When
+        const url = await ProductReleaseApp.uploadSectionImage(
+          section!.id,
+          buildImageUpload({ content: image })
+        );
+
+        // Then
+        const [imageId] = await loadImageIds();
+        expect(url).toBe(productReleaseImageUrl(imageId!));
+      });
+
+      it('should refuse an image over the size limit and keep no image', async () => {
+        // Given
+        const {
+          sections: [section],
+        } = await givenRelease([null]);
+        consumeUploadedFile();
+        vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
+        const oversized = Buffer.concat([
+          PNG_CONTENT,
+          Buffer.alloc(ProductReleaseImageMaxBytes),
+        ]);
+
+        // When
+        const upload = ProductReleaseApp.uploadSectionImage(
+          section!.id,
+          buildImageUpload({ content: oversized })
+        );
+
+        // Then
+        await expect(upload).rejects.toThrow(
+          BadRequestErrorCode.InvalidImageFile
+        );
+        expect(await loadImageIds()).toEqual([]);
+      });
     });
-    vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
-    const oversized = Buffer.concat([
-      PNG_BYTES,
-      Buffer.alloc(ProductReleaseImageMaxBytes),
-    ]);
-
-    // When
-    const upload = ProductReleaseApp.uploadSectionImage(
-      section!.id,
-      givenUpload('image/png', oversized)
-    );
-
-    // Then
-    await expect(upload).rejects.toThrow(BadRequestErrorCode.InvalidImageFile);
-    expect(await loadImageIds()).toEqual([]);
   });
 
   describe('uploadMarketingImage', () => {
@@ -1802,7 +1820,7 @@ describe('image upload', () => {
       // When
       const url = await ProductReleaseApp.uploadMarketingImage(
         release.id,
-        givenUpload()
+        buildImageUpload()
       );
 
       // Then
@@ -1839,7 +1857,7 @@ describe('image upload', () => {
       // When
       const upload = ProductReleaseApp.uploadMarketingImage(
         release.id,
-        givenUpload()
+        buildImageUpload()
       );
 
       // Then
@@ -1858,7 +1876,7 @@ describe('image upload', () => {
       // When
       const upload = ProductReleaseApp.uploadMarketingImage(
         release.id,
-        givenUpload()
+        buildImageUpload()
       );
 
       // Then
@@ -1869,7 +1887,7 @@ describe('image upload', () => {
     });
   });
 
-  describe('updateSection', () => {
+  describe('updateSection image clean-up', () => {
     it('should delete the image the saved description no longer shows', async () => {
       // Given
       vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
@@ -1878,9 +1896,12 @@ describe('image upload', () => {
       } = await givenRelease([null]);
       const keptUrl = await ProductReleaseApp.uploadSectionImage(
         section!.id,
-        givenUpload()
+        buildImageUpload()
       );
-      await ProductReleaseApp.uploadSectionImage(section!.id, givenUpload());
+      await ProductReleaseApp.uploadSectionImage(
+        section!.id,
+        buildImageUpload()
+      );
       const [keptId] = extractProductReleaseImageIds(keptUrl);
 
       // When

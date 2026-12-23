@@ -706,7 +706,7 @@ export const DocumentHelper = {
     document: Upload,
     serviceInstanceId: ServiceInstanceId,
     minioName: string,
-    type: 'service_picture' | typeof PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE
+    type: string
   ) => {
     const user = requestContext.requireUser();
     const data: FullDocumentMutator = {

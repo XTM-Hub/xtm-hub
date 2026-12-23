@@ -47,7 +47,8 @@ const UPLOAD_PRODUCT_RELEASE_SECTION_IMAGE = `mutation ($id: ID!, $document: Upl
 const UPLOAD_PRODUCT_RELEASE_MARKETING_IMAGE = `mutation ($id: ID!, $document: Upload!) {
   uploadProductReleaseMarketingImage(id: $id, document: $document)
 }`;
-const IMAGE_URL = '/productRelease/images/5f0c1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b';
+const IMAGE_URL =
+  '/productRelease/images/RG9jdW1lbnQ6NWYwYzFhMmItM2M0ZC00ZTVmLThhNmItN2M4ZDllMGYxYTJi';
 const SHARE_PRODUCT_RELEASE_SECTION = `mutation ($id: ID!) {
   shareProductReleaseSection(id: $id) { product }
 }`;

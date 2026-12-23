@@ -202,21 +202,24 @@ const uploadImage = async (
     storedUpload,
     XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID
   );
-  const documentId = await withTransaction(async () => {
-    const document = await DocumentHelper.createUploadedDocument(
-      storedUpload,
-      XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID,
-      minioName,
-      PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE
-    );
-    if (!(await insertLink(document.id))) {
-      throw new Error(await loadRefusalCode());
-    }
-    return document.id;
-  }).catch(async (error: unknown) => {
+  let documentId: DocumentId;
+  try {
+    documentId = await withTransaction(async () => {
+      const document = await DocumentHelper.createUploadedDocument(
+        storedUpload,
+        XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID,
+        minioName,
+        PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE
+      );
+      if (!(await insertLink(document.id))) {
+        throw new Error(await loadRefusalCode());
+      }
+      return document.id;
+    });
+  } catch (error) {
     await DocumentHelper.deleteObsoleteFiles([minioName]);
     throw error;
-  });
+  }
   if (!(await isOwnerOpen())) {
     await DocumentDomain.deleteDocuments([documentId]);
     await DocumentHelper.deleteObsoleteFiles([minioName]);
@@ -347,7 +350,7 @@ export const ProductReleaseApp = {
       upload,
       (documentId) =>
         ProductReleaseDomain.insertImageLinkOfEditableSection(id, documentId),
-      () => ProductReleaseDomain.hasEditableSection(id),
+      () => ProductReleaseDomain.checkSectionIsEditable(id),
       () => loadSectionRefusalCode(id)
     ),
 
@@ -356,7 +359,7 @@ export const ProductReleaseApp = {
       upload,
       (documentId) =>
         ProductReleaseDomain.insertImageLinkOfFullySharedDraft(id, documentId),
-      () => ProductReleaseDomain.hasFullySharedDraft(id),
+      () => ProductReleaseDomain.checkReleaseIsFullySharedDraft(id),
       () => loadMarketingRefusalCode(id)
     ),
 

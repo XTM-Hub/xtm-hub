@@ -295,12 +295,12 @@ export const ProductReleaseDomain = {
       documentId
     ),
 
-  hasEditableSection: async (
+  checkSectionIsEditable: async (
     sectionId: ProductReleaseSectionId
   ): Promise<boolean> =>
     !!(await buildEditableSectionQuery(sectionId).first('id')),
 
-  hasFullySharedDraft: async (
+  checkReleaseIsFullySharedDraft: async (
     productReleaseId: ProductReleaseId
   ): Promise<boolean> =>
     !!(await buildFullySharedDraftQuery(productReleaseId).first('id')),
