@@ -855,6 +855,46 @@ describe('ProductReleaseForm', () => {
       );
     });
 
+    it('should lock the other product tabs until the image is stored', async () => {
+      // Given
+      const { resolveUpload } = await givenPendingUpload();
+
+      // Then
+      await waitFor(() =>
+        expect(screen.getByRole('tab', { name: OPENAEV_TAB })).toBeDisabled()
+      );
+
+      // When
+      await act(async () => resolveUpload(IMAGE_URL));
+
+      // Then
+      await waitFor(() =>
+        expect(screen.getByRole('tab', { name: OPENAEV_TAB })).toBeEnabled()
+      );
+    });
+
+    it('should not start an upload while a save is running', async () => {
+      // Given
+      mockMutationHook(
+        vi.mocked(useUpdateProductReleaseMarketingMutation),
+        'success',
+        { isPending: true }
+      );
+      const { user } = renderForm(SHARED_SECTIONS, [], {
+        managesMarketing: true,
+        marketing: { title: RELEASE_TITLE, description: RELEASE_DESCRIPTION },
+      });
+
+      // When
+      await user.upload(
+        findImageInput(),
+        new File(['x'], 'diagram.png', { type: 'image/png' })
+      );
+
+      // Then
+      expect(uploadMarketingImageMock).not.toHaveBeenCalled();
+    });
+
     it('should enable Save draft again when the upload fails', async () => {
       // Given
       uploadMarketingImageMock.mockRejectedValue(new Error('UPLOAD_FAILED'));

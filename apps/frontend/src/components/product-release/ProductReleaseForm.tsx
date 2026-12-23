@@ -390,19 +390,34 @@ export const ProductReleaseForm = ({
                   value={activeSection.id}
                   onValueChange={setActiveSectionId}>
                   <TabsList>
-                    {sections.map((section) => (
-                      <TabsTrigger
-                        key={section.id}
-                        value={section.id}
-                        icon={FiligranProductMapping[section.product].logo}
-                        className={cn(
-                          'data-[state=active]:text-(--product-color)',
-                          FiligranProductMapping[section.product].colorClassName
-                        )}
-                        {...analyticsId('release_section_select')}>
-                        {t(`PlatformIdentifier.${section.product}`)}
-                      </TabsTrigger>
-                    ))}
+                    {sections.map((section) => {
+                      const isLockedByUpload =
+                        isUploadingImage && section.id !== activeSection.id;
+                      const tab = (
+                        <TabsTrigger
+                          key={section.id}
+                          value={section.id}
+                          disabled={isLockedByUpload}
+                          icon={FiligranProductMapping[section.product].logo}
+                          className={cn(
+                            'data-[state=active]:text-(--product-color)',
+                            FiligranProductMapping[section.product]
+                              .colorClassName
+                          )}
+                          {...analyticsId('release_section_select')}>
+                          {t(`PlatformIdentifier.${section.product}`)}
+                        </TabsTrigger>
+                      );
+                      return isLockedByUpload ? (
+                        <DisabledActionTooltip
+                          key={section.id}
+                          reason={t('ProductRelease.Form.ImageUploading')}>
+                          {tab}
+                        </DisabledActionTooltip>
+                      ) : (
+                        tab
+                      );
+                    })}
                   </TabsList>
                   {sections.map((section) => (
                     <TabsContent
