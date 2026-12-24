@@ -19,7 +19,7 @@ import {
   TrialUserRolesFormValues,
 } from './manage-trial.const';
 import { MixedRoleDefault } from './manage-trial.utils';
-import { ManageTrialRoleDescriptions } from './ManageTrialRoleDescriptions';
+import { ProductRoleReminderDrawer } from './ProductRoleReminderDrawer';
 import { TrialUserRolePanelFields } from './TrialUserRolePanelFields';
 
 interface TrialUserFormSkeletonProps {
@@ -115,33 +115,34 @@ export const TrialUserFormSkeleton = ({
           )}
         />
 
-        <ManageTrialRoleDescriptions
-          stacked
-          products={products}
-        />
-
         <TrialUserRolePanelFields
           control={form.control}
           bundleRolePanels={bundleRolePanels}
           mixedRoleDefaults={mixedRoleDefaults}
         />
 
-        <div className="flex justify-end gap-2">
-          <Button
-            {...analyticsId('trial_user_form_cancel')}
-            priority="secondary"
-            type="button"
-            onClick={onCancel}>
-            {t('Utils.Cancel')}
-          </Button>
-          <Button
-            {...analyticsId(submitAnalyticsId)}
-            type="submit"
-            disabled={
-              userIds.length === 0 || isPending || hasUnresolvedMixedRole
-            }>
-            {t('Utils.Confirm')}
-          </Button>
+        <div className="flex items-center justify-between gap-2">
+          <ProductRoleReminderDrawer
+            products={products}
+            triggerAnalyticsId="trial_user_role_reminder_open"
+          />
+          <div className="flex gap-2">
+            <Button
+              {...analyticsId('trial_user_form_cancel')}
+              priority="secondary"
+              type="button"
+              onClick={onCancel}>
+              {t('Utils.Cancel')}
+            </Button>
+            <Button
+              {...analyticsId(submitAnalyticsId)}
+              type="submit"
+              disabled={
+                userIds.length === 0 || isPending || hasUnresolvedMixedRole
+              }>
+              {t('Utils.Confirm')}
+            </Button>
+          </div>
         </div>
       </form>
     </Form>

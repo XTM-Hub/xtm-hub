@@ -166,7 +166,6 @@ describe('VotableFeatureForm', () => {
         <VotableFeatureForm
           feature={buildFeature()}
           serviceInstanceId="instance-1"
-          onClose={vi.fn()}
           handleDelete={vi.fn()}
           handleSubmit={vi.fn()}
         />
@@ -183,7 +182,6 @@ describe('VotableFeatureForm', () => {
         <VotableFeatureForm
           feature={{ ...buildFeature(), description: '' }}
           serviceInstanceId="instance-1"
-          onClose={vi.fn()}
           handleDelete={vi.fn()}
           handleSubmit={handleSubmit}
         />
@@ -214,7 +212,6 @@ describe('VotableFeatureForm', () => {
           <VotableFeatureForm
             feature={{ ...buildFeature(), description: 'Valid description' }}
             serviceInstanceId="instance-1"
-            onClose={vi.fn()}
             handleDelete={vi.fn()}
             handleSubmit={handleSubmit}
           />
@@ -242,7 +239,6 @@ describe('VotableFeatureForm', () => {
         <VotableFeatureForm
           feature={{ ...buildFeature(), description: 'Valid description' }}
           serviceInstanceId="instance-1"
-          onClose={vi.fn()}
           handleDelete={vi.fn()}
           handleSubmit={vi.fn()}
         />
@@ -267,7 +263,6 @@ describe('VotableFeatureForm', () => {
         <VotableFeatureForm
           feature={{ ...buildFeature(), description: '# Title\n\n**x**' }}
           serviceInstanceId="instance-1"
-          onClose={vi.fn()}
           handleDelete={vi.fn()}
           handleSubmit={vi.fn()}
         />

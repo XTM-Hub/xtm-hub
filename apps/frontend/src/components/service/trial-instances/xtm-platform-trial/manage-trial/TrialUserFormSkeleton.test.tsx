@@ -240,4 +240,56 @@ describe('TrialUserFormSkeleton', () => {
 
     expect(onCancel).toHaveBeenCalledTimes(1);
   });
+
+  it('puts the product role reminder button in the footer, left of Cancel', () => {
+    testRender(
+      <Wrapper
+        onSubmit={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+
+    const reminder = screen.getByRole('button', {
+      name: 'Service.Bundle.ManageTrial.RoleReminder.Button',
+    });
+    const cancel = screen.getByRole('button', { name: 'Utils.Cancel' });
+
+    expect(reminder).toHaveAttribute('type', 'button');
+    expect(
+      reminder.compareDocumentPosition(cancel) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
+  it('no longer stacks the role descriptions accordion in the form', () => {
+    testRender(
+      <Wrapper
+        onSubmit={vi.fn()}
+        onCancel={vi.fn()}
+      />
+    );
+
+    expect(
+      screen.queryByRole('button', { name: /Roles\..*\.Title/ })
+    ).not.toBeInTheDocument();
+  });
+
+  it('does not submit the form when the role reminder button is clicked', async () => {
+    const onSubmit = vi.fn();
+    const { user } = testRender(
+      <Wrapper
+        onSubmit={onSubmit}
+        onCancel={vi.fn()}
+        defaultUserIds={['user-1']}
+      />
+    );
+
+    await user.click(
+      screen.getByRole('button', {
+        name: 'Service.Bundle.ManageTrial.RoleReminder.Button',
+      })
+    );
+
+    expect(onSubmit).not.toHaveBeenCalled();
+  });
 });
