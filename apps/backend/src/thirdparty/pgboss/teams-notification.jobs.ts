@@ -45,6 +45,11 @@ export interface TeamsNotificationPayloadMap {
     release_link: string;
     emails: string[];
   };
+  product_release_reminder: {
+    release_link: string;
+    roadmap_link: string;
+    emails: string[];
+  };
 }
 
 export type TeamsNotificationEvent = keyof TeamsNotificationPayloadMap;

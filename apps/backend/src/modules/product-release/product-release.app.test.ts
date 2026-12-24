@@ -1,4 +1,5 @@
 import config from 'config';
+import { toGlobalId } from 'graphql-relay/node/node.js';
 import { v4 as uuidv4 } from 'uuid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -26,7 +27,10 @@ import { EpicId, EpicMutator } from '../../model/kanel/public/Epic';
 import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
 import { ProductReleaseSectionId } from '../../model/kanel/public/ProductReleaseSection';
 import { ProductVersionId } from '../../model/kanel/public/ProductVersion';
-import { ADMIN_UUID } from '../../portal.const';
+import {
+  ADMIN_UUID,
+  XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID,
+} from '../../portal.const';
 import { MinIOClient } from '../../thirdparty/minio/client';
 import { PgBossProducer } from '../../thirdparty/pgboss/producer';
 import { TEAMS_NOTIFICATION_QUEUES } from '../../thirdparty/pgboss/teams-notification.jobs';
@@ -58,6 +62,8 @@ import {
 } from './product-release.helper';
 
 const CREATED_AT = new Date('2026-12-01T10:00:00.000Z');
+const REMINDER_DAY = new Date('2026-12-25T09:00:00.000Z');
+const NOT_REMINDER_DAY = new Date('2026-12-10T09:00:00.000Z');
 const EXTERNAL_PUBLISHED_AT = new Date('2026-12-20T10:00:00.000Z');
 const SHARED_AT = new Date('2026-12-10T10:00:00.000Z');
 const SAVED_DESCRIPTION = '<p>Saved</p>';
@@ -2106,5 +2112,114 @@ describe('image upload', () => {
       // Then
       expect(updated.description).toBe('<p>Saved</p>');
     });
+  });
+});
+
+describe('sendMonthlyReminder', () => {
+  const cleanups: Cleanup[] = [];
+  const initialSwitch =
+    portalConfig.enabled_emails.public_roadmap_monthly_reminder;
+  let send: ReturnType<typeof mockSend>;
+
+  const mockSend = () =>
+    vi.spyOn(PgBossProducer, 'send').mockResolvedValue('job-id');
+
+  const givenScene = async () => {
+    const scene = await TestHelper.releasesScene.create();
+    cleanups.push(scene.cleanup);
+    return scene;
+  };
+
+  const givenMemberEmail = async (
+    scene: Awaited<ReturnType<typeof givenScene>>,
+    capability: Parameters<typeof TestHelper.releasesScene.createMember>[1]
+  ) => {
+    const userId = await TestHelper.releasesScene.createMember(
+      scene,
+      capability
+    );
+    return (await TestHelper.user.load({ id: userId })).email;
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(REMINDER_DAY);
+    portalConfig.enabled_emails.public_roadmap_monthly_reminder = true;
+    send = mockSend();
+  });
+
+  afterEach(async () => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    portalConfig.enabled_emails.public_roadmap_monthly_reminder = initialSwitch;
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      await cleanup();
+    }
+  });
+
+  it('should queue the reminder with both links and the emails of the product managers when a marketing manager also has access', async () => {
+    // Given
+    const scene = await givenScene();
+    const productManagerEmail = await givenMemberEmail(
+      scene,
+      ServiceRestriction.ManageOpencti
+    );
+    await givenMemberEmail(scene, ServiceRestriction.ManageMarketing);
+
+    // When
+    await ProductReleaseApp.sendMonthlyReminder();
+
+    // Then
+    expect(send).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledWith(TEAMS_NOTIFICATION_QUEUES.SEND, {
+      event: 'product_release_reminder',
+      payload: {
+        release_link: `${BASE_URL_FRONT}/app/service/xtm_platform_releases/${toGlobalId('ServiceInstance', XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID)}`,
+        roadmap_link: expect.stringMatching(
+          /\/app\/service\/xtm_platform_roadmap\/.+/
+        ),
+        emails: [productManagerEmail],
+      },
+    });
+  });
+
+  it('should log a warning and still queue the reminder when nobody holds a MANAGE capability', async () => {
+    // Given
+    const warn = vi.spyOn(logApp, 'warn').mockReturnThis();
+
+    // When
+    await ProductReleaseApp.sendMonthlyReminder();
+
+    // Then
+    expect(warn).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledWith(
+      TEAMS_NOTIFICATION_QUEUES.SEND,
+      expect.objectContaining({
+        event: 'product_release_reminder',
+        payload: expect.objectContaining({ emails: [] }),
+      })
+    );
+  });
+
+  it('should queue nothing when the reminder switch is off', async () => {
+    // Given
+    portalConfig.enabled_emails.public_roadmap_monthly_reminder = false;
+
+    // When
+    await ProductReleaseApp.sendMonthlyReminder();
+
+    // Then
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('should queue nothing when today is not the reminder day', async () => {
+    // Given
+    vi.setSystemTime(NOT_REMINDER_DAY);
+
+    // When
+    await ProductReleaseApp.sendMonthlyReminder();
+
+    // Then
+    expect(send).not.toHaveBeenCalled();
   });
 });

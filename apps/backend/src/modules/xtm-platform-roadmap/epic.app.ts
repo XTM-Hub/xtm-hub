@@ -191,4 +191,17 @@ export const EpicApp = {
       params: { roadmapLink },
     });
   },
+
+  loadRoadmapLink: async (): Promise<string | undefined> => {
+    const serviceInstance = await ServiceInstanceDomain.loadServiceInstanceBy({
+      slug: PLATFORM_ROADMAP_SLUG,
+    });
+    return serviceInstance
+      ? buildServiceLink({
+          serviceDefinitionIdentifier:
+            ServiceDefinitionIdentifier.XtmPlatformRoadmap,
+          serviceInstanceId: serviceInstance.id,
+        })
+      : undefined;
+  },
 };
