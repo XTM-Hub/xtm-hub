@@ -1,16 +1,14 @@
 import { Page } from '@playwright/test';
 import { expect } from '../fixtures/baseFixtures';
+import NavigationMenu from './navigation-menu.pageModel';
 
 export default class OrganizationPage {
   constructor(private page: Page) {}
 
   async navigateToOrgaAdmin() {
-    await this.page
-      .getByRole('button', { name: 'Settings', exact: true })
-      .click();
-    const organizationLink = this.page.getByRole('link', {
-      name: 'Organization',
-    });
+    const organizationLink = await new NavigationMenu(
+      this.page
+    ).getSettingsLink('Access', 'Organization');
     await expect(organizationLink).toBeVisible();
     await organizationLink.click();
     await expect(this.page.getByRole('heading', { level: 1 })).toContainText(

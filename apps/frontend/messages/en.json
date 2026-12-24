@@ -5,7 +5,7 @@
   "AdminBanner": "You are currently in admin mode.",
   "App": {
     "Collapse": "Collapse",
-    "CollapseSidebar": "Collapse sidebar",
+    "Expand": "Expand",
     "MadeBy": "Made by",
     "MadeByBrand": "Made by {brand}",
     "Title": "XTM Hub"
@@ -783,7 +783,6 @@
     "Slack": "Slack",
     "About": "About",
     "AICatalog": "AI Catalog",
-    "ComingSoon": "Coming soon",
     "MyProduct": "My product",
     "MyProducts": "My products",
     "MainNavigation": "Main navigation"

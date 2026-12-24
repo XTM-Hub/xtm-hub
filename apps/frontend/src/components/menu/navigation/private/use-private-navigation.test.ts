@@ -230,24 +230,33 @@ describe('usePrivateNavigation', () => {
     ]);
   });
 
-  it('should return an external About link tagged coming soon when building the OpenCRQ section', () => {
+  it('should return an external About link without a badge when building the OpenCRQ section', () => {
     const { result } = renderUsePrivateNavigation({
       selectedOrganizationId: 'org-1',
     });
 
     const opencrqSection = getSection(result.current.sections, 'opencrq');
 
-    expect(opencrqSection).toMatchObject({
-      label: 'OpenCRQ',
-      links: [
-        {
-          href: 'https://filigran.io/products/opencrq?utm_source=xtm_hub&utm_medium=referral&utm_campaign=sidebar&utm_content=opencrq_about',
-          label: 'About',
-          external: true,
-          badge: 'ComingSoon',
-        },
-      ],
+    expect(opencrqSection?.label).toBe('OpenCRQ');
+    expect(opencrqSection?.links).toEqual([
+      {
+        href: 'https://filigran.io/products/opencrq?utm_source=xtm_hub&utm_medium=referral&utm_campaign=sidebar&utm_content=opencrq_about',
+        label: 'About',
+        external: true,
+        analyticsId: 'nav_product_about_open',
+      },
+    ]);
+  });
+
+  it('should return the AI Catalog of the XTM One section as an entry without link or badge', () => {
+    // Given / When
+    const { result } = renderUsePrivateNavigation({
+      selectedOrganizationId: 'org-1',
     });
+
+    // Then
+    const xtmOneSection = getSection(result.current.sections, 'xtm-one');
+    expect(xtmOneSection?.links.at(-1)).toEqual({ label: 'AICatalog' });
   });
 
   it('should return an external Live Demo link to the XTM One public demo as the first link when building the XTM One section', () => {
@@ -374,6 +383,30 @@ describe('usePrivateNavigation', () => {
     }
   );
 
+  it('gives each settings group its own analytics ID', () => {
+    const { result } = renderUsePrivateNavigation({
+      selectedOrganizationId: 'org-1',
+      capabilities: [PortalCapability.Bypass],
+    });
+
+    const settingsFooterSection = getFooterSection(
+      result.current.footerSections,
+      'settings'
+    );
+
+    const groupIds = new Map(
+      settingsFooterSection?.links.map(({ group }) => [
+        group?.label,
+        group?.analyticsId,
+      ])
+    );
+    expect(Object.fromEntries(groupIds)).toEqual({
+      SettingsAccess: 'nav_settings_access_toggle',
+      SettingsCommunity: 'nav_settings_community_toggle',
+      SettingsManagement: 'nav_settings_management_toggle',
+    });
+  });
+
   it('groups settings links under Access, Community and Management', () => {
     const { result } = renderUsePrivateNavigation({
       selectedOrganizationId: 'org-1',
@@ -386,7 +419,10 @@ describe('usePrivateNavigation', () => {
     );
 
     expect(
-      settingsFooterSection?.links.map(({ label, group }) => [group, label])
+      settingsFooterSection?.links.map(({ label, group }) => [
+        group?.label,
+        label,
+      ])
     ).toEqual([
       ['SettingsAccess', 'Organization'],
       ['SettingsAccess', 'Parameters'],
@@ -577,7 +613,6 @@ describe('usePrivateNavigation', () => {
 
     expect(openctiSection?.links[0]).toEqual({
       label: 'MyProduct',
-      badge: '1',
       analyticsId: 'nav_my_products_section_toggle',
       subLinks: [
         {
@@ -591,7 +626,6 @@ describe('usePrivateNavigation', () => {
 
     expect(openaevSection?.links[0]).toEqual({
       label: 'MyProduct',
-      badge: '1',
       analyticsId: 'nav_my_products_section_toggle',
       subLinks: [
         {
@@ -627,7 +661,6 @@ describe('usePrivateNavigation', () => {
 
     expect(xtmOneSection?.links[0]).toEqual({
       label: 'MyProduct',
-      badge: '1',
       analyticsId: 'nav_my_products_section_toggle',
       subLinks: [
         {
@@ -664,7 +697,6 @@ describe('usePrivateNavigation', () => {
 
     expect(openctiSection?.links[0]).toMatchObject({
       label: 'MyProducts',
-      badge: '2',
     });
   });
 

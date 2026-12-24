@@ -1,7 +1,7 @@
 import { PrivateHeaderContent } from '@/components/PrivateHeaderContent';
 import { clearFiltersStorage } from '@/utils/filters-storage.utils';
 import testRender from '@/utils/test/test-render';
-import { screen } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
@@ -43,7 +43,7 @@ vi.mock(
   () => ({ default: () => <div /> })
 );
 vi.mock('@/components/menu/navigation/private/PrivateNavigation', () => ({
-  default: () => <div />,
+  default: () => <div data-testid="private-navigation" />,
 }));
 
 const openUserMenu = async (user: ReturnType<typeof testRender>['user']) => {
@@ -126,4 +126,19 @@ describe('PrivateHeaderContent', () => {
       expect(mocks.logout).toHaveBeenCalledOnce();
     }
   );
+
+  it('should name the navigation landmark of the mobile menu', async () => {
+    // Given
+    const { user } = testRender(<PrivateHeaderContent />);
+
+    // When
+    await user.click(screen.getByRole('button', { name: 'Header.OpenMenu' }));
+
+    // Then
+    expect(
+      within(
+        screen.getByRole('navigation', { name: 'Menu.MainNavigation' })
+      ).getByTestId('private-navigation')
+    ).toBeInTheDocument();
+  });
 });
