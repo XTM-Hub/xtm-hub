@@ -9,8 +9,6 @@ import { OrganizationCapability, PortalCapability } from '@graphql/generated';
 // The API brings a larger page size down to this one
 export const ORGANIZATION_MEMBERS_MAX_PAGE_SIZE = 100;
 
-// The API's answer for a personal space, which a platform administrator may
-// reach without being able to tell it is one
 const ORGANIZATION_NOT_FOUND_ERROR = 'ORGANIZATION_NOT_FOUND';
 
 // Keep in line with the capabilities the API requires to read a member's status
@@ -20,7 +18,6 @@ const MEMBER_STATUS_CAPABILITIES = [
   OrganizationCapability.ManagePlatformRegistration,
 ];
 
-// A query that asks for the status without this right fails as a whole
 export const canReadMemberStatus = ({
   hasCapability,
   hasOrganizationCapability,
@@ -30,7 +27,6 @@ export const canReadMemberStatus = ({
     (capability) => !!hasOrganizationCapability?.(capability)
   );
 
-// A personal space has no member list: its picker offers no one
 export const canListOrganizationMembers = (
   me: Pick<PortalUser, 'organizations'> | null | undefined,
   organizationId: string | null | undefined
@@ -43,7 +39,6 @@ export const canListOrganizationMembers = (
 export const isOrganizationNotFoundError = (error: unknown): boolean =>
   error instanceof Error && error.message === ORGANIZATION_NOT_FOUND_ERROR;
 
-// Retrying only delays the empty picker
 export const retryUnlessOrganizationNotFound = (
   failureCount: number,
   error: unknown

@@ -17,7 +17,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const VALIDATE_LABEL = 'Utils.Validate';
 const EMAIL_LABEL = 'InviteUserServiceForm.Email';
 const ORGANIZATION_ID = 'organization-1';
-// The organizations of the signed-in test user
 const SELECTED_ORGANIZATION_ID = 'org-test-456';
 const PERSONAL_SPACE_ID = 'mock_id';
 const SEARCH_TERM = 'jane';
@@ -28,7 +27,6 @@ const ME_EMAIL = 'me@filigran.io';
 const OTHER_EMAIL = 'other@filigran.io';
 const LOADING_MESSAGE = 'Utils.Loading';
 const SERVER_ERROR = 'USER_SERVICE_ALREADY_EXISTS';
-// The API's answer for a personal space that is not the user's
 const ORGANIZATION_NOT_FOUND = new Error('ORGANIZATION_NOT_FOUND');
 
 const SUBSCRIPTION_ID = 'subscription-1';

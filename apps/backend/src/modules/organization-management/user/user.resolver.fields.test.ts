@@ -16,7 +16,6 @@ import { ROLE_REQUIREMENTS_NOT_MET_MESSAGE } from '../../../security/directive-g
 import { ErrorType } from '../../../utils/error/error.type';
 import usersResolver from './user.resolver';
 
-// What the guarded fields answer, and their refusals to a caller without capability
 const SECOND_ORGANIZATION_ID = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID;
 
 const COLLEAGUE_LAST_LOGIN = new Date('2026-03-04T05:06:07.000Z');
@@ -50,7 +49,6 @@ type GuardedNode = {
 type GuardedEdges = { node: GuardedNode }[];
 type GuardedFieldsData = { users: { edges: GuardedEdges } };
 
-// Not a seeded user: every guarded field is set, and it selects the organization so it can be the caller too
 const insertColleague = async (
   organizationId: OrganizationId,
   capabilities: OrganizationCapability[] = []
@@ -94,7 +92,6 @@ const edgeOf = (edges: GuardedEdges, userId: string) => {
   return { index, node: edge.node };
 };
 
-// The Date scalar answers the value as the resolver returns it
 const asInstant = (value: Date | string | null) =>
   value === null ? null : new Date(value);
 
@@ -120,7 +117,6 @@ const forbiddenFieldError = (path: (string | number)[]) =>
     extensions: { code: ErrorType.ForbiddenAccess },
   });
 
-// Each field has its own refusal, and no other error falls under the path
 const expectFieldsRefusedUnder = (
   errors: FormattedErrors | undefined,
   path: (string | number)[],

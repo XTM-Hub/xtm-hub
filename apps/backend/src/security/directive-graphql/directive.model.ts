@@ -3,7 +3,6 @@ import { ServiceCapabilityArgs } from './validator/service-capability.validator'
 
 export type AuthFn = (user: UserLoadUserBy) => boolean;
 
-// One message for every field refused for a missing capability
 export const ROLE_REQUIREMENTS_NOT_MET_MESSAGE =
   'Not authorized: The provided role does not meet schema requirements';
 

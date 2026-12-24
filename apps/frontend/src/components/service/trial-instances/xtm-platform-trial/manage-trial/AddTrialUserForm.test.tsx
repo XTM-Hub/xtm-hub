@@ -51,7 +51,6 @@ const bundleUserServiceGroupsResponse: BundleUserServiceGroupsQuery = {
   bundleUserServiceGroups: [],
 };
 
-// The mock status defaults to Expired; null is an active user, labelled by plain email
 const usersResponse: OrganizationMembersForTrialPickerQuery = {
   __typename: 'Query',
   organizationMembers: mockOrganizationMemberConnection({

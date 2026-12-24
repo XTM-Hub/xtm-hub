@@ -62,7 +62,6 @@ import {
   recipientOfTransferRequest,
 } from './user.security';
 
-// Refuses like the @auth directive. `self` lets users read their own value whatever their capabilities
 const guardedUserField =
   <Value>(read: (user: User) => Value, { self }: { self: boolean }) =>
   async (
@@ -125,7 +124,6 @@ class UserQueries {
       capabilities: input.capabilities,
     });
 
-  // The platform administrator role gets the users of every organization
   @Guarded(manageOrganizationUsers())
   static readonly users: NonNullable<QueryResolvers['users']> = async (
     _,

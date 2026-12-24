@@ -55,7 +55,6 @@ interface UserServiceFormProps {
 
 const getUserOptionValue = ({ value }: { value: string }) => value;
 
-// A search narrows the members offered
 const MEMBERS_PAGE_SIZE = 50;
 
 export const UserServiceForm = ({
@@ -234,8 +233,6 @@ export const UserServiceForm = ({
     );
   };
 
-  // A platform administrator may manage a subscription without being a member of
-  // its organization
   const membersOrganizationId = organizationId ?? me?.selected_organization_id;
   const canListMembers = canListOrganizationMembers(me, membersOrganizationId);
   const [usersSearchTerm, setUsersSearchTerm] = useState<string | null>(null);
@@ -253,7 +250,6 @@ export const UserServiceForm = ({
       // A search keeps the previous data, so the field never goes back to empty.
       placeholderData: keepPreviousData,
       retry: retryUnlessOrganizationNotFound,
-      // A failed background refetch keeps the options shown
       throwOnError: throwOnFirstLoadErrorUnlessOrganizationNotFound,
     });
   const hasNoMemberList = isOrganizationNotFoundError(error);

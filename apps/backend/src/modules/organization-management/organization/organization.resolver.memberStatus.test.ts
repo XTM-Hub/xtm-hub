@@ -19,7 +19,6 @@ import { ErrorType } from '../../../utils/error/error.type';
 import { AuthHelper } from '../../security-management/capability/auth.helper';
 import { OrganizationHelper } from './organization.helper';
 
-// Not an access matrix: status is refused on its own, in a partial answer, and checked on the listed organization
 const FILIGRAN_ID = TEST_ORGANIZATIONS.FILIGRAN.ID;
 const SECOND_ID = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID;
 const PAGE_SIZE = 100;
@@ -55,7 +54,6 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 
-// A common email prefix keeps the page independent of the seeded members
 const insertMembers = async (organizationId: OrganizationId) => {
   const searchTerm = `member-status-${uuidv4()}`;
   const emails: string[] = [];
@@ -99,7 +97,6 @@ const membershipOf = async (
   });
 };
 
-// A caller this file owns, member of each organization with the capabilities given there
 const insertCaller = async ({
   selectedOrganizationId,
   memberships,
@@ -123,7 +120,6 @@ const insertCaller = async ({
   return user;
 };
 
-// A caller whose session selects its own personal space, which it administrates, as on sign-up
 const insertPersonalSpaceOwner = async () => {
   const id = uuidv4() as UserId;
   const email = `member-status-personal-${uuidv4()}@member-status-test.io`;
@@ -196,7 +192,6 @@ const expectStatusAnswered = (
   ).toEqual(emails.map((email) => ({ email, status: MEMBER_STATUS })));
 };
 
-// Every member is still answered, with a null status and a refusal on its row
 const expectStatusRefused = (
   { data, errors }: { data?: unknown; errors?: FormattedErrors },
   emails: string[]
@@ -400,7 +395,6 @@ describe('organizationMembers query - status of the members for a capability on 
 describe('organizationMembers query - status of the members for an API token', () => {
   const executeAsToken = TestHelper.useGraphqlAsToken();
 
-  // The caller manages both organizations: only the reach of its token tells them apart
   const givenTokenOfFiligran = async () => {
     const caller = await insertCaller({
       selectedOrganizationId: FILIGRAN_ID,
@@ -458,7 +452,6 @@ describe('organizationMembers query - status of the members for an API token', (
   });
 });
 
-// A personal space has no member list: the whole query is refused before any status is read
 describe('organizationMembers query - status of the members of a personal space', () => {
   const executeAsUser = TestHelper.useGraphqlAsUser();
 

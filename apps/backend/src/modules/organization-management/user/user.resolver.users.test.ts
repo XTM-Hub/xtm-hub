@@ -16,7 +16,6 @@ import { ErrorType } from '../../../utils/error/error.type';
 import { OrganizationHelper } from '../organization/organization.helper';
 import { UserDomain } from './user-domain/user.domain';
 
-// What the access matrix cannot carry: the rows of each caller, and callers no persona stands for
 const FILIGRAN_ID = TEST_ORGANIZATIONS.FILIGRAN.ID;
 const SECOND_ID = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID;
 
@@ -58,13 +57,11 @@ const expectRefused = (
   expect(loadSpy).not.toHaveBeenCalled();
 };
 
-// The denial of the guard: its code is the message
 const MISSING_CAPABILITY = {
   message: ForbiddenErrorCode.MissingCapabilityOnOrganization,
   code: ErrorType.ForbiddenAccess,
 };
 
-// A common email prefix keeps the page independent of the seeded users
 const insertMembers = async (organizationIds: OrganizationId[]) => {
   const searchTerm = `users-query-${uuidv4()}`;
   const idOf: Partial<Record<OrganizationId, string>> = {};
@@ -82,7 +79,6 @@ const insertMembers = async (organizationIds: OrganizationId[]) => {
   return { searchTerm, idOf };
 };
 
-// A caller this file owns, member of each organization with the capabilities given there
 const insertCaller = async (
   memberships: {
     organizationId: OrganizationId;
@@ -117,7 +113,6 @@ const insertCaller = async (
   return user;
 };
 
-// A caller whose session selects its own personal space, which it administrates, as on sign-up
 const insertPersonalSpaceOwner = async () => {
   const id = uuidv4() as UserId;
   const email = `users-query-personal-${uuidv4()}@users-query-test.io`;
@@ -259,7 +254,6 @@ describe('users query - callers no persona stands for', () => {
   });
 });
 
-// The owner administrates its personal space, and is its only user
 describe('users query - personal space selected', () => {
   const executeAsUser = TestHelper.useGraphqlAsUser();
 
@@ -276,7 +270,6 @@ describe('users query - personal space selected', () => {
   });
 });
 
-// Each caller selects SECOND ORGA in its session: only the token, bound to Filigran, picks the organization
 describe('users query - API token of an administrator', () => {
   const executeAsToken = TestHelper.useGraphqlAsToken();
 

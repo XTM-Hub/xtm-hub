@@ -26,7 +26,6 @@ const resolvers: Resolvers = {
       ),
   },
   OrganizationMember: {
-    // Refused like a field under @auth: null and an error, the rest of the query is still returned
     status: async ({ status, canReadStatus }) => {
       if (!(await canReadStatus())) {
         throw ForbiddenAccess(ROLE_REQUIREMENTS_NOT_MET_MESSAGE);

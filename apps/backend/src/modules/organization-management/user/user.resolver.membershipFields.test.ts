@@ -16,8 +16,6 @@ import { UserDomain } from './user-domain/user.domain';
 import { UserAuthApp } from './user.auth.app';
 import usersResolver from './user.resolver';
 
-// Who reads organizations, organization_capabilities, capabilities, roles_portal and selected_org_capabilities: the user
-// themselves, BYPASS, or a reader who manages the users of an organization the user is a member of
 const FILIGRAN_ID = TEST_ORGANIZATIONS.FILIGRAN.ID;
 const SECOND_ORGANIZATION_ID = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID;
 const NOT_AUTHENTICATED_MESSAGE = 'Not authorized: You are not authenticated';
@@ -49,7 +47,6 @@ type UserNode = { email: string; organizations: { id: string }[] | null };
 type ErrorPath = (string | number)[];
 type FormattedErrors = readonly { message: string; path?: ErrorPath }[];
 
-// A member of its own, so that no seeded user is changed, with the organization capabilities given
 const insertMember = async (
   organizationId: OrganizationId,
   capabilities: OrganizationCapability[] = []
@@ -82,7 +79,6 @@ const userAt = (data: unknown, path: ErrorPath) =>
     data
   ) as UserNode;
 
-// The path of the user of this email in a list of the answer: the order of the lists is not part of the rule
 const pathInList = (
   data: unknown,
   listPath: ErrorPath,
@@ -111,7 +107,6 @@ const refusalsUnder = (errors: FormattedErrors | undefined, path: ErrorPath) =>
 const refusalOf = (fields: readonly string[], message: string) =>
   expect.arrayContaining(fields.map((field) => ({ message, field })));
 
-// A user service and a service group of Filigran, to reach another user
 const createPaths = async (targetUserId: UserId, readerIds: UserId[]) => {
   const service = await TestHelper.userServiceScene.create();
   const group = await TestHelper.serviceInstanceWithGroup.createSubscribed();
@@ -133,7 +128,6 @@ const createPaths = async (targetUserId: UserId, readerIds: UserId[]) => {
 
 type Paths = Awaited<ReturnType<typeof createPaths>>;
 
-// The paths to another user open to any member of its organization
 const MEMBER_PATHS = [
   {
     name: 'userServiceFromSubscription',
@@ -176,7 +170,6 @@ describe('membership fields of another User', () => {
   let target: Awaited<ReturnType<typeof insertMember>>;
 
   beforeAll(async () => {
-    // The test context stubs this loader
     TEST_DATA_LOADERS.subscription = SubscriptionDataLoader.create();
     target = await insertMember(FILIGRAN_ID);
   });
@@ -198,7 +191,6 @@ describe('membership fields of another User', () => {
         path.operation,
         path.variables(paths)
       );
-      // The user service paths hold one user, the one of the scene: only a group list is searched by email
       const userPath = path.pathOf(data, target.user.email);
       return {
         user: userAt(data, userPath),
@@ -318,7 +310,6 @@ describe('membership fields of another User', () => {
   });
 });
 
-// These operations require MANAGE_PLATFORM_REGISTRATION, which does not manage users
 describe('membership fields of a User read through the service group operations', () => {
   const executeAsUser = TestHelper.useGraphqlAsUser();
 
@@ -390,7 +381,6 @@ describe('membership fields of a User read through the service group operations'
   );
 });
 
-// A direct call reaches a user the reader may share no organization with
 describe('guarded User field resolvers - organization of the user', () => {
   type FieldResolver = (
     parent: unknown,

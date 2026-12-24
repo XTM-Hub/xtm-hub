@@ -1791,7 +1791,6 @@ describe('user country field resolver', () => {
     context: PortalContext
   ) =>
     countryResolver(
-      // Only id and country are read: the fixture is widened here, once
       source as Parameters<typeof countryResolver>[0],
       {},
       context,

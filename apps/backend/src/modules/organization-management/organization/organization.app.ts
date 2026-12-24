@@ -31,7 +31,6 @@ import {
   isUserRestrictedToOwnOrganizationMembers,
 } from './organization.security';
 
-// The capability to read the status is checked once per page, on the first status asked
 export type OrganizationMemberModel = OrganizationMember & {
   canReadStatus: () => Promise<boolean>;
 };

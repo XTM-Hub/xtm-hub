@@ -63,7 +63,6 @@ export const TrialsManageUsersForm = ({
   onCompleted,
 }: TrialsManageUsersFormProps) => {
   const { me } = useContext(PortalContext);
-  // No search here: load as many members as a page holds
   const membersOrganizationId = organizationId ?? me?.selected_organization_id;
   const canListMembers = canListOrganizationMembers(me, membersOrganizationId);
   const { data: availableUsers, error: availableUsersError } =

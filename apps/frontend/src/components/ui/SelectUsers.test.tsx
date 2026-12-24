@@ -23,7 +23,6 @@ const SEARCH_TERM = 'author';
 const ANY_USER_ID = 'user-3';
 const ANY_USER_EMAIL = 'outsider@example.com';
 const LOADING_MESSAGE = 'Utils.Loading';
-// The organizations of the signed-in test user
 const SELECTED_ORGANIZATION_ID = 'org-test-456';
 const PERSONAL_SPACE_ID = 'mock_id';
 
