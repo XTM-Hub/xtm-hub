@@ -30,6 +30,17 @@ const ReleaseImagePath = new RegExp(
   `^${PRODUCT_RELEASE_IMAGE_PATH}/(?<id>${EncodedIdChars})$`
 );
 
+export const decodeProductReleaseId = (
+  encodedId: string
+): ProductReleaseId | undefined => {
+  const { type, id } = fromGlobalId(encodedId);
+  const productReleaseId = id.toLowerCase();
+  if (type !== 'ProductRelease' || !isUuid(productReleaseId)) {
+    return undefined;
+  }
+  return assertUuid<ProductReleaseId>(productReleaseId);
+};
+
 export const decodeProductReleaseImageId = (
   encodedId: string
 ): DocumentId | undefined => {

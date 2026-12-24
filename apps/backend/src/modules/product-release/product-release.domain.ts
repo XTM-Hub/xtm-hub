@@ -170,6 +170,25 @@ export const ProductReleaseDomain = {
       )
     ),
 
+  loadPublishedProductReleasePosition: async (
+    productReleaseId: ProductReleaseId
+  ): Promise<number | undefined> => {
+    const release = await db<ProductRelease>('ProductRelease')
+      .where({ id: productReleaseId, status: ProductReleaseStatus.Published })
+      .select<{ position: number }[]>(
+        dbRaw(
+          `(SELECT count(*) FROM "ProductRelease" AS "newer"
+            WHERE "newer".status = ?
+            AND ("newer".external_published_at, "newer".id)
+              > ("ProductRelease".external_published_at, "ProductRelease".id)
+          )::int AS position`,
+          [ProductReleaseStatus.Published]
+        )
+      )
+      .first();
+    return release?.position;
+  },
+
   loadSectionsByReleaseIds: (
     productReleaseIds: readonly ProductReleaseId[]
   ): Promise<ProductReleaseSection[]> =>

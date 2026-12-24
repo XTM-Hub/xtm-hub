@@ -2,6 +2,7 @@ import config from 'config';
 import { toGlobalId } from 'graphql-relay/node/node.js';
 import { v4 as uuidv4 } from 'uuid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { encodeOffsetCursor } from '../../../knexfile';
 import {
   buildImageUpload,
   HTML_CONTENT,
@@ -41,7 +42,10 @@ import {
 import { assertUuid } from '../../utils/uuid.util';
 import { DocumentDomain } from '../document/domain/document.domain';
 import { NewsFeedDomain } from '../news-feed/news-feed.domain';
-import { ProductReleaseApp } from './product-release.app';
+import {
+  ProductReleaseApp,
+  ProductReleaseModelConnection,
+} from './product-release.app';
 import {
   PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
   ProductReleaseDescriptionMaxLength,
@@ -88,8 +92,167 @@ describe('loadPublishedProductReleases', () => {
     });
 
     // Then
-    expect(load).toHaveBeenNthCalledWith(1, { first: 1, searchTerm: 'zebra' });
-    expect(load).toHaveBeenNthCalledWith(2, { first: 20, searchTerm: 'zebra' });
+    expect(load).toHaveBeenNthCalledWith(1, {
+      first: 1,
+      after: encodeOffsetCursor(0),
+      searchTerm: 'zebra',
+    });
+    expect(load).toHaveBeenNthCalledWith(2, {
+      first: 20,
+      after: encodeOffsetCursor(0),
+      searchTerm: 'zebra',
+    });
+  });
+
+  describe('around a shared release', () => {
+    const PAGE_SIZE = 10;
+    const PUBLISHED_COUNT = 14;
+    const UNMATCHED_SEARCH = 'no release matches this search';
+    const publicationDateAt = (index: number) =>
+      new Date(Date.UTC(2099, 0, PUBLISHED_COUNT - index));
+
+    let publishedIds: ProductReleaseId[];
+    const createdIds: ProductReleaseId[] = [];
+
+    const loadPage = (args: {
+      first?: number;
+      after?: string | null;
+      before?: string | null;
+      searchTerm?: string;
+      releaseId?: string;
+    }) =>
+      ProductReleaseApp.loadPublishedProductReleases({
+        first: PAGE_SIZE,
+        ...args,
+      });
+
+    const idsOf = ({ edges }: ProductReleaseModelConnection) =>
+      edges.map(({ node }) => node.id);
+
+    beforeEach(async () => {
+      publishedIds = [];
+      for (let index = 0; index < PUBLISHED_COUNT; index++) {
+        const release = await TestHelper.productRelease.create({
+          status: ProductReleaseStatus.Published,
+          external_published_at: publicationDateAt(index),
+        });
+        publishedIds.push(release.id);
+      }
+      createdIds.push(...publishedIds);
+    });
+
+    afterEach(async () => {
+      for (const id of createdIds.splice(0)) {
+        await TestHelper.productRelease.delete({ id });
+      }
+    });
+
+    it('should return the 5 newer releases, the release and the older ones, ignoring the search, when the release is in the middle of the list', async () => {
+      // Given
+      const releaseId = toGlobalId('ProductRelease', publishedIds[8]!);
+
+      // When
+      const page = await loadPage({
+        releaseId,
+        searchTerm: UNMATCHED_SEARCH,
+      });
+
+      // Then
+      expect(idsOf(page)).toEqual(publishedIds.slice(3, 3 + PAGE_SIZE));
+    });
+
+    it('should keep the release last in the page when the page holds fewer releases than the window', async () => {
+      // Given
+      const releaseId = toGlobalId('ProductRelease', publishedIds[8]!);
+
+      // When
+      const page = await loadPage({ releaseId, first: 3 });
+
+      // Then
+      expect(idsOf(page)).toEqual(publishedIds.slice(6, 9));
+    });
+
+    it('should return the first page when the release is among the 5 newest', async () => {
+      // Given
+      const releaseId = toGlobalId('ProductRelease', publishedIds[2]!);
+
+      // When
+      const page = await loadPage({ releaseId });
+
+      // Then
+      expect(idsOf(page)).toEqual(publishedIds.slice(0, PAGE_SIZE));
+    });
+
+    it.each([
+      {
+        label: 'unknown',
+        givenReleaseId: async () => toGlobalId('ProductRelease', uuidv4()),
+      },
+      {
+        label: 'the id of another type',
+        givenReleaseId: async () => toGlobalId('Document', publishedIds[8]!),
+      },
+      { label: 'malformed', givenReleaseId: async () => 'not-an-id' },
+    ])(
+      'should return the first page, ignoring the search, when the release is $label',
+      async ({ givenReleaseId }) => {
+        // Given
+        const releaseId = await givenReleaseId();
+
+        // When
+        const page = await loadPage({
+          releaseId,
+          searchTerm: UNMATCHED_SEARCH,
+        });
+
+        // Then
+        expect(idsOf(page)).toEqual(publishedIds.slice(0, PAGE_SIZE));
+      }
+    );
+
+    it('should return the newer releases when given the start cursor of a page as before', async () => {
+      // Given
+      const window = await loadPage({
+        releaseId: toGlobalId('ProductRelease', publishedIds[8]!),
+      });
+
+      // When
+      const page = await loadPage({ before: window.pageInfo.startCursor });
+
+      // Then
+      expect(idsOf(page)).toEqual(publishedIds.slice(0, 3));
+    });
+
+    it('should return the page size of newer releases when given a deep start cursor as before', async () => {
+      // Given
+      const before = encodeOffsetCursor(PUBLISHED_COUNT);
+
+      // When
+      const page = await loadPage({ first: 2, before });
+
+      // Then
+      expect(idsOf(page)).toEqual(
+        publishedIds.slice(PUBLISHED_COUNT - 3, PUBLISHED_COUNT - 1)
+      );
+    });
+
+    it.each([
+      { label: 'the first page', after: undefined, hasPreviousPage: false },
+      {
+        label: 'a later page',
+        after: encodeOffsetCursor(PAGE_SIZE),
+        hasPreviousPage: true,
+      },
+    ])(
+      'should report hasPreviousPage $hasPreviousPage when loading $label',
+      async ({ after, hasPreviousPage }) => {
+        // When
+        const page = await loadPage({ after });
+
+        // Then
+        expect(page.pageInfo).toMatchObject({ hasPreviousPage });
+      }
+    );
   });
 });
 

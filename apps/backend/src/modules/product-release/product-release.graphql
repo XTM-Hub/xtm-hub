@@ -43,7 +43,9 @@ type Query {
   productReleases(
     first: Int!
     after: ID
+    before: ID
     searchTerm: String
+    releaseId: ID
   ): ProductReleaseConnection!
 }
 

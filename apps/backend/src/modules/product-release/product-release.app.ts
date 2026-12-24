@@ -1,6 +1,7 @@
 import { randomUUID } from 'crypto';
 import { Knex } from 'knex';
 import { pipeline, Transform } from 'stream';
+import { decodeOffsetCursor, encodeOffsetCursor } from '../../../knexfile';
 import {
   FiligranProduct,
   ProductReleaseConnection,
@@ -64,6 +65,7 @@ import {
   buildProductReleaseLink,
   buildProductReleasePublishedPayload,
   buildTeamsChannelUrl,
+  decodeProductReleaseId,
   extractProductReleaseImageIds,
   hasDescriptionContent,
   productReleaseImageUrl,
@@ -255,6 +257,59 @@ const deleteRemovedSectionImages = async (id: ProductReleaseSectionId) => {
 const MIN_PRODUCT_RELEASES_PAGE_SIZE = 1;
 const MAX_PRODUCT_RELEASES_PAGE_SIZE = 20;
 
+const NEWER_RELEASES_AROUND_SHARED_RELEASE = 5;
+
+interface PublishedProductReleasesBounds {
+  start: number;
+  first: number;
+  searchTerm?: string | null;
+}
+
+const loadSharedReleasePosition = async (
+  releaseId: string
+): Promise<number> => {
+  const productReleaseId = decodeProductReleaseId(releaseId);
+  if (!productReleaseId) {
+    return 0;
+  }
+  return (
+    (await ProductReleaseDomain.loadPublishedProductReleasePosition(
+      productReleaseId
+    )) ?? 0
+  );
+};
+
+const loadPublishedProductReleasesBounds = async ({
+  pageSize,
+  after,
+  before,
+  searchTerm,
+  releaseId,
+}: {
+  pageSize: number;
+  after?: string | null;
+  before?: string | null;
+  searchTerm?: string | null;
+  releaseId?: string | null;
+}): Promise<PublishedProductReleasesBounds> => {
+  if (releaseId) {
+    const position = await loadSharedReleasePosition(releaseId);
+    return {
+      start: Math.max(
+        0,
+        position - Math.min(NEWER_RELEASES_AROUND_SHARED_RELEASE, pageSize - 1)
+      ),
+      first: pageSize,
+    };
+  }
+  if (before) {
+    const end = Math.max(0, decodeOffsetCursor(before) - 1);
+    const start = Math.max(0, end - pageSize);
+    return { start, first: end - start, searchTerm };
+  }
+  return { start: decodeOffsetCursor(after), first: pageSize, searchTerm };
+};
+
 export type ProductReleaseModel = ProductRelease & {
   __typename?: 'ProductRelease';
 };
@@ -274,18 +329,37 @@ export const ProductReleaseApp = {
   loadDraftProductRelease: (): Promise<ProductReleaseModel | undefined> =>
     ProductReleaseDomain.loadDraftProductRelease(),
 
-  loadPublishedProductReleases: (
-    args: QueryProductReleasesArgs
-  ): Promise<ProductReleaseModelConnection> =>
-    ProductReleaseDomain.loadPublishedProductReleases<ProductReleaseModelConnection>(
-      {
-        ...args,
-        first: Math.min(
-          Math.max(args.first, MIN_PRODUCT_RELEASES_PAGE_SIZE),
-          MAX_PRODUCT_RELEASES_PAGE_SIZE
-        ),
-      }
-    ),
+  loadPublishedProductReleases: async ({
+    first,
+    after,
+    before,
+    searchTerm,
+    releaseId,
+  }: QueryProductReleasesArgs): Promise<ProductReleaseModelConnection> => {
+    const pageSize = Math.min(
+      Math.max(first, MIN_PRODUCT_RELEASES_PAGE_SIZE),
+      MAX_PRODUCT_RELEASES_PAGE_SIZE
+    );
+    const bounds = await loadPublishedProductReleasesBounds({
+      pageSize,
+      after,
+      before,
+      searchTerm,
+      releaseId,
+    });
+    const connection =
+      await ProductReleaseDomain.loadPublishedProductReleases<ProductReleaseModelConnection>(
+        {
+          first: bounds.first,
+          after: encodeOffsetCursor(bounds.start),
+          searchTerm: bounds.searchTerm,
+        }
+      );
+    return {
+      ...connection,
+      pageInfo: { ...connection.pageInfo, hasPreviousPage: bounds.start > 0 },
+    };
+  },
 
   createProductRelease: async (): Promise<ProductReleaseModel> => {
     try {

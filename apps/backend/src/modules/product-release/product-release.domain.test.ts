@@ -9,6 +9,7 @@ import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
 import { ProductReleaseSectionId } from '../../model/kanel/public/ProductReleaseSection';
 import { ProductVersionId } from '../../model/kanel/public/ProductVersion';
 import { ADMIN_UUID } from '../../portal.const';
+import { assertUuid } from '../../utils/uuid.util';
 import {
   PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
   ProductReleaseProducts,
@@ -302,6 +303,74 @@ describe('loadPublishedProductReleases', () => {
     expect(result.totalCount).toBe(String(matchesBefore));
     expect(result.edges.map(({ node }) => node.id)).not.toContain(draft.id);
   });
+});
+
+describe('loadPublishedProductReleasePosition', () => {
+  const NEWEST = new Date('2099-01-03T00:00:00.000Z');
+  const TIED = new Date('2099-01-02T00:00:00.000Z');
+  const OLDEST = new Date('2099-01-01T00:00:00.000Z');
+  const UNKNOWN_RELEASE_ID = '7d3c2b1a-0f9e-4d8c-b7a6-5e4d3c2b1a0f';
+
+  it('should return the number of published releases listed before it, ties included, when the release is published', async () => {
+    // Given
+    const oldest = await givenRelease(ProductReleaseStatus.Published, {
+      external_published_at: OLDEST,
+    });
+    const tied = [
+      await givenRelease(ProductReleaseStatus.Published, {
+        external_published_at: TIED,
+      }),
+      await givenRelease(ProductReleaseStatus.Published, {
+        external_published_at: TIED,
+      }),
+    ];
+    const newest = await givenRelease(ProductReleaseStatus.Published, {
+      external_published_at: NEWEST,
+    });
+    await givenRelease(ProductReleaseStatus.Draft);
+    const listedIds = [
+      newest.id,
+      ...tied
+        .map(({ id }) => id)
+        .sort()
+        .reverse(),
+      oldest.id,
+    ];
+
+    // When
+    const positions = await Promise.all(
+      listedIds.map((id) =>
+        ProductReleaseDomain.loadPublishedProductReleasePosition(id)
+      )
+    );
+
+    // Then
+    expect(positions).toEqual([0, 1, 2, 3]);
+  });
+
+  it.each([
+    {
+      label: 'a draft',
+      givenId: async () => (await givenRelease(ProductReleaseStatus.Draft)).id,
+    },
+    {
+      label: 'unknown',
+      givenId: async () => assertUuid<ProductReleaseId>(UNKNOWN_RELEASE_ID),
+    },
+  ])(
+    'should return undefined when the release is $label',
+    async ({ givenId }) => {
+      // Given
+      const id = await givenId();
+
+      // When
+      const position =
+        await ProductReleaseDomain.loadPublishedProductReleasePosition(id);
+
+      // Then
+      expect(position).toBeUndefined();
+    }
+  );
 });
 
 describe('loadSectionsByReleaseIds', () => {

@@ -2614,7 +2614,9 @@ export type QueryPlatformTrialStatusArgs = {
 
 export type QueryProductReleasesArgs = {
   after?: InputMaybe<Scalars['ID']['input']>;
+  before?: InputMaybe<Scalars['ID']['input']>;
   first: Scalars['Int']['input'];
+  releaseId?: InputMaybe<Scalars['ID']['input']>;
   searchTerm?: InputMaybe<Scalars['String']['input']>;
 };
 
