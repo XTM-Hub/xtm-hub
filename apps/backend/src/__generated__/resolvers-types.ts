@@ -2274,6 +2274,7 @@ export type ProductRelease = Node & {
   description?: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   sections: Array<ProductReleaseSection>;
+  share_link: Scalars['String']['output'];
   title?: Maybe<Scalars['String']['output']>;
 };
 
@@ -5680,6 +5681,7 @@ export type ProductReleaseResolvers<ContextType = PortalContext, ParentType exte
   description?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   sections?: Resolver<Array<ResolversTypes['ProductReleaseSection']>, ParentType, ContextType>;
+  share_link?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   title?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;

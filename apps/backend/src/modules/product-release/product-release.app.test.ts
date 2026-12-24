@@ -1,4 +1,5 @@
 import config from 'config';
+import { toGlobalId } from 'graphql-relay/node/node.js';
 import { v4 as uuidv4 } from 'uuid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
@@ -846,7 +847,7 @@ describe('release marketing', () => {
           payload: {
             title: MARKETING_TITLE,
             description: `![diagram](${BASE_URL_FRONT}${productReleaseImageUrl(imageId)})`,
-            release_link: `${BASE_URL_FRONT}/cybersecurity-solutions/xtm-platform-releases?releaseId=${release.id}`,
+            release_link: `${BASE_URL_FRONT}/redirect/xtm_platform_releases/${encodeURIComponent(toGlobalId('ProductRelease', release.id))}`,
           },
         }
       );

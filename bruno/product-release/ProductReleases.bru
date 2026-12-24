@@ -28,6 +28,7 @@ body:graphql {
           title
           description
           date
+          share_link
           sections {
             id
             product
@@ -57,4 +58,6 @@ docs {
   Requires the PRODUCT_RELEASE feature flag. Returns the published releases, newest first, never the draft.
   Open to everyone once the XTM Platform Releases service is public; while it is hidden, reserved to platform admins and
   members of an organization subscribed to that service, whatever their capabilities.
+
+  share_link is the link to the release, through the release redirect.
 }

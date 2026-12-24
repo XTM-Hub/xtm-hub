@@ -9,6 +9,7 @@ type ProductRelease implements Node {
   description: String
   date: Date!
   sections: [ProductReleaseSection!]!
+  share_link: String!
 }
 
 type ProductReleaseSection implements Node {

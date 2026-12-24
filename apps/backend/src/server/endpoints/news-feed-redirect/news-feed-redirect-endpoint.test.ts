@@ -5,6 +5,7 @@ import expressSession, {
   type SessionData,
   type SessionOptions,
 } from 'express-session/index.js';
+import { toGlobalId } from 'graphql-relay/node/node.js';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import {
@@ -41,7 +42,7 @@ import { newsFeedRedirectEndpoint } from './news-feed-redirect-endpoint';
 const BLOG_POST_SLUG = 'threat-report-2026';
 const BLOG_POST_URL = `${config.get<string>('blog_api.base_url')}/blog/${BLOG_POST_SLUG}`;
 const PRODUCT_RELEASE_ID = '5c1f7a2e-9d34-4b8a-a1f0-6e2d9c4b7a13';
-const PRODUCT_RELEASE_URL = `${config.get<string>('base_url_front')}/cybersecurity-solutions/xtm-platform-releases?releaseId=${PRODUCT_RELEASE_ID}`;
+const PRODUCT_RELEASE_URL = `${config.get<string>('base_url_front')}/redirect/xtm_platform_releases/${encodeURIComponent(toGlobalId('ProductRelease', PRODUCT_RELEASE_ID))}`;
 const PLATFORM_ID = '9b0c7a3e-1111-4a9e-8d6f-0d4f5a7c9e10';
 const UNKNOWN_ITEM_ID = '3f8d0c1e-2b7a-4d65-8e19-5a4c6b7d8e90';
 const HUB_ROOT = '/';
@@ -342,7 +343,7 @@ describe('news feed redirect endpoint', () => {
         type: NewsFeedItemType.ProductRelease,
         metadataKey: NewsFeedItemMetadataKey.ProductReleaseId,
         metadataValue: PRODUCT_RELEASE_ID,
-        location: `${PRODUCT_RELEASE_URL}&utm_source=opencti`,
+        location: `${PRODUCT_RELEASE_URL}?utm_source=opencti`,
         telemetryType: TelemetryNewsFeedItemType.PRODUCT_RELEASE,
         destinationUrl: PRODUCT_RELEASE_URL,
       },
