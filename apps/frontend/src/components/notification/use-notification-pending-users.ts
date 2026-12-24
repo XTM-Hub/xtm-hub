@@ -17,7 +17,7 @@ export const notificationPendingUserQueryFilters = (
 ): PendingUsersQueryVariables => ({
   first: 20,
   after: null,
-  orderBy: UserOrdering.Email,
+  orderBy: UserOrdering.LastLogin,
   orderMode: OrderingMode.Asc,
   searchTerm: null,
   filters: [{ key: FilterKey.OrganizationId, value: [organizationId] }],

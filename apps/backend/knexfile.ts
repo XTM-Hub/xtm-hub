@@ -144,13 +144,9 @@ interface Pagination {
   orderMode?: string | null;
   // A value of the ordering enum of the entity, mapped to its column by ORDER_ALLOW_LISTS: any other value is refused
   orderBy?: string | null;
-  // The order allow-list `orderBy` is checked against; defaults to the queried table
-  orderScope?: OrderScope;
   filters?: Filters | null;
   logicalFilters?: LogicalFilterInput | null;
   searchTerm?: string | null;
-  // Text columns the caller of the query may not read, so may not search either
-  unsearchableColumns?: readonly string[];
 }
 
 const knex = pkg;
@@ -632,6 +628,7 @@ type OrderEntry = string | OrderColumns;
 // What a request may order on, per entity: the `orderBy` of the request (a value of a GraphQL ordering enum) mapped to
 // the column it sorts, qualified with its table or the alias of the query. An `orderBy` that is not listed is refused
 // (getOrderColumn); nothing falls back to using the value as a column. An entity with no list refuses every `orderBy`.
+// One list per table: the two queries backed by `User` sort on the same columns, so they share it.
 const ORDER_ALLOW_LISTS = {
   Competitor: {
     [CompetitorOrdering.Name]: 'Competitor.name',
@@ -697,6 +694,7 @@ const ORDER_ALLOW_LISTS = {
     [UseCaseOrdering.Name]: 'UseCase.name',
     [UseCaseOrdering.Color]: 'UseCase.color',
   },
+  // The members listed by `users` and the pending users listed by `pendingUsers` (both loaded from `User`)
   User: {
     [UserOrdering.Email]: 'User.email',
     [UserOrdering.FirstName]: 'User.first_name',
@@ -706,12 +704,6 @@ const ORDER_ALLOW_LISTS = {
     [UserOrdering.LastLogin]: 'User.last_login',
     [UserOrdering.InvitationDate]: 'User.invitation_date',
   },
-  // Only the columns readable on a pending user
-  PendingUser: {
-    [UserOrdering.Email]: 'User.email',
-    [UserOrdering.FirstName]: 'User.first_name',
-    [UserOrdering.LastName]: 'User.last_name',
-  },
   // The query of loadUserServiceBySubscription joins `User` as `user`
   User_Service: {
     [UserServiceOrdering.FirstName]: 'user.first_name',
@@ -719,8 +711,6 @@ const ORDER_ALLOW_LISTS = {
     [UserServiceOrdering.Email]: 'user.email',
   },
 } satisfies Record<string, Record<string, OrderEntry>>;
-
-export type OrderScope = keyof typeof ORDER_ALLOW_LISTS;
 
 // Maps rather than the objects themselves: a value such as `constructor` must not find anything
 const ORDER_COLUMNS_BY_SCOPE = new Map<string, Map<string, OrderColumns>>(
@@ -779,15 +769,14 @@ export const applySearch = async <T extends object>(
   type: DatabaseType,
   queryContext = db<T>(type),
   searchTerm: string | null | undefined,
-  normalizeSearchTerm: boolean = false,
-  unsearchableColumns: readonly string[] = []
+  normalizeSearchTerm: boolean = false
 ) => {
   const columns = await getCachedColumnInfo(type);
 
   const search: string[] = [];
   if (searchTerm) {
     searchAttributes.forEach((s) => {
-      if (columns.includes(s) && !unsearchableColumns.includes(s)) {
+      if (columns.includes(s)) {
         search.push(s);
       }
     });
@@ -933,13 +922,11 @@ export const paginate = async <T extends object, U>(
     logicalFilters,
     searchTerm,
     filterScope = type,
-    orderScope = type,
-    unsearchableColumns,
   } = pagination;
   // Checked before the query is built, like the filter keys
   // (an empty value is an orderBy, so it is refused, not read as "no ordering")
   const orderColumn =
-    orderBy != null ? getOrderColumn(orderScope, orderBy) : undefined;
+    orderBy != null ? getOrderColumn(type, orderBy) : undefined;
   const currentOffset = decodeOffsetCursor(after);
   queryContext.queryContext({
     ...queryContext.queryContext(),
@@ -962,8 +949,7 @@ export const paginate = async <T extends object, U>(
     type,
     queryContext,
     searchTerm ?? undefined,
-    opts.normalizeSearchTerm,
-    unsearchableColumns
+    opts.normalizeSearchTerm
   );
 
   const totalCountQuery = queryContext

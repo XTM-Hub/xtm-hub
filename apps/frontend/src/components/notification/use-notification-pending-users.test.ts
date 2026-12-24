@@ -49,7 +49,7 @@ describe('notificationPendingUserQueryFilters', () => {
     expect(variables).toStrictEqual({
       first: 20,
       after: null,
-      orderBy: UserOrdering.Email,
+      orderBy: UserOrdering.LastLogin,
       orderMode: OrderingMode.Asc,
       searchTerm: null,
       filters: [{ key: FilterKey.OrganizationId, value: [ORGANIZATION_ID] }],

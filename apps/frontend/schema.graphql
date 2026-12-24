@@ -138,11 +138,6 @@ type Query {
   ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the selected organization, or BYPASS.
   """
   users(first: Int!, after: ID, orderBy: UserOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [Filter!]): UserConnection!
-
-  """
-  Accepts the orderings email, first_name and last_name only (INVALID_ORDER_BY otherwise). The search does not cover
-  country.
-  """
   pendingUsers(first: Int!, after: ID, orderBy: UserOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [Filter!]): UserConnection!
   registeredSaasPlatformData(input: RegisteredSaasPlatformDataInput!): SaasPlatformData
   saasManagerPlatforms(first: Int!, after: ID, orderBy: SaasPlatformOrdering!, orderMode: OrderingMode!, searchTerm: String, products: [SaasProduct!], plans: [SaasPlatformPlan!], contractEnds: [SaasPlatformContractEnd!], contractEndRange: SaasPlatformContractEndRangeInput, hubConnections: [SaasPlatformHubConnection!], health: [SaasPlatformHealth!], quickFilter: SaasPlatformQuickFilter): SaasPlatformConnection!

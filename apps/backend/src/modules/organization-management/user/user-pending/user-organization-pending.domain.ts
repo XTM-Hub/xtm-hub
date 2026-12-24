@@ -24,9 +24,6 @@ import UserOrganizationPending, {
 } from '../../../../model/kanel/public/UserOrganizationPending';
 import { securityGuard } from '../../../../security/guard';
 
-// A pending user's country is not readable, so no search may match it
-const UNSEARCHABLE_PENDING_USER_COLUMNS = ['country'] as const;
-
 interface OrganizationCleanup {
   organizationId: number;
   organizationName: string;
@@ -74,12 +71,7 @@ export const UserOrganizationPendingDomain = {
 
     return paginate<UserGenerated, UserConnection>(
       'User',
-      {
-        ...opts,
-        filterScope: 'PendingUser',
-        orderScope: 'PendingUser',
-        unsearchableColumns: UNSEARCHABLE_PENDING_USER_COLUMNS,
-      },
+      { ...opts, filterScope: 'PendingUser' },
       { unsecured: true },
       loadPendingUserQuery
     );
@@ -241,13 +233,7 @@ const buildBulkUserFromOrganizationPendingQuery = async (
   );
   if (searchTerm) {
     qb.leftJoin('User', 'User.id', 'User_Organization_Pending.user_id');
-    await applySearch(
-      'User',
-      qb,
-      searchTerm,
-      false,
-      UNSEARCHABLE_PENDING_USER_COLUMNS
-    );
+    await applySearch('User', qb, searchTerm);
   }
 
   if (filters.length > 0) {

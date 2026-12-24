@@ -124,9 +124,9 @@ table, the value of its GraphQL ordering enum (or, for a query with no ordering 
 alias the query gives a join). `paginate` takes that **key** as `orderBy`, not a column — a caller does not map or prefix
 it — and refuses any other value with `INVALID_ORDER_BY` (a client error) before the query is built; a table with no
 list refuses every `orderBy`. **A new ordering value is not usable until it is added to the list of its table**, and its
-column must exist in the query (add the join in the domain). A query that offers fewer columns than its table names its
-own list with the `orderScope` of its `paginate` call, as `pendingUsers` does. An entry may carry `tieBreak` columns,
-sorted in the same direction after it, for a list paged by offset whose sorted value can repeat.
+column must exist in the query (add the join in the domain). The two queries backed by `User` sort on the same columns, so they
+share one list. An entry may carry `tieBreak` columns, sorted in the same direction after it, for a list paged by offset
+whose sorted value can repeat.
 A query that orders without `paginate` (the SaaS manager instances query) is outside this list: never feed it a request value as a column.
 
 ### Free-text search
@@ -136,10 +136,6 @@ one global allow-list — `searchAttributes` (`name`, `file_name`, `description`
 `first_name`, `last_name`, `country`, `title`) — intersected with the columns the table actually has. **A new text
 column is not searchable until its name is added to that list.** Declaring it on the GraphQL type and in the Kanel
 model changes nothing.
-
-A query whose caller may not read one of these columns takes it out of its own search with the `unsearchableColumns`
-option of `paginate`, or the matching argument of `applySearch`, as `pendingUsers` and its bulk actions do with
-`country`.
 
 This bites hardest when a migration moves existing text out of a searchable column into a new one: the content stays
 visible in the UI and silently stops matching any search. Adding a name to `searchAttributes` only affects tables that

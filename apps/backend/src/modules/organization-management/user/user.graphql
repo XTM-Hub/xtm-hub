@@ -112,10 +112,6 @@ type Query {
     searchTerm: String
     filters: [Filter!]
   ): UserConnection!
-  """
-  Accepts the orderings email, first_name and last_name only (INVALID_ORDER_BY otherwise). The search does not cover
-  country.
-  """
   pendingUsers(
     first: Int!
     after: ID
