@@ -6,9 +6,14 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+const SHARE_LINK =
+  'https://hub.test/redirect/xtm_platform_releases/UHJvZHVjdFJlbGVhc2U6MQ%3D%3D';
+const SHARE_BUTTON_NAME = 'Service.ShareableResources.Share';
+
 const RELEASE = mockProductRelease({
   id: 'release-1',
   title: 'Spring release',
+  share_link: SHARE_LINK,
   description: 'What is new, see [the notes](https://example.com/notes)',
   date: '2026-03-12T10:00:00.000Z',
   sections: [
@@ -48,6 +53,7 @@ describe('ProductReleaseItem', () => {
   });
 
   afterEach(() => {
+    vi.restoreAllMocks();
     Reflect.deleteProperty(HTMLElement.prototype, 'scrollHeight');
     Reflect.deleteProperty(HTMLElement.prototype, 'clientHeight');
   });
@@ -121,7 +127,9 @@ describe('ProductReleaseItem', () => {
       'https://example.com/notes'
     );
     expect(screen.getByRole('img', { name: 'A chart' })).toBeInTheDocument();
-    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { expanded: false })
+    ).not.toBeInTheDocument();
   });
 
   it('should show no draft badge on a published release', () => {
@@ -171,9 +179,9 @@ describe('ProductReleaseItem', () => {
     renderItem();
 
     // Then
-    expect(screen.getByRole('button')).toHaveAccessibleName(
-      'SeeMore Spring release'
-    );
+    expect(
+      screen.getByRole('button', { expanded: false })
+    ).toHaveAccessibleName('SeeMore Spring release');
   });
 
   it('should open the release page from the Update entry of the actions menu of a draft', async () => {
@@ -201,5 +209,27 @@ describe('ProductReleaseItem', () => {
     expect(
       screen.queryByRole('button', { name: 'OpenActions' })
     ).not.toBeInTheDocument();
+  });
+
+  it('should not offer to share a draft', () => {
+    // When
+    renderItem({ isDraft: true, onUpdate: vi.fn() });
+
+    // Then
+    expect(
+      screen.queryByRole('button', { name: SHARE_BUTTON_NAME })
+    ).not.toBeInTheDocument();
+  });
+
+  it('should copy the share link of the release as is when the share button of a published release is clicked', async () => {
+    // Given
+    const { user } = renderItem();
+    const copied = vi.spyOn(navigator.clipboard, 'writeText');
+
+    // When
+    await user.click(screen.getByRole('button', { name: SHARE_BUTTON_NAME }));
+
+    // Then
+    expect(copied).toHaveBeenCalledWith(SHARE_LINK);
   });
 });

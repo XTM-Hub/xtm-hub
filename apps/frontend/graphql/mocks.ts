@@ -1682,6 +1682,7 @@ export const mockProductRelease = (overrides?: Partial<ProductRelease>, _relatio
         description: overrides && overrides.hasOwnProperty('description') ? overrides.description! : 'cubo',
         id: overrides && overrides.hasOwnProperty('id') ? overrides.id! : 'd8b43751-5d55-4768-8302-0985cf60804c',
         sections: overrides && overrides.hasOwnProperty('sections') ? overrides.sections! : [relationshipsToOmit.has('ProductReleaseSection') ? {} as ProductReleaseSection : mockProductReleaseSection({}, relationshipsToOmit)],
+        share_link: overrides && overrides.hasOwnProperty('share_link') ? overrides.share_link! : 'cerno',
         title: overrides && overrides.hasOwnProperty('title') ? overrides.title! : 'acies',
     };
 };

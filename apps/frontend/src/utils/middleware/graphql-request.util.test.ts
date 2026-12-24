@@ -4,6 +4,7 @@ import { manageRequest, SERVER_HTTP_API } from './graphql-request.util';
 
 const BASE_URL = 'http://localhost:3002';
 const ITEM_ID = '0b7f7d2e-4c1a-4b8e-9a53-6f1f3c2d1e00';
+const ENCODED_RELEASE_ID = encodeURIComponent('UHJvZHVjdFJlbGVhc2U6MQ+/=');
 
 const manage = (pathAndQuery: string) =>
   manageRequest(new NextRequest(`${BASE_URL}${pathAndQuery}`));
@@ -72,6 +73,40 @@ describe('manageRequest news feed blogpost sync webhook', () => {
     ['/app/webhooks/news-feed/blogposts'],
   ])('should leave %s to the app routes', async (pathAndQuery: string) => {
     // Given a request that is not the blogpost sync webhook
+
+    // When
+    const response = await manage(pathAndQuery);
+
+    // Then
+    expect(response).toBeUndefined();
+  });
+});
+
+describe('manageRequest product release redirect', () => {
+  it.each([
+    [`/redirect/xtm_platform_releases/${ENCODED_RELEASE_ID}`],
+    [`/redirect/xtm_platform_releases/${ENCODED_RELEASE_ID}?utm_source=teams`],
+  ])(
+    'should rewrite %s to the API with its path and query',
+    async (pathAndQuery: string) => {
+      // Given a public product release redirect request
+
+      // When
+      const response = await manage(pathAndQuery);
+
+      // Then
+      expect(response?.headers.get('x-middleware-rewrite')).toBe(
+        `${SERVER_HTTP_API}${pathAndQuery}`
+      );
+    }
+  );
+
+  it.each([
+    ['/redirect/xtm_platform_releases'],
+    [`/redirect/xtm_platform_releases/${ENCODED_RELEASE_ID}/extra`],
+    [`/app/redirect/xtm_platform_releases/${ENCODED_RELEASE_ID}`],
+  ])('should leave %s to the app routes', async (pathAndQuery: string) => {
+    // Given a request that is not the public product release redirect
 
     // When
     const response = await manage(pathAndQuery);

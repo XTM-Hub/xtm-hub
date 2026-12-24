@@ -4,6 +4,8 @@ export const XTM_PLATFORM_ROADMAP_SLUG = 'xtm-platform-roadmap';
 
 export const XTM_PLATFORM_RELEASES_SLUG = 'xtm-platform-releases';
 
+export const SHARED_RELEASE_PARAM = 'releaseId';
+
 export const XTM_PLATFORM_TRIAL_SLUG = 'xtm-platform-trial';
 
 export const FEATURE_VOTING_SEGMENT = 'feature-voting';

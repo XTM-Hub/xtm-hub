@@ -7,6 +7,8 @@ export const SERVER_HTTP_API =
 const MANIFEST_PATH = /^\/[^/]+\/[^/]+\/[^/]+\/manifests(?:\/|$)/;
 const VERSIONS_MATRIX_PATH = /^\/[^/]+\/versions-matrix(?:\/|$)/;
 const NEWS_FEED_REDIRECT_PATH = /^\/redirect\/news-feed\/[^/]+\/?$/;
+const PRODUCT_RELEASE_REDIRECT_PATH =
+  /^\/redirect\/xtm_platform_releases\/[^/]+\/?$/;
 const NEWS_FEED_BLOGPOST_SYNC_PATH = /^\/webhooks\/news-feed\/blogposts\/?$/;
 const PRODUCT_RELEASE_IMAGE_PATH = /^\/productRelease\/images\/[^/]+\/?$/;
 
@@ -54,8 +56,11 @@ export const manageRequest = async (request: NextRequest) => {
       new URL(SERVER_HTTP_API + pathname + search, request.url)
     );
   }
-  // Public route, answered by the backend with a 302 (relayed untouched, no login, no session)
-  if (NEWS_FEED_REDIRECT_PATH.test(pathname)) {
+  // Public routes, answered by the backend with a 302 (relayed untouched, no login, no session)
+  if (
+    NEWS_FEED_REDIRECT_PATH.test(pathname) ||
+    PRODUCT_RELEASE_REDIRECT_PATH.test(pathname)
+  ) {
     return NextResponse.rewrite(
       new URL(SERVER_HTTP_API + pathname + search, request.url)
     );

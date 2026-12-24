@@ -1,8 +1,9 @@
 'use client';
 import { ProductReleaseGithubReleases } from '@/components/product-release/ProductReleaseGithubReleases';
-import { IconActions, IconActionsItem } from '@/components/ui/IconActions';
 import { ExpandableContent } from '@/components/ui/expandable-content';
+import { IconActions, IconActionsItem } from '@/components/ui/IconActions';
 import { MarkdownRenderer } from '@/components/ui/markdown-renderer';
+import { ShareLinkCommonButton } from '@/components/ui/share-link/ShareLinkButton';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { Chip } from '@filigran/design-system';
@@ -11,24 +12,57 @@ import { ProductReleaseListFieldsFragment } from '@graphql/generated';
 import { useId } from 'react';
 
 interface ProductReleaseItemProps {
-  release: ProductReleaseListFieldsFragment;
+  release: Omit<ProductReleaseListFieldsFragment, 'share_link'> &
+    Partial<Pick<ProductReleaseListFieldsFragment, 'share_link'>>;
   isDraft?: boolean;
+  defaultExpanded?: boolean;
   onUpdate?: () => void;
 }
 
 export const ProductReleaseItem = ({
   release,
   isDraft = false,
+  defaultExpanded = false,
   onUpdate,
 }: ProductReleaseItemProps) => {
   const t = useTranslate('ProductRelease');
   const githubTitleId = useId();
   const title = release.title || (isDraft ? t('NewRelease') : '');
 
+  const renderActions = () => {
+    if (isDraft) {
+      return (
+        onUpdate && (
+          <IconActions
+            analyticsId="release_actions_open"
+            contentClassName="min-w-0"
+            aria-label={t('OpenActions')}
+            icon={<MoreVertIcon className="size-4 text-icon-highlight" />}>
+            <IconActionsItem
+              {...analyticsId('release_draft_edit')}
+              onClick={onUpdate}>
+              {t('Update')}
+            </IconActionsItem>
+          </IconActions>
+        )
+      );
+    }
+    return (
+      release.share_link && (
+        <ShareLinkCommonButton
+          url={release.share_link}
+          analyticsId="release_share"
+          onClickAction={() => undefined}
+        />
+      )
+    );
+  };
+
   return (
     <ExpandableContent
       className="ml-6 min-w-0 pb-4 md:ml-0"
       level="h2"
+      defaultExpanded={defaultExpanded}
       toggleAnalyticsId="release_item_toggle"
       title={
         <span className="flex items-start gap-4">
@@ -48,22 +82,7 @@ export const ProductReleaseItem = ({
           />
         )
       }
-      actions={
-        isDraft &&
-        onUpdate && (
-          <IconActions
-            analyticsId="release_actions_open"
-            contentClassName="min-w-0"
-            aria-label={t('OpenActions')}
-            icon={<MoreVertIcon className="size-4 text-icon-highlight" />}>
-            <IconActionsItem
-              {...analyticsId('release_draft_edit')}
-              onClick={onUpdate}>
-              {t('Update')}
-            </IconActionsItem>
-          </IconActions>
-        )
-      }>
+      actions={renderActions()}>
       {({ expanded, cut }) => (
         <div className="flex flex-col gap-4">
           {release.description && (

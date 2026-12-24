@@ -70,11 +70,14 @@ describe('proxy', () => {
     expect(proxyMocks.intlMiddlewareMock).toHaveBeenCalledOnce();
   });
 
-  it('should run on the public news feed redirect route, and only on it among the redirect routes', () => {
+  it('should run on the public news feed and product release redirect routes, and only on them among the redirect routes', () => {
     expect(config.matcher).toContain('/redirect/news-feed/:itemId');
     expect(
       config.matcher.filter((path) => path.startsWith('/redirect'))
-    ).toEqual(['/redirect/news-feed/:itemId']);
+    ).toEqual([
+      '/redirect/news-feed/:itemId',
+      '/redirect/xtm_platform_releases/:releaseId',
+    ]);
   });
 
   it('should run on the blogpost sync webhook route', () => {
