@@ -36,7 +36,7 @@ tests:
         - gateway.networking.k8s.io/v1/HTTPRoute
     asserts:
       - failedTemplate:
-          errorMessage: gatewayApi.listenerSets.enabled requires the ListenerSet CRD (gateway.networking.k8s.io/v1, experimental channel) on the target cluster; disable it to attach every host to gatewayApi.parentRef.httpsSectionName
+          errorMessage: gatewayApi.listenerSets.enabled requires the ListenerSet CRD (gateway.networking.k8s.io/v1, Gateway API v1.5 or later) on the target cluster; disable it to attach every host to gatewayApi.parentRef.httpsSectionName
 
   - it: needs no ListenerSet kind without ListenerSets
     template: templates/gateway.yaml

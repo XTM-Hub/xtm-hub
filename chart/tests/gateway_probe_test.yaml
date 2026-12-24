@@ -1,4 +1,4 @@
-# gatewayApi.probe: the Probes of the routed hosts, at the URLs the Blackbox probes of their Ingresses use.
+# gatewayApi.probe: the Probe of the hub host, at the URL the Blackbox probe of its Ingress uses.
 suite: gateway API probe
 templates:
   - templates/gateway-probe.yaml

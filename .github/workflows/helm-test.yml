@@ -15,9 +15,7 @@ concurrency:
   cancel-in-progress: true
 
 env:
-  # renovate: datasource=github-releases depName=helm/helm
   HELM_VERSION: v4.3.0
-  # renovate: datasource=github-releases depName=helm-unittest/helm-unittest
   HELM_UNITTEST_VERSION: v1.2.1
 
 jobs:

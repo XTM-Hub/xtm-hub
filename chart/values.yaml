@@ -18,7 +18,7 @@ gatewayApi:
     # -- Its HTTP listener, for the redirects to HTTPS. Empty = no redirect route.
     httpSectionName: http
   # -- Every host has its own certificate and gets its own HTTPS listener in a ListenerSet (Gateway API
-  # experimental channel). false = they use httpsSectionName, and the Gateway must serve their certificate.
+  # v1.5 or later). false = they use httpsSectionName, and the Gateway must serve their certificate.
   listenerSets:
     enabled: true
     port: 443
@@ -34,8 +34,7 @@ gatewayApi:
   requestTimeout: 0s
   # -- Status code of the HTTP to HTTPS redirects
   redirectStatusCode: 301
-  # -- Prometheus operator Probe (monitoring.coreos.com/v1) of the routed hosts probed through their Ingress
-  # (prometheus.io/probe): the hub host, and the management hosts when `management` is true.
+  # -- Prometheus operator Probe (monitoring.coreos.com/v1) of the hub host, at the URL of its Ingress probe.
   probe:
     enabled: false
     # -- Blackbox exporter that runs the probe (host:port), and the path of its probe endpoint.

@@ -10,7 +10,7 @@ specific to one (timeouts, retries, body size, IP allowlists...) goes in `gatewa
 - A Gateway with an HTTPS listener (`parentRef.httpsSectionName`, `https` by default) and an HTTP listener
   (`parentRef.httpSectionName`, `http` by default) that accept routes, and ListenerSets, from the release
   namespace.
-- With `listenerSets.enabled` (default): the `ListenerSet` kind (Gateway API experimental channel). Every host
+- With `listenerSets.enabled` (default): the `ListenerSet` kind (Gateway API v1.5 or later). Every host
   has its own certificate and gets its own HTTPS listener in a ListenerSet of the release. Without
   ListenerSets, every host uses the HTTPS listener of the Gateway, which must then serve their certificate.
 - With `replaceIngress`: cert-manager, for the certificates the chart then requests (`tls_issuer`). The
@@ -46,6 +46,9 @@ The HTTPS routes are named `<namespace>-<release>-route` and `-<minio|pgadmin|ki
 routes `-redirect` and `-management-redirect` never own the DNS (`external-dns.alpha.kubernetes.io/controller: ignore`).
 
 ## From Ingress to routes
+
+On a release installed before `gatewayApi` existed, upgrade with `--reset-then-reuse-values` rather than
+`--reuse-values`, which would leave out the defaults the routes need.
 
 1. `enabled: true`: the routes are rendered next to the Ingresses, which keep serving and owning the DNS. Use
    `ingressAnnotations` and `annotations` to choose which side external-dns publishes and which side is probed

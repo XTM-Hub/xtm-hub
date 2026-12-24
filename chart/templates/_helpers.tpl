@@ -34,7 +34,7 @@
 {{- /* Fails when a ListenerSet is rendered on a cluster without the kind. Input: root. */ -}}
 {{- define "gatewayApi.requireListenerSet" -}}
 {{- if not (.Capabilities.APIVersions.Has "gateway.networking.k8s.io/v1/ListenerSet") -}}
-{{- fail "gatewayApi.listenerSets.enabled requires the ListenerSet CRD (gateway.networking.k8s.io/v1, experimental channel) on the target cluster; disable it to attach every host to gatewayApi.parentRef.httpsSectionName" -}}
+{{- fail "gatewayApi.listenerSets.enabled requires the ListenerSet CRD (gateway.networking.k8s.io/v1, Gateway API v1.5 or later) on the target cluster; disable it to attach every host to gatewayApi.parentRef.httpsSectionName" -}}
 {{- end -}}
 {{- end }}
 
@@ -44,6 +44,18 @@
 labels:
   {{- toYaml . | nindent 2 }}
 {{- end -}}
+{{- end }}
+
+{{- /*
+A map with others on top, as YAML. Not merge, which ignores the empty values that blank a key.
+Input: dict "base" (map) "overrides" (map or nothing).
+*/ -}}
+{{- define "gatewayApi.override" -}}
+{{- $result := deepCopy .base -}}
+{{- range $key, $value := .overrides }}
+{{- $_ := set $result $key $value }}
+{{- end }}
+{{- toYaml $result }}
 {{- end }}
 
 {{- /*
@@ -57,7 +69,7 @@ Input: dict "root" (root context) "routed" (the host has a route) "annotations" 
 {{- $overrides = .root.Values.gatewayApi.ingressAnnotations | default dict -}}
 {{- end -}}
 {{- if $overrides -}}
-{{- toYaml (merge (deepCopy $overrides) (fromYaml .annotations)) -}}
+{{- include "gatewayApi.override" (dict "base" (fromYaml .annotations) "overrides" $overrides) -}}
 {{- else -}}
 {{- .annotations | trim -}}
 {{- end -}}
@@ -149,7 +161,7 @@ kind: HTTPRoute
 metadata:
   name: {{ .name }}
   annotations:
-    {{- toYaml (merge (deepCopy (.root.Values.gatewayApi.annotations | default dict)) .annotations) | nindent 4 }}
+    {{- include "gatewayApi.override" (dict "base" .annotations "overrides" .root.Values.gatewayApi.annotations) | nindent 4 }}
   {{- with include "gatewayApi.labels" .root }}{{ . | nindent 2 }}{{ end }}
 spec:
   hostnames:
@@ -205,7 +217,7 @@ kind: Probe
 metadata:
   name: {{ .name }}
   labels:
-    {{- toYaml (merge (deepCopy (.root.Values.gatewayApi.labels | default dict)) (dict "prometheus.io/probe" "true")) | nindent 4 }}
+    {{- include "gatewayApi.override" (dict "base" (dict "prometheus.io/probe" "true") "overrides" .root.Values.gatewayApi.labels) | nindent 4 }}
 spec:
   {{- with $probe.jobName }}
   jobName: {{ . | quote }}
