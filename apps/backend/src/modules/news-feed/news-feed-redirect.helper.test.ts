@@ -1,4 +1,5 @@
 import config from 'config';
+import { toGlobalId } from 'graphql-relay/node/node.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   NewsFeedItemMetadataKey,
@@ -308,7 +309,7 @@ describe('news-feed-redirect.helper', () => {
       expect(destination).toBeUndefined();
     });
 
-    it('should build the Hub releases page destination from the product_release_id metadata, keeping the id when utm parameters are forwarded', () => {
+    it('should build the release redirect destination from the product_release_id metadata, keeping the id when utm parameters are forwarded', () => {
       // When
       const destination = buildNewsFeedDestination(
         NewsFeedItemType.ProductRelease,
@@ -317,7 +318,7 @@ describe('news-feed-redirect.helper', () => {
       );
 
       // Then
-      const releaseUrl = `${config.get<string>('base_url_front')}/cybersecurity-solutions/xtm-platform-releases?releaseId=${PRODUCT_RELEASE_ID}`;
+      const releaseUrl = `${config.get<string>('base_url_front')}/redirect/xtm_platform_releases/${encodeURIComponent(toGlobalId('ProductRelease', PRODUCT_RELEASE_ID))}`;
       expect(destination).toEqual({
         url: releaseUrl,
         host: new URL(config.get<string>('base_url_front')).hostname,
@@ -327,7 +328,7 @@ describe('news-feed-redirect.helper', () => {
         NewsFeedRedirectHelper.appendUtmParams(destination!.url, {
           utm_source: 'opencti',
         })
-      ).toBe(`${releaseUrl}&utm_source=opencti`);
+      ).toBe(`${releaseUrl}?utm_source=opencti`);
     });
 
     it.each([

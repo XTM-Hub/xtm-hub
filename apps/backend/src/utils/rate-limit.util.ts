@@ -683,6 +683,18 @@ export const newsFeedRedirectRateLimiter = rateLimit(
   })
 );
 
+const PRODUCT_RELEASE_REDIRECT_RATE_WINDOW_MS = 60 * 1000;
+const PRODUCT_RELEASE_REDIRECT_RATE_LIMIT = 60;
+
+export const productReleaseRedirectRateLimiter = rateLimit(
+  buildRateLimiterOptions({
+    windowMs: PRODUCT_RELEASE_REDIRECT_RATE_WINDOW_MS,
+    limit: PRODUCT_RELEASE_REDIRECT_RATE_LIMIT,
+    logLabel: 'Product release redirect',
+    sendRateLimitError: sendTooManyRequestsWithCode,
+  })
+);
+
 // Called by n8n on every blog post change, a few times a minute at most
 const NEWS_FEED_BLOGPOST_SYNC_RATE_WINDOW_MS = 60 * 1000;
 const NEWS_FEED_BLOGPOST_SYNC_RATE_LIMIT = 30;

@@ -5,12 +5,21 @@ import { ProductReleasesQuery } from '@graphql/generated';
 import { mockProductRelease } from '@graphql/mocks';
 import { keepPreviousData } from '@tanstack/react-query';
 import { act, screen } from '@testing-library/react';
-import { notFound } from 'next/navigation';
+import {
+  notFound,
+  ReadonlyURLSearchParams,
+  useSearchParams,
+} from 'next/navigation';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const mocks = vi.hoisted(() => ({
   useInfiniteProductReleasesQuery: vi.fn(),
   useDraftProductReleaseQuery: vi.fn(),
+  showSnackbar: vi.fn(),
+}));
+
+vi.mock('@/components/ui/snackbar/snackbar-store', () => ({
+  showSnackbar: mocks.showSnackbar,
 }));
 
 vi.mock('@graphql/generated', async (importOriginal) => {
@@ -36,7 +45,8 @@ vi.mock('@/hooks/use-debounced-search', () => ({
 
 const buildPage = (
   titles: string[],
-  hasNextPage = false
+  hasNextPage = false,
+  hasPreviousPage = false
 ): ProductReleasesQuery => ({
   productReleases: {
     totalCount: titles.length,
@@ -48,7 +58,12 @@ const buildPage = (
         sections: [],
       }),
     })),
-    pageInfo: { endCursor: 'cursor-end', hasNextPage },
+    pageInfo: {
+      startCursor: 'cursor-start',
+      endCursor: 'cursor-end',
+      hasNextPage,
+      hasPreviousPage,
+    },
   },
 });
 
@@ -66,6 +81,13 @@ const givenPages = (
 
 const lastQueryOptions = () =>
   mocks.useInfiniteProductReleasesQuery.mock.lastCall?.[2];
+
+const lastSentinels = () => {
+  const [next, previous] = vi
+    .mocked(useInfiniteScrollSentinel)
+    .mock.calls.slice(-2);
+  return { next: next!, previous: previous! };
+};
 
 describe('ProductReleaseLibrary', () => {
   beforeEach(() => {
@@ -139,6 +161,7 @@ describe('ProductReleaseLibrary', () => {
     // When / Then
     expect(getNextPageParam(buildPage(['A'], true))).toEqual({
       after: 'cursor-end',
+      releaseId: null,
     });
     expect(getNextPageParam(buildPage(['A'], false))).toBeUndefined();
   });
@@ -151,8 +174,7 @@ describe('ProductReleaseLibrary', () => {
       fetchNextPage,
     });
     testRender(<ProductReleaseLibrary />);
-    const [onReach, enabled] = vi.mocked(useInfiniteScrollSentinel).mock
-      .lastCall!;
+    const [onReach, enabled] = lastSentinels().next;
 
     // When
     act(() => onReach());
@@ -173,7 +195,7 @@ describe('ProductReleaseLibrary', () => {
     testRender(<ProductReleaseLibrary />);
 
     // Then
-    expect(vi.mocked(useInfiniteScrollSentinel).mock.lastCall?.[1]).toBe(false);
+    expect(lastSentinels().next[1]).toBe(false);
     expect(screen.getByText('ProductRelease.LoadingMore')).toBeInTheDocument();
     expect(screen.queryByText('Utils.Loading')).not.toBeInTheDocument();
   });
@@ -189,7 +211,7 @@ describe('ProductReleaseLibrary', () => {
     testRender(<ProductReleaseLibrary />);
 
     // Then
-    expect(vi.mocked(useInfiniteScrollSentinel).mock.lastCall?.[1]).toBe(false);
+    expect(lastSentinels().next[1]).toBe(false);
   });
 
   describe('when the next page failed', () => {
@@ -244,6 +266,239 @@ describe('ProductReleaseLibrary', () => {
       expect(
         screen.queryByRole('button', { name: 'ProductRelease.LoadMoreRetry' })
       ).not.toBeInTheDocument();
+    });
+  });
+
+  describe('newer releases', () => {
+    it('should ask for the newer page with the start cursor of the first one', () => {
+      // Given
+      testRender(<ProductReleaseLibrary />);
+      const { getPreviousPageParam } = lastQueryOptions();
+
+      // When / Then
+      expect(getPreviousPageParam(buildPage(['A'], false, true))).toEqual({
+        before: 'cursor-start',
+        releaseId: null,
+      });
+      expect(
+        getPreviousPageParam(buildPage(['A'], false, false))
+      ).toBeUndefined();
+    });
+
+    it('should fetch the newer page when the top sentinel comes into view', () => {
+      // Given
+      const fetchPreviousPage = vi.fn();
+      givenPages([buildPage(['A'], false, true)], {
+        hasPreviousPage: true,
+        fetchPreviousPage,
+      });
+      testRender(<ProductReleaseLibrary />);
+      const [onReach, enabled] = lastSentinels().previous;
+
+      // When
+      act(() => onReach());
+
+      // Then
+      expect(enabled).toBe(true);
+      expect(fetchPreviousPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('should not watch the top of the list while the newer page is loading', () => {
+      // Given
+      givenPages([buildPage(['A'], false, true)], {
+        hasPreviousPage: true,
+        isFetchingPreviousPage: true,
+      });
+
+      // When
+      testRender(<ProductReleaseLibrary />);
+
+      // Then
+      expect(lastSentinels().previous[1]).toBe(false);
+      expect(
+        screen.getByText('ProductRelease.LoadingMore')
+      ).toBeInTheDocument();
+    });
+
+    it('should stop fetching on its own once the newer page failed', () => {
+      // Given
+      givenPages([buildPage(['A'], false, true)], {
+        hasPreviousPage: true,
+        isFetchPreviousPageError: true,
+      });
+
+      // When
+      testRender(<ProductReleaseLibrary />);
+
+      // Then
+      expect(lastSentinels().previous[1]).toBe(false);
+    });
+
+    it('should tell when the newer page failed and offer a retry that fetches it again', async () => {
+      // Given
+      const fetchPreviousPage = vi.fn();
+      givenPages([buildPage(['A'], false, true)], {
+        hasPreviousPage: true,
+        isFetchPreviousPageError: true,
+        fetchPreviousPage,
+      });
+      const { user } = testRender(<ProductReleaseLibrary />);
+
+      // When
+      await user.click(
+        screen.getByRole('button', { name: 'ProductRelease.LoadMoreRetry' })
+      );
+
+      // Then
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        'ProductRelease.LoadNewerError'
+      );
+      expect(fetchPreviousPage).toHaveBeenCalledTimes(1);
+    });
+
+    it('should disable the retry while the newer page is loading', () => {
+      // Given
+      givenPages([buildPage(['A'], false, true)], {
+        hasPreviousPage: true,
+        isFetchPreviousPageError: true,
+        isFetchingPreviousPage: true,
+      });
+
+      // When
+      testRender(<ProductReleaseLibrary />);
+
+      // Then
+      expect(
+        screen.getByRole('button', { name: 'ProductRelease.LoadMoreRetry' })
+      ).toBeDisabled();
+    });
+  });
+
+  describe('shared release', () => {
+    const SHARED_RELEASE_TITLE = 'Release B';
+    const SHARED_RELEASE_ID = `release-1-${SHARED_RELEASE_TITLE}`;
+    const SHARED_PAGE = buildPage([
+      'Release C',
+      SHARED_RELEASE_TITLE,
+      'Release A',
+    ]);
+
+    const givenSharedRelease = (releaseId: string) =>
+      vi
+        .mocked(useSearchParams)
+        .mockReturnValue(new ReadonlyURLSearchParams({ releaseId }));
+
+    beforeEach(() => {
+      givenSharedRelease(SHARED_RELEASE_ID);
+    });
+
+    it('should open the list around the release of the URL', () => {
+      // When
+      testRender(<ProductReleaseLibrary />);
+
+      // Then
+      expect(mocks.useInfiniteProductReleasesQuery.mock.lastCall?.[1]).toEqual({
+        first: 10,
+        after: null,
+        searchTerm: null,
+        releaseId: SHARED_RELEASE_ID,
+      });
+    });
+
+    it('should scroll to the shared release and expand it when it is in the list', () => {
+      // Given
+      givenPages([SHARED_PAGE]);
+
+      // When
+      testRender(<ProductReleaseLibrary />);
+
+      // Then
+      const sharedItem = screen
+        .getByRole('heading', { level: 2, name: SHARED_RELEASE_TITLE })
+        .closest('li');
+      expect(
+        vi.mocked(HTMLElement.prototype.scrollIntoView).mock.contexts
+      ).toEqual([sharedItem]);
+      expect(
+        screen.getByRole('button', { expanded: true })
+      ).toHaveAccessibleName(`SeeLess ${SHARED_RELEASE_TITLE}`);
+    });
+
+    it.each([
+      { case: 'an unknown release', draft: null },
+      {
+        case: 'the draft',
+        draft: mockProductRelease({ id: 'draft-id', title: 'Draft title' }),
+      },
+    ])(
+      'should tell the release is no longer available and keep the list from the top when the URL names $case',
+      ({ draft }) => {
+        // Given
+        givenSharedRelease('draft-id');
+        mocks.useDraftProductReleaseQuery.mockReturnValue({
+          data: { draftProductRelease: draft },
+        });
+        givenPages([SHARED_PAGE]);
+
+        // When
+        testRender(<ProductReleaseLibrary showDraft />);
+
+        // Then
+        expect(mocks.showSnackbar).toHaveBeenCalledWith({
+          severity: 'warning',
+          title: 'ProductRelease.SharedReleaseUnavailable',
+        });
+        expect(HTMLElement.prototype.scrollIntoView).not.toHaveBeenCalled();
+      }
+    );
+
+    it('should handle the shared release only once when the list is loaded again', () => {
+      // Given
+      givenSharedRelease('unknown-id');
+      givenPages([SHARED_PAGE]);
+      const { rerender } = testRender(<ProductReleaseLibrary />);
+
+      // When
+      givenPages([buildPage(['Release D', 'Release C'])]);
+      rerender(<ProductReleaseLibrary />);
+
+      // Then
+      expect(mocks.showSnackbar).toHaveBeenCalledTimes(1);
+    });
+
+    it('should expand the shared release again when a typed search is cleared, even after it was collapsed', async () => {
+      // Given
+      givenPages([SHARED_PAGE]);
+      const { user } = testRender(<ProductReleaseLibrary />);
+      await user.click(screen.getByRole('button', { expanded: true }));
+      const searchbox = screen.getByRole('searchbox', {
+        name: 'GenericActions.Search',
+      });
+      await user.type(searchbox, 'zero');
+
+      // When
+      await user.clear(searchbox);
+
+      // Then
+      expect(
+        screen.getByRole('button', { expanded: true })
+      ).toHaveAccessibleName(`SeeLess ${SHARED_RELEASE_TITLE}`);
+    });
+
+    it('should scroll to the shared release again when a typed search is cleared', async () => {
+      // Given
+      givenPages([SHARED_PAGE]);
+      const { user } = testRender(<ProductReleaseLibrary />);
+      const searchbox = screen.getByRole('searchbox', {
+        name: 'GenericActions.Search',
+      });
+      await user.type(searchbox, 'zero');
+
+      // When
+      await user.clear(searchbox);
+
+      // Then
+      expect(HTMLElement.prototype.scrollIntoView).toHaveBeenCalledTimes(2);
     });
   });
 

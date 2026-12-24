@@ -11,15 +11,17 @@ import {
 
 import { Button } from '@filigran/design-system';
 import Link from 'next/link';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 
 export const PublicHeaderAuthButtons = () => {
   const t = useTranslate();
   const pathname = usePathname();
+  const search = useSearchParams().toString();
+  const query = search && `?${search}`;
   const isHomepage = publicLocales.some((locale) => pathname === `/${locale}`);
   const redirectTarget =
     pathname && !isHomepage
-      ? buildPrivateCounterpartTarget(pathname)
+      ? buildPrivateCounterpartTarget(`${pathname}${query}`)
       : undefined;
 
   return (

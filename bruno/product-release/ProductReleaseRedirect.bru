@@ -1,0 +1,35 @@
+meta {
+  name: ProductReleaseRedirect
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/redirect/xtm_platform_releases/:releaseId?utm_source=teams&utm_medium=share
+  body: none
+  auth: none
+}
+
+params:path {
+  releaseId:
+}
+
+headers {
+  cookie: {{cookie}}
+}
+
+docs {
+  Public endpoint, rate limited per IP (60 requests per minute). Requires the PRODUCT_RELEASE feature flag. The link
+  the share_link field, the Teams and Slack messages and the news feed point to.
+
+  releaseId: the encoded id of a release (Relay global id). The release is not looked up: an unknown, draft or
+  malformed id is redirected the same way, and the releases page handles it.
+
+  Answers a 302 with Cache-Control: no-store, with the id as releaseId and the five standard utm parameters of the
+  request (each at most 100 characters, nothing else is forwarded):
+  - with a session cookie of a signed in user: to the XTM Platform Releases service page of the Hub
+  - otherwise: to the public releases page /cybersecurity-solutions/xtm-platform-releases
+  The cookie is optional. The session is never created nor renewed.
+
+  Answers a 429 when the rate limit is exceeded.
+}

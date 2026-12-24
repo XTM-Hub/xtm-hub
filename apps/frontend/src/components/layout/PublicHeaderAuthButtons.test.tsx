@@ -1,7 +1,11 @@
 import { PublicHeaderAuthButtons } from '@/components/layout/PublicHeaderAuthButtons';
 import testRender from '@/utils/test/test-render';
 import { screen } from '@testing-library/react';
-import { usePathname } from 'next/navigation';
+import {
+  ReadonlyURLSearchParams,
+  usePathname,
+  useSearchParams,
+} from 'next/navigation';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const encodedCounterpartTarget = (pathname: string) =>
@@ -70,4 +74,27 @@ describe('PublicHeaderAuthButtons', () => {
       ).toHaveAttribute('href', `/sign-up?redirect=${encodedTarget}`);
     }
   );
+
+  it('should send login and sign-up back to the private counterpart with the query of the page', () => {
+    // Given
+    const pathname = '/en/cybersecurity-solutions/xtm-platform-releases';
+    const search = 'releaseId=UHJvZHVjdFJlbGVhc2U6MQ%3D%3D';
+    vi.mocked(usePathname).mockReturnValue(pathname);
+    vi.mocked(useSearchParams).mockReturnValue(
+      new ReadonlyURLSearchParams(search)
+    );
+    const encodedTarget = encodedCounterpartTarget(`${pathname}?${search}`);
+
+    // When
+    testRender(<PublicHeaderAuthButtons />);
+
+    // Then
+    expect(screen.getByText('PublicLayout.Login').closest('a')).toHaveAttribute(
+      'href',
+      `/auth/oidc?redirect=${encodedTarget}`
+    );
+    expect(
+      screen.getByText('PublicLayout.SignUp').closest('a')
+    ).toHaveAttribute('href', `/sign-up?redirect=${encodedTarget}`);
+  });
 });

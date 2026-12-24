@@ -1,5 +1,6 @@
 import {
   FiligranProduct,
+  ServiceDefinitionIdentifier,
   ServiceRestriction,
 } from '../../__generated__/resolvers-types';
 import { toNonEmpty } from '../../utils/typescript';
@@ -49,6 +50,8 @@ export const ProductReleaseDescriptionMaxLength = 60_000;
 export const PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE = 'product_release_image';
 
 export const PRODUCT_RELEASE_IMAGE_PATH = '/productRelease/images';
+
+export const PRODUCT_RELEASE_REDIRECT_PATH = `/redirect/${ServiceDefinitionIdentifier.XtmPlatformReleases}`;
 
 export const ProductReleaseImageMaxBytes = 5 * 1024 * 1024;
 

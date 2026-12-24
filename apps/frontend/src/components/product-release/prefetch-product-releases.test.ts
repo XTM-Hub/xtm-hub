@@ -17,7 +17,12 @@ const PAGE = {
   productReleases: {
     totalCount: 0,
     edges: [],
-    pageInfo: { endCursor: null, hasNextPage: false },
+    pageInfo: {
+      startCursor: null,
+      endCursor: null,
+      hasNextPage: false,
+      hasPreviousPage: false,
+    },
   },
 };
 
@@ -34,7 +39,13 @@ describe('prefetchProductReleases', () => {
     // Then
     expect(state.queries).toHaveLength(1);
     expect(state.queries[0].queryKey).toEqual(
-      productReleaseKeys.list({ first: 10, after: null, searchTerm: null })
+      productReleaseKeys.list({
+        first: 10,
+        after: null,
+        before: undefined,
+        searchTerm: null,
+        releaseId: undefined,
+      })
     );
     expect(state.queries[0].state.data).toEqual({
       pages: [PAGE],

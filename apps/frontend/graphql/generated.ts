@@ -2283,6 +2283,7 @@ export type ProductRelease = Node & {
   description: Maybe<Scalars['String']['output']>;
   id: Scalars['ID']['output'];
   sections: Array<ProductReleaseSection>;
+  share_link: Scalars['String']['output'];
   title: Maybe<Scalars['String']['output']>;
 };
 
@@ -2622,7 +2623,9 @@ export type QueryPlatformTrialStatusArgs = {
 
 export type QueryProductReleasesArgs = {
   after: InputMaybe<Scalars['ID']['input']>;
+  before: InputMaybe<Scalars['ID']['input']>;
   first: Scalars['Int']['input'];
+  releaseId: InputMaybe<Scalars['ID']['input']>;
   searchTerm: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -5001,7 +5004,7 @@ export type ProductReleaseSectionFieldsFragment = { id: string, product: Types.F
 
 export type ProductReleaseFieldsFragment = { id: string, title: string | null, description: string | null, date: any, sections: Array<{ id: string, product: Types.FiligranProduct, description: string, shared_at: any, latestVersion: string | null, epics: Array<{ id: string, title: string }> }> };
 
-export type ProductReleaseListFieldsFragment = { id: string, title: string | null, description: string | null, date: any, sections: Array<{ id: string, product: Types.FiligranProduct, shared_at: any, latestVersion: string | null }> };
+export type ProductReleaseListFieldsFragment = { id: string, title: string | null, description: string | null, date: any, share_link: string, sections: Array<{ id: string, product: Types.FiligranProduct, shared_at: any, latestVersion: string | null }> };
 
 export type DraftProductReleaseQueryVariables = Exact<{ [key: string]: never; }>;
 
@@ -5011,11 +5014,13 @@ export type DraftProductReleaseQuery = { draftProductRelease: { id: string, titl
 export type ProductReleasesQueryVariables = Exact<{
   first: number;
   after: string | null | undefined;
+  before: string | null | undefined;
   searchTerm: string | null | undefined;
+  releaseId: string | null | undefined;
 }>;
 
 
-export type ProductReleasesQuery = { productReleases: { totalCount: number, edges: Array<{ cursor: string, node: { id: string, title: string | null, description: string | null, date: any, sections: Array<{ id: string, product: Types.FiligranProduct, shared_at: any, latestVersion: string | null }> } }>, pageInfo: { endCursor: string | null, hasNextPage: boolean } } };
+export type ProductReleasesQuery = { productReleases: { totalCount: number, edges: Array<{ cursor: string, node: { id: string, title: string | null, description: string | null, date: any, share_link: string, sections: Array<{ id: string, product: Types.FiligranProduct, shared_at: any, latestVersion: string | null }> } }>, pageInfo: { startCursor: string | null, endCursor: string | null, hasNextPage: boolean, hasPreviousPage: boolean } } };
 
 export type ActiveUnfinishedEpicsQueryVariables = Exact<{
   product: Types.FiligranProduct;
@@ -6439,6 +6444,7 @@ export const ProductReleaseListFieldsFragmentDoc = new TypedDocumentString(`
   title
   description
   date
+  share_link
   sections {
     id
     product
@@ -11332,8 +11338,14 @@ useInfiniteDraftProductReleaseQuery.getRootKey = () => ['DraftProductRelease.inf
 useDraftProductReleaseQuery.fetcher = (client: GraphQLClient, variables?: DraftProductReleaseQueryVariables, headers?: RequestInit['headers']) => fetcher<DraftProductReleaseQuery, DraftProductReleaseQueryVariables>(client, DraftProductReleaseDocument, variables, headers);
 
 export const ProductReleasesDocument = new TypedDocumentString(`
-    query ProductReleases($first: Int!, $after: ID, $searchTerm: String) {
-  productReleases(first: $first, after: $after, searchTerm: $searchTerm) {
+    query ProductReleases($first: Int!, $after: ID, $before: ID, $searchTerm: String, $releaseId: ID) {
+  productReleases(
+    first: $first
+    after: $after
+    before: $before
+    searchTerm: $searchTerm
+    releaseId: $releaseId
+  ) {
     totalCount
     edges {
       cursor
@@ -11342,8 +11354,10 @@ export const ProductReleasesDocument = new TypedDocumentString(`
       }
     }
     pageInfo {
+      startCursor
       endCursor
       hasNextPage
+      hasPreviousPage
     }
   }
 }
@@ -11352,6 +11366,7 @@ export const ProductReleasesDocument = new TypedDocumentString(`
   title
   description
   date
+  share_link
   sections {
     id
     product

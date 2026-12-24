@@ -9,6 +9,7 @@ import { manifestEndpoint } from './manifest/manifest-endpoint';
 import { newsFeedBlogpostSyncEndpoint } from './news-feed-blogpost-sync/news-feed-blogpost-sync-endpoint';
 import { newsFeedRedirectEndpoint } from './news-feed-redirect/news-feed-redirect-endpoint';
 import { productReleaseImageEndpoint } from './product-release-image/product-release-image-endpoint';
+import { productReleaseRedirectEndpoint } from './product-release-redirect/product-release-redirect-endpoint';
 import { productVersionEndpoint } from './product-version/product-version-endpoint';
 import { userPictureEndpoint } from './user-picture/user-picture-endpoint';
 import { verificationEmailEndpoint } from './verification-email/verification-email-endpoint';
@@ -21,6 +22,9 @@ export const registerReadOnlySessionEndpoints = (
   readOnlySessionMiddleware: RequestHandler
 ) => {
   newsFeedRedirectEndpoint(app, readOnlySessionMiddleware);
+  if (isFeatureEnabled(FeatureFlag.ProductRelease)) {
+    productReleaseRedirectEndpoint(app, readOnlySessionMiddleware);
+  }
 };
 
 // Single wiring point for every other REST endpoint — add new ones here.

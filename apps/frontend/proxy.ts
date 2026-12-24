@@ -78,6 +78,7 @@ export const config = {
     '/:product/:version/:integrationType/manifests/:path*',
     '/:product/versions-matrix',
     '/redirect/news-feed/:itemId',
+    '/redirect/xtm_platform_releases/:releaseId',
     '/webhooks/news-feed/blogposts',
   ],
 };

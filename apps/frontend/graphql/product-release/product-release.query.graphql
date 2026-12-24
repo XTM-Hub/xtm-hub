@@ -29,6 +29,7 @@ fragment ProductReleaseListFields on ProductRelease {
   title
   description
   date
+  share_link
   sections {
     id
     product
@@ -43,8 +44,20 @@ query DraftProductRelease {
   }
 }
 
-query ProductReleases($first: Int!, $after: ID, $searchTerm: String) {
-  productReleases(first: $first, after: $after, searchTerm: $searchTerm) {
+query ProductReleases(
+  $first: Int!
+  $after: ID
+  $before: ID
+  $searchTerm: String
+  $releaseId: ID
+) {
+  productReleases(
+    first: $first
+    after: $after
+    before: $before
+    searchTerm: $searchTerm
+    releaseId: $releaseId
+  ) {
     totalCount
     edges {
       cursor
@@ -53,8 +66,10 @@ query ProductReleases($first: Int!, $after: ID, $searchTerm: String) {
       }
     }
     pageInfo {
+      startCursor
       endCursor
       hasNextPage
+      hasPreviousPage
     }
   }
 }

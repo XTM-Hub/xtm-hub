@@ -1,3 +1,4 @@
+import config from 'config';
 import { toGlobalId } from 'graphql-relay/node/node.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
@@ -15,6 +16,7 @@ import * as FeatureFlagUtil from '../../utils/feature-flag.util';
 import { assertUuid } from '../../utils/uuid.util';
 
 const SECTION_DESCRIPTION = 'What is new in OpenCTI';
+const BASE_URL_FRONT = config.get<string>('base_url_front');
 
 const createdReleaseIds: ProductReleaseId[] = [];
 const createdEpicIds: EpicId[] = [];
@@ -111,6 +113,36 @@ describe('productRelease sections field', () => {
             latestVersion: '6.9.2',
           },
         ],
+      },
+    });
+  });
+});
+
+describe('productRelease share_link field', () => {
+  const executeAs = TestHelper.useGraphqlAs();
+
+  it('should answer the redirect link of the release with its encoded id', async () => {
+    // Given
+    vi.spyOn(FeatureFlagUtil, 'isFeatureEnabled').mockImplementation(
+      (flag) => flag === FeatureFlag.ProductRelease
+    );
+    const draft = await TestHelper.productRelease.create({
+      status: ProductReleaseStatus.Draft,
+    });
+    createdReleaseIds.push(draft.id);
+
+    // When
+    const { data, errors } = await executeAs(
+      'platformAdmin',
+      '{ draftProductRelease { share_link } }',
+      {}
+    );
+
+    // Then
+    expect(errors).toBeUndefined();
+    expect(data).toMatchObject({
+      draftProductRelease: {
+        share_link: `${BASE_URL_FRONT}/redirect/xtm_platform_releases/${encodeURIComponent(toGlobalId('ProductRelease', draft.id))}`,
       },
     });
   });

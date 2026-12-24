@@ -226,6 +226,32 @@ describe('buildProductReleasesVariables', () => {
     // Then
     expect(variables.searchTerm).toBe('zero day');
   });
+
+  it.each([
+    { context: 'no release is shared', releaseId: null, expected: undefined },
+    {
+      context: 'a release is shared',
+      releaseId: 'release-1',
+      expected: 'release-1',
+    },
+  ])(
+    'should send the shared release $expected when $context and no search is typed',
+    ({ releaseId, expected }) => {
+      // When
+      const variables = buildProductReleasesVariables('', releaseId);
+
+      // Then
+      expect(variables.releaseId).toBe(expected);
+    }
+  );
+
+  it('should drop the shared release when a search is typed', () => {
+    // When
+    const variables = buildProductReleasesVariables('zero day', 'release-1');
+
+    // Then
+    expect(variables.releaseId).toBeUndefined();
+  });
 });
 
 describe('GITHUB_RELEASES_PRODUCT_ORDER', () => {

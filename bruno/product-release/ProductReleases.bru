@@ -15,11 +15,25 @@ headers {
 }
 
 body:graphql {
-  query ProductReleases($first: Int!, $after: ID, $searchTerm: String) {
-    productReleases(first: $first, after: $after, searchTerm: $searchTerm) {
+  query ProductReleases(
+    $first: Int!
+    $after: ID
+    $before: ID
+    $searchTerm: String
+    $releaseId: ID
+  ) {
+    productReleases(
+      first: $first
+      after: $after
+      before: $before
+      searchTerm: $searchTerm
+      releaseId: $releaseId
+    ) {
       totalCount
       pageInfo {
+        startCursor
         endCursor
+        hasPreviousPage
         hasNextPage
       }
       edges {
@@ -28,6 +42,7 @@ body:graphql {
           title
           description
           date
+          share_link
           sections {
             id
             product
@@ -57,4 +72,10 @@ docs {
   Requires the PRODUCT_RELEASE feature flag. Returns the published releases, newest first, never the draft.
   Open to everyone once the XTM Platform Releases service is public; while it is hidden, reserved to platform admins and
   members of an organization subscribed to that service, whatever their capabilities.
+
+  releaseId (the encoded id of a release, as in share_link) returns the page around that release: the 5 newer
+  releases (first - 1 when first is smaller), the release and the older ones, up to first, ignoring searchTerm. An unknown, draft or malformed releaseId
+  returns the first page, ignoring searchTerm too. Otherwise before (the startCursor of a page) returns the releases
+  just newer than that page, and after (its endCursor) the older ones. share_link is the link to the release, through
+  the release redirect.
 }

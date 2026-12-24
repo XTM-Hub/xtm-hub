@@ -4,6 +4,8 @@ import {
   APP_PATH,
   FEATURE_VOTING_SEGMENT,
   PUBLIC_CYBERSECURITY_SOLUTIONS_PATH,
+  SHARED_RELEASE_PARAM,
+  XTM_PLATFORM_RELEASES_SLUG,
   XTM_PLATFORM_ROADMAP_SLUG,
   XTM_PLATFORM_TRIAL_PATH,
   XTM_PLATFORM_TRIAL_SLUG,
@@ -26,10 +28,8 @@ const isPublicLocale = (value: string | undefined): boolean =>
 export const resolvePrivatePath = async (
   publicPath: string
 ): Promise<string | null> => {
-  const segments = new URL(publicPath, 'http://local').pathname
-    .split('/')
-    .filter(Boolean)
-    .map(decodeURIComponent);
+  const { pathname, searchParams } = new URL(publicPath, 'http://local');
+  const segments = pathname.split('/').filter(Boolean).map(decodeURIComponent);
   const [locale, section, serviceSlug, docSlug, ...rest] = segments;
 
   if (
@@ -59,6 +59,15 @@ export const resolvePrivatePath = async (
   }
 
   const servicePath = `/${APP_PATH}/service/${service.service_definition.identifier}/${encodeRedirectValue(service.id)}`;
+  const sharedReleaseId = searchParams.get(SHARED_RELEASE_PARAM);
+  if (
+    serviceSlug === XTM_PLATFORM_RELEASES_SLUG &&
+    !docSlug &&
+    sharedReleaseId
+  ) {
+    return `${servicePath}?${SHARED_RELEASE_PARAM}=${encodeRedirectValue(sharedReleaseId)}`;
+  }
+
   if (!docSlug) {
     return servicePath;
   }

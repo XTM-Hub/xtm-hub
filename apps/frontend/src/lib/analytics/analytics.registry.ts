@@ -421,11 +421,13 @@ export const ANALYTICS_ELEMENT_IDS = {
   release_github_link_open: { action: 'Open product releases on GitHub' },
   release_item_toggle: { action: 'Expand or collapse release' },
   release_list_refresh: { action: 'Retry loading releases' },
+  release_newer_list_refresh: { action: 'Retry loading newer releases' },
   release_publication_confirm: {
     action: 'Confirm external release publication',
   },
   release_publication_open: { action: 'Publish release externally' },
   release_section_select: { action: 'Show release product section' },
+  release_share: { action: 'Copy release share link' },
   release_teams_link_open: { action: 'Open product channel on Teams' },
   release_teams_share_confirm: {
     action: 'Confirm share of release section on Teams',

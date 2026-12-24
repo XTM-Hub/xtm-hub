@@ -32,6 +32,7 @@ import {
   ProductReleaseWriteCapabilities,
 } from './product-release.const';
 import { ProductReleaseDomain } from './product-release.domain';
+import { buildProductReleaseLink } from './product-release.helper';
 
 const releasesServiceInstance = () => XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID;
 
@@ -211,6 +212,7 @@ class ProductReleaseMutations {
 const resolvers: Resolvers = {
   ProductRelease: {
     date: (productRelease) => ProductReleaseApp.getDate(productRelease),
+    share_link: ({ id }) => buildProductReleaseLink(id),
     sections: ({ id }, _args, context) =>
       context.dataLoaders.productRelease.sectionsByProductReleaseIdLoader.load(
         id

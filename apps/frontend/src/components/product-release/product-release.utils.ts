@@ -229,12 +229,18 @@ export const PRODUCT_RELEASES_PAGE_SIZE = 10;
 
 // Prefetch and hook build the same query key from these: keep their value identical.
 export const buildProductReleasesVariables = (
-  searchTerm?: string
+  searchTerm?: string,
+  releaseId?: string | null
 ): ProductReleasesQueryVariables => ({
   first: PRODUCT_RELEASES_PAGE_SIZE,
   after: null,
+  before: undefined,
   searchTerm: searchTerm || null,
+  releaseId: (!searchTerm && releaseId) || undefined,
 });
+
+export const productReleaseElementId = (releaseId: string): string =>
+  `release-${releaseId}`;
 
 // Product lines read like the releases page of the products, unlike FILIGRAN_PRODUCTS_ORDER
 export const GITHUB_RELEASES_PRODUCT_ORDER: FiligranProduct[] = [

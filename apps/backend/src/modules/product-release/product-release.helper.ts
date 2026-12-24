@@ -8,6 +8,7 @@ import { TeamsNotificationPayloadMap } from '../../thirdparty/pgboss/teams-notif
 import { assertUuid, isUuid } from '../../utils/uuid.util';
 import {
   PRODUCT_RELEASE_IMAGE_PATH,
+  PRODUCT_RELEASE_REDIRECT_PATH,
   ProductReleaseProduct,
 } from './product-release.const';
 
@@ -28,6 +29,17 @@ const EncodedIdChars = '[\\w+=-]+';
 const ReleaseImagePath = new RegExp(
   `^${PRODUCT_RELEASE_IMAGE_PATH}/(?<id>${EncodedIdChars})$`
 );
+
+export const decodeProductReleaseId = (
+  encodedId: string
+): ProductReleaseId | undefined => {
+  const { type, id } = fromGlobalId(encodedId);
+  const productReleaseId = id.toLowerCase();
+  if (type !== 'ProductRelease' || !isUuid(productReleaseId)) {
+    return undefined;
+  }
+  return assertUuid<ProductReleaseId>(productReleaseId);
+};
 
 export const decodeProductReleaseImageId = (
   encodedId: string
@@ -176,12 +188,10 @@ export const extractProductReleaseImageIds = (text: string): DocumentId[] =>
 const buildAbsoluteProductReleaseImageUrl = (documentId: DocumentId): string =>
   `${new URL(config.get<string>('base_url_front')).origin}${productReleaseImageUrl(documentId)}`;
 
-const ProductReleasePagePath = '/cybersecurity-solutions/xtm-platform-releases';
-
 export const buildProductReleaseLink = (
   productReleaseId: ProductReleaseId
 ): string =>
-  `${config.get<string>('base_url_front')}${ProductReleasePagePath}?releaseId=${productReleaseId}`;
+  `${config.get<string>('base_url_front')}${PRODUCT_RELEASE_REDIRECT_PATH}/${encodeURIComponent(toGlobalId('ProductRelease', productReleaseId))}`;
 
 const escapeRegExp = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');

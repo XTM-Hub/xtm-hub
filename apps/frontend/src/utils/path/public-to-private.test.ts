@@ -23,6 +23,8 @@ vi.mock(
 
 const INTEGRATIONS_ID = 'integrations-id';
 const ROADMAP_ID = 'roadmap-id';
+const RELEASES_ID = 'releases-id';
+const SHARED_RELEASE_ID = 'UHJvZHVjdFJlbGVhc2U6MQ+/=';
 const DOCUMENT_ID = 'document-id';
 const KNOWN_DOC_SLUG = 'crowdstrike';
 
@@ -53,6 +55,11 @@ const SERVICES: SeoServiceInstanceItemFragment[] = [
     'xtm-platform-roadmap',
     ServiceDefinitionIdentifier.XtmPlatformRoadmap
   ),
+  buildService(
+    RELEASES_ID,
+    'xtm-platform-releases',
+    ServiceDefinitionIdentifier.XtmPlatformReleases
+  ),
   buildService('link-id', 'external-link', ServiceDefinitionIdentifier.Link),
 ];
 
@@ -76,6 +83,8 @@ const DOCUMENT: PublicDocumentByServiceSlugItemFragment = {
 };
 
 const INTEGRATIONS_PATH = `/app/service/opencti_integrations/${INTEGRATIONS_ID}`;
+const RELEASES_PATH = `/app/service/xtm_platform_releases/${RELEASES_ID}`;
+const SHARED_RELEASE_QUERY = `releaseId=${encodeURIComponent(SHARED_RELEASE_ID)}`;
 
 describe('resolvePrivatePath', () => {
   beforeEach(() => {
@@ -118,6 +127,21 @@ describe('resolvePrivatePath', () => {
       page: 'the trial',
       publicPath: '/en/cybersecurity-solutions/xtm-platform-trial',
       expected: '/app/service/xtm-platform-trial',
+    },
+    {
+      page: 'the releases',
+      publicPath: '/en/cybersecurity-solutions/xtm-platform-releases',
+      expected: RELEASES_PATH,
+    },
+    {
+      page: 'a shared release, keeping only its release id',
+      publicPath: `/en/cybersecurity-solutions/xtm-platform-releases?utm_source=teams&${SHARED_RELEASE_QUERY}&sort=date`,
+      expected: `${RELEASES_PATH}?${SHARED_RELEASE_QUERY}`,
+    },
+    {
+      page: 'another library, dropping the release id',
+      publicPath: `/en/cybersecurity-solutions/opencti-integrations?${SHARED_RELEASE_QUERY}`,
+      expected: INTEGRATIONS_PATH,
     },
   ])(
     'should resolve $page to its private counterpart',
