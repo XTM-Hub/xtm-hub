@@ -1,27 +1,41 @@
 tls_issuer: le-staging
 ingressClass: nginx
-# -- Gateway API migration mode: "nginx" (Ingress only) | "dual" (Ingress and kgateway) |
-# "kgateway" (kgateway only, no Ingress). Any other value is "nginx".
-# The DNS of the gateway path needs external-dns started with --gateway-listener-sets
-# (the HTTPS routes are parented by a ListenerSet).
 gatewayApi:
-  mode: "nginx"
-  # -- Which IP external-dns publishes in "dual" mode: "nginx" (default) or "kgateway" to switch
-  # the DNS to kgateway. Ignored in the other modes (always nginx in "nginx" mode, always kgateway
-  # in "kgateway" mode). Any other value is "nginx".
-  dnsOwner: "nginx"
-  # -- Also move the minio, pgadmin and kibana interfaces to the gateway. The elasticsearch Ingress
-  # stays on nginx.
-  migrateManagement: false
-  # -- Optional minimum TLS version enforced on the listeners (e.g. "1.3").
-  # Empty = platform default (1.2+).
-  minTlsVersion: ""
-  pool:
-    name: gateway-pool
-    namespace: kgateway-system
-  # -- Availability probe once the DNS is on kgateway ("kgateway" mode, or "dual" with dnsOwner
-  # "kgateway"), where the Blackbox probe of the Ingress stops: a Prometheus operator Probe
-  # (monitoring.coreos.com/v1) for the host of the route. Required in those modes.
+  # -- Render HTTPRoutes for the hub host, attached to an existing Gateway (parentRef).
+  enabled: false
+  # -- Stop rendering the Ingresses of the hosts that have routes. false = the Ingresses and the routes side by side.
+  # The Ingresses of the management interfaces are only replaced when `management` is true.
+  replaceIngress: false
+  # -- Also route the management interfaces (minio, pgadmin, and kibana when its Ingress is enabled). The
+  # elasticsearch Ingress is never routed.
+  management: false
+  # -- The existing Gateway the routes attach to. Required when enabled.
+  parentRef:
+    name: ""
+    namespace: ""
+    # -- Its HTTPS listener, used by the hosts when listenerSets is disabled
+    httpsSectionName: https
+    # -- Its HTTP listener, for the redirects to HTTPS. Empty = no redirect route.
+    httpSectionName: http
+  # -- Every host has its own certificate and gets its own HTTPS listener in a ListenerSet (Gateway API
+  # experimental channel). false = they use httpsSectionName, and the Gateway must serve their certificate.
+  listenerSets:
+    enabled: true
+    port: 443
+    # -- tls.options of those listeners, implementation-specific (e.g. kgateway.dev/min-tls-version: "1.3")
+    tlsOptions: {}
+  # -- Annotations added to every HTTPS route (not the redirect routes), e.g. external-dns ones
+  annotations: {}
+  # -- Annotations added to (overriding) the Ingresses of the hosts that also have routes, while those Ingresses exist
+  ingressAnnotations: {}
+  # -- Labels added to every gateway resource of the chart
+  labels: {}
+  # -- Request timeout of the routes. "0s" = none
+  requestTimeout: 0s
+  # -- Status code of the HTTP to HTTPS redirects
+  redirectStatusCode: 301
+  # -- Prometheus operator Probe (monitoring.coreos.com/v1) of the routed hosts probed through their Ingress
+  # (prometheus.io/probe): the hub host, and the management hosts when `management` is true.
   probe:
     enabled: false
     # -- Blackbox exporter that runs the probe (host:port), and the path of its probe endpoint.
@@ -30,6 +44,9 @@ gatewayApi:
     module: http_2xx
     # -- Job label of the probe metrics. Empty = probe/<namespace>/<name>.
     jobName: ""
+  # -- Extra manifests rendered with the routes, each passed through tpl (a map or a string): e.g. the policies of
+  # the Gateway API implementation (timeouts, retries, body size, IP allowlists...).
+  extraObjects: []
 xtmhub:
   node_env: "production"
   api:

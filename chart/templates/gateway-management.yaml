@@ -1,151 +1,45 @@
-{{- if and (include "gatewayApi.enabled" $) .Values.gatewayApi.migrateManagement }}
+{{- if include "gatewayApi.managementEnabled" $ }}
 {{- include "gatewayApi.validate" $ }}
 {{- $host := tpl .Values.xtmhub.host . }}
-{{- $kibanaAnnotations := .Values.kibana.ingress.annotations | default dict }}
-{{- $kibanaWhitelist := .Values.kibana.ingress.whitelistSourceRange }}
-{{- if hasKey $kibanaAnnotations "nginx.ingress.kubernetes.io/allowlist-source-range" }}
-{{- $kibanaWhitelist = index $kibanaAnnotations "nginx.ingress.kubernetes.io/allowlist-source-range" | default "" }}
-{{- else if hasKey $kibanaAnnotations "nginx.ingress.kubernetes.io/whitelist-source-range" }}
-{{- $kibanaWhitelist = index $kibanaAnnotations "nginx.ingress.kubernetes.io/whitelist-source-range" | default "" }}
-{{- end }}
-{{- /* The elasticsearch Ingress stays on nginx: its backend is HTTPS and its annotations carry the mTLS settings. */ -}}
+{{- $listenerSetName := printf "%s-%s-management-listeners" .Release.Namespace .Release.Name }}
+{{- /* the issuer of the kibana Ingress, which its annotations can override */ -}}
+{{- $kibanaIssuer := index (.Values.kibana.ingress.annotations | default dict) "cert-manager.io/cluster-issuer" | default .Values.tls_issuer }}
+{{- /* the TTL of the minio and pgadmin Ingresses; the kibana one sets none */ -}}
+{{- $managementTTL := dict "external-dns.alpha.kubernetes.io/ttl" "120" }}
+{{- /* The elasticsearch Ingress is not routed: its backend is HTTPS and its annotations carry the mTLS settings. */ -}}
 {{- $services := list
-      (dict "key" "minio"   "enabled" true "host" (printf "s3.%s" $host)      "secret" "xtmhub-cert-minio"   "backend" "minio"                             "port" 80   "whitelist" .Values.minio.ingressWhitelistSourceRange     "ttl" "120" "buffer" "256Mi" "timeout" "0s")
-      (dict "key" "pgadmin" "enabled" true "host" (printf "pgadmin.%s" $host) "secret" "xtmhub-cert-pgadmin" "backend" (printf "%s-pgadmin" .Release.Name) "port" 80   "whitelist" .Values.postgres.pgadmin.whitelistSourceRange "ttl" "120" "buffer" "256Mi" "timeout" "0s")
-      (dict "key" "kibana"  "enabled" (and .Values.kibana.enabled .Values.kibana.ingress.enabled) "host" (printf "kibana.%s" $host) "secret" "xtmhub-cert-kibana" "backend" "kibana-kb-http" "port" 5601 "whitelist" $kibanaWhitelist "buffer" "512Mi" "timeout" "0s" "streamIdle" "1800s") }}
-{{- $root := . }}
-{{- range $svc := $services }}
-{{- if and $svc.enabled (not (trim ($svc.whitelist | toString))) }}
-{{- fail (printf "gatewayApi.migrateManagement=true requires an IP whitelist for %s: set its whitelist source range" $svc.key) }}
-{{- end }}
-{{- end }}
-apiVersion: gateway.networking.k8s.io/v1
-kind: ListenerSet
-metadata:
-  name: {{ .Release.Namespace }}-{{ .Release.Name }}-management-listeners
-spec:
-  parentRef:
-    group: gateway.networking.k8s.io
-    kind: Gateway
-    name: {{ .Values.gatewayApi.pool.name }}
-    namespace: {{ .Values.gatewayApi.pool.namespace }}
-  listeners:
+      (dict "key" "minio"   "enabled" true "host" (printf "s3.%s" $host)      "secret" "xtmhub-cert-minio"   "issuer" .Values.tls_issuer "backend" "minio"                                  "port" 80   "annotations" $managementTTL)
+      (dict "key" "pgadmin" "enabled" true "host" (printf "pgadmin.%s" $host) "secret" "xtmhub-cert-pgadmin" "issuer" .Values.tls_issuer "backend" (printf "%s-pgadmin" .Release.Name) "port" 80   "annotations" $managementTTL)
+      (dict "key" "kibana"  "enabled" (and .Values.kibana.enabled .Values.kibana.ingress.enabled) "host" (printf "kibana.%s" $host) "secret" "xtmhub-cert-kibana" "issuer" $kibanaIssuer "backend" "kibana-kb-http" "port" 5601 "annotations" dict) }}
+{{- $hostnames := list }}
+{{- if .Values.gatewayApi.listenerSets.enabled }}
+{{ include "gatewayApi.listenerSet" (dict "root" $ "name" $listenerSetName) }}
     {{- range $svc := $services }}
     {{- if $svc.enabled }}
-    - name: {{ $svc.key }}
-      protocol: HTTPS
-      port: 443
-      hostname: {{ $svc.host }}
-      tls:
-        mode: Terminate
-        certificateRefs:
-          - name: {{ $svc.secret }}
-        {{- if $root.Values.gatewayApi.minTlsVersion }}
-        options:
-          kgateway.dev/min-tls-version: {{ $root.Values.gatewayApi.minTlsVersion | quote }}
-        {{- end }}
-      allowedRoutes:
-        namespaces:
-          from: Same
+    {{- include "gatewayApi.listener" (dict "root" $ "name" $svc.key "hostname" $svc.host "secretName" $svc.secret) | nindent 4 }}
     {{- end }}
     {{- end }}
 ---
+{{- end }}
 {{- range $svc := $services }}
 {{- if $svc.enabled }}
-{{- if not (include "gatewayApi.ingressEnabled" $root) }}
-# cert-manager does not watch ListenerSets: the certificate is requested explicitly. While the
-# Ingress exists, its cert-manager shim already creates a Certificate for this secret
-# (chart/docs/gateway-api-migration.md describes the handover of an existing Certificate).
-apiVersion: cert-manager.io/v1
-kind: Certificate
-metadata:
-  name: {{ $svc.secret }}
-spec:
-  secretName: {{ $svc.secret }}
-  issuerRef:
-    name: {{ ternary (index $kibanaAnnotations "cert-manager.io/cluster-issuer" | default $root.Values.tls_issuer) $root.Values.tls_issuer (eq $svc.key "kibana") }}
-    kind: ClusterIssuer
-  dnsNames:
-    - {{ $svc.host }}
+{{- $hostnames = append $hostnames $svc.host }}
+{{- if not (include "gatewayApi.managementIngressEnabled" $) }}
+{{ include "gatewayApi.certificate" (dict "root" $ "name" $svc.secret "issuer" $svc.issuer "dnsNames" (list $svc.host)) }}
 ---
 {{- end }}
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: {{ $root.Release.Namespace }}-{{ $root.Release.Name }}-{{ $svc.key }}-route
-  annotations:
-    {{- if not (include "gatewayApi.dnsOnGateway" $root) }}
-    external-dns.alpha.kubernetes.io/controller: ignore
-    {{- end }}
-    {{- if $svc.ttl }}
-    external-dns.alpha.kubernetes.io/ttl: {{ $svc.ttl | quote }}
-    {{- end }}
-spec:
-  hostnames:
-    - {{ $svc.host }}
-  parentRefs:
-    - group: gateway.networking.k8s.io
-      kind: ListenerSet
-      name: {{ $root.Release.Namespace }}-{{ $root.Release.Name }}-management-listeners
-      sectionName: {{ $svc.key }}
-  rules:
-    - backendRefs:
-        - name: {{ $svc.backend }}
-          port: {{ $svc.port }}
-      timeouts:
-        request: {{ $svc.timeout }}
----
-apiVersion: gateway.kgateway.dev/v1alpha1
-kind: TrafficPolicy
-metadata:
-  name: {{ $root.Release.Namespace }}-{{ $root.Release.Name }}-{{ $svc.key }}-policy
-spec:
-  targetRefs:
-    - group: gateway.networking.k8s.io
-      kind: HTTPRoute
-      name: {{ $root.Release.Namespace }}-{{ $root.Release.Name }}-{{ $svc.key }}-route
-  acl:
-    defaultAction: deny
-    rules:
-      - name: management-whitelist
-        cidrs:
-          {{- range splitList "," $svc.whitelist }}
-          - {{ . | trim }}
-          {{- end }}
-        action: allow
-  {{- if $svc.streamIdle }}
-  timeouts:
-    streamIdle: {{ $svc.streamIdle }}
-  {{- end }}
-  buffer:
-    maxRequestSize: {{ $svc.buffer }}
+{{ include "gatewayApi.route" (dict
+      "root" $
+      "name" (printf "%s-%s-%s-route" $.Release.Namespace $.Release.Name $svc.key)
+      "hostname" $svc.host
+      "parentRef" (include "gatewayApi.httpsParentRef" (dict "root" $ "listenerSet" $listenerSetName "section" $svc.key))
+      "annotations" $svc.annotations
+      "backend" $svc.backend
+      "port" $svc.port) }}
 ---
 {{- end }}
 {{- end }}
-apiVersion: gateway.networking.k8s.io/v1
-kind: HTTPRoute
-metadata:
-  name: {{ .Release.Namespace }}-{{ .Release.Name }}-management-redirect
-  annotations:
-    # redirect routes never own DNS: the HTTPS routes are the single DNS source
-    external-dns.alpha.kubernetes.io/controller: ignore
-spec:
-  hostnames:
-    {{- range $svc := $services }}
-    {{- if $svc.enabled }}
-    - {{ $svc.host }}
-    {{- end }}
-    {{- end }}
-  parentRefs:
-    - group: gateway.networking.k8s.io
-      kind: Gateway
-      name: {{ .Values.gatewayApi.pool.name }}
-      namespace: {{ .Values.gatewayApi.pool.namespace }}
-      sectionName: http
-  rules:
-    - filters:
-        - type: RequestRedirect
-          requestRedirect:
-            scheme: https
-            statusCode: 308
+{{- if .Values.gatewayApi.parentRef.httpSectionName }}
+{{ include "gatewayApi.redirectRoute" (dict "root" $ "name" (printf "%s-%s-management-redirect" .Release.Namespace .Release.Name) "hostnames" $hostnames) }}
+{{- end }}
 {{- end }}

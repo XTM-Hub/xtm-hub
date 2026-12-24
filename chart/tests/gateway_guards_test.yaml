@@ -1,0 +1,98 @@
+# gatewayApi: the Gateway, the kinds the rendered resources need and the settings the routes cannot serve.
+suite: gateway API guards
+templates:
+  - templates/gateway.yaml
+  - templates/gateway-probe.yaml
+release:
+  name: rel
+  namespace: ns
+set:
+  gatewayApi.enabled: true
+  gatewayApi.parentRef.name: gw
+  gatewayApi.parentRef.namespace: gw-ns
+tests:
+  - it: requires the Gateway
+    template: templates/gateway.yaml
+    capabilities:
+      apiVersions:
+        - gateway.networking.k8s.io/v1/HTTPRoute
+        - gateway.networking.k8s.io/v1/ListenerSet
+    set:
+      gatewayApi.parentRef.namespace: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: gatewayApi.enabled requires gatewayApi.parentRef.name and gatewayApi.parentRef.namespace (the existing Gateway the routes attach to)
+
+  - it: requires the HTTPRoute kind
+    template: templates/gateway.yaml
+    asserts:
+      - failedTemplate:
+          errorMessage: gatewayApi.enabled requires the Gateway API CRDs (gateway.networking.k8s.io/v1 HTTPRoute) on the target cluster
+
+  - it: requires the ListenerSet kind when a ListenerSet is rendered
+    template: templates/gateway.yaml
+    capabilities:
+      apiVersions:
+        - gateway.networking.k8s.io/v1/HTTPRoute
+    asserts:
+      - failedTemplate:
+          errorMessage: gatewayApi.listenerSets.enabled requires the ListenerSet CRD (gateway.networking.k8s.io/v1, experimental channel) on the target cluster; disable it to attach every host to gatewayApi.parentRef.httpsSectionName
+
+  - it: needs no ListenerSet kind without ListenerSets
+    template: templates/gateway.yaml
+    capabilities:
+      apiVersions:
+        - gateway.networking.k8s.io/v1/HTTPRoute
+    set:
+      gatewayApi.listenerSets.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 2
+
+  - it: requires the Probe kind when a Probe is rendered
+    template: templates/gateway-probe.yaml
+    capabilities:
+      apiVersions:
+        - gateway.networking.k8s.io/v1/HTTPRoute
+        - gateway.networking.k8s.io/v1/ListenerSet
+    set:
+      gatewayApi.probe.enabled: true
+      gatewayApi.probe.proberUrl: blackbox:9115
+    asserts:
+      - failedTemplate:
+          errorMessage: gatewayApi.probe.enabled requires the Prometheus operator Probe CRD (monitoring.coreos.com/v1) on the target cluster
+
+  - it: needs no Probe kind without a Probe
+    template: templates/gateway-probe.yaml
+    capabilities:
+      apiVersions:
+        - gateway.networking.k8s.io/v1/HTTPRoute
+        - gateway.networking.k8s.io/v1/ListenerSet
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: keeps the www redirect while the Ingress serves it
+    template: templates/gateway.yaml
+    capabilities:
+      apiVersions:
+        - gateway.networking.k8s.io/v1/HTTPRoute
+        - gateway.networking.k8s.io/v1/ListenerSet
+    set:
+      xtmhub.wwwRedirect: true
+    asserts:
+      - hasDocuments:
+          count: 3
+
+  - it: refuses the www redirect once the Ingress is replaced
+    template: templates/gateway.yaml
+    capabilities:
+      apiVersions:
+        - gateway.networking.k8s.io/v1/HTTPRoute
+        - gateway.networking.k8s.io/v1/ListenerSet
+    set:
+      xtmhub.wwwRedirect: true
+      gatewayApi.replaceIngress: true
+    asserts:
+      - failedTemplate:
+          errorMessage: "xtmhub.wwwRedirect is served by the Ingress only: unset it before gatewayApi.replaceIngress"

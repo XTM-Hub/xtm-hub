@@ -293,10 +293,9 @@ helm lint chart
 helm unittest --strict chart   # suites in chart/tests/
 ```
 
-The tests render the templates with fake cluster capabilities, so a new Gateway API or kgateway kind needs its
-`group/version/Kind` added to the `capabilities.apiVersions` of the suites. The gateway migration procedure is in
-[`chart/docs/gateway-api-migration.md`](../../chart/docs/gateway-api-migration.md): update it when a chart change
-alters the cutover.
+The tests render the templates with fake cluster capabilities, so a new Gateway API kind needs its
+`group/version/Kind` added to the `capabilities.apiVersions` of the suites. The Gateway API values are described in
+[`chart/docs/gateway-api.md`](../../chart/docs/gateway-api.md): update it when a chart change alters them.
 
 Every AWX job template (deploys, feature environments, anonymized data restore) is launched through the composite
 action `.github/actions/awx-launch`, which calls the AWX REST API with `curl` and `jq` from the runner image. Do not

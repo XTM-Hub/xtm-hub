@@ -1,0 +1,126 @@
+# gatewayApi: which Ingresses are rendered next to the routes, and their gatewayApi.ingressAnnotations.
+suite: gateway API ingresses
+templates:
+  - templates/ingress.yaml
+  - templates/minio-ingress.yaml
+  - templates/pgadmin-ingress.yaml
+  - templates/kibana-ingress.yaml
+release:
+  name: rel
+  namespace: ns
+set:
+  xtmhub.host: hub.example.io
+  gatewayApi.parentRef.name: gw
+  gatewayApi.parentRef.namespace: gw-ns
+  gatewayApi.ingressAnnotations:
+    external-dns.alpha.kubernetes.io/controller: ignore
+    prometheus.io/probe: "false"
+tests:
+  - it: renders every Ingress, as written, while gatewayApi is disabled
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.annotations["prometheus.io/probe"]
+          value: "true"
+      - notExists:
+          path: metadata.annotations["external-dns.alpha.kubernetes.io/controller"]
+
+  - it: renders every Ingress on a release that predates gatewayApi (--reuse-values)
+    set:
+      gatewayApi: null
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.annotations["prometheus.io/probe"]
+          value: "true"
+
+  - it: adds gatewayApi.ingressAnnotations to the hub Ingress only, next to the routes
+    set:
+      gatewayApi.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.annotations["external-dns.alpha.kubernetes.io/controller"]
+          value: ignore
+        template: templates/ingress.yaml
+      - equal:
+          path: metadata.annotations["prometheus.io/probe"]
+          value: "false"
+        template: templates/ingress.yaml
+      - equal:
+          path: metadata.annotations["nginx.ingress.kubernetes.io/proxy-body-size"]
+          value: 256m
+        template: templates/ingress.yaml
+      - equal:
+          path: metadata.annotations["prometheus.io/probe"]
+          value: "true"
+        template: templates/minio-ingress.yaml
+      - equal:
+          path: metadata.annotations["prometheus.io/probe"]
+          value: "true"
+        template: templates/kibana-ingress.yaml
+
+  - it: adds gatewayApi.ingressAnnotations to the management Ingresses too with gatewayApi.management
+    set:
+      gatewayApi.enabled: true
+      gatewayApi.management: true
+    asserts:
+      - equal:
+          path: metadata.annotations["prometheus.io/probe"]
+          value: "false"
+      - equal:
+          path: metadata.annotations["external-dns.alpha.kubernetes.io/controller"]
+          value: ignore
+
+  - it: keeps the user annotations of the kibana Ingress under gatewayApi.ingressAnnotations
+    template: templates/kibana-ingress.yaml
+    set:
+      gatewayApi.enabled: true
+      gatewayApi.management: true
+      kibana.ingress.annotations:
+        example.io/key: value
+    asserts:
+      - equal:
+          path: metadata.annotations["example.io/key"]
+          value: value
+      - equal:
+          path: metadata.annotations["prometheus.io/probe"]
+          value: "false"
+
+  - it: replaces only the hub Ingress with gatewayApi.replaceIngress
+    set:
+      gatewayApi.enabled: true
+      gatewayApi.replaceIngress: true
+    asserts:
+      - hasDocuments:
+          count: 0
+        template: templates/ingress.yaml
+      - hasDocuments:
+          count: 1
+        template: templates/minio-ingress.yaml
+      - hasDocuments:
+          count: 1
+        template: templates/pgadmin-ingress.yaml
+      - hasDocuments:
+          count: 1
+        template: templates/kibana-ingress.yaml
+
+  - it: replaces the management Ingresses too with gatewayApi.management
+    set:
+      gatewayApi.enabled: true
+      gatewayApi.replaceIngress: true
+      gatewayApi.management: true
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: keeps every Ingress with gatewayApi.replaceIngress while gatewayApi is disabled
+    set:
+      gatewayApi.replaceIngress: true
+      gatewayApi.management: true
+    asserts:
+      - hasDocuments:
+          count: 1

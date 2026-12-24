@@ -4,33 +4,7 @@ kind: Ingress
 metadata:
   name: {{ .Release.Namespace}}-{{ .Release.Name }}-ingress
   annotations:
-    cert-manager.io/cluster-issuer: {{ .Values.tls_issuer }}
-    {{- if include "gatewayApi.dnsOnGateway" $ }}
-    # the DNS is on the gateway routes, the Ingress must let go
-    external-dns.alpha.kubernetes.io/controller: ignore
-    {{- end }}
-    external-dns.alpha.kubernetes.io/hostname: {{ tpl .Values.xtmhub.host . }}
-    external-dns.alpha.kubernetes.io/ttl: "120"
-    {{- /* probed through its DNS: once the DNS is on kgateway, the Probe of the route takes over */}}
-    {{- if include "gatewayApi.dnsOnGateway" $ }}
-    prometheus.io/probe: "false"
-    {{- else }}
-    prometheus.io/probe: "true"
-    {{- end }}
-    {{- if eq .Values.ingressClass "nginx" }}
-    {{- if .Values.xtmhub.wwwRedirect }}
-    nginx.ingress.kubernetes.io/from-to-www-redirect: "true"
-    {{- end }}
-    nginx.ingress.kubernetes.io/proxy-body-size: 256m
-    nginx.ingress.kubernetes.io/retry-non-idempotent: "true"
-    nginx.ingress.kubernetes.io/proxy-connect-timeout: "30s"
-    nginx.ingress.kubernetes.io/proxy-next-upstream: "error timeout http_502 http_503 http_504"
-    nginx.ingress.kubernetes.io/configuration-snippet: |
-      if ($request_uri ~* \.(js|css|gif|jpe?g|png|svg|ico)) {
-        expires 1M;
-        add_header Cache-Control "public";
-      }
-    {{- end }}
+    {{- include "gatewayApi.ingressAnnotations" (dict "root" $ "routed" (include "gatewayApi.enabled" $) "annotations" (include "xtmhub.ingress.annotations" $)) | nindent 4 }}
 spec:
   ingressClassName: {{ .Values.ingressClass }} 
   rules:
@@ -52,4 +26,25 @@ spec:
     - www.{{ .Values.xtmhub.host }}
     {{- end }}
     secretName: xtmhub-cert
+{{- end }}
+
+{{- define "xtmhub.ingress.annotations" }}
+cert-manager.io/cluster-issuer: {{ .Values.tls_issuer }}
+external-dns.alpha.kubernetes.io/hostname: {{ tpl .Values.xtmhub.host . }}
+external-dns.alpha.kubernetes.io/ttl: "120"
+prometheus.io/probe: "true"
+{{- if eq .Values.ingressClass "nginx" }}
+{{- if .Values.xtmhub.wwwRedirect }}
+nginx.ingress.kubernetes.io/from-to-www-redirect: "true"
+{{- end }}
+nginx.ingress.kubernetes.io/proxy-body-size: 256m
+nginx.ingress.kubernetes.io/retry-non-idempotent: "true"
+nginx.ingress.kubernetes.io/proxy-connect-timeout: "30s"
+nginx.ingress.kubernetes.io/proxy-next-upstream: "error timeout http_502 http_503 http_504"
+nginx.ingress.kubernetes.io/configuration-snippet: |
+  if ($request_uri ~* \.(js|css|gif|jpe?g|png|svg|ico)) {
+    expires 1M;
+    add_header Cache-Control "public";
+  }
+{{- end }}
 {{- end }}

@@ -1,31 +1,10 @@
-{{- if or (include "gatewayApi.ingressEnabled" $) (not .Values.gatewayApi.migrateManagement) }}
+{{- if include "gatewayApi.managementIngressEnabled" $ }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: {{ .Release.Namespace}}-{{ .Release.Name }}-ingress-pgadmin
   annotations:
-    {{- if and (include "gatewayApi.dnsOnGateway" $) .Values.gatewayApi.migrateManagement }}
-    # the DNS is on the gateway routes, the Ingress must let go. Once migrated, the interface is no longer monitored
-    external-dns.alpha.kubernetes.io/controller: ignore
-    prometheus.io/probe: "false"
-    {{- else }}
-    prometheus.io/probe: "true"
-    {{- end }}
-    cert-manager.io/cluster-issuer: {{ .Values.tls_issuer }}
-    external-dns.alpha.kubernetes.io/hostname: pgadmin.{{ .Values.xtmhub.host }}
-    external-dns.alpha.kubernetes.io/ttl: "120"
-    {{- if eq .Values.ingressClass "nginx" }}
-    nginx.ingress.kubernetes.io/proxy-body-size: 256m
-    nginx.ingress.kubernetes.io/retry-non-idempotent: "true"
-    nginx.ingress.kubernetes.io/proxy-connect-timeout: "30s"
-    nginx.ingress.kubernetes.io/proxy-next-upstream: "error timeout http_502 http_503 http_504"
-    nginx.ingress.kubernetes.io/configuration-snippet: |
-      if ($request_uri ~* \.(js|css|gif|jpe?g|png|svg|ico)) {
-        expires 1M;
-        add_header Cache-Control "public";
-      }
-    nginx.ingress.kubernetes.io/whitelist-source-range: {{ .Values.postgres.pgadmin.whitelistSourceRange }}
-    {{- end }}
+    {{- include "gatewayApi.ingressAnnotations" (dict "root" $ "routed" (include "gatewayApi.managementEnabled" $) "annotations" (include "xtmhub.pgadminIngress.annotations" $)) | nindent 4 }}
 spec:
   ingressClassName: {{ .Values.ingressClass }} 
   rules:
@@ -43,4 +22,23 @@ spec:
   - hosts:
     - pgadmin.{{ .Values.xtmhub.host }}
     secretName: xtmhub-cert-pgadmin
+{{- end }}
+
+{{- define "xtmhub.pgadminIngress.annotations" }}
+cert-manager.io/cluster-issuer: {{ .Values.tls_issuer }}
+external-dns.alpha.kubernetes.io/hostname: pgadmin.{{ .Values.xtmhub.host }}
+external-dns.alpha.kubernetes.io/ttl: "120"
+prometheus.io/probe: "true"
+{{- if eq .Values.ingressClass "nginx" }}
+nginx.ingress.kubernetes.io/proxy-body-size: 256m
+nginx.ingress.kubernetes.io/retry-non-idempotent: "true"
+nginx.ingress.kubernetes.io/proxy-connect-timeout: "30s"
+nginx.ingress.kubernetes.io/proxy-next-upstream: "error timeout http_502 http_503 http_504"
+nginx.ingress.kubernetes.io/configuration-snippet: |
+  if ($request_uri ~* \.(js|css|gif|jpe?g|png|svg|ico)) {
+    expires 1M;
+    add_header Cache-Control "public";
+  }
+nginx.ingress.kubernetes.io/whitelist-source-range: {{ .Values.postgres.pgadmin.whitelistSourceRange }}
+{{- end }}
 {{- end }}

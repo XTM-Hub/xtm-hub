@@ -1,60 +1,226 @@
-{{- /* Anything but dual or kgateway (unset, "nginx", a typo) is nginx. */ -}}
-{{- define "gatewayApi.mode" -}}
-{{- $mode := (.Values.gatewayApi).mode | default "nginx" -}}
-{{- if has $mode (list "dual" "kgateway") -}}{{ $mode }}{{- else -}}nginx{{- end -}}
-{{- end }}
-
-{{- /* The gateway objects (ListenerSet, HTTPRoutes, policies) are rendered. Returns "true" or "". */ -}}
+{{- /* The gateway resources are rendered. Returns "true" or "". Input: root. */ -}}
 {{- define "gatewayApi.enabled" -}}
-{{- if ne (include "gatewayApi.mode" .) "nginx" -}}true{{- end -}}
+{{- if (.Values.gatewayApi).enabled -}}true{{- end -}}
 {{- end }}
 
-{{- /* The nginx Ingresses are rendered. Returns "true" or "". */ -}}
+{{- /* The HTTPRoutes of the management interfaces are rendered. Returns "true" or "". Input: root. */ -}}
+{{- define "gatewayApi.managementEnabled" -}}
+{{- if and (include "gatewayApi.enabled" .) .Values.gatewayApi.management -}}true{{- end -}}
+{{- end }}
+
+{{- /* The Ingress of the hub host is rendered. Returns "true" or "". Input: root. */ -}}
 {{- define "gatewayApi.ingressEnabled" -}}
-{{- if ne (include "gatewayApi.mode" .) "kgateway" -}}true{{- end -}}
+{{- if not (and (include "gatewayApi.enabled" .) .Values.gatewayApi.replaceIngress) -}}true{{- end -}}
 {{- end }}
 
-{{- /*
-external-dns publishes the gateway IP: always in kgateway mode, and in dual mode only once
-gatewayApi.dnsOwner is set to kgateway (manual switch). Anything else stays on nginx.
-Returns "true" or "".
-*/ -}}
-{{- define "gatewayApi.dnsOnGateway" -}}
-{{- $mode := include "gatewayApi.mode" . -}}
-{{- if or (eq $mode "kgateway") (and (eq $mode "dual") (eq ((.Values.gatewayApi).dnsOwner | default "nginx" | toString) "kgateway")) -}}true{{- end -}}
+{{- /* The Ingresses of the management interfaces are rendered. Returns "true" or "". Input: root. */ -}}
+{{- define "gatewayApi.managementIngressEnabled" -}}
+{{- if not (and (include "gatewayApi.managementEnabled" .) .Values.gatewayApi.replaceIngress) -}}true{{- end -}}
 {{- end }}
 
-{{- /*
-Rejects the settings the gateway path cannot honour yet, instead of silently dropping a redirect or an
-access control at cutover. Input: root.
-*/ -}}
+{{- /* Input: root. */ -}}
 {{- define "gatewayApi.validate" -}}
-{{- if and (include "gatewayApi.dnsOnGateway" .) .Values.xtmhub.wwwRedirect -}}
-{{- fail "xtmhub.wwwRedirect relies on ingress-nginx and is not supported while DNS is on kgateway: unset it" -}}
+{{- if not (and .Values.gatewayApi.parentRef.name .Values.gatewayApi.parentRef.namespace) -}}
+{{- fail "gatewayApi.enabled requires gatewayApi.parentRef.name and gatewayApi.parentRef.namespace (the existing Gateway the routes attach to)" -}}
 {{- end -}}
-{{- if and .Values.gatewayApi.migrateManagement .Values.kibana.enabled .Values.kibana.ingress.enabled -}}
-{{- range $key, $_ := (.Values.kibana.ingress.annotations | default dict) -}}
-{{- if hasPrefix "nginx.ingress.kubernetes.io/auth-" $key -}}
-{{- fail (printf "the annotation %s of kibana.ingress has no equivalent in gatewayApi mode: the authentication would be dropped at cutover" $key) -}}
+{{- if not (.Capabilities.APIVersions.Has "gateway.networking.k8s.io/v1/HTTPRoute") -}}
+{{- fail "gatewayApi.enabled requires the Gateway API CRDs (gateway.networking.k8s.io/v1 HTTPRoute) on the target cluster" -}}
 {{- end -}}
-{{- if eq $key "nginx.ingress.kubernetes.io/denylist-source-range" -}}
-{{- fail "the annotation nginx.ingress.kubernetes.io/denylist-source-range of kibana.ingress is not read in gatewayApi mode: the kibana whitelist would let the denied subnets through" -}}
+{{- if and .Values.gatewayApi.replaceIngress .Values.xtmhub.wwwRedirect -}}
+{{- fail "xtmhub.wwwRedirect is served by the Ingress only: unset it before gatewayApi.replaceIngress" -}}
 {{- end -}}
+{{- end }}
+
+{{- /* Fails when a ListenerSet is rendered on a cluster without the kind. Input: root. */ -}}
+{{- define "gatewayApi.requireListenerSet" -}}
+{{- if not (.Capabilities.APIVersions.Has "gateway.networking.k8s.io/v1/ListenerSet") -}}
+{{- fail "gatewayApi.listenerSets.enabled requires the ListenerSet CRD (gateway.networking.k8s.io/v1, experimental channel) on the target cluster; disable it to attach every host to gatewayApi.parentRef.httpsSectionName" -}}
 {{- end -}}
+{{- end }}
+
+{{- /* The labels block of a gateway resource, from gatewayApi.labels; empty without labels. Input: root. */ -}}
+{{- define "gatewayApi.labels" -}}
+{{- with .Values.gatewayApi.labels -}}
+labels:
+  {{- toYaml . | nindent 2 }}
 {{- end -}}
 {{- end }}
 
 {{- /*
-Annotations set by the user on an Ingress. The external-dns controller one is dropped when the chart
-already sets it to ignore, so that the generated value wins and the key is not emitted twice.
-Input: dict "annotations" (the user map) "ignored" (the chart sets controller: ignore).
+The annotations of an Ingress, with gatewayApi.ingressAnnotations on top while its host also has a route.
+The chart's ones are left as written otherwise.
+Input: dict "root" (root context) "routed" (the host has a route) "annotations" (the rendered YAML).
 */ -}}
-{{- define "gatewayApi.customAnnotations" -}}
-{{- $annotations := .annotations -}}
-{{- if .ignored -}}
-{{- $annotations = omit $annotations "external-dns.alpha.kubernetes.io/controller" -}}
+{{- define "gatewayApi.ingressAnnotations" -}}
+{{- $overrides := dict -}}
+{{- if .routed -}}
+{{- $overrides = .root.Values.gatewayApi.ingressAnnotations | default dict -}}
 {{- end -}}
-{{- if $annotations -}}
-{{- toYaml $annotations -}}
+{{- if $overrides -}}
+{{- toYaml (merge (deepCopy $overrides) (fromYaml .annotations)) -}}
+{{- else -}}
+{{- .annotations | trim -}}
 {{- end -}}
+{{- end }}
+
+{{- /*
+parentRef of an HTTPS route: its listener in the release ListenerSet, or the HTTPS listener of the Gateway
+without ListenerSets. Input: dict "root" (root context) "listenerSet" (ListenerSet name) "section" (its listener name).
+*/ -}}
+{{- define "gatewayApi.httpsParentRef" -}}
+{{- $parentRef := .root.Values.gatewayApi.parentRef -}}
+{{- if .root.Values.gatewayApi.listenerSets.enabled -}}
+- group: gateway.networking.k8s.io
+  kind: ListenerSet
+  name: {{ .listenerSet }}
+  sectionName: {{ .section }}
+{{- else -}}
+- group: gateway.networking.k8s.io
+  kind: Gateway
+  name: {{ $parentRef.name }}
+  namespace: {{ $parentRef.namespace }}
+  sectionName: {{ $parentRef.httpsSectionName }}
+{{- end -}}
+{{- end }}
+
+{{- /* The ListenerSet header, attached to the Gateway. Input: dict "root" (root context) "name". */ -}}
+{{- define "gatewayApi.listenerSet" -}}
+{{- include "gatewayApi.requireListenerSet" .root }}
+apiVersion: gateway.networking.k8s.io/v1
+kind: ListenerSet
+metadata:
+  name: {{ .name }}
+  {{- with include "gatewayApi.labels" .root }}{{ . | nindent 2 }}{{ end }}
+spec:
+  parentRef:
+    group: gateway.networking.k8s.io
+    kind: Gateway
+    name: {{ .root.Values.gatewayApi.parentRef.name }}
+    namespace: {{ .root.Values.gatewayApi.parentRef.namespace }}
+  listeners:
+{{- end }}
+
+{{- /* One HTTPS listener of a ListenerSet. Input: dict "root" (root context) "name" "hostname" "secretName". */ -}}
+{{- define "gatewayApi.listener" -}}
+- name: {{ .name }}
+  protocol: HTTPS
+  port: {{ .root.Values.gatewayApi.listenerSets.port }}
+  hostname: {{ .hostname | quote }}
+  tls:
+    mode: Terminate
+    certificateRefs:
+      - name: {{ .secretName }}
+    {{- with .root.Values.gatewayApi.listenerSets.tlsOptions }}
+    options:
+      {{- toYaml . | nindent 6 }}
+    {{- end }}
+  allowedRoutes:
+    namespaces:
+      from: Same
+{{- end }}
+
+{{- /*
+cert-manager does not watch ListenerSets nor HTTPRoutes: once the Ingress is gone, the certificate its
+cert-manager shim maintained is requested explicitly, for the same secret.
+Input: dict "root" (root context) "name" (Certificate and secret name) "issuer" (ClusterIssuer) "dnsNames".
+*/ -}}
+{{- define "gatewayApi.certificate" -}}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: {{ .name }}
+  {{- with include "gatewayApi.labels" .root }}{{ . | nindent 2 }}{{ end }}
+spec:
+  secretName: {{ .name }}
+  issuerRef:
+    name: {{ .issuer }}
+    kind: ClusterIssuer
+  dnsNames:
+    {{- toYaml .dnsNames | nindent 4 }}
+{{- end }}
+
+{{- /*
+An HTTPS route of one host to one Service, with gatewayApi.annotations on top of the chart's annotations.
+Input: dict "root" (root context) "name" "hostname" "parentRef" (rendered) "annotations" (the chart's) "backend" "port".
+*/ -}}
+{{- define "gatewayApi.route" -}}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .name }}
+  annotations:
+    {{- toYaml (merge (deepCopy (.root.Values.gatewayApi.annotations | default dict)) .annotations) | nindent 4 }}
+  {{- with include "gatewayApi.labels" .root }}{{ . | nindent 2 }}{{ end }}
+spec:
+  hostnames:
+    - {{ .hostname }}
+  parentRefs:
+    {{- .parentRef | nindent 4 }}
+  rules:
+    - backendRefs:
+        - name: {{ .backend }}
+          port: {{ .port }}
+      {{- with .root.Values.gatewayApi.requestTimeout }}
+      timeouts:
+        request: {{ . }}
+      {{- end }}
+{{- end }}
+
+{{- /* The HTTP to HTTPS redirect route of hostnames. Input: dict "root" (root context) "name" "hostnames". */ -}}
+{{- define "gatewayApi.redirectRoute" -}}
+{{- $parentRef := .root.Values.gatewayApi.parentRef -}}
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: {{ .name }}
+  annotations:
+    # redirect routes never own the DNS: the HTTPS routes are the single DNS source of a host
+    external-dns.alpha.kubernetes.io/controller: ignore
+  {{- with include "gatewayApi.labels" .root }}{{ . | nindent 2 }}{{ end }}
+spec:
+  hostnames:
+    {{- toYaml .hostnames | nindent 4 }}
+  parentRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: {{ $parentRef.name }}
+      namespace: {{ $parentRef.namespace }}
+      sectionName: {{ $parentRef.httpSectionName }}
+  rules:
+    - filters:
+        - type: RequestRedirect
+          requestRedirect:
+            scheme: https
+            statusCode: {{ .root.Values.gatewayApi.redirectStatusCode }}
+{{- end }}
+
+{{- /*
+A Prometheus operator Probe of routed hosts, for the hosts probed through their Ingress (Blackbox discovery
+of the prometheus.io/probe annotation), at the same URLs. Input: dict "root" (root context) "name" "targets".
+*/ -}}
+{{- define "gatewayApi.probe" -}}
+{{- $probe := .root.Values.gatewayApi.probe -}}
+apiVersion: monitoring.coreos.com/v1
+kind: Probe
+metadata:
+  name: {{ .name }}
+  labels:
+    {{- toYaml (merge (deepCopy (.root.Values.gatewayApi.labels | default dict)) (dict "prometheus.io/probe" "true")) | nindent 4 }}
+spec:
+  {{- with $probe.jobName }}
+  jobName: {{ . | quote }}
+  {{- end }}
+  module: {{ $probe.module }}
+  prober:
+    url: {{ required "gatewayApi.probe.proberUrl is required with gatewayApi.probe.enabled" $probe.proberUrl }}
+    path: {{ $probe.proberPath }}
+  targets:
+    staticConfig:
+      static:
+        {{- toYaml .targets | nindent 8 }}
+      relabelingConfigs:
+        # the host as instance, as for the Blackbox probes of the Ingresses
+        - sourceLabels: [__param_target]
+          regex: 'https://([^/]+)/.*'
+          targetLabel: instance
 {{- end }}
