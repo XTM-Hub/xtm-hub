@@ -16,6 +16,8 @@ specific to one (timeouts, retries, body size, IP allowlists...) goes in `gatewa
 - With `replaceIngress`: cert-manager, for the certificates the chart then requests (`tls_issuer`). The
   HTTP-01 challenges must reach the solver: an issuer whose solver is an Ingress class cannot renew a host
   whose DNS points to the Gateway.
+- external-dns started with `--gateway-listener-sets`, if it publishes the DNS from the routes: without it, the hosts
+  with their own listener in a ListenerSet get no record.
 - With `probe.enabled`: the Prometheus operator `Probe` CRD (`monitoring.coreos.com/v1`) and a Blackbox
   exporter (`probe.proberUrl`).
 - The client address: the API trusts one proxy hop (`trust_proxy` of its configuration, `TRUST_PROXY`), on

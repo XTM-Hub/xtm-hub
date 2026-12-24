@@ -23,6 +23,10 @@
 {{- if not (and .Values.gatewayApi.parentRef.name .Values.gatewayApi.parentRef.namespace) -}}
 {{- fail "gatewayApi.enabled requires gatewayApi.parentRef.name and gatewayApi.parentRef.namespace (the existing Gateway the routes attach to)" -}}
 {{- end -}}
+{{- /* without its section, a route would attach to every listener, the HTTP one included */ -}}
+{{- if not (and .Values.gatewayApi.parentRef.httpsSectionName .Values.gatewayApi.listenerSets) -}}
+{{- fail "gatewayApi.enabled requires the default values of gatewayApi (parentRef.httpsSectionName, listenerSets): upgrade with --reset-then-reuse-values, not --reuse-values" -}}
+{{- end -}}
 {{- if not (.Capabilities.APIVersions.Has "gateway.networking.k8s.io/v1/HTTPRoute") -}}
 {{- fail "gatewayApi.enabled requires the Gateway API CRDs (gateway.networking.k8s.io/v1 HTTPRoute) on the target cluster" -}}
 {{- end -}}

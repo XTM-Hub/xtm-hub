@@ -96,3 +96,15 @@ tests:
     asserts:
       - failedTemplate:
           errorMessage: "xtmhub.wwwRedirect is served by the Ingress only: unset it before gatewayApi.replaceIngress"
+
+  - it: requires the default values, which --reuse-values leaves out
+    template: templates/gateway.yaml
+    capabilities:
+      apiVersions:
+        - gateway.networking.k8s.io/v1/HTTPRoute
+    set:
+      gatewayApi.parentRef.httpsSectionName: null
+      gatewayApi.listenerSets: null
+    asserts:
+      - failedTemplate:
+          errorMessage: "gatewayApi.enabled requires the default values of gatewayApi (parentRef.httpsSectionName, listenerSets): upgrade with --reset-then-reuse-values, not --reuse-values"
