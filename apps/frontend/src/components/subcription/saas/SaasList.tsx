@@ -171,8 +171,8 @@ export const SaasList = () => {
               {...analyticsId('admin_saas_connection_documentation_open')}
               href={
                 row.original.product === SaasProduct.Oaev
-                  ? 'https://docs.hub.filigran.io/latest/user/openaev-connection/'
-                  : 'https://docs.hub.filigran.io/latest/user/opencti-connection/'
+                  ? 'https://filigran.io/docs/openaev/administer/xtm-hub/'
+                  : 'https://filigran.io/docs/opencti/configure/xtm-hub/'
               }
               target="_blank"
               rel="noopener noreferrer"
