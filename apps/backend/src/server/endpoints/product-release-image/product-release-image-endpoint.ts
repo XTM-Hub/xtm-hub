@@ -10,6 +10,7 @@ import {
   PRODUCT_RELEASE_IMAGE_PATH,
   ProductReleaseReadCapabilities,
 } from '../../../modules/product-release/product-release.const';
+import { decodeProductReleaseImageId } from '../../../modules/product-release/product-release.helper';
 import { XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID } from '../../../portal.const';
 import { runGuard } from '../../../security/guarded/guarded.decorator';
 import { systemCallerGuard } from '../../../security/guarded/guards/caller.guard';
@@ -23,7 +24,6 @@ import { SYSTEM_TOKEN_HEADER } from '../../../security/util/token-headers';
 import { MinIOClient } from '../../../thirdparty/minio/client';
 import { logApp } from '../../../utils/app-logger.util';
 import { productReleaseImageRateLimiter } from '../../../utils/rate-limit.util';
-import { assertUuid, isUuid } from '../../../utils/uuid.util';
 import {
   setStoredFileSecurityHeaders,
   toStoredImageContentType,
@@ -75,10 +75,13 @@ const judgeCaller = async (
   return principal.kind === 'anonymous' ? 'anonymous' : 'refused';
 };
 
-const loadRequestedImage = (documentId: unknown) =>
-  typeof documentId === 'string' && isUuid(documentId)
-    ? ProductReleaseApp.loadImage(assertUuid<DocumentId>(documentId))
-    : undefined;
+const loadRequestedImage = (encodedId: unknown) => {
+  const documentId =
+    typeof encodedId === 'string'
+      ? decodeProductReleaseImageId(encodedId)
+      : undefined;
+  return documentId ? ProductReleaseApp.loadImage(documentId) : undefined;
+};
 
 const getProductReleaseImage = async (req: Request, res: Response) => {
   try {

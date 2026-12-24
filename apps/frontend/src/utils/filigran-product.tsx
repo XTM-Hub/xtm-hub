@@ -12,6 +12,7 @@ export interface FiligranProductMetadata {
   name: string;
   logo: ReactNode;
   githubReleasesUrl: string;
+  colorClassName: string;
 }
 
 export const FiligranProductMapping: Record<
@@ -27,6 +28,7 @@ export const FiligranProductMapping: Record<
       />
     ),
     githubReleasesUrl: 'https://github.com/XTM-Hub/xtm-hub/releases',
+    colorClassName: '[--product-color:var(--color-filigran-brand-primary)]',
   },
   [FiligranProduct.Opencti]: {
     name: 'OpenCTI',
@@ -37,6 +39,7 @@ export const FiligranProductMapping: Record<
       />
     ),
     githubReleasesUrl: 'https://github.com/OpenCTI-Platform/opencti/releases',
+    colorClassName: '[--product-color:var(--color-filigran-brand-primary)]',
   },
   [FiligranProduct.Openaev]: {
     name: 'OpenAEV',
@@ -47,6 +50,7 @@ export const FiligranProductMapping: Record<
       />
     ),
     githubReleasesUrl: 'https://github.com/OpenAEV-Platform/openaev/releases',
+    colorClassName: '[--product-color:var(--color-filigran-brand-primary)]',
   },
   [FiligranProduct.Xtmone]: {
     name: 'XTM One',
@@ -57,6 +61,7 @@ export const FiligranProductMapping: Record<
       />
     ),
     githubReleasesUrl: 'https://github.com/XTM-One-Platform/xtm-one/releases',
+    colorClassName: '[--product-color:var(--color-filigran-ia-primary)]',
   },
   // OpenGRC is OpenCRQ's former name: its icon is still exported as OpenGrcIcon.
   [FiligranProduct.Opencrq]: {
@@ -68,5 +73,6 @@ export const FiligranProductMapping: Record<
       />
     ),
     githubReleasesUrl: 'https://github.com/OpenCRQ-Platform/opencrq/releases',
+    colorClassName: '[--product-color:var(--color-filigran-brand-primary)]',
   },
 };

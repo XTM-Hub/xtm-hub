@@ -36,6 +36,12 @@ export const isProductReleaseSectionEditable = (
   editableProducts: ReadonlySet<FiligranProduct>
 ): boolean => !section.shared_at && editableProducts.has(section.product);
 
+export const isProductReleaseMarketingEditable = (
+  sections: readonly Pick<ProductReleaseSectionFieldsFragment, 'shared_at'>[],
+  managesMarketing: boolean
+): boolean =>
+  managesMarketing && sections.every(({ shared_at }) => !!shared_at);
+
 const SectionDescriptionAllowedTags = [
   'p',
   'br',
@@ -87,6 +93,12 @@ const AllowedAttributesByTag: Record<string, readonly string[]> = {
 };
 
 const OwnImagePath = /^\/document\/images\/[\w+=-]+\/[\w+=-]+$/;
+const EncodedDocumentIdPrefix = btoa('Document:');
+// 36 uuid characters encode to 48 base64 characters, with no padding after the 9-byte prefix
+const EncodedUuidLength = 48;
+const ReleaseImagePath = new RegExp(
+  `^/productRelease/images/${EncodedDocumentIdPrefix}[A-Za-z\\d]{${EncodedUuidLength}}$`
+);
 const LinkScheme = /^(https?|mailto):/i;
 const WholeNumber = /^\d+$/;
 const WholeNumberAttributes = ['width', 'height', 'colspan', 'rowspan'];
@@ -109,7 +121,7 @@ const isOwnImageSource = (src: string | null, ownOrigin?: string): boolean => {
     originPrefix && src.startsWith(originPrefix)
       ? src.slice(originPrefix.length - 1)
       : src;
-  return OwnImagePath.test(path);
+  return OwnImagePath.test(path) || ReleaseImagePath.test(path);
 };
 
 const convertTags = (root: Element) => {

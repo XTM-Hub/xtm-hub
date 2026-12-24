@@ -13,18 +13,10 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@filigran/design-system';
-import {
-  FiligranProduct,
-  ProductReleaseListFieldsFragment,
-} from '@graphql/generated';
+import { ProductReleaseListFieldsFragment } from '@graphql/generated';
 import { useMemo } from 'react';
 
-const NO_VALUE = '-';
-
-const PRODUCT_LOGO_COLOR: Partial<Record<FiligranProduct, string>> = {
-  [FiligranProduct.Xtmone]: 'text-filigran-ia-primary',
-};
-const DEFAULT_PRODUCT_LOGO_COLOR = 'text-filigran-brand-primary';
+export const NO_VALUE = '-';
 
 interface ProductReleaseGithubReleasesProps {
   sections: ProductReleaseListFieldsFragment['sections'];
@@ -51,7 +43,7 @@ export const ProductReleaseGithubReleases = ({
         aria-labelledby={labelledBy}
         className="flex flex-col gap-1 pl-2 md:pl-8">
         {orderedSections.map((section) => {
-          const { name, logo, githubReleasesUrl } =
+          const { name, logo, githubReleasesUrl, colorClassName } =
             FiligranProductMapping[section.product];
           return (
             <li
@@ -61,9 +53,8 @@ export const ProductReleaseGithubReleases = ({
                 <TooltipTrigger asChild>
                   <span
                     className={cn(
-                      'shrink-0',
-                      PRODUCT_LOGO_COLOR[section.product] ??
-                        DEFAULT_PRODUCT_LOGO_COLOR
+                      'shrink-0 text-(--product-color)',
+                      colorClassName
                     )}>
                     {logo}
                   </span>

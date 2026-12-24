@@ -19,11 +19,14 @@ import NewsFeedItem, {
   NewsFeedItemInitializer,
 } from '../../model/kanel/public/NewsFeedItem';
 import NewsFeedItemMetadata from '../../model/kanel/public/NewsFeedItemMetadata';
+import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
 import type { BlogFeedItem } from '../../thirdparty/blog-api/schema';
 import { ErrorCode } from '../../utils/error/error.code';
+import { isLtsVersion } from '../../utils/versioning';
 import {
   doesPlatformSupportBlogpostNewsFeed,
   doesPlatformSupportGithubReleaseNewsFeed,
+  doesPlatformSupportProductReleaseNewsFeed,
   NewsFeedHelper,
 } from './news-feed.helper';
 import {
@@ -31,6 +34,7 @@ import {
   githubReleaseRepositoryMapping,
   NEWS_FEED_INTERNAL_METADATA_KEYS,
   newsFeedConfigurationMapping,
+  productReleaseNewsFeedProductMapping,
 } from './news-feed.model';
 
 export interface NewsFeedItemWithMetadata extends NewsFeedItem {
@@ -130,8 +134,8 @@ const insertNewsFeedItem = async ({
 };
 
 export const NewsFeedDomain = {
-  // BLOG_POST and GITHUB_RELEASE are listed only for platforms whose version supports them: BLOG_POST is also what
-  // shows the OpenCTI See all link
+  // BLOG_POST, GITHUB_RELEASE and PRODUCT_RELEASE are listed only for platforms whose version supports them: BLOG_POST
+  // is also what shows the OpenCTI See all link
   loadAvailableNewsFeedTypes: (
     platformIdentifier: PlatformIdentifier,
     platformVersion?: string | null
@@ -151,10 +155,21 @@ export const NewsFeedDomain = {
         platformVersion
       );
 
+    const supportsProductRelease =
+      Object.values(productReleaseNewsFeedProductMapping).includes(
+        platformIdentifier
+      ) &&
+      doesPlatformSupportProductReleaseNewsFeed(
+        platformIdentifier,
+        platformVersion
+      ) &&
+      !isLtsVersion(platformVersion ?? '');
+
     return [
       ...resourceTypes,
       ...(supportsBlogpost ? [NewsFeedItemType.BlogPost] : []),
       ...(supportsGithubRelease ? [NewsFeedItemType.GithubRelease] : []),
+      ...(supportsProductRelease ? [NewsFeedItemType.ProductRelease] : []),
     ];
   },
 
@@ -308,6 +323,48 @@ export const NewsFeedDomain = {
           key: NewsFeedItemMetadataKey.ProductVersion,
           value: productVersion,
         },
+      ],
+    }),
+
+  createProductReleaseNewsFeedItem: ({
+    platformIdentifier,
+    productReleaseId,
+    title,
+    productVersions,
+    creationDate,
+  }: {
+    platformIdentifier: PlatformIdentifier;
+    productReleaseId: ProductReleaseId;
+    title: string;
+    productVersions: string[];
+    creationDate: Date;
+  }): Promise<NewsFeedItem> =>
+    insertNewsFeedItem({
+      creationDate,
+      item: {
+        type: NewsFeedItemType.ProductRelease,
+        platform_identifier: platformIdentifier,
+        key: productReleaseId,
+        title,
+        tags: [],
+      },
+      buildMetadata: (id) => [
+        {
+          key: NewsFeedItemMetadataKey.UrlPath,
+          value: NewsFeedHelper.buildRedirectUrlPath(id),
+        },
+        {
+          key: NewsFeedItemMetadataKey.ProductReleaseId,
+          value: productReleaseId,
+        },
+        ...(productVersions.length > 0
+          ? [
+              {
+                key: NewsFeedItemMetadataKey.ProductVersions,
+                value: JSON.stringify(productVersions),
+              },
+            ]
+          : []),
       ],
     }),
 

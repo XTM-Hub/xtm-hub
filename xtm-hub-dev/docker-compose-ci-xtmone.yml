@@ -24,7 +24,7 @@ services:
         condition: service_healthy
       xtmone-redis:
         condition: service_healthy
-      portal-minio:
+      portal-rustfs:
         condition: service_healthy
       frontend:
         condition: service_healthy
@@ -44,7 +44,7 @@ services:
       - TELEMETRY_ENABLED=false
       - RUNNERS_ENABLED=false
       - RELAYS_ENABLED=false
-      - S3_ENDPOINT=portal-minio:9000
+      - S3_ENDPOINT=portal-rustfs:9000
       - S3_ACCESS_KEY=portal
       - S3_SECRET_KEY=changeme
       - S3_BUCKET=xtmone

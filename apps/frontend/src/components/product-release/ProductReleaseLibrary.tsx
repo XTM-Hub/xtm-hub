@@ -23,10 +23,12 @@ import { useMemo, useState } from 'react';
 
 interface ProductReleaseLibraryProps {
   showDraft?: boolean;
+  onUpdateDraft?: () => void;
 }
 
 export const ProductReleaseLibrary = ({
   showDraft = false,
+  onUpdateDraft,
 }: ProductReleaseLibraryProps) => {
   const t = useTranslate();
   const [searchTerm, setSearchTerm] = useState('');
@@ -100,6 +102,7 @@ export const ProductReleaseLibrary = ({
           <ProductReleaseTimeline
             releases={releases}
             draft={draft}
+            onUpdateDraft={onUpdateDraft}
           />
           {releases.length === 0 && (searchTerm || !draft) && (
             <p>{t('ProductRelease.Empty')}</p>

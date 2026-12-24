@@ -8,6 +8,7 @@ enum NewsFeedItemType {
   RESOURCE_SCENARIO
   BLOG_POST
   GITHUB_RELEASE
+  PRODUCT_RELEASE
 }
 
 # The utm_medium that the Hub gives to every news feed link. The frontend reads it to recognize a news feed redirect
@@ -22,6 +23,7 @@ enum NewsFeedUtmContent {
   custom_view
   integration
   playbook
+  product_release
   scenario
   other
 }
@@ -36,6 +38,8 @@ enum NewsFeedItemMetadataKey {
   author_names
   read_minutes
   product_version
+  product_versions
+  product_release_id
 }
 
 type NewsFeedItemMetadata {

@@ -56,6 +56,7 @@ import ProductRelease, {
 } from '../../src/model/kanel/public/ProductRelease';
 import ProductReleaseDocument, {
   ProductReleaseDocumentInitializer,
+  ProductReleaseDocumentMutator,
 } from '../../src/model/kanel/public/ProductReleaseDocument';
 import ProductReleaseSection, {
   ProductReleaseSectionId,
@@ -64,6 +65,7 @@ import ProductReleaseSection, {
 } from '../../src/model/kanel/public/ProductReleaseSection';
 import ProductReleaseSectionDocument, {
   ProductReleaseSectionDocumentInitializer,
+  ProductReleaseSectionDocumentMutator,
 } from '../../src/model/kanel/public/ProductReleaseSectionDocument';
 import ProductReleaseSectionEpic, {
   ProductReleaseSectionEpicInitializer,
@@ -71,6 +73,7 @@ import ProductReleaseSectionEpic, {
 } from '../../src/model/kanel/public/ProductReleaseSectionEpic';
 import ProductReleaseSectionProductVersion, {
   ProductReleaseSectionProductVersionInitializer,
+  ProductReleaseSectionProductVersionMutator,
 } from '../../src/model/kanel/public/ProductReleaseSectionProductVersion';
 import ProductVersion, {
   ProductVersionId,
@@ -462,6 +465,15 @@ export const TestHelper = {
         'ProductReleaseSection_ProductVersion'
       ).insert(data);
     },
+    loadAll: async (
+      field: ProductReleaseSectionProductVersionMutator
+    ): Promise<ProductReleaseSectionProductVersion[]> => {
+      return db<ProductReleaseSectionProductVersion[]>(
+        'ProductReleaseSection_ProductVersion'
+      )
+        .where(field)
+        .select('*');
+    },
   },
   productReleaseDocument: {
     create: async (
@@ -472,6 +484,12 @@ export const TestHelper = {
         .returning('*');
       return link!;
     },
+    loadAll: (
+      field: ProductReleaseDocumentMutator
+    ): Promise<ProductReleaseDocument[]> =>
+      db<ProductReleaseDocument[]>('ProductRelease_Document')
+        .where(field)
+        .select('*'),
   },
   productReleaseSectionDocument: {
     create: async (
@@ -484,6 +502,12 @@ export const TestHelper = {
         .returning('*');
       return link!;
     },
+    loadAll: (
+      field: ProductReleaseSectionDocumentMutator
+    ): Promise<ProductReleaseSectionDocument[]> =>
+      db<ProductReleaseSectionDocument[]>('ProductReleaseSection_Document')
+        .where(field)
+        .select('*'),
   },
   productReleaseImage: {
     create: async (

@@ -5,7 +5,7 @@ community engagement hub. Full-stack TypeScript monorepo on Yarn workspaces.
 
 | Workspace | Path | Stack | Dev port |
 | --- | --- | --- | --- |
-| `@xtm-hub/backend` | `apps/backend` | Express 5, Apollo Server, GraphQL, Knex, PostgreSQL, Elasticsearch, Silo (S3) | 4002 |
+| `@xtm-hub/backend` | `apps/backend` | Express 5, Apollo Server, GraphQL, Knex, PostgreSQL, Elasticsearch, RustFS (S3) | 4002 |
 | `@xtm-hub/frontend` | `apps/frontend` | Next.js 16 (App Router + Turbopack), React 19, `@tanstack/react-query`, TailwindCSS 4, `@filigran/design-system` | 3002 |
 | `@xtm-hub/test_e2e` | `apps/e2e` | Playwright | — |
 
@@ -23,7 +23,7 @@ Pin shared dependency versions in its `catalog` block and reference them as `"ca
 ## Development
 
 ```bash
-docker compose -f xtm-hub-dev/docker-compose.yml up   # PostgreSQL, Silo (S3), Elasticsearch, Kibana, PgAdmin, Mailpit
+docker compose -f xtm-hub-dev/docker-compose.yml up   # PostgreSQL, RustFS (S3), Elasticsearch, Kibana, PgAdmin, Mailpit
 yarn dev:api                                          # backend on :4002
 yarn dev:front                                        # frontend on :3002, API first
 ```
@@ -37,9 +37,8 @@ yarn workspace @xtm-hub/backend  test:ci   # check-ts + lint + tests
 yarn workspace @xtm-hub/frontend test:ci   # lint + tests
 ```
 
-Backend tests need PostgreSQL and Silo (S3) running, target `test_database` via `VITEST_MODE=true` and run with
-`fileParallelism: false`. Helm chart changes have their own checks (`helm lint`, `helm unittest`): see the Deployment
-section of [`ci.md`](.claude/rules/ci.md). E2E tests need the frontend and backend already running. Add no tooling that does not
+Backend tests need PostgreSQL and RustFS (S3) running, target `test_database` via `VITEST_MODE=true` and run with
+`fileParallelism: false`. E2E tests need the frontend and backend already running. Add no tooling that does not
 already exist. The `typescript-eslint` version warning is non-blocking.
 
 ## Critical rules
@@ -58,6 +57,16 @@ already exist. The `typescript-eslint` version warning is non-blocking.
 - **Before frontend `check-ts` on a fresh checkout**, run `yarn workspace @xtm-hub/frontend next typegen`, or you
   get bogus `@public/*.svg` errors from the gitignored `next-env.d.ts`.
 - Baseline coding rules: the [`coding-conventions`](.claude/skills/coding-conventions/SKILL.md) skill.
+
+## Telemetry and analytics
+
+Three separate things. Use these names, and ask which one is meant when a request only says "telemetry".
+
+| Name | What it is | Code | Documentation |
+| --- | --- | --- | --- |
+| Telemetry snapshot | Aggregate gauges sent over OTLP | `apps/backend/src/modules/telemetry/telemetry-snapshot.*` | [`TELEMETRY_SNAPSHOT.md`](apps/backend/src/modules/telemetry/TELEMETRY_SNAPSHOT.md) |
+| Usage events | One record per action, in Elasticsearch | `telemetry.app.ts`, `sendTelemetryEvent` | [`USAGE_EVENTS.md`](apps/backend/src/modules/telemetry/USAGE_EVENTS.md) |
+| Analytics | Google Analytics (GA4) in the browser, never "telemetry" | `apps/frontend/src/lib/analytics` | [`frontend.md`](.claude/rules/frontend.md#analytics-ga4) |
 
 <!-- filigran-design-system:begin (managed by install-skills) -->
 ## Filigran Design System — usage

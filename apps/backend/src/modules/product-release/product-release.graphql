@@ -20,6 +20,11 @@ type ProductReleaseSection implements Node {
   epics: [Epic!]!
 }
 
+type ProductReleaseTeamsChannel {
+  product: FiligranProduct!
+  url: String
+}
+
 type ProductReleaseEdge {
   cursor: String!
   node: ProductRelease!
@@ -33,6 +38,7 @@ type ProductReleaseConnection {
 
 type Query {
   draftProductRelease: ProductRelease
+  productReleaseTeamsChannels: [ProductReleaseTeamsChannel!]!
   productReleases(
     first: Int!
     after: ID
@@ -47,4 +53,17 @@ type Mutation {
     description: String!
     epicIds: [ID!]!
   ): ProductReleaseSection!
+  uploadProductReleaseSectionImage(id: ID!, document: Upload!): String!
+  uploadProductReleaseMarketingImage(id: ID!, document: Upload!): String!
+  updateProductReleaseMarketing(
+    id: ID!
+    title: String!
+    description: String!
+  ): ProductRelease!
+  publishProductRelease(
+    id: ID!
+    title: String!
+    description: String!
+  ): ProductRelease!
+  shareProductReleaseSection(id: ID!): ProductReleaseSection!
 }

@@ -10,6 +10,7 @@ type RequiredPlatformVersionsConfig = {
   NewsFeedBlogpostSupport: Record<PlatformIdentifier, string | null>;
   NewsFeedGithubReleaseSupport: Record<PlatformIdentifier, string | null>;
   NewsFeedGithubReleaseLtsSupport: Record<PlatformIdentifier, string | null>;
+  NewsFeedProductReleaseSupport: Record<PlatformIdentifier, string | null>;
 };
 
 // A null value means the feature is disabled/not required for that identifier.
@@ -46,6 +47,12 @@ export const RequiredPlatformVersions: RequiredPlatformVersionsConfig = {
     [PlatformIdentifier.Xtmone]: null,
   },
   NewsFeedGithubReleaseLtsSupport: {
+    [PlatformIdentifier.Opencti]: null,
+    [PlatformIdentifier.Openaev]: null,
+    [PlatformIdentifier.Xtmone]: null,
+  },
+  // The releases library must be public before a gate opens: the item links to it
+  NewsFeedProductReleaseSupport: {
     [PlatformIdentifier.Opencti]: null,
     [PlatformIdentifier.Openaev]: null,
     [PlatformIdentifier.Xtmone]: null,

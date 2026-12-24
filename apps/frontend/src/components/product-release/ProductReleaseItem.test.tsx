@@ -3,7 +3,8 @@ import testRender from '@/utils/test/test-render';
 import { FiligranProduct } from '@graphql/generated';
 import { mockProductRelease, mockProductReleaseSection } from '@graphql/mocks';
 import { screen } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import userEvent from '@testing-library/user-event';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const RELEASE = mockProductRelease({
   id: 'release-1',
@@ -20,12 +21,17 @@ const RELEASE = mockProductRelease({
 });
 
 const renderItem = (
-  props: { isDraft?: boolean; release?: typeof RELEASE } = {}
+  props: {
+    isDraft?: boolean;
+    release?: typeof RELEASE;
+    onUpdate?: () => void;
+  } = {}
 ) =>
   testRender(
     <ProductReleaseItem
       release={props.release ?? RELEASE}
       isDraft={props.isDraft}
+      onUpdate={props.onUpdate}
     />
   );
 
@@ -168,5 +174,32 @@ describe('ProductReleaseItem', () => {
     expect(screen.getByRole('button')).toHaveAccessibleName(
       'SeeMore Spring release'
     );
+  });
+
+  it('should open the release page from the Update entry of the actions menu of a draft', async () => {
+    // Given
+    const user = userEvent.setup();
+    const onUpdate = vi.fn();
+    renderItem({ isDraft: true, onUpdate });
+
+    // When
+    await user.click(screen.getByRole('button', { name: 'OpenActions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Update' }));
+
+    // Then
+    expect(onUpdate).toHaveBeenCalledTimes(1);
+  });
+
+  it.each([
+    ['a draft the user cannot update', { isDraft: true, onUpdate: undefined }],
+    ['a published release', { isDraft: false, onUpdate: vi.fn() }],
+  ])('should not show the actions menu on %s', (_case, props) => {
+    // When
+    renderItem(props);
+
+    // Then
+    expect(
+      screen.queryByRole('button', { name: 'OpenActions' })
+    ).not.toBeInTheDocument();
   });
 });

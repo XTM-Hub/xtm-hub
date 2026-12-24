@@ -6,11 +6,13 @@ import { ProductReleaseListFieldsFragment } from '@graphql/generated';
 interface ProductReleaseTimelineProps {
   releases: ProductReleaseListFieldsFragment[];
   draft?: ProductReleaseListFieldsFragment | null;
+  onUpdateDraft?: () => void;
 }
 
 export const ProductReleaseTimeline = ({
   releases,
   draft,
+  onUpdateDraft,
 }: ProductReleaseTimelineProps) => {
   const formatDate = useDateFormatter('UTC');
   const items = [
@@ -38,6 +40,7 @@ export const ProductReleaseTimeline = ({
           <ProductReleaseItem
             release={release}
             isDraft={isDraft}
+            onUpdate={isDraft ? onUpdateDraft : undefined}
           />
         </li>
       ))}

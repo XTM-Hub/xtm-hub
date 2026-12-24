@@ -312,10 +312,6 @@ const loadFiligranSubscriptionId = async (
   return subscription.id;
 };
 
-// A machine request has no session: its headers are all the guard reads
-const machineContext = (headers: Record<string, string>): Context =>
-  ({ req: { headers } }) as unknown as Context;
-
 // Not a JWS: the platform sends an assertion that cannot be read
 const UNREADABLE_ASSERTION = 'not-an-assertion';
 
@@ -323,6 +319,10 @@ const UNREADABLE_ASSERTION = 'not-an-assertion';
 const contextWithoutUser = {
   dataLoaders: TEST_DATA_LOADERS,
 } as unknown as Context;
+
+// A machine request has no session: its headers are all the guard reads, and the resolvers still need the loaders
+const machineContext = (headers: Record<string, string>): Context =>
+  ({ ...contextWithoutUser, req: { headers } }) as unknown as Context;
 
 // The request of a session carries a session that keeps nothing, for the operations that write to it
 const contextOfUser = (user: Context['user'] | undefined): Context =>

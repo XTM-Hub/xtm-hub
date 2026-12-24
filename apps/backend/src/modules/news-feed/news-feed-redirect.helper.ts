@@ -4,6 +4,9 @@ import {
   NewsFeedItemType,
   PlatformIdentifier,
 } from '../../__generated__/resolvers-types';
+import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
+import { assertUuid, isUuid } from '../../utils/uuid.util';
+import { buildProductReleaseLink } from '../product-release/product-release.helper';
 import { githubReleaseRepositoryMapping } from './news-feed.model';
 
 export interface NewsFeedDestination {
@@ -100,8 +103,8 @@ export const NewsFeedRedirectHelper = {
   },
 };
 
-// One entry per item type that redirects outside the Hub. The host is fixed per type: adding a host is a visible change
-// here, and only validated item metadata ever fills the path.
+// One entry per item type that goes through the redirect. The host is fixed per type: adding a host is a visible change
+// here, and only validated item metadata ever fills the path or the query.
 export const NewsFeedDestinationRegistry: Partial<
   Record<NewsFeedItemType, NewsFeedDestinationDefinition>
 > = {
@@ -132,9 +135,19 @@ export const NewsFeedDestinationRegistry: Partial<
       });
     },
   },
+  [NewsFeedItemType.ProductRelease]: {
+    getHost: () => new URL(config.get<string>('base_url_front')).hostname,
+    forwardUtmParams: true,
+    buildUrl: (metadata) => {
+      const id = metadata[NewsFeedItemMetadataKey.ProductReleaseId];
+      return id && isUuid(id)
+        ? buildProductReleaseLink(assertUuid<ProductReleaseId>(id))
+        : undefined;
+    },
+  },
 };
 
-// A type without an external redirect (Hub resources) keeps its utm parameters
+// A type without a redirect destination (Hub resources) keeps its utm parameters
 export const shouldAddUtmToUrlPath = (type: NewsFeedItemType): boolean =>
   NewsFeedDestinationRegistry[type]?.forwardUtmParams !== false;
 

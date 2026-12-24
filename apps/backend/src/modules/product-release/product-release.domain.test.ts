@@ -618,3 +618,89 @@ describe('loadStatusOfReleaseOfImage', () => {
     }
   );
 });
+
+describe('markEditableSectionShared', () => {
+  const givenSection = async (status: ProductReleaseStatus) => {
+    const release = await givenRelease(status);
+    return TestHelper.productReleaseSection.create({
+      product_release_id: release.id,
+      product: FiligranProduct.Opencti,
+    });
+  };
+
+  it('should set shared_at once when the section is not shared and its release is a draft', async () => {
+    // Given
+    const section = await givenSection(ProductReleaseStatus.Draft);
+
+    // When
+    const first = await ProductReleaseDomain.markEditableSectionShared(
+      section.id
+    );
+    const second = await ProductReleaseDomain.markEditableSectionShared(
+      section.id
+    );
+
+    // Then
+    expect(first).toMatchObject({ id: section.id });
+    expect(first?.shared_at).toBeInstanceOf(Date);
+    expect(second).toBeUndefined();
+  });
+
+  it('should leave the section untouched when its release is published', async () => {
+    // Given
+    const section = await givenSection(ProductReleaseStatus.Published);
+
+    // When
+    const shared = await ProductReleaseDomain.markEditableSectionShared(
+      section.id
+    );
+
+    // Then
+    expect(shared).toBeUndefined();
+    const [saved] = await TestHelper.productReleaseSection.loadAll({
+      id: section.id,
+    });
+    expect(saved).toMatchObject({ shared_at: null });
+  });
+});
+
+describe('loadPreviousSharedAt', () => {
+  it('should answer the latest share of the other sections of the product only', async () => {
+    // Given
+    const earlier = new Date('2026-11-01T10:00:00.000Z');
+    const later = new Date('2026-12-01T10:00:00.000Z');
+    const published = await givenRelease(ProductReleaseStatus.Published);
+    const otherPublished = await givenRelease(ProductReleaseStatus.Published);
+    const draft = await givenRelease(ProductReleaseStatus.Draft);
+    const create = (
+      releaseId: ProductReleaseId,
+      product: FiligranProduct,
+      shared_at: Date | null
+    ) =>
+      TestHelper.productReleaseSection.create({
+        product_release_id: releaseId,
+        product,
+        shared_at,
+      });
+    await create(published.id, FiligranProduct.Opencti, earlier);
+    await create(otherPublished.id, FiligranProduct.Opencti, later);
+    await create(
+      published.id,
+      FiligranProduct.Openaev,
+      new Date('2026-12-15T10:00:00.000Z')
+    );
+    const current = await create(draft.id, FiligranProduct.Opencti, null);
+
+    // When
+    const previousSharedAt =
+      await ProductReleaseDomain.loadPreviousSharedAt(current);
+    const noPreviousSharedAt = await ProductReleaseDomain.loadPreviousSharedAt({
+      id: current.id,
+      product: FiligranProduct.Xtmone,
+    });
+
+    // Then
+    expect(previousSharedAt).toEqual(later);
+    expect(noPreviousSharedAt).toBeNull();
+  });
+});

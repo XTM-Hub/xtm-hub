@@ -688,13 +688,10 @@ export const DocumentHelper = {
       .replace(/^-|-$/g, '');
   },
 
-  uploadNewFile: async (
+  storeUploadedFile: async (
     document: Upload,
     serviceInstanceId: ServiceInstanceId
-  ) => {
-    if (!document || !document.file) {
-      return;
-    }
+  ): Promise<string> => {
     const user = requestContext.requireUser();
     const { minioName } = await MinIOClient.sendFile(
       document.file,
@@ -702,7 +699,16 @@ export const DocumentHelper = {
       user.id,
       serviceInstanceId
     );
+    return minioName;
+  },
 
+  createUploadedDocument: (
+    document: Upload,
+    serviceInstanceId: ServiceInstanceId,
+    minioName: string,
+    type: string
+  ) => {
+    const user = requestContext.requireUser();
     const data: FullDocumentMutator = {
       uploader_id: user.id,
       name: serviceInstanceId,
@@ -711,10 +717,33 @@ export const DocumentHelper = {
       service_instance_id: serviceInstanceId,
       created_at: new Date(),
       mime_type: document.file.mimetype,
-      type: 'service_picture',
+      type,
     };
-
     return DocumentApp.createDocumentWithChildrenAndMetadata(data, []);
+  },
+
+  uploadNewFile: async (
+    document: Upload,
+    serviceInstanceId: ServiceInstanceId
+  ) => {
+    if (!document || !document.file) {
+      return;
+    }
+    const minioName = await DocumentHelper.storeUploadedFile(
+      document,
+      serviceInstanceId
+    );
+    try {
+      return await DocumentHelper.createUploadedDocument(
+        document,
+        serviceInstanceId,
+        minioName,
+        'service_picture'
+      );
+    } catch (error) {
+      await DocumentHelper.deleteObsoleteFiles([minioName]);
+      throw error;
+    }
   },
 
   updateDocumentWithCounters: async <T extends Document>(document: T) => {

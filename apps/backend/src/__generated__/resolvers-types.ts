@@ -1291,6 +1291,7 @@ export type Mutation = {
   logout: Scalars['ID']['output'];
   newProductVersion: Success;
   publishContentTranslationDrafts: Array<ContentTranslationEntry>;
+  publishProductRelease: ProductRelease;
   purgeSaasManagerInstances: SaasManagerSyncResult;
   refreshPlatformRegistrationConnectivityStatus: RefreshPlatformRegistrationConnectivityStatusResponse;
   refreshPlatformRegistrationConnectivityStatusAllTenants: RefreshPlatformRegistrationConnectivityStatusAllTenantsResponse;
@@ -1308,6 +1309,7 @@ export type Mutation = {
   saveContentTranslationDraft: Array<ContentTranslationEntry>;
   sendTelemetryEvent?: Maybe<SendTelemetryMutation>;
   setVotingRoundStatus: Array<VotingRound>;
+  shareProductReleaseSection: ProductReleaseSection;
   transferPersonalSpace: Success;
   unregisterPlatform: Success;
   updateBundleUserGroups: Array<BundleUserServiceGroup>;
@@ -1317,6 +1319,7 @@ export type Mutation = {
   updateDocument: Document;
   updateEpic: Epic;
   updatePlatformServiceMetadata?: Maybe<RegisteredPlatform>;
+  updateProductReleaseMarketing: ProductRelease;
   updateProductReleaseSection: ProductReleaseSection;
   updateRolePortal: RolePortal;
   updateSSOGroupRolePortal: SsoGroupRolePortal;
@@ -1324,6 +1327,8 @@ export type Mutation = {
   updateSubscription?: Maybe<SubscriptionModel>;
   updateVotableFeature: VotableFeature;
   updateVotingRound: VotingRound;
+  uploadProductReleaseMarketingImage: Scalars['String']['output'];
+  uploadProductReleaseSectionImage: Scalars['String']['output'];
   uploadUserPicture: User;
   upsertSaasManagerInstances: SaasManagerSyncResult;
   voteForFeature: Array<VotableFeature>;
@@ -1659,6 +1664,13 @@ export type MutationNewProductVersionArgs = {
 };
 
 
+export type MutationPublishProductReleaseArgs = {
+  description: Scalars['String']['input'];
+  id: Scalars['ID']['input'];
+  title: Scalars['String']['input'];
+};
+
+
 export type MutationPurgeSaasManagerInstancesArgs = {
   before: Scalars['Date']['input'];
 };
@@ -1728,6 +1740,11 @@ export type MutationSetVotingRoundStatusArgs = {
 };
 
 
+export type MutationShareProductReleaseSectionArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationTransferPersonalSpaceArgs = {
   requestId: Scalars['ID']['input'];
 };
@@ -1782,6 +1799,13 @@ export type MutationUpdatePlatformServiceMetadataArgs = {
 };
 
 
+export type MutationUpdateProductReleaseMarketingArgs = {
+  description: Scalars['String']['input'];
+  id: Scalars['ID']['input'];
+  title: Scalars['String']['input'];
+};
+
+
 export type MutationUpdateProductReleaseSectionArgs = {
   description: Scalars['String']['input'];
   epicIds: Array<Scalars['ID']['input']>;
@@ -1823,6 +1847,18 @@ export type MutationUpdateVotableFeatureArgs = {
 export type MutationUpdateVotingRoundArgs = {
   id: Scalars['VotingRoundId']['input'];
   input: UpdateVotingRoundInput;
+};
+
+
+export type MutationUploadProductReleaseMarketingImageArgs = {
+  document: Scalars['Upload']['input'];
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationUploadProductReleaseSectionImageArgs = {
+  document: Scalars['Upload']['input'];
+  id: Scalars['ID']['input'];
 };
 
 
@@ -1878,7 +1914,9 @@ export enum NewsFeedItemMetadataKey {
   DocumentId = 'document_id',
   ImageAlt = 'image_alt',
   ImageUrl = 'image_url',
+  ProductReleaseId = 'product_release_id',
   ProductVersion = 'product_version',
+  ProductVersions = 'product_versions',
   ReadMinutes = 'read_minutes',
   UrlPath = 'url_path'
 }
@@ -1886,6 +1924,7 @@ export enum NewsFeedItemMetadataKey {
 export enum NewsFeedItemType {
   BlogPost = 'BLOG_POST',
   GithubRelease = 'GITHUB_RELEASE',
+  ProductRelease = 'PRODUCT_RELEASE',
   ResourceCustomDashboard = 'RESOURCE_CUSTOM_DASHBOARD',
   ResourceCustomView = 'RESOURCE_CUSTOM_VIEW',
   ResourceIntegration = 'RESOURCE_INTEGRATION',
@@ -1908,6 +1947,7 @@ export enum NewsFeedUtmContent {
   Integration = 'integration',
   Other = 'other',
   Playbook = 'playbook',
+  ProductRelease = 'product_release',
   Scenario = 'scenario'
 }
 
@@ -2265,6 +2305,12 @@ export enum ProductReleaseStatus {
   Published = 'published'
 }
 
+export type ProductReleaseTeamsChannel = {
+  __typename?: 'ProductReleaseTeamsChannel';
+  product: FiligranProduct;
+  url?: Maybe<Scalars['String']['output']>;
+};
+
 export type ProductUseCaseInput = {
   platform_identifier: PlatformIdentifier;
   use_case: DeploymentRequestUseCase;
@@ -2337,6 +2383,7 @@ export type Query = {
   pendingUsers: UserConnection;
   platformAssociatedOrganization?: Maybe<Organization>;
   platformTrialStatus: PlatformTrialStatus;
+  productReleaseTeamsChannels: Array<ProductReleaseTeamsChannel>;
   productReleases: ProductReleaseConnection;
   publicDocumentBySlug?: Maybe<Document>;
   publicDocumentSlugsByServiceSlug: Array<PublicDocumentSlugInfo>;
@@ -4315,6 +4362,7 @@ export type ResolversTypes = ResolversObject<{
   ProductReleaseEdge: ResolverTypeWrapper<Omit<ProductReleaseEdge, 'node'> & { node: ResolversTypes['ProductRelease'] }>;
   ProductReleaseSection: ResolverTypeWrapper<ProductReleaseSectionModel>;
   ProductReleaseStatus: ProductReleaseStatus;
+  ProductReleaseTeamsChannel: ResolverTypeWrapper<ProductReleaseTeamsChannel>;
   ProductUseCaseInput: ProductUseCaseInput;
   ProvisionedNewsFeedItem: ResolverTypeWrapper<ProvisionedNewsFeedItem>;
   PublicDocumentSlugInfo: ResolverTypeWrapper<PublicDocumentSlugInfo>;
@@ -4609,6 +4657,7 @@ export type ResolversParentTypes = ResolversObject<{
   ProductReleaseConnection: Omit<ProductReleaseConnection, 'edges'> & { edges: Array<ResolversParentTypes['ProductReleaseEdge']> };
   ProductReleaseEdge: Omit<ProductReleaseEdge, 'node'> & { node: ResolversParentTypes['ProductRelease'] };
   ProductReleaseSection: ProductReleaseSectionModel;
+  ProductReleaseTeamsChannel: ProductReleaseTeamsChannel;
   ProductUseCaseInput: ProductUseCaseInput;
   ProvisionedNewsFeedItem: ProvisionedNewsFeedItem;
   PublicDocumentSlugInfo: PublicDocumentSlugInfo;
@@ -5370,6 +5419,7 @@ export type MutationResolvers<ContextType = PortalContext, ParentType extends Re
   logout?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   newProductVersion?: Resolver<ResolversTypes['Success'], ParentType, ContextType, RequireFields<MutationNewProductVersionArgs, 'product' | 'version'>>;
   publishContentTranslationDrafts?: Resolver<Array<ResolversTypes['ContentTranslationEntry']>, ParentType, ContextType>;
+  publishProductRelease?: Resolver<ResolversTypes['ProductRelease'], ParentType, ContextType, RequireFields<MutationPublishProductReleaseArgs, 'description' | 'id' | 'title'>>;
   purgeSaasManagerInstances?: Resolver<ResolversTypes['SaasManagerSyncResult'], ParentType, ContextType, RequireFields<MutationPurgeSaasManagerInstancesArgs, 'before'>>;
   refreshPlatformRegistrationConnectivityStatus?: Resolver<ResolversTypes['RefreshPlatformRegistrationConnectivityStatusResponse'], ParentType, ContextType, RequireFields<MutationRefreshPlatformRegistrationConnectivityStatusArgs, 'input'>>;
   refreshPlatformRegistrationConnectivityStatusAllTenants?: Resolver<ResolversTypes['RefreshPlatformRegistrationConnectivityStatusAllTenantsResponse'], ParentType, ContextType, RequireFields<MutationRefreshPlatformRegistrationConnectivityStatusAllTenantsArgs, 'input'>>;
@@ -5386,6 +5436,7 @@ export type MutationResolvers<ContextType = PortalContext, ParentType extends Re
   saveContentTranslationDraft?: Resolver<Array<ResolversTypes['ContentTranslationEntry']>, ParentType, ContextType, RequireFields<MutationSaveContentTranslationDraftArgs, 'input'>>;
   sendTelemetryEvent?: Resolver<Maybe<ResolversTypes['SendTelemetryMutation']>, ParentType, ContextType>;
   setVotingRoundStatus?: Resolver<Array<ResolversTypes['VotingRound']>, ParentType, ContextType, RequireFields<MutationSetVotingRoundStatusArgs, 'id' | 'status'>>;
+  shareProductReleaseSection?: Resolver<ResolversTypes['ProductReleaseSection'], ParentType, ContextType, RequireFields<MutationShareProductReleaseSectionArgs, 'id'>>;
   transferPersonalSpace?: Resolver<ResolversTypes['Success'], ParentType, ContextType, RequireFields<MutationTransferPersonalSpaceArgs, 'requestId'>>;
   unregisterPlatform?: Resolver<ResolversTypes['Success'], ParentType, ContextType, RequireFields<MutationUnregisterPlatformArgs, 'input'>>;
   updateBundleUserGroups?: Resolver<Array<ResolversTypes['BundleUserServiceGroup']>, ParentType, ContextType, RequireFields<MutationUpdateBundleUserGroupsArgs, 'input' | 'serviceInstanceId'>>;
@@ -5395,6 +5446,7 @@ export type MutationResolvers<ContextType = PortalContext, ParentType extends Re
   updateDocument?: Resolver<ResolversTypes['Document'], ParentType, ContextType, RequireFields<MutationUpdateDocumentArgs, 'documentId' | 'input' | 'metadata' | 'serviceInstanceId'>>;
   updateEpic?: Resolver<ResolversTypes['Epic'], ParentType, ContextType, RequireFields<MutationUpdateEpicArgs, 'id' | 'input'>>;
   updatePlatformServiceMetadata?: Resolver<Maybe<ResolversTypes['RegisteredPlatform']>, ParentType, ContextType, RequireFields<MutationUpdatePlatformServiceMetadataArgs, 'input'>>;
+  updateProductReleaseMarketing?: Resolver<ResolversTypes['ProductRelease'], ParentType, ContextType, RequireFields<MutationUpdateProductReleaseMarketingArgs, 'description' | 'id' | 'title'>>;
   updateProductReleaseSection?: Resolver<ResolversTypes['ProductReleaseSection'], ParentType, ContextType, RequireFields<MutationUpdateProductReleaseSectionArgs, 'description' | 'epicIds' | 'id'>>;
   updateRolePortal?: Resolver<ResolversTypes['RolePortal'], ParentType, ContextType, RequireFields<MutationUpdateRolePortalArgs, 'input' | 'name'>>;
   updateSSOGroupRolePortal?: Resolver<ResolversTypes['SSOGroupRolePortal'], ParentType, ContextType, RequireFields<MutationUpdateSsoGroupRolePortalArgs, 'input' | 'rolePortal' | 'ssoGroup'>>;
@@ -5402,6 +5454,8 @@ export type MutationResolvers<ContextType = PortalContext, ParentType extends Re
   updateSubscription?: Resolver<Maybe<ResolversTypes['SubscriptionModel']>, ParentType, ContextType, RequireFields<MutationUpdateSubscriptionArgs, 'input' | 'subscription_id'>>;
   updateVotableFeature?: Resolver<ResolversTypes['VotableFeature'], ParentType, ContextType, RequireFields<MutationUpdateVotableFeatureArgs, 'id' | 'input'>>;
   updateVotingRound?: Resolver<ResolversTypes['VotingRound'], ParentType, ContextType, RequireFields<MutationUpdateVotingRoundArgs, 'id' | 'input'>>;
+  uploadProductReleaseMarketingImage?: Resolver<ResolversTypes['String'], ParentType, ContextType, RequireFields<MutationUploadProductReleaseMarketingImageArgs, 'document' | 'id'>>;
+  uploadProductReleaseSectionImage?: Resolver<ResolversTypes['String'], ParentType, ContextType, RequireFields<MutationUploadProductReleaseSectionImageArgs, 'document' | 'id'>>;
   uploadUserPicture?: Resolver<ResolversTypes['User'], ParentType, ContextType, RequireFields<MutationUploadUserPictureArgs, 'document'>>;
   upsertSaasManagerInstances?: Resolver<ResolversTypes['SaasManagerSyncResult'], ParentType, ContextType, RequireFields<MutationUpsertSaasManagerInstancesArgs, 'generatedAt' | 'instances'>>;
   voteForFeature?: Resolver<Array<ResolversTypes['VotableFeature']>, ParentType, ContextType, RequireFields<MutationVoteForFeatureArgs, 'feature_id'>>;
@@ -5651,6 +5705,11 @@ export type ProductReleaseSectionResolvers<ContextType = PortalContext, ParentTy
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type ProductReleaseTeamsChannelResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['ProductReleaseTeamsChannel'] = ResolversParentTypes['ProductReleaseTeamsChannel']> = ResolversObject<{
+  product?: Resolver<ResolversTypes['FiligranProduct'], ParentType, ContextType>;
+  url?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+}>;
+
 export type ProvisionedNewsFeedItemResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['ProvisionedNewsFeedItem'] = ResolversParentTypes['ProvisionedNewsFeedItem']> = ResolversObject<{
   creation_date?: Resolver<ResolversTypes['Date'], ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
@@ -5703,6 +5762,7 @@ export type QueryResolvers<ContextType = PortalContext, ParentType extends Resol
   pendingUsers?: Resolver<ResolversTypes['UserConnection'], ParentType, ContextType, RequireFields<QueryPendingUsersArgs, 'first' | 'orderBy' | 'orderMode'>>;
   platformAssociatedOrganization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType, RequireFields<QueryPlatformAssociatedOrganizationArgs, 'platformId'>>;
   platformTrialStatus?: Resolver<ResolversTypes['PlatformTrialStatus'], ParentType, ContextType, RequireFields<QueryPlatformTrialStatusArgs, 'organizationId'>>;
+  productReleaseTeamsChannels?: Resolver<Array<ResolversTypes['ProductReleaseTeamsChannel']>, ParentType, ContextType>;
   productReleases?: Resolver<ResolversTypes['ProductReleaseConnection'], ParentType, ContextType, RequireFields<QueryProductReleasesArgs, 'first'>>;
   publicDocumentBySlug?: Resolver<Maybe<ResolversTypes['Document']>, ParentType, ContextType, RequireFields<QueryPublicDocumentBySlugArgs, 'serviceInstanceId' | 'slug'>>;
   publicDocumentSlugsByServiceSlug?: Resolver<Array<ResolversTypes['PublicDocumentSlugInfo']>, ParentType, ContextType, RequireFields<QueryPublicDocumentSlugsByServiceSlugArgs, 'serviceInstanceSlug'>>;
@@ -6529,6 +6589,7 @@ export type Resolvers<ContextType = PortalContext> = ResolversObject<{
   ProductReleaseConnection?: ProductReleaseConnectionResolvers<ContextType>;
   ProductReleaseEdge?: ProductReleaseEdgeResolvers<ContextType>;
   ProductReleaseSection?: ProductReleaseSectionResolvers<ContextType>;
+  ProductReleaseTeamsChannel?: ProductReleaseTeamsChannelResolvers<ContextType>;
   ProvisionedNewsFeedItem?: ProvisionedNewsFeedItemResolvers<ContextType>;
   PublicDocumentSlugInfo?: PublicDocumentSlugInfoResolvers<ContextType>;
   Query?: QueryResolvers<ContextType>;

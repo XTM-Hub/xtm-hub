@@ -1,15 +1,29 @@
 import config from 'config';
-import { describe, expect, it } from 'vitest';
+import { toGlobalId } from 'graphql-relay/node/node.js';
+import { afterEach, describe, expect, it } from 'vitest';
+import { FiligranProduct } from '../../__generated__/resolvers-types';
+import portalConfig from '../../config';
 import { DocumentId } from '../../model/kanel/public/Document';
 import { assertUuid } from '../../utils/uuid.util';
+import { PRODUCT_RELEASE_IMAGE_PATH } from './product-release.const';
 import {
+  buildTeamsChannelUrl,
   extractProductReleaseImageIds,
+  hasDescriptionContent,
   productReleaseImageUrl,
+  rewriteProductReleaseImageLinksToPublicUrls,
   sanitizeSectionDescription,
+  toAbsoluteImageSources,
 } from './product-release.helper';
 
 const OWN_IMAGE_PATH = '/document/images/c2VydmljZQ==/ZG9jdW1lbnQ=';
 const OWN_IMAGE_URL = `${new URL(config.get<string>('base_url_front')).origin}${OWN_IMAGE_PATH}`;
+const BASE_URL_FRONT = config.get<string>('base_url_front');
+const RELEASE_IMAGE_ID = assertUuid<DocumentId>(
+  '7b2e3c4d-5e6f-4a70-8c8d-9e0f1a2b3c4d'
+);
+const RELEASE_IMAGE_PATH = productReleaseImageUrl(RELEASE_IMAGE_ID);
+const RELEASE_IMAGE_URL = `${new URL(BASE_URL_FRONT).origin}${RELEASE_IMAGE_PATH}`;
 
 describe('sanitizeSectionDescription', () => {
   it.each([
@@ -57,6 +71,16 @@ describe('sanitizeSectionDescription', () => {
       input: `<img src="${OWN_IMAGE_URL}">`,
       expected: `<img src="${OWN_IMAGE_URL}" />`,
     },
+    {
+      label: 'an image of the release image route, relative',
+      input: `<p><img src="${RELEASE_IMAGE_PATH}"></p>`,
+      expected: `<p><img src="${RELEASE_IMAGE_PATH}" /></p>`,
+    },
+    {
+      label: 'an image of the release image route, on our base URL',
+      input: `<img src="${RELEASE_IMAGE_URL}">`,
+      expected: `<img src="${RELEASE_IMAGE_URL}" />`,
+    },
   ])('should keep $label', ({ input, expected }) => {
     // When
     const result = sanitizeSectionDescription(input);
@@ -79,6 +103,16 @@ describe('sanitizeSectionDescription', () => {
     {
       label: 'an image of another host',
       input: '<p><img src="https://evil.example/x.png"></p>',
+      expected: '<p></p>',
+    },
+    {
+      label: 'an image of the release image route that is not a document id',
+      input: `<p><img src="${PRODUCT_RELEASE_IMAGE_PATH}/not-a-uuid"></p>`,
+      expected: '<p></p>',
+    },
+    {
+      label: 'an image of the release image route on another host',
+      input: `<p><img src="https://evil.example${RELEASE_IMAGE_PATH}"></p>`,
       expected: '<p></p>',
     },
     {
@@ -169,16 +203,208 @@ describe('extractProductReleaseImageIds', () => {
     '5f0c1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b'
   );
 
-  it('should return the id in lowercase when the text holds it in uppercase', () => {
+  it.each([
+    {
+      label: 'the encoded id of a document',
+      text: `<img src="${productReleaseImageUrl(IMAGE_ID)}">`,
+      expected: [IMAGE_ID],
+    },
+    {
+      label: 'an encoded id holding the uuid in uppercase',
+      text: `<img src="${PRODUCT_RELEASE_IMAGE_PATH}/${toGlobalId('Document', IMAGE_ID.toUpperCase())}">`,
+      expected: [IMAGE_ID],
+    },
+    {
+      label: 'an encoded id of another type',
+      text: `<img src="${PRODUCT_RELEASE_IMAGE_PATH}/${toGlobalId('ServiceInstance', IMAGE_ID)}">`,
+      expected: [],
+    },
+  ])(
+    'should return $expected when the text holds $label',
+    ({ text, expected }) => {
+      // When
+      const ids = extractProductReleaseImageIds(text);
+
+      // Then
+      expect(ids).toEqual(expected);
+    }
+  );
+});
+
+describe('rewriteProductReleaseImageLinksToPublicUrls', () => {
+  const FIRST_IMAGE_ID = assertUuid<DocumentId>(
+    '5f0c1a2b-3c4d-4e5f-8a6b-7c8d9e0f1a2b'
+  );
+  const SECOND_IMAGE_ID = assertUuid<DocumentId>(
+    '6a1d2b3c-4d5e-4f60-9b7c-8d9e0f1a2b3c'
+  );
+  const publicUrlOf = (id: DocumentId) =>
+    `${BASE_URL_FRONT}${productReleaseImageUrl(id)}`;
+
+  it.each([
+    {
+      label: 'two Markdown images',
+      text: `![first](${productReleaseImageUrl(FIRST_IMAGE_ID)}) and ![second](${productReleaseImageUrl(SECOND_IMAGE_ID)})`,
+      expected: `![first](${publicUrlOf(FIRST_IMAGE_ID)}) and ![second](${publicUrlOf(SECOND_IMAGE_ID)})`,
+    },
+    {
+      label: 'an image id in uppercase',
+      text: `![first](${productReleaseImageUrl(assertUuid<DocumentId>(FIRST_IMAGE_ID.toUpperCase()))})`,
+      expected: `![first](${publicUrlOf(FIRST_IMAGE_ID)})`,
+    },
+    {
+      label: 'an image already on the public url',
+      text: `![first](${publicUrlOf(FIRST_IMAGE_ID)})`,
+      expected: `![first](${publicUrlOf(FIRST_IMAGE_ID)})`,
+    },
+    {
+      label: 'a relative and an absolute image',
+      text: `![first](${productReleaseImageUrl(FIRST_IMAGE_ID)}) ![second](${publicUrlOf(SECOND_IMAGE_ID)})`,
+      expected: `![first](${publicUrlOf(FIRST_IMAGE_ID)}) ![second](${publicUrlOf(SECOND_IMAGE_ID)})`,
+    },
+    {
+      label: 'an image of the release route on another host',
+      text: `![first](https://other.example${productReleaseImageUrl(FIRST_IMAGE_ID)})`,
+      expected: `![first](https://other.example${productReleaseImageUrl(FIRST_IMAGE_ID)})`,
+    },
+    {
+      label: 'a release image path written as plain text or code',
+      text: `Call \`${productReleaseImageUrl(FIRST_IMAGE_ID)}\` or ${productReleaseImageUrl(SECOND_IMAGE_ID)}`,
+      expected: `Call \`${productReleaseImageUrl(FIRST_IMAGE_ID)}\` or ${productReleaseImageUrl(SECOND_IMAGE_ID)}`,
+    },
+    {
+      label: 'a release image path with a raw uuid',
+      text: `![first](${PRODUCT_RELEASE_IMAGE_PATH}/${FIRST_IMAGE_ID})`,
+      expected: `![first](${PRODUCT_RELEASE_IMAGE_PATH}/${FIRST_IMAGE_ID})`,
+    },
+    {
+      label: 'no release image',
+      text: '![logo](https://example.com/logo.png)',
+      expected: '![logo](https://example.com/logo.png)',
+    },
+  ])(
+    'should answer the public image urls when the text holds $label',
+    ({ text, expected }) => {
+      // When
+      const result = rewriteProductReleaseImageLinksToPublicUrls(text);
+
+      // Then
+      expect(result).toBe(expected);
+    }
+  );
+});
+
+describe('toAbsoluteImageSources', () => {
+  const ORIGIN = new URL(config.get<string>('base_url_front')).origin;
+  const FIRST_ID = assertUuid<DocumentId>(
+    '3f2b8c1e-0d4a-4b6f-9a7e-1c5d2e8f4a60'
+  );
+  const SECOND_ID = assertUuid<DocumentId>(
+    '7a9c4e21-5b3d-4c8f-8e16-2d0f6b9a1c35'
+  );
+
+  it('should make every own image source absolute and list each image once', () => {
     // Given
-    const text = `<img src="${productReleaseImageUrl(
-      assertUuid<DocumentId>(IMAGE_ID.toUpperCase())
-    )}">`;
+    const description = `<p><img src="${productReleaseImageUrl(FIRST_ID)}" alt="a"></p><p><img src="${ORIGIN}${productReleaseImageUrl(SECOND_ID)}"></p><p><img src="${productReleaseImageUrl(FIRST_ID)}"></p>`;
 
     // When
-    const ids = extractProductReleaseImageIds(text);
+    const result = toAbsoluteImageSources(description);
 
     // Then
-    expect(ids).toEqual([IMAGE_ID]);
+    expect(result.images).toEqual([
+      `${ORIGIN}${productReleaseImageUrl(FIRST_ID)}`,
+      `${ORIGIN}${productReleaseImageUrl(SECOND_ID)}`,
+    ]);
+    for (const image of result.images) {
+      expect(result.description).toContain(`src="${image}"`);
+    }
+    expect(result.description).not.toContain('src="/');
   });
+
+  it('should leave the image source as it is and list nothing when it is not an encoded document id', () => {
+    // Given
+    const description = `<p><img src="${PRODUCT_RELEASE_IMAGE_PATH}/${FIRST_ID}"></p>`;
+
+    // When
+    const result = toAbsoluteImageSources(description);
+
+    // Then
+    expect(result).toEqual({ description, images: [] });
+  });
+
+  it('should leave a description without image as it is', () => {
+    // When
+    const result = toAbsoluteImageSources('<p>No image</p>');
+
+    // Then
+    expect(result).toEqual({ description: '<p>No image</p>', images: [] });
+  });
+});
+
+describe('buildTeamsChannelUrl', () => {
+  const channels = portalConfig.product_release_teams_channels;
+  const initial = { ...channels[FiligranProduct.Opencti] };
+
+  afterEach(() => {
+    channels[FiligranProduct.Opencti] = { ...initial };
+  });
+
+  it('should build the channel link from the channel and group ids of the product', () => {
+    // Given
+    channels[FiligranProduct.Opencti] = {
+      channel_id: '19:abc@thread.tacv2',
+      group_id: 'd1e2f3',
+    };
+
+    // When
+    const url = buildTeamsChannelUrl(FiligranProduct.Opencti);
+
+    // Then
+    expect(url).toBe(
+      'https://teams.microsoft.com/l/channel/19%3Aabc%40thread.tacv2/channel?groupId=d1e2f3'
+    );
+  });
+
+  it.each([
+    { channel_id: '', group_id: 'd1e2f3' },
+    { channel_id: '19:abc@thread.tacv2', group_id: '' },
+  ])('should answer null when an id is not configured', (ids) => {
+    // Given
+    channels[FiligranProduct.Opencti] = ids;
+
+    // When
+    const url = buildTeamsChannelUrl(FiligranProduct.Opencti);
+
+    // Then
+    expect(url).toBeNull();
+  });
+});
+
+describe('hasDescriptionContent', () => {
+  it.each([
+    '',
+    '   ',
+    '<p></p>',
+    '<p><br></p>',
+    '<p>&nbsp;</p>',
+    '<p> &#160; </p>',
+    '<p><img src="/document/images/YQ==/Yg=="></p>',
+  ])('should answer false for the description %j', (description) => {
+    // When
+    const hasContent = hasDescriptionContent(description);
+
+    // Then
+    expect(hasContent).toBe(false);
+  });
+
+  it.each(['<p>Release notes</p>', '<p><strong>New</strong></p>'])(
+    'should answer true for the description %j',
+    (description) => {
+      // When
+      const hasContent = hasDescriptionContent(description);
+
+      // Then
+      expect(hasContent).toBe(true);
+    }
+  );
 });

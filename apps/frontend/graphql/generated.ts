@@ -1300,6 +1300,7 @@ export type Mutation = {
   logout: Scalars['ID']['output'];
   newProductVersion: Success;
   publishContentTranslationDrafts: Array<ContentTranslationEntry>;
+  publishProductRelease: ProductRelease;
   purgeSaasManagerInstances: SaasManagerSyncResult;
   refreshPlatformRegistrationConnectivityStatus: RefreshPlatformRegistrationConnectivityStatusResponse;
   refreshPlatformRegistrationConnectivityStatusAllTenants: RefreshPlatformRegistrationConnectivityStatusAllTenantsResponse;
@@ -1317,6 +1318,7 @@ export type Mutation = {
   saveContentTranslationDraft: Array<ContentTranslationEntry>;
   sendTelemetryEvent: Maybe<SendTelemetryMutation>;
   setVotingRoundStatus: Array<VotingRound>;
+  shareProductReleaseSection: ProductReleaseSection;
   transferPersonalSpace: Success;
   unregisterPlatform: Success;
   updateBundleUserGroups: Array<BundleUserServiceGroup>;
@@ -1326,6 +1328,7 @@ export type Mutation = {
   updateDocument: Document;
   updateEpic: Epic;
   updatePlatformServiceMetadata: Maybe<RegisteredPlatform>;
+  updateProductReleaseMarketing: ProductRelease;
   updateProductReleaseSection: ProductReleaseSection;
   updateRolePortal: RolePortal;
   updateSSOGroupRolePortal: SsoGroupRolePortal;
@@ -1333,6 +1336,8 @@ export type Mutation = {
   updateSubscription: Maybe<SubscriptionModel>;
   updateVotableFeature: VotableFeature;
   updateVotingRound: VotingRound;
+  uploadProductReleaseMarketingImage: Scalars['String']['output'];
+  uploadProductReleaseSectionImage: Scalars['String']['output'];
   uploadUserPicture: User;
   upsertSaasManagerInstances: SaasManagerSyncResult;
   voteForFeature: Array<VotableFeature>;
@@ -1668,6 +1673,13 @@ export type MutationNewProductVersionArgs = {
 };
 
 
+export type MutationPublishProductReleaseArgs = {
+  description: Scalars['String']['input'];
+  id: Scalars['ID']['input'];
+  title: Scalars['String']['input'];
+};
+
+
 export type MutationPurgeSaasManagerInstancesArgs = {
   before: Scalars['Date']['input'];
 };
@@ -1737,6 +1749,11 @@ export type MutationSetVotingRoundStatusArgs = {
 };
 
 
+export type MutationShareProductReleaseSectionArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationTransferPersonalSpaceArgs = {
   requestId: Scalars['ID']['input'];
 };
@@ -1791,6 +1808,13 @@ export type MutationUpdatePlatformServiceMetadataArgs = {
 };
 
 
+export type MutationUpdateProductReleaseMarketingArgs = {
+  description: Scalars['String']['input'];
+  id: Scalars['ID']['input'];
+  title: Scalars['String']['input'];
+};
+
+
 export type MutationUpdateProductReleaseSectionArgs = {
   description: Scalars['String']['input'];
   epicIds: Array<Scalars['ID']['input']>;
@@ -1832,6 +1856,18 @@ export type MutationUpdateVotableFeatureArgs = {
 export type MutationUpdateVotingRoundArgs = {
   id: Scalars['VotingRoundId']['input'];
   input: UpdateVotingRoundInput;
+};
+
+
+export type MutationUploadProductReleaseMarketingImageArgs = {
+  document: Scalars['Upload']['input'];
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationUploadProductReleaseSectionImageArgs = {
+  document: Scalars['Upload']['input'];
+  id: Scalars['ID']['input'];
 };
 
 
@@ -1887,7 +1923,9 @@ export enum NewsFeedItemMetadataKey {
   DocumentId = 'document_id',
   ImageAlt = 'image_alt',
   ImageUrl = 'image_url',
+  ProductReleaseId = 'product_release_id',
   ProductVersion = 'product_version',
+  ProductVersions = 'product_versions',
   ReadMinutes = 'read_minutes',
   UrlPath = 'url_path'
 }
@@ -1895,6 +1933,7 @@ export enum NewsFeedItemMetadataKey {
 export enum NewsFeedItemType {
   BlogPost = 'BLOG_POST',
   GithubRelease = 'GITHUB_RELEASE',
+  ProductRelease = 'PRODUCT_RELEASE',
   ResourceCustomDashboard = 'RESOURCE_CUSTOM_DASHBOARD',
   ResourceCustomView = 'RESOURCE_CUSTOM_VIEW',
   ResourceIntegration = 'RESOURCE_INTEGRATION',
@@ -1917,6 +1956,7 @@ export enum NewsFeedUtmContent {
   Integration = 'integration',
   Other = 'other',
   Playbook = 'playbook',
+  ProductRelease = 'product_release',
   Scenario = 'scenario'
 }
 
@@ -2274,6 +2314,12 @@ export enum ProductReleaseStatus {
   Published = 'published'
 }
 
+export type ProductReleaseTeamsChannel = {
+  __typename?: 'ProductReleaseTeamsChannel';
+  product: FiligranProduct;
+  url: Maybe<Scalars['String']['output']>;
+};
+
 export type ProductUseCaseInput = {
   platform_identifier: PlatformIdentifier;
   use_case: DeploymentRequestUseCase;
@@ -2346,6 +2392,7 @@ export type Query = {
   pendingUsers: UserConnection;
   platformAssociatedOrganization: Maybe<Organization>;
   platformTrialStatus: PlatformTrialStatus;
+  productReleaseTeamsChannels: Array<ProductReleaseTeamsChannel>;
   productReleases: ProductReleaseConnection;
   publicDocumentBySlug: Maybe<Document>;
   publicDocumentSlugsByServiceSlug: Array<PublicDocumentSlugInfo>;
@@ -4907,6 +4954,47 @@ export type UpdateProductReleaseSectionMutationVariables = Exact<{
 
 export type UpdateProductReleaseSectionMutation = { updateProductReleaseSection: { id: string, product: Types.FiligranProduct, description: string, shared_at: any, latestVersion: string | null, epics: Array<{ id: string, title: string }> } };
 
+export type UpdateProductReleaseMarketingMutationVariables = Exact<{
+  id: string;
+  title: string;
+  description: string;
+}>;
+
+
+export type UpdateProductReleaseMarketingMutation = { updateProductReleaseMarketing: { id: string, title: string | null, description: string | null } };
+
+export type PublishProductReleaseMutationVariables = Exact<{
+  id: string;
+  title: string;
+  description: string;
+}>;
+
+
+export type PublishProductReleaseMutation = { publishProductRelease: { id: string, title: string | null, description: string | null } };
+
+export type UploadProductReleaseSectionImageMutationVariables = Exact<{
+  id: string;
+  document: any;
+}>;
+
+
+export type UploadProductReleaseSectionImageMutation = { uploadProductReleaseSectionImage: string };
+
+export type UploadProductReleaseMarketingImageMutationVariables = Exact<{
+  id: string;
+  document: any;
+}>;
+
+
+export type UploadProductReleaseMarketingImageMutation = { uploadProductReleaseMarketingImage: string };
+
+export type ShareProductReleaseSectionMutationVariables = Exact<{
+  id: string;
+}>;
+
+
+export type ShareProductReleaseSectionMutation = { shareProductReleaseSection: { id: string, product: Types.FiligranProduct, description: string, shared_at: any, latestVersion: string | null, epics: Array<{ id: string, title: string }> } };
+
 export type ProductReleaseEpicFieldsFragment = { id: string, title: string };
 
 export type ProductReleaseSectionFieldsFragment = { id: string, product: Types.FiligranProduct, description: string, shared_at: any, latestVersion: string | null, epics: Array<{ id: string, title: string }> };
@@ -4935,6 +5023,11 @@ export type ActiveUnfinishedEpicsQueryVariables = Exact<{
 
 
 export type ActiveUnfinishedEpicsQuery = { activeUnfinishedEpics: Array<{ id: string, title: string }> };
+
+export type ProductReleaseTeamsChannelsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type ProductReleaseTeamsChannelsQuery = { productReleaseTeamsChannels: Array<{ product: Types.FiligranProduct, url: string | null }> };
 
 export type RegisteredPlatformsListQueryVariables = Exact<{
   input: Types.RegisteredPlatformsInput;
@@ -11005,6 +11098,164 @@ useUpdateProductReleaseSectionMutation.getKey = () => ['UpdateProductReleaseSect
 useUpdateProductReleaseSectionMutation.getRootKey = () => ['UpdateProductReleaseSection'] as const;
 useUpdateProductReleaseSectionMutation.fetcher = (client: GraphQLClient, variables: UpdateProductReleaseSectionMutationVariables, headers?: RequestInit['headers']) => fetcher<UpdateProductReleaseSectionMutation, UpdateProductReleaseSectionMutationVariables>(client, UpdateProductReleaseSectionDocument, variables, headers);
 
+export const UpdateProductReleaseMarketingDocument = new TypedDocumentString(`
+    mutation UpdateProductReleaseMarketing($id: ID!, $title: String!, $description: String!) {
+  updateProductReleaseMarketing(id: $id, title: $title, description: $description) {
+    id
+    title
+    description
+  }
+}
+    `);
+
+export const useUpdateProductReleaseMarketingMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<UpdateProductReleaseMarketingMutation, TError, UpdateProductReleaseMarketingMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<UpdateProductReleaseMarketingMutation, TError, UpdateProductReleaseMarketingMutationVariables, TContext>(
+      {
+    mutationKey: ['UpdateProductReleaseMarketing'],
+    mutationFn: (variables?: UpdateProductReleaseMarketingMutationVariables) => fetcher<UpdateProductReleaseMarketingMutation, UpdateProductReleaseMarketingMutationVariables>(client, UpdateProductReleaseMarketingDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+useUpdateProductReleaseMarketingMutation.getKey = () => ['UpdateProductReleaseMarketing'];
+useUpdateProductReleaseMarketingMutation.getRootKey = () => ['UpdateProductReleaseMarketing'] as const;
+useUpdateProductReleaseMarketingMutation.fetcher = (client: GraphQLClient, variables: UpdateProductReleaseMarketingMutationVariables, headers?: RequestInit['headers']) => fetcher<UpdateProductReleaseMarketingMutation, UpdateProductReleaseMarketingMutationVariables>(client, UpdateProductReleaseMarketingDocument, variables, headers);
+
+export const PublishProductReleaseDocument = new TypedDocumentString(`
+    mutation PublishProductRelease($id: ID!, $title: String!, $description: String!) {
+  publishProductRelease(id: $id, title: $title, description: $description) {
+    id
+    title
+    description
+  }
+}
+    `);
+
+export const usePublishProductReleaseMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<PublishProductReleaseMutation, TError, PublishProductReleaseMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<PublishProductReleaseMutation, TError, PublishProductReleaseMutationVariables, TContext>(
+      {
+    mutationKey: ['PublishProductRelease'],
+    mutationFn: (variables?: PublishProductReleaseMutationVariables) => fetcher<PublishProductReleaseMutation, PublishProductReleaseMutationVariables>(client, PublishProductReleaseDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+usePublishProductReleaseMutation.getKey = () => ['PublishProductRelease'];
+usePublishProductReleaseMutation.getRootKey = () => ['PublishProductRelease'] as const;
+usePublishProductReleaseMutation.fetcher = (client: GraphQLClient, variables: PublishProductReleaseMutationVariables, headers?: RequestInit['headers']) => fetcher<PublishProductReleaseMutation, PublishProductReleaseMutationVariables>(client, PublishProductReleaseDocument, variables, headers);
+
+export const UploadProductReleaseSectionImageDocument = new TypedDocumentString(`
+    mutation UploadProductReleaseSectionImage($id: ID!, $document: Upload!) {
+  uploadProductReleaseSectionImage(id: $id, document: $document)
+}
+    `);
+
+export const useUploadProductReleaseSectionImageMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<UploadProductReleaseSectionImageMutation, TError, UploadProductReleaseSectionImageMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<UploadProductReleaseSectionImageMutation, TError, UploadProductReleaseSectionImageMutationVariables, TContext>(
+      {
+    mutationKey: ['UploadProductReleaseSectionImage'],
+    mutationFn: (variables?: UploadProductReleaseSectionImageMutationVariables) => fetcher<UploadProductReleaseSectionImageMutation, UploadProductReleaseSectionImageMutationVariables>(client, UploadProductReleaseSectionImageDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+useUploadProductReleaseSectionImageMutation.getKey = () => ['UploadProductReleaseSectionImage'];
+useUploadProductReleaseSectionImageMutation.getRootKey = () => ['UploadProductReleaseSectionImage'] as const;
+useUploadProductReleaseSectionImageMutation.fetcher = (client: GraphQLClient, variables: UploadProductReleaseSectionImageMutationVariables, headers?: RequestInit['headers']) => fetcher<UploadProductReleaseSectionImageMutation, UploadProductReleaseSectionImageMutationVariables>(client, UploadProductReleaseSectionImageDocument, variables, headers);
+
+export const UploadProductReleaseMarketingImageDocument = new TypedDocumentString(`
+    mutation UploadProductReleaseMarketingImage($id: ID!, $document: Upload!) {
+  uploadProductReleaseMarketingImage(id: $id, document: $document)
+}
+    `);
+
+export const useUploadProductReleaseMarketingImageMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<UploadProductReleaseMarketingImageMutation, TError, UploadProductReleaseMarketingImageMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<UploadProductReleaseMarketingImageMutation, TError, UploadProductReleaseMarketingImageMutationVariables, TContext>(
+      {
+    mutationKey: ['UploadProductReleaseMarketingImage'],
+    mutationFn: (variables?: UploadProductReleaseMarketingImageMutationVariables) => fetcher<UploadProductReleaseMarketingImageMutation, UploadProductReleaseMarketingImageMutationVariables>(client, UploadProductReleaseMarketingImageDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+useUploadProductReleaseMarketingImageMutation.getKey = () => ['UploadProductReleaseMarketingImage'];
+useUploadProductReleaseMarketingImageMutation.getRootKey = () => ['UploadProductReleaseMarketingImage'] as const;
+useUploadProductReleaseMarketingImageMutation.fetcher = (client: GraphQLClient, variables: UploadProductReleaseMarketingImageMutationVariables, headers?: RequestInit['headers']) => fetcher<UploadProductReleaseMarketingImageMutation, UploadProductReleaseMarketingImageMutationVariables>(client, UploadProductReleaseMarketingImageDocument, variables, headers);
+
+export const ShareProductReleaseSectionDocument = new TypedDocumentString(`
+    mutation ShareProductReleaseSection($id: ID!) {
+  shareProductReleaseSection(id: $id) {
+    ...ProductReleaseSectionFields
+  }
+}
+    fragment ProductReleaseEpicFields on Epic {
+  id
+  title
+}
+fragment ProductReleaseSectionFields on ProductReleaseSection {
+  id
+  product
+  description
+  shared_at
+  latestVersion
+  epics {
+    ...ProductReleaseEpicFields
+  }
+}`);
+
+export const useShareProductReleaseSectionMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<ShareProductReleaseSectionMutation, TError, ShareProductReleaseSectionMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<ShareProductReleaseSectionMutation, TError, ShareProductReleaseSectionMutationVariables, TContext>(
+      {
+    mutationKey: ['ShareProductReleaseSection'],
+    mutationFn: (variables?: ShareProductReleaseSectionMutationVariables) => fetcher<ShareProductReleaseSectionMutation, ShareProductReleaseSectionMutationVariables>(client, ShareProductReleaseSectionDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+useShareProductReleaseSectionMutation.getKey = () => ['ShareProductReleaseSection'];
+useShareProductReleaseSectionMutation.getRootKey = () => ['ShareProductReleaseSection'] as const;
+useShareProductReleaseSectionMutation.fetcher = (client: GraphQLClient, variables: ShareProductReleaseSectionMutationVariables, headers?: RequestInit['headers']) => fetcher<ShareProductReleaseSectionMutation, ShareProductReleaseSectionMutationVariables>(client, ShareProductReleaseSectionDocument, variables, headers);
+
 export const DraftProductReleaseDocument = new TypedDocumentString(`
     query DraftProductRelease {
   draftProductRelease {
@@ -11209,6 +11460,60 @@ export const useInfiniteActiveUnfinishedEpicsQuery = <
 useInfiniteActiveUnfinishedEpicsQuery.getKey = (variables: ActiveUnfinishedEpicsQueryVariables) => ['ActiveUnfinishedEpics.infinite', variables];
 useInfiniteActiveUnfinishedEpicsQuery.getRootKey = () => ['ActiveUnfinishedEpics.infinite'] as const;
 useActiveUnfinishedEpicsQuery.fetcher = (client: GraphQLClient, variables: ActiveUnfinishedEpicsQueryVariables, headers?: RequestInit['headers']) => fetcher<ActiveUnfinishedEpicsQuery, ActiveUnfinishedEpicsQueryVariables>(client, ActiveUnfinishedEpicsDocument, variables, headers);
+
+export const ProductReleaseTeamsChannelsDocument = new TypedDocumentString(`
+    query ProductReleaseTeamsChannels {
+  productReleaseTeamsChannels {
+    product
+    url
+  }
+}
+    `);
+
+export const useProductReleaseTeamsChannelsQuery = <
+      TData = ProductReleaseTeamsChannelsQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: ProductReleaseTeamsChannelsQueryVariables,
+      options?: Omit<UseQueryOptions<ProductReleaseTeamsChannelsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<ProductReleaseTeamsChannelsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<ProductReleaseTeamsChannelsQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['ProductReleaseTeamsChannels'] : ['ProductReleaseTeamsChannels', variables],
+    queryFn: fetcher<ProductReleaseTeamsChannelsQuery, ProductReleaseTeamsChannelsQueryVariables>(client, ProductReleaseTeamsChannelsDocument, variables, headers),
+    ...options
+  }
+    )};
+
+useProductReleaseTeamsChannelsQuery.getKey = (variables?: ProductReleaseTeamsChannelsQueryVariables) => variables === undefined ? ['ProductReleaseTeamsChannels'] : ['ProductReleaseTeamsChannels', variables];
+useProductReleaseTeamsChannelsQuery.getRootKey = () => ['ProductReleaseTeamsChannels'] as const;
+export const useInfiniteProductReleaseTeamsChannelsQuery = <
+      TData = InfiniteData<ProductReleaseTeamsChannelsQuery>,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: ProductReleaseTeamsChannelsQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<ProductReleaseTeamsChannelsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<ProductReleaseTeamsChannelsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useInfiniteQuery<ProductReleaseTeamsChannelsQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? variables === undefined ? ['ProductReleaseTeamsChannels.infinite'] : ['ProductReleaseTeamsChannels.infinite', variables],
+      queryFn: (metaData) => fetcher<ProductReleaseTeamsChannelsQuery, ProductReleaseTeamsChannelsQueryVariables>(client, ProductReleaseTeamsChannelsDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteProductReleaseTeamsChannelsQuery.getKey = (variables?: ProductReleaseTeamsChannelsQueryVariables) => variables === undefined ? ['ProductReleaseTeamsChannels.infinite'] : ['ProductReleaseTeamsChannels.infinite', variables];
+useInfiniteProductReleaseTeamsChannelsQuery.getRootKey = () => ['ProductReleaseTeamsChannels.infinite'] as const;
+useProductReleaseTeamsChannelsQuery.fetcher = (client: GraphQLClient, variables?: ProductReleaseTeamsChannelsQueryVariables, headers?: RequestInit['headers']) => fetcher<ProductReleaseTeamsChannelsQuery, ProductReleaseTeamsChannelsQueryVariables>(client, ProductReleaseTeamsChannelsDocument, variables, headers);
 
 export const RegisteredPlatformsListDocument = new TypedDocumentString(`
     query RegisteredPlatformsList($input: RegisteredPlatformsInput!) {

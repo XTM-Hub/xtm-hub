@@ -512,19 +512,22 @@ describe('news-feed.helper', () => {
     );
 
     it.each`
-      type                                        | expectedCampaign
-      ${NewsFeedItemType.ResourceCustomDashboard} | ${'hub_resources'}
-      ${NewsFeedItemType.ResourcePlaybook}        | ${'hub_resources'}
-      ${NewsFeedItemType.BlogPost}                | ${'blog_posts'}
-      ${'UNKNOWN_TYPE'}                           | ${'hub_resources'}
+      type                                        | expectedCampaign      | expectedContent
+      ${NewsFeedItemType.ResourceCustomDashboard} | ${'hub_resources'}    | ${'custom_dashboard'}
+      ${NewsFeedItemType.ResourcePlaybook}        | ${'hub_resources'}    | ${'playbook'}
+      ${NewsFeedItemType.BlogPost}                | ${'blog_posts'}       | ${'blog_posts'}
+      ${NewsFeedItemType.ProductRelease}          | ${'product_releases'} | ${'product_release'}
+      ${'UNKNOWN_TYPE'}                           | ${'hub_resources'}    | ${'other'}
     `(
-      'should set utm_campaign=$expectedCampaign for type $type',
+      'should set utm_campaign=$expectedCampaign and utm_content=$expectedContent for type $type',
       ({
         type,
         expectedCampaign,
+        expectedContent,
       }: {
         type: NewsFeedItemType;
         expectedCampaign: string;
+        expectedContent: string;
       }) => {
         const result = NewsFeedHelper.addUtmToUrlPath({
           urlPath: 'redirect/opencti_custom_dashboards',
@@ -532,9 +535,9 @@ describe('news-feed.helper', () => {
           platformIdentifier: PlatformIdentifier.Opencti,
         });
 
-        expect(
-          new URLSearchParams(result.split('?')[1]).get('utm_campaign')
-        ).toBe(expectedCampaign);
+        const params = new URLSearchParams(result.split('?')[1]);
+        expect(params.get('utm_campaign')).toBe(expectedCampaign);
+        expect(params.get('utm_content')).toBe(expectedContent);
       }
     );
 

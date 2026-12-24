@@ -865,6 +865,11 @@ describe('the audited mutations', () => {
     'deleteEpic',
     'createProductRelease',
     'updateProductReleaseSection',
+    'uploadProductReleaseSectionImage',
+    'uploadProductReleaseMarketingImage',
+    'updateProductReleaseMarketing',
+    'publishProductRelease',
+    'shareProductReleaseSection',
     // The caller's own profile, and what the frontend or the platforms report
     'editMeUser',
     'uploadUserPicture',
