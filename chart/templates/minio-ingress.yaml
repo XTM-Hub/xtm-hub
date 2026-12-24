@@ -1,26 +1,11 @@
 ---
+{{- if include "gatewayApi.managementIngressEnabled" $ }}
 apiVersion: networking.k8s.io/v1
 kind: Ingress
 metadata:
   name: {{ .Release.Namespace}}-{{ .Release.Name }}-ingress-minio
   annotations:
-    blackbox.io/path: minio/health/live
-    cert-manager.io/cluster-issuer: {{ .Values.tls_issuer }}
-    external-dns.alpha.kubernetes.io/hostname: s3.{{ .Values.xtmhub.host }}
-    external-dns.alpha.kubernetes.io/ttl: "120"
-    prometheus.io/probe: "true"
-    {{- if eq .Values.ingressClass "nginx" }}
-    nginx.ingress.kubernetes.io/proxy-body-size: 256m
-    nginx.ingress.kubernetes.io/retry-non-idempotent: "true"
-    nginx.ingress.kubernetes.io/proxy-connect-timeout: "30s"
-    nginx.ingress.kubernetes.io/proxy-next-upstream: "error timeout http_502 http_503 http_504"
-    nginx.ingress.kubernetes.io/configuration-snippet: |
-      if ($request_uri ~* \.(js|css|gif|jpe?g|png|svg|ico)) {
-        expires 1M;
-        add_header Cache-Control "public";
-      }
-    nginx.ingress.kubernetes.io/whitelist-source-range: {{ .Values.minio.ingressWhitelistSourceRange }}
-    {{- end }}
+    {{- include "gatewayApi.ingressAnnotations" (dict "root" $ "routed" (include "gatewayApi.managementEnabled" $) "annotations" (include "xtmhub.minioIngress.annotations" $)) | nindent 4 }}
 spec:
   ingressClassName: {{ .Values.ingressClass }} 
   rules:
@@ -38,3 +23,24 @@ spec:
   - hosts:
     - s3.{{ .Values.xtmhub.host }}
     secretName: xtmhub-cert-minio
+{{- end }}
+
+{{- define "xtmhub.minioIngress.annotations" }}
+blackbox.io/path: minio/health/live
+cert-manager.io/cluster-issuer: {{ .Values.tls_issuer }}
+external-dns.alpha.kubernetes.io/hostname: s3.{{ .Values.xtmhub.host }}
+external-dns.alpha.kubernetes.io/ttl: "120"
+prometheus.io/probe: "true"
+{{- if eq .Values.ingressClass "nginx" }}
+nginx.ingress.kubernetes.io/proxy-body-size: 256m
+nginx.ingress.kubernetes.io/retry-non-idempotent: "true"
+nginx.ingress.kubernetes.io/proxy-connect-timeout: "30s"
+nginx.ingress.kubernetes.io/proxy-next-upstream: "error timeout http_502 http_503 http_504"
+nginx.ingress.kubernetes.io/configuration-snippet: |
+  if ($request_uri ~* \.(js|css|gif|jpe?g|png|svg|ico)) {
+    expires 1M;
+    add_header Cache-Control "public";
+  }
+nginx.ingress.kubernetes.io/whitelist-source-range: {{ .Values.minio.ingressWhitelistSourceRange }}
+{{- end }}
+{{- end }}

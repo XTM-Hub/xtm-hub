@@ -1,0 +1,218 @@
+# gatewayApi: the route of the hub host, its listener, its redirect and its certificate.
+suite: gateway API routes
+templates:
+  - templates/gateway.yaml
+release:
+  name: rel
+  namespace: ns
+capabilities:
+  apiVersions:
+    - gateway.networking.k8s.io/v1/HTTPRoute
+    - gateway.networking.k8s.io/v1/ListenerSet
+set:
+  xtmhub.host: hub.example.io
+  gatewayApi.enabled: true
+  gatewayApi.parentRef.name: gw
+  gatewayApi.parentRef.namespace: gw-ns
+tests:
+  - it: renders nothing while gatewayApi is disabled
+    set:
+      gatewayApi.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders nothing on a release that predates gatewayApi (--reuse-values)
+    set:
+      gatewayApi: null
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders the ListenerSet, the HTTPS route and the redirect, under their names, without a Certificate
+    asserts:
+      - hasDocuments:
+          count: 3
+      - isKind:
+          of: ListenerSet
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: ns-rel-listeners
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: ns-rel-route
+        documentIndex: 1
+      - equal:
+          path: metadata.name
+          value: ns-rel-redirect
+        documentIndex: 2
+
+  - it: gives the host its own listener with its certificate, attached to the Gateway
+    documentSelector:
+      path: kind
+      value: ListenerSet
+    asserts:
+      - equal:
+          path: spec.parentRef
+          value:
+            group: gateway.networking.k8s.io
+            kind: Gateway
+            name: gw
+            namespace: gw-ns
+      - equal:
+          path: spec.listeners[0]
+          value:
+            name: https
+            protocol: HTTPS
+            port: 443
+            hostname: hub.example.io
+            tls:
+              mode: Terminate
+              certificateRefs:
+                - name: xtmhub-cert
+            allowedRoutes:
+              namespaces:
+                from: Same
+
+  - it: sets the tls options of the listener
+    set:
+      gatewayApi.listenerSets.tlsOptions:
+        example.io/min-tls-version: "1.3"
+    documentSelector:
+      path: kind
+      value: ListenerSet
+    asserts:
+      - equal:
+          path: spec.listeners[0].tls.options
+          value:
+            example.io/min-tls-version: "1.3"
+
+  - it: routes the host to the front, through its listener, with no request timeout
+    documentSelector:
+      path: metadata.name
+      value: ns-rel-route
+    asserts:
+      - equal:
+          path: spec.hostnames
+          value: [hub.example.io]
+      - equal:
+          path: spec.parentRefs
+          value:
+            - group: gateway.networking.k8s.io
+              kind: ListenerSet
+              name: ns-rel-listeners
+              sectionName: https
+      - equal:
+          path: spec.rules
+          value:
+            - backendRefs:
+                - name: xtmhub-front
+                  port: 3000
+              timeouts:
+                request: 0s
+      - equal:
+          path: metadata.annotations
+          value:
+            external-dns.alpha.kubernetes.io/ttl: "120"
+
+  - it: adds gatewayApi.annotations and labels, and the request timeout
+    set:
+      gatewayApi.annotations:
+        external-dns.alpha.kubernetes.io/target: gw.example.io
+      gatewayApi.labels:
+        team: hub
+      gatewayApi.requestTimeout: 60s
+    documentSelector:
+      path: metadata.name
+      value: ns-rel-route
+    asserts:
+      - equal:
+          path: metadata.annotations
+          value:
+            external-dns.alpha.kubernetes.io/target: gw.example.io
+            external-dns.alpha.kubernetes.io/ttl: "120"
+      - equal:
+          path: metadata.labels.team
+          value: hub
+      - equal:
+          path: spec.rules[0].timeouts.request
+          value: 60s
+
+  - it: attaches the host to the HTTPS listener of the Gateway without ListenerSets
+    set:
+      gatewayApi.listenerSets.enabled: false
+      gatewayApi.parentRef.httpsSectionName: websecure
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: spec.parentRefs
+          value:
+            - group: gateway.networking.k8s.io
+              kind: Gateway
+              name: gw
+              namespace: gw-ns
+              sectionName: websecure
+        documentSelector:
+          path: metadata.name
+          value: ns-rel-route
+
+  - it: redirects HTTP to HTTPS without owning the DNS
+    set:
+      gatewayApi.redirectStatusCode: 308
+    documentSelector:
+      path: metadata.name
+      value: ns-rel-redirect
+    asserts:
+      - equal:
+          path: metadata.annotations
+          value:
+            external-dns.alpha.kubernetes.io/controller: ignore
+      - equal:
+          path: spec.parentRefs[0]
+          value:
+            group: gateway.networking.k8s.io
+            kind: Gateway
+            name: gw
+            namespace: gw-ns
+            sectionName: http
+      - equal:
+          path: spec.rules[0].filters[0].requestRedirect
+          value:
+            scheme: https
+            statusCode: 308
+
+  - it: renders no redirect without an HTTP listener
+    set:
+      gatewayApi.parentRef.httpSectionName: ""
+    asserts:
+      - hasDocuments:
+          count: 2
+      - notExists:
+          path: spec.rules[0].filters
+        documentSelector:
+          path: kind
+          value: HTTPRoute
+
+  - it: requests the certificate once the Ingress is replaced
+    set:
+      gatewayApi.replaceIngress: true
+      tls_issuer: le-prod
+    documentSelector:
+      path: kind
+      value: Certificate
+    asserts:
+      - equal:
+          path: metadata.name
+          value: xtmhub-cert
+      - equal:
+          path: spec
+          value:
+            secretName: xtmhub-cert
+            issuerRef:
+              name: le-prod
+              kind: ClusterIssuer
+            dnsNames:
+              - hub.example.io

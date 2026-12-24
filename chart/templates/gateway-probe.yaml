@@ -1,0 +1,8 @@
+{{- if and (include "gatewayApi.enabled" $) .Values.gatewayApi.probe.enabled }}
+{{- if not (.Capabilities.APIVersions.Has "monitoring.coreos.com/v1/Probe") }}
+{{- fail "gatewayApi.probe.enabled requires the Prometheus operator Probe CRD (monitoring.coreos.com/v1) on the target cluster" }}
+{{- end }}
+{{- $host := tpl .Values.xtmhub.host . }}
+{{- /* the same URL as the Blackbox probe of the Ingress; the management interfaces are not monitored through the routes */ -}}
+{{ include "gatewayApi.probe" (dict "root" $ "name" (printf "%s-%s-probe" .Release.Namespace .Release.Name) "targets" (list (printf "https://%s/" $host))) }}
+{{- end }}

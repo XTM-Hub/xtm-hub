@@ -1,0 +1,26 @@
+{{- if include "gatewayApi.enabled" $ }}
+{{- include "gatewayApi.validate" $ }}
+{{- $host := tpl .Values.xtmhub.host . }}
+{{- $listenerSetName := printf "%s-%s-listeners" .Release.Namespace .Release.Name }}
+{{- if .Values.gatewayApi.listenerSets.enabled }}
+{{ include "gatewayApi.listenerSet" (dict "root" $ "name" $listenerSetName) }}
+    {{- include "gatewayApi.listener" (dict "root" $ "name" "https" "hostname" $host "secretName" "xtmhub-cert") | nindent 4 }}
+---
+{{- end }}
+{{- if not (include "gatewayApi.ingressEnabled" $) }}
+{{ include "gatewayApi.certificate" (dict "root" $ "name" "xtmhub-cert" "issuer" .Values.tls_issuer "dnsNames" (list $host)) }}
+---
+{{- end }}
+{{ include "gatewayApi.route" (dict
+      "root" $
+      "name" (printf "%s-%s-route" .Release.Namespace .Release.Name)
+      "hostname" $host
+      "parentRef" (include "gatewayApi.httpsParentRef" (dict "root" $ "listenerSet" $listenerSetName "section" "https"))
+      "annotations" (dict "external-dns.alpha.kubernetes.io/ttl" "120")
+      "backend" "xtmhub-front"
+      "port" 3000) }}
+{{- if .Values.gatewayApi.parentRef.httpSectionName }}
+---
+{{ include "gatewayApi.redirectRoute" (dict "root" $ "name" (printf "%s-%s-redirect" .Release.Namespace .Release.Name) "hostnames" (list $host)) }}
+{{- end }}
+{{- end }}
