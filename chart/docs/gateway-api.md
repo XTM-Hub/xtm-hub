@@ -18,6 +18,10 @@ specific to one (timeouts, retries, body size, IP allowlists...) goes in `gatewa
   whose DNS points to the Gateway.
 - With `probe.enabled`: the Prometheus operator `Probe` CRD (`monitoring.coreos.com/v1`) and a Blackbox
   exporter (`probe.proberUrl`).
+- The client address: the API trusts one proxy hop (`trust_proxy` of its configuration, `TRUST_PROXY`), on
+  which its IP rate limits rely. The Gateway must be the only proxy in front of the hub and append the client
+  address to `X-Forwarded-For`, as ingress-nginx does. Before moving the DNS, check the address the API sees,
+  including with a forged `X-Forwarded-For` header.
 
 ## Values
 
