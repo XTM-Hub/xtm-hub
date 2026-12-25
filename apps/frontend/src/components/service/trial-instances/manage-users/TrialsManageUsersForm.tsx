@@ -1,5 +1,12 @@
-import { useUserListLocalstorage } from '@/components/admin/user/user-list-localstorage';
 import Loader from '@/components/Loader';
+import { PortalContext } from '@/components/me/AppPortalContext';
+import {
+  canListOrganizationMembers,
+  isOrganizationNotFoundError,
+  ORGANIZATION_MEMBERS_MAX_PAGE_SIZE,
+  retryUnlessOrganizationNotFound,
+  throwOnFirstLoadErrorUnlessOrganizationNotFound,
+} from '@/components/organization/members/organization-member-picker.utils';
 import { AppCombobox } from '@/components/ui/AppCombobox';
 import { DrawerForm } from '@/components/ui/DrawerForm';
 import { Form, FormField } from '@/components/ui/form';
@@ -16,17 +23,16 @@ import { throwOnFirstLoadError } from '@/lib/query-client';
 import { toComboboxOptionIds } from '@/utils/design-system/combobox';
 import { Button, DrawerFooter } from '@filigran/design-system';
 import {
-  FilterKey,
+  type OrganizationMembersForPickerQuery,
   type ServiceGroupsQuery,
-  type UsersQuery,
+  useOrganizationMembersForPickerQuery,
   useServiceGroupsQuery,
   useUpdateServiceGroupsMutation,
-  useUsersQuery,
 } from '@graphql/generated';
 import { serviceGroupsKeys } from '@graphql/service-group/service-group.keys';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { z } from 'zod';
 
@@ -48,27 +54,32 @@ interface TrialsManageUsersFormProps {
 
 const getUserOptionValue = ({ value }: { value: string }) => value;
 
+type AvailableMembers =
+  OrganizationMembersForPickerQuery['organizationMembers']['edges'];
+
 export const TrialsManageUsersForm = ({
   organizationId,
   serviceInstanceId,
   onCompleted,
 }: TrialsManageUsersFormProps) => {
-  const { orderMode, orderBy, pageSize } = useUserListLocalstorage();
-  const { data: availableUsers } = useUsersQuery(
-    portalGraphqlClient,
-    {
-      first: pageSize,
-      orderMode,
-      orderBy,
-      searchTerm: null,
-      filters: organizationId
-        ? [{ key: FilterKey.OrganizationId, value: [organizationId] }]
-        : null,
-    },
-    {
-      throwOnError: (_error, query) => query.state.data === undefined,
-    }
-  );
+  const { me } = useContext(PortalContext);
+  const membersOrganizationId = organizationId ?? me?.selected_organization_id;
+  const canListMembers = canListOrganizationMembers(me, membersOrganizationId);
+  const { data: availableUsers, error: availableUsersError } =
+    useOrganizationMembersForPickerQuery(
+      portalGraphqlClient,
+      {
+        organizationId: membersOrganizationId ?? '',
+        first: ORGANIZATION_MEMBERS_MAX_PAGE_SIZE,
+        searchTerm: null,
+      },
+      {
+        enabled: canListMembers,
+        retry: retryUnlessOrganizationNotFound,
+        throwOnError: throwOnFirstLoadErrorUnlessOrganizationNotFound,
+      }
+    );
+  const hasNoMemberList = isOrganizationNotFoundError(availableUsersError);
 
   const serviceGroupsVariables = useMemo(
     () => ({ serviceInstanceId }),
@@ -107,13 +118,16 @@ export const TrialsManageUsersForm = ({
     setOpenedServiceGroups(serviceGroups);
   }
 
-  if (!availableUsers || !openedServiceGroups) {
+  if (
+    (canListMembers && !availableUsers && !hasNoMemberList) ||
+    !openedServiceGroups
+  ) {
     return <Loader />;
   }
 
   return (
     <TrialsManageUsersFormContent
-      availableUsers={availableUsers}
+      availableUsers={availableUsers?.organizationMembers.edges ?? []}
       serviceGroups={openedServiceGroups}
       onCompleted={onCompleted}
     />
@@ -121,7 +135,7 @@ export const TrialsManageUsersForm = ({
 };
 
 interface TrialsManageUsersFormContentProps {
-  availableUsers: UsersQuery;
+  availableUsers: AvailableMembers;
   serviceGroups: ServiceGroupsQuery;
   onCompleted: () => void;
 }
@@ -167,7 +181,7 @@ const TrialsManageUsersFormContent = ({
 
   const options = useMemo(
     () =>
-      availableUsers.users.edges.map(({ node }) => ({
+      availableUsers.map(({ node }) => ({
         label: node.email,
         value: node.id,
       })),

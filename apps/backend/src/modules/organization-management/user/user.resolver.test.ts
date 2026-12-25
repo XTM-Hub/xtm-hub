@@ -35,6 +35,7 @@ import {
   Organization,
   OrganizationCapability,
   PortalCapability,
+  User,
   UserOrdering,
 } from '../../../__generated__/resolvers-types';
 import { requestContext } from '../../../context/request.context';
@@ -1716,13 +1717,16 @@ describe('user fields of the caller of a request', () => {
 
   it("should list every organization, portal capability and role of another user for a token, which narrows its own user's only", async () => {
     // Given
-    const { user: tokenUser } = await TestHelper.user.insertInOrganization(
-      tokenOrganization.id,
-      {
+    // who administers the organization the two users share, so may read the fields of the other one
+    const { user: tokenUser, userOrganization } =
+      await TestHelper.user.insertInOrganization(tokenOrganization.id, {
         email: `caller-fields-token-user-${uuidv4()}@caller-fields-test.io`,
         selected_organization_id: tokenOrganization.id,
-      }
-    );
+      });
+    await TestHelper.user_OrganizationCapability.create({
+      user_organization_id: userOrganization.id,
+      name: OrganizationCapability.AdministrateOrganization,
+    });
     await TestHelper.apiToken.actAs(
       tokenUser.id,
       tokenOrganization.id,
@@ -1768,7 +1772,126 @@ describe('user fields of the caller of a request', () => {
       );
       expect(rolesPortal).toHaveLength(2);
     } finally {
+      await TestHelper.user_OrganizationCapability.delete({
+        user_organization_id: userOrganization.id,
+      });
       await TestHelper.user.delete({ id: tokenUser.id });
     }
+  });
+});
+
+describe('user country field resolver', () => {
+  // The capabilities are not loaded yet: the field has to load them itself
+  const countryResolver = usersResolver.User?.country;
+  if (typeof countryResolver !== 'function') {
+    throw new Error('User.country must be a resolver function');
+  }
+  const resolveCountry = (
+    source: Pick<User, 'id' | 'country'>,
+    context: PortalContext
+  ) =>
+    countryResolver(
+      source as Parameters<typeof countryResolver>[0],
+      {},
+      context,
+      GRAPHQL_RESOLVE_INFO
+    );
+  const COLLEAGUE: Pick<User, 'id' | 'country'> = {
+    id: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.ID,
+    country: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS.SIMPLE.COUNTRY,
+  };
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it.each([
+    { label: 'there is no caller', context: { user: undefined } },
+    {
+      label: 'the caller is disabled',
+      context: {
+        user: {
+          id: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.ID,
+          disabled: true,
+          capabilities: [CAPABILITY_BYPASS],
+        },
+      },
+    },
+  ])(
+    'should throw UNAUTHENTICATED without loading any capability when $label',
+    async ({ context }) => {
+      // Given
+      const getCapabilitiesSpy = vi.spyOn(UserDomain, 'getCapabilities');
+
+      // When
+      const call = resolveCountry(
+        COLLEAGUE,
+        context as unknown as PortalContext
+      );
+
+      // Then
+      await expect(call).rejects.toMatchObject({
+        message: 'Not authorized: You are not authenticated',
+        extensions: { code: ErrorType.Unauthenticated },
+      });
+      expect(getCapabilitiesSpy).not.toHaveBeenCalled();
+    }
+  );
+
+  it('should answer the country without loading any capability when the caller reads their own', async () => {
+    // Given
+    const getCapabilitiesSpy = vi.spyOn(UserDomain, 'getCapabilities');
+    const context = {
+      user: { id: COLLEAGUE.id, capabilities: undefined },
+    } as unknown as PortalContext;
+
+    // When
+    const result = await resolveCountry(COLLEAGUE, context);
+
+    // Then
+    expect(result).toBe(COLLEAGUE.country);
+    expect(getCapabilitiesSpy).not.toHaveBeenCalled();
+  });
+
+  it('should load the capabilities of the caller and answer the country when they grant access', async () => {
+    // Given
+    const getCapabilitiesSpy = vi
+      .spyOn(UserDomain, 'getCapabilities')
+      .mockResolvedValue([CAPABILITY_BYPASS]);
+    const callerId = TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.ID;
+    const context = {
+      user: { id: callerId, capabilities: undefined },
+    } as unknown as PortalContext;
+
+    // When
+    const result = await resolveCountry(COLLEAGUE, context);
+
+    // Then
+    expect(result).toBe(COLLEAGUE.country);
+    expect(getCapabilitiesSpy).toHaveBeenCalledTimes(1);
+    expect(getCapabilitiesSpy).toHaveBeenCalledWith(callerId);
+  });
+
+  it('should throw ForbiddenAccess when the loaded capabilities do not grant access', async () => {
+    // Given
+    const getCapabilitiesSpy = vi
+      .spyOn(UserDomain, 'getCapabilities')
+      .mockResolvedValue([]);
+    const context = {
+      user: {
+        id: TEST_ORGANIZATIONS.FILIGRAN.USERS.SIMPLE2.ID,
+        capabilities: undefined,
+        selected_org_capabilities: [],
+      },
+    } as unknown as PortalContext;
+
+    // When
+    const call = resolveCountry(COLLEAGUE, context);
+
+    // Then
+    await expect(call).rejects.toMatchObject({
+      extensions: { code: ErrorType.ForbiddenAccess },
+    });
+    expect(getCapabilitiesSpy).toHaveBeenCalledTimes(1);
   });
 });

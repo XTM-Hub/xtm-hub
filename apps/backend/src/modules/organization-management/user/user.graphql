@@ -39,19 +39,36 @@ type User implements Node {
   first_name: String
   last_name: String
   picture: String
+  """
+  Visible to the user themselves, to a reader with BYPASS, or to one with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS
+  on their selected organization when the user is a member of it.
+  A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+  """
   country: String
   selected_language: String
+  "Same access rule as User.country, except that reading one's own account gives no access by itself."
   disabled: Boolean
+  "Same access rule as User.country."
   selected_organization_id: OrganizationId
+  "Same access rule as User.country."
   organizations: [Organization!]
+  "Same access rule as User.country."
   organization_capabilities: [OrganizationCapabilities!]
+  "Same access rule as User.country."
   capabilities: [Capability!]
+  "Same access rule as User.country."
   roles_portal: [RolePortal!]
+  "Same access rule as User.country."
   selected_org_capabilities: [OrganizationCapability!]
+  "Same access rule as User.disabled."
   last_login: Date
+  "Same access rule as User.country."
   pending_organization_id: OrganizationId
+  "Same access rule as User.disabled."
   status: UserAccountStatus
+  "Same access rule as User.disabled."
   invitation_date: Date
+  "Same access rule as User.country."
   has_replied_satisfaction: HasRepliedSatisfaction
 }
 
@@ -83,6 +100,10 @@ type Query {
   usersWithCapabilitiesInOrganization(
     input: UsersWithCapabilitiesInOrganizationInput!
   ): [OrganizationMemberContact!]!
+  """
+  The users of the selected organization, of every organization for the platform administrator role. Requires
+  ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the selected organization, or BYPASS.
+  """
   users(
     first: Int!
     after: ID

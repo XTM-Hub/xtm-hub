@@ -18,6 +18,7 @@ generates:
       mappers:
         VotingRound: '../modules/feature-voting/feature-voting.app.js#VotingRoundModel'
         VotableFeature: '../modules/feature-voting/feature-voting.app.js#VotableFeatureModel'
+        OrganizationMember: '../modules/organization-management/organization/organization.app.js#OrganizationMemberModel'
         ProductRelease: '../modules/product-release/product-release.app.js#ProductReleaseModel'
         ProductReleaseSection: '../modules/product-release/product-release.app.js#ProductReleaseSectionModel'
       scalars:

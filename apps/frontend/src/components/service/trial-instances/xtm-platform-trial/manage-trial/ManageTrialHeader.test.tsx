@@ -4,11 +4,11 @@ import { mswServer } from '@/utils/test/msw/server';
 import testRender from '@/utils/test/test-render';
 import {
   BundleUserServiceGroupsQuery,
+  OrganizationMembersForTrialPickerQuery,
   PlatformIdentifier,
   RemoveUsersFromBundleGroupsMutationVariables,
-  UsersQuery,
 } from '@graphql/generated';
-import { mockUserConnection } from '@graphql/mocks';
+import { mockOrganizationMemberConnection } from '@graphql/mocks';
 import { screen, waitFor, within } from '@testing-library/react';
 import { graphql, HttpResponse } from 'msw';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,9 +27,9 @@ const bundleUserServiceGroupsResponse: BundleUserServiceGroupsQuery = {
   bundleUserServiceGroups: [],
 };
 
-const usersResponse: UsersQuery = {
+const usersResponse: OrganizationMembersForTrialPickerQuery = {
   __typename: 'Query',
-  users: mockUserConnection({ edges: [] }),
+  organizationMembers: mockOrganizationMemberConnection({ edges: [] }),
 };
 
 const setupQueryMocks = () => {
@@ -38,7 +38,10 @@ const setupQueryMocks = () => {
       queryName: 'BundleUserServiceGroups',
       data: bundleUserServiceGroupsResponse,
     }),
-    mockGraphqlQuery({ queryName: 'Users', data: usersResponse })
+    mockGraphqlQuery({
+      queryName: 'OrganizationMembersForTrialPicker',
+      data: usersResponse,
+    })
   );
 };
 
