@@ -43,6 +43,7 @@ const SYNC_RESULT: BlogpostSyncResult = {
     opencti: { created: 1, updated: 2, dropped: 3, provisionedPlatforms: 4 },
     openaev: { created: 2, updated: 3, dropped: 4, provisionedPlatforms: 5 },
   },
+  titles: ['Blog post title A', 'Blog post title B'],
 };
 
 const buildApp = () => {
@@ -150,15 +151,24 @@ describe('news feed blogpost sync endpoint', () => {
   });
 
   describe('synchronization', () => {
-    it('should answer a 200 with the totals and the counts of each product only when the token is valid', async () => {
+    it('should answer a 200 with the totals, the final titles and the counts of each product only when the token is valid', async () => {
       // Given
       vi.spyOn(NewsFeedApp, 'syncBlogposts').mockResolvedValue({
         ...SYNC_RESULT,
         // Anything else the app returns must not leak into the answer
         internal: 'not-for-the-caller',
+        // The titles are answered at the top level only, never inside the counts of a product
         products: {
-          opencti: { ...SYNC_RESULT.products.opencti, internal: 'secret' },
-          openaev: { ...SYNC_RESULT.products.openaev, internal: 'secret' },
+          opencti: {
+            ...SYNC_RESULT.products.opencti,
+            internal: 'secret',
+            titles: ['secret'],
+          },
+          openaev: {
+            ...SYNC_RESULT.products.openaev,
+            internal: 'secret',
+            titles: ['secret'],
+          },
         },
       } as BlogpostSyncResult);
 
@@ -172,6 +182,7 @@ describe('news feed blogpost sync endpoint', () => {
         updated: 5,
         dropped: 7,
         provisionedPlatforms: 9,
+        titles: ['Blog post title A', 'Blog post title B'],
         products: {
           opencti: {
             created: 1,

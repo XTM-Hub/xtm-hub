@@ -174,6 +174,14 @@ export interface BlogpostSyncCounts {
 // The totals of all the products, and the same counts for each of them
 export interface BlogpostSyncResult extends BlogpostSyncCounts {
   products: Record<BlogpostProduct, BlogpostSyncCounts>;
+  // The final titles of all the products, each once
+  titles: string[];
+}
+
+interface BlogpostProductSyncResult {
+  counts: BlogpostSyncCounts;
+  // The final titles of the items of the product kept active, newest first
+  titles: string[];
 }
 
 const PRODUCT_RELEASE_NEWS_FEED_PRODUCTS = Object.entries(
@@ -211,9 +219,16 @@ export interface NewsFeedExternalRedirect {
 
 const NEWS_FEED_ITEM_ID_SCHEMA = z.uuid();
 
+// Takes the result of every mapped product, in the order of BLOGPOST_PRODUCTS. The titles follow that order, then the
+// order of each product. A post mapped to several products has the same title in each of them: it is listed once, at
+// its first occurrence.
 const buildBlogpostSyncResult = (
-  products: Record<BlogpostProduct, BlogpostSyncCounts>
+  productResults: [BlogpostProduct, BlogpostProductSyncResult][]
 ): BlogpostSyncResult => {
+  // Object.fromEntries loses the keys type: the caller gives every mapped product
+  const products = Object.fromEntries(
+    productResults.map(([product, { counts }]) => [product, counts])
+  ) as Record<BlogpostProduct, BlogpostSyncCounts>;
   const sum = (field: keyof BlogpostSyncCounts): number =>
     Object.values(products).reduce((total, counts) => total + counts[field], 0);
   return {
@@ -222,6 +237,7 @@ const buildBlogpostSyncResult = (
     dropped: sum('dropped'),
     provisionedPlatforms: sum('provisionedPlatforms'),
     products,
+    titles: [...new Set(productResults.flatMap(([, { titles }]) => titles))],
   };
 };
 
@@ -235,7 +251,7 @@ const syncBlogpostsOfProduct = async ({
   product: BlogpostProduct;
   platformIdentifier: PlatformIdentifier;
   limit: number;
-}): Promise<BlogpostSyncCounts> => {
+}): Promise<BlogpostProductSyncResult> => {
   const posts = await BlogApiClient.fetchBlogFeed({ product, limit });
 
   return withTransaction(async () => {
@@ -247,7 +263,7 @@ const syncBlogpostsOfProduct = async ({
       throw new Error(ErrorCode.NewsFeedBlogpostEmptyFeed);
     }
 
-    const { created, updated, dropped, restored } =
+    const { created, updated, dropped, restored, titles } =
       await NewsFeedDomain.reconcileBlogposts({
         platformIdentifier,
         posts,
@@ -268,10 +284,13 @@ const syncBlogpostsOfProduct = async ({
       });
 
     return {
-      created: created.length,
-      updated: updated.length + restored.length,
-      dropped: dropped.length,
-      provisionedPlatforms,
+      counts: {
+        created: created.length,
+        updated: updated.length + restored.length,
+        dropped: dropped.length,
+        provisionedPlatforms,
+      },
+      titles,
     };
   });
 };
@@ -329,7 +348,7 @@ export const NewsFeedApp = {
   // something is left to fix.
   syncBlogposts: async (): Promise<BlogpostSyncResult> => {
     const limit = NewsFeedHelper.getBlogpostLimit();
-    const succeeded: [BlogpostProduct, BlogpostSyncCounts][] = [];
+    const succeeded: [BlogpostProduct, BlogpostProductSyncResult][] = [];
     const failures: { product: BlogpostProduct; error: unknown }[] = [];
 
     for (const [product, platformIdentifier] of BLOGPOST_PRODUCTS) {
@@ -354,7 +373,10 @@ export const NewsFeedApp = {
 
     if (failures.length > 0) {
       logApp.warn('Synchronized the blog posts of some products only', {
-        synchronized: Object.fromEntries(succeeded),
+        // The counts only: the titles are logged once every product is synchronized
+        synchronized: Object.fromEntries(
+          succeeded.map(([product, { counts }]) => [product, counts])
+        ),
         failedProducts: failures.map(({ product }) => product),
       });
       // The other products are already applied. The failed products and the reasons are in the logs above.
@@ -363,13 +385,8 @@ export const NewsFeedApp = {
       });
     }
 
-    // Object.fromEntries loses the keys type: without any failure, every mapped product has succeeded
-    const result = buildBlogpostSyncResult(
-      Object.fromEntries(succeeded) as Record<
-        BlogpostProduct,
-        BlogpostSyncCounts
-      >
-    );
+    // Without any failure, every mapped product has succeeded, in the order of BLOGPOST_PRODUCTS
+    const result = buildBlogpostSyncResult(succeeded);
     logApp.info('Synchronized blog posts', { ...result });
     return result;
   },
