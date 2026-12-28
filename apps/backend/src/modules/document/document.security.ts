@@ -11,6 +11,7 @@ import { isUserAdminPlatform } from '../../security/access';
 import { ErrorCode } from '../../utils/error/error.code';
 import { ForbiddenAccess } from '../../utils/error/error.util';
 import { UserOrganizationDomain } from '../organization-management/user/user-organization/user-organization.domain';
+import { AuthHelper } from '../security-management/capability/auth.helper';
 import { UserServiceCapabilityHelper } from '../security-management/user-service-capability/user-service-capability.helper';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
 import { MANAGEABLE_SERVICE_DEFINITION_IDENTIFIERS } from './document.helper';
@@ -58,6 +59,39 @@ export const assertOwnsDocument = (
   if (document.uploader_organization_id !== user.selected_organization_id) {
     throw ForbiddenAccess(ErrorCode.ForbiddenAccess);
   }
+};
+
+/**
+ * Whether `updateDocument` lets the caller edit the document: the UPLOAD capability on its
+ * service instance, held through the selected organization, and the ownership checked by
+ * `assertOwnsDocument`. Platform administrators excepted.
+ */
+export const canEditDocument = async (
+  user: UserLoadUserBy | null | undefined,
+  document: Pick<Document, 'service_instance_id' | 'uploader_organization_id'>,
+  loadCapabilities: (
+    user: UserLoadUserBy,
+    serviceInstanceId: ServiceInstanceId
+  ) => Promise<readonly string[]>
+): Promise<boolean> => {
+  if (!user || user.disabled) {
+    return false;
+  }
+  if (AuthHelper.userHasBypassCapability(user)) {
+    return true;
+  }
+  const { service_instance_id, uploader_organization_id } = document;
+  const isSelectedOrganizationMember = user.organizations.some(
+    ({ id }) => id === user.selected_organization_id
+  );
+  const isOwner =
+    !uploader_organization_id ||
+    uploader_organization_id === user.selected_organization_id;
+  if (!service_instance_id || !isSelectedOrganizationMember || !isOwner) {
+    return false;
+  }
+  const capabilities = await loadCapabilities(user, service_instance_id);
+  return capabilities.includes(ServiceRestriction.Upload);
 };
 
 /**

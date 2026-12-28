@@ -40,15 +40,15 @@ export const UserDisplay = ({
   const formattedName = formatPersonNames(uploader);
   const fallbackEmail =
     uploader && 'email' in uploader ? (uploader.email ?? '') : '';
-  const displayedIdentity = uploader
-    ? formattedName || fallbackEmail
-    : t('DeletedUser');
+  const identity = formattedName || fallbackEmail;
+  const displayedIdentity =
+    identity || t(uploader ? 'UnnamedUser' : 'DeletedUser');
 
   const nameSpan = (
     <span
       className={cn(
         'truncate',
-        !uploader && 'italic text-default-secondary',
+        !identity && 'italic text-default-secondary',
         className
       )}>
       {displayedIdentity}

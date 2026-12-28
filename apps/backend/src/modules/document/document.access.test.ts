@@ -4,9 +4,12 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import { SERVICES, TEST_ORGANIZATIONS } from '../../../tests/tests.const';
 import {
+  DocumentMetadataKeyCode,
   DocumentStatus,
+  IntegrationType,
   ServiceRestriction,
 } from '../../__generated__/resolvers-types';
+import { OrganizationId } from '../../model/kanel/public/Organization';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { UserId } from '../../model/kanel/public/User';
 import {
@@ -652,5 +655,200 @@ describe('document visibility by id', () => {
       });
       expect(sendTelemetryEventSpy).toHaveBeenCalledTimes(1);
     });
+  });
+});
+
+describe('publisher of a document', () => {
+  const executeAsUser = TestHelper.useGraphqlAsUser();
+  const executeAs = TestHelper.useGraphqlAs();
+  const cleanups: Cleanup[] = [];
+
+  const PUBLISHER = TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS;
+  const PUBLISHER_QUERY = `query ($serviceInstanceId: ServiceInstanceId!, $slug: String!) {
+    publicDocumentBySlug(serviceInstanceId: $serviceInstanceId, slug: $slug) {
+      __typename
+      uploader { id first_name last_name picture email }
+      uploader_organization { id name personal_space }
+    }
+  }`;
+
+  const INTEGRATION = 'opencti_integration';
+  const RESOURCE_TYPES: {
+    typename: string;
+    type: string;
+    integrationType?: IntegrationType;
+  }[] = [
+    { typename: 'CustomDashboard', type: 'opencti_custom_dashboard' },
+    { typename: 'CustomView', type: 'opencti_custom_view' },
+    { typename: 'OpenCTIPlaybook', type: 'opencti_playbook' },
+    { typename: 'OpenAEVScenario', type: 'openaev_scenario' },
+    {
+      typename: 'Connector',
+      type: INTEGRATION,
+      integrationType: IntegrationType.Connector,
+    },
+    {
+      typename: 'CsvFeed',
+      type: INTEGRATION,
+      integrationType: IntegrationType.CsvFeed,
+    },
+    {
+      typename: 'TaxiiFeed',
+      type: INTEGRATION,
+      integrationType: IntegrationType.TaxiiFeed,
+    },
+    {
+      typename: 'RssFeed',
+      type: INTEGRATION,
+      integrationType: IntegrationType.RssFeed,
+    },
+    {
+      typename: 'Stream',
+      type: INTEGRATION,
+      integrationType: IntegrationType.Stream,
+    },
+    {
+      typename: 'ThirdPartyIntegration',
+      type: INTEGRATION,
+      integrationType: IntegrationType.ThirdPartyIntegration,
+    },
+  ];
+
+  afterEach(async () => {
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      await cleanup();
+    }
+  });
+
+  const givenPublishedResource = async ({
+    type,
+    integrationType,
+    organizationId = TEST_ORGANIZATIONS.FILIGRAN.ID,
+  }: {
+    type: string;
+    integrationType?: IntegrationType;
+    organizationId?: OrganizationId;
+  }) => {
+    const scene = await buildScene();
+    cleanups.push(scene.cleanup);
+    scene.onCleanup(() =>
+      TestHelper.document.delete({
+        service_instance_id: scene.serviceInstanceId,
+      })
+    );
+    const document = await TestHelper.document.create({
+      type,
+      name: 'published resource',
+      slug: `publisher-${uuidv4()}`,
+      status: DocumentStatus.Published,
+      service_instance_id: scene.serviceInstanceId,
+      uploader_id: PUBLISHER.ID,
+      uploader_organization_id: organizationId,
+    });
+    if (integrationType) {
+      await TestHelper.documentMetadata.create({
+        document_id: document.id,
+        key: DocumentMetadataKeyCode.IntegrationType,
+        value: integrationType,
+      });
+    }
+    // The publisher is under test, not the lookup of the resource
+    vi.spyOn(DocumentApp, 'loadPublicDocumentBySlug').mockResolvedValue(
+      document as never
+    );
+    return {
+      scene,
+      variables: {
+        serviceInstanceId: toGlobalId(
+          'ServiceInstance',
+          scene.serviceInstanceId
+        ),
+        slug: document.slug,
+      },
+    };
+  };
+
+  const expectedResource = (typename: string, email: string | null) => ({
+    publicDocumentBySlug: {
+      __typename: typename,
+      uploader: {
+        id: toGlobalId('User', PUBLISHER.ID),
+        first_name: PUBLISHER.FIRST_NAME,
+        last_name: PUBLISHER.LAST_NAME,
+        email,
+      },
+      uploader_organization: {
+        id: toGlobalId('Organization', TEST_ORGANIZATIONS.FILIGRAN.ID),
+        name: TEST_ORGANIZATIONS.FILIGRAN.NAME,
+        personal_space: false,
+      },
+    },
+  });
+
+  it.each(RESOURCE_TYPES)(
+    'should return the displayed details of the publisher for $typename, with the author label for an editor only',
+    async ({ typename, ...resource }) => {
+      // Given
+      const { scene, variables } = await givenPublishedResource(resource);
+      const readerId = await givenServiceUser(scene, 'ACCESS_ONLY');
+      const editorId = await givenServiceUser(scene, 'UPLOAD_AND_DELETE');
+
+      // When
+      const visitor = await executeAs('anonymous', PUBLISHER_QUERY, variables);
+      const reader = await executeAsUser(readerId, PUBLISHER_QUERY, variables);
+      const editor = await executeAsUser(editorId, PUBLISHER_QUERY, variables);
+
+      // Then
+      expect(visitor.errors).toBeUndefined();
+      expect(visitor.data).toMatchObject(expectedResource(typename, null));
+      expect(reader.errors).toBeUndefined();
+      expect(reader.data).toMatchObject(expectedResource(typename, null));
+      expect(editor.errors).toBeUndefined();
+      expect(editor.data).toMatchObject(
+        expectedResource(typename, PUBLISHER.EMAIL)
+      );
+    }
+  );
+
+  it('should return no author label to a holder of UPLOAD on a resource of another organization', async () => {
+    // Given
+    const { scene, variables } = await givenPublishedResource({
+      type: OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE,
+      organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+    });
+    const userId = await givenServiceUser(scene, 'UPLOAD_AND_DELETE');
+
+    // When
+    const { data, errors } = await executeAsUser(
+      userId,
+      PUBLISHER_QUERY,
+      variables
+    );
+
+    // Then
+    expect(errors).toBeUndefined();
+    expect(data).toMatchObject({
+      publicDocumentBySlug: { uploader: { email: null } },
+    });
+  });
+
+  it('should return the author label to a platform admin', async () => {
+    // Given
+    const { variables } = await givenPublishedResource({
+      type: OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE,
+    });
+
+    // When
+    const { data, errors } = await executeAs(
+      'platformAdmin',
+      PUBLISHER_QUERY,
+      variables
+    );
+
+    // Then
+    expect(errors).toBeUndefined();
+    expect(data).toMatchObject(
+      expectedResource('CustomDashboard', PUBLISHER.EMAIL)
+    );
   });
 });
