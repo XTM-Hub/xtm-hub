@@ -24,7 +24,14 @@ export type DocumentUploaderModel = Pick<
 export type DocumentUploaderOrganizationModel = Pick<
   Organization,
   'id' | 'name' | 'personal_space'
-> & { _document_id: Document['id'] };
+> & {
+  // The document the organization is loaded for, used to resolve its name
+  _document_id: Document['id'];
+  _service_instance_id: Document['service_instance_id'];
+};
+
+// The catalog displays no organization for a personal space: its own name is for the editors
+export const PERSONAL_SPACE_NAME = 'Personal space';
 
 export type DocumentImage = Document & {
   image_type: DocumentImageType;

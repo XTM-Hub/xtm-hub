@@ -29,6 +29,7 @@ import { OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE } from '../shareable-resource/op
 import { TelemetryApp } from '../telemetry/telemetry.app';
 import { DocumentApp } from './document.app';
 import { DocumentDataLoader } from './document.dataloader';
+import { PERSONAL_SPACE_NAME } from './document.model';
 import { DocumentUploadsHelper } from './document.uploads.helper';
 
 type Cleanup = () => Promise<void>;
@@ -847,6 +848,51 @@ describe('publisher of a document', () => {
       publicDocumentBySlug: { uploader: { email: null } },
     });
   });
+
+  it.each(RESOURCE_TYPES)(
+    'should return a neutral name for a personal space on $typename, and its own name to an editor only',
+    async (resource) => {
+      // Given
+      const { ADMIN_ORGA } = TEST_ORGANIZATIONS.SECOND_ORGANIZATION.USERS;
+      const { scene, variables } = await givenPublishedResource({
+        ...resource,
+        organizationId: ADMIN_ORGA.PERSONAL_SPACE_ID,
+      });
+      const readerId = await givenServiceUser(scene, 'ACCESS_ONLY');
+      const otherEditorId = await givenServiceUser(scene, 'UPLOAD_AND_DELETE');
+      const personalSpace = (name: string) => ({
+        publicDocumentBySlug: {
+          uploader_organization: {
+            id: toGlobalId('Organization', ADMIN_ORGA.PERSONAL_SPACE_ID),
+            name,
+            personal_space: true,
+          },
+        },
+      });
+
+      // When
+      const visitor = await executeAs('anonymous', PUBLISHER_QUERY, variables);
+      const reader = await executeAsUser(readerId, PUBLISHER_QUERY, variables);
+      const otherEditor = await executeAsUser(
+        otherEditorId,
+        PUBLISHER_QUERY,
+        variables
+      );
+      const admin = await executeAs(
+        'platformAdmin',
+        PUBLISHER_QUERY,
+        variables
+      );
+
+      // Then
+      for (const { data, errors } of [visitor, reader, otherEditor]) {
+        expect(errors).toBeUndefined();
+        expect(data).toMatchObject(personalSpace(PERSONAL_SPACE_NAME));
+      }
+      expect(admin.errors).toBeUndefined();
+      expect(admin.data).toMatchObject(personalSpace(ADMIN_ORGA.EMAIL));
+    }
+  );
 
   it('should return the author label to a platform admin', async () => {
     // Given

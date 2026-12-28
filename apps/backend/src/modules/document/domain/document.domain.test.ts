@@ -976,6 +976,7 @@ describe('document domain', () => {
       expect(Object.keys(uploaderOrganization!).toSorted()).toEqual([
         '__typename',
         '_document_id',
+        '_service_instance_id',
         'id',
         'name',
         'personal_space',

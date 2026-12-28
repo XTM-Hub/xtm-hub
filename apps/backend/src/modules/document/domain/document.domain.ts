@@ -351,7 +351,8 @@ export const DocumentDomain = {
         'Organization.id',
         'Organization.name',
         'Organization.personal_space',
-        'Document.id as _document_id'
+        'Document.id as _document_id',
+        'Document.service_instance_id as _service_instance_id'
       );
   },
 

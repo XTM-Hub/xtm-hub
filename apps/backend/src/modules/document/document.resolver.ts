@@ -11,6 +11,7 @@ import {
   SubscriptionModel,
 } from '../../__generated__/resolvers-types';
 import { DocumentId } from '../../model/kanel/public/Document';
+import { PortalContext } from '../../model/portal-context';
 import { Guarded } from '../../security/guarded/guarded.decorator';
 import { serviceGuard } from '../../security/guarded/guards/service.guard';
 import { fromArg } from '../../security/guarded/sources';
@@ -29,8 +30,29 @@ import { OPENCTI_INTEGRATION_DOCUMENT_TYPE } from '../shareable-resource/opencti
 import { OPENCTI_PLAYBOOK_DOCUMENT_TYPE } from '../shareable-resource/opencti/playbook/playbook.model';
 import { DocumentApp } from './document.app';
 import { subscriptionByServiceInstanceLoaderKey } from './document.dataloader';
-import { DocumentUploaderModel } from './document.model';
+import {
+  DocumentUploaderModel,
+  DocumentUploaderOrganizationModel,
+  PERSONAL_SPACE_NAME,
+} from './document.model';
 import { canEditDocument } from './document.security';
+
+const canCallerEditDocument = (
+  { user, dataLoaders }: PortalContext,
+  document: Parameters<typeof canEditDocument>[1]
+) =>
+  canEditDocument(
+    user,
+    document,
+    ({ id, selected_organization_id }, serviceInstanceId) =>
+      dataLoaders.serviceInstance.capabilitiesLoader.load(
+        serviceInstanceUserOrganizationKey.create({
+          serviceInstanceId,
+          userId: id,
+          organizationId: selected_organization_id,
+        })
+      )
+  );
 
 class DocumentMutations {
   @Guarded(
@@ -197,26 +219,27 @@ const resolvers: Resolvers = {
   DocumentUploader: {
     email: async (parent, _, context) => {
       const uploader = parent as unknown as DocumentUploaderModel;
-      const isEditor = await canEditDocument(
-        context.user,
-        {
-          service_instance_id: uploader._service_instance_id,
-          uploader_organization_id: uploader._uploader_organization_id,
-        },
-        (user, serviceInstanceId) =>
-          context.dataLoaders.serviceInstance.capabilitiesLoader.load(
-            serviceInstanceUserOrganizationKey.create({
-              serviceInstanceId,
-              userId: user.id,
-              organizationId: user.selected_organization_id,
-            })
-          )
-      );
+      const isEditor = await canCallerEditDocument(context, {
+        service_instance_id: uploader._service_instance_id,
+        uploader_organization_id: uploader._uploader_organization_id,
+      });
       if (!isEditor) return null;
       const user = await context.dataLoaders.document.userLoader.load(
         uploader.id
       );
       return user?.email ?? null;
+    },
+  },
+  DocumentUploaderOrganization: {
+    name: async (parent, _, context) => {
+      const organization =
+        parent as unknown as DocumentUploaderOrganizationModel;
+      if (!organization.personal_space) return organization.name;
+      const isEditor = await canCallerEditDocument(context, {
+        service_instance_id: organization._service_instance_id,
+        uploader_organization_id: organization.id,
+      });
+      return isEditor ? organization.name : PERSONAL_SPACE_NAME;
     },
   },
   DeployedResource: {
