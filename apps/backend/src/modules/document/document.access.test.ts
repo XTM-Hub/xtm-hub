@@ -2,7 +2,11 @@ import { toGlobalId } from 'graphql-relay/node/node.js';
 import { v4 as uuidv4 } from 'uuid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
-import { SERVICES, TEST_ORGANIZATIONS } from '../../../tests/tests.const';
+import {
+  SERVICES,
+  TEST_DATA_LOADERS,
+  TEST_ORGANIZATIONS,
+} from '../../../tests/tests.const';
 import {
   DocumentMetadataKeyCode,
   DocumentStatus,
@@ -20,9 +24,11 @@ import {
 import { ErrorType } from '../../utils/error/error.type';
 import { shareCountRateLimiter } from '../../utils/rate-limit.util';
 import { GenericServiceCapabilityIds } from '../security-management/service-capability/generic-service-capability.const';
+import { ServiceInstanceDataLoader } from '../service/instance/service-instance.dataloader';
 import { OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE } from '../shareable-resource/opencti/custom-dashboard/custom-dashboard.model';
 import { TelemetryApp } from '../telemetry/telemetry.app';
 import { DocumentApp } from './document.app';
+import { DocumentDataLoader } from './document.dataloader';
 import { DocumentUploadsHelper } from './document.uploads.helper';
 
 type Cleanup = () => Promise<void>;
@@ -662,6 +668,7 @@ describe('publisher of a document', () => {
   const executeAsUser = TestHelper.useGraphqlAsUser();
   const executeAs = TestHelper.useGraphqlAs();
   const cleanups: Cleanup[] = [];
+  const { document, serviceInstance } = TEST_DATA_LOADERS;
 
   const PUBLISHER = TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS;
   const PUBLISHER_QUERY = `query ($serviceInstanceId: ServiceInstanceId!, $slug: String!) {
@@ -714,7 +721,16 @@ describe('publisher of a document', () => {
     },
   ];
 
+  beforeEach(() => {
+    // The loaders of a test context answer empty: these fields are read through the real ones
+    Object.assign(TEST_DATA_LOADERS, {
+      document: DocumentDataLoader.create(),
+      serviceInstance: ServiceInstanceDataLoader.create(),
+    });
+  });
+
   afterEach(async () => {
+    Object.assign(TEST_DATA_LOADERS, { document, serviceInstance });
     for (const cleanup of cleanups.splice(0).reverse()) {
       await cleanup();
     }
