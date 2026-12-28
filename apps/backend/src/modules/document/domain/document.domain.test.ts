@@ -943,6 +943,16 @@ describe('document domain', () => {
       expect(uploader).toMatchObject({
         id: ADMIN_UUID,
       });
+      expect(Object.keys(uploader!).toSorted()).toEqual([
+        '__typename',
+        '_document_id',
+        '_service_instance_id',
+        '_uploader_organization_id',
+        'first_name',
+        'id',
+        'last_name',
+        'picture',
+      ]);
     });
 
     it('should return undefined when document does not exist', async () => {
@@ -963,6 +973,14 @@ describe('document domain', () => {
 
       expect(uploaderOrganization).toBeDefined();
       expect(uploaderOrganization!.id).toBe(TEST_ORGANIZATIONS.FILIGRAN.ID);
+      expect(Object.keys(uploaderOrganization!).toSorted()).toEqual([
+        '__typename',
+        '_document_id',
+        '_service_instance_id',
+        'id',
+        'name',
+        'personal_space',
+      ]);
     });
 
     it('should return undefined when document does not exist', async () => {

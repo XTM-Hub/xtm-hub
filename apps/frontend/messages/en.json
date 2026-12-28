@@ -1,6 +1,7 @@
 {
   "UserDisplay": {
-    "DeletedUser": "Deleted user"
+    "DeletedUser": "Deleted user",
+    "UnnamedUser": "Unnamed user"
   },
   "AdminBanner": "You are currently in admin mode.",
   "App": {

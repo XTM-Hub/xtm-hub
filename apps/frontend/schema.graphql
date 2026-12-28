@@ -885,6 +885,28 @@ type PublicDocumentSlugInfo {
   updated_at: Date
 }
 
+"""The publisher of a document, with the details the catalog displays."""
+type DocumentUploader implements Node {
+  id: ID!
+  first_name: String
+  last_name: String
+  picture: String
+
+  """
+  Label of the author selector: set for a caller who can edit the document, null otherwise.
+  """
+  email: String
+}
+
+"""
+The organization that publishes a document, with the details the catalog displays.
+"""
+type DocumentUploaderOrganization implements Node {
+  id: ID!
+  name: String!
+  personal_space: Boolean!
+}
+
 """
 /!\ WARNING Do not use this type.
 It exists only to cover cases where we failed to map to a specific Document.
@@ -892,8 +914,8 @@ It exists only to cover cases where we failed to map to a specific Document.
 type DefaultDocument implements Node & Document {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String
   short_description: String
   meta_description: String
@@ -916,8 +938,8 @@ type DefaultDocument implements Node & Document {
 interface Document implements Node {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String
   short_description: String
   meta_description: String
@@ -2345,8 +2367,8 @@ enum ManifestType {
 type OpenAEVScenario implements Document & Node {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2370,8 +2392,8 @@ type OpenAEVScenario implements Document & Node {
 type CustomDashboard implements Document & Node {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2395,8 +2417,8 @@ type CustomDashboard implements Document & Node {
 type CustomView implements Document & Node {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2430,8 +2452,8 @@ enum IntegrationType {
 interface Integration implements Node & Document {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2461,8 +2483,8 @@ interface Integration implements Node & Document {
 type IntegrationHack implements Node & Document & Integration {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2492,8 +2514,8 @@ type IntegrationHack implements Node & Document & Integration {
 type CsvFeed implements Node & Document & Integration {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2524,8 +2546,8 @@ type CsvFeed implements Node & Document & Integration {
 type Connector implements Node & Document & Integration {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2564,8 +2586,8 @@ type Connector implements Node & Document & Integration {
 type TaxiiFeed implements Node & Document & Integration {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2596,8 +2618,8 @@ type TaxiiFeed implements Node & Document & Integration {
 type RssFeed implements Node & Document & Integration {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2628,8 +2650,8 @@ type RssFeed implements Node & Document & Integration {
 type Stream implements Node & Document & Integration {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2660,8 +2682,8 @@ type Stream implements Node & Document & Integration {
 type ThirdPartyIntegration implements Node & Document & Integration {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2694,8 +2716,8 @@ type ThirdPartyIntegration implements Node & Document & Integration {
 type OpenCTIPlaybook implements Document & Node {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
