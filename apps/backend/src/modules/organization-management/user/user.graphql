@@ -83,6 +83,7 @@ type Query {
   usersWithCapabilitiesInOrganization(
     input: UsersWithCapabilitiesInOrganizationInput!
   ): [OrganizationMemberContact!]!
+
   users(
     first: Int!
     after: ID
@@ -106,10 +107,6 @@ input AdminEditUserInput {
   first_name: String
   last_name: String
   email: String
-  """
-  Sets the password of a local account. Platform administrators only, in development environments only.
-  An empty or null value leaves the password unchanged.
-  """
   password: String
   organization_capabilities: [OrganizationCapabilitiesInput!]
 }

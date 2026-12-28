@@ -468,6 +468,7 @@ export const UserDomain = {
         user.selected_organization_id
       );
     }
+    // Sort and search reach guarded User fields: only their readers may run this query
     return paginate<UserGenerated, UserConnection>(
       'User',
       opts,

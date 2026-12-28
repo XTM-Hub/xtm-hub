@@ -85,3 +85,45 @@ query OrganizationMembers(
     }
   }
 }
+
+# No status: a refused one would fail the whole query
+query OrganizationMembersForPicker(
+  $organizationId: OrganizationId!
+  $first: Int!
+  $searchTerm: String
+) {
+  organizationMembers(
+    organizationId: $organizationId
+    first: $first
+    searchTerm: $searchTerm
+  ) {
+    edges {
+      node {
+        id
+        email
+      }
+    }
+  }
+}
+
+# withStatus only for a reader allowed to read it: a refusal fails the query
+query OrganizationMembersForTrialPicker(
+  $organizationId: OrganizationId!
+  $first: Int!
+  $searchTerm: String
+  $withStatus: Boolean!
+) {
+  organizationMembers(
+    organizationId: $organizationId
+    first: $first
+    searchTerm: $searchTerm
+  ) {
+    edges {
+      node {
+        id
+        email
+        status @include(if: $withStatus)
+      }
+    }
+  }
+}

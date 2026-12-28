@@ -178,8 +178,6 @@ describe('login mutation', () => {
 });
 
 describe('users query', () => {
-  // Any logged-in caller may ask, and is answered the members of its own organization only. The query asks for the
-  // members of Filigran, one of which matches the search: secondOrgaAdmin may ask and is answered none
   const MEMBER_OF_FILIGRAN_ONLY = {
     users: { edges: [{ node: { email: FILIGRAN_MEMBER_EMAIL } }] },
   };
@@ -192,7 +190,8 @@ describe('users query', () => {
       }
     }`,
     guarded: () => vi.spyOn(UserDomain, 'loadUserConnection'),
-    expected: TestHelper.expectedAccess.LOGGED_IN,
+    capabilities: MANAGE_USERS_CAPABILITIES,
+    expected: MANAGE_SELECTED_ORGANIZATION_USERS,
     prepare: () =>
       Promise.resolve({
         variables: {

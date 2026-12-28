@@ -3,6 +3,9 @@ import { ServiceCapabilityArgs } from './validator/service-capability.validator'
 
 export type AuthFn = (user: UserLoadUserBy) => boolean;
 
+export const ROLE_REQUIREMENTS_NOT_MET_MESSAGE =
+  'Not authorized: The provided role does not meet schema requirements';
+
 export enum RoleType {
   PORTAL = 'PORTAL',
   ORGA = 'ORGA',

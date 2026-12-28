@@ -1,15 +1,13 @@
 import {
   type PendingUsersQueryVariables,
   type UsersListQueryVariables,
-  type UsersQueryVariables,
   usePendingUsersQuery,
+  useUsersForPickerQuery,
   useUsersListQuery,
-  useUsersQuery,
 } from '@graphql/generated';
 
-export const usersKeys = {
-  all: useUsersQuery.getRootKey,
-  list: (variables: UsersQueryVariables) => useUsersQuery.getKey(variables),
+export const usersForPickerKeys = {
+  all: useUsersForPickerQuery.getRootKey,
 };
 
 export const pendingUsersKeys = {
