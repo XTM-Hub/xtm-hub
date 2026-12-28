@@ -3,6 +3,13 @@ import {
   ProductReleaseDescriptionMaxLength,
   type ProductReleaseFormValues,
 } from '@/components/product-release/product-release-form.schema';
+import {
+  getProductReleaseImageRejectionMessage,
+  ProductReleaseImageAcceptTypes,
+  ProductReleaseImageMaxSize,
+  type TrackImageUpload,
+  uploadProductReleaseMarketingImage,
+} from '@/components/product-release/product-release-image-upload';
 import { FormField } from '@/components/ui/form';
 import { MarkdownRenderer } from '@/components/ui/markdown-renderer';
 import { useTranslate } from '@/hooks/use-translate';
@@ -12,11 +19,15 @@ import { useMemo } from 'react';
 import { useFormContext } from 'react-hook-form';
 
 interface ProductReleaseMarketingFieldsProps {
+  productReleaseId: string;
   editable: boolean;
+  trackImageUpload: TrackImageUpload;
 }
 
 export const ProductReleaseMarketingFields = ({
+  productReleaseId,
   editable,
+  trackImageUpload,
 }: ProductReleaseMarketingFieldsProps) => {
   const t = useTranslate();
   const { control } = useFormContext<ProductReleaseFormValues>();
@@ -73,6 +84,20 @@ export const ProductReleaseMarketingFields = ({
               />
             )}
             disabled={!editable}
+            onImageUpload={(file) =>
+              trackImageUpload(() =>
+                uploadProductReleaseMarketingImage(productReleaseId, file)
+              )
+            }
+            acceptImageTypes={ProductReleaseImageAcceptTypes}
+            maxImageSize={ProductReleaseImageMaxSize}
+            imageRejectionMessage={(rejections) =>
+              rejections
+                .map(({ reason }) =>
+                  getProductReleaseImageRejectionMessage(t, reason)
+                )
+                .join(' ')
+            }
           />
         )}
       />

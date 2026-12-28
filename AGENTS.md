@@ -58,6 +58,16 @@ already exist. The `typescript-eslint` version warning is non-blocking.
   get bogus `@public/*.svg` errors from the gitignored `next-env.d.ts`.
 - Baseline coding rules: the [`coding-conventions`](.claude/skills/coding-conventions/SKILL.md) skill.
 
+## Telemetry and analytics
+
+Three separate things. Use these names, and ask which one is meant when a request only says "telemetry".
+
+| Name | What it is | Code | Documentation |
+| --- | --- | --- | --- |
+| Telemetry snapshot | Aggregate gauges sent over OTLP | `apps/backend/src/modules/telemetry/telemetry-snapshot.*` | [`TELEMETRY_SNAPSHOT.md`](apps/backend/src/modules/telemetry/TELEMETRY_SNAPSHOT.md) |
+| Usage events | One record per action, in Elasticsearch | `telemetry.app.ts`, `sendTelemetryEvent` | [`USAGE_EVENTS.md`](apps/backend/src/modules/telemetry/USAGE_EVENTS.md) |
+| Analytics | Google Analytics (GA4) in the browser, never "telemetry" | `apps/frontend/src/lib/analytics` | [`frontend.md`](.claude/rules/frontend.md#analytics-ga4) |
+
 <!-- filigran-design-system:begin (managed by install-skills) -->
 ## Filigran Design System — usage
 

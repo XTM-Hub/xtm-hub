@@ -1,0 +1,36 @@
+meta {
+  name: UploadProductReleaseMarketingImage
+  type: http
+  seq: 10
+}
+
+post {
+  url: {{baseUrl}}/graphql-api
+  body: multipartForm
+  auth: inherit
+}
+
+headers {
+  cookie: {{cookie}}
+  apollo-require-preflight: true
+}
+
+body:multipart-form {
+  operations: {"query":"mutation ($id: ID!, $document: Upload!) { uploadProductReleaseMarketingImage(id: $id, document: $document) }","variables":{"id":"","document":null}}
+  map: {"0":["variables.document"]}
+  0: @file()
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
+
+docs {
+  Ensure cookie is defined in environment.
+  Set id in operations to the id of the draft release, and pick an image file for part 0.
+  Requires the PRODUCT_RELEASE feature flag, and a platform admin or a member holding MANAGE_MARKETING on the XTM Platform Releases service.
+  Answers the path of the image, /productRelease/images/<encoded document id>, to put in the description. Only PNG, JPEG
+  and GIF of at most 5 MB are accepted: a file that is not one, or is larger, is refused with INVALID_IMAGE_FILE.
+  Refused with PRODUCT_RELEASE_SECTIONS_NOT_SHARED until every section is shared, and PRODUCT_RELEASE_PUBLISHED once published.
+}

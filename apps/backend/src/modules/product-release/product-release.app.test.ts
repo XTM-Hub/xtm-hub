@@ -1,10 +1,21 @@
 import config from 'config';
+import { toGlobalId } from 'graphql-relay/node/node.js';
 import { v4 as uuidv4 } from 'uuid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  buildImageUpload,
+  HTML_CONTENT,
+  PNG_CONTENT,
+  SVG_CONTENT,
+  WEBP_CONTENT,
+} from '../../../tests/helper/image-upload.fixture';
 import type { Cleanup } from '../../../tests/helper/test.helper';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
   FiligranProduct,
+  NewsFeedItemMetadataKey,
+  NewsFeedItemType,
+  PlatformIdentifier,
   ProductReleaseStatus,
   ServiceRestriction,
   Timeline,
@@ -16,7 +27,10 @@ import { EpicId, EpicMutator } from '../../model/kanel/public/Epic';
 import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
 import { ProductReleaseSectionId } from '../../model/kanel/public/ProductReleaseSection';
 import { ProductVersionId } from '../../model/kanel/public/ProductVersion';
-import { ADMIN_UUID } from '../../portal.const';
+import {
+  ADMIN_UUID,
+  XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID,
+} from '../../portal.const';
 import { MinIOClient } from '../../thirdparty/minio/client';
 import { PgBossProducer } from '../../thirdparty/pgboss/producer';
 import { TEAMS_NOTIFICATION_QUEUES } from '../../thirdparty/pgboss/teams-notification.jobs';
@@ -29,11 +43,13 @@ import {
 } from '../../utils/error/error.code';
 import { assertUuid } from '../../utils/uuid.util';
 import { DocumentDomain } from '../document/domain/document.domain';
+import { NewsFeedDomain } from '../news-feed/news-feed.domain';
 import { ProductReleaseApp } from './product-release.app';
 import {
   PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
   ProductReleaseDescriptionMaxLength,
   ProductReleaseFirstShareBaselineVersion,
+  ProductReleaseImageMaxBytes,
   ProductReleaseProducts,
   ProductReleaseSectionDescriptionMaxLength,
   ProductReleaseTitleMaxLength,
@@ -41,10 +57,13 @@ import {
 import { ProductReleaseDomain } from './product-release.domain';
 import {
   buildProductReleaseLink,
+  extractProductReleaseImageIds,
   productReleaseImageUrl,
 } from './product-release.helper';
 
 const CREATED_AT = new Date('2026-12-01T10:00:00.000Z');
+const REMINDER_DAY = new Date('2026-12-25T09:00:00.000Z');
+const NOT_REMINDER_DAY = new Date('2026-12-10T09:00:00.000Z');
 const EXTERNAL_PUBLISHED_AT = new Date('2026-12-20T10:00:00.000Z');
 const SHARED_AT = new Date('2026-12-10T10:00:00.000Z');
 const SAVED_DESCRIPTION = '<p>Saved</p>';
@@ -667,6 +686,9 @@ describe('release marketing', () => {
   afterEach(async () => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    await TestHelper.newsFeed.deleteItem({
+      type: NewsFeedItemType.ProductRelease,
+    });
     for (const id of createdReleaseIds.splice(0)) {
       await TestHelper.productRelease.delete({ id });
     }
@@ -829,7 +851,7 @@ describe('release marketing', () => {
           event: 'product_release_published',
           payload: {
             title: MARKETING_TITLE,
-            description: `![diagram](${BASE_URL_FRONT}/productRelease/images/${imageId})`,
+            description: `![diagram](${BASE_URL_FRONT}${productReleaseImageUrl(imageId)})`,
             release_link: `${BASE_URL_FRONT}/cybersecurity-solutions/xtm-platform-releases?releaseId=${release.id}`,
           },
         }
@@ -938,6 +960,170 @@ describe('release marketing', () => {
         expect(send).not.toHaveBeenCalled();
       }
     );
+
+    describe('news feed items', () => {
+      const createdVersionIds: ProductVersionId[] = [];
+
+      const loadReleaseItems = () =>
+        TestHelper.newsFeed.loadItems({
+          type: NewsFeedItemType.ProductRelease,
+        });
+
+      const loadMetadataByProduct = async () => {
+        const entries = await Promise.all(
+          (await loadReleaseItems()).map(async (item) => {
+            const metadata = await TestHelper.newsFeed.loadMetadata({
+              news_feed_item_id: item.id,
+            });
+            return [
+              item.platform_identifier,
+              {
+                item,
+                metadata: Object.fromEntries(
+                  metadata.map(({ key, value }) => [key, value])
+                ),
+              },
+            ] as const;
+          })
+        );
+        return Object.fromEntries(entries);
+      };
+
+      const givenSectionVersions = async (
+        releaseId: ProductReleaseId,
+        product: FiligranProduct,
+        versions: string[]
+      ) => {
+        const [section] = await TestHelper.productReleaseSection.loadAll({
+          product_release_id: releaseId,
+          product,
+        });
+        for (const version of versions) {
+          const productVersion = await TestHelper.productVersion.create({
+            product,
+            version,
+          });
+          createdVersionIds.push(productVersion.id);
+          await TestHelper.productReleaseSectionProductVersion.create({
+            section_id: section!.id,
+            product_version_id: productVersion.id,
+          });
+        }
+      };
+
+      const givenReleaseOfAllProducts = () =>
+        givenRelease({
+          sharedAt: ProductReleaseProducts.map(() => SHARED_AT),
+        });
+
+      const publish = (id: ProductReleaseId) =>
+        ProductReleaseApp.publishProductRelease({
+          id,
+          title: MARKETING_TITLE,
+          description: MARKETING_DESCRIPTION,
+        });
+
+      beforeEach(() => {
+        vi.spyOn(PgBossProducer, 'send').mockResolvedValue('job-id');
+      });
+
+      afterEach(async () => {
+        for (const id of createdVersionIds.splice(0)) {
+          await TestHelper.productVersion.delete({ id });
+        }
+      });
+
+      it('should create one item per product with the title, the publication date and its versions, newest first', async () => {
+        // Given
+        vi.useFakeTimers({ toFake: ['Date'] });
+        vi.setSystemTime(PUBLISHED_AT);
+        const release = await givenReleaseOfAllProducts();
+        await givenSectionVersions(release.id, FiligranProduct.Opencti, [
+          '7.990101.0',
+          '7.990102.0',
+        ]);
+        await givenSectionVersions(release.id, FiligranProduct.Openaev, [
+          '3.990101.0',
+        ]);
+
+        // When
+        await publish(release.id);
+
+        // Then
+        expect(await loadReleaseItems()).toHaveLength(2);
+        const byProduct = await loadMetadataByProduct();
+        for (const [platformIdentifier, versions] of [
+          [PlatformIdentifier.Opencti, ['7.990102.0', '7.990101.0']],
+          [PlatformIdentifier.Openaev, ['3.990101.0']],
+        ] as const) {
+          const { item, metadata } = byProduct[platformIdentifier]!;
+          expect(item).toMatchObject({
+            title: MARKETING_TITLE,
+            key: release.id,
+            creation_date: PUBLISHED_AT,
+            is_deleted: false,
+          });
+          expect(metadata).toEqual({
+            [NewsFeedItemMetadataKey.UrlPath]: `redirect/news-feed/${item.id}`,
+            [NewsFeedItemMetadataKey.ProductReleaseId]: release.id,
+            [NewsFeedItemMetadataKey.ProductVersions]: JSON.stringify(versions),
+          });
+        }
+      });
+
+      it('should create items without versions metadata when the release has no version', async () => {
+        // Given
+        const release = await givenReleaseOfAllProducts();
+
+        // When
+        await publish(release.id);
+
+        // Then
+        const byProduct = await loadMetadataByProduct();
+        expect(Object.keys(byProduct).sort()).toEqual([
+          PlatformIdentifier.Openaev,
+          PlatformIdentifier.Opencti,
+        ]);
+        for (const { item, metadata } of Object.values(byProduct)) {
+          expect(metadata).toEqual({
+            [NewsFeedItemMetadataKey.UrlPath]: `redirect/news-feed/${item.id}`,
+            [NewsFeedItemMetadataKey.ProductReleaseId]: release.id,
+          });
+        }
+      });
+
+      it('should keep the release a draft, without any item, when an item cannot be provisioned', async () => {
+        // Given
+        vi.spyOn(NewsFeedDomain, 'provisionNewsFeedItem')
+          .mockResolvedValueOnce()
+          .mockRejectedValueOnce(new Error('database unavailable'));
+        const release = await givenReleaseOfAllProducts();
+
+        // When
+        const publication = publish(release.id);
+
+        // Then
+        await expect(publication).rejects.toThrow('database unavailable');
+        expect(
+          await ProductReleaseDomain.loadProductReleaseById(release.id)
+        ).toMatchObject({ status: ProductReleaseStatus.Draft, title: null });
+        expect(await loadReleaseItems()).toEqual([]);
+      });
+
+      it('should create no item when the publication is refused', async () => {
+        // Given
+        const release = await givenRelease({ sharedAt: [SHARED_AT, null] });
+
+        // When
+        const publication = publish(release.id);
+
+        // Then
+        await expect(publication).rejects.toThrow(
+          BadRequestErrorCode.ProductReleaseSectionsNotShared
+        );
+        expect(await loadReleaseItems()).toEqual([]);
+      });
+    });
 
     it('should delete the release image when the published description no longer shows it', async () => {
       // Given
@@ -1542,5 +1728,498 @@ describe('shareSection', () => {
         queuedPayloads('product_release_ready_for_marketing')
       ).toHaveLength(1);
     });
+  });
+});
+
+describe('image upload', () => {
+  const STORED_MINIO_NAME = 'stored-release-image';
+
+  const createdReleaseIds: ProductReleaseId[] = [];
+
+  const givenRelease = async (sharedAt: (Date | null)[]) => {
+    const release = await TestHelper.productRelease.create({
+      status: ProductReleaseStatus.Draft,
+    });
+    createdReleaseIds.push(release.id);
+    const sections = [];
+    for (const [index, shared_at] of sharedAt.entries()) {
+      sections.push(
+        await TestHelper.productReleaseSection.create({
+          product_release_id: release.id,
+          product: ProductReleaseProducts[index],
+          shared_at,
+        })
+      );
+    }
+    return { release, sections };
+  };
+
+  const loadImageIds = async () =>
+    (
+      await TestHelper.document.loadAll({
+        type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+      })
+    ).map(({ id }) => id);
+
+  beforeEach(() => {
+    vi.spyOn(MinIOClient, 'sendFile').mockResolvedValue({
+      minioName: STORED_MINIO_NAME,
+    });
+  });
+
+  afterEach(async () => {
+    vi.restoreAllMocks();
+    for (const id of createdReleaseIds.splice(0)) {
+      await TestHelper.productRelease.delete({ id });
+    }
+    await TestHelper.document.delete({
+      type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+    });
+  });
+
+  describe('uploadSectionImage', () => {
+    it('should link the image to the section and return its url when the section is not shared', async () => {
+      // Given
+      const {
+        sections: [section],
+      } = await givenRelease([null]);
+
+      // When
+      const url = await ProductReleaseApp.uploadSectionImage(
+        section!.id,
+        buildImageUpload()
+      );
+
+      // Then
+      const [imageId] = await loadImageIds();
+      expect(url).toBe(productReleaseImageUrl(imageId!));
+      expect(extractProductReleaseImageIds(`<img src="${url}">`)).toEqual([
+        imageId,
+      ]);
+      expect(
+        await TestHelper.productReleaseSectionDocument.loadAll({
+          product_release_section_id: section!.id,
+        })
+      ).toMatchObject([
+        { product_release_section_id: section!.id, document_id: imageId },
+      ]);
+    });
+
+    it('should store the image under a generated name when the client sends its own file name', async () => {
+      // Given
+      const {
+        sections: [section],
+      } = await givenRelease([null]);
+
+      // When
+      await ProductReleaseApp.uploadSectionImage(
+        section!.id,
+        buildImageUpload()
+      );
+
+      // Then
+      const [file] = vi.mocked(MinIOClient.sendFile).mock.calls[0]!;
+      expect(file.filename).toMatch(/^[0-9a-f-]{36}\.png$/);
+      const [image] = await TestHelper.document.loadAll({
+        type: PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
+      });
+      expect(image!.file_name).toBe(file.filename);
+    });
+
+    it('should refuse the image and delete it when the section is shared right after the image is linked', async () => {
+      // Given
+      const {
+        sections: [section],
+      } = await givenRelease([null]);
+      const deleteFile = vi
+        .spyOn(MinIOClient, 'deleteFile')
+        .mockResolvedValue();
+      const insertLink = ProductReleaseDomain.insertImageLinkOfEditableSection;
+      vi.spyOn(
+        ProductReleaseDomain,
+        'insertImageLinkOfEditableSection'
+      ).mockImplementation(async (sectionId, documentId) => {
+        const linked = await insertLink(sectionId, documentId);
+        await ProductReleaseDomain.markEditableSectionShared(sectionId);
+        return linked;
+      });
+
+      // When
+      const upload = ProductReleaseApp.uploadSectionImage(
+        section!.id,
+        buildImageUpload()
+      );
+
+      // Then
+      await expect(upload).rejects.toThrow(
+        BadRequestErrorCode.ProductReleaseSectionShared
+      );
+      expect(await loadImageIds()).toEqual([]);
+      expect(deleteFile).toHaveBeenCalledExactlyOnceWith(STORED_MINIO_NAME);
+    });
+
+    it.each([
+      {
+        label: 'a section that is shared',
+        given: async () => {
+          const {
+            sections: [section],
+          } = await givenRelease([SHARED_AT]);
+          return section!.id;
+        },
+        code: BadRequestErrorCode.ProductReleaseSectionShared,
+      },
+      {
+        label: 'a section that does not exist',
+        given: async () => assertUuid<ProductReleaseSectionId>(uuidv4()),
+        code: NotFoundErrorCode.NotFound,
+      },
+    ])(
+      'should refuse the upload, keep no image and delete the stored file when the upload targets $label',
+      async ({ given, code }) => {
+        // Given
+        const sectionId = await given();
+        const deleteFile = vi
+          .spyOn(MinIOClient, 'deleteFile')
+          .mockResolvedValue();
+
+        // When
+        const upload = ProductReleaseApp.uploadSectionImage(
+          sectionId,
+          buildImageUpload()
+        );
+
+        // Then
+        await expect(upload).rejects.toThrow(code);
+        expect(await loadImageIds()).toEqual([]);
+        expect(deleteFile).toHaveBeenCalledExactlyOnceWith(STORED_MINIO_NAME);
+      }
+    );
+
+    it.each([
+      {
+        label: 'an SVG',
+        mimetype: 'image/svg+xml',
+        bytes: SVG_CONTENT,
+      },
+      {
+        label: 'a WebP image',
+        mimetype: 'image/webp',
+        bytes: WEBP_CONTENT,
+      },
+      {
+        label: 'a file whose bytes are not a picture',
+        mimetype: 'image/png',
+        bytes: HTML_CONTENT,
+      },
+    ])('should refuse $label before storing anything', async (data) => {
+      // Given
+      const {
+        sections: [section],
+      } = await givenRelease([null]);
+
+      // When
+      const upload = ProductReleaseApp.uploadSectionImage(
+        section!.id,
+        buildImageUpload({ mimetype: data.mimetype, content: data.bytes })
+      );
+
+      // Then
+      await expect(upload).rejects.toThrow(
+        BadRequestErrorCode.InvalidImageFile
+      );
+      expect(MinIOClient.sendFile).not.toHaveBeenCalled();
+    });
+
+    describe('with an image of the size limit', () => {
+      const consumeUploadedFile = () =>
+        vi.spyOn(MinIOClient, 'sendFile').mockImplementation(async (file) => {
+          for await (const chunk of file.createReadStream()) {
+            void chunk;
+          }
+          return { minioName: STORED_MINIO_NAME };
+        });
+
+      it('should accept an image when its size is exactly the limit', async () => {
+        // Given
+        const {
+          sections: [section],
+        } = await givenRelease([null]);
+        consumeUploadedFile();
+        const image = Buffer.concat([
+          PNG_CONTENT,
+          Buffer.alloc(ProductReleaseImageMaxBytes - PNG_CONTENT.length),
+        ]);
+
+        // When
+        const url = await ProductReleaseApp.uploadSectionImage(
+          section!.id,
+          buildImageUpload({ content: image })
+        );
+
+        // Then
+        const [imageId] = await loadImageIds();
+        expect(url).toBe(productReleaseImageUrl(imageId!));
+      });
+
+      it('should refuse an image and keep no image when it is over the size limit', async () => {
+        // Given
+        const {
+          sections: [section],
+        } = await givenRelease([null]);
+        consumeUploadedFile();
+        vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
+        const oversized = Buffer.concat([
+          PNG_CONTENT,
+          Buffer.alloc(ProductReleaseImageMaxBytes),
+        ]);
+
+        // When
+        const upload = ProductReleaseApp.uploadSectionImage(
+          section!.id,
+          buildImageUpload({ content: oversized })
+        );
+
+        // Then
+        await expect(upload).rejects.toThrow(
+          BadRequestErrorCode.InvalidImageFile
+        );
+        expect(await loadImageIds()).toEqual([]);
+      });
+    });
+  });
+
+  describe('uploadMarketingImage', () => {
+    it('should link the image to the release when every section is shared', async () => {
+      // Given
+      const { release } = await givenRelease([SHARED_AT, SHARED_AT]);
+
+      // When
+      const url = await ProductReleaseApp.uploadMarketingImage(
+        release.id,
+        buildImageUpload()
+      );
+
+      // Then
+      const [imageId] = await loadImageIds();
+      expect(url).toBe(productReleaseImageUrl(imageId!));
+      expect(
+        await TestHelper.productReleaseDocument.loadAll({
+          product_release_id: release.id,
+        })
+      ).toMatchObject([
+        { product_release_id: release.id, document_id: imageId },
+      ]);
+    });
+
+    it('should refuse the image and delete it when the release is published right after the image is linked', async () => {
+      // Given
+      const { release } = await givenRelease([SHARED_AT, SHARED_AT]);
+      const deleteFile = vi
+        .spyOn(MinIOClient, 'deleteFile')
+        .mockResolvedValue();
+      const insertLink = ProductReleaseDomain.insertImageLinkOfFullySharedDraft;
+      vi.spyOn(
+        ProductReleaseDomain,
+        'insertImageLinkOfFullySharedDraft'
+      ).mockImplementation(async (releaseId, documentId) => {
+        const linked = await insertLink(releaseId, documentId);
+        await ProductReleaseDomain.publishFullySharedDraft(releaseId, {
+          title: 'Release',
+          description: 'Description',
+        });
+        return linked;
+      });
+
+      // When
+      const upload = ProductReleaseApp.uploadMarketingImage(
+        release.id,
+        buildImageUpload()
+      );
+
+      // Then
+      await expect(upload).rejects.toThrow(
+        BadRequestErrorCode.ProductReleasePublished
+      );
+      expect(await loadImageIds()).toEqual([]);
+      expect(deleteFile).toHaveBeenCalledExactlyOnceWith(STORED_MINIO_NAME);
+    });
+
+    it('should refuse the image when a section is not shared', async () => {
+      // Given
+      const { release } = await givenRelease([SHARED_AT, null]);
+      vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
+
+      // When
+      const upload = ProductReleaseApp.uploadMarketingImage(
+        release.id,
+        buildImageUpload()
+      );
+
+      // Then
+      await expect(upload).rejects.toThrow(
+        BadRequestErrorCode.ProductReleaseSectionsNotShared
+      );
+      expect(await loadImageIds()).toEqual([]);
+    });
+  });
+
+  describe('updateSection image clean-up', () => {
+    it('should delete the image the saved description no longer shows when a section is saved', async () => {
+      // Given
+      vi.spyOn(MinIOClient, 'deleteFile').mockResolvedValue();
+      const {
+        sections: [section],
+      } = await givenRelease([null]);
+      const keptUrl = await ProductReleaseApp.uploadSectionImage(
+        section!.id,
+        buildImageUpload()
+      );
+      await ProductReleaseApp.uploadSectionImage(
+        section!.id,
+        buildImageUpload()
+      );
+      const [keptId] = extractProductReleaseImageIds(keptUrl);
+
+      // When
+      await ProductReleaseApp.updateSection({
+        id: section!.id,
+        description: `<p><img src="${keptUrl}"></p>`,
+        epicIds: [],
+      });
+
+      // Then
+      expect(await loadImageIds()).toEqual([keptId]);
+    });
+
+    it('should save the description when the image clean-up fails', async () => {
+      // Given
+      const {
+        sections: [section],
+      } = await givenRelease([null]);
+      vi.spyOn(
+        ProductReleaseApp,
+        'deleteSectionImagesMissingFromDescription'
+      ).mockRejectedValue(new Error('clean-up failed'));
+
+      // When
+      const updated = await ProductReleaseApp.updateSection({
+        id: section!.id,
+        description: '<p>Saved</p>',
+        epicIds: [],
+      });
+
+      // Then
+      expect(updated.description).toBe('<p>Saved</p>');
+    });
+  });
+});
+
+describe('sendMonthlyReminder', () => {
+  const cleanups: Cleanup[] = [];
+  const initialSwitch =
+    portalConfig.enabled_emails.public_roadmap_monthly_reminder;
+  let send: ReturnType<typeof mockSend>;
+
+  const mockSend = () =>
+    vi.spyOn(PgBossProducer, 'send').mockResolvedValue('job-id');
+
+  const givenScene = async () => {
+    const scene = await TestHelper.releasesScene.create();
+    cleanups.push(scene.cleanup);
+    return scene;
+  };
+
+  const givenMemberEmail = async (
+    scene: Awaited<ReturnType<typeof givenScene>>,
+    capability: Parameters<typeof TestHelper.releasesScene.createMember>[1]
+  ) => {
+    const userId = await TestHelper.releasesScene.createMember(
+      scene,
+      capability
+    );
+    return (await TestHelper.user.load({ id: userId })).email;
+  };
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(REMINDER_DAY);
+    portalConfig.enabled_emails.public_roadmap_monthly_reminder = true;
+    send = mockSend();
+  });
+
+  afterEach(async () => {
+    vi.useRealTimers();
+    vi.restoreAllMocks();
+    portalConfig.enabled_emails.public_roadmap_monthly_reminder = initialSwitch;
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      await cleanup();
+    }
+  });
+
+  it('should queue the reminder with both links and the emails of the product managers when a marketing manager also has access', async () => {
+    // Given
+    const scene = await givenScene();
+    const productManagerEmail = await givenMemberEmail(
+      scene,
+      ServiceRestriction.ManageOpencti
+    );
+    await givenMemberEmail(scene, ServiceRestriction.ManageMarketing);
+
+    // When
+    await ProductReleaseApp.sendMonthlyReminder();
+
+    // Then
+    expect(send).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledWith(TEAMS_NOTIFICATION_QUEUES.SEND, {
+      event: 'product_release_reminder',
+      payload: {
+        release_link: `${BASE_URL_FRONT}/app/service/xtm_platform_releases/${toGlobalId('ServiceInstance', XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID)}`,
+        roadmap_link: expect.stringMatching(
+          /\/app\/service\/xtm_platform_roadmap\/.+/
+        ),
+        emails: [productManagerEmail],
+      },
+    });
+  });
+
+  it('should log a warning and still queue the reminder when nobody holds a MANAGE capability', async () => {
+    // Given
+    const warn = vi.spyOn(logApp, 'warn').mockReturnThis();
+
+    // When
+    await ProductReleaseApp.sendMonthlyReminder();
+
+    // Then
+    expect(warn).toHaveBeenCalledOnce();
+    expect(send).toHaveBeenCalledWith(
+      TEAMS_NOTIFICATION_QUEUES.SEND,
+      expect.objectContaining({
+        event: 'product_release_reminder',
+        payload: expect.objectContaining({ emails: [] }),
+      })
+    );
+  });
+
+  it('should queue nothing when the reminder switch is off', async () => {
+    // Given
+    portalConfig.enabled_emails.public_roadmap_monthly_reminder = false;
+
+    // When
+    await ProductReleaseApp.sendMonthlyReminder();
+
+    // Then
+    expect(send).not.toHaveBeenCalled();
+  });
+
+  it('should queue nothing when today is not the reminder day', async () => {
+    // Given
+    vi.setSystemTime(NOT_REMINDER_DAY);
+
+    // When
+    await ProductReleaseApp.sendMonthlyReminder();
+
+    // Then
+    expect(send).not.toHaveBeenCalled();
   });
 });

@@ -16,9 +16,22 @@ import NewsFeedItemMetadata, {
 import ProvisionedNewsFeedItem, {
   ProvisionedNewsFeedItemMutator,
 } from '../../src/model/kanel/public/ProvisionedNewsFeedItem';
+import { RequiredPlatformVersions } from '../../src/utils/required-platform-version';
 
 export const TestNewsfeedHelper = {
   newsFeed: {
+    // Returns the function that closes the gates again
+    openProductReleaseGates: (requiredVersion: string): (() => void) => {
+      const original = RequiredPlatformVersions.NewsFeedProductReleaseSupport;
+      RequiredPlatformVersions.NewsFeedProductReleaseSupport = {
+        [PlatformIdentifier.Opencti]: requiredVersion,
+        [PlatformIdentifier.Openaev]: requiredVersion,
+        [PlatformIdentifier.Xtmone]: null,
+      };
+      return () => {
+        RequiredPlatformVersions.NewsFeedProductReleaseSupport = original;
+      };
+    },
     createItem: async (
       data: Partial<NewsFeedItemInitializer>
     ): Promise<NewsFeedItem> => {

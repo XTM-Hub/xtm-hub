@@ -1336,6 +1336,8 @@ export type Mutation = {
   updateSubscription: Maybe<SubscriptionModel>;
   updateVotableFeature: VotableFeature;
   updateVotingRound: VotingRound;
+  uploadProductReleaseMarketingImage: Scalars['String']['output'];
+  uploadProductReleaseSectionImage: Scalars['String']['output'];
   uploadUserPicture: User;
   upsertSaasManagerInstances: SaasManagerSyncResult;
   voteForFeature: Array<VotableFeature>;
@@ -1857,6 +1859,18 @@ export type MutationUpdateVotingRoundArgs = {
 };
 
 
+export type MutationUploadProductReleaseMarketingImageArgs = {
+  document: Scalars['Upload']['input'];
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationUploadProductReleaseSectionImageArgs = {
+  document: Scalars['Upload']['input'];
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationUploadUserPictureArgs = {
   document: Scalars['Upload']['input'];
 };
@@ -1909,7 +1923,9 @@ export enum NewsFeedItemMetadataKey {
   DocumentId = 'document_id',
   ImageAlt = 'image_alt',
   ImageUrl = 'image_url',
+  ProductReleaseId = 'product_release_id',
   ProductVersion = 'product_version',
+  ProductVersions = 'product_versions',
   ReadMinutes = 'read_minutes',
   UrlPath = 'url_path'
 }
@@ -1917,6 +1933,7 @@ export enum NewsFeedItemMetadataKey {
 export enum NewsFeedItemType {
   BlogPost = 'BLOG_POST',
   GithubRelease = 'GITHUB_RELEASE',
+  ProductRelease = 'PRODUCT_RELEASE',
   ResourceCustomDashboard = 'RESOURCE_CUSTOM_DASHBOARD',
   ResourceCustomView = 'RESOURCE_CUSTOM_VIEW',
   ResourceIntegration = 'RESOURCE_INTEGRATION',
@@ -1939,6 +1956,7 @@ export enum NewsFeedUtmContent {
   Integration = 'integration',
   Other = 'other',
   Playbook = 'playbook',
+  ProductRelease = 'product_release',
   Scenario = 'scenario'
 }
 
@@ -4998,6 +5016,22 @@ export type PublishProductReleaseMutationVariables = Exact<{
 
 
 export type PublishProductReleaseMutation = { publishProductRelease: { id: string, title: string | null, description: string | null } };
+
+export type UploadProductReleaseSectionImageMutationVariables = Exact<{
+  id: string;
+  document: any;
+}>;
+
+
+export type UploadProductReleaseSectionImageMutation = { uploadProductReleaseSectionImage: string };
+
+export type UploadProductReleaseMarketingImageMutationVariables = Exact<{
+  id: string;
+  document: any;
+}>;
+
+
+export type UploadProductReleaseMarketingImageMutation = { uploadProductReleaseMarketingImage: string };
 
 export type ShareProductReleaseSectionMutationVariables = Exact<{
   id: string;
@@ -11292,6 +11326,60 @@ export const usePublishProductReleaseMutation = <
 usePublishProductReleaseMutation.getKey = () => ['PublishProductRelease'];
 usePublishProductReleaseMutation.getRootKey = () => ['PublishProductRelease'] as const;
 usePublishProductReleaseMutation.fetcher = (client: GraphQLClient, variables: PublishProductReleaseMutationVariables, headers?: RequestInit['headers']) => fetcher<PublishProductReleaseMutation, PublishProductReleaseMutationVariables>(client, PublishProductReleaseDocument, variables, headers);
+
+export const UploadProductReleaseSectionImageDocument = new TypedDocumentString(`
+    mutation UploadProductReleaseSectionImage($id: ID!, $document: Upload!) {
+  uploadProductReleaseSectionImage(id: $id, document: $document)
+}
+    `);
+
+export const useUploadProductReleaseSectionImageMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<UploadProductReleaseSectionImageMutation, TError, UploadProductReleaseSectionImageMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<UploadProductReleaseSectionImageMutation, TError, UploadProductReleaseSectionImageMutationVariables, TContext>(
+      {
+    mutationKey: ['UploadProductReleaseSectionImage'],
+    mutationFn: (variables?: UploadProductReleaseSectionImageMutationVariables) => fetcher<UploadProductReleaseSectionImageMutation, UploadProductReleaseSectionImageMutationVariables>(client, UploadProductReleaseSectionImageDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+useUploadProductReleaseSectionImageMutation.getKey = () => ['UploadProductReleaseSectionImage'];
+useUploadProductReleaseSectionImageMutation.getRootKey = () => ['UploadProductReleaseSectionImage'] as const;
+useUploadProductReleaseSectionImageMutation.fetcher = (client: GraphQLClient, variables: UploadProductReleaseSectionImageMutationVariables, headers?: RequestInit['headers']) => fetcher<UploadProductReleaseSectionImageMutation, UploadProductReleaseSectionImageMutationVariables>(client, UploadProductReleaseSectionImageDocument, variables, headers);
+
+export const UploadProductReleaseMarketingImageDocument = new TypedDocumentString(`
+    mutation UploadProductReleaseMarketingImage($id: ID!, $document: Upload!) {
+  uploadProductReleaseMarketingImage(id: $id, document: $document)
+}
+    `);
+
+export const useUploadProductReleaseMarketingImageMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<UploadProductReleaseMarketingImageMutation, TError, UploadProductReleaseMarketingImageMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<UploadProductReleaseMarketingImageMutation, TError, UploadProductReleaseMarketingImageMutationVariables, TContext>(
+      {
+    mutationKey: ['UploadProductReleaseMarketingImage'],
+    mutationFn: (variables?: UploadProductReleaseMarketingImageMutationVariables) => fetcher<UploadProductReleaseMarketingImageMutation, UploadProductReleaseMarketingImageMutationVariables>(client, UploadProductReleaseMarketingImageDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+useUploadProductReleaseMarketingImageMutation.getKey = () => ['UploadProductReleaseMarketingImage'];
+useUploadProductReleaseMarketingImageMutation.getRootKey = () => ['UploadProductReleaseMarketingImage'] as const;
+useUploadProductReleaseMarketingImageMutation.fetcher = (client: GraphQLClient, variables: UploadProductReleaseMarketingImageMutationVariables, headers?: RequestInit['headers']) => fetcher<UploadProductReleaseMarketingImageMutation, UploadProductReleaseMarketingImageMutationVariables>(client, UploadProductReleaseMarketingImageDocument, variables, headers);
 
 export const ShareProductReleaseSectionDocument = new TypedDocumentString(`
     mutation ShareProductReleaseSection($id: ID!) {

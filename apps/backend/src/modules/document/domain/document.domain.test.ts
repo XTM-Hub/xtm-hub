@@ -827,41 +827,6 @@ describe('document domain', () => {
     });
   });
 
-  describe('loadDocumentWithMetadataById', () => {
-    it('should load a document with metadata keys', async () => {
-      const inserted = await TestHelper.document.create({
-        name: 'DocMeta2',
-        type: 'meta-type',
-        slug: 'doc-meta2',
-        uploader_id: ADMIN_UUID,
-        uploader_organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
-        status: DocumentStatus.Published,
-      });
-
-      await TestHelper.documentMetadata.create({
-        document_id: inserted.id,
-        key: DocumentMetadataKeyCode.ProductVersion,
-        value: '1.2.3',
-      });
-      const loaded = await DocumentDomain.loadDocumentWithMetadataById(
-        inserted.id,
-        [DocumentMetadataKeyCode.ProductVersion]
-      );
-      expect(loaded).toMatchObject({
-        id: inserted.id,
-        name: 'DocMeta2',
-        product_version: '1.2.3',
-      });
-    });
-
-    it('should return undefined if document does not exist', async () => {
-      const loaded = await DocumentDomain.loadDocumentWithMetadataById(
-        '00000000-0000-0000-0000-000000000000'
-      );
-      expect(loaded).toBeUndefined();
-    });
-  });
-
   describe('loadDocumentsWithMetadataByIds', () => {
     let doc1: Document;
     let doc2: Document;

@@ -3,6 +3,7 @@ import {
   MutationResolvers,
   MutationShareProductReleaseSectionArgs,
   MutationUpdateProductReleaseSectionArgs,
+  MutationUploadProductReleaseSectionImageArgs,
   QueryResolvers,
   Resolvers,
   ServiceRestriction,
@@ -34,11 +35,7 @@ import { ProductReleaseDomain } from './product-release.domain';
 
 const releasesServiceInstance = () => XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID;
 
-const loadSectionOfArgs = ({
-  id,
-}:
-  | MutationUpdateProductReleaseSectionArgs
-  | MutationShareProductReleaseSectionArgs) =>
+const loadSectionOfArgs = ({ id }: { id: string }) =>
   isUuid(id)
     ? ProductReleaseDomain.loadSectionById(
         assertUuid<ProductReleaseSectionId>(id)
@@ -139,6 +136,35 @@ class ProductReleaseMutations {
         description,
         epicIds: epicIds.map((epicId) => extractId(epicId)),
       })
+    );
+
+  @Guarded(
+    allOf(
+      featureFlagGuard(FeatureFlag.ProductRelease),
+      productReleaseSectionWriterGuard<MutationUploadProductReleaseSectionImageArgs>(
+        { serviceInstance: releasesServiceInstance, product: productOfSection }
+      )
+    )
+  )
+  static readonly uploadProductReleaseSectionImage: NonNullable<
+    MutationResolvers['uploadProductReleaseSectionImage']
+  > = (_, { id, document }) =>
+    run(() =>
+      ProductReleaseApp.uploadSectionImage(
+        assertUuid<ProductReleaseSectionId>(id),
+        document
+      )
+    );
+
+  @Guarded(marketingWriterGuard())
+  static readonly uploadProductReleaseMarketingImage: NonNullable<
+    MutationResolvers['uploadProductReleaseMarketingImage']
+  > = (_, { id, document }) =>
+    run(() =>
+      ProductReleaseApp.uploadMarketingImage(
+        assertUuid<ProductReleaseId>(id),
+        document
+      )
     );
 
   @Guarded(marketingWriterGuard())

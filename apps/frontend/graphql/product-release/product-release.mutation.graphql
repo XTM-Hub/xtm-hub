@@ -46,6 +46,14 @@ mutation PublishProductRelease(
   }
 }
 
+mutation UploadProductReleaseSectionImage($id: ID!, $document: Upload!) {
+  uploadProductReleaseSectionImage(id: $id, document: $document)
+}
+
+mutation UploadProductReleaseMarketingImage($id: ID!, $document: Upload!) {
+  uploadProductReleaseMarketingImage(id: $id, document: $document)
+}
+
 mutation ShareProductReleaseSection($id: ID!) {
   shareProductReleaseSection(id: $id) {
     ...ProductReleaseSectionFields

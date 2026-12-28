@@ -6,6 +6,7 @@ import { DocumentId } from '../../../model/kanel/public/Document';
 import { ServiceInstanceId } from '../../../model/kanel/public/ServiceInstance';
 import { DocumentApp } from '../../../modules/document/document.app';
 import { DocumentDomain } from '../../../modules/document/domain/document.domain';
+import { PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE } from '../../../modules/product-release/product-release.const';
 import { ServiceInstanceDomain } from '../../../modules/service/instance/service-instance.domain';
 import { MinIOClient } from '../../../thirdparty/minio/client';
 import { logApp } from '../../../utils/app-logger.util';
@@ -123,7 +124,10 @@ export const documentVisualizeEndpoint = (app: Application) => {
           { publishedOnly: true }
         );
 
-        if (!document?.mime_type?.startsWith('image/')) {
+        if (
+          !document?.mime_type?.startsWith('image/') ||
+          document.type === PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE
+        ) {
           logApp.warn(
             `Document not found. Required documentId: ${documentId}`,
             { path: req.originalUrl, user_agent: req.get('user-agent') }

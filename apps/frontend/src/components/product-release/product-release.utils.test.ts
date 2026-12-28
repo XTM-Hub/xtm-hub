@@ -11,6 +11,8 @@ import { describe, expect, it } from 'vitest';
 
 const OWN_ORIGIN = 'https://hub.filigran.io';
 const OWN_IMAGE_PATH = '/document/images/service-1/document-1';
+const RELEASE_IMAGE_PATH =
+  '/productRelease/images/RG9jdW1lbnQ6N2IyZTNjNGQtNWU2Zi00YTcwLThjOGQtOWUwZjFhMmIzYzRk';
 
 describe('editableProductsOf', () => {
   it('should return the products of the sections whose manage capability the user holds when the user holds some of them', () => {
@@ -62,6 +64,16 @@ describe('sanitizeSectionDescription', () => {
     {
       content: 'a foreign image',
       html: '<p>Text<img src="https://evil.example/image.png"></p>',
+      expected: '<p>Text</p>',
+    },
+    {
+      content: 'an image of the release route that is not a document id',
+      html: '<p>Text<img src="/productRelease/images/not-a-uuid"></p>',
+      expected: '<p>Text</p>',
+    },
+    {
+      content: 'an image of the release route on a foreign origin',
+      html: `<p>Text<img src="https://evil.example${RELEASE_IMAGE_PATH}"></p>`,
       expected: '<p>Text</p>',
     },
     {
@@ -125,6 +137,14 @@ describe('sanitizeSectionDescription', () => {
     {
       content: 'a relative image from our image route',
       html: `<p><img src="${OWN_IMAGE_PATH}" alt="Screenshot" title="Tip" width="120" height="80"></p>`,
+    },
+    {
+      content: 'a relative image from the release image route',
+      html: `<p><img src="${RELEASE_IMAGE_PATH}" alt="Screenshot"></p>`,
+    },
+    {
+      content: 'an image from the release image route on our origin',
+      html: `<p><img src="${OWN_ORIGIN}${RELEASE_IMAGE_PATH}" alt="Screenshot"></p>`,
     },
     {
       content: 'an image from our image route on our origin',

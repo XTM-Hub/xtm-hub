@@ -1,11 +1,15 @@
+import { randomUUID } from 'crypto';
 import { Knex } from 'knex';
+import { pipeline, Transform } from 'stream';
 import {
   FiligranProduct,
   ProductReleaseConnection,
   ProductReleaseStatus,
   QueryProductReleasesArgs,
+  ServiceDefinitionIdentifier,
   ServiceRestriction,
 } from '../../__generated__/resolvers-types';
+import portalConfig from '../../config';
 import { withTransaction } from '../../context/database.context';
 import { requestContext } from '../../context/request.context';
 import { DocumentId } from '../../model/kanel/public/Document';
@@ -17,6 +21,7 @@ import ProductReleaseSection, {
   ProductReleaseSectionId,
 } from '../../model/kanel/public/ProductReleaseSection';
 import { XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID } from '../../portal.const';
+import { buildServiceLink } from '../../server/mail-service';
 import { PgBossProducer } from '../../thirdparty/pgboss/producer';
 import {
   TEAMS_NOTIFICATION_QUEUES,
@@ -30,21 +35,30 @@ import {
   NotFoundErrorCode,
   UnknownErrorCode,
 } from '../../utils/error/error.code';
+import { isRoadmapReminderDay } from '../../utils/roadmap-reminder.util';
 import { isUuid } from '../../utils/uuid.util';
 import { DocumentHelper } from '../document/document.helper';
+import {
+  DocumentUploadsHelper,
+  Upload,
+} from '../document/document.uploads.helper';
 import { DocumentDomain } from '../document/domain/document.domain';
 import { ManageProductVersionApp } from '../manage-product-version/manage-product-version.app';
 import { ManageProductVersionDomain } from '../manage-product-version/manage-product-version.domain';
+import { NewsFeedApp } from '../news-feed/news-feed.app';
 import { UserServiceDomain } from '../user-service/user-service.domain';
 import { EpicApp } from '../xtm-platform-roadmap/epic.app';
 import {
   PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE,
   ProductReleaseDescriptionMaxLength,
   ProductReleaseFirstShareBaselineVersion,
+  ProductReleaseImageExtensions,
+  ProductReleaseImageMaxBytes,
   ProductReleaseProduct,
   ProductReleaseProducts,
   ProductReleaseSectionDescriptionMaxLength,
   ProductReleaseTitleMaxLength,
+  ProductReleaseWriteCapabilities,
 } from './product-release.const';
 import {
   ProductReleaseDomain,
@@ -57,6 +71,7 @@ import {
   buildTeamsChannelUrl,
   extractProductReleaseImageIds,
   hasDescriptionContent,
+  productReleaseImageUrl,
   sanitizeSectionDescription,
   toAbsoluteImageSources,
 } from './product-release.helper';
@@ -144,6 +159,81 @@ const loadMarketingRefusalCode = async (id: ProductReleaseId) => {
     : BadRequestErrorCode.ProductReleaseSectionsNotShared;
 };
 
+const limitUploadSize = (upload: Upload, maxBytes: number): Upload => {
+  const createReadStream = () => {
+    let received = 0;
+    const limiter = new Transform({
+      transform(chunk: Buffer, _encoding, callback) {
+        received += chunk.length;
+        callback(
+          received > maxBytes
+            ? new Error(BadRequestErrorCode.InvalidImageFile)
+            : null,
+          chunk
+        );
+      },
+    });
+    return pipeline(upload.file.createReadStream(), limiter, () => undefined);
+  };
+  return { ...upload, file: { ...upload.file, createReadStream } };
+};
+
+const withGeneratedFileName = (upload: Upload): Upload => ({
+  ...upload,
+  file: {
+    ...upload.file,
+    filename: `${randomUUID()}.${ProductReleaseImageExtensions[upload.file.mimetype]}`,
+  },
+});
+
+const loadSectionRefusalCode = async (id: ProductReleaseSectionId) =>
+  (await ProductReleaseDomain.loadSectionById(id))
+    ? BadRequestErrorCode.ProductReleaseSectionShared
+    : NotFoundErrorCode.NotFound;
+
+const uploadImage = async (
+  upload: Upload,
+  insertLink: (documentId: DocumentId) => Promise<boolean>,
+  isOwnerOpen: () => Promise<boolean>,
+  loadRefusalCode: () => Promise<string>
+): Promise<string> => {
+  await DocumentUploadsHelper.assertPictureUploads(upload);
+  if (!Object.hasOwn(ProductReleaseImageExtensions, upload.file.mimetype)) {
+    throw new Error(BadRequestErrorCode.InvalidImageFile);
+  }
+  const storedUpload = withGeneratedFileName(
+    limitUploadSize(upload, ProductReleaseImageMaxBytes)
+  );
+  const minioName = await DocumentHelper.storeUploadedFile(
+    storedUpload,
+    XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID
+  );
+  let documentId: DocumentId;
+  try {
+    documentId = await withTransaction(async () => {
+      const document = await DocumentHelper.createUploadedDocument(
+        storedUpload,
+        XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID,
+        minioName,
+        PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE
+      );
+      if (!(await insertLink(document.id))) {
+        throw new Error(await loadRefusalCode());
+      }
+      return document.id;
+    });
+  } catch (error) {
+    await DocumentHelper.deleteObsoleteFiles([minioName]);
+    throw error;
+  }
+  if (!(await isOwnerOpen())) {
+    await DocumentDomain.deleteDocuments([documentId]);
+    await DocumentHelper.deleteObsoleteFiles([minioName]);
+    throw new Error(await loadRefusalCode());
+  }
+  return productReleaseImageUrl(documentId);
+};
+
 // S3 deletions cannot be rolled back, so they run once the transaction is committed
 const deleteRemovedReleaseImages = async (id: ProductReleaseId) => {
   try {
@@ -152,6 +242,17 @@ const deleteRemovedReleaseImages = async (id: ProductReleaseId) => {
     logApp.error('Unable to delete the images removed from a release', {
       error,
       productReleaseId: id,
+    });
+  }
+};
+
+const deleteRemovedSectionImages = async (id: ProductReleaseSectionId) => {
+  try {
+    await ProductReleaseApp.deleteSectionImagesMissingFromDescription(id);
+  } catch (error) {
+    logApp.error('Unable to delete the images removed from a section', {
+      error,
+      sectionId: id,
     });
   }
 };
@@ -177,6 +278,46 @@ export type ProductReleaseModelConnection = Omit<
 export const ProductReleaseApp = {
   loadDraftProductRelease: (): Promise<ProductReleaseModel | undefined> =>
     ProductReleaseDomain.loadDraftProductRelease(),
+
+  sendMonthlyReminder: async (): Promise<void> => {
+    if (!portalConfig.enabled_emails.public_roadmap_monthly_reminder) {
+      logApp.info('Product release monthly reminder is disabled, skipping');
+      return;
+    }
+    if (!isRoadmapReminderDay(new Date())) {
+      return;
+    }
+    const roadmapLink = await EpicApp.loadRoadmapLink();
+    if (!roadmapLink) {
+      logApp.error(
+        'Public roadmap service instance not found, skipping product release monthly reminder'
+      );
+      return;
+    }
+    const emails = await UserServiceDomain.loadUserEmailsByServiceCapabilities(
+      XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID,
+      ProductReleaseWriteCapabilities
+    );
+    if (emails.length === 0) {
+      logApp.warn(
+        '[PRODUCT RELEASE] No product manager to tag in the monthly reminder'
+      );
+    }
+    await PgBossProducer.send<
+      TeamsNotificationJobData<'product_release_reminder'>
+    >(TEAMS_NOTIFICATION_QUEUES.SEND, {
+      event: 'product_release_reminder',
+      payload: {
+        release_link: buildServiceLink({
+          serviceDefinitionIdentifier:
+            ServiceDefinitionIdentifier.XtmPlatformReleases,
+          serviceInstanceId: XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID,
+        }),
+        roadmap_link: roadmapLink,
+        emails,
+      },
+    });
+  },
 
   loadPublishedProductReleases: (
     args: QueryProductReleasesArgs
@@ -230,19 +371,14 @@ export const ProductReleaseApp = {
         BadRequestErrorCode.ProductReleaseSectionDescriptionTooLong
       );
     }
-    return withTransaction(async () => {
+    const updated = await withTransaction(async () => {
       const updated =
         await ProductReleaseDomain.updateEditableSectionDescription(
           id,
           sanitized
         );
       if (!updated) {
-        const section = await ProductReleaseDomain.loadSectionById(id);
-        throw new Error(
-          section
-            ? BadRequestErrorCode.ProductReleaseSectionShared
-            : NotFoundErrorCode.NotFound
-        );
+        throw new Error(await loadSectionRefusalCode(id));
       }
       const selectedEpicIds = await validateProductReleaseSectionEpicIds(
         updated,
@@ -251,7 +387,27 @@ export const ProductReleaseApp = {
       await ProductReleaseDomain.replaceSectionEpics(id, selectedEpicIds);
       return updated;
     });
+    await deleteRemovedSectionImages(id);
+    return updated;
   },
+
+  uploadSectionImage: (id: ProductReleaseSectionId, upload: Upload) =>
+    uploadImage(
+      upload,
+      (documentId) =>
+        ProductReleaseDomain.insertImageLinkOfEditableSection(id, documentId),
+      () => ProductReleaseDomain.checkSectionIsEditable(id),
+      () => loadSectionRefusalCode(id)
+    ),
+
+  uploadMarketingImage: (id: ProductReleaseId, upload: Upload) =>
+    uploadImage(
+      upload,
+      (documentId) =>
+        ProductReleaseDomain.insertImageLinkOfFullySharedDraft(id, documentId),
+      () => ProductReleaseDomain.checkReleaseIsFullySharedDraft(id),
+      () => loadMarketingRefusalCode(id)
+    ),
 
   updateMarketing: async ({
     id,
@@ -292,6 +448,15 @@ export const ProductReleaseApp = {
       if (!productRelease) {
         throw new Error(await loadMarketingRefusalCode(id));
       }
+      if (!productRelease.external_published_at) {
+        throw new Error(UnknownErrorCode.UnknownError);
+      }
+      await NewsFeedApp.createProductReleaseNewsFeedItems({
+        productReleaseId: id,
+        title,
+        publishedAt: productRelease.external_published_at,
+        productVersions: await ProductReleaseDomain.loadVersionsByReleaseId(id),
+      });
       await PgBossProducer.send<
         TeamsNotificationJobData<'product_release_published'>
       >(TEAMS_NOTIFICATION_QUEUES.SEND, {

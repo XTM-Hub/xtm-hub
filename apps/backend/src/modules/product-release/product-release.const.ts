@@ -49,3 +49,11 @@ export const ProductReleaseDescriptionMaxLength = 60_000;
 export const PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE = 'product_release_image';
 
 export const PRODUCT_RELEASE_IMAGE_PATH = '/productRelease/images';
+
+export const ProductReleaseImageMaxBytes = 5 * 1024 * 1024;
+
+export const ProductReleaseImageExtensions: Readonly<Record<string, string>> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/gif': 'gif',
+};

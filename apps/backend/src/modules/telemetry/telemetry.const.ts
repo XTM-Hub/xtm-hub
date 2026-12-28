@@ -30,6 +30,7 @@ export enum TelemetryTargetProduct {
 export enum TelemetryNewsFeedItemType {
   BLOG_POST = 'blog-post',
   GITHUB_RELEASE = 'github-release',
+  PRODUCT_RELEASE = 'product-release',
 }
 
 export enum TelemetryOrganizationType {

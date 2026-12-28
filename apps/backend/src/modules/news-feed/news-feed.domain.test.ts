@@ -314,6 +314,54 @@ describe('newsFeedDomain', () => {
       });
     });
 
+    describe('with a product release required version', () => {
+      let closeGates: (() => void) | undefined;
+
+      afterEach(() => {
+        closeGates?.();
+      });
+
+      it.each([PlatformIdentifier.Opencti, PlatformIdentifier.Openaev])(
+        'should not list the product release type for %s while its gate is closed',
+        (platformIdentifier) => {
+          // When
+          const result = NewsFeedDomain.loadAvailableNewsFeedTypes(
+            platformIdentifier,
+            '99.0.0'
+          );
+
+          // Then
+          expect(result).not.toContain(NewsFeedItemType.ProductRelease);
+        }
+      );
+
+      it.each([
+        [PlatformIdentifier.Opencti, '7.270101.0', true],
+        [PlatformIdentifier.Openaev, '7.270101.0', true],
+        [PlatformIdentifier.Opencti, '7.261231.0', false],
+        [PlatformIdentifier.Opencti, '7.270101.0-lts.1', false],
+        [PlatformIdentifier.Xtmone, '99.0.0', false],
+      ])(
+        'should list the product release type for %s %s when the gate is open: %s',
+        (platformIdentifier, version, expected) => {
+          // Given
+          closeGates =
+            TestHelper.newsFeed.openProductReleaseGates('7.270101.0');
+
+          // When
+          const result = NewsFeedDomain.loadAvailableNewsFeedTypes(
+            platformIdentifier,
+            version
+          );
+
+          // Then
+          expect(result.includes(NewsFeedItemType.ProductRelease)).toBe(
+            expected
+          );
+        }
+      );
+    });
+
     it('should return empty array for a platform with no configured news feed types', () => {
       const result = NewsFeedDomain.loadAvailableNewsFeedTypes(
         'UnknownIdentifier' as PlatformIdentifier
@@ -1467,6 +1515,27 @@ describe('newsFeedDomain', () => {
         ).toBeUndefined();
       }
     );
+
+    it('should delete an expired product release item', async () => {
+      // Given
+      const item = await TestHelper.newsFeed.createItem({
+        type: NewsFeedItemType.ProductRelease,
+        platform_identifier: PlatformIdentifier.Opencti,
+        title: 'December release',
+        creation_date: monthsAgo(7),
+      });
+
+      // When
+      const deletedCount = await NewsFeedDomain.deleteNewsFeedItemsOlderThan(
+        monthsAgo(6)
+      );
+
+      // Then
+      expect(deletedCount).toBe(1);
+      expect(
+        await TestHelper.newsFeed.loadFirstItem({ id: item.id })
+      ).toBeUndefined();
+    });
 
     describe('blog posts', () => {
       const createExpiredBlogPost = (

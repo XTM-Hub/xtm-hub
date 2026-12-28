@@ -1047,6 +1047,10 @@ export const DocumentApp = {
     return { resources };
   },
 
+  /**
+   * The document, on its own service instance when that instance is visible to the caller. Unpublished only to
+   * someone allowed to see them there: a platform admin, or a holder of UPLOAD.
+   */
   loadReadableDocument: async (
     documentId: DocumentId,
     serviceInstanceId: ServiceInstanceId
@@ -1086,13 +1090,14 @@ export const DocumentApp = {
    * Records a share of the document and returns it with its counters. The share counter is public and the mutation
    * needs no session, so an address counts one share per document per hour: later calls return the document without
    * counting. The address comes from the request context, which holds the Express `req.ip` on `/graphql-api` and
-   * `/graphql-sse` alike.
+   * `/graphql-sse` alike. A document the caller may not see (unpublished, or on a service instance hidden from them)
+   * answers like one that does not exist, before anything is counted.
    */
   shareDocument: async (documentId: DocumentId) => {
-    const document = await DocumentDomain.loadDocumentWithMetadataById(
-      documentId,
-      []
-    );
+    const document = await DocumentDomain.loadShareableDocumentById(documentId);
+    if (!document || document.type === PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE) {
+      throw new Error(ErrorCode.DocumentNotFound);
+    }
     const documentWithCounters =
       await DocumentHelper.updateDocumentWithCounters(document);
     const { user, ip } = requestContext.get() ?? {};

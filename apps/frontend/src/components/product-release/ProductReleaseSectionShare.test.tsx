@@ -58,12 +58,14 @@ const READY = {
 const renderShare = ({
   overrides = {},
   editable = true,
+  isUploadingImage = false,
   beforeShare = vi.fn().mockResolvedValue(true),
   queryClient,
 }: {
   queryClient?: QueryClient;
   overrides?: Parameters<typeof makeSection>[1];
   editable?: boolean;
+  isUploadingImage?: boolean;
   beforeShare?: () => Promise<boolean>;
 } = {}) => {
   const section = makeSection(FiligranProduct.Opencti, overrides);
@@ -73,6 +75,7 @@ const renderShare = ({
       editable={editable}
       description={section.description}
       epicCount={section.epics.length}
+      isUploadingImage={isUploadingImage}
       beforeShare={beforeShare}
     />,
     { queryClient }
@@ -255,6 +258,14 @@ describe('ProductReleaseSectionShare', () => {
       expect(screen.getByRole('button', { name: SHARE })).toBeDisabled();
     }
   );
+
+  it('should disable the share button when an image is uploading', () => {
+    // When
+    renderShare({ overrides: READY, isUploadingImage: true });
+
+    // Then
+    expect(screen.getByRole('button', { name: SHARE })).toBeDisabled();
+  });
 
   it('should not offer to share when the user cannot edit the section', () => {
     // When
