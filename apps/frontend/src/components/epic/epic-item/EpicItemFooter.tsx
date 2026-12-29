@@ -1,6 +1,6 @@
 import { EditionTypeMapping } from '@/components/epic/epic-item/EditionTypeMapping';
-import { FiligranProductMapping } from '@/components/epic/epic-item/FiligranProductMapping';
 import { sortFiligranProducts } from '@/components/epic/filigran-products';
+import { FiligranProductMapping } from '@/utils/filigran-product';
 import { Chip } from '@filigran/design-system';
 import { EditionType, EpicFieldsFragment, EpicType } from '@graphql/generated';
 import { ReactNode } from 'react';

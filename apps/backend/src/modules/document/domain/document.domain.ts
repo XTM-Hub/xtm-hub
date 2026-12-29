@@ -6,7 +6,6 @@ import {
   DocumentStatus,
   FeatureFlag,
   IntegrationType,
-  Organization,
   QueryDocumentsArgs,
   UpdateDocumentInput,
 } from '../../../__generated__/resolvers-types';
@@ -18,7 +17,7 @@ import {
 } from '../../../model/kanel/public/Document';
 import ServiceDefinition from '../../../model/kanel/public/ServiceDefinition';
 import { ServiceInstanceId } from '../../../model/kanel/public/ServiceInstance';
-import User, { UserId } from '../../../model/kanel/public/User';
+import { UserId } from '../../../model/kanel/public/User';
 import { UnknownErrorCode } from '../../../utils/error/error.code';
 import { isFeatureEnabled } from '../../../utils/feature-flag.util';
 import { omit } from '../../../utils/utils';
@@ -28,7 +27,7 @@ import {
   INTEGRATION_CONNECTOR_V2_METADATA_KEYS,
   OPENCTI_INTEGRATION_DOCUMENT_TYPE,
 } from '../../shareable-resource/opencti/integration/integration.model';
-import { Document, DOCUMENT_TYPE, WithDocumentId } from '../document.helper';
+import { Document, DOCUMENT_TYPE } from '../document.helper';
 
 import { requestContext } from '../../../context/request.context';
 import { OrganizationId } from '../../../model/kanel/public/Organization';
@@ -54,7 +53,11 @@ import {
   TAG_LATEST,
   TAG_LATEST_LTS,
 } from '../../shareable-resource/manifest-fragment/manifest-fragment.helper';
-import { DocumentListOptions } from '../document.model';
+import {
+  DocumentListOptions,
+  DocumentUploaderModel,
+  DocumentUploaderOrganizationModel,
+} from '../document.model';
 import { isUserRestrictedToPublishedDocument } from '../document.security';
 import {
   DocumentMetadataDomain,
@@ -231,20 +234,22 @@ export const DocumentDomain = {
       .first();
   },
 
-  loadDocumentWithMetadataById: async <T extends Document>(
-    id: string,
-    include_metadata: DocumentMetadataKeyCode[] = []
-  ): Promise<T> => {
-    const document = await db<T>('Document')
-      .where('Document.id', '=', id)
+  /**
+   * The document, once published and on a service instance the caller of the request may see: a public one, one
+   * the selected organization of the user subscribes to, or any one for a platform admin. A caller without a
+   * session only sees public ones. A document with no service instance is never returned: the service instance
+   * restriction lets it through, having none to check.
+   */
+  loadShareableDocumentById: async (
+    id: DocumentId
+  ): Promise<Document | undefined> =>
+    db<Document>('Document')
       .select('Document.*')
-      .first();
-
-    return DocumentMetadataDomain.hydrateMetadataOne(
-      document,
-      include_metadata
-    );
-  },
+      .where('Document.id', '=', id)
+      .whereNotNull('Document.service_instance_id')
+      .tap(restrictDocumentToPublished)
+      .tap(restrictDocumentToAccessibleServiceInstanceUnlessAdminPlatform)
+      .first(),
 
   loadDocumentsWithMetadataByIds: async <T extends Document>(
     ids: string[],
@@ -312,34 +317,48 @@ export const DocumentDomain = {
 
   buildUploaderQuery: (documentIds: readonly string[]) => {
     // eslint-disable-next-line local/table-owner
-    return db<WithDocumentId<User>>('User')
+    return db<DocumentUploaderModel>('User')
       .leftJoin('Document', 'Document.uploader_id', 'User.id')
       .whereIn('Document.id', documentIds)
-      .select('User.*', 'Document.id as _document_id');
+      .select(
+        'User.id',
+        'User.first_name',
+        'User.last_name',
+        'User.picture',
+        'Document.id as _document_id',
+        'Document.service_instance_id as _service_instance_id',
+        'Document.uploader_organization_id as _uploader_organization_id'
+      );
   },
 
   loadUploader: async (
     documentId: string
-  ): Promise<WithDocumentId<User> | undefined> => {
+  ): Promise<DocumentUploaderModel | undefined> => {
     const rows = await DocumentDomain.buildUploaderQuery([documentId]);
     return rows[0];
   },
 
   buildUploaderOrganizationQuery: (documentIds: readonly string[]) => {
     // eslint-disable-next-line local/table-owner
-    return db<WithDocumentId<Organization>>('Organization')
+    return db<DocumentUploaderOrganizationModel>('Organization')
       .leftJoin(
         'Document',
         'Document.uploader_organization_id',
         'Organization.id'
       )
       .whereIn('Document.id', documentIds)
-      .select('Organization.*', 'Document.id as _document_id');
+      .select(
+        'Organization.id',
+        'Organization.name',
+        'Organization.personal_space',
+        'Document.id as _document_id',
+        'Document.service_instance_id as _service_instance_id'
+      );
   },
 
   loadUploaderOrganization: async (
     documentId: string
-  ): Promise<WithDocumentId<Organization> | undefined> => {
+  ): Promise<DocumentUploaderOrganizationModel | undefined> => {
     const rows = await DocumentDomain.buildUploaderOrganizationQuery([
       documentId,
     ]);
@@ -660,6 +679,13 @@ export const DocumentDomain = {
     await db<Document>('Document').whereIn('id', ids).delete();
   },
 
+  deleteDocumentsWhereIdIn: (
+    documentIds: Knex.QueryBuilder
+  ): Promise<Pick<Document, 'id' | 'minio_name'>[]> =>
+    db<Document>('Document')
+      .whereIn('id', documentIds)
+      .delete(['id', 'minio_name']),
+
   loadNewestDocuments: async (
     limit: number,
     include_metadata: DocumentMetadataKeyCode[] = [],
@@ -697,7 +723,9 @@ export const DocumentDomain = {
     // eslint-disable-next-line local/table-owner
     const deployCounts = db('OneClickDeployment')
       .select('resource_id')
-      .count('* as deploy_count')
+      // One platform tenant counts once: repeated deployments cannot push a document up the ranking.
+      // A row value with a NULL tenant is still non-null, so a platform without tenant counts as one
+      .select(dbRaw('count(DISTINCT (platform_id, tenant_id)) as deploy_count'))
       .modify((qb) => {
         if (documentTypes?.length) {
           qb.whereIn(

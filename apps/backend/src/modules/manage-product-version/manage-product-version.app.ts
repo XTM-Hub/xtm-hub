@@ -115,6 +115,16 @@ export const ManageProductVersionApp = {
     });
   },
 
+  loadProductVersionsAfterVersion: (
+    product: FiligranProduct,
+    { afterVersion, until }: { afterVersion: string; until: Date }
+  ): Promise<ProductVersion[]> =>
+    ManageProductVersionDomain.loadProductVersionsAfterVersion(product, {
+      afterVersionPadded:
+        ManifestFragmentHelper.validateAndFormatManifestVersion(afterVersion),
+      until,
+    }),
+
   loadRegisteredProductVersions: async (
     product: PlatformIdentifier,
     search?: string | null

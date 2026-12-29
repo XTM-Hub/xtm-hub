@@ -1,9 +1,13 @@
 import { Resolvers } from '../../../__generated__/resolvers-types';
 import { OrganizationId } from '../../../model/kanel/public/Organization';
+import { ROLE_REQUIREMENTS_NOT_MET_MESSAGE } from '../../../security/directive-graphql/directive.model';
 import { getErrorMessage } from '../../../utils/error/error-guard.util';
 import { UnknownErrorCode } from '../../../utils/error/error.code';
 import { mapToGraphQLError } from '../../../utils/error/error.mapping';
-import { StillReferencedError } from '../../../utils/error/error.util';
+import {
+  ForbiddenAccess,
+  StillReferencedError,
+} from '../../../utils/error/error.util';
 import { createRelayIdScalar } from '../../../utils/scalar.util';
 import { UserDomain } from '../user/user-domain/user.domain';
 import { OrganizationApp } from './organization.app';
@@ -20,6 +24,14 @@ const resolvers: Resolvers = {
       context.dataLoaders.organization.membersCountByOrganizationIdLoader.load(
         id as OrganizationId
       ),
+  },
+  OrganizationMember: {
+    status: async ({ status, canReadStatus }) => {
+      if (!(await canReadStatus())) {
+        throw ForbiddenAccess(ROLE_REQUIREMENTS_NOT_MET_MESSAGE);
+      }
+      return status;
+    },
   },
   Query: {
     organization: async (_, { id }) =>

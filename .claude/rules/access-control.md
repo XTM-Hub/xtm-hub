@@ -26,7 +26,7 @@ mechanisms coexist while modules migrate:
 | Mechanism | Where | Used by |
 | --- | --- | --- |
 | `@Public()` / `@Guarded(guard)` on the resolver | `src/security/guarded/` | Migrated modules (`solution-category`, `telemetry`, `manage-product-version`, `subscription`, `news-feed`, `user-service`, `user-service-capability`, `api-token`, `saas-manager-instance`, `service`, `deployment`, `feature-voting`, `product-release`, `xtm-platform-roadmap` for `activeUnfinishedEpics` only, `user`; its four subscriptions keep `@auth`) |
-| `@auth`, `@service_capa`, `@system_token`, `@platform_token` in the `.graphql` file | `src/security/directive-graphql/` | Every other module. A field with no directive is public there |
+| `@auth`, `@service_capa`, `@system_token`, `@platform_token` in the `.graphql` file | `src/security/directive-graphql/` | Every other module. A field with no directive can still be guarded by its field resolver (`OrganizationMember.status`); with neither, it is public there |
 
 **An operation has a directive or a decorator, never both.** Migrating an operation removes its directive in the same
 pull request.
@@ -67,9 +67,10 @@ export default resolvers;
 - A user's memberships and capabilities are read from the session. Removing or demoting a member takes effect when
   `updateUserSession` or `destroyUserSessions` rewrites their sessions: a guard sees no change before that, and those
   helpers log a store error without failing the request.
-- A namespace type (a root field returning `{}`, such as `sendTelemetryEvent`) is guarded on its root field only,
-  and only while nothing else reaches that type (field, union or interface). Each one needs its own reachability
-  test, as in `telemetry.access.test.ts`.
+- A namespace type (a root field returning `{}`, such as `sendTelemetryEvent`) has a root field that is only a login
+  gate; each sub-field declares its own guard when its access differs. The root is guarded only while nothing else
+  reaches that type (field, union or interface). Each one needs its own reachability test, as in
+  `telemetry.access.test.ts`.
 
 ## Guards
 
@@ -219,6 +220,21 @@ static readonly consumeProvisionedNewsFeedItems: NonNullable<MutationResolvers['
     return NewsFeedApp.consumeProvisionedNewsFeedItems({ registration });
   };
 ```
+
+## REST endpoints
+
+REST endpoints have no `@Guarded` yet. In the meantime, `GET /productRelease/images/:documentId`, where `documentId` is
+the Relay-encoded id of the document (`src/server/endpoints/product-release-image/`), declares its guards like a
+resolver would and evaluates them with their own `principalFrom` and `runGuard`
+(`src/security/guarded/guarded.decorator.ts`), with no lookup of its own of the session, the token or the capabilities:
+with the `x-xtm-hub-token` header it uses `systemCallerGuard([PortalCapability.ReadProductReleaseImages])`, a system
+scope with no `CapabilityPortal` row. Without it, the guard follows the status of the image's release: published, a
+public service instance or a member of a subscribed organization (`anyOf(publicServiceInstance, subscribedGuard)` on the
+releases service); draft or none, the `serviceGuard` of the releases service with `ProductReleaseReadCapabilities`
+(`src/modules/product-release/product-release.const.ts`). A refused anonymous principal answers 401, any other refusal
+404. `/document/visualize`, `/document/get` and the `document` query never serve a release image:
+`DocumentApp.loadReadableDocument` answers `DocumentNotFound` for one, as `incrementShareNumberDocument` does, and
+`/document/images` answers 404.
 
 ## Personal API tokens
 

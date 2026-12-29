@@ -16,7 +16,10 @@ import { securityGuard } from '../../../security/guard';
 import { ErrorCode } from '../../../utils/error/error.code';
 import { NotFoundError } from '../../../utils/error/error.util';
 import { DocumentHelper } from '../../document/document.helper';
-import { Upload } from '../../document/document.uploads.helper';
+import {
+  DocumentUploadsHelper,
+  Upload,
+} from '../../document/document.uploads.helper';
 import { ServiceInstanceDomain } from './service-instance.domain';
 
 export const ServiceInstanceApp = {
@@ -43,6 +46,11 @@ export const ServiceInstanceApp = {
     document: Upload,
     isLogo: boolean
   ): Promise<ServiceInstance> => {
+    // Waits for the file to be received, then refuses a picture that does not match its declared type, before anything
+    // is stored. A null or undefined upload returns early there and gets DocumentFileMissing below; an upload that
+    // resolved without a file is refused with InvalidImageFile by the helper
+    await DocumentUploadsHelper.assertPictureUploads(document);
+
     const updatedServiceInstance = await withTransaction(async () => {
       const uploadedDocument = await DocumentHelper.uploadNewFile(
         document,

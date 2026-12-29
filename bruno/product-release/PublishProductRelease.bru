@@ -1,0 +1,59 @@
+meta {
+  name: PublishProductRelease
+  type: graphql
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/graphql-api
+  body: graphql
+  auth: inherit
+}
+
+headers {
+  cookie: {{cookie}}
+}
+
+body:graphql {
+  mutation PublishProductRelease(
+    $id: ID!
+    $title: String!
+    $description: String!
+  ) {
+    publishProductRelease(
+      id: $id
+      title: $title
+      description: $description
+    ) {
+      id
+      title
+      description
+      date
+    }
+  }
+}
+
+body:graphql:vars {
+  {
+    "id": "",
+    "title": "December release",
+    "description": "## What is new"
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
+
+docs {
+  Ensure cookie is defined in environment.
+  Set id to the id answered by draftProductRelease.
+  Requires the PRODUCT_RELEASE feature flag, and a platform admin or a member holding MANAGE_MARKETING on the
+  XTM Platform Releases service.
+  Saves the title and the Markdown description and publishes the draft once every section is shared, then sends the
+  product_release_published event through the notification webhook, which posts in the Slack announcements channel.
+  Refused with PRODUCT_RELEASE_MARKETING_INCOMPLETE when the title or the description is blank, and with
+  PRODUCT_RELEASE_TITLE_TOO_LONG over 160 characters, PRODUCT_RELEASE_DESCRIPTION_TOO_LONG over 60,000,
+  PRODUCT_RELEASE_SECTIONS_NOT_SHARED while a section is not shared, PRODUCT_RELEASE_PUBLISHED once published.
+}

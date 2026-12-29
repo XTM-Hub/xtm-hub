@@ -8,6 +8,7 @@ import { integrationCsvExportEndpoint } from './integration-csv-export/integrati
 import { manifestEndpoint } from './manifest/manifest-endpoint';
 import { newsFeedBlogpostSyncEndpoint } from './news-feed-blogpost-sync/news-feed-blogpost-sync-endpoint';
 import { newsFeedRedirectEndpoint } from './news-feed-redirect/news-feed-redirect-endpoint';
+import { productReleaseImageEndpoint } from './product-release-image/product-release-image-endpoint';
 import { productVersionEndpoint } from './product-version/product-version-endpoint';
 import { userPictureEndpoint } from './user-picture/user-picture-endpoint';
 import { verificationEmailEndpoint } from './verification-email/verification-email-endpoint';
@@ -37,4 +38,7 @@ export const registerEndpoints = (app: Express) => {
   integrationCsvExportEndpoint(app);
   verificationEmailEndpoint(app);
   newsFeedBlogpostSyncEndpoint(app);
+  if (isFeatureEnabled(FeatureFlag.ProductRelease)) {
+    productReleaseImageEndpoint(app);
+  }
 };

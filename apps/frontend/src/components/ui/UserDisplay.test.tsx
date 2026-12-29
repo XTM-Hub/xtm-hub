@@ -44,6 +44,24 @@ describe('UserDisplay', () => {
     expect(screen.getByText('author@example.test')).toBeInTheDocument();
   });
 
+  it('renders the "Unnamed user" fallback when the uploader has no name and no email', () => {
+    testRender(
+      <UserDisplay
+        uploader={{
+          id: 'user-3',
+          first_name: null,
+          last_name: null,
+          email: null,
+          picture: null,
+        }}
+      />
+    );
+
+    const unnamedUserText = screen.getByText('UnnamedUser');
+    expect(unnamedUserText).toBeInTheDocument();
+    expect(unnamedUserText).toHaveClass('italic', 'text-default-secondary');
+  });
+
   it.each`
     uploader
     ${null}

@@ -39,6 +39,7 @@ import PlatformConfiguration, {
 } from '../../model/kanel/public/PlatformConfiguration';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { UserId } from '../../model/kanel/public/User';
+import { isRequesterAllowedToReadAllPlatforms } from '../../security/access';
 import { securityGuard } from '../../security/guard';
 import { PLATFORM_ACCEPTED_HUB_STATUSES } from '../../security/platform-credential';
 import { sendMail } from '../../server/mail-service';
@@ -298,8 +299,10 @@ export const RegistrationApp = {
   loadRegisteredPlatform: async (
     serviceInstanceId: ServiceInstanceId
   ): Promise<RegisteredPlatform | null> => {
-    const [platform] =
-      await RegistrationDomain.loadRegisteredPlatform(serviceInstanceId);
+    const [platform] = await RegistrationDomain.loadRegisteredPlatform(
+      serviceInstanceId,
+      { skipOrganizationFilter: isRequesterAllowedToReadAllPlatforms() }
+    );
 
     return platform ? mapDomainRegisteredPlatformToGraphQL(platform) : null;
   },

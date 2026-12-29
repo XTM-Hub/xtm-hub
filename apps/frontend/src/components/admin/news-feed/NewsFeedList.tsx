@@ -39,7 +39,7 @@ const getUrlPath = (item: NewsFeedItemRowFragment): string | undefined =>
   item.metadata.find((m) => m.key === NewsFeedItemMetadataKey.UrlPath)?.value ??
   undefined;
 
-// A blog post has no library of its own, so it is labelled before this lookup
+// Blog posts and product releases have no library of their own, so they are labelled before this lookup
 const NEWS_FEED_TYPE_TO_SERVICE_SLUG: Partial<
   Record<NewsFeedItemType, ServiceSlug>
 > = {
@@ -156,6 +156,9 @@ const NewsFeedList = () => {
         cell: ({ row }) => {
           if (row.original.type === NewsFeedItemType.BlogPost) {
             return <span>{t('NewsFeedAdminPage.Blogpost')}</span>;
+          }
+          if (row.original.type === NewsFeedItemType.ProductRelease) {
+            return <span>{t('NewsFeedAdminPage.ProductRelease')}</span>;
           }
           const slug = NEWS_FEED_TYPE_TO_SERVICE_SLUG[row.original.type];
           if (!slug) {

@@ -1,5 +1,7 @@
 // https://github.com/node-config/node-config
 import config from 'config';
+import { FiligranProduct } from './__generated__/resolvers-types';
+import type { ProductReleaseProduct } from './modules/product-release/product-release.const';
 import type { HashedTokenConfig } from './security/util/hashed-token';
 import { EngineClientSetting } from './thirdparty/elasticsearch/engine-detection';
 import {
@@ -32,6 +34,10 @@ interface PortalConfig {
   enabled_teams_notifications: {
     resource_not_published_reminder: boolean;
   };
+  product_release_teams_channels: Record<
+    ProductReleaseProduct,
+    { channel_id: string; group_id: string }
+  >;
   registration: {
     omitted_tenant_silence_hours: number;
   };
@@ -75,6 +81,15 @@ interface PortalConfig {
   dev_users?: DevUser[];
 }
 
+const teamsChannelConfig = (product: ProductReleaseProduct) => ({
+  channel_id: config.get<string>(
+    `product_release_teams_channels.${product}.channel_id`
+  ),
+  group_id: config.get<string>(
+    `product_release_teams_channels.${product}.group_id`
+  ),
+});
+
 const localDev = process.env.LOCAL_DEV === 'true';
 
 const portalConfig: PortalConfig = {
@@ -113,6 +128,12 @@ const portalConfig: PortalConfig = {
   registration: {
     omitted_tenant_silence_hours:
       config.get<number>('registration.omitted_tenant_silence_hours') ?? 3,
+  },
+  product_release_teams_channels: {
+    [FiligranProduct.Opencti]: teamsChannelConfig(FiligranProduct.Opencti),
+    [FiligranProduct.Openaev]: teamsChannelConfig(FiligranProduct.Openaev),
+    [FiligranProduct.Xtmhub]: teamsChannelConfig(FiligranProduct.Xtmhub),
+    [FiligranProduct.Xtmone]: teamsChannelConfig(FiligranProduct.Xtmone),
   },
   auth0_sync: {
     enabled: config.get<boolean>('auth0_sync.enabled') ?? false,

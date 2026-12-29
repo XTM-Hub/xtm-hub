@@ -5,7 +5,13 @@ import {
   ForbiddenAccess,
   UnauthenticatedAccess,
 } from '../../utils/error/error.util';
-import { AuthFn, RoleFn, RoleType, ServiceFn } from './directive.model';
+import {
+  AuthFn,
+  ROLE_REQUIREMENTS_NOT_MET_MESSAGE,
+  RoleFn,
+  RoleType,
+  ServiceFn,
+} from './directive.model';
 
 type ResolverArgumentValue =
   | string
@@ -99,9 +105,7 @@ export const createSecureFieldResolver = (
           [RoleType.ORGA]: orgaCapabilitiesRequired,
         })
       ) {
-        throw ForbiddenAccess(
-          'Not authorized: The provided role does not meet schema requirements'
-        );
+        throw ForbiddenAccess(ROLE_REQUIREMENTS_NOT_MET_MESSAGE);
       }
     }
 

@@ -1,10 +1,10 @@
 import SelectUsersFormField from '@/components/ui/SelectUsers';
 import testRender from '@/utils/test/test-render';
 import {
-  OrderingMode,
-  UserOrdering,
-  UsersQuery,
-  UsersQueryVariables,
+  OrganizationMembersForPickerQuery,
+  OrganizationMembersForPickerQueryVariables,
+  PortalCapability,
+  UsersForPickerQueryVariables,
 } from '@graphql/generated';
 import { keepPreviousData } from '@tanstack/react-query';
 import { screen } from '@testing-library/react';
@@ -20,21 +20,26 @@ const DEFAULT_AUTHOR = {
   label: DEFAULT_AUTHOR_EMAIL,
 };
 const SEARCH_TERM = 'author';
+const ANY_USER_ID = 'user-3';
+const ANY_USER_EMAIL = 'outsider@example.com';
 const LOADING_MESSAGE = 'Utils.Loading';
+const SELECTED_ORGANIZATION_ID = 'org-test-456';
+const PERSONAL_SPACE_ID = 'mock_id';
 
-const FIRST_LOAD_VARIABLES: UsersQueryVariables = {
+const FIRST_LOAD_VARIABLES: OrganizationMembersForPickerQueryVariables = {
+  organizationId: SELECTED_ORGANIZATION_ID,
   first: 50,
-  orderBy: UserOrdering.Email,
-  orderMode: OrderingMode.Asc,
   searchTerm: '',
-  filters: null,
 };
 
-type UsersQueryOptions = {
+type MembersQueryOptions = {
+  enabled: boolean;
   placeholderData: unknown;
   throwOnError: (
     error: Error,
-    query: { state: { data: UsersQuery | undefined } }
+    query: {
+      state: { data: OrganizationMembersForPickerQuery | undefined };
+    }
   ) => boolean;
 };
 
@@ -43,13 +48,15 @@ const mocks = vi.hoisted(() => ({
   isLoading: false,
   isPlaceholderData: false,
   usersQuery: vi.fn(),
+  anyUsersQuery: vi.fn(),
 }));
 
 vi.mock('@graphql/generated', async (importOriginal) => {
   const { mockGeneratedQueryHooks } =
     await import('@/utils/test/mock-generated-query');
   return mockGeneratedQueryHooks(importOriginal, {
-    useUsersQuery: mocks.usersQuery,
+    useOrganizationMembersForPickerQuery: mocks.usersQuery,
+    useUsersForPickerQuery: mocks.anyUsersQuery,
   });
 });
 
@@ -60,10 +67,11 @@ vi.mock('usehooks-ts', async (importOriginal) => ({
 }));
 
 const lastQueryVariables = () =>
-  mocks.usersQuery.mock.lastCall?.[1] as UsersQueryVariables;
+  mocks.usersQuery.mock
+    .lastCall?.[1] as OrganizationMembersForPickerQueryVariables;
 
 const lastQueryOptions = () =>
-  mocks.usersQuery.mock.lastCall?.[2] as UsersQueryOptions;
+  mocks.usersQuery.mock.lastCall?.[2] as MembersQueryOptions;
 
 const renderSelectUsers = () =>
   testRender(
@@ -80,10 +88,113 @@ describe('SelectUsersFormField', () => {
     mocks.isLoading = false;
     mocks.isPlaceholderData = false;
     mocks.usersQuery.mockImplementation(() => ({
-      data: { users: { edges: mocks.edges } },
+      data: { organizationMembers: { edges: mocks.edges } },
       isLoading: mocks.isLoading,
       isPlaceholderData: mocks.isPlaceholderData,
     }));
+    mocks.anyUsersQuery.mockImplementation(() => ({
+      data: {
+        users: {
+          edges: [{ node: { id: ANY_USER_ID, email: ANY_USER_EMAIL } }],
+        },
+      },
+      isLoading: false,
+      isPlaceholderData: false,
+    }));
+  });
+
+  it.each([
+    { space: 'an organization', organizationId: SELECTED_ORGANIZATION_ID },
+    { space: 'their personal space', organizationId: PERSONAL_SPACE_ID },
+  ])(
+    'should offer any user to a BYPASS reader when $space is selected',
+    async ({ organizationId }) => {
+      // Given
+      const { user } = testRender(
+        <SelectUsersFormField
+          label={LABEL}
+          onValueChange={vi.fn()}
+        />,
+        {
+          me: {
+            selected_organization_id: organizationId,
+            capabilities: [{ name: PortalCapability.Bypass }],
+          },
+        }
+      );
+
+      // When
+      await user.click(screen.getByRole('combobox', { name: LABEL }));
+
+      // Then
+      expect(
+        await screen.findByRole('option', { name: ANY_USER_EMAIL })
+      ).toBeInTheDocument();
+      expect({
+        anyUsers: mocks.anyUsersQuery.mock.lastCall?.[2].enabled,
+        members: lastQueryOptions().enabled,
+      }).toEqual({ anyUsers: true, members: false });
+    }
+  );
+
+  it('should search any user with the typed text when a BYPASS reader types', async () => {
+    // Given
+    const { user } = testRender(
+      <SelectUsersFormField
+        label={LABEL}
+        onValueChange={vi.fn()}
+      />,
+      { me: { capabilities: [{ name: PortalCapability.Bypass }] } }
+    );
+
+    // When
+    await user.type(screen.getByRole('combobox', { name: LABEL }), SEARCH_TERM);
+
+    // Then
+    const variables = mocks.anyUsersQuery.mock
+      .lastCall?.[1] as UsersForPickerQueryVariables;
+    expect(variables).toEqual({ first: 10, searchTerm: SEARCH_TERM });
+  });
+
+  it('should offer only the members when the reader does not hold BYPASS', async () => {
+    // Given
+    const { user } = renderSelectUsers();
+
+    // When
+    await user.click(screen.getByRole('combobox', { name: LABEL }));
+
+    // Then
+    expect(
+      await screen.findByRole('option', { name: AUTHOR_EMAIL })
+    ).toBeInTheDocument();
+    expect(mocks.anyUsersQuery.mock.lastCall?.[2].enabled).toBe(false);
+  });
+
+  it('should load the members when the selected organization is not a personal space', () => {
+    // When
+    renderSelectUsers();
+
+    // Then
+    expect(lastQueryOptions().enabled).toBe(true);
+  });
+
+  it('should load no member, and offer none, when the selected organization is a personal space', async () => {
+    // Given
+    mocks.edges = [];
+    const { user } = testRender(
+      <SelectUsersFormField
+        label={LABEL}
+        onValueChange={vi.fn()}
+      />,
+      { me: { selected_organization_id: PERSONAL_SPACE_ID } }
+    );
+
+    // When
+    await user.click(screen.getByRole('combobox', { name: LABEL }));
+
+    // Then
+    expect(lastQueryOptions().enabled).toBe(false);
+    expect(screen.queryByRole('option')).not.toBeInTheDocument();
   });
 
   it('should display the default author when the form sets an unloaded id after mount', () => {
@@ -199,7 +310,7 @@ describe('SelectUsersFormField', () => {
     expect(lastQueryVariables()).toEqual(FIRST_LOAD_VARIABLES);
   });
 
-  it('should first load 50 users in the stored order', () => {
+  it('should first load 50 members of the selected organization', () => {
     // When
     renderSelectUsers();
 
@@ -240,7 +351,7 @@ describe('SelectUsersFormField', () => {
     },
     {
       case: 'keep the options when a background refetch fails',
-      data: { users: { edges: [] } },
+      data: { organizationMembers: { edges: [] } },
       expected: false,
     },
   ])('should $case', ({ data, expected }) => {

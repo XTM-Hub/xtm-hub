@@ -1,6 +1,7 @@
 import { toGlobalId } from 'graphql-relay/node/node.js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { TestHelper } from '../../../tests/helper/test.helper';
+import { TEST_DATA_LOADERS } from '../../../tests/tests.const';
 import {
   FeatureFlag,
   FiligranProduct,
@@ -8,8 +9,10 @@ import {
 } from '../../__generated__/resolvers-types';
 import { EpicId } from '../../model/kanel/public/Epic';
 import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
+import { ProductReleaseSectionId } from '../../model/kanel/public/ProductReleaseSection';
 import { ADMIN_UUID } from '../../portal.const';
 import * as FeatureFlagUtil from '../../utils/feature-flag.util';
+import { assertUuid } from '../../utils/uuid.util';
 
 const SECTION_DESCRIPTION = 'What is new in OpenCTI';
 
@@ -52,10 +55,10 @@ const givenOpenctiEpic = async () => {
   return epic;
 };
 
-describe('draftProductRelease fields', () => {
+describe('productRelease sections field', () => {
   const executeAs = TestHelper.useGraphqlAs();
 
-  it('should answer the sections of the draft when a platform admin reads it', async () => {
+  it('should answer the sections the context loader returns for the draft', async () => {
     // Given
     vi.spyOn(FeatureFlagUtil, 'isFeatureEnabled').mockImplementation(
       (flag) => flag === FeatureFlag.ProductRelease
@@ -64,28 +67,48 @@ describe('draftProductRelease fields', () => {
       status: ProductReleaseStatus.Draft,
     });
     createdReleaseIds.push(draft.id);
-    const section = await TestHelper.productReleaseSection.create({
-      product_release_id: draft.id,
-      product: FiligranProduct.Opencti,
-      description: SECTION_DESCRIPTION,
-    });
+    const sectionId = assertUuid<ProductReleaseSectionId>(
+      'c0ffee00-0000-4000-8000-000000000001'
+    );
+    const load = vi
+      .spyOn(
+        TEST_DATA_LOADERS.productRelease.sectionsByProductReleaseIdLoader,
+        'load'
+      )
+      .mockResolvedValue([
+        {
+          __typename: 'ProductReleaseSection',
+          id: sectionId,
+          product_release_id: draft.id,
+          product: FiligranProduct.Opencti,
+          description: SECTION_DESCRIPTION,
+          shared_at: null,
+        },
+      ]);
+    vi.spyOn(
+      TEST_DATA_LOADERS.productRelease.latestVersionBySectionIdLoader,
+      'load'
+    ).mockResolvedValue('6.9.2');
 
     // When
-    const { data } = await executeAs(
+    const { data, errors } = await executeAs(
       'platformAdmin',
-      '{ draftProductRelease { sections { id product description shared_at } } }',
+      '{ draftProductRelease { sections { id product description shared_at latestVersion } } }',
       {}
     );
 
     // Then
+    expect(errors).toBeUndefined();
+    expect(load).toHaveBeenCalledWith(draft.id);
     expect(data).toMatchObject({
       draftProductRelease: {
         sections: [
           {
-            id: toGlobalId('ProductReleaseSection', section.id),
+            id: toGlobalId('ProductReleaseSection', sectionId),
             product: FiligranProduct.Opencti,
             description: SECTION_DESCRIPTION,
             shared_at: null,
+            latestVersion: '6.9.2',
           },
         ],
       },
@@ -104,6 +127,10 @@ describe('productReleaseSection epics field', () => {
       product_release_section_id: section.id,
       epic_id: epic.id,
     });
+    vi.spyOn(
+      TEST_DATA_LOADERS.productRelease.sectionsByProductReleaseIdLoader,
+      'load'
+    ).mockResolvedValue([section]);
 
     // When
     const { data } = await executeAs(

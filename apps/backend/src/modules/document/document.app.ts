@@ -36,6 +36,7 @@ import { shareCountRateLimiter } from '../../utils/rate-limit.util';
 import { NewsFeedApp } from '../news-feed/news-feed.app';
 import { OrganizationDomain } from '../organization-management/organization/organization.domain';
 import { UserDomain } from '../organization-management/user/user-domain/user.domain';
+import { PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE } from '../product-release/product-release.const';
 import { RegistrationApp } from '../registration/registration.app';
 import { ServiceDefinitionDomain } from '../service/definition/service-definition.domain';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
@@ -126,6 +127,15 @@ const notifyInValidation = async (
   );
 };
 
+// The logo and the images are pictures: refuse them before the first write, the source document is not checked
+const assertPicturesAreValid = async (
+  logo: Upload | undefined,
+  images: Upload[] | undefined
+) => {
+  await DocumentUploadsHelper.assertPictureUploads(logo);
+  await DocumentUploadsHelper.assertPictureUploads(images);
+};
+
 const NOT_PUBLISHED_REMINDER_LIMIT_PER_STATUS = 5;
 
 export const DocumentApp = {
@@ -163,6 +173,8 @@ export const DocumentApp = {
       summary: input.meta_description,
       name: input.name,
     });
+
+    await assertPicturesAreValid(logo, images);
 
     const [sourceDocumentFile] = await DocumentUploadsHelper.processUploads(
       sourceDocument,
@@ -381,6 +393,8 @@ export const DocumentApp = {
       DocumentHelper.retrieveDocumentTypeFromServiceDefinition(
         serviceDefinition.identifier as ManageableServiceDefinitionIdentifier
       );
+    await assertPicturesAreValid(logo, images);
+
     const [sourceDocumentFile] = await DocumentUploadsHelper.processUploads(
       sourceDocument,
       serviceInstanceId
@@ -1033,6 +1047,10 @@ export const DocumentApp = {
     return { resources };
   },
 
+  /**
+   * The document, on its own service instance when that instance is visible to the caller. Unpublished only to
+   * someone allowed to see them there: a platform admin, or a holder of UPLOAD.
+   */
   loadReadableDocument: async (
     documentId: DocumentId,
     serviceInstanceId: ServiceInstanceId
@@ -1045,7 +1063,7 @@ export const DocumentApp = {
       { id: documentId, service_instance_id: serviceInstanceId },
       { accessibleOnly: true, publishedOnly }
     );
-    if (!document) {
+    if (!document || document.type === PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE) {
       throw new Error(ErrorCode.DocumentNotFound);
     }
     return document;
@@ -1072,13 +1090,14 @@ export const DocumentApp = {
    * Records a share of the document and returns it with its counters. The share counter is public and the mutation
    * needs no session, so an address counts one share per document per hour: later calls return the document without
    * counting. The address comes from the request context, which holds the Express `req.ip` on `/graphql-api` and
-   * `/graphql-sse` alike.
+   * `/graphql-sse` alike. A document the caller may not see (unpublished, or on a service instance hidden from them)
+   * answers like one that does not exist, before anything is counted.
    */
   shareDocument: async (documentId: DocumentId) => {
-    const document = await DocumentDomain.loadDocumentWithMetadataById(
-      documentId,
-      []
-    );
+    const document = await DocumentDomain.loadShareableDocumentById(documentId);
+    if (!document || document.type === PRODUCT_RELEASE_IMAGE_DOCUMENT_TYPE) {
+      throw new Error(ErrorCode.DocumentNotFound);
+    }
     const documentWithCounters =
       await DocumentHelper.updateDocumentWithCounters(document);
     const { user, ip } = requestContext.get() ?? {};

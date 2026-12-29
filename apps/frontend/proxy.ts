@@ -71,6 +71,7 @@ export const config = {
     '/document/images/:documentId*',
     '/document/csv-export/:serviceInstanceId*',
     '/user/picture/:userId*',
+    '/productRelease/images/:documentId',
     '/app/:path*',
     '/api/chatbot/:path*',
     '/:product/:version/:integrationType/manifests',
