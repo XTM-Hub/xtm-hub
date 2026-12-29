@@ -45,7 +45,7 @@ describe('mutation.refreshPlatformRegistrationConnectivityStatus', () => {
       // Then
       expect(
         RegistrationConnectivityApp.refreshPlatformRegistrationConnectivityStatus
-      ).toHaveBeenCalledWith(input);
+      ).toHaveBeenCalledWith(input, undefined);
       expect(result).toMatchObject({ status });
     }
   );

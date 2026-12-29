@@ -144,7 +144,16 @@ export type PlatformAuthenticationOptions<
   // The path the assertion must be signed for (its htu claim), for a request that reads one resource. Without it, an
   // assertion that carries an htu is refused.
   htu?: string;
+  // A verified assertion of an unregistered (inactive) registration authenticates too, so the call can tell the
+  // platform it is unregistered: only the connectivity refresh, which then records the check and changes nothing.
+  acceptInactiveRegistration?: boolean;
 };
+
+// What the verdict of an assertion depends on, besides the assertion itself.
+type AssertionScope = Pick<
+  PlatformAuthenticationOptions,
+  'htu' | 'acceptInactiveRegistration'
+>;
 
 // The refusals this file decides, next to the verifier's own reasons. Logged, never returned to the caller.
 enum PlatformAssertionRefusal {
@@ -292,7 +301,7 @@ const isSamePlatformId = (left: string, right: string): boolean =>
 
 const verifyKeyedAssertion = async (
   { assertion, kid, iss, tenantId }: UnverifiedAssertion,
-  htu: string | undefined
+  { htu, acceptInactiveRegistration }: AssertionScope
 ): Promise<AssertionVerdict> => {
   const registration =
     await PlatformConfigurationDomain.loadResolvedConfigurationByPlatformAndKeyId(
@@ -349,7 +358,10 @@ const verifyKeyedAssertion = async (
       PlatformAssertionRefusal.HTU_MISMATCH
     );
   }
-  if (platformConfiguration.status !== PlatformConfigurationStatus.Active) {
+  if (
+    platformConfiguration.status !== PlatformConfigurationStatus.Active &&
+    !acceptInactiveRegistration
+  ) {
     return refuse(
       UnauthenticatedErrorCode.PlatformKeyMismatch,
       PlatformAssertionRefusal.INACTIVE_REGISTRATION
@@ -395,7 +407,7 @@ const verifyKeyedAssertion = async (
 
 // The caller only learns the code: the reason and the platform id stay in the logs. The id of a refused credential is
 // what the caller claims, so it is logged only when it is a UUID: anything else is text the caller chose.
-const logRefusal = ({
+export const logPlatformAuthenticationRefusal = ({
   platformId,
   ...details
 }: {
@@ -417,7 +429,7 @@ const logAssertionVerdict = (platformId: string, verdict: AssertionVerdict) => {
     });
     return;
   }
-  logRefusal({
+  logPlatformAuthenticationRefusal({
     method: PlatformAuthenticationMethod.ASSERTION,
     platformId,
     code: verdict.code,
@@ -436,18 +448,22 @@ const assertionVerdictsByRequest = new WeakMap<
 const verifyAssertionOnce = (
   req: HeadersOf,
   unverified: UnverifiedAssertion,
-  htu: string | undefined
+  scope: AssertionScope
 ): Promise<AssertionVerdict> => {
   const verdicts =
     assertionVerdictsByRequest.get(req) ??
     new Map<string, Promise<AssertionVerdict>>();
   assertionVerdictsByRequest.set(req, verdicts);
-  const key = JSON.stringify([htu ?? null, unverified.assertion]);
+  const key = JSON.stringify([
+    scope.htu ?? null,
+    scope.acceptInactiveRegistration ?? false,
+    unverified.assertion,
+  ]);
   const cached = verdicts.get(key);
   if (cached) {
     return cached;
   }
-  const verdict = verifyKeyedAssertion(unverified, htu).then((result) => {
+  const verdict = verifyKeyedAssertion(unverified, scope).then((result) => {
     logAssertionVerdict(unverified.iss, result);
     return result;
   });
@@ -474,7 +490,7 @@ const refuseAssertion = (
   reason: AssertionRefusalReason,
   platformId?: string
 ): PlatformAuthentication => {
-  logRefusal({
+  logPlatformAuthenticationRefusal({
     method: PlatformAuthenticationMethod.ASSERTION,
     platformId,
     code,
@@ -486,7 +502,7 @@ const refuseAssertion = (
 const authenticateWithAssertion = async (
   req: HeadersOf,
   assertion: unknown,
-  { input, htu }: PlatformAuthenticationOptions
+  { input, htu, acceptInactiveRegistration }: PlatformAuthenticationOptions
 ): Promise<PlatformAuthentication> => {
   const unverified = isNonEmptyString(assertion)
     ? readUnverifiedAssertion(assertion)
@@ -515,7 +531,10 @@ const authenticateWithAssertion = async (
     );
   }
 
-  const verdict = await verifyAssertionOnce(req, unverified, htu);
+  const verdict = await verifyAssertionOnce(req, unverified, {
+    htu,
+    acceptInactiveRegistration,
+  });
   if (!verdict.accepted) {
     return refusedAuthentication(
       PlatformAuthenticationMethod.ASSERTION,
@@ -554,7 +573,7 @@ const authenticateWithToken = async (
       return REJECTED_AUTHENTICATION;
     }
     const code = UnauthenticatedErrorCode.PlatformTokenRefused;
-    logRefusal({
+    logPlatformAuthenticationRefusal({
       method: PlatformAuthenticationMethod.TOKEN,
       platformId,
       code,

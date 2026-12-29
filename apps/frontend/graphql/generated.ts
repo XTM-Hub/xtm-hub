@@ -2881,7 +2881,8 @@ export type RefreshPlatformRegistrationConnectivityStatusInput = {
   platformId: Scalars['String']['input'];
   platformIdentifier: InputMaybe<PlatformIdentifier>;
   platformVersion: Scalars['String']['input'];
-  token: Scalars['String']['input'];
+  /** @deprecated Sign the call with the XTM-Hub-Platform-Assertion header instead. A platform that enrolled its key has no token. */
+  token: InputMaybe<Scalars['String']['input']>;
 };
 
 export type RefreshPlatformRegistrationConnectivityStatusResponse = {
@@ -2898,7 +2899,8 @@ export type RefreshPlatformRegistrationConnectivityStatusSingleTenantInput = {
   platformVersion: Scalars['String']['input'];
   tenantId: Scalars['String']['input'];
   tenantName: Scalars['String']['input'];
-  token: Scalars['String']['input'];
+  /** @deprecated Sign the call with the XTM-Hub-Platform-Assertion header instead. A platform that enrolled its key has no token. */
+  token: InputMaybe<Scalars['String']['input']>;
   url: Scalars['String']['input'];
 };
 
@@ -3643,7 +3645,8 @@ export type TelemetryResponse = {
 export type TenantDetails = {
   tenantId: Scalars['String']['input'];
   tenantName: Scalars['String']['input'];
-  token: Scalars['String']['input'];
+  /** @deprecated Sign the call with the XTM-Hub-Platform-Assertion header instead. A platform that enrolled its key has no token. */
+  token: InputMaybe<Scalars['String']['input']>;
   url: Scalars['String']['input'];
 };
 
