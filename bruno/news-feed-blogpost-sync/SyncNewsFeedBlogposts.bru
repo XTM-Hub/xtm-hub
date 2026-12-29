@@ -23,15 +23,19 @@ docs {
   Ensure xtm-hub-token is defined in environment. It is the system token: the sync runs as the system user.
 
   Answers:
-  - 200 once every product is committed, with the totals and the same counts for each product:
+  - 200 once every product is committed, with the totals, the final titles and the same counts for each product:
     {
       "created": 2, "updated": 0, "dropped": 1, "provisionedPlatforms": 12,
+      "titles": ["Blog post title A", "Blog post title B"],
       "products": {
         "opencti": { "created": 1, "updated": 0, "dropped": 1, "provisionedPlatforms": 12 },
         "openaev": { "created": 1, "updated": 0, "dropped": 0, "provisionedPlatforms": 0 }
       }
     }
     provisionedPlatforms is 0 for a product whose platforms do not support blog posts yet (OpenAEV is still disabled).
+    titles lists the blog posts active after the sync, the items without key (not managed by the synchronization)
+    included: OpenCTI then OpenAEV, newest first per product, each title once, dropped posts excluded, empty when no
+    post is active. A title may belong to a product with no platform provisioned yet (OpenAEV today).
   - 401, with no body, when the token is missing or wrong (identical in both cases)
   - 429 when the rate limit is exceeded (30 requests per minute per IP)
   - 500 with { "message": "Unable to synchronize blog posts" } when at least one product fails. Nothing of the failing
