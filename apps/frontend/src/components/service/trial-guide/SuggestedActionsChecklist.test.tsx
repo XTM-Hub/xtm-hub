@@ -65,4 +65,20 @@ describe('SuggestedActionsChecklist', () => {
     });
     expect(readMoreLinks).toHaveLength(1);
   });
+
+  it('marks the Read more link as an external link', () => {
+    testRender(
+      <SuggestedActionsChecklist
+        checklistItems={buildChecklistItems([{}, { readMoreUrl: '' }])}
+        platformIdentifier={PlatformIdentifier.Opencti}
+      />
+    );
+
+    const link = screen.getByRole('link', {
+      name: /Service.TrialGuide.ReadMore.*Accessibility.OpensInNewTab/,
+    });
+    expect(link).toHaveAttribute('target', '_blank');
+    // The design system draws the open-in-new-tab icon on external links.
+    expect(link.querySelector('svg')).toBeInTheDocument();
+  });
 });
