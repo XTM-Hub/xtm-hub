@@ -33,6 +33,22 @@ describe('TrialGuidePage', () => {
     ).toBeInTheDocument();
   });
 
+  it('renders the checklist before the resource cards', () => {
+    testRender(<TrialGuidePage />);
+
+    const checklistTitle = screen.getByText(
+      'Service.TrialGuide.ChecklistTitle'
+    );
+    const firstCardTitle = screen.getByText(
+      'Service.TrialGuide.Opencti.ResourceCards.Documentation.Title'
+    );
+
+    expect(
+      checklistTitle.compareDocumentPosition(firstCardTitle) &
+        Node.DOCUMENT_POSITION_FOLLOWING
+    ).toBeTruthy();
+  });
+
   it('switches to the OpenAEV tab content when selected', async () => {
     const { user } = testRender(<TrialGuidePage />);
 
