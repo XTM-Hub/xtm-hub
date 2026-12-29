@@ -1,18 +1,12 @@
 import { type AnalyticsElementId } from '@/lib/analytics/analytics.ids';
 import { type AnalyticsLinkType } from '@/lib/analytics/analytics.types';
 import { FiligranProductMapping } from '@/utils/filigran-product';
-import {
-  DescriptionOutlinedIcon,
-  GroupIcon,
-  InfoIcon,
-  SchoolIcon,
-} from '@filigran/icon';
+import { type IconName } from '@filigran/design-system';
 import { FiligranProduct, PlatformIdentifier } from '@graphql/generated';
-import { ComponentType } from 'react';
 
 export interface TrialGuideResourceCardContent {
   id: string;
-  Icon: ComponentType<{ className?: string }>;
+  icon: IconName;
   titleKey: string;
   descriptionKey: string;
   url: string;
@@ -43,7 +37,7 @@ export const TRIAL_GUIDE_CONTENT: Record<
         id: 'documentation',
         analyticsId: 'trial_guide_documentation_open',
         linkType: 'Documentation',
-        Icon: DescriptionOutlinedIcon,
+        icon: 'file-text',
         titleKey:
           'Service.TrialGuide.Opencti.ResourceCards.Documentation.Title',
         descriptionKey:
@@ -54,7 +48,7 @@ export const TRIAL_GUIDE_CONTENT: Record<
         id: 'academy',
         analyticsId: 'trial_guide_academy_open',
         linkType: 'Academy',
-        Icon: SchoolIcon,
+        icon: 'graduation-cap',
         titleKey: 'Service.TrialGuide.Opencti.ResourceCards.Academy.Title',
         descriptionKey:
           'Service.TrialGuide.Opencti.ResourceCards.Academy.Description',
@@ -64,7 +58,7 @@ export const TRIAL_GUIDE_CONTENT: Record<
         id: 'community',
         analyticsId: 'trial_guide_community_join',
         linkType: 'Community',
-        Icon: GroupIcon,
+        icon: 'users',
         titleKey: 'Service.TrialGuide.Opencti.ResourceCards.Community.Title',
         descriptionKey:
           'Service.TrialGuide.Opencti.ResourceCards.Community.Description',
@@ -74,7 +68,7 @@ export const TRIAL_GUIDE_CONTENT: Record<
         id: 'release-notes',
         analyticsId: 'trial_guide_release_notes_open',
         linkType: 'Release notes',
-        Icon: InfoIcon,
+        icon: 'info',
         titleKey: 'Service.TrialGuide.Opencti.ResourceCards.ReleaseNotes.Title',
         descriptionKey:
           'Service.TrialGuide.Opencti.ResourceCards.ReleaseNotes.Description',
@@ -171,7 +165,7 @@ export const TRIAL_GUIDE_CONTENT: Record<
         id: 'documentation',
         analyticsId: 'trial_guide_documentation_open',
         linkType: 'Documentation',
-        Icon: DescriptionOutlinedIcon,
+        icon: 'file-text',
         titleKey:
           'Service.TrialGuide.Openaev.ResourceCards.Documentation.Title',
         descriptionKey:
@@ -182,7 +176,7 @@ export const TRIAL_GUIDE_CONTENT: Record<
         id: 'academy',
         analyticsId: 'trial_guide_academy_open',
         linkType: 'Academy',
-        Icon: SchoolIcon,
+        icon: 'graduation-cap',
         titleKey: 'Service.TrialGuide.Openaev.ResourceCards.Academy.Title',
         descriptionKey:
           'Service.TrialGuide.Openaev.ResourceCards.Academy.Description',
@@ -192,7 +186,7 @@ export const TRIAL_GUIDE_CONTENT: Record<
         id: 'community',
         analyticsId: 'trial_guide_community_join',
         linkType: 'Community',
-        Icon: GroupIcon,
+        icon: 'users',
         titleKey: 'Service.TrialGuide.Openaev.ResourceCards.Community.Title',
         descriptionKey:
           'Service.TrialGuide.Openaev.ResourceCards.Community.Description',
@@ -202,7 +196,7 @@ export const TRIAL_GUIDE_CONTENT: Record<
         id: 'release-notes',
         analyticsId: 'trial_guide_release_notes_open',
         linkType: 'Release notes',
-        Icon: InfoIcon,
+        icon: 'info',
         titleKey: 'Service.TrialGuide.Openaev.ResourceCards.ReleaseNotes.Title',
         descriptionKey:
           'Service.TrialGuide.Openaev.ResourceCards.ReleaseNotes.Description',
@@ -302,7 +296,7 @@ export const TRIAL_GUIDE_CONTENT: Record<
         id: 'documentation',
         analyticsId: 'trial_guide_documentation_open',
         linkType: 'Documentation',
-        Icon: DescriptionOutlinedIcon,
+        icon: 'file-text',
         titleKey: 'Service.TrialGuide.Xtmone.ResourceCards.Documentation.Title',
         descriptionKey:
           'Service.TrialGuide.Xtmone.ResourceCards.Documentation.Description',
@@ -312,7 +306,7 @@ export const TRIAL_GUIDE_CONTENT: Record<
         id: 'community',
         analyticsId: 'trial_guide_community_join',
         linkType: 'Community',
-        Icon: GroupIcon,
+        icon: 'users',
         titleKey: 'Service.TrialGuide.Xtmone.ResourceCards.Community.Title',
         descriptionKey:
           'Service.TrialGuide.Xtmone.ResourceCards.Community.Description',
