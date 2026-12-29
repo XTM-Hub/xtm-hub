@@ -212,6 +212,19 @@ describe('PublicNavigation — expanded navbar', () => {
     expect(homeLink).toHaveAttribute('aria-current', 'page');
   });
 
+  it('should select the XTM Platform row when one of its links is the current page', () => {
+    // Given
+    vi.mocked(usePathname).mockReturnValue(ROADMAP_PATH);
+
+    // When
+    renderPublicNavigation();
+
+    // Then
+    expect(
+      screen.getByRole('button', { name: 'Menu.XTMPlatform' })
+    ).toHaveAttribute('aria-current', 'page');
+  });
+
   it.each([
     { page: 'the roadmap', path: ROADMAP_PATH, expanded: 'true' },
     { page: 'the trial', path: TRIAL_PATH, expanded: 'false' },
