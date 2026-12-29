@@ -111,18 +111,18 @@ type DefaultDocument implements Node & Document {
   short_description: String
   meta_description: String
   description: String
-  file_name: String @auth
+  file_name: String
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
-  updater_id: String @auth
+  updater_id: String
   download_number: Int
   share_number: Int
   slug: String
   use_cases: [UseCase!]
   service_instance_id: ServiceInstanceId
-  service_instance: ServiceInstance @auth
-  subscription: SubscriptionModel @auth
+  service_instance: ServiceInstance
+  subscription: SubscriptionModel
   children_documents: [ShareableResource!]
 }
 
@@ -135,18 +135,18 @@ interface Document implements Node {
   short_description: String
   meta_description: String
   description: String
-  file_name: String @auth
+  file_name: String
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
-  updater_id: String @auth
+  updater_id: String
   download_number: Int
   share_number: Int
   slug: String
   use_cases: [UseCase!]
   service_instance_id: ServiceInstanceId
-  service_instance: ServiceInstance @auth
-  subscription: SubscriptionModel @auth
+  service_instance: ServiceInstance
+  subscription: SubscriptionModel
   children_documents: [ShareableResource!]
 }
 
@@ -248,11 +248,11 @@ type Query {
     logicalFilters: LogicalFilterInput
     serviceInstanceId: ServiceInstanceId!
     parentsOnly: Boolean
-  ): DocumentConnection! @auth
+  ): DocumentConnection!
   document(
     documentId: DocumentId!
     serviceInstanceId: ServiceInstanceId!
-  ): Document @auth
+  ): Document
   mostDeployedDocuments(
     limit: Int!
     platformIdentifiers: [PlatformIdentifier!]
@@ -264,7 +264,7 @@ type Query {
   lastDeployedOverview(
     limit: Int!
     serviceInstanceId: ServiceInstanceId!
-  ): LastDeployedOverview! @auth
+  ): LastDeployedOverview!
 }
 
 type DeployedResource {
