@@ -83,12 +83,12 @@ export default class XtmOnePage {
     return popup;
   }
 
-  openRegistrationPopup() {
+  openRegistrationTab() {
     return this.openXtmHubTab(this.getConnectButton());
   }
 
   // Disconnecting asks for a confirmation first: the dialog's button is the one that opens XTM Hub.
-  async openUnregistrationPopup() {
+  async openUnregistrationTab() {
     await this.getXtmHubCard()
       .getByRole('button', { name: 'Disconnect from XTM Hub' })
       .click();
@@ -102,7 +102,7 @@ export default class XtmOnePage {
   // Registers XTM One from its Filigran Experience, the way the user does, and waits for it to show "Connected".
   async registerOnXtmHub(displayedName: string) {
     const xtmHubTab = new XtmHubRegistrationTab(
-      await this.openRegistrationPopup()
+      await this.openRegistrationTab()
     );
     await xtmHubTab.connect(displayedName);
     await expect(this.getRegistrationStatus('Connected')).toBeVisible();

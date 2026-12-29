@@ -20,12 +20,13 @@ const signInToXtmHubAndXtmOne = async (page: Page) => {
   await xtmOnePage.navigateToExperience();
   // XTM Hub forgot any previous registration when its database was reset: the check XTM One runs as the page opens
   // makes it drop the registration too.
+  // Waiting for the badge is enough: the card shows a spinner instead of the badge while it loads and checks.
   await expect(xtmOnePage.getRegistrationStatus('Not connected')).toBeVisible();
   return xtmOnePage;
 };
 
-// XTM One registers itself on XTM Hub the way a user does: from its Filigran Experience it opens XTM Hub in a new tab, and XTM Hub
-// posts the platform token back to it. XTM One has no one-click deploy yet.
+// XTM One registers itself on XTM Hub the way a user does: from its Filigran Experience it opens XTM Hub in a new tab,
+// and XTM Hub posts the platform token back to it. XTM One has no one-click deploy yet.
 test.describe('XTM One registration', () => {
   skipWithoutPlatform(XTMONE);
 
@@ -39,7 +40,7 @@ test.describe('XTM One registration', () => {
   test('should register and unregister XTM One', async ({ page }) => {
     await test.step('register from XTM One', async () => {
       const xtmHubTab = new XtmHubRegistrationTab(
-        await xtmOnePage.openRegistrationPopup()
+        await xtmOnePage.openRegistrationTab()
       );
       await expect(xtmHubTab.getConnectionHeading(XTMONE.name)).toBeVisible();
       await xtmHubTab.connect(displayedName);
@@ -56,7 +57,7 @@ test.describe('XTM One registration', () => {
       await xtmOnePage.navigateToExperience();
       await expect(xtmOnePage.getRegistrationStatus('Connected')).toBeVisible();
       const xtmHubTab = new XtmHubRegistrationTab(
-        await xtmOnePage.openUnregistrationPopup()
+        await xtmOnePage.openUnregistrationTab()
       );
       await expect(
         xtmHubTab.getDisconnectionHeading(XTMONE.name)
@@ -72,7 +73,7 @@ test.describe('XTM One registration', () => {
 
   test('should stay unregistered when the registration is canceled in XTM Hub', async () => {
     const xtmHubTab = new XtmHubRegistrationTab(
-      await xtmOnePage.openRegistrationPopup()
+      await xtmOnePage.openRegistrationTab()
     );
     await expect(xtmHubTab.getConnectionHeading(XTMONE.name)).toBeVisible();
     await xtmHubTab.cancel();
