@@ -1,10 +1,10 @@
-import { Page } from '@playwright/test';
+import { Locator, Page } from '@playwright/test';
 import { expect } from '../../fixtures/baseFixtures';
 import { XtmHubRegistrationTab } from '../register.pageModel';
 import { getPlatformUrl } from './xtm-platform.pageModel';
 
 // A real XTM One, started by xtm-hub-dev/docker-compose-ci-xtmone.yml. Unlike OpenCTI and OpenAEV, XTM One registers
-// itself from its Settings > Platform page, in a popup on XTM Hub that posts the platform token back to it.
+// itself from its Filigran Experience page, in a new tab on XTM Hub that posts the platform token back to it.
 export const XTMONE = {
   name: 'XTM One',
   // Set by the CI compose override that starts XTM One.
@@ -18,7 +18,7 @@ export const XTMONE = {
 // XTM One's URL, as the browser of the tests reaches it.
 const getXtmOneUrl = () => getPlatformUrl(XTMONE);
 
-export type XtmOneRegistrationStatus = 'Registered' | 'Not registered';
+export type XtmOneRegistrationStatus = 'Connected' | 'Not connected';
 
 export default class XtmOnePage {
   constructor(private page: Page) {}
@@ -41,84 +41,70 @@ export default class XtmOnePage {
     ).toBeVisible();
   }
 
-  async navigateToSettings() {
-    await this.page.goto(`${getXtmOneUrl()}/settings/platform`);
+  async navigateToExperience() {
+    await this.page.goto(`${getXtmOneUrl()}/filigran-experience`);
     await expect(this.getXtmHubCard()).toBeVisible();
   }
 
-  // The XTM Hub registration card of Settings > Platform, anchored as #xtm-hub so that links can open it.
   getXtmHubCard() {
-    return this.page.locator('#xtm-hub');
+    return this.page.getByTestId('experience-xtm-hub-card');
   }
 
-  // The status badge of the card header, apart from the "Registered" date the card also lists once registered: that
-  // label stays when the status turns to "Connectivity lost" or "Register again". XTM One marks its badges with
-  // data-slot="badge".
+  // The "Connection status" badge of the card. XTM One marks its badges with data-slot="badge".
   getRegistrationStatus(status: XtmOneRegistrationStatus) {
     return this.getXtmHubCard()
       .locator('[data-slot="badge"]')
       .filter({ hasText: new RegExp(`^${status}$`) });
   }
 
-  getRegisterButton() {
+  getConnectButton() {
     return this.getXtmHubCard().getByRole('button', {
-      name: 'Register on the XTM Hub',
+      name: 'Connect to XTM Hub',
     });
   }
 
-  getCheckNowButton() {
-    return this.getXtmHubCard().getByRole('button', { name: 'Check now' });
-  }
-
-  // XTM Hub forgot any previous registration when its database was reset, but XTM One only learns it from its next
-  // check: XTM Hub then answers that it does not know the platform, and XTM One drops the registration.
-  async resetRegistration() {
-    const checkNow = this.getCheckNowButton();
-    // The card shows "Not registered" until XTM One has loaded its saved registration, and keeps Register disabled
-    // until then: wait for an enabled Register or Check now before reading the state.
-    await expect(this.getRegisterButton().or(checkNow)).toBeEnabled();
-    if (await checkNow.isVisible()) {
-      await checkNow.click();
-    }
-    await expect(this.getRegistrationStatus('Not registered')).toBeVisible();
-  }
-
-  // Asks XTM Hub now, from the card, and waits for XTM One's answer.
-  async checkNow() {
+  // Opening the Filigran Experience makes XTM One ask XTM Hub about its registration: returns XTM One's answer.
+  async checkFromExperience() {
     const check = this.page.waitForResponse(
       (response) =>
         response.request().method() === 'POST' &&
         response.url().endsWith('/xtm-hub/registration/check')
     );
-    await this.getCheckNowButton().click();
+    await this.navigateToExperience();
     return check;
   }
 
-  // Clicks a button of the card opening XTM Hub and returns the popup XTM One opens for it.
-  private async openXtmHubPopup(buttonName: string) {
+  // Clicks the given button and returns the XTM Hub tab XTM One opens for it.
+  private async openXtmHubTab(button: Locator) {
     const popupPromise = this.page.waitForEvent('popup');
-    await this.getXtmHubCard()
-      .getByRole('button', { name: buttonName, exact: true })
-      .click();
+    await button.click();
     const popup = await popupPromise;
     await popup.waitForLoadState();
     return popup;
   }
 
   openRegistrationPopup() {
-    return this.openXtmHubPopup('Register on the XTM Hub');
+    return this.openXtmHubTab(this.getConnectButton());
   }
 
-  openUnregistrationPopup() {
-    return this.openXtmHubPopup('Unregister');
+  // Disconnecting asks for a confirmation first: the dialog's button is the one that opens XTM Hub.
+  async openUnregistrationPopup() {
+    await this.getXtmHubCard()
+      .getByRole('button', { name: 'Disconnect from XTM Hub' })
+      .click();
+    return this.openXtmHubTab(
+      this.page
+        .getByRole('dialog')
+        .getByRole('button', { name: 'Disconnect', exact: true })
+    );
   }
 
-  // Registers XTM One from its settings, the way the user does, and waits for it to show "Registered".
+  // Registers XTM One from its Filigran Experience, the way the user does, and waits for it to show "Connected".
   async registerOnXtmHub(displayedName: string) {
     const xtmHubTab = new XtmHubRegistrationTab(
       await this.openRegistrationPopup()
     );
     await xtmHubTab.connect(displayedName);
-    await expect(this.getRegistrationStatus('Registered')).toBeVisible();
+    await expect(this.getRegistrationStatus('Connected')).toBeVisible();
   }
 }
