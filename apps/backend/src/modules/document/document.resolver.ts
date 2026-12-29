@@ -1,9 +1,11 @@
 import {
+  DocumentResolvers,
   IntegrationType,
   MutationCreateDocumentArgs,
   MutationDeleteDocumentArgs,
   MutationResolvers,
   MutationUpdateDocumentArgs,
+  QueryResolvers,
   Resolvers,
   ServiceInstance as ServiceInstanceModel,
   ServiceRestriction,
@@ -12,7 +14,8 @@ import {
 } from '../../__generated__/resolvers-types';
 import { DocumentId } from '../../model/kanel/public/Document';
 import { PortalContext } from '../../model/portal-context';
-import { Guarded } from '../../security/guarded/guarded.decorator';
+import { Guarded, Public } from '../../security/guarded/guarded.decorator';
+import { loggedInGuard } from '../../security/guarded/guards/portal.guard';
 import { serviceGuard } from '../../security/guarded/guards/service.guard';
 import { fromArg } from '../../security/guarded/sources';
 import { logApp } from '../../utils/app-logger.util';
@@ -122,25 +125,187 @@ class DocumentMutations {
       throw mapToGraphQLError(error, UnknownErrorCode.DeleteDocumentError);
     }
   };
+
+  @Public()
+  static readonly incrementShareNumberDocument: NonNullable<
+    MutationResolvers['incrementShareNumberDocument']
+  > = async (_, { documentId }) => {
+    try {
+      return await DocumentApp.shareDocument(documentId);
+    } catch (error) {
+      throw mapToGraphQLError(
+        error,
+        UnknownErrorCode.IncrementShareNumberError
+      );
+    }
+  };
+}
+
+// Declared on the interface only: every document type inherits these guarded resolvers
+class DocumentProtectedFields {
+  @Guarded(loggedInGuard())
+  static readonly file_name: NonNullable<DocumentResolvers['file_name']> = ({
+    file_name,
+  }) => file_name;
+
+  @Guarded(loggedInGuard())
+  static readonly updater_id: NonNullable<DocumentResolvers['updater_id']> = ({
+    updater_id,
+  }) => updater_id;
+
+  @Guarded(loggedInGuard())
+  static readonly service_instance: NonNullable<
+    DocumentResolvers['service_instance']
+  > = async ({ service_instance_id }, _, context) => {
+    if (!service_instance_id) return null;
+    const serviceInstance =
+      await context.dataLoaders.document.serviceInstanceByIdLoader.load(
+        service_instance_id
+      );
+    return serviceInstance as unknown as ServiceInstanceModel;
+  };
+
+  @Guarded(loggedInGuard())
+  static readonly subscription: NonNullable<DocumentResolvers['subscription']> =
+    async ({ service_instance_id }, _, context) => {
+      if (!service_instance_id) return null;
+      const subscription =
+        await context.dataLoaders.document.subscriptionByServiceInstanceLoader.load(
+          subscriptionByServiceInstanceLoaderKey.create({
+            organizationId: context.user.selected_organization_id,
+            serviceInstanceId: service_instance_id,
+          })
+        );
+
+      return subscription as unknown as SubscriptionModel;
+    };
+}
+
+class DocumentQueries {
+  @Public()
+  static readonly publicDocuments: NonNullable<
+    QueryResolvers['publicDocuments']
+  > = async (_, input) => {
+    try {
+      return await DocumentApp.loadPublicDocuments(input);
+    } catch (error) {
+      throw mapToGraphQLError(error);
+    }
+  };
+
+  @Public()
+  static readonly publicDocumentsByServiceSlug: NonNullable<
+    QueryResolvers['publicDocumentsByServiceSlug']
+  > = async (_, { serviceInstanceSlug }) => {
+    try {
+      return await DocumentApp.loadPublicDocumentsByServiceSlug(
+        serviceInstanceSlug
+      );
+    } catch (error) {
+      throw mapToGraphQLError(error);
+    }
+  };
+
+  @Public()
+  static readonly publicDocumentSlugsByServiceSlug: NonNullable<
+    QueryResolvers['publicDocumentSlugsByServiceSlug']
+  > = async (_, { serviceInstanceSlug }) => {
+    try {
+      return await DocumentApp.loadPublicDocumentSlugsByServiceSlug(
+        serviceInstanceSlug
+      );
+    } catch (error) {
+      throw mapToGraphQLError(error);
+    }
+  };
+
+  @Public()
+  static readonly publicDocumentBySlug: NonNullable<
+    QueryResolvers['publicDocumentBySlug']
+  > = async (_, { serviceInstanceId, slug }) => {
+    try {
+      return await DocumentApp.loadPublicDocumentBySlug(
+        serviceInstanceId,
+        slug
+      );
+    } catch (error) {
+      throw mapToGraphQLError(error);
+    }
+  };
+
+  @Guarded(loggedInGuard())
+  static readonly documents: NonNullable<QueryResolvers['documents']> = async (
+    _,
+    input
+  ) => {
+    try {
+      return await DocumentApp.loadDocuments(input);
+    } catch (error) {
+      throw mapToGraphQLError(error);
+    }
+  };
+
+  @Guarded(loggedInGuard())
+  static readonly document: NonNullable<QueryResolvers['document']> = async (
+    _,
+    { documentId, serviceInstanceId }
+  ) => {
+    try {
+      return await DocumentApp.loadDocument(documentId, serviceInstanceId);
+    } catch (error) {
+      throw mapToGraphQLError(error);
+    }
+  };
+
+  @Public()
+  static readonly mostDeployedDocuments: NonNullable<
+    QueryResolvers['mostDeployedDocuments']
+  > = async (_, { limit, platformIdentifiers }) => {
+    try {
+      return await DocumentApp.loadMostDeployedDocuments(
+        limit,
+        platformIdentifiers ?? undefined
+      );
+    } catch (error) {
+      throw mapToGraphQLError(error);
+    }
+  };
+
+  @Public()
+  static readonly newestDocuments: NonNullable<
+    QueryResolvers['newestDocuments']
+  > = async (_, { limit, platformIdentifiers }) => {
+    try {
+      return await DocumentApp.loadNewestDocuments(
+        limit,
+        platformIdentifiers ?? undefined
+      );
+    } catch (error) {
+      throw mapToGraphQLError(error);
+    }
+  };
+
+  @Guarded(loggedInGuard())
+  static readonly lastDeployedOverview: NonNullable<
+    QueryResolvers['lastDeployedOverview']
+  > = async (_, { limit, serviceInstanceId }) => {
+    try {
+      return await DocumentApp.loadLastDeployedOverview(
+        limit,
+        serviceInstanceId
+      );
+    } catch (error) {
+      throw mapToGraphQLError(error);
+    }
+  };
 }
 
 const resolvers: Resolvers = {
   DocumentId: createRelayIdScalar<DocumentId>('Document'),
 
-  Mutation: {
-    ...DocumentMutations,
-    incrementShareNumberDocument: async (_, { documentId }) => {
-      try {
-        return await DocumentApp.shareDocument(documentId);
-      } catch (error) {
-        throw mapToGraphQLError(
-          error,
-          UnknownErrorCode.IncrementShareNumberError
-        );
-      }
-    },
-  },
+  Mutation: { ...DocumentMutations },
   Document: {
+    ...DocumentProtectedFields,
     async __resolveType(document, context) {
       const TYPE_MAPPINGS = {
         [OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE]: 'CustomDashboard',
@@ -195,26 +360,6 @@ const resolvers: Resolvers = {
       context.dataLoaders.document.uploaderLoader.load(id),
     uploader_organization: ({ id }, _, context) =>
       context.dataLoaders.document.uploaderOrganizationLoader.load(id),
-    service_instance: async ({ service_instance_id }, _, context) => {
-      if (!service_instance_id) return null;
-      const serviceInstance =
-        await context.dataLoaders.document.serviceInstanceByIdLoader.load(
-          service_instance_id
-        );
-      return serviceInstance as unknown as ServiceInstanceModel;
-    },
-    subscription: async ({ service_instance_id }, _, context) => {
-      if (!service_instance_id) return null;
-      const subscription =
-        await context.dataLoaders.document.subscriptionByServiceInstanceLoader.load(
-          subscriptionByServiceInstanceLoaderKey.create({
-            organizationId: context.user.selected_organization_id,
-            serviceInstanceId: service_instance_id,
-          })
-        );
-
-      return subscription as unknown as SubscriptionModel;
-    },
   },
   DocumentUploader: {
     email: async (parent, _, context) => {
@@ -252,87 +397,7 @@ const resolvers: Resolvers = {
         : null;
     },
   },
-  Query: {
-    publicDocuments: async (_, input) => {
-      try {
-        return await DocumentApp.loadPublicDocuments(input);
-      } catch (error) {
-        throw mapToGraphQLError(error);
-      }
-    },
-    publicDocumentsByServiceSlug: async (_, { serviceInstanceSlug }) => {
-      try {
-        return await DocumentApp.loadPublicDocumentsByServiceSlug(
-          serviceInstanceSlug
-        );
-      } catch (error) {
-        throw mapToGraphQLError(error);
-      }
-    },
-    publicDocumentSlugsByServiceSlug: async (_, { serviceInstanceSlug }) => {
-      try {
-        return await DocumentApp.loadPublicDocumentSlugsByServiceSlug(
-          serviceInstanceSlug
-        );
-      } catch (error) {
-        throw mapToGraphQLError(error);
-      }
-    },
-    publicDocumentBySlug: async (_, { serviceInstanceId, slug }) => {
-      try {
-        return await DocumentApp.loadPublicDocumentBySlug(
-          serviceInstanceId,
-          slug
-        );
-      } catch (error) {
-        throw mapToGraphQLError(error);
-      }
-    },
-    documents: async (_, input) => {
-      try {
-        return await DocumentApp.loadDocuments(input);
-      } catch (error) {
-        throw mapToGraphQLError(error);
-      }
-    },
-    document: async (_, { documentId, serviceInstanceId }) => {
-      try {
-        return await DocumentApp.loadDocument(documentId, serviceInstanceId);
-      } catch (error) {
-        throw mapToGraphQLError(error);
-      }
-    },
-    mostDeployedDocuments: async (_, { limit, platformIdentifiers }) => {
-      try {
-        return await DocumentApp.loadMostDeployedDocuments(
-          limit,
-          platformIdentifiers ?? undefined
-        );
-      } catch (error) {
-        throw mapToGraphQLError(error);
-      }
-    },
-    newestDocuments: async (_, { limit, platformIdentifiers }) => {
-      try {
-        return await DocumentApp.loadNewestDocuments(
-          limit,
-          platformIdentifiers ?? undefined
-        );
-      } catch (error) {
-        throw mapToGraphQLError(error);
-      }
-    },
-    lastDeployedOverview: async (_, { limit, serviceInstanceId }) => {
-      try {
-        return await DocumentApp.loadLastDeployedOverview(
-          limit,
-          serviceInstanceId
-        );
-      } catch (error) {
-        throw mapToGraphQLError(error);
-      }
-    },
-  },
+  Query: { ...DocumentQueries },
 };
 
 export default resolvers;

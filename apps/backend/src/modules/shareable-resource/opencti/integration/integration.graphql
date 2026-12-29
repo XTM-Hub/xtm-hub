@@ -19,19 +19,19 @@ interface Integration implements Node & Document {
   short_description: String
   meta_description: String
   description: String
-  file_name: String @auth
+  file_name: String
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
-  updater_id: String @auth
+  updater_id: String
   download_number: Int
   share_number: Int
   slug: String!
   use_cases: [UseCase!]
   solution_categories: [SolutionCategory!]
   service_instance_id: ServiceInstanceId
-  service_instance: ServiceInstance @auth
-  subscription: SubscriptionModel @auth
+  service_instance: ServiceInstance
+  subscription: SubscriptionModel
   children_documents: [ShareableResource!]
 
   # Integration
@@ -56,19 +56,19 @@ type IntegrationHack implements Node & Document & Integration {
   short_description: String
   meta_description: String
   description: String
-  file_name: String @auth
+  file_name: String
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
-  updater_id: String @auth
+  updater_id: String
   download_number: Int
   share_number: Int
   slug: String!
   use_cases: [UseCase!]
   solution_categories: [SolutionCategory!]
   service_instance_id: ServiceInstanceId
-  service_instance: ServiceInstance @auth
-  subscription: SubscriptionModel @auth
+  service_instance: ServiceInstance
+  subscription: SubscriptionModel
   children_documents: [ShareableResource!]
 
   # Integration
@@ -92,19 +92,19 @@ type CsvFeed implements Node & Document & Integration {
   short_description: String
   meta_description: String
   description: String
-  file_name: String @auth
+  file_name: String
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
-  updater_id: String @auth
+  updater_id: String
   download_number: Int
   share_number: Int
   slug: String!
   use_cases: [UseCase!]
   solution_categories: [SolutionCategory!]
   service_instance_id: ServiceInstanceId
-  service_instance: ServiceInstance @auth
-  subscription: SubscriptionModel @auth
+  service_instance: ServiceInstance
+  subscription: SubscriptionModel
   children_documents: [ShareableResource!]
 
   # Integration
@@ -129,19 +129,19 @@ type Connector implements Node & Document & Integration {
   short_description: String
   meta_description: String
   description: String
-  file_name: String @auth
+  file_name: String
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
-  updater_id: String @auth
+  updater_id: String
   download_number: Int
   share_number: Int
   slug: String!
   use_cases: [UseCase!]
   solution_categories: [SolutionCategory!]
   service_instance_id: ServiceInstanceId
-  service_instance: ServiceInstance @auth
-  subscription: SubscriptionModel @auth
+  service_instance: ServiceInstance
+  subscription: SubscriptionModel
   children_documents: [ShareableResource!]
 
   # Integration
@@ -174,19 +174,19 @@ type TaxiiFeed implements Node & Document & Integration {
   short_description: String
   meta_description: String
   description: String
-  file_name: String @auth
+  file_name: String
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
-  updater_id: String @auth
+  updater_id: String
   download_number: Int
   share_number: Int
   slug: String!
   use_cases: [UseCase!]
   solution_categories: [SolutionCategory!]
   service_instance_id: ServiceInstanceId
-  service_instance: ServiceInstance @auth
-  subscription: SubscriptionModel @auth
+  service_instance: ServiceInstance
+  subscription: SubscriptionModel
   children_documents: [ShareableResource!]
 
   # Integration
@@ -210,19 +210,19 @@ type RssFeed implements Node & Document & Integration {
   short_description: String
   meta_description: String
   description: String
-  file_name: String @auth
+  file_name: String
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
-  updater_id: String @auth
+  updater_id: String
   download_number: Int
   share_number: Int
   slug: String!
   use_cases: [UseCase!]
   solution_categories: [SolutionCategory!]
   service_instance_id: ServiceInstanceId
-  service_instance: ServiceInstance @auth
-  subscription: SubscriptionModel @auth
+  service_instance: ServiceInstance
+  subscription: SubscriptionModel
   children_documents: [ShareableResource!]
 
   # Integration
@@ -247,19 +247,19 @@ type Stream implements Node & Document & Integration {
   short_description: String
   meta_description: String
   description: String
-  file_name: String @auth
+  file_name: String
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
-  updater_id: String @auth
+  updater_id: String
   download_number: Int
   share_number: Int
   slug: String!
   use_cases: [UseCase!]
   solution_categories: [SolutionCategory!]
   service_instance_id: ServiceInstanceId
-  service_instance: ServiceInstance @auth
-  subscription: SubscriptionModel @auth
+  service_instance: ServiceInstance
+  subscription: SubscriptionModel
   children_documents: [ShareableResource!]
 
   # Integration
@@ -284,19 +284,19 @@ type ThirdPartyIntegration implements Node & Document & Integration {
   short_description: String
   meta_description: String
   description: String
-  file_name: String @auth
+  file_name: String
   status: DocumentStatus!
   created_at: Date!
   updated_at: Date
-  updater_id: String @auth
+  updater_id: String
   download_number: Int
   share_number: Int
   slug: String!
   use_cases: [UseCase!]
   solution_categories: [SolutionCategory!]
   service_instance_id: ServiceInstanceId
-  service_instance: ServiceInstance @auth
-  subscription: SubscriptionModel @auth
+  service_instance: ServiceInstance
+  subscription: SubscriptionModel
   children_documents: [ShareableResource!]
 
   # Integration

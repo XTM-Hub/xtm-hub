@@ -1,3 +1,4 @@
+import { GraphQLInterfaceType, GraphQLResolveInfo } from 'graphql';
 import { toGlobalId } from 'graphql-relay/node/node.js';
 import { v4 as uuidv4 } from 'uuid';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -67,6 +68,7 @@ const buildScene = async ({ isPublic = true }: { isPublic?: boolean } = {}) => {
     });
     return {
       serviceInstanceId: serviceInstance.id as ServiceInstanceId,
+      serviceInstanceName: serviceInstance.name,
       subscription,
       onCleanup: (run: Cleanup) => cleanups.push(run),
       cleanup,
@@ -231,6 +233,356 @@ describe('deleteDocument mutation', () => {
         cleanup: scene.cleanup,
       };
     },
+  });
+});
+
+const serviceInstanceGlobalId = () => toGlobalId('ServiceInstance', uuidv4());
+
+const emptyConnection = {
+  totalCount: 0,
+  edges: [],
+  pageInfo: { hasNextPage: false, hasPreviousPage: false },
+};
+
+const noCleanup = () => Promise.resolve();
+
+describe('publicDocuments query', () => {
+  TestHelper.expectAccessMatrix({
+    operation: `query ($serviceInstanceId: ServiceInstanceId!) {
+      publicDocuments(slug: "slug", first: 1, orderBy: name, orderMode: asc, serviceInstanceId: $serviceInstanceId) { totalCount }
+    }`,
+    guarded: () =>
+      vi
+        .spyOn(DocumentApp, 'loadPublicDocuments')
+        .mockResolvedValue(emptyConnection),
+    expected: TestHelper.expectedAccess.PUBLIC,
+    prepare: async () => ({
+      variables: { serviceInstanceId: serviceInstanceGlobalId() },
+      expectedData: { publicDocuments: { totalCount: 0 } },
+      cleanup: noCleanup,
+    }),
+  });
+});
+
+describe('publicDocumentsByServiceSlug query', () => {
+  TestHelper.expectAccessMatrix({
+    operation: `query { publicDocumentsByServiceSlug(serviceInstanceSlug: "slug") { type } }`,
+    guarded: () =>
+      vi
+        .spyOn(DocumentApp, 'loadPublicDocumentsByServiceSlug')
+        .mockResolvedValue([mockedDocument]),
+    expected: TestHelper.expectedAccess.PUBLIC,
+    prepare: async () => ({
+      variables: {},
+      expectedData: { publicDocumentsByServiceSlug: [expectedDocument] },
+      cleanup: noCleanup,
+    }),
+  });
+});
+
+describe('publicDocumentSlugsByServiceSlug query', () => {
+  TestHelper.expectAccessMatrix({
+    operation: `query { publicDocumentSlugsByServiceSlug(serviceInstanceSlug: "slug") { slug } }`,
+    guarded: () =>
+      vi
+        .spyOn(DocumentApp, 'loadPublicDocumentSlugsByServiceSlug')
+        .mockResolvedValue([
+          {
+            slug: 'document-slug',
+            created_at: new Date('2024-01-01'),
+            updated_at: new Date('2024-01-01'),
+          },
+        ]),
+    expected: TestHelper.expectedAccess.PUBLIC,
+    prepare: async () => ({
+      variables: {},
+      expectedData: {
+        publicDocumentSlugsByServiceSlug: [{ slug: 'document-slug' }],
+      },
+      cleanup: noCleanup,
+    }),
+  });
+});
+
+describe('publicDocumentBySlug query', () => {
+  TestHelper.expectAccessMatrix({
+    operation: `query ($serviceInstanceId: ServiceInstanceId!) {
+      publicDocumentBySlug(serviceInstanceId: $serviceInstanceId, slug: "slug") { type }
+    }`,
+    guarded: () =>
+      vi
+        .spyOn(DocumentApp, 'loadPublicDocumentBySlug')
+        .mockResolvedValue(mockedDocument),
+    expected: TestHelper.expectedAccess.PUBLIC,
+    prepare: async () => ({
+      variables: { serviceInstanceId: serviceInstanceGlobalId() },
+      expectedData: { publicDocumentBySlug: expectedDocument },
+      cleanup: noCleanup,
+    }),
+  });
+});
+
+describe('mostDeployedDocuments query', () => {
+  TestHelper.expectAccessMatrix({
+    operation: `query { mostDeployedDocuments(limit: 1) { type } }`,
+    guarded: () =>
+      vi
+        .spyOn(DocumentApp, 'loadMostDeployedDocuments')
+        .mockResolvedValue([mockedDocument]),
+    expected: TestHelper.expectedAccess.PUBLIC,
+    prepare: async () => ({
+      variables: {},
+      expectedData: { mostDeployedDocuments: [expectedDocument] },
+      cleanup: noCleanup,
+    }),
+  });
+});
+
+describe('newestDocuments query', () => {
+  TestHelper.expectAccessMatrix({
+    operation: `query { newestDocuments(limit: 1) { type } }`,
+    guarded: () =>
+      vi
+        .spyOn(DocumentApp, 'loadNewestDocuments')
+        .mockResolvedValue([mockedDocument]),
+    expected: TestHelper.expectedAccess.PUBLIC,
+    prepare: async () => ({
+      variables: {},
+      expectedData: { newestDocuments: [expectedDocument] },
+      cleanup: noCleanup,
+    }),
+  });
+});
+
+describe('incrementShareNumberDocument mutation access', () => {
+  TestHelper.expectAccessMatrix({
+    operation: `mutation ($documentId: DocumentId!) {
+      incrementShareNumberDocument(documentId: $documentId) { type }
+    }`,
+    guarded: () =>
+      vi.spyOn(DocumentApp, 'shareDocument').mockResolvedValue(mockedDocument),
+    expected: TestHelper.expectedAccess.PUBLIC,
+    prepare: async () => ({
+      variables: { documentId: DOCUMENT_GLOBAL_ID },
+      expectedData: { incrementShareNumberDocument: expectedDocument },
+      cleanup: noCleanup,
+    }),
+  });
+});
+
+describe('documents query', () => {
+  TestHelper.expectAccessMatrix({
+    operation: `query ($serviceInstanceId: ServiceInstanceId!) {
+      documents(first: 1, orderBy: name, orderMode: asc, serviceInstanceId: $serviceInstanceId) { totalCount }
+    }`,
+    guarded: () =>
+      vi.spyOn(DocumentApp, 'loadDocuments').mockResolvedValue(emptyConnection),
+    expected: TestHelper.expectedAccess.LOGGED_IN,
+    prepare: async () => ({
+      variables: { serviceInstanceId: serviceInstanceGlobalId() },
+      expectedData: { documents: { totalCount: 0 } },
+      cleanup: noCleanup,
+    }),
+  });
+});
+
+describe('document query access', () => {
+  TestHelper.expectAccessMatrix({
+    operation: `query ($documentId: DocumentId!, $serviceInstanceId: ServiceInstanceId!) {
+      document(documentId: $documentId, serviceInstanceId: $serviceInstanceId) { type }
+    }`,
+    guarded: () =>
+      vi.spyOn(DocumentApp, 'loadDocument').mockResolvedValue(mockedDocument),
+    expected: TestHelper.expectedAccess.LOGGED_IN,
+    prepare: async () => ({
+      variables: {
+        documentId: DOCUMENT_GLOBAL_ID,
+        serviceInstanceId: serviceInstanceGlobalId(),
+      },
+      expectedData: { document: expectedDocument },
+      cleanup: noCleanup,
+    }),
+  });
+});
+
+describe('lastDeployedOverview query', () => {
+  TestHelper.expectAccessMatrix({
+    operation: `query ($serviceInstanceId: ServiceInstanceId!) {
+      lastDeployedOverview(limit: 1, serviceInstanceId: $serviceInstanceId) { resources { deployedAt } }
+    }`,
+    guarded: () =>
+      vi
+        .spyOn(DocumentApp, 'loadLastDeployedOverview')
+        .mockResolvedValue({ resources: [] }),
+    expected: TestHelper.expectedAccess.LOGGED_IN,
+    prepare: async () => ({
+      variables: { serviceInstanceId: serviceInstanceGlobalId() },
+      expectedData: { lastDeployedOverview: { resources: [] } },
+      cleanup: noCleanup,
+    }),
+  });
+});
+
+const PROTECTED_FIELDS = [
+  'file_name',
+  'updater_id',
+  'service_instance',
+  'subscription',
+] as const;
+
+describe('protected fields of a document', () => {
+  const executeAs = TestHelper.useGraphqlAs();
+  const cleanups: Cleanup[] = [];
+  const { document, serviceInstance } = TEST_DATA_LOADERS;
+  const FILE_NAME = 'resource.json';
+  const UPDATER_ID = uuidv4();
+  const SELECTIONS: Record<(typeof PROTECTED_FIELDS)[number], string> = {
+    file_name: 'file_name',
+    updater_id: 'updater_id',
+    service_instance: 'service_instance { name }',
+    subscription: 'subscription { organization_id }',
+  };
+
+  beforeEach(() => {
+    // The loaders of a test context answer empty: these fields are read through the real ones
+    Object.assign(TEST_DATA_LOADERS, {
+      document: DocumentDataLoader.create(),
+      serviceInstance: ServiceInstanceDataLoader.create(),
+    });
+  });
+
+  afterEach(async () => {
+    Object.assign(TEST_DATA_LOADERS, { document, serviceInstance });
+    for (const cleanup of cleanups.splice(0).reverse()) {
+      await cleanup();
+    }
+  });
+
+  // The document is served by the public query: only the guard of the field can refuse it
+  const givenPublicResource = async () => {
+    const scene = await buildScene();
+    cleanups.push(scene.cleanup);
+    vi.spyOn(DocumentApp, 'loadPublicDocumentBySlug').mockResolvedValue({
+      id: DOCUMENT_ID,
+      type: OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE,
+      file_name: FILE_NAME,
+      updater_id: UPDATER_ID,
+      service_instance_id: scene.serviceInstanceId,
+    } as unknown as Awaited<
+      ReturnType<typeof DocumentApp.loadPublicDocumentBySlug>
+    >);
+    return scene;
+  };
+
+  const queryOf = (field: (typeof PROTECTED_FIELDS)[number]) =>
+    `query ($serviceInstanceId: ServiceInstanceId!) {
+      publicDocumentBySlug(serviceInstanceId: $serviceInstanceId, slug: "slug") { ${SELECTIONS[field]} }
+    }`;
+
+  it.each(PROTECTED_FIELDS)(
+    'should refuse %s to an anonymous caller',
+    async (field) => {
+      // Given
+      const scene = await givenPublicResource();
+
+      // When
+      const { errors } = await executeAs('anonymous', queryOf(field), {
+        serviceInstanceId: toGlobalId(
+          'ServiceInstance',
+          scene.serviceInstanceId
+        ),
+      });
+
+      // Then
+      expect(errors).toMatchObject([
+        {
+          message: UnauthenticatedErrorCode.Unauthenticated,
+          path: ['publicDocumentBySlug', field],
+          extensions: { code: ErrorType.Unauthenticated },
+        },
+      ]);
+    }
+  );
+
+  it('should serve every protected field to a logged-in member', async () => {
+    // Given
+    const scene = await givenPublicResource();
+
+    // When
+    const { data, errors } = await executeAs(
+      'filigranMember',
+      `query ($serviceInstanceId: ServiceInstanceId!) {
+        publicDocumentBySlug(serviceInstanceId: $serviceInstanceId, slug: "slug") { ${Object.values(SELECTIONS).join(' ')} }
+      }`,
+      {
+        serviceInstanceId: toGlobalId(
+          'ServiceInstance',
+          scene.serviceInstanceId
+        ),
+      }
+    );
+
+    // Then
+    expect(errors).toBeUndefined();
+    expect(data).toMatchObject({
+      publicDocumentBySlug: {
+        file_name: FILE_NAME,
+        updater_id: UPDATER_ID,
+        service_instance: { name: scene.serviceInstanceName },
+        subscription: {
+          organization_id: toGlobalId(
+            'Organization',
+            TEST_ORGANIZATIONS.FILIGRAN.ID
+          ),
+        },
+      },
+    });
+  });
+
+  it('should guard the protected fields of every type implementing Document', async () => {
+    // Given
+    const { default: createSchema } =
+      await import('../../server/graphql-schema');
+    const schema = createSchema();
+    const types = schema.getImplementations(
+      schema.getType('Document') as GraphQLInterfaceType
+    ).objects;
+    const fields = types.flatMap((type) =>
+      PROTECTED_FIELDS.map((field) => ({
+        name: `${type.name}.${field}`,
+        resolve: type.getFields()[field]?.resolve,
+      }))
+    );
+
+    // When
+    const outcomes = await Promise.all(
+      fields.map(async ({ name, resolve }) => {
+        try {
+          await resolve?.(
+            {},
+            {},
+            { user: undefined },
+            {} as GraphQLResolveInfo
+          );
+          return [name, 'allowed'];
+        } catch (error) {
+          return [name, (error as Error).message];
+        }
+      })
+    );
+
+    // Then
+    expect(types.map(({ name }) => name)).toEqual(
+      expect.arrayContaining(['CustomDashboard', 'CsvFeed', 'DefaultDocument'])
+    );
+    expect(Object.fromEntries(outcomes)).toEqual(
+      Object.fromEntries(
+        fields.map(({ name }) => [
+          name,
+          UnauthenticatedErrorCode.Unauthenticated,
+        ])
+      )
+    );
   });
 });
 
