@@ -1,14 +1,24 @@
 import {
   FeatureFlag,
+  IntegrationResolvers,
   IntegrationType,
   Resolvers,
   ShareableResource,
 } from '../../../../__generated__/resolvers-types';
+import { Guarded } from '../../../../security/guarded/guarded.decorator';
+import { loggedInGuard } from '../../../../security/guarded/guards/portal.guard';
 import { logApp } from '../../../../utils/app-logger.util';
 import { isFeatureEnabled } from '../../../../utils/feature-flag.util';
 
+class IntegrationFields {
+  @Guarded(loggedInGuard())
+  static readonly remover_id: NonNullable<IntegrationResolvers['remover_id']> =
+    ({ remover_id }) => remover_id;
+}
+
 const resolvers: Resolvers = {
   Integration: {
+    ...IntegrationFields,
     __resolveType(feed) {
       const mapping = {
         [IntegrationType.Connector]: 'Connector',

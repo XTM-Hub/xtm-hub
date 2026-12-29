@@ -145,7 +145,7 @@ type Connector implements Node & Document & Integration {
   children_documents: [ShareableResource!]
 
   # Integration
-  remover_id: ID @auth
+  remover_id: ID
   integration_type: IntegrationType!
   product_version: String
   container_image: String
@@ -190,7 +190,7 @@ type TaxiiFeed implements Node & Document & Integration {
   children_documents: [ShareableResource!]
 
   # Integration
-  remover_id: ID @auth
+  remover_id: ID
   feed_url: String
   integration_type: IntegrationType!
   datasheet_url: String
@@ -226,7 +226,7 @@ type RssFeed implements Node & Document & Integration {
   children_documents: [ShareableResource!]
 
   # Integration
-  remover_id: ID @auth
+  remover_id: ID
   feed_url: String
   integration_type: IntegrationType!
   datasheet_url: String
@@ -263,7 +263,7 @@ type Stream implements Node & Document & Integration {
   children_documents: [ShareableResource!]
 
   # Integration
-  remover_id: ID @auth
+  remover_id: ID
   feed_url: String
   integration_type: IntegrationType!
   datasheet_url: String
@@ -300,7 +300,7 @@ type ThirdPartyIntegration implements Node & Document & Integration {
   children_documents: [ShareableResource!]
 
   # Integration
-  remover_id: ID @auth
+  remover_id: ID
   integration_type: IntegrationType!
   vendor_url: String!
   product_version: String

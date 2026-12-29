@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
-  contextSimpleUserFiligran2,
+  contextSystemToken,
   GRAPHQL_RESOLVE_INFO,
 } from '../../../../../../tests/tests.const';
 import { IngestManifestApp } from './ingest-manifest.app';
@@ -19,7 +19,7 @@ describe('update open CTI manifest GraphQL query', () => {
     const result = await ingestManifestResolver.Query!.updateOpenCTIManifest!(
       {},
       { tag },
-      contextSimpleUserFiligran2,
+      contextSystemToken,
       GRAPHQL_RESOLVE_INFO
     );
 
@@ -39,7 +39,7 @@ describe('update open CTI manifest GraphQL query', () => {
     const call = ingestManifestResolver.Query!.updateOpenCTIManifest!(
       {},
       { tag },
-      contextSimpleUserFiligran2,
+      contextSystemToken,
       GRAPHQL_RESOLVE_INFO
     );
 

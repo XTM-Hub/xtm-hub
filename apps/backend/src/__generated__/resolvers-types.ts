@@ -111,10 +111,6 @@ export type AdminEditUserInput = {
   first_name?: InputMaybe<Scalars['String']['input']>;
   last_name?: InputMaybe<Scalars['String']['input']>;
   organization_capabilities?: InputMaybe<Array<OrganizationCapabilitiesInput>>;
-  /**
-   * Sets the password of a local account. Platform administrators only, in development environments only.
-   * An empty or null value leaves the password unchanged.
-   */
   password?: InputMaybe<Scalars['String']['input']>;
 };
 
@@ -2445,10 +2441,6 @@ export type Query = {
   userOrganizations: Array<Organization>;
   userServiceCapabilities: UserServiceCapabilitiesResponse;
   userServiceFromSubscription?: Maybe<UserServiceConnection>;
-  /**
-   * The users of the selected organization, of every organization for the platform administrator role. Requires
-   * ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the selected organization, or BYPASS.
-   */
   users: UserConnection;
   usersWithCapabilitiesInOrganization: Array<OrganizationMemberContact>;
   votingRound?: Maybe<VotingRound>;
@@ -3844,41 +3836,24 @@ export enum UseCaseOrdering {
 
 export type User = Node & {
   __typename?: 'User';
-  /** Same access rule as User.country. */
   capabilities?: Maybe<Array<Capability>>;
-  /**
-   * Visible to the user themselves, to a reader with BYPASS, or to one with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS
-   * on their selected organization when the user is a member of it.
-   * A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
-   */
   country?: Maybe<Scalars['String']['output']>;
-  /** Same access rule as User.country, except that reading one's own account gives no access by itself. */
   disabled?: Maybe<Scalars['Boolean']['output']>;
   email: Scalars['String']['output'];
   first_name?: Maybe<Scalars['String']['output']>;
-  /** Same access rule as User.country. */
   has_replied_satisfaction?: Maybe<HasRepliedSatisfaction>;
   id: Scalars['ID']['output'];
-  /** Same access rule as User.disabled. */
   invitation_date?: Maybe<Scalars['Date']['output']>;
-  /** Same access rule as User.disabled. */
   last_login?: Maybe<Scalars['Date']['output']>;
   last_name?: Maybe<Scalars['String']['output']>;
-  /** Same access rule as User.country. */
   organization_capabilities?: Maybe<Array<OrganizationCapabilities>>;
-  /** Same access rule as User.country. */
   organizations?: Maybe<Array<Organization>>;
-  /** Same access rule as User.country. */
   pending_organization_id?: Maybe<Scalars['OrganizationId']['output']>;
   picture?: Maybe<Scalars['String']['output']>;
-  /** Same access rule as User.country. */
   roles_portal?: Maybe<Array<RolePortal>>;
   selected_language?: Maybe<Scalars['String']['output']>;
-  /** Same access rule as User.country. */
   selected_org_capabilities?: Maybe<Array<OrganizationCapability>>;
-  /** Same access rule as User.country. */
   selected_organization_id?: Maybe<Scalars['OrganizationId']['output']>;
-  /** Same access rule as User.disabled. */
   status?: Maybe<UserAccountStatus>;
 };
 
