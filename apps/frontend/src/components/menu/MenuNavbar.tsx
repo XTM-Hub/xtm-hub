@@ -30,7 +30,7 @@ export const MenuNavbar = ({
       onCollapsedChange={(collapsed) => onOpenChange(!collapsed)}
       collapseLabel={t('App.Collapse')}
       expandLabel={t('App.Expand')}
-      toggleProps={{ ...analyticsId('nav_side_menu_toggle') }}
+      toggleProps={analyticsId('nav_side_menu_toggle')}
       header={<MenuLogo href={logoHref} />}
       footer={<MenuFooter />}
       className="max-sm:hidden shrink-0">

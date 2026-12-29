@@ -171,7 +171,7 @@ export const renderSubLink = (
 
   const key = `${label}-${href}`;
   const ariaCurrent = isNavigationPathActive(currentPath, href)
-    ? ('page' as const)
+    ? 'page'
     : undefined;
 
   if (external) {
