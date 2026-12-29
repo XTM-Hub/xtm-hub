@@ -42,7 +42,6 @@ import {
   restrictDocumentToAccessibleServiceInstanceUnlessAdminPlatform,
   restrictDocumentToPublicServiceInstance,
   restrictDocumentToPublished,
-  restrictDocumentToUserOrganization,
 } from '../../../security/restriction/document';
 import { restrictServiceInstanceToPublic } from '../../../security/restriction/service-instance';
 import { MinioFile } from '../../../thirdparty/minio/types';
@@ -395,7 +394,6 @@ export const DocumentDomain = {
 
     const loadDocumentQuery = db<Document>('Document')
       .select(['Document.*'])
-      .tap(restrictDocumentToUserOrganization)
       .tap(restrictDocumentToAccessibleServiceInstanceUnlessAdminPlatform)
       .where(field)
       .modify(applyDecouplingRestriction(field['Document.type'] as string))

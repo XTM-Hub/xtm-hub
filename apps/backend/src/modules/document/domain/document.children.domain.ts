@@ -5,14 +5,12 @@ import {
   DocumentMetadataKeyCode,
   DocumentSourceType,
 } from '../../../__generated__/resolvers-types';
-import { requestContext } from '../../../context/request.context';
 import {
   DocumentId,
   default as DocumentModel,
 } from '../../../model/kanel/public/Document';
 import DocumentChildren from '../../../model/kanel/public/DocumentChildren';
 import { ServiceInstanceId } from '../../../model/kanel/public/ServiceInstance';
-import { restrictDocumentToUserOrganization } from '../../../security/restriction/document';
 import { MinioFile } from '../../../thirdparty/minio/types';
 import { DocumentApp } from '../document.app';
 import { Document } from '../document.helper';
@@ -62,7 +60,6 @@ export const DocumentChildrenDomain = {
     } = {}
   ): Promise<T[]> => {
     const { isDataLoader = false, includeMetadata = [] } = options;
-    const context = requestContext.get();
     const query = db<T>('Document_Children')
       .leftJoin(
         'Document',
@@ -70,11 +67,6 @@ export const DocumentChildrenDomain = {
         'Document_Children.child_document_id'
       )
       .whereIn('Document_Children.parent_document_id', parentIds)
-      .modify((qb) => {
-        if (context?.user) {
-          restrictDocumentToUserOrganization(qb);
-        }
-      })
       .orderBy('created_at', 'asc')
       .groupBy('Document.id');
 
