@@ -27,11 +27,14 @@ export default class OpenaevNewsFeedPage {
     this.openaev = new OpenaevPage(page, openaevUrl);
   }
 
-  // The title of a card heads it, and is the only text of the card that nothing else on the page repeats.
+  // The title of a card heads it, and is the only text of the card that nothing else on the page repeats. The row of a
+  // release shows its version, not its title: only the name of its link carries the title.
   getItem(tab: OpenaevNewsFeedTab, title: string) {
     return tab === 'blogposts'
       ? this.page.getByRole('heading', { level: 3, name: title, exact: true })
-      : this.page.getByRole('row').filter({ hasText: title });
+      : this.page
+          .getByRole('row')
+          .filter({ has: this.getItemLink(tab, title) });
   }
 
   // OpenAEV makes the whole blogpost card a button, named by its title. A release has a link, named after its title.
