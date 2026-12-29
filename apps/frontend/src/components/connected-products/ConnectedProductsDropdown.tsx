@@ -16,13 +16,7 @@ import {
   MenuTrigger,
 } from '@filigran/design-system';
 import { AddIcon, ArrowDropDownIcon } from '@filigran/icon';
-import { PlatformIdentifier } from '@graphql/generated';
 import { useState } from 'react';
-
-export const CONNECTABLE_PLATFORMS = [
-  PlatformIdentifier.Opencti,
-  PlatformIdentifier.Openaev,
-];
 
 export const ConnectedProductsDropdown = () => {
   const t = useTranslate();
