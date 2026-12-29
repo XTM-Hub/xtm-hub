@@ -164,6 +164,10 @@ test.describe('OpenAEV news feed', () => {
 
     await test.step('display: it is in the News Feed of OpenAEV, which proves it was provisioned and delivered', async () => {
       await newsFeedPage.waitForItem('releases', release.title);
+      // The user can read the version in the row.
+      await expect(
+        newsFeedPage.getItem('releases', release.title)
+      ).toContainText(version);
     });
 
     await test.step('link: it opens the right release', async () => {
