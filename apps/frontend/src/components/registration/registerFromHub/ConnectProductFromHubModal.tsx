@@ -3,6 +3,7 @@
 import { PortalContext } from '@/components/me/AppPortalContext';
 import { Administratorslist } from '@/components/registration/registerFromHub/Administratorslist';
 import ConnectFromHubForm, {
+  CONNECTABLE_PRODUCTS,
   connectFromHubFormSchema,
 } from '@/components/registration/registerFromHub/ConnectFromHubForm';
 import { DialogInformative } from '@/components/ui/Dialog';
@@ -28,6 +29,13 @@ interface ConnectProductProps {
   onOpenChange?: (isOpen: boolean) => void;
   origin: ConnectProductOrigin;
 }
+
+// First version of each product that handles /redirect/connect-xtm-hub.
+const MINIMUM_VERSIONS: Record<CONNECTABLE_PRODUCTS, string> = {
+  [CONNECTABLE_PRODUCTS.OpenCTI]: '7.260728.0',
+  [CONNECTABLE_PRODUCTS.OpenAEV]: '3.260729.0',
+  [CONNECTABLE_PRODUCTS.XtmOne]: '1.261228.0',
+};
 
 const DEFAULT_EMAIL_BODY = () => `Hello,
 
@@ -138,8 +146,9 @@ const ConnectProductFromHubModal = ({
         <>
           <div className="text-content-compact whitespace-pre-line">
             {t('Register.ConnectFromHub.MinimumVersionRequired', {
-              openctiVersion: '7.260728.0',
-              openaevVersion: '3.260729.0',
+              openctiVersion: MINIMUM_VERSIONS[CONNECTABLE_PRODUCTS.OpenCTI],
+              openaevVersion: MINIMUM_VERSIONS[CONNECTABLE_PRODUCTS.OpenAEV],
+              xtmoneVersion: MINIMUM_VERSIONS[CONNECTABLE_PRODUCTS.XtmOne],
             })}
           </div>
           <ConnectFromHubForm onSubmit={handleConnectFromHub} />

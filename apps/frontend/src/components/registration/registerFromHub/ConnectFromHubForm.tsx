@@ -9,6 +9,7 @@ import { z } from 'zod';
 export enum CONNECTABLE_PRODUCTS {
   OpenCTI = 'OpenCTI',
   OpenAEV = 'OpenAEV',
+  XtmOne = 'XTM One',
 }
 export const connectFromHubFormSchema = z.object({
   product: z.enum(CONNECTABLE_PRODUCTS),

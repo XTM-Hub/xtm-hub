@@ -1179,7 +1179,7 @@
       "ReachAdmin": "管理者にお問い合わせください",
       "ConnectProduct": "製品を接続する",
       "RedirectionMessage": "XTM Hub との接続を承認するため、新しいタブで製品ページにリダイレクトされます。",
-      "MinimumVersionRequired": "必要な最低バージョン：\nOpenCTI：{openctiVersion} \nOpenAEV：{openaevVersion}"
+      "MinimumVersionRequired": "必要な最低バージョン：\nOpenCTI：{openctiVersion} \nOpenAEV：{openaevVersion} \nXTM One：{xtmoneVersion}"
     },
     "Back": "{platformIdentifier} に戻る",
     "Confirm": "接続する",
