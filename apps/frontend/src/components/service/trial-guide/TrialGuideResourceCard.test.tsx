@@ -4,13 +4,11 @@ import { screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import TrialGuideResourceCard from './TrialGuideResourceCard';
 
-const TestIcon = () => <svg data-testid="test-icon" />;
-
 const buildResourceCard = (
   overrides?: Partial<TrialGuideResourceCardContent>
 ): TrialGuideResourceCardContent => ({
   id: 'documentation',
-  Icon: TestIcon,
+  icon: 'file-text',
   titleKey: 'Service.TrialGuide.Opencti.ResourceCards.Documentation.Title',
   descriptionKey:
     'Service.TrialGuide.Opencti.ResourceCards.Documentation.Description',
@@ -40,6 +38,22 @@ describe('TrialGuideResourceCard', () => {
     });
     expect(link).toHaveAttribute('href', 'https://filigran.io/docs/opencti/');
     expect(link).toHaveAttribute('target', '_blank');
+  });
+
+  it('renders the title as a level 2 heading and an icon in the link', () => {
+    testRender(<TrialGuideResourceCard resourceCard={buildResourceCard()} />);
+
+    expect(
+      screen.getByRole('heading', {
+        level: 2,
+        name: 'Service.TrialGuide.Opencti.ResourceCards.Documentation.Title',
+      })
+    ).toBeInTheDocument();
+    expect(
+      screen
+        .getByRole('link', { name: /Service.TrialGuide.SeeMore/ })
+        .querySelector('svg')
+    ).toBeInTheDocument();
   });
 
   it('does not render the See more link when no url is provided', () => {

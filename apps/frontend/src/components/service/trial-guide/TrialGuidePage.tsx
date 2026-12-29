@@ -116,18 +116,22 @@ export const TrialGuidePage = () => {
               {...analyticsProduct(platformIdentifier)}
               key={platformIdentifier}
               value={platformIdentifier}>
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 mt-3">
-                {resourceCards.map((resourceCard) => (
-                  <TrialGuideResourceCard
-                    key={resourceCard.id}
-                    resourceCard={resourceCard}
+              <div className="grid grid-cols-1 gap-4 mt-6 lg:grid-cols-3 lg:items-start">
+                <div className="min-w-0 lg:col-span-2">
+                  <SuggestedActionsChecklist
+                    checklistItems={checklistItems}
+                    platformIdentifier={platformIdentifier}
                   />
-                ))}
+                </div>
+                <div className="grid min-w-0 gap-4">
+                  {resourceCards.map((resourceCard) => (
+                    <TrialGuideResourceCard
+                      key={resourceCard.id}
+                      resourceCard={resourceCard}
+                    />
+                  ))}
+                </div>
               </div>
-              <SuggestedActionsChecklist
-                checklistItems={checklistItems}
-                platformIdentifier={platformIdentifier}
-              />
             </TabsContent>
           );
         })}

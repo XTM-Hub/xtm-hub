@@ -19,8 +19,8 @@ export const SuggestedActionsChecklist = ({
     PlatformMetadataMapping[platformIdentifier];
 
   return (
-    <section className="mt-6">
-      <div className="max-w-4xl mx-auto mb-8">
+    <section>
+      <div className="mb-8">
         <div className="flex items-center gap-2 mb-2">
           <Icon className={cn('w-8.5 h-8.5', iconClassName)} />
           <span className="text-logo">{name}</span>
@@ -28,15 +28,13 @@ export const SuggestedActionsChecklist = ({
         <h2 className="title-lg">{t('Service.TrialGuide.ChecklistTitle')}</h2>
         <p className="mt-2">{t('Service.TrialGuide.ChecklistIntro')}</p>
       </div>
-      <div className="max-w-4xl mx-auto">
-        {checklistItems.map((item, index) => (
-          <ChecklistItem
-            key={item.id}
-            index={index + 1}
-            item={item}
-          />
-        ))}
-      </div>
+      {checklistItems.map((item, index) => (
+        <ChecklistItem
+          key={item.id}
+          index={index + 1}
+          item={item}
+        />
+      ))}
     </section>
   );
 };

@@ -3,8 +3,15 @@ import { NewTabHint } from '@/components/ui/NewTabHint';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsLinkType } from '@/lib/analytics/analytics.context';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
-import { Button, Card, CardContent } from '@filigran/design-system';
-import { OpenInNewIcon } from '@filigran/icon';
+import {
+  Button,
+  Card,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+  Icon,
+  Thumbnail,
+} from '@filigran/design-system';
 import Link from 'next/link';
 
 interface ResourceCardProps {
@@ -14,7 +21,7 @@ interface ResourceCardProps {
 export const TrialGuideResourceCard = ({ resourceCard }: ResourceCardProps) => {
   const t = useTranslate();
   const {
-    Icon,
+    icon,
     titleKey,
     descriptionKey,
     url,
@@ -23,36 +30,41 @@ export const TrialGuideResourceCard = ({ resourceCard }: ResourceCardProps) => {
   } = resourceCard;
 
   return (
-    <Card
-      elevation={2}
-      padding={8}>
-      <CardContent
-        clamp={0}
-        className="flex flex-col gap-2 h-full">
-        <div className="flex gap-2 items-center">
-          <Icon className="size-6 shrink-0" />
-          <p className="title-xs">{t(titleKey)}</p>
-        </div>
-        <p className="text-content-compact grow">{t(descriptionKey)}</p>
+    <Card>
+      <CardHeader
+        className="items-center"
+        icon={
+          <Thumbnail elevation={2}>
+            <Icon
+              name={icon}
+              size={24}
+            />
+          </Thumbnail>
+        }>
+        <CardTitle as="h2">{t(titleKey)}</CardTitle>
+      </CardHeader>
+      <div className="flex flex-col items-start">
+        <CardDescription clamp={0}>{t(descriptionKey)}</CardDescription>
         {url && (
-          <div>
-            <Button
-              asChild
-              priority="tertiary">
-              <Link
-                {...analyticsId(elementId)}
-                {...analyticsLinkType(linkType)}
-                href={url}
-                target="_blank"
-                rel="noopener noreferrer">
-                {t('Service.TrialGuide.SeeMore')}
-                <OpenInNewIcon className="size-3 ml-3" />
-                <NewTabHint />
-              </Link>
-            </Button>
-          </div>
+          <Button
+            asChild
+            priority="tertiary">
+            <Link
+              {...analyticsId(elementId)}
+              {...analyticsLinkType(linkType)}
+              href={url}
+              target="_blank"
+              rel="noopener noreferrer">
+              {t('Service.TrialGuide.SeeMore')}
+              <Icon
+                name="external-link"
+                size={16}
+              />
+              <NewTabHint />
+            </Link>
+          </Button>
         )}
-      </CardContent>
+      </div>
     </Card>
   );
 };
