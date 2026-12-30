@@ -13,7 +13,10 @@ export class HomePage {
   async navigateToAndListConnectedProducts() {
     const listResponse = this.page.waitForResponse((response) => {
       const request = response.request();
-      if (request.method() !== 'POST') {
+      if (
+        request.method() !== 'POST' ||
+        !request.url().endsWith('/graphql-api')
+      ) {
         return false;
       }
       const body = request.postDataJSON();

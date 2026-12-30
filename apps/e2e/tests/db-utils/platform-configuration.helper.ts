@@ -14,7 +14,7 @@ export const getLastConnectivityCheck = async (
 };
 
 // The status XTM Hub stores for the platform's registration: unregistering keeps it, as inactive.
-export const getRegistrationStatus = async (
+export const getStoredRegistrationStatus = async (
   platformUrl: string
 ): Promise<string | undefined> =>
   (await findPlatformConfiguration(platformUrl).first())?.status;

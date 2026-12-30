@@ -2,7 +2,7 @@ import { Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/baseFixtures';
 import {
   getLastConnectivityCheck,
-  getRegistrationStatus,
+  getStoredRegistrationStatus,
 } from '../../db-utils/platform-configuration.helper';
 import AppLayoutPage from '../../model/app-layout.pageModel';
 import { HomePage } from '../../model/home.pageModel';
@@ -158,7 +158,7 @@ test.describe('XTM One registration', () => {
         await navigationMenu.getMyProductToggle(XTMONE.name)
       ).toHaveCount(0);
       // Deactivated, not deleted
-      expect(await getRegistrationStatus(getPlatformUrl(XTMONE))).toBe(
+      expect(await getStoredRegistrationStatus(getPlatformUrl(XTMONE))).toBe(
         'inactive'
       );
     });
