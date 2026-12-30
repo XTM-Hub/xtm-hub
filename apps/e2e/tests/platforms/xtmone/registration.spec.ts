@@ -1,7 +1,14 @@
 import { Page } from '@playwright/test';
 import { expect, test } from '../../fixtures/baseFixtures';
-import { getLastConnectivityCheck } from '../../db-utils/platform-configuration.helper';
+import {
+  getLastConnectivityCheck,
+  getRegistrationStatus,
+} from '../../db-utils/platform-configuration.helper';
+import AppLayoutPage from '../../model/app-layout.pageModel';
+import { HomePage } from '../../model/home.pageModel';
+import NavigationMenu from '../../model/navigation-menu.pageModel';
 import { XtmHubRegistrationTab } from '../../model/register.pageModel';
+import RegisteredPlatformDetailPage from '../../model/registered-platform-detail.pageModel';
 import { getPlatformUrl } from '../../model/platforms/xtm-platform.pageModel';
 import XtmOnePage, { XTMONE } from '../../model/platforms/xtmone.pageModel';
 import {
@@ -105,5 +112,95 @@ test.describe('XTM One registration', () => {
           .toBeGreaterThan(previousCheck ?? 0);
       });
     }
+  });
+
+  test('should no longer list XTM One in XTM Hub once disconnected', async ({
+    page,
+  }) => {
+    const homePage = new HomePage(page);
+    const appLayout = new AppLayoutPage(page);
+    const navigationMenu = new NavigationMenu(page);
+    await xtmOnePage.registerOnXtmHub(displayedName);
+
+    await test.step('XTM One counts as a connected product', async () => {
+      expect(await homePage.navigateToAndListConnectedProducts()).toEqual([
+        displayedName,
+      ]);
+      await expect(
+        appLayout.getConnectedProductsButton('1 connected product')
+      ).toBeVisible();
+      await expect(
+        await navigationMenu.getMyProductToggle(XTMONE.name)
+      ).toBeVisible();
+    });
+
+    await test.step('unregister from XTM One', async () => {
+      await xtmOnePage.navigateToExperience();
+      const xtmHubTab = new XtmHubRegistrationTab(
+        await xtmOnePage.openUnregistrationTab()
+      );
+      await xtmHubTab.confirmDisconnection();
+      await expect(
+        xtmOnePage.getRegistrationStatus('Not connected')
+      ).toBeVisible();
+    });
+
+    await test.step('XTM One is not a connected product anymore', async () => {
+      expect(await homePage.navigateToAndListConnectedProducts()).toEqual([]);
+      await expect(
+        appLayout.getConnectedProductsButton('No connected product')
+      ).toBeVisible();
+      // The section is open and rendered before "My product" is found absent from it.
+      await expect(
+        await navigationMenu.getSectionLink(XTMONE.name, 'Live Demo')
+      ).toBeVisible();
+      await expect(
+        await navigationMenu.getMyProductToggle(XTMONE.name)
+      ).toHaveCount(0);
+      // Deactivated, not deleted
+      expect(await getRegistrationStatus(getPlatformUrl(XTMONE))).toBe(
+        'inactive'
+      );
+    });
+  });
+
+  test('should lose its connectivity once disconnected from XTM Hub, then connect again', async ({
+    page,
+  }) => {
+    await xtmOnePage.registerOnXtmHub(displayedName);
+
+    await test.step('disconnect from XTM Hub', async () => {
+      await new HomePage(page).navigateTo();
+      await new NavigationMenu(page).openMyProduct(XTMONE.name, displayedName);
+      const detailPage = new RegisteredPlatformDetailPage(page);
+      await detailPage.assertCurrentPage('xtmone_registration');
+      await detailPage.disconnect();
+    });
+
+    await test.step('XTM One reports the lost connectivity', async () => {
+      await xtmOnePage.navigateToExperience();
+      await expect(
+        xtmOnePage.getRegistrationStatus('Connectivity lost')
+      ).toBeVisible();
+    });
+
+    await test.step('connect again from XTM One', async () => {
+      const xtmHubTab = new XtmHubRegistrationTab(
+        await xtmOnePage.openRegistrationTab()
+      );
+      await expect(xtmHubTab.getConnectionHeading(XTMONE.name)).toBeVisible();
+      await xtmHubTab.connect(displayedName);
+      await expect(xtmOnePage.getRegistrationStatus('Connected')).toBeVisible();
+    });
+
+    await test.step('XTM One is listed in XTM Hub again', async () => {
+      await expectPlatformListedInXtmHub(page, XTMONE.name, displayedName);
+    });
+
+    await test.step('the next check of XTM One succeeds', async () => {
+      const checkResponse = await xtmOnePage.checkFromExperience();
+      expect(checkResponse.ok()).toBeTruthy();
+      await expect(xtmOnePage.getRegistrationStatus('Connected')).toBeVisible();
+    });
   });
 });

@@ -13,6 +13,12 @@ export const getLastConnectivityCheck = async (
     : null;
 };
 
+// The status XTM Hub stores for the platform's registration: unregistering keeps it, as inactive.
+export const getRegistrationStatus = async (
+  platformUrl: string
+): Promise<string | undefined> =>
+  (await findPlatformConfiguration(platformUrl).first())?.status;
+
 // The service instance of the platform's registration, as XTM Hub puts it in its urls: its Relay global id.
 export const getServiceInstanceGlobalId = async (
   platformUrl: string

@@ -18,7 +18,8 @@ export const XTMONE = {
 // XTM One's URL, as the browser of the tests reaches it.
 const getXtmOneUrl = () => getPlatformUrl(XTMONE);
 
-export type XtmOneRegistrationStatus = 'Connected' | 'Not connected';
+export type XtmOneRegistrationStatus =
+  'Connected' | 'Connectivity lost' | 'Not connected';
 
 export default class XtmOnePage {
   constructor(private page: Page) {}

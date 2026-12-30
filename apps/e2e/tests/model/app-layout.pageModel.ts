@@ -3,6 +3,11 @@ import { Page } from '@playwright/test';
 export default class AppLayoutPage {
   constructor(private page: Page) {}
 
+  // The header button that counts the connected products: "No connected product", "1 connected product"...
+  getConnectedProductsButton(label: string) {
+    return this.page.getByRole('button', { name: label, exact: true });
+  }
+
   getMainContent() {
     return this.page.getByRole('main');
   }
