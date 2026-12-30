@@ -7,9 +7,9 @@ The connection process is initiated from your OpenAEV product. For more detailed
 the [OpenAEV documentation](https://filigran.io/docs/openaev/administer/xtm-hub/). You can also connect your product from
 several places in XTM Hub:
 
-- From the header in the top right corner, click on "X connected products" and then click "Connect your product +"
+- From the header in the top right corner, click on "X connected products" and then click "Connect product"
 
-- From the homepage if you do not have any product connected, click on the blue button "Connect your product +"
+- From the homepage if you do not have any product connected, click on the blue button "Connect product"
 
 - From libraries: when you try a one-click deployment without a connected product, you can connect one directly from
   there.
