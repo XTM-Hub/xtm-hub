@@ -27,24 +27,27 @@ runs `tests/platforms/opencti/`, `openaev` runs `tests/platforms/openaev/` and `
 
 ## Platform registration tests
 
-`tests/platforms/` connects a real OpenCTI or OpenAEV to XTM Hub from the platform's own settings: the platform opens
-XTM Hub in a new tab and XTM Hub answers with `postMessage`. It also deploys a resource in one click (an OpenCTI custom
-dashboard, an OpenAEV scenario, from the importable exports in `tests/tests_files/assets/`), and checks that each visit
-of the platform's Filigran Experience settings updates `PlatformConfiguration.last_connectivity_check`. For OpenCTI, a
-dashboard published in XTM Hub must reach its News Feed and open back in XTM Hub: OpenCTI pulls that feed only from its
-`hub_registration_manager` job, which the compose override runs every second. `opencti/redirections.spec.ts` covers
-the other redirections between OpenCTI and XTM Hub: the one-click deploy of each OpenCTI resource type, and every OpenCTI
-link that opens XTM Hub; `openaev/redirections.spec.ts` does the same for every OpenAEV link to XTM Hub.
+`tests/platforms/` connects a real OpenCTI, OpenAEV or XTM One to XTM Hub from the platform's own settings: the
+platform opens XTM Hub in a new tab and XTM Hub answers with `postMessage`. It also deploys a resource in one click (an
+OpenCTI custom dashboard, an OpenAEV scenario, from the importable exports in `tests/tests_files/assets/`), and checks
+that each visit of the platform's Filigran Experience settings updates `PlatformConfiguration.last_connectivity_check`.
+For OpenCTI, a dashboard published in XTM Hub must reach its News Feed and open back in XTM Hub: OpenCTI pulls that
+feed only from its `hub_registration_manager` job, which the compose override runs every second.
+`opencti/redirections.spec.ts` covers the other redirections between OpenCTI and XTM Hub: the one-click deploy of each
+OpenCTI resource type, and every OpenCTI link that opens XTM Hub; `openaev/redirections.spec.ts` does the same for
+every OpenAEV link to XTM Hub.
 `openaev/news-feed.spec.ts` checks the blogposts (inserted by `tests/db-utils/news-feed.helper.ts`, never from the real
 blog API) and the GitHub releases (announced through `newProductVersion`) in OpenAEV's News Feed: OpenAEV pulls that feed
 only from its XTM Hub collector, which the compose override enables and runs every second. A CI leg runs
 the project of its platform. Their page models are in `tests/model/platforms/`.
 
-XTM One registers the other way round: from its Settings > Platform page it opens XTM Hub in a popup, which posts
-the platform token back. `xtmone/registration.spec.ts` registers and unregisters it, cancels a registration, and checks
-that each "Check now" updates `last_connectivity_check`. XTM One has no one-click deploy yet. XTM One sends its token
-only to an https XTM Hub or to one on localhost, so its compose override puts XTM One and the e2e browser in the
-network namespace of the Hub frontend and sets the Hub's `BASE_URL_FRONT` to `http://localhost:3000`.
+XTM One connects from its Filigran Experience page, which opens XTM Hub in a new tab that posts the platform token
+back. `xtmone/registration.spec.ts` registers and unregisters it, cancels a registration, checks that each visit of that
+page updates `last_connectivity_check`, that XTM One leaves XTM Hub's connected products once disconnected, and that a
+disconnection made in XTM Hub shows as "Connectivity lost" until XTM One connects again. XTM One has no one-click deploy
+yet. XTM One sends its token only to an https XTM Hub or to one on localhost, so its compose override puts XTM One and
+the e2e browser in the network namespace of the Hub frontend and sets the Hub's `BASE_URL_FRONT` to
+`http://localhost:3000`.
 
 Each spec skips unless `OPENCTI_URL`, `OPENAEV_URL` or `XTMONE_URL` is
 set, so a plain `yarn test:e2e` reports them as skipped. They run against the `rolling` images through
@@ -57,8 +60,7 @@ docker compose -f xtm-hub-dev/docker-compose-ci.yml -f xtm-hub-dev/docker-compos
 
 The platform must start after the Hub frontend is healthy: OpenAEV checks once, at startup, that it can reach XTM Hub.
 The Hub database is reset before each test and the platform drops a registration XTM Hub no longer knows, so every
-test starts from "Not connected". XTM One learns it only from a check: each XTM One test first clicks "Check now"
-when the card still shows a registration, so it starts from "Not registered".
+test starts from "Not connected". XTM One learns it from the check it runs each time its Filigran Experience page opens.
 
 ## Layout
 

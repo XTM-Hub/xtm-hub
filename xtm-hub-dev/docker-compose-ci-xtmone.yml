@@ -38,7 +38,7 @@ services:
       - FRONTEND_URL=http://localhost:4000
       - PLATFORM_MODE=xtm_one
       - PLATFORM_REGISTRATION_TOKEN=e2e-xtmone-registration-token
-      # The Hub the Settings card proposes: the tests keep it, so they type no URL.
+      # The Hub the Filigran Experience card connects to: the tests type no URL.
       - XTM_HUB_DEFAULT_URL=http://localhost:3000
       - TERMS_OF_USE_ENABLED=false
       - TELEMETRY_ENABLED=false
