@@ -28,9 +28,7 @@ describe('ConnectFromHubForm', () => {
       // Given
       const onSubmit = vi.fn();
       const { user } = testRender(<ConnectFromHubForm onSubmit={onSubmit} />);
-      const productSelect = document.querySelector(
-        'select[name="product"]'
-      ) as HTMLSelectElement | null;
+      const productSelect = document.querySelector('select[name="product"]');
       expect(productSelect).not.toBeNull();
 
       // When

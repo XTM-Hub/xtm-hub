@@ -14,11 +14,11 @@ Connect your XTM One product to link it to your organization in XTM Hub and open
 ## Connect from XTM Hub
 
 1. Open the connection window from one of these places:
-    - From the header in the top right corner, click on "X connected products" and then click "Connect your product +"
-    - From the homepage if you do not have any product connected, click on the blue button "Connect your product +"
+    - From the header in the top right corner, click on "X connected products" and then click "Connect product"
+    - From the homepage if you do not have any product connected, click on the blue button "Connect product"
 2. Select "XTM One", enter your product URL and click "Continue". XTM One opens in a new tab.
 3. Sign in to XTM One if needed, then confirm in the "Authorize connection" window. XTM Hub opens in another tab.
-4. Select your organization and confirm the connection.
+4. Choose the workspace to connect it to, your organization or your personal one, and click "Connect".
 
 If XTM One shows "Contact your administrator", ask an administrator of your XTM One product to connect it.
 
