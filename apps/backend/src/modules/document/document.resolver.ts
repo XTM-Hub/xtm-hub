@@ -11,6 +11,7 @@ import {
   SubscriptionModel,
 } from '../../__generated__/resolvers-types';
 import { DocumentId } from '../../model/kanel/public/Document';
+import { PortalContext } from '../../model/portal-context';
 import { Guarded } from '../../security/guarded/guarded.decorator';
 import { serviceGuard } from '../../security/guarded/guards/service.guard';
 import { fromArg } from '../../security/guarded/sources';
@@ -21,6 +22,7 @@ import { mapToGraphQLError } from '../../utils/error/error.mapping';
 import { AlreadyExistsError } from '../../utils/error/error.util';
 import { createRelayIdScalar } from '../../utils/scalar.util';
 import { stripNulls } from '../../utils/typescript';
+import { serviceInstanceUserOrganizationKey } from '../service/instance/service-instance.keys';
 import { OPENAEV_SCENARIO_DOCUMENT_TYPE } from '../shareable-resource/openaev/scenario/scenario.model';
 import { OPENCTI_CUSTOM_DASHBOARD_DOCUMENT_TYPE } from '../shareable-resource/opencti/custom-dashboard/custom-dashboard.model';
 import { OPENCTI_CUSTOM_VIEW_DOCUMENT_TYPE } from '../shareable-resource/opencti/custom-view/custom-view.model';
@@ -28,6 +30,29 @@ import { OPENCTI_INTEGRATION_DOCUMENT_TYPE } from '../shareable-resource/opencti
 import { OPENCTI_PLAYBOOK_DOCUMENT_TYPE } from '../shareable-resource/opencti/playbook/playbook.model';
 import { DocumentApp } from './document.app';
 import { subscriptionByServiceInstanceLoaderKey } from './document.dataloader';
+import {
+  DocumentUploaderModel,
+  DocumentUploaderOrganizationModel,
+  PERSONAL_SPACE_NAME,
+} from './document.model';
+import { canEditDocument } from './document.security';
+
+const canCallerEditDocument = (
+  { user, dataLoaders }: PortalContext,
+  document: Parameters<typeof canEditDocument>[1]
+) =>
+  canEditDocument(
+    user,
+    document,
+    ({ id, selected_organization_id }, serviceInstanceId) =>
+      dataLoaders.serviceInstance.capabilitiesLoader.load(
+        serviceInstanceUserOrganizationKey.create({
+          serviceInstanceId,
+          userId: id,
+          organizationId: selected_organization_id,
+        })
+      )
+  );
 
 class DocumentMutations {
   @Guarded(
@@ -189,6 +214,32 @@ const resolvers: Resolvers = {
         );
 
       return subscription as unknown as SubscriptionModel;
+    },
+  },
+  DocumentUploader: {
+    email: async (parent, _, context) => {
+      const uploader = parent as unknown as DocumentUploaderModel;
+      const isEditor = await canCallerEditDocument(context, {
+        service_instance_id: uploader._service_instance_id,
+        uploader_organization_id: uploader._uploader_organization_id,
+      });
+      if (!isEditor) return null;
+      const user = await context.dataLoaders.document.userLoader.load(
+        uploader.id
+      );
+      return user?.email ?? null;
+    },
+  },
+  DocumentUploaderOrganization: {
+    name: async (parent, _, context) => {
+      const organization =
+        parent as unknown as DocumentUploaderOrganizationModel;
+      if (!organization.personal_space) return organization.name;
+      const isEditor = await canCallerEditDocument(context, {
+        service_instance_id: organization._service_instance_id,
+        uploader_organization_id: organization.id,
+      });
+      return isEditor ? organization.name : PERSONAL_SPACE_NAME;
     },
   },
   DeployedResource: {

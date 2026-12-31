@@ -11,6 +11,8 @@ const cronMocks = vi.hoisted(() => ({
   expireTrialsMock: vi.fn(async () => undefined),
   sendPendingUsersDigestMock: vi.fn(async () => undefined),
   sendPublicRoadmapMonthlyReminderMock: vi.fn(async () => undefined),
+  sendProductReleaseMonthlyReminderMock: vi.fn(async () => undefined),
+  isProductReleaseEnabled: vi.fn(() => false),
   removeExpiredGroupsMock: vi.fn(async () => undefined),
   cleanExpiredNewsFeedItemsMock: vi.fn(async () => undefined),
   sendResourceNotPublishedReminderMock: vi.fn(async () => undefined),
@@ -65,6 +67,16 @@ vi.mock('./modules/xtm-platform-roadmap/epic.app', () => ({
     sendPublicRoadmapMonthlyReminder:
       cronMocks.sendPublicRoadmapMonthlyReminderMock,
   },
+}));
+
+vi.mock('./modules/product-release/product-release.app', () => ({
+  ProductReleaseApp: {
+    sendMonthlyReminder: cronMocks.sendProductReleaseMonthlyReminderMock,
+  },
+}));
+
+vi.mock('./utils/feature-flag.util', () => ({
+  isFeatureEnabled: cronMocks.isProductReleaseEnabled,
 }));
 
 vi.mock('./modules/deployment/group/service-group.app', () => ({
@@ -123,6 +135,7 @@ describe('crons', () => {
     cronMocks.scheduledTaskStops.length = 0;
     cronMocks.auth0Sync.enabled = true;
     vi.clearAllMocks();
+    cronMocks.isProductReleaseEnabled.mockReturnValue(false);
     stopCronJobs();
   });
 
@@ -191,6 +204,23 @@ describe('crons', () => {
       1
     );
     expect(cronMocks.purgeExpiredAssertionIdsMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('should send the product release reminder instead of the roadmap email when PRODUCT_RELEASE is enabled', async () => {
+    // Given
+    cronMocks.isProductReleaseEnabled.mockReturnValue(true);
+    initCronJobs();
+
+    // When
+    await cronMocks.scheduledCallbacks[2]!();
+
+    // Then
+    expect(
+      cronMocks.sendProductReleaseMonthlyReminderMock
+    ).toHaveBeenCalledTimes(1);
+    expect(
+      cronMocks.sendPublicRoadmapMonthlyReminderMock
+    ).not.toHaveBeenCalled();
   });
 
   it('should schedule the purge of expired platform assertion ids every day at 05:00', () => {

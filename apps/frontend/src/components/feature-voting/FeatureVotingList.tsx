@@ -1,6 +1,5 @@
 'use client';
 
-import { FiligranProductMapping } from '@/components/epic/epic-item/FiligranProductMapping';
 import { VOTING_PRODUCTS } from '@/components/feature-voting/feature-voting.const';
 import { FeatureVotingItem } from '@/components/feature-voting/FeatureVotingItem';
 import { BreadcrumbNav } from '@/components/ui/BreadcrumbNav';
@@ -8,6 +7,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { useFeatureVote } from '@/hooks/use-feature-vote';
 import { useTranslate } from '@/hooks/use-translate';
 import { portalGraphqlClient } from '@/lib/graphql-client';
+import { FiligranProductMapping } from '@/utils/filigran-product';
 import { featureVotingKeys } from '@graphql/feature-voting/feature-voting.keys';
 import {
   useCurrentVotingRoundQuery,

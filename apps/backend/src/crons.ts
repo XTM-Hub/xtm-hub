@@ -1,4 +1,5 @@
 import cron, { ScheduledTask } from 'node-cron';
+import { FeatureFlag } from './__generated__/resolvers-types';
 import portalConfig from './config';
 import { requestContext } from './context/request.context';
 import { DeploymentApp } from './modules/deployment/deployment.app';
@@ -7,10 +8,12 @@ import { DocumentApp } from './modules/document/document.app';
 import { NewsFeedApp } from './modules/news-feed/news-feed.app';
 import { UserAccountStatusSyncApp } from './modules/organization-management/user/user-account-status-sync/user-account-status-sync.app';
 import { UserOrganizationApp } from './modules/organization-management/user/user-organization/user-organization.app';
+import { ProductReleaseApp } from './modules/product-release/product-release.app';
 import { PlatformAssertionApp } from './modules/registration/platform-assertion/platform-assertion.app';
 import { EpicApp } from './modules/xtm-platform-roadmap/epic.app';
 import { CRONS_USER_CONTEXT } from './portal.const';
 import { logApp } from './utils/app-logger.util';
+import { isFeatureEnabled } from './utils/feature-flag.util';
 
 const scheduledTasks: ScheduledTask[] = [];
 
@@ -40,7 +43,11 @@ const sendPublicRoadmapMonthlyReminder = async (): Promise<void> => {
   logApp.info('Running sendPublicRoadmapMonthlyReminder job');
   await requestContext.run(CRONS_USER_CONTEXT, async () => {
     try {
-      await EpicApp.sendPublicRoadmapMonthlyReminder();
+      if (isFeatureEnabled(FeatureFlag.ProductRelease)) {
+        await ProductReleaseApp.sendMonthlyReminder();
+      } else {
+        await EpicApp.sendPublicRoadmapMonthlyReminder();
+      }
     } catch (error) {
       logApp.error('sendPublicRoadmapMonthlyReminder job failed:', { error });
     }

@@ -11,6 +11,7 @@ import {
 import { withTransaction } from '../../context/database.context';
 import Document, { DocumentId } from '../../model/kanel/public/Document';
 import { NewsFeedItemId } from '../../model/kanel/public/NewsFeedItem';
+import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { BlogApiClient } from '../../thirdparty/blog-api/client';
 import { BlogApiError } from '../../thirdparty/blog-api/errors';
@@ -39,6 +40,7 @@ import {
   doesPlatformSupportBlogpostNewsFeed,
   doesPlatformSupportGithubReleaseNewsFeed,
   doesPlatformSupportNewsFeed,
+  doesPlatformSupportProductReleaseNewsFeed,
   NewsFeedHelper,
 } from './news-feed.helper';
 import {
@@ -47,6 +49,8 @@ import {
   githubReleaseRepositoryMapping,
   NEWS_FEED_INTERNAL_METADATA_KEYS,
   newsFeedConfigurationMapping,
+  ProductReleaseNewsFeedProduct,
+  productReleaseNewsFeedProductMapping,
 } from './news-feed.model';
 
 const getSupportedPlatformIds = (
@@ -139,6 +143,26 @@ const provisionGithubReleaseNewsFeedItem = ({
     isLts,
   });
 
+const provisionProductReleaseNewsFeedItem = ({
+  newsFeedItemId,
+  platformIdentifier,
+  isLts,
+}: {
+  newsFeedItemId: NewsFeedItemId;
+  platformIdentifier: PlatformIdentifier;
+  isLts?: boolean;
+}): Promise<number> =>
+  provisionNewsFeedItemsForPlatformsMatching({
+    newsFeedItemIds: [newsFeedItemId],
+    platformIdentifier,
+    isPlatformSupported: (platform) =>
+      doesPlatformSupportProductReleaseNewsFeed(
+        platformIdentifier,
+        platform.platform_version
+      ),
+    isLts,
+  });
+
 export interface BlogpostSyncCounts {
   created: number;
   // Includes the items that come back after having been dropped
@@ -151,6 +175,10 @@ export interface BlogpostSyncCounts {
 export interface BlogpostSyncResult extends BlogpostSyncCounts {
   products: Record<BlogpostProduct, BlogpostSyncCounts>;
 }
+
+const PRODUCT_RELEASE_NEWS_FEED_PRODUCTS = Object.entries(
+  productReleaseNewsFeedProductMapping
+) as [ProductReleaseNewsFeedProduct, PlatformIdentifier][];
 
 // Object.entries loses the keys type: the mapping is a closed Record, so its keys are exactly the BlogpostProduct
 const BLOGPOST_PRODUCTS = Object.entries(blogpostProductMapping) as [
@@ -514,6 +542,42 @@ export const NewsFeedApp = {
     });
   },
 
+  createProductReleaseNewsFeedItems: async ({
+    productReleaseId,
+    title,
+    publishedAt,
+    productVersions,
+  }: {
+    productReleaseId: ProductReleaseId;
+    title: string;
+    publishedAt: Date;
+    productVersions: { product: string; version: string }[];
+  }): Promise<void> => {
+    await withTransaction(async () => {
+      for (const [
+        product,
+        platformIdentifier,
+      ] of PRODUCT_RELEASE_NEWS_FEED_PRODUCTS) {
+        const newsFeedItem =
+          await NewsFeedDomain.createProductReleaseNewsFeedItem({
+            platformIdentifier,
+            productReleaseId,
+            title,
+            productVersions: productVersions
+              .filter((entry) => entry.product === product)
+              .map(({ version }) => version),
+            creationDate: publishedAt,
+          });
+
+        await provisionProductReleaseNewsFeedItem({
+          newsFeedItemId: newsFeedItem.id,
+          platformIdentifier,
+          isLts: false,
+        });
+      }
+    });
+  },
+
   createResourceNewsFeedItem: async ({
     document,
     serviceDefinitionIdentifier,
@@ -673,6 +737,15 @@ export const NewsFeedApp = {
       await provisionGithubReleaseNewsFeedItem({
         newsFeedItemId: newsFeedItem.id,
         platformIdentifier: newsFeedItem.platform_identifier,
+      });
+      return;
+    }
+
+    if (newsFeedItem.type === NewsFeedItemType.ProductRelease) {
+      await provisionProductReleaseNewsFeedItem({
+        newsFeedItemId: newsFeedItem.id,
+        platformIdentifier: newsFeedItem.platform_identifier,
+        isLts: false,
       });
       return;
     }

@@ -827,41 +827,6 @@ describe('document domain', () => {
     });
   });
 
-  describe('loadDocumentWithMetadataById', () => {
-    it('should load a document with metadata keys', async () => {
-      const inserted = await TestHelper.document.create({
-        name: 'DocMeta2',
-        type: 'meta-type',
-        slug: 'doc-meta2',
-        uploader_id: ADMIN_UUID,
-        uploader_organization_id: TEST_ORGANIZATIONS.FILIGRAN.ID,
-        status: DocumentStatus.Published,
-      });
-
-      await TestHelper.documentMetadata.create({
-        document_id: inserted.id,
-        key: DocumentMetadataKeyCode.ProductVersion,
-        value: '1.2.3',
-      });
-      const loaded = await DocumentDomain.loadDocumentWithMetadataById(
-        inserted.id,
-        [DocumentMetadataKeyCode.ProductVersion]
-      );
-      expect(loaded).toMatchObject({
-        id: inserted.id,
-        name: 'DocMeta2',
-        product_version: '1.2.3',
-      });
-    });
-
-    it('should return undefined if document does not exist', async () => {
-      const loaded = await DocumentDomain.loadDocumentWithMetadataById(
-        '00000000-0000-0000-0000-000000000000'
-      );
-      expect(loaded).toBeUndefined();
-    });
-  });
-
   describe('loadDocumentsWithMetadataByIds', () => {
     let doc1: Document;
     let doc2: Document;
@@ -978,6 +943,16 @@ describe('document domain', () => {
       expect(uploader).toMatchObject({
         id: ADMIN_UUID,
       });
+      expect(Object.keys(uploader!).toSorted()).toEqual([
+        '__typename',
+        '_document_id',
+        '_service_instance_id',
+        '_uploader_organization_id',
+        'first_name',
+        'id',
+        'last_name',
+        'picture',
+      ]);
     });
 
     it('should return undefined when document does not exist', async () => {
@@ -998,6 +973,14 @@ describe('document domain', () => {
 
       expect(uploaderOrganization).toBeDefined();
       expect(uploaderOrganization!.id).toBe(TEST_ORGANIZATIONS.FILIGRAN.ID);
+      expect(Object.keys(uploaderOrganization!).toSorted()).toEqual([
+        '__typename',
+        '_document_id',
+        '_service_instance_id',
+        'id',
+        'name',
+        'personal_space',
+      ]);
     });
 
     it('should return undefined when document does not exist', async () => {
@@ -2576,10 +2559,12 @@ describe('document domain', () => {
     ): Promise<Document> =>
       TestHelper.document.create({ name, type, service_instance_id });
 
+    // One deployment per platform: each platform counts once in the ranking
     const deployResource = async (resourceId: string, times: number) => {
       for (let i = 0; i < times; i += 1) {
         await TestHelper.oneClickDeployment.insert({
           resource_id: resourceId,
+          platform_id: uuidv4(),
         });
       }
     };
@@ -2622,6 +2607,79 @@ describe('document domain', () => {
         middle.id,
         leastDeployed.id,
       ]);
+    });
+
+    it('counts a platform once per document, however many times it deploys it', async () => {
+      // Given a document deployed many times by one platform and one deployed by two platforms
+      const repeated = await createDeployableDocument(
+        'repeated',
+        OPENCTI_CUSTOM_VIEW_DOCUMENT_TYPE,
+        SERVICES.INSTANCES.CUSTOM_VIEWS.ID
+      );
+      const sharedByTwoPlatforms = await createDeployableDocument(
+        'shared',
+        OPENCTI_CUSTOM_VIEW_DOCUMENT_TYPE,
+        SERVICES.INSTANCES.CUSTOM_VIEWS.ID
+      );
+      const forgingPlatformId = uuidv4();
+      for (let i = 0; i < 5; i += 1) {
+        await TestHelper.oneClickDeployment.insert({
+          resource_id: repeated.id,
+          platform_id: forgingPlatformId,
+        });
+      }
+      await deployResource(sharedByTwoPlatforms.id, 2);
+
+      // When
+      const result = await DocumentDomain.loadMostDeployedDocuments(10);
+
+      // Then
+      expect(result.map((d) => d.id)).toEqual([
+        sharedByTwoPlatforms.id,
+        repeated.id,
+      ]);
+    });
+
+    it('counts distinct (platform, tenant) pairs, a platform without tenant once', async () => {
+      // Given X: 3 tenants of one platform, Y: 2 platforms without tenant, Z: 1 platform without tenant deployed 3 times
+      const [x, y, z] = await Promise.all(
+        ['three-tenants', 'two-platforms', 'repeated-no-tenant'].map((name) =>
+          createDeployableDocument(
+            name,
+            OPENCTI_CUSTOM_VIEW_DOCUMENT_TYPE,
+            SERVICES.INSTANCES.CUSTOM_VIEWS.ID
+          )
+        )
+      );
+      const sharedPlatform = uuidv4();
+      for (let i = 0; i < 3; i += 1) {
+        await TestHelper.oneClickDeployment.insert({
+          resource_id: x!.id,
+          platform_id: sharedPlatform,
+          tenant_id: uuidv4(),
+        });
+      }
+      for (let i = 0; i < 2; i += 1) {
+        await TestHelper.oneClickDeployment.insert({
+          resource_id: y!.id,
+          platform_id: uuidv4(),
+          tenant_id: null,
+        });
+      }
+      const repeatedPlatform = uuidv4();
+      for (let i = 0; i < 3; i += 1) {
+        await TestHelper.oneClickDeployment.insert({
+          resource_id: z!.id,
+          platform_id: repeatedPlatform,
+          tenant_id: null,
+        });
+      }
+
+      // When
+      const result = await DocumentDomain.loadMostDeployedDocuments(10);
+
+      // Then
+      expect(result.map((d) => d.id)).toEqual([x!.id, y!.id, z!.id]);
     });
 
     it('filters by documentTypes', async () => {

@@ -1,7 +1,6 @@
 'use client';
 
 import { EditionTypeMapping } from '@/components/epic/epic-item/EditionTypeMapping';
-import { FiligranProductMapping } from '@/components/epic/epic-item/FiligranProductMapping';
 import {
   EPIC_SLACK_LINK_OPTIONS,
   EPIC_SLACK_LINK_REGEX,
@@ -26,6 +25,7 @@ import { useDialogContext } from '@/components/ui/SheetWithPreventingDialog';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { toComboboxOptionIds } from '@/utils/design-system/combobox';
+import { FiligranProductMapping } from '@/utils/filigran-product';
 import {
   Button,
   Checkbox,

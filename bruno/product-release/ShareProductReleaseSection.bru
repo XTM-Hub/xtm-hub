@@ -1,0 +1,48 @@
+meta {
+  name: ShareProductReleaseSection
+  type: graphql
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/graphql-api
+  body: graphql
+  auth: inherit
+}
+
+headers {
+  cookie: {{cookie}}
+}
+
+body:graphql {
+  mutation ShareProductReleaseSection($id: ID!) {
+    shareProductReleaseSection(id: $id) {
+      id
+      product
+      shared_at
+      latestVersion
+    }
+  }
+}
+
+body:graphql:vars {
+  {
+    "id": ""
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
+
+docs {
+  Ensure cookie is defined in environment.
+  Set id to a section id of the draft.
+  Requires the PRODUCT_RELEASE feature flag, and a platform admin or a member holding the MANAGE_<PRODUCT> capability
+  of the section's product on the XTM Platform Releases service.
+  The section needs a description and at least one linked epic. Sharing queues the Teams message, sets the epics to
+  Finished and attaches the versions recorded since the previous share, then locks the section. Refused with
+  PRODUCT_RELEASE_SECTION_SHARED once shared, PRODUCT_RELEASE_SECTION_DESCRIPTION_REQUIRED or
+  PRODUCT_RELEASE_SECTION_EPIC_REQUIRED when incomplete.
+}

@@ -50,7 +50,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 vi.mock('@graphql/generated', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@graphql/generated')>()),
   useUseCasesListQuery: vi.fn(),
-  useUsersQuery: vi.fn(),
+  useOrganizationMembersForPickerQuery: vi.fn(),
   useSolutionCategoriesListQuery: vi.fn(() => ({ data: undefined })),
 }));
 

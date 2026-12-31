@@ -1,8 +1,8 @@
-import { FiligranProductMapping } from '@/components/epic/epic-item/FiligranProductMapping';
 import { FeatureVoteButton } from '@/components/feature-voting/FeatureVoteButton';
 import { MarkdownRenderer } from '@/components/ui/markdown-renderer';
 import { Separator } from '@/components/ui/separator';
 import { analyticsFeature } from '@/lib/analytics/analytics.context';
+import { FiligranProductMapping } from '@/utils/filigran-product';
 import { Chip, DialogDescription, DialogTitle } from '@filigran/design-system';
 import { VotableFeaturePublicFragment } from '@graphql/generated';
 import Image from 'next/image';

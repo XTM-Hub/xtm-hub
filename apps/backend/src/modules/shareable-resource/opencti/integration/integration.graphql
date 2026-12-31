@@ -13,8 +13,8 @@ interface Integration implements Node & Document {
 
   # Document
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -50,8 +50,8 @@ type IntegrationHack implements Node & Document & Integration {
 
   # Document
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -86,8 +86,8 @@ type CsvFeed implements Node & Document & Integration {
 
   # Document
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -123,8 +123,8 @@ type Connector implements Node & Document & Integration {
 
   # Document
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -168,8 +168,8 @@ type TaxiiFeed implements Node & Document & Integration {
 
   # Document
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -204,8 +204,8 @@ type RssFeed implements Node & Document & Integration {
 
   # Document
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -241,8 +241,8 @@ type Stream implements Node & Document & Integration {
 
   # Document
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -278,8 +278,8 @@ type ThirdPartyIntegration implements Node & Document & Integration {
 
   # Document
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String

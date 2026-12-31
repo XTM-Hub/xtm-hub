@@ -1,6 +1,8 @@
+import { NOT_FOUND_ERROR_CODE } from '@/lib/graphql-fetch.utils';
 import {
   FiligranProduct,
   ProductReleaseSectionFieldsFragment,
+  ProductReleasesQueryVariables,
   ServiceRestriction,
 } from '@graphql/generated';
 import DOMPurify from 'dompurify';
@@ -33,6 +35,12 @@ export const isProductReleaseSectionEditable = (
   section: Pick<ProductReleaseSectionFieldsFragment, 'product' | 'shared_at'>,
   editableProducts: ReadonlySet<FiligranProduct>
 ): boolean => !section.shared_at && editableProducts.has(section.product);
+
+export const isProductReleaseMarketingEditable = (
+  sections: readonly Pick<ProductReleaseSectionFieldsFragment, 'shared_at'>[],
+  managesMarketing: boolean
+): boolean =>
+  managesMarketing && sections.every(({ shared_at }) => !!shared_at);
 
 const SectionDescriptionAllowedTags = [
   'p',
@@ -85,6 +93,12 @@ const AllowedAttributesByTag: Record<string, readonly string[]> = {
 };
 
 const OwnImagePath = /^\/document\/images\/[\w+=-]+\/[\w+=-]+$/;
+const EncodedDocumentIdPrefix = btoa('Document:');
+// 36 uuid characters encode to 48 base64 characters, with no padding after the 9-byte prefix
+const EncodedUuidLength = 48;
+const ReleaseImagePath = new RegExp(
+  `^/productRelease/images/${EncodedDocumentIdPrefix}[A-Za-z\\d]{${EncodedUuidLength}}$`
+);
 const LinkScheme = /^(https?|mailto):/i;
 const WholeNumber = /^\d+$/;
 const WholeNumberAttributes = ['width', 'height', 'colspan', 'rowspan'];
@@ -107,7 +121,7 @@ const isOwnImageSource = (src: string | null, ownOrigin?: string): boolean => {
     originPrefix && src.startsWith(originPrefix)
       ? src.slice(originPrefix.length - 1)
       : src;
-  return OwnImagePath.test(path);
+  return OwnImagePath.test(path) || ReleaseImagePath.test(path);
 };
 
 const convertTags = (root: Element) => {
@@ -210,3 +224,27 @@ export const sanitizeSectionDescription = (
   restrictAttributes(body, ownOrigin);
   return body.innerHTML;
 };
+
+export const PRODUCT_RELEASES_PAGE_SIZE = 10;
+
+// Prefetch and hook build the same query key from these: keep their value identical.
+export const buildProductReleasesVariables = (
+  searchTerm?: string
+): ProductReleasesQueryVariables => ({
+  first: PRODUCT_RELEASES_PAGE_SIZE,
+  after: null,
+  searchTerm: searchTerm || null,
+});
+
+// Product lines read like the releases page of the products, unlike FILIGRAN_PRODUCTS_ORDER
+export const GITHUB_RELEASES_PRODUCT_ORDER: FiligranProduct[] = [
+  FiligranProduct.Opencti,
+  FiligranProduct.Openaev,
+  FiligranProduct.Opencrq,
+  FiligranProduct.Xtmone,
+  FiligranProduct.Xtmhub,
+];
+
+// The client reports the API's NOT_FOUND code as the error message.
+export const isProductReleasesNotFound = (error: unknown): boolean =>
+  error instanceof Error && error.message === NOT_FOUND_ERROR_CODE;

@@ -32,6 +32,7 @@ import { NewsFeedItemId } from '../../model/kanel/public/NewsFeedItem';
 import { ObjectUseCaseObjectId } from '../../model/kanel/public/ObjectUseCase';
 import { OrganizationId } from '../../model/kanel/public/Organization';
 import PlatformConfigurationModel from '../../model/kanel/public/PlatformConfiguration';
+import { ProductReleaseId } from '../../model/kanel/public/ProductRelease';
 import { ProvisionedNewsFeedItemPlatformId } from '../../model/kanel/public/ProvisionedNewsFeedItem';
 import { ServiceDefinitionId } from '../../model/kanel/public/ServiceDefinition';
 import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
@@ -59,6 +60,7 @@ vi.mock('config', async (importOriginal) => {
     default: {
       get: vi.fn(mod.default.get.bind(mod.default)),
       has: mod.default.has.bind(mod.default),
+      util: mod.default.util,
     },
   };
 });
@@ -1609,6 +1611,146 @@ describe('newsFeedApp', () => {
       await expect(NewsFeedApp.cleanExpiredNewsFeedItems()).rejects.toThrow(
         /Invalid config "news_feed.cleanup_interval_unit"/
       );
+    });
+  });
+
+  describe('createProductReleaseNewsFeedItems', () => {
+    const REQUIRED_VERSION = '7.270101.0';
+    const PUBLISHED_AT = new Date('2026-12-21T09:00:00.000Z');
+    let closeGates: (() => void) | undefined;
+
+    const createPlatform = async (
+      create: typeof createOpenCTIPlatformForOrganization,
+      configOverrides: Partial<PlatformConfigurationModel>
+    ): Promise<string> => {
+      const platformId = uuidv4();
+      await create(
+        platformId,
+        TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        configOverrides
+      );
+      return platformId;
+    };
+
+    const publish = () =>
+      NewsFeedApp.createProductReleaseNewsFeedItems({
+        productReleaseId: uuidv4() as ProductReleaseId,
+        title: 'December release',
+        publishedAt: PUBLISHED_AT,
+        productVersions: [],
+      });
+
+    const loadProvisionedPlatformIds = async (
+      platformIdentifier: PlatformIdentifier
+    ): Promise<string[]> => {
+      const item = await TestHelper.newsFeed.loadFirstItem({
+        type: NewsFeedItemType.ProductRelease,
+        platform_identifier: platformIdentifier,
+      });
+      expect(item).toMatchObject({ title: 'December release' });
+      return (
+        await TestHelper.newsFeed.loadProvisioned({
+          news_feed_item_id: item!.id,
+        })
+      ).map(({ platform_id }) => platform_id);
+    };
+
+    beforeEach(() => {
+      requestContext.set(requestContextSimpleUserSecondOrga);
+    });
+
+    afterEach(async () => {
+      closeGates?.();
+      await TestHelper.newsFeed.deleteItem();
+      await cleanupCreatedServiceInstances();
+    });
+
+    it('should provision nobody when the version gates are closed', async () => {
+      // Given
+      await createPlatform(createOpenCTIPlatformForOrganization, {
+        platform_version: '99.0.0',
+      });
+      await createPlatform(createOpenAEVPlatformForOrganization, {
+        platform_version: '99.0.0',
+      });
+
+      // When
+      await publish();
+
+      // Then
+      expect(
+        await loadProvisionedPlatformIds(PlatformIdentifier.Opencti)
+      ).toEqual([]);
+      expect(
+        await loadProvisionedPlatformIds(PlatformIdentifier.Openaev)
+      ).toEqual([]);
+    });
+
+    it('should provision only the active standard platforms of the product that support the item', async () => {
+      // Given
+      closeGates =
+        TestHelper.newsFeed.openProductReleaseGates(REQUIRED_VERSION);
+      const openCtiPlatformId = await createPlatform(
+        createOpenCTIPlatformForOrganization,
+        { platform_version: REQUIRED_VERSION }
+      );
+      const openAevPlatformId = await createPlatform(
+        createOpenAEVPlatformForOrganization,
+        { platform_version: '7.270102.0' }
+      );
+      await createPlatform(createOpenCTIPlatformForOrganization, {
+        platform_version: '7.261231.0',
+      });
+      await createPlatform(createOpenCTIPlatformForOrganization, {
+        platform_version: '7.270101.0-lts.1',
+      });
+      await createPlatform(createOpenCTIPlatformForOrganization, {
+        platform_version: REQUIRED_VERSION,
+        status: PlatformConfigurationStatus.Inactive,
+      });
+
+      // When
+      await publish();
+
+      // Then
+      expect(
+        await loadProvisionedPlatformIds(PlatformIdentifier.Opencti)
+      ).toEqual([openCtiPlatformId]);
+      expect(
+        await loadProvisionedPlatformIds(PlatformIdentifier.Openaev)
+      ).toEqual([openAevPlatformId]);
+    });
+
+    it('should tell only the supporting standard platforms when an admin deletes a product release item', async () => {
+      // Given
+      closeGates =
+        TestHelper.newsFeed.openProductReleaseGates(REQUIRED_VERSION);
+      const platformId = await createPlatform(
+        createOpenCTIPlatformForOrganization,
+        { platform_version: REQUIRED_VERSION }
+      );
+      await createPlatform(createOpenCTIPlatformForOrganization, {
+        platform_version: '7.270101.0-lts.1',
+      });
+      await publish();
+      await TestHelper.newsFeed.deleteProvisioned();
+      const item = await TestHelper.newsFeed.loadFirstItem({
+        type: NewsFeedItemType.ProductRelease,
+        platform_identifier: PlatformIdentifier.Opencti,
+      });
+
+      // When
+      await NewsFeedApp.deleteNewsFeedItem({ newsFeedItemId: item!.id });
+
+      // Then
+      expect(
+        await TestHelper.newsFeed.loadFirstItem({ id: item!.id })
+      ).toMatchObject({ id: item!.id, is_deleted: true });
+      expect(
+        await TestHelper.newsFeed.loadProvisioned({
+          news_feed_item_id: item!.id,
+        })
+      ).toMatchObject([{ platform_id: platformId }]);
     });
   });
 

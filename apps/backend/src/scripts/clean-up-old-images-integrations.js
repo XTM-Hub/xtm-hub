@@ -1,6 +1,11 @@
+// Run with tsx (it imports TypeScript): yarn workspace @xtm-hub/backend tsx src/scripts/clean-up-old-images-integrations.js
 import { DeleteObjectCommand, S3Client } from '@aws-sdk/client-s3';
 import config from 'config';
 import Knex from 'knex';
+import {
+  getS3ClientConfig,
+  getStorageConfig,
+} from '../thirdparty/minio/storage-config';
 
 const knex = Knex({
   client: 'pg',
@@ -17,18 +22,7 @@ const knex = Knex({
   pool: { min: 0, max: 5 },
 });
 
-const s3Client = new S3Client({
-  region: config.get('minio.region'),
-  endpoint:
-    config.get('minio.endpoint') === 's3.amazonaws.com'
-      ? undefined
-      : `${config.get('minio.useSsl') === 'true' ? 'https' : 'http'}://${config.get('minio.endpoint')}:${config.get('minio.port')}`,
-  credentials: {
-    accessKeyId: config.get('minio.accessKeyId'),
-    secretAccessKey: config.get('minio.secretAccessKey'),
-  },
-  forcePathStyle: true,
-});
+const s3Client = new S3Client(getS3ClientConfig());
 
 async function run() {
   const documents = await knex('Document')
@@ -67,7 +61,7 @@ async function run() {
     for (const child of childrenDocuments) {
       await s3Client.send(
         new DeleteObjectCommand({
-          Bucket: config.get('minio.bucketName'),
+          Bucket: getStorageConfig('bucketName'),
           Key: child.minio_name,
         })
       );

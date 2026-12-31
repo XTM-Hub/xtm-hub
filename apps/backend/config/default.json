@@ -35,7 +35,7 @@
     "client_secret": "long_secret-here",
     "redirect_uris": ["http://localhost:3002/auth/oidc/callback"]
   },
-  "minio": {
+  "s3": {
     "bucketName": "xtmhubbucket",
     "region": "us-east-1",
     "endpoint": "localhost",
@@ -107,6 +107,12 @@
   "hubspot_webhook_url": "changeMe",
   "teams_notification_webhook_url": "",
   "teams_notification_webhook_token": "",
+  "product_release_teams_channels": {
+    "opencti": { "channel_id": "", "group_id": "" },
+    "openaev": { "channel_id": "", "group_id": "" },
+    "xtmhub": { "channel_id": "", "group_id": "" },
+    "xtmone": { "channel_id": "", "group_id": "" }
+  },
   "registration": {
     "omitted_tenant_silence_hours": 3
   },

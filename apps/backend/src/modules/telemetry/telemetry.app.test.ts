@@ -1,5 +1,6 @@
 import { MockInstance } from '@vitest/spy';
 import config from 'config';
+import { v4 as uuidv4 } from 'uuid';
 import {
   afterEach,
   beforeAll,
@@ -14,6 +15,8 @@ import { esDbClient } from '../../thirdparty/elasticsearch/client';
 import { PgBossProducer } from '../../thirdparty/pgboss/producer';
 import { TELEMETRY_QUEUES } from '../../thirdparty/pgboss/telemetry.jobs';
 import { logApp } from '../../utils/app-logger.util';
+import { ErrorCode } from '../../utils/error/error.code';
+import { UserServiceCapabilityHelper } from '../security-management/user-service-capability/user-service-capability.helper';
 import { loadInstanceIdentity } from './telemetry-snapshot.domain';
 import { resetHubIdentityCacheForTests, TelemetryApp } from './telemetry.app';
 import {
@@ -34,23 +37,29 @@ import { toGlobalId } from 'graphql-relay/node/node.js';
 import { TestHelper } from '../../../tests/helper/test.helper';
 import {
   contextSimpleUserFiligran2,
+  // eslint-disable-next-line no-restricted-imports
+  requestContextAdminUser,
   SERVICES,
   TEST_ORGANIZATIONS,
 } from '../../../tests/tests.const';
 import {
+  DocumentStatus,
   NewsFeedItemType,
   NewsFeedRedirectInput,
   NewsFeedUtmContent,
+  OneClickDeployInput,
   PlatformConfigurationStatus,
-  PlatformContract,
   PlatformIdentifier,
   ServiceDefinitionIdentifier,
+  ServiceRestriction,
 } from '../../__generated__/resolvers-types';
+import { requestContext } from '../../context/request.context';
 import type { DocumentId } from '../../model/kanel/public/Document';
+import type { OrganizationId } from '../../model/kanel/public/Organization';
+import type { ServiceDefinitionId } from '../../model/kanel/public/ServiceDefinition';
 import type { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import { DocumentUploadsHelper } from '../document/document.uploads.helper';
 import { OrganizationDomain } from '../organization-management/organization/organization.domain';
-import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
 
 vi.mock('config', async (importOriginal) => {
   const mod = await importOriginal<{ default: typeof config }>();
@@ -58,6 +67,7 @@ vi.mock('config', async (importOriginal) => {
     default: {
       get: vi.fn(mod.default.get.bind(mod.default)),
       has: mod.default.has.bind(mod.default),
+      util: mod.default.util,
     },
   };
 });
@@ -106,50 +116,90 @@ describe('telemetryApp', () => {
   });
 
   describe('sendOneClickDeployEvent', () => {
+    const FILIGRAN_USER_ID = TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.ID;
+    const registeredServiceInstanceIds: ServiceInstanceId[] = [];
+
+    const registerPlatform = async ({
+      organizationId = TEST_ORGANIZATIONS.FILIGRAN.ID,
+      platformId = '916121bf-d246-4a43-8522-24be19537b91',
+      tenantId = null,
+      platformVersion = '1.0.0',
+      serviceDefinitionId = SERVICES.DEFINITIONS.OPENCTI_REGISTRATION.ID,
+      status = PlatformConfigurationStatus.Active,
+    }: {
+      organizationId?: OrganizationId;
+      platformId?: string;
+      tenantId?: string | null;
+      platformVersion?: string | null;
+      serviceDefinitionId?: ServiceDefinitionId;
+      status?: PlatformConfigurationStatus;
+    } = {}) => {
+      const serviceInstance = await TestHelper.serviceInstance.create({
+        name: 'Platform',
+        public: false,
+        service_definition_id: serviceDefinitionId,
+      });
+      registeredServiceInstanceIds.push(serviceInstance.id);
+      await TestHelper.subscription.create({
+        organization_id: organizationId,
+        service_instance_id: serviceInstance.id,
+      });
+      await TestHelper.platformConfiguration.create({
+        service_instance_id: serviceInstance.id,
+        platform_id: platformId,
+        platform_version: platformVersion,
+        tenant_id: tenantId,
+        status,
+      });
+      return serviceInstance.id;
+    };
+
+    const oneClickInput = (
+      platformServiceInstanceId: ServiceInstanceId,
+      resourceId: DocumentId,
+      overrides: Partial<OneClickDeployInput> = {}
+    ): OneClickDeployInput => ({
+      platform_identifier: PlatformIdentifier.Opencti,
+      service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID,
+      resource_id: resourceId,
+      resource_title: 'CsvFeed Title',
+      platform_service_instance_id: toGlobalId(
+        'RegisteredPlatform',
+        platformServiceInstanceId
+      ),
+      ...overrides,
+    });
+
+    afterEach(async () => {
+      await TestHelper.oneClickDeployment.deleteAll();
+      for (const serviceInstanceId of registeredServiceInstanceIds.splice(0)) {
+        await TestHelper.platformConfiguration.delete({
+          service_instance_id: serviceInstanceId,
+        });
+        await TestHelper.subscription.delete({
+          service_instance_id: serviceInstanceId,
+        });
+        await TestHelper.serviceInstance.delete({ id: serviceInstanceId });
+      }
+    });
+
     it('should send a OneClickDeployEvent with version and with tenant_id', async () => {
       vi.useFakeTimers();
-      const date = new Date(Date.UTC(2025, 1, 3, 13, 12, 15));
-      vi.setSystemTime(date);
+      vi.setSystemTime(new Date(Date.UTC(2025, 1, 3, 13, 12, 15)));
       const platform_id = '916121bf-d246-4a43-8522-24be19537b91';
-      const platformServiceInstanceId = '5891d6cf-1737-48bb-8f60-de520a93f2bd';
-      vi.spyOn(
-        ServiceInstanceDomain,
-        'loadPlatformConfigurationByServiceInstanceId'
-      ).mockResolvedValue({
-        service_instance_id: platformServiceInstanceId as ServiceInstanceId,
-        token: '59dea7ba-b3b3-4b42-bb60-6326159dc937',
-        platform_id: platform_id,
-        platform_url: 'https://testing.oaev.staging.filigran.io/',
-        registerer_id: '7de5c830-ed96-45ff-91a7-b384943a4620',
-        platform_title: 'Open AEV Instance',
-        platform_version: '1.0.0',
-        platform_contract: PlatformContract.Ee,
-        tenant_id: 'c4a88438-abf8-4a76-8594-6df800434865',
-        tenant_name: 'tenant_name',
-        status: PlatformConfigurationStatus.Active,
-        last_connectivity_check: new Date(),
+      const platformServiceInstanceId = await registerPlatform({
+        platformId: platform_id,
+        tenantId: 'c4a88438-abf8-4a76-8594-6df800434865',
       });
-
       const document = await TestHelper.document.createWholeDocument({});
-
       const documentId = document.id;
-
       const telemetrySpy = vi
         .spyOn(TelemetryApp, 'sendTelemetryEvent')
         .mockResolvedValue();
 
       await TelemetryApp.sendOneClickDeployEvent({
-        userId: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.ID,
-        input: {
-          platform_identifier: PlatformIdentifier.Opencti,
-          service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID,
-          resource_id: documentId,
-          resource_title: 'CsvFeed Title',
-          platform_service_instance_id: toGlobalId(
-            'RegisteredPlatform',
-            platformServiceInstanceId
-          ),
-        },
+        userId: FILIGRAN_USER_ID,
+        input: oneClickInput(platformServiceInstanceId, documentId),
       });
 
       expect(telemetrySpy).toHaveBeenCalledExactlyOnceWith({
@@ -159,11 +209,11 @@ describe('telemetryApp', () => {
         organization_name: 'Filigran',
         organization_type: TelemetryOrganizationType.PROFESSIONAL,
         source: TelemetrySource.XTMHUB,
-        user_id: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.ID,
+        user_id: FILIGRAN_USER_ID,
         service: TelemetryEventService.INTEGRATIONS_LIBRARY,
         service_type: TelemetryEventServiceType.CSV_FEEDS,
         resource_id: documentId,
-        resource_title: 'CsvFeed Title',
+        resource_title: 'myCsvFeed',
         platform_id: platform_id,
         platform_version: '1.0.0',
         target_product: TelemetryTargetProduct.OPEN_CTI,
@@ -173,58 +223,29 @@ describe('telemetryApp', () => {
       const [deployment] = await TestHelper.oneClickDeployment.loadAll({
         resource_id: documentId,
       });
-      expect(deployment).toBeDefined();
-      expect(deployment.platform_id).toBe(platform_id);
-      expect(deployment.tenant_id).toBe('c4a88438-abf8-4a76-8594-6df800434865');
-      expect(deployment.user_id).toBe(
-        TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.ID
-      );
+      expect(deployment).toMatchObject({
+        platform_id,
+        tenant_id: 'c4a88438-abf8-4a76-8594-6df800434865',
+        user_id: FILIGRAN_USER_ID,
+      });
     });
+
     it('should send a OneClickDeployEvent without version and without tenant_id', async () => {
       vi.useFakeTimers();
-      const date = new Date(Date.UTC(2025, 1, 3, 13, 12, 15));
-      vi.setSystemTime(date);
-
+      vi.setSystemTime(new Date(Date.UTC(2025, 1, 3, 13, 12, 15)));
       const platformId = '916121bf-d246-4a43-8522-24be19537b91';
-      const platformServiceInstanceId = '5891d6cf-1737-48bb-8f60-de520a93f2bd';
-      vi.spyOn(
-        ServiceInstanceDomain,
-        'loadPlatformConfigurationByServiceInstanceId'
-      ).mockResolvedValue({
-        service_instance_id: platformServiceInstanceId as ServiceInstanceId,
-        token: '59dea7ba-b3b3-4b42-bb60-6326159dc937',
-        platform_id: platformId,
-        platform_url: 'https://testing.oaev.staging.filigran.io/',
-        registerer_id: '7de5c830-ed96-45ff-91a7-b384943a4620',
-        platform_title: 'Open AEV Instance',
-        platform_contract: PlatformContract.Ee,
-        tenant_id: null,
-        tenant_name: null,
-        platform_version: null,
-        status: PlatformConfigurationStatus.Active,
-        last_connectivity_check: new Date(),
+      const platformServiceInstanceId = await registerPlatform({
+        platformId,
+        platformVersion: null,
       });
-
       const document = await TestHelper.document.createWholeDocument({});
-
-      const documentId = document.id;
-
       const telemetrySpy = vi
         .spyOn(TelemetryApp, 'sendTelemetryEvent')
         .mockResolvedValue();
 
       await TelemetryApp.sendOneClickDeployEvent({
-        userId: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.ID,
-        input: {
-          platform_identifier: PlatformIdentifier.Opencti,
-          service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID,
-          resource_id: documentId,
-          resource_title: 'CsvFeed Title',
-          platform_service_instance_id: toGlobalId(
-            'RegisteredPlatform',
-            platformServiceInstanceId
-          ),
-        },
+        userId: FILIGRAN_USER_ID,
+        input: oneClickInput(platformServiceInstanceId, document.id),
       });
 
       expect(telemetrySpy).toHaveBeenCalledExactlyOnceWith({
@@ -234,59 +255,61 @@ describe('telemetryApp', () => {
         organization_name: 'Filigran',
         organization_type: TelemetryOrganizationType.PROFESSIONAL,
         source: TelemetrySource.XTMHUB,
-        user_id: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.ID,
+        user_id: FILIGRAN_USER_ID,
         service: TelemetryEventService.INTEGRATIONS_LIBRARY,
         service_type: TelemetryEventServiceType.CSV_FEEDS,
-        resource_id: documentId,
-        resource_title: 'CsvFeed Title',
+        resource_id: document.id,
+        resource_title: 'myCsvFeed',
         platform_id: platformId,
         platform_version: undefined,
         tenant_id: undefined,
         target_product: TelemetryTargetProduct.OPEN_CTI,
       });
     });
-    it('should send a OneClickDeployEvent connectors with version', async () => {
-      vi.useFakeTimers();
-      const date = new Date(Date.UTC(2025, 1, 3, 13, 12, 15));
-      vi.setSystemTime(date);
-      const platform_id = '916121bf-d246-4a43-8522-24be19537b91';
-      const platformServiceInstanceId = '5891d6cf-1737-48bb-8f60-de520a93f2bd';
-      vi.spyOn(
-        ServiceInstanceDomain,
-        'loadPlatformConfigurationByServiceInstanceId'
-      ).mockResolvedValue({
-        service_instance_id: platformServiceInstanceId as ServiceInstanceId,
-        token: '59dea7ba-b3b3-4b42-bb60-6326159dc937',
-        platform_id: platform_id,
-        platform_url: 'https://testing.oaev.staging.filigran.io/',
-        registerer_id: '7de5c830-ed96-45ff-91a7-b384943a4620',
-        platform_title: 'Open AEV Instance',
-        platform_contract: PlatformContract.Ee,
-        tenant_name: null,
-        tenant_id: null,
-        platform_version: '1.0.0',
-        status: PlatformConfigurationStatus.Active,
-        last_connectivity_check: new Date(),
+
+    it('should use the name of the document as title, not the one of the input', async () => {
+      const platformServiceInstanceId = await registerPlatform();
+      const document = await TestHelper.document.createWholeDocument({
+        name: 'Real Document Name',
       });
-      const document = await TestHelper.document.createWholeDocument({});
-
-      const documentId = document.id;
-
       const telemetrySpy = vi
         .spyOn(TelemetryApp, 'sendTelemetryEvent')
         .mockResolvedValue();
+
       await TelemetryApp.sendOneClickDeployEvent({
-        userId: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.ID,
-        input: {
-          platform_identifier: PlatformIdentifier.Opencti,
-          service_instance_id: SERVICES.INSTANCES.INTEGRATIONS.ID,
-          resource_id: documentId,
+        userId: FILIGRAN_USER_ID,
+        input: oneClickInput(platformServiceInstanceId, document.id, {
+          resource_title: 'Forged Title',
+        }),
+      });
+
+      expect(telemetrySpy.mock.calls[0]![0]).toMatchObject({
+        resource_id: document.id,
+        resource_title: 'Real Document Name',
+      });
+      const [deployment] = await TestHelper.oneClickDeployment.loadAll({
+        resource_id: document.id,
+      });
+      expect(deployment).toMatchObject({ resource_id: document.id });
+    });
+
+    it('should send a OneClickDeployEvent connectors with version', async () => {
+      vi.useFakeTimers();
+      vi.setSystemTime(new Date(Date.UTC(2025, 1, 3, 13, 12, 15)));
+      const platform_id = '916121bf-d246-4a43-8522-24be19537b91';
+      const platformServiceInstanceId = await registerPlatform({
+        platformId: platform_id,
+      });
+      const document = await TestHelper.document.createWholeDocument({});
+      const telemetrySpy = vi
+        .spyOn(TelemetryApp, 'sendTelemetryEvent')
+        .mockResolvedValue();
+
+      await TelemetryApp.sendOneClickDeployEvent({
+        userId: FILIGRAN_USER_ID,
+        input: oneClickInput(platformServiceInstanceId, document.id, {
           resource_title: 'Connector Title',
-          platform_service_instance_id: toGlobalId(
-            'RegisteredPlatform',
-            platformServiceInstanceId
-          ),
-        },
+        }),
       });
 
       expect(telemetrySpy).toHaveBeenCalledExactlyOnceWith({
@@ -296,14 +319,292 @@ describe('telemetryApp', () => {
         organization_name: 'Filigran',
         organization_type: TelemetryOrganizationType.PROFESSIONAL,
         source: TelemetrySource.XTMHUB,
-        user_id: TEST_ORGANIZATIONS.FILIGRAN.USERS.BYPASS.ID,
+        user_id: FILIGRAN_USER_ID,
         service: TelemetryEventService.INTEGRATIONS_LIBRARY,
         service_type: TelemetryEventServiceType.CSV_FEEDS,
-        resource_id: documentId,
-        resource_title: 'Connector Title',
+        resource_id: document.id,
+        resource_title: 'myCsvFeed',
         platform_id: platform_id,
         platform_version: '1.0.0',
         target_product: TelemetryTargetProduct.OPEN_CTI,
+      });
+    });
+
+    describe('when the platform cannot be used', () => {
+      const expectRefused = async (
+        input: OneClickDeployInput,
+        telemetrySpy: MockInstance
+      ) => {
+        await expect(
+          TelemetryApp.sendOneClickDeployEvent({
+            userId: FILIGRAN_USER_ID,
+            input,
+          })
+        ).rejects.toThrow(ErrorCode.PlatformConfigurationNotFound);
+        expect(telemetrySpy).not.toHaveBeenCalled();
+        expect(
+          await TestHelper.oneClickDeployment.loadAll({
+            resource_id: input.resource_id,
+          })
+        ).toEqual([]);
+      };
+
+      it('should refuse a platform identifier that contradicts the registration and record nothing', async () => {
+        const platformServiceInstanceId = await registerPlatform();
+        const document = await TestHelper.document.createWholeDocument({});
+        const telemetrySpy = vi
+          .spyOn(TelemetryApp, 'sendTelemetryEvent')
+          .mockResolvedValue();
+
+        await expectRefused(
+          oneClickInput(platformServiceInstanceId, document.id, {
+            platform_identifier: PlatformIdentifier.Openaev,
+          }),
+          telemetrySpy
+        );
+      });
+
+      it('should refuse an inactive registration and record nothing', async () => {
+        const platformServiceInstanceId = await registerPlatform({
+          status: PlatformConfigurationStatus.Inactive,
+        });
+        const document = await TestHelper.document.createWholeDocument({});
+        const telemetrySpy = vi
+          .spyOn(TelemetryApp, 'sendTelemetryEvent')
+          .mockResolvedValue();
+
+        await expectRefused(
+          oneClickInput(platformServiceInstanceId, document.id),
+          telemetrySpy
+        );
+      });
+    });
+
+    describe('when the resource cannot be used', () => {
+      const expectResourceRefused = async (
+        resourceId: DocumentId,
+        platformServiceInstanceId: ServiceInstanceId
+      ) => {
+        const telemetrySpy = vi
+          .spyOn(TelemetryApp, 'sendTelemetryEvent')
+          .mockResolvedValue();
+
+        await expect(
+          TelemetryApp.sendOneClickDeployEvent({
+            userId: FILIGRAN_USER_ID,
+            input: oneClickInput(platformServiceInstanceId, resourceId),
+          })
+        ).rejects.toThrow(ErrorCode.DocumentNotFound);
+        expect(telemetrySpy).not.toHaveBeenCalled();
+        expect(
+          await TestHelper.oneClickDeployment.loadAll({
+            resource_id: resourceId,
+          })
+        ).toEqual([]);
+      };
+
+      it('should refuse a resource of another service instance and record nothing', async () => {
+        const platformServiceInstanceId = await registerPlatform();
+        const document = await TestHelper.document.create({
+          service_instance_id: SERVICES.INSTANCES.CUSTOM_VIEWS.ID,
+        });
+
+        await expectResourceRefused(document.id, platformServiceInstanceId);
+      });
+
+      it('should refuse an unknown resource and record nothing', async () => {
+        const platformServiceInstanceId = await registerPlatform();
+
+        await expectResourceRefused(
+          uuidv4() as DocumentId,
+          platformServiceInstanceId
+        );
+      });
+    });
+
+    describe('when the user is a platform admin', () => {
+      it('should accept a platform of another organization to a platform admin', async () => {
+        requestContext.set(requestContextAdminUser);
+        const platformServiceInstanceId = await registerPlatform({
+          organizationId: TEST_ORGANIZATIONS.SECOND_ORGANIZATION.ID,
+        });
+        const document = await TestHelper.document.createWholeDocument({});
+        const telemetrySpy = vi
+          .spyOn(TelemetryApp, 'sendTelemetryEvent')
+          .mockResolvedValue();
+
+        await TelemetryApp.sendOneClickDeployEvent({
+          userId: FILIGRAN_USER_ID,
+          input: oneClickInput(platformServiceInstanceId, document.id),
+        });
+
+        expect(telemetrySpy).toHaveBeenCalledOnce();
+        const [deployment] = await TestHelper.oneClickDeployment.loadAll({
+          resource_id: document.id,
+        });
+        expect(deployment).toMatchObject({ resource_id: document.id });
+      });
+    });
+
+    describe.each([
+      ['draft', DocumentStatus.Draft],
+      ['in validation', DocumentStatus.InValidation],
+    ])('when the document is %s', (_, status) => {
+      // Created as a draft, then moved in the database: the in validation creation notifies through pg-boss
+      const createUnpublishedDocument = async (status: DocumentStatus) => {
+        const document = await TestHelper.document.createWholeDocument({
+          status: DocumentStatus.Draft,
+        });
+        await TestHelper.document.update({ id: document.id }, { status });
+        return document;
+      };
+
+      it('should refuse it to a user who cannot upload on the service and record nothing', async () => {
+        const platformServiceInstanceId = await registerPlatform();
+        const document = await createUnpublishedDocument(status);
+        const telemetrySpy = vi
+          .spyOn(TelemetryApp, 'sendTelemetryEvent')
+          .mockResolvedValue();
+
+        await expect(
+          TelemetryApp.sendOneClickDeployEvent({
+            userId: FILIGRAN_USER_ID,
+            input: oneClickInput(platformServiceInstanceId, document.id),
+          })
+        ).rejects.toThrow(ErrorCode.DocumentNotFound);
+        expect(telemetrySpy).not.toHaveBeenCalled();
+        expect(
+          await TestHelper.oneClickDeployment.loadAll({
+            resource_id: document.id,
+          })
+        ).toEqual([]);
+      });
+
+      it('should accept it for a user who can upload on the service', async () => {
+        vi.spyOn(
+          UserServiceCapabilityHelper,
+          'loadCapabilities'
+        ).mockResolvedValue([ServiceRestriction.Upload]);
+        const platformServiceInstanceId = await registerPlatform();
+        const document = await createUnpublishedDocument(status);
+        const telemetrySpy = vi
+          .spyOn(TelemetryApp, 'sendTelemetryEvent')
+          .mockResolvedValue();
+
+        await TelemetryApp.sendOneClickDeployEvent({
+          userId: FILIGRAN_USER_ID,
+          input: oneClickInput(platformServiceInstanceId, document.id),
+        });
+
+        expect(telemetrySpy).toHaveBeenCalledOnce();
+      });
+
+      it('should accept it for a platform admin', async () => {
+        requestContext.set(requestContextAdminUser);
+        const platformServiceInstanceId = await registerPlatform();
+        const document = await createUnpublishedDocument(status);
+        const telemetrySpy = vi
+          .spyOn(TelemetryApp, 'sendTelemetryEvent')
+          .mockResolvedValue();
+
+        await TelemetryApp.sendOneClickDeployEvent({
+          userId: FILIGRAN_USER_ID,
+          input: oneClickInput(platformServiceInstanceId, document.id),
+        });
+
+        expect(telemetrySpy).toHaveBeenCalledOnce();
+      });
+    });
+
+    describe('when the service of the resource is not subscribed by the organization', () => {
+      const serviceInstanceIds: ServiceInstanceId[] = [];
+
+      const createCatalogDocument = async (isPublic: boolean) => {
+        const serviceInstance = await TestHelper.serviceInstance.create({
+          name: `catalog-${uuidv4()}`,
+          public: isPublic,
+          service_definition_id: SERVICES.DEFINITIONS.OPENCTI_INTEGRATIONS.ID,
+        });
+        serviceInstanceIds.push(serviceInstance.id);
+        const document = await TestHelper.document.create({
+          service_instance_id: serviceInstance.id,
+        });
+        return { serviceInstance, document };
+      };
+
+      afterEach(async () => {
+        for (const id of serviceInstanceIds.splice(0)) {
+          await TestHelper.document.delete({ service_instance_id: id });
+          await TestHelper.serviceInstance.delete({ id });
+        }
+      });
+
+      it('should accept a resource of a public service', async () => {
+        const platformServiceInstanceId = await registerPlatform();
+        const { serviceInstance, document } = await createCatalogDocument(true);
+        const telemetrySpy = vi
+          .spyOn(TelemetryApp, 'sendTelemetryEvent')
+          .mockResolvedValue();
+
+        await TelemetryApp.sendOneClickDeployEvent({
+          userId: FILIGRAN_USER_ID,
+          input: oneClickInput(platformServiceInstanceId, document.id, {
+            service_instance_id: serviceInstance.id,
+          }),
+        });
+
+        expect(telemetrySpy).toHaveBeenCalledOnce();
+        expect(telemetrySpy.mock.calls[0]![0]).toMatchObject({
+          resource_id: document.id,
+        });
+        const [deployment] = await TestHelper.oneClickDeployment.loadAll({
+          resource_id: document.id,
+        });
+        expect(deployment).toMatchObject({ resource_id: document.id });
+      });
+
+      it('should refuse a resource of a private service to a regular user and record nothing', async () => {
+        const platformServiceInstanceId = await registerPlatform();
+        const { serviceInstance, document } =
+          await createCatalogDocument(false);
+        const telemetrySpy = vi
+          .spyOn(TelemetryApp, 'sendTelemetryEvent')
+          .mockResolvedValue();
+
+        await expect(
+          TelemetryApp.sendOneClickDeployEvent({
+            userId: FILIGRAN_USER_ID,
+            input: oneClickInput(platformServiceInstanceId, document.id, {
+              service_instance_id: serviceInstance.id,
+            }),
+          })
+        ).rejects.toThrow(ErrorCode.DocumentNotFound);
+        expect(telemetrySpy).not.toHaveBeenCalled();
+        expect(
+          await TestHelper.oneClickDeployment.loadAll({
+            resource_id: document.id,
+          })
+        ).toEqual([]);
+      });
+
+      it('should refuse a resource of a private service to a platform admin like to a regular user and record nothing', async () => {
+        requestContext.set(requestContextAdminUser);
+        const platformServiceInstanceId = await registerPlatform();
+        const { serviceInstance, document } =
+          await createCatalogDocument(false);
+        const telemetrySpy = vi
+          .spyOn(TelemetryApp, 'sendTelemetryEvent')
+          .mockResolvedValue();
+
+        await expect(
+          TelemetryApp.sendOneClickDeployEvent({
+            userId: FILIGRAN_USER_ID,
+            input: oneClickInput(platformServiceInstanceId, document.id, {
+              service_instance_id: serviceInstance.id,
+            }),
+          })
+        ).rejects.toThrow(ErrorCode.DocumentNotFound);
+        expect(telemetrySpy).not.toHaveBeenCalled();
       });
     });
   });
@@ -708,13 +1009,109 @@ describe('telemetryApp', () => {
     });
 
     describe('sendResourceNewsFeedRedirectEvent', () => {
-      const resourceRedirect: NewsFeedRedirectInput = {
-        service_identifier: ServiceDefinitionIdentifier.OpenctiCustomDashboards,
-        resource_id: RESOURCE_ID as DocumentId,
-        platform_id: PLATFORM_ID,
-        platform_identifier: PlatformIdentifier.Opencti,
-        utm_content: NewsFeedUtmContent.CustomDashboard,
-      };
+      let publicServiceInstanceId: ServiceInstanceId;
+      let privateServiceInstanceId: ServiceInstanceId;
+      let resourceId: DocumentId;
+      let resourceRedirect: NewsFeedRedirectInput;
+
+      beforeEach(async () => {
+        // The service of the item is public: no subscription needed to reach its documents
+        const publicServiceInstance = await TestHelper.serviceInstance.create({
+          public: true,
+          service_definition_id: SERVICES.DEFINITIONS.OPENCTI_INTEGRATIONS.ID,
+        });
+        const privateServiceInstance = await TestHelper.serviceInstance.create({
+          public: false,
+        });
+        publicServiceInstanceId = publicServiceInstance.id;
+        privateServiceInstanceId = privateServiceInstance.id;
+        const document = await TestHelper.document.create({
+          service_instance_id: publicServiceInstanceId,
+        });
+        resourceId = document.id;
+        resourceRedirect = {
+          service_identifier:
+            ServiceDefinitionIdentifier.OpenctiCustomDashboards,
+          resource_id: resourceId,
+          platform_id: PLATFORM_ID,
+          platform_identifier: PlatformIdentifier.Opencti,
+          utm_content: NewsFeedUtmContent.CustomDashboard,
+        };
+      });
+
+      afterEach(async () => {
+        await TestHelper.document.delete({
+          service_instance_id: publicServiceInstanceId,
+        });
+        await TestHelper.document.delete({
+          service_instance_id: privateServiceInstanceId,
+        });
+        await TestHelper.serviceInstance.delete({
+          id: publicServiceInstanceId,
+        });
+        await TestHelper.serviceInstance.delete({
+          id: privateServiceInstanceId,
+        });
+      });
+
+      it('should drop an unknown resource without error and send no event', async () => {
+        await expect(
+          TelemetryApp.sendResourceNewsFeedRedirectEvent({
+            user: LOGGED_IN_USER,
+            input: {
+              ...resourceRedirect,
+              resource_id: RESOURCE_ID as DocumentId,
+            },
+          })
+        ).resolves.toBeUndefined();
+        expect(sendTelemetryEventSpy).not.toHaveBeenCalled();
+      });
+
+      it('should drop a resource of a service the organization cannot reach without error and send no event', async () => {
+        const hidden = await TestHelper.document.create({
+          service_instance_id: privateServiceInstanceId,
+        });
+
+        await expect(
+          TelemetryApp.sendResourceNewsFeedRedirectEvent({
+            user: LOGGED_IN_USER,
+            input: { ...resourceRedirect, resource_id: hidden.id },
+          })
+        ).resolves.toBeUndefined();
+        expect(sendTelemetryEventSpy).not.toHaveBeenCalled();
+      });
+
+      it('should drop a resource of a service the organization cannot reach for a platform admin like for a regular user', async () => {
+        requestContext.set(requestContextAdminUser);
+        const hidden = await TestHelper.document.create({
+          service_instance_id: privateServiceInstanceId,
+        });
+
+        await expect(
+          TelemetryApp.sendResourceNewsFeedRedirectEvent({
+            user: LOGGED_IN_USER,
+            input: { ...resourceRedirect, resource_id: hidden.id },
+          })
+        ).resolves.toBeUndefined();
+        expect(sendTelemetryEventSpy).not.toHaveBeenCalled();
+      });
+
+      it('should send the event for an accessible draft document, as the event is analytics only', async () => {
+        const draft = await TestHelper.document.create({
+          service_instance_id: publicServiceInstanceId,
+          status: DocumentStatus.Draft,
+        });
+
+        await TelemetryApp.sendResourceNewsFeedRedirectEvent({
+          user: LOGGED_IN_USER,
+          input: { ...resourceRedirect, resource_id: draft.id },
+        });
+
+        expect(sendTelemetryEventSpy).toHaveBeenCalledOnce();
+        expect(sendTelemetryEventSpy.mock.calls[0]![0]).toMatchObject({
+          resource_id: draft.id,
+        });
+      });
 
       it('should send the event with the resource, the user and the organization', async () => {
         // When
@@ -728,7 +1125,7 @@ describe('telemetryApp', () => {
         expect(sendTelemetryEventSpy.mock.calls[0]![0]).toMatchObject({
           event_type: TelemetryEventType.NEWS_FEED_REDIRECT,
           service: TelemetryEventService.CUSTOM_DASHBOARDS_LIBRARY,
-          resource_id: RESOURCE_ID,
+          resource_id: resourceId,
           platform_id: PLATFORM_ID,
           target_product: TelemetryTargetProduct.OPEN_CTI,
           utm_content: 'custom_dashboard',
@@ -769,7 +1166,7 @@ describe('telemetryApp', () => {
 
         // Then
         expect(sendTelemetryEventSpy.mock.calls[0]![0]).toMatchObject({
-          resource_id: RESOURCE_ID,
+          resource_id: resourceId,
           platform_id: undefined,
         });
       });

@@ -19,6 +19,7 @@ import {
   SYSTEM_USER_UUID,
 } from '../portal.const';
 import { MinIOClient } from '../thirdparty/minio/client';
+import { logStorageConfigDeprecations } from '../thirdparty/minio/storage-config';
 import { logApp } from '../utils/app-logger.util';
 import {
   ensureCapabilityExists,
@@ -146,6 +147,7 @@ const platformInit = async () => {
 };
 
 export const minioInit = async () => {
+  logStorageConfigDeprecations();
   await MinIOClient.initializeBucket();
 };
 

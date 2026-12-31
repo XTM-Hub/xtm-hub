@@ -15,7 +15,8 @@ import type { VotableFeatureId } from '../model/kanel/public/VotableFeature.js';
 import type { VotingRoundId } from '../model/kanel/public/VotingRound.js';
 import type { GraphQLResolveInfo, GraphQLScalarType, GraphQLScalarTypeConfig } from 'graphql';
 import type { VotingRoundModel, VotableFeatureModel } from '../modules/feature-voting/feature-voting.app.js';
-import type { ProductReleaseModel, ProductReleaseSectionModel } from '../modules/product-release/product-release.domain.js';
+import type { OrganizationMemberModel } from '../modules/organization-management/organization/organization.app.js';
+import type { ProductReleaseModel, ProductReleaseSectionModel } from '../modules/product-release/product-release.app.js';
 import type { PortalContext } from '../model/portal-context.js';
 export type Maybe<T> = T | null | undefined;
 export type InputMaybe<T> = T | null;
@@ -326,8 +327,8 @@ export type Connector = Document & Integration & Node & {
   type: Scalars['String']['output'];
   updated_at?: Maybe<Scalars['Date']['output']>;
   updater_id?: Maybe<Scalars['String']['output']>;
-  uploader?: Maybe<User>;
-  uploader_organization?: Maybe<Organization>;
+  uploader?: Maybe<DocumentUploader>;
+  uploader_organization?: Maybe<DocumentUploaderOrganization>;
   use_cases?: Maybe<Array<UseCase>>;
   verified: Scalars['Boolean']['output'];
 };
@@ -464,8 +465,8 @@ export type CsvFeed = Document & Integration & Node & {
   type: Scalars['String']['output'];
   updated_at?: Maybe<Scalars['Date']['output']>;
   updater_id?: Maybe<Scalars['String']['output']>;
-  uploader?: Maybe<User>;
-  uploader_organization?: Maybe<Organization>;
+  uploader?: Maybe<DocumentUploader>;
+  uploader_organization?: Maybe<DocumentUploaderOrganization>;
   use_cases?: Maybe<Array<UseCase>>;
 };
 
@@ -502,8 +503,8 @@ export type CustomDashboard = Document & Node & {
   type: Scalars['String']['output'];
   updated_at?: Maybe<Scalars['Date']['output']>;
   updater_id?: Maybe<Scalars['String']['output']>;
-  uploader?: Maybe<User>;
-  uploader_organization?: Maybe<Organization>;
+  uploader?: Maybe<DocumentUploader>;
+  uploader_organization?: Maybe<DocumentUploaderOrganization>;
   use_cases?: Maybe<Array<UseCase>>;
 };
 
@@ -529,8 +530,8 @@ export type CustomView = Document & Node & {
   type: Scalars['String']['output'];
   updated_at?: Maybe<Scalars['Date']['output']>;
   updater_id?: Maybe<Scalars['String']['output']>;
-  uploader?: Maybe<User>;
-  uploader_organization?: Maybe<Organization>;
+  uploader?: Maybe<DocumentUploader>;
+  uploader_organization?: Maybe<DocumentUploaderOrganization>;
   use_cases?: Maybe<Array<UseCase>>;
 };
 
@@ -558,8 +559,8 @@ export type DefaultDocument = Document & Node & {
   type: Scalars['String']['output'];
   updated_at?: Maybe<Scalars['Date']['output']>;
   updater_id?: Maybe<Scalars['String']['output']>;
-  uploader?: Maybe<User>;
-  uploader_organization?: Maybe<Organization>;
+  uploader?: Maybe<DocumentUploader>;
+  uploader_organization?: Maybe<DocumentUploaderOrganization>;
   use_cases?: Maybe<Array<UseCase>>;
 };
 
@@ -792,8 +793,8 @@ export type Document = {
   type: Scalars['String']['output'];
   updated_at?: Maybe<Scalars['Date']['output']>;
   updater_id?: Maybe<Scalars['String']['output']>;
-  uploader?: Maybe<User>;
-  uploader_organization?: Maybe<Organization>;
+  uploader?: Maybe<DocumentUploader>;
+  uploader_organization?: Maybe<DocumentUploaderOrganization>;
   use_cases?: Maybe<Array<UseCase>>;
 };
 
@@ -868,6 +869,25 @@ export enum DocumentStatus {
   InValidation = 'in_validation',
   Published = 'published'
 }
+
+/** The publisher of a document, with the details the catalog displays. */
+export type DocumentUploader = Node & {
+  __typename?: 'DocumentUploader';
+  /** Label of the author selector: set for a caller who can edit the document, null otherwise. */
+  email?: Maybe<Scalars['String']['output']>;
+  first_name?: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  last_name?: Maybe<Scalars['String']['output']>;
+  picture?: Maybe<Scalars['String']['output']>;
+};
+
+/** The organization that publishes a document, with the details the catalog displays. */
+export type DocumentUploaderOrganization = Node & {
+  __typename?: 'DocumentUploaderOrganization';
+  id: Scalars['ID']['output'];
+  name: Scalars['String']['output'];
+  personal_space: Scalars['Boolean']['output'];
+};
 
 export type EditMeUserInput = {
   country?: InputMaybe<Scalars['String']['input']>;
@@ -1074,8 +1094,8 @@ export type Integration = {
   type: Scalars['String']['output'];
   updated_at?: Maybe<Scalars['Date']['output']>;
   updater_id?: Maybe<Scalars['String']['output']>;
-  uploader?: Maybe<User>;
-  uploader_organization?: Maybe<Organization>;
+  uploader?: Maybe<DocumentUploader>;
+  uploader_organization?: Maybe<DocumentUploaderOrganization>;
   use_cases?: Maybe<Array<UseCase>>;
 };
 
@@ -1106,8 +1126,8 @@ export type IntegrationHack = Document & Integration & Node & {
   type: Scalars['String']['output'];
   updated_at?: Maybe<Scalars['Date']['output']>;
   updater_id?: Maybe<Scalars['String']['output']>;
-  uploader?: Maybe<User>;
-  uploader_organization?: Maybe<Organization>;
+  uploader?: Maybe<DocumentUploader>;
+  uploader_organization?: Maybe<DocumentUploaderOrganization>;
   use_cases?: Maybe<Array<UseCase>>;
 };
 
@@ -1291,6 +1311,7 @@ export type Mutation = {
   logout: Scalars['ID']['output'];
   newProductVersion: Success;
   publishContentTranslationDrafts: Array<ContentTranslationEntry>;
+  publishProductRelease: ProductRelease;
   purgeSaasManagerInstances: SaasManagerSyncResult;
   refreshPlatformRegistrationConnectivityStatus: RefreshPlatformRegistrationConnectivityStatusResponse;
   refreshPlatformRegistrationConnectivityStatusAllTenants: RefreshPlatformRegistrationConnectivityStatusAllTenantsResponse;
@@ -1308,6 +1329,7 @@ export type Mutation = {
   saveContentTranslationDraft: Array<ContentTranslationEntry>;
   sendTelemetryEvent?: Maybe<SendTelemetryMutation>;
   setVotingRoundStatus: Array<VotingRound>;
+  shareProductReleaseSection: ProductReleaseSection;
   transferPersonalSpace: Success;
   unregisterPlatform: Success;
   updateBundleUserGroups: Array<BundleUserServiceGroup>;
@@ -1317,6 +1339,7 @@ export type Mutation = {
   updateDocument: Document;
   updateEpic: Epic;
   updatePlatformServiceMetadata?: Maybe<RegisteredPlatform>;
+  updateProductReleaseMarketing: ProductRelease;
   updateProductReleaseSection: ProductReleaseSection;
   updateRolePortal: RolePortal;
   updateSSOGroupRolePortal: SsoGroupRolePortal;
@@ -1324,6 +1347,8 @@ export type Mutation = {
   updateSubscription?: Maybe<SubscriptionModel>;
   updateVotableFeature: VotableFeature;
   updateVotingRound: VotingRound;
+  uploadProductReleaseMarketingImage: Scalars['String']['output'];
+  uploadProductReleaseSectionImage: Scalars['String']['output'];
   uploadUserPicture: User;
   upsertSaasManagerInstances: SaasManagerSyncResult;
   voteForFeature: Array<VotableFeature>;
@@ -1659,6 +1684,13 @@ export type MutationNewProductVersionArgs = {
 };
 
 
+export type MutationPublishProductReleaseArgs = {
+  description: Scalars['String']['input'];
+  id: Scalars['ID']['input'];
+  title: Scalars['String']['input'];
+};
+
+
 export type MutationPurgeSaasManagerInstancesArgs = {
   before: Scalars['Date']['input'];
 };
@@ -1728,6 +1760,11 @@ export type MutationSetVotingRoundStatusArgs = {
 };
 
 
+export type MutationShareProductReleaseSectionArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationTransferPersonalSpaceArgs = {
   requestId: Scalars['ID']['input'];
 };
@@ -1782,6 +1819,13 @@ export type MutationUpdatePlatformServiceMetadataArgs = {
 };
 
 
+export type MutationUpdateProductReleaseMarketingArgs = {
+  description: Scalars['String']['input'];
+  id: Scalars['ID']['input'];
+  title: Scalars['String']['input'];
+};
+
+
 export type MutationUpdateProductReleaseSectionArgs = {
   description: Scalars['String']['input'];
   epicIds: Array<Scalars['ID']['input']>;
@@ -1823,6 +1867,18 @@ export type MutationUpdateVotableFeatureArgs = {
 export type MutationUpdateVotingRoundArgs = {
   id: Scalars['VotingRoundId']['input'];
   input: UpdateVotingRoundInput;
+};
+
+
+export type MutationUploadProductReleaseMarketingImageArgs = {
+  document: Scalars['Upload']['input'];
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationUploadProductReleaseSectionImageArgs = {
+  document: Scalars['Upload']['input'];
+  id: Scalars['ID']['input'];
 };
 
 
@@ -1878,7 +1934,9 @@ export enum NewsFeedItemMetadataKey {
   DocumentId = 'document_id',
   ImageAlt = 'image_alt',
   ImageUrl = 'image_url',
+  ProductReleaseId = 'product_release_id',
   ProductVersion = 'product_version',
+  ProductVersions = 'product_versions',
   ReadMinutes = 'read_minutes',
   UrlPath = 'url_path'
 }
@@ -1886,6 +1944,7 @@ export enum NewsFeedItemMetadataKey {
 export enum NewsFeedItemType {
   BlogPost = 'BLOG_POST',
   GithubRelease = 'GITHUB_RELEASE',
+  ProductRelease = 'PRODUCT_RELEASE',
   ResourceCustomDashboard = 'RESOURCE_CUSTOM_DASHBOARD',
   ResourceCustomView = 'RESOURCE_CUSTOM_VIEW',
   ResourceIntegration = 'RESOURCE_INTEGRATION',
@@ -1908,6 +1967,7 @@ export enum NewsFeedUtmContent {
   Integration = 'integration',
   Other = 'other',
   Playbook = 'playbook',
+  ProductRelease = 'product_release',
   Scenario = 'scenario'
 }
 
@@ -1923,7 +1983,8 @@ export type OneClickDeployInput = {
   platform_identifier: PlatformIdentifier;
   platform_service_instance_id: Scalars['ID']['input'];
   resource_id: Scalars['DocumentId']['input'];
-  resource_title: Scalars['String']['input'];
+  /** @deprecated Ignored: the title is read from the document */
+  resource_title?: InputMaybe<Scalars['String']['input']>;
   service_instance_id: Scalars['ServiceInstanceId']['input'];
 };
 
@@ -1948,8 +2009,8 @@ export type OpenAevScenario = Document & Node & {
   type: Scalars['String']['output'];
   updated_at?: Maybe<Scalars['Date']['output']>;
   updater_id?: Maybe<Scalars['String']['output']>;
-  uploader?: Maybe<User>;
-  uploader_organization?: Maybe<Organization>;
+  uploader?: Maybe<DocumentUploader>;
+  uploader_organization?: Maybe<DocumentUploaderOrganization>;
   use_cases?: Maybe<Array<UseCase>>;
 };
 
@@ -1984,8 +2045,8 @@ export type OpenCtiPlaybook = Document & Node & {
   type: Scalars['String']['output'];
   updated_at?: Maybe<Scalars['Date']['output']>;
   updater_id?: Maybe<Scalars['String']['output']>;
-  uploader?: Maybe<User>;
-  uploader_organization?: Maybe<Organization>;
+  uploader?: Maybe<DocumentUploader>;
+  uploader_organization?: Maybe<DocumentUploaderOrganization>;
   use_cases?: Maybe<Array<UseCase>>;
 };
 
@@ -2054,6 +2115,11 @@ export type OrganizationMember = {
   first_name?: Maybe<Scalars['String']['output']>;
   id: Scalars['UserId']['output'];
   last_name?: Maybe<Scalars['String']['output']>;
+  /**
+   * Requires ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS or MANAGE_PLATFORM_REGISTRATION on the listed organization, or
+   * BYPASS. A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+   */
+  status?: Maybe<UserAccountStatus>;
 };
 
 export type OrganizationMemberConnection = {
@@ -2222,6 +2288,7 @@ export enum PortalCapability {
   ModifyTrials = 'MODIFY_TRIALS',
   ModifyTrialsQuota = 'MODIFY_TRIALS_QUOTA',
   ReadOrganizationMembers = 'READ_ORGANIZATION_MEMBERS',
+  ReadProductReleaseImages = 'READ_PRODUCT_RELEASE_IMAGES',
   ReadSaasMetrics = 'READ_SAAS_METRICS',
   ReadTrials = 'READ_TRIALS'
 }
@@ -2235,11 +2302,25 @@ export type ProductRelease = Node & {
   title?: Maybe<Scalars['String']['output']>;
 };
 
+export type ProductReleaseConnection = {
+  __typename?: 'ProductReleaseConnection';
+  edges: Array<ProductReleaseEdge>;
+  pageInfo: PageInfo;
+  totalCount: Scalars['Int']['output'];
+};
+
+export type ProductReleaseEdge = {
+  __typename?: 'ProductReleaseEdge';
+  cursor: Scalars['String']['output'];
+  node: ProductRelease;
+};
+
 export type ProductReleaseSection = Node & {
   __typename?: 'ProductReleaseSection';
   description: Scalars['String']['output'];
   epics: Array<Epic>;
   id: Scalars['ID']['output'];
+  latestVersion?: Maybe<Scalars['String']['output']>;
   product: FiligranProduct;
   shared_at?: Maybe<Scalars['Date']['output']>;
 };
@@ -2248,6 +2329,12 @@ export enum ProductReleaseStatus {
   Draft = 'draft',
   Published = 'published'
 }
+
+export type ProductReleaseTeamsChannel = {
+  __typename?: 'ProductReleaseTeamsChannel';
+  product: FiligranProduct;
+  url?: Maybe<Scalars['String']['output']>;
+};
 
 export type ProductUseCaseInput = {
   platform_identifier: PlatformIdentifier;
@@ -2321,6 +2408,8 @@ export type Query = {
   pendingUsers: UserConnection;
   platformAssociatedOrganization?: Maybe<Organization>;
   platformTrialStatus: PlatformTrialStatus;
+  productReleaseTeamsChannels: Array<ProductReleaseTeamsChannel>;
+  productReleases: ProductReleaseConnection;
   publicDocumentBySlug?: Maybe<Document>;
   publicDocumentSlugsByServiceSlug: Array<PublicDocumentSlugInfo>;
   publicDocuments: DocumentConnection;
@@ -2356,6 +2445,10 @@ export type Query = {
   userOrganizations: Array<Organization>;
   userServiceCapabilities: UserServiceCapabilitiesResponse;
   userServiceFromSubscription?: Maybe<UserServiceConnection>;
+  /**
+   * The users of the selected organization, of every organization for the platform administrator role. Requires
+   * ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the selected organization, or BYPASS.
+   */
   users: UserConnection;
   usersWithCapabilitiesInOrganization: Array<OrganizationMemberContact>;
   votingRound?: Maybe<VotingRound>;
@@ -2544,6 +2637,13 @@ export type QueryPlatformAssociatedOrganizationArgs = {
 
 export type QueryPlatformTrialStatusArgs = {
   organizationId: Scalars['OrganizationId']['input'];
+};
+
+
+export type QueryProductReleasesArgs = {
+  after?: InputMaybe<Scalars['ID']['input']>;
+  first: Scalars['Int']['input'];
+  searchTerm?: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -2930,8 +3030,8 @@ export type RssFeed = Document & Integration & Node & {
   type: Scalars['String']['output'];
   updated_at?: Maybe<Scalars['Date']['output']>;
   updater_id?: Maybe<Scalars['String']['output']>;
-  uploader?: Maybe<User>;
-  uploader_organization?: Maybe<Organization>;
+  uploader?: Maybe<DocumentUploader>;
+  uploader_organization?: Maybe<DocumentUploaderOrganization>;
   use_cases?: Maybe<Array<UseCase>>;
 };
 
@@ -3403,8 +3503,8 @@ export type Stream = Document & Integration & Node & {
   type: Scalars['String']['output'];
   updated_at?: Maybe<Scalars['Date']['output']>;
   updater_id?: Maybe<Scalars['String']['output']>;
-  uploader?: Maybe<User>;
-  uploader_organization?: Maybe<Organization>;
+  uploader?: Maybe<DocumentUploader>;
+  uploader_organization?: Maybe<DocumentUploaderOrganization>;
   use_cases?: Maybe<Array<UseCase>>;
 };
 
@@ -3521,8 +3621,8 @@ export type TaxiiFeed = Document & Integration & Node & {
   type: Scalars['String']['output'];
   updated_at?: Maybe<Scalars['Date']['output']>;
   updater_id?: Maybe<Scalars['String']['output']>;
-  uploader?: Maybe<User>;
-  uploader_organization?: Maybe<Organization>;
+  uploader?: Maybe<DocumentUploader>;
+  uploader_organization?: Maybe<DocumentUploaderOrganization>;
   use_cases?: Maybe<Array<UseCase>>;
 };
 
@@ -3582,8 +3682,8 @@ export type ThirdPartyIntegration = Document & Integration & Node & {
   type: Scalars['String']['output'];
   updated_at?: Maybe<Scalars['Date']['output']>;
   updater_id?: Maybe<Scalars['String']['output']>;
-  uploader?: Maybe<User>;
-  uploader_organization?: Maybe<Organization>;
+  uploader?: Maybe<DocumentUploader>;
+  uploader_organization?: Maybe<DocumentUploaderOrganization>;
   use_cases?: Maybe<Array<UseCase>>;
   vendor_url: Scalars['String']['output'];
 };
@@ -3744,24 +3844,41 @@ export enum UseCaseOrdering {
 
 export type User = Node & {
   __typename?: 'User';
+  /** Same access rule as User.country. */
   capabilities?: Maybe<Array<Capability>>;
+  /**
+   * Visible to the user themselves, to a reader with BYPASS, or to one with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS
+   * on their selected organization when the user is a member of it.
+   * A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+   */
   country?: Maybe<Scalars['String']['output']>;
+  /** Same access rule as User.country, except that reading one's own account gives no access by itself. */
   disabled?: Maybe<Scalars['Boolean']['output']>;
   email: Scalars['String']['output'];
   first_name?: Maybe<Scalars['String']['output']>;
+  /** Same access rule as User.country. */
   has_replied_satisfaction?: Maybe<HasRepliedSatisfaction>;
   id: Scalars['ID']['output'];
+  /** Same access rule as User.disabled. */
   invitation_date?: Maybe<Scalars['Date']['output']>;
+  /** Same access rule as User.disabled. */
   last_login?: Maybe<Scalars['Date']['output']>;
   last_name?: Maybe<Scalars['String']['output']>;
+  /** Same access rule as User.country. */
   organization_capabilities?: Maybe<Array<OrganizationCapabilities>>;
+  /** Same access rule as User.country. */
   organizations?: Maybe<Array<Organization>>;
+  /** Same access rule as User.country. */
   pending_organization_id?: Maybe<Scalars['OrganizationId']['output']>;
   picture?: Maybe<Scalars['String']['output']>;
+  /** Same access rule as User.country. */
   roles_portal?: Maybe<Array<RolePortal>>;
   selected_language?: Maybe<Scalars['String']['output']>;
+  /** Same access rule as User.country. */
   selected_org_capabilities?: Maybe<Array<OrganizationCapability>>;
+  /** Same access rule as User.country. */
   selected_organization_id?: Maybe<Scalars['OrganizationId']['output']>;
+  /** Same access rule as User.disabled. */
   status?: Maybe<UserAccountStatus>;
 };
 
@@ -4071,6 +4188,8 @@ export type ResolversInterfaceTypes<_RefType extends Record<string, unknown>> = 
     | ( CustomView )
     | ( DefaultDocument )
     | ( DeploymentRequest )
+    | ( DocumentUploader )
+    | ( DocumentUploaderOrganization )
     | ( Epic )
     | ( GenericServiceCapability )
     | ( IntegrationHack )
@@ -4194,6 +4313,8 @@ export type ResolversTypes = ResolversObject<{
   DocumentOrdering: DocumentOrdering;
   DocumentSourceType: DocumentSourceType;
   DocumentStatus: DocumentStatus;
+  DocumentUploader: ResolverTypeWrapper<DocumentUploader>;
+  DocumentUploaderOrganization: ResolverTypeWrapper<DocumentUploaderOrganization>;
   EditMeUserInput: EditMeUserInput;
   EditSeoServiceInstanceInput: EditSeoServiceInstanceInput;
   EditSolutionCategoryInput: EditSolutionCategoryInput;
@@ -4265,10 +4386,10 @@ export type ResolversTypes = ResolversObject<{
   OrganizationEdge: ResolverTypeWrapper<OrganizationEdge>;
   OrganizationId: ResolverTypeWrapper<Scalars['OrganizationId']['output']>;
   OrganizationInput: OrganizationInput;
-  OrganizationMember: ResolverTypeWrapper<OrganizationMember>;
-  OrganizationMemberConnection: ResolverTypeWrapper<OrganizationMemberConnection>;
+  OrganizationMember: ResolverTypeWrapper<OrganizationMemberModel>;
+  OrganizationMemberConnection: ResolverTypeWrapper<Omit<OrganizationMemberConnection, 'edges'> & { edges: Array<ResolversTypes['OrganizationMemberEdge']> }>;
   OrganizationMemberContact: ResolverTypeWrapper<OrganizationMemberContact>;
-  OrganizationMemberEdge: ResolverTypeWrapper<OrganizationMemberEdge>;
+  OrganizationMemberEdge: ResolverTypeWrapper<Omit<OrganizationMemberEdge, 'node'> & { node: ResolversTypes['OrganizationMember'] }>;
   OrganizationOrdering: OrganizationOrdering;
   OrganizationRef: ResolverTypeWrapper<OrganizationRef>;
   PageInfo: ResolverTypeWrapper<PageInfo>;
@@ -4287,8 +4408,11 @@ export type ResolversTypes = ResolversObject<{
   PlatformTrialStatus: ResolverTypeWrapper<PlatformTrialStatus>;
   PortalCapability: PortalCapability;
   ProductRelease: ResolverTypeWrapper<ProductReleaseModel>;
+  ProductReleaseConnection: ResolverTypeWrapper<Omit<ProductReleaseConnection, 'edges'> & { edges: Array<ResolversTypes['ProductReleaseEdge']> }>;
+  ProductReleaseEdge: ResolverTypeWrapper<Omit<ProductReleaseEdge, 'node'> & { node: ResolversTypes['ProductRelease'] }>;
   ProductReleaseSection: ResolverTypeWrapper<ProductReleaseSectionModel>;
   ProductReleaseStatus: ProductReleaseStatus;
+  ProductReleaseTeamsChannel: ResolverTypeWrapper<ProductReleaseTeamsChannel>;
   ProductUseCaseInput: ProductUseCaseInput;
   ProvisionedNewsFeedItem: ResolverTypeWrapper<ProvisionedNewsFeedItem>;
   PublicDocumentSlugInfo: ResolverTypeWrapper<PublicDocumentSlugInfo>;
@@ -4514,6 +4638,8 @@ export type ResolversParentTypes = ResolversObject<{
   DocumentEdge: Omit<DocumentEdge, 'node'> & { node: ResolversParentTypes['Document'] };
   DocumentId: Scalars['DocumentId']['output'];
   DocumentMetadata: DocumentMetadata;
+  DocumentUploader: DocumentUploader;
+  DocumentUploaderOrganization: DocumentUploaderOrganization;
   EditMeUserInput: EditMeUserInput;
   EditSeoServiceInstanceInput: EditSeoServiceInstanceInput;
   EditSolutionCategoryInput: EditSolutionCategoryInput;
@@ -4566,10 +4692,10 @@ export type ResolversParentTypes = ResolversObject<{
   OrganizationEdge: OrganizationEdge;
   OrganizationId: Scalars['OrganizationId']['output'];
   OrganizationInput: OrganizationInput;
-  OrganizationMember: OrganizationMember;
-  OrganizationMemberConnection: OrganizationMemberConnection;
+  OrganizationMember: OrganizationMemberModel;
+  OrganizationMemberConnection: Omit<OrganizationMemberConnection, 'edges'> & { edges: Array<ResolversParentTypes['OrganizationMemberEdge']> };
   OrganizationMemberContact: OrganizationMemberContact;
-  OrganizationMemberEdge: OrganizationMemberEdge;
+  OrganizationMemberEdge: Omit<OrganizationMemberEdge, 'node'> & { node: ResolversParentTypes['OrganizationMember'] };
   OrganizationRef: OrganizationRef;
   PageInfo: PageInfo;
   PlatformDeploymentRequest: PlatformDeploymentRequest;
@@ -4580,7 +4706,10 @@ export type ResolversParentTypes = ResolversObject<{
   PlatformPublicKeyInput: PlatformPublicKeyInput;
   PlatformTrialStatus: PlatformTrialStatus;
   ProductRelease: ProductReleaseModel;
+  ProductReleaseConnection: Omit<ProductReleaseConnection, 'edges'> & { edges: Array<ResolversParentTypes['ProductReleaseEdge']> };
+  ProductReleaseEdge: Omit<ProductReleaseEdge, 'node'> & { node: ResolversParentTypes['ProductRelease'] };
   ProductReleaseSection: ProductReleaseSectionModel;
+  ProductReleaseTeamsChannel: ProductReleaseTeamsChannel;
   ProductUseCaseInput: ProductUseCaseInput;
   ProvisionedNewsFeedItem: ProvisionedNewsFeedItem;
   PublicDocumentSlugInfo: PublicDocumentSlugInfo;
@@ -4871,8 +5000,8 @@ export type ConnectorResolvers<ContextType = PortalContext, ParentType extends R
   type?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   updated_at?: Resolver<Maybe<ResolversTypes['Date']>, ParentType, ContextType>;
   updater_id?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  uploader?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType>;
-  uploader_organization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType>;
+  uploader?: Resolver<Maybe<ResolversTypes['DocumentUploader']>, ParentType, ContextType>;
+  uploader_organization?: Resolver<Maybe<ResolversTypes['DocumentUploaderOrganization']>, ParentType, ContextType>;
   use_cases?: Resolver<Maybe<Array<ResolversTypes['UseCase']>>, ParentType, ContextType>;
   verified?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
@@ -4923,8 +5052,8 @@ export type CsvFeedResolvers<ContextType = PortalContext, ParentType extends Res
   type?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   updated_at?: Resolver<Maybe<ResolversTypes['Date']>, ParentType, ContextType>;
   updater_id?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  uploader?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType>;
-  uploader_organization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType>;
+  uploader?: Resolver<Maybe<ResolversTypes['DocumentUploader']>, ParentType, ContextType>;
+  uploader_organization?: Resolver<Maybe<ResolversTypes['DocumentUploaderOrganization']>, ParentType, ContextType>;
   use_cases?: Resolver<Maybe<Array<ResolversTypes['UseCase']>>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -4959,8 +5088,8 @@ export type CustomDashboardResolvers<ContextType = PortalContext, ParentType ext
   type?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   updated_at?: Resolver<Maybe<ResolversTypes['Date']>, ParentType, ContextType>;
   updater_id?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  uploader?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType>;
-  uploader_organization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType>;
+  uploader?: Resolver<Maybe<ResolversTypes['DocumentUploader']>, ParentType, ContextType>;
+  uploader_organization?: Resolver<Maybe<ResolversTypes['DocumentUploaderOrganization']>, ParentType, ContextType>;
   use_cases?: Resolver<Maybe<Array<ResolversTypes['UseCase']>>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -4986,8 +5115,8 @@ export type CustomViewResolvers<ContextType = PortalContext, ParentType extends 
   type?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   updated_at?: Resolver<Maybe<ResolversTypes['Date']>, ParentType, ContextType>;
   updater_id?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  uploader?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType>;
-  uploader_organization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType>;
+  uploader?: Resolver<Maybe<ResolversTypes['DocumentUploader']>, ParentType, ContextType>;
+  uploader_organization?: Resolver<Maybe<ResolversTypes['DocumentUploaderOrganization']>, ParentType, ContextType>;
   use_cases?: Resolver<Maybe<Array<ResolversTypes['UseCase']>>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -5015,8 +5144,8 @@ export type DefaultDocumentResolvers<ContextType = PortalContext, ParentType ext
   type?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   updated_at?: Resolver<Maybe<ResolversTypes['Date']>, ParentType, ContextType>;
   updater_id?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  uploader?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType>;
-  uploader_organization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType>;
+  uploader?: Resolver<Maybe<ResolversTypes['DocumentUploader']>, ParentType, ContextType>;
+  uploader_organization?: Resolver<Maybe<ResolversTypes['DocumentUploaderOrganization']>, ParentType, ContextType>;
   use_cases?: Resolver<Maybe<Array<ResolversTypes['UseCase']>>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -5100,8 +5229,8 @@ export type DocumentResolvers<ContextType = PortalContext, ParentType extends Re
   type?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   updated_at?: Resolver<Maybe<ResolversTypes['Date']>, ParentType, ContextType>;
   updater_id?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  uploader?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType>;
-  uploader_organization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType>;
+  uploader?: Resolver<Maybe<ResolversTypes['DocumentUploader']>, ParentType, ContextType>;
+  uploader_organization?: Resolver<Maybe<ResolversTypes['DocumentUploaderOrganization']>, ParentType, ContextType>;
   use_cases?: Resolver<Maybe<Array<ResolversTypes['UseCase']>>, ParentType, ContextType>;
 }>;
 
@@ -5119,6 +5248,22 @@ export type DocumentEdgeResolvers<ContextType = PortalContext, ParentType extend
 export interface DocumentIdScalarConfig extends GraphQLScalarTypeConfig<ResolversTypes['DocumentId'], any> {
   name: 'DocumentId';
 }
+
+export type DocumentUploaderResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['DocumentUploader'] = ResolversParentTypes['DocumentUploader']> = ResolversObject<{
+  email?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  first_name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  last_name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  picture?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type DocumentUploaderOrganizationResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['DocumentUploaderOrganization'] = ResolversParentTypes['DocumentUploaderOrganization']> = ResolversObject<{
+  id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  name?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  personal_space?: Resolver<ResolversTypes['Boolean'], ParentType, ContextType>;
+  __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
 
 export type EnrollPlatformKeyResponseResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['EnrollPlatformKeyResponse'] = ResolversParentTypes['EnrollPlatformKeyResponse']> = ResolversObject<{
   status?: Resolver<Maybe<ResolversTypes['PlatformKeyEnrollmentStatus']>, ParentType, ContextType>;
@@ -5209,8 +5354,8 @@ export type IntegrationResolvers<ContextType = PortalContext, ParentType extends
   type?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   updated_at?: Resolver<Maybe<ResolversTypes['Date']>, ParentType, ContextType>;
   updater_id?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  uploader?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType>;
-  uploader_organization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType>;
+  uploader?: Resolver<Maybe<ResolversTypes['DocumentUploader']>, ParentType, ContextType>;
+  uploader_organization?: Resolver<Maybe<ResolversTypes['DocumentUploaderOrganization']>, ParentType, ContextType>;
   use_cases?: Resolver<Maybe<Array<ResolversTypes['UseCase']>>, ParentType, ContextType>;
 }>;
 
@@ -5240,8 +5385,8 @@ export type IntegrationHackResolvers<ContextType = PortalContext, ParentType ext
   type?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   updated_at?: Resolver<Maybe<ResolversTypes['Date']>, ParentType, ContextType>;
   updater_id?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  uploader?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType>;
-  uploader_organization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType>;
+  uploader?: Resolver<Maybe<ResolversTypes['DocumentUploader']>, ParentType, ContextType>;
+  uploader_organization?: Resolver<Maybe<ResolversTypes['DocumentUploaderOrganization']>, ParentType, ContextType>;
   use_cases?: Resolver<Maybe<Array<ResolversTypes['UseCase']>>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -5342,6 +5487,7 @@ export type MutationResolvers<ContextType = PortalContext, ParentType extends Re
   logout?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
   newProductVersion?: Resolver<ResolversTypes['Success'], ParentType, ContextType, RequireFields<MutationNewProductVersionArgs, 'product' | 'version'>>;
   publishContentTranslationDrafts?: Resolver<Array<ResolversTypes['ContentTranslationEntry']>, ParentType, ContextType>;
+  publishProductRelease?: Resolver<ResolversTypes['ProductRelease'], ParentType, ContextType, RequireFields<MutationPublishProductReleaseArgs, 'description' | 'id' | 'title'>>;
   purgeSaasManagerInstances?: Resolver<ResolversTypes['SaasManagerSyncResult'], ParentType, ContextType, RequireFields<MutationPurgeSaasManagerInstancesArgs, 'before'>>;
   refreshPlatformRegistrationConnectivityStatus?: Resolver<ResolversTypes['RefreshPlatformRegistrationConnectivityStatusResponse'], ParentType, ContextType, RequireFields<MutationRefreshPlatformRegistrationConnectivityStatusArgs, 'input'>>;
   refreshPlatformRegistrationConnectivityStatusAllTenants?: Resolver<ResolversTypes['RefreshPlatformRegistrationConnectivityStatusAllTenantsResponse'], ParentType, ContextType, RequireFields<MutationRefreshPlatformRegistrationConnectivityStatusAllTenantsArgs, 'input'>>;
@@ -5358,6 +5504,7 @@ export type MutationResolvers<ContextType = PortalContext, ParentType extends Re
   saveContentTranslationDraft?: Resolver<Array<ResolversTypes['ContentTranslationEntry']>, ParentType, ContextType, RequireFields<MutationSaveContentTranslationDraftArgs, 'input'>>;
   sendTelemetryEvent?: Resolver<Maybe<ResolversTypes['SendTelemetryMutation']>, ParentType, ContextType>;
   setVotingRoundStatus?: Resolver<Array<ResolversTypes['VotingRound']>, ParentType, ContextType, RequireFields<MutationSetVotingRoundStatusArgs, 'id' | 'status'>>;
+  shareProductReleaseSection?: Resolver<ResolversTypes['ProductReleaseSection'], ParentType, ContextType, RequireFields<MutationShareProductReleaseSectionArgs, 'id'>>;
   transferPersonalSpace?: Resolver<ResolversTypes['Success'], ParentType, ContextType, RequireFields<MutationTransferPersonalSpaceArgs, 'requestId'>>;
   unregisterPlatform?: Resolver<ResolversTypes['Success'], ParentType, ContextType, RequireFields<MutationUnregisterPlatformArgs, 'input'>>;
   updateBundleUserGroups?: Resolver<Array<ResolversTypes['BundleUserServiceGroup']>, ParentType, ContextType, RequireFields<MutationUpdateBundleUserGroupsArgs, 'input' | 'serviceInstanceId'>>;
@@ -5367,6 +5514,7 @@ export type MutationResolvers<ContextType = PortalContext, ParentType extends Re
   updateDocument?: Resolver<ResolversTypes['Document'], ParentType, ContextType, RequireFields<MutationUpdateDocumentArgs, 'documentId' | 'input' | 'metadata' | 'serviceInstanceId'>>;
   updateEpic?: Resolver<ResolversTypes['Epic'], ParentType, ContextType, RequireFields<MutationUpdateEpicArgs, 'id' | 'input'>>;
   updatePlatformServiceMetadata?: Resolver<Maybe<ResolversTypes['RegisteredPlatform']>, ParentType, ContextType, RequireFields<MutationUpdatePlatformServiceMetadataArgs, 'input'>>;
+  updateProductReleaseMarketing?: Resolver<ResolversTypes['ProductRelease'], ParentType, ContextType, RequireFields<MutationUpdateProductReleaseMarketingArgs, 'description' | 'id' | 'title'>>;
   updateProductReleaseSection?: Resolver<ResolversTypes['ProductReleaseSection'], ParentType, ContextType, RequireFields<MutationUpdateProductReleaseSectionArgs, 'description' | 'epicIds' | 'id'>>;
   updateRolePortal?: Resolver<ResolversTypes['RolePortal'], ParentType, ContextType, RequireFields<MutationUpdateRolePortalArgs, 'input' | 'name'>>;
   updateSSOGroupRolePortal?: Resolver<ResolversTypes['SSOGroupRolePortal'], ParentType, ContextType, RequireFields<MutationUpdateSsoGroupRolePortalArgs, 'input' | 'rolePortal' | 'ssoGroup'>>;
@@ -5374,6 +5522,8 @@ export type MutationResolvers<ContextType = PortalContext, ParentType extends Re
   updateSubscription?: Resolver<Maybe<ResolversTypes['SubscriptionModel']>, ParentType, ContextType, RequireFields<MutationUpdateSubscriptionArgs, 'input' | 'subscription_id'>>;
   updateVotableFeature?: Resolver<ResolversTypes['VotableFeature'], ParentType, ContextType, RequireFields<MutationUpdateVotableFeatureArgs, 'id' | 'input'>>;
   updateVotingRound?: Resolver<ResolversTypes['VotingRound'], ParentType, ContextType, RequireFields<MutationUpdateVotingRoundArgs, 'id' | 'input'>>;
+  uploadProductReleaseMarketingImage?: Resolver<ResolversTypes['String'], ParentType, ContextType, RequireFields<MutationUploadProductReleaseMarketingImageArgs, 'document' | 'id'>>;
+  uploadProductReleaseSectionImage?: Resolver<ResolversTypes['String'], ParentType, ContextType, RequireFields<MutationUploadProductReleaseSectionImageArgs, 'document' | 'id'>>;
   uploadUserPicture?: Resolver<ResolversTypes['User'], ParentType, ContextType, RequireFields<MutationUploadUserPictureArgs, 'document'>>;
   upsertSaasManagerInstances?: Resolver<ResolversTypes['SaasManagerSyncResult'], ParentType, ContextType, RequireFields<MutationUpsertSaasManagerInstancesArgs, 'generatedAt' | 'instances'>>;
   voteForFeature?: Resolver<Array<ResolversTypes['VotableFeature']>, ParentType, ContextType, RequireFields<MutationVoteForFeatureArgs, 'feature_id'>>;
@@ -5411,7 +5561,7 @@ export type NewsFeedItemMetadataResolvers<ContextType = PortalContext, ParentTyp
 }>;
 
 export type NodeResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['Node'] = ResolversParentTypes['Node']> = ResolversObject<{
-  __resolveType: TypeResolveFn<'ApiToken' | 'Capability' | 'Competitor' | 'Connector' | 'CsvFeed' | 'CustomDashboard' | 'CustomView' | 'DefaultDocument' | 'DeploymentRequest' | 'Epic' | 'GenericServiceCapability' | 'IntegrationHack' | 'IsPlatformRegisteredOrganization' | 'MergeEvent' | 'NewsFeedItem' | 'OpenAEVScenario' | 'OpenCTIPlaybook' | 'Organization' | 'OrganizationCapabilities' | 'OrganizationRef' | 'ProductRelease' | 'ProductReleaseSection' | 'ProvisionedNewsFeedItem' | 'RegisteredPlatform' | 'RolePortal' | 'RssFeed' | 'SeoServiceInstance' | 'ServiceCapability' | 'ServiceDefinition' | 'ServiceGroup' | 'ServiceInstance' | 'ServiceLink' | 'SolutionCategory' | 'Stream' | 'SubscriptionCapability' | 'SubscriptionModel' | 'TaxiiFeed' | 'ThirdPartyIntegration' | 'UseCase' | 'User' | 'UserService' | 'UserServiceCapability' | 'UserServiceDeleted' | 'VotableFeature' | 'VotingRound', ParentType, ContextType>;
+  __resolveType: TypeResolveFn<'ApiToken' | 'Capability' | 'Competitor' | 'Connector' | 'CsvFeed' | 'CustomDashboard' | 'CustomView' | 'DefaultDocument' | 'DeploymentRequest' | 'DocumentUploader' | 'DocumentUploaderOrganization' | 'Epic' | 'GenericServiceCapability' | 'IntegrationHack' | 'IsPlatformRegisteredOrganization' | 'MergeEvent' | 'NewsFeedItem' | 'OpenAEVScenario' | 'OpenCTIPlaybook' | 'Organization' | 'OrganizationCapabilities' | 'OrganizationRef' | 'ProductRelease' | 'ProductReleaseSection' | 'ProvisionedNewsFeedItem' | 'RegisteredPlatform' | 'RolePortal' | 'RssFeed' | 'SeoServiceInstance' | 'ServiceCapability' | 'ServiceDefinition' | 'ServiceGroup' | 'ServiceInstance' | 'ServiceLink' | 'SolutionCategory' | 'Stream' | 'SubscriptionCapability' | 'SubscriptionModel' | 'TaxiiFeed' | 'ThirdPartyIntegration' | 'UseCase' | 'User' | 'UserService' | 'UserServiceCapability' | 'UserServiceDeleted' | 'VotableFeature' | 'VotingRound', ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
 }>;
 
@@ -5435,8 +5585,8 @@ export type OpenAevScenarioResolvers<ContextType = PortalContext, ParentType ext
   type?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   updated_at?: Resolver<Maybe<ResolversTypes['Date']>, ParentType, ContextType>;
   updater_id?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  uploader?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType>;
-  uploader_organization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType>;
+  uploader?: Resolver<Maybe<ResolversTypes['DocumentUploader']>, ParentType, ContextType>;
+  uploader_organization?: Resolver<Maybe<ResolversTypes['DocumentUploaderOrganization']>, ParentType, ContextType>;
   use_cases?: Resolver<Maybe<Array<ResolversTypes['UseCase']>>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -5465,8 +5615,8 @@ export type OpenCtiPlaybookResolvers<ContextType = PortalContext, ParentType ext
   type?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   updated_at?: Resolver<Maybe<ResolversTypes['Date']>, ParentType, ContextType>;
   updater_id?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  uploader?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType>;
-  uploader_organization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType>;
+  uploader?: Resolver<Maybe<ResolversTypes['DocumentUploader']>, ParentType, ContextType>;
+  uploader_organization?: Resolver<Maybe<ResolversTypes['DocumentUploaderOrganization']>, ParentType, ContextType>;
   use_cases?: Resolver<Maybe<Array<ResolversTypes['UseCase']>>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -5510,6 +5660,7 @@ export type OrganizationMemberResolvers<ContextType = PortalContext, ParentType 
   first_name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['UserId'], ParentType, ContextType>;
   last_name?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
+  status?: Resolver<Maybe<ResolversTypes['UserAccountStatus']>, ParentType, ContextType>;
 }>;
 
 export type OrganizationMemberConnectionResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['OrganizationMemberConnection'] = ResolversParentTypes['OrganizationMemberConnection']> = ResolversObject<{
@@ -5602,13 +5753,30 @@ export type ProductReleaseResolvers<ContextType = PortalContext, ParentType exte
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
 
+export type ProductReleaseConnectionResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['ProductReleaseConnection'] = ResolversParentTypes['ProductReleaseConnection']> = ResolversObject<{
+  edges?: Resolver<Array<ResolversTypes['ProductReleaseEdge']>, ParentType, ContextType>;
+  pageInfo?: Resolver<ResolversTypes['PageInfo'], ParentType, ContextType>;
+  totalCount?: Resolver<ResolversTypes['Int'], ParentType, ContextType>;
+}>;
+
+export type ProductReleaseEdgeResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['ProductReleaseEdge'] = ResolversParentTypes['ProductReleaseEdge']> = ResolversObject<{
+  cursor?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
+  node?: Resolver<ResolversTypes['ProductRelease'], ParentType, ContextType>;
+}>;
+
 export type ProductReleaseSectionResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['ProductReleaseSection'] = ResolversParentTypes['ProductReleaseSection']> = ResolversObject<{
   description?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   epics?: Resolver<Array<ResolversTypes['Epic']>, ParentType, ContextType>;
   id?: Resolver<ResolversTypes['ID'], ParentType, ContextType>;
+  latestVersion?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
   product?: Resolver<ResolversTypes['FiligranProduct'], ParentType, ContextType>;
   shared_at?: Resolver<Maybe<ResolversTypes['Date']>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
+}>;
+
+export type ProductReleaseTeamsChannelResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['ProductReleaseTeamsChannel'] = ResolversParentTypes['ProductReleaseTeamsChannel']> = ResolversObject<{
+  product?: Resolver<ResolversTypes['FiligranProduct'], ParentType, ContextType>;
+  url?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
 }>;
 
 export type ProvisionedNewsFeedItemResolvers<ContextType = PortalContext, ParentType extends ResolversParentTypes['ProvisionedNewsFeedItem'] = ResolversParentTypes['ProvisionedNewsFeedItem']> = ResolversObject<{
@@ -5663,6 +5831,8 @@ export type QueryResolvers<ContextType = PortalContext, ParentType extends Resol
   pendingUsers?: Resolver<ResolversTypes['UserConnection'], ParentType, ContextType, RequireFields<QueryPendingUsersArgs, 'first' | 'orderBy' | 'orderMode'>>;
   platformAssociatedOrganization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType, RequireFields<QueryPlatformAssociatedOrganizationArgs, 'platformId'>>;
   platformTrialStatus?: Resolver<ResolversTypes['PlatformTrialStatus'], ParentType, ContextType, RequireFields<QueryPlatformTrialStatusArgs, 'organizationId'>>;
+  productReleaseTeamsChannels?: Resolver<Array<ResolversTypes['ProductReleaseTeamsChannel']>, ParentType, ContextType>;
+  productReleases?: Resolver<ResolversTypes['ProductReleaseConnection'], ParentType, ContextType, RequireFields<QueryProductReleasesArgs, 'first'>>;
   publicDocumentBySlug?: Resolver<Maybe<ResolversTypes['Document']>, ParentType, ContextType, RequireFields<QueryPublicDocumentBySlugArgs, 'serviceInstanceId' | 'slug'>>;
   publicDocumentSlugsByServiceSlug?: Resolver<Array<ResolversTypes['PublicDocumentSlugInfo']>, ParentType, ContextType, RequireFields<QueryPublicDocumentSlugsByServiceSlugArgs, 'serviceInstanceSlug'>>;
   publicDocuments?: Resolver<ResolversTypes['DocumentConnection'], ParentType, ContextType, RequireFields<QueryPublicDocumentsArgs, 'first' | 'orderBy' | 'orderMode' | 'serviceInstanceId' | 'slug'>>;
@@ -5787,8 +5957,8 @@ export type RssFeedResolvers<ContextType = PortalContext, ParentType extends Res
   type?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   updated_at?: Resolver<Maybe<ResolversTypes['Date']>, ParentType, ContextType>;
   updater_id?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  uploader?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType>;
-  uploader_organization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType>;
+  uploader?: Resolver<Maybe<ResolversTypes['DocumentUploader']>, ParentType, ContextType>;
+  uploader_organization?: Resolver<Maybe<ResolversTypes['DocumentUploaderOrganization']>, ParentType, ContextType>;
   use_cases?: Resolver<Maybe<Array<ResolversTypes['UseCase']>>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -6068,8 +6238,8 @@ export type StreamResolvers<ContextType = PortalContext, ParentType extends Reso
   type?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   updated_at?: Resolver<Maybe<ResolversTypes['Date']>, ParentType, ContextType>;
   updater_id?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  uploader?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType>;
-  uploader_organization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType>;
+  uploader?: Resolver<Maybe<ResolversTypes['DocumentUploader']>, ParentType, ContextType>;
+  uploader_organization?: Resolver<Maybe<ResolversTypes['DocumentUploaderOrganization']>, ParentType, ContextType>;
   use_cases?: Resolver<Maybe<Array<ResolversTypes['UseCase']>>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -6155,8 +6325,8 @@ export type TaxiiFeedResolvers<ContextType = PortalContext, ParentType extends R
   type?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   updated_at?: Resolver<Maybe<ResolversTypes['Date']>, ParentType, ContextType>;
   updater_id?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  uploader?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType>;
-  uploader_organization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType>;
+  uploader?: Resolver<Maybe<ResolversTypes['DocumentUploader']>, ParentType, ContextType>;
+  uploader_organization?: Resolver<Maybe<ResolversTypes['DocumentUploaderOrganization']>, ParentType, ContextType>;
   use_cases?: Resolver<Maybe<Array<ResolversTypes['UseCase']>>, ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
 }>;
@@ -6206,8 +6376,8 @@ export type ThirdPartyIntegrationResolvers<ContextType = PortalContext, ParentTy
   type?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   updated_at?: Resolver<Maybe<ResolversTypes['Date']>, ParentType, ContextType>;
   updater_id?: Resolver<Maybe<ResolversTypes['String']>, ParentType, ContextType>;
-  uploader?: Resolver<Maybe<ResolversTypes['User']>, ParentType, ContextType>;
-  uploader_organization?: Resolver<Maybe<ResolversTypes['Organization']>, ParentType, ContextType>;
+  uploader?: Resolver<Maybe<ResolversTypes['DocumentUploader']>, ParentType, ContextType>;
+  uploader_organization?: Resolver<Maybe<ResolversTypes['DocumentUploaderOrganization']>, ParentType, ContextType>;
   use_cases?: Resolver<Maybe<Array<ResolversTypes['UseCase']>>, ParentType, ContextType>;
   vendor_url?: Resolver<ResolversTypes['String'], ParentType, ContextType>;
   __isTypeOf?: IsTypeOfResolverFn<ParentType, ContextType>;
@@ -6442,6 +6612,8 @@ export type Resolvers<ContextType = PortalContext> = ResolversObject<{
   DocumentConnection?: DocumentConnectionResolvers<ContextType>;
   DocumentEdge?: DocumentEdgeResolvers<ContextType>;
   DocumentId?: GraphQLScalarType;
+  DocumentUploader?: DocumentUploaderResolvers<ContextType>;
+  DocumentUploaderOrganization?: DocumentUploaderOrganizationResolvers<ContextType>;
   EnrollPlatformKeyResponse?: EnrollPlatformKeyResponseResolvers<ContextType>;
   Epic?: EpicResolvers<ContextType>;
   EpicConnection?: EpicConnectionResolvers<ContextType>;
@@ -6485,7 +6657,10 @@ export type Resolvers<ContextType = PortalContext> = ResolversObject<{
   PlatformProvider?: PlatformProviderResolvers<ContextType>;
   PlatformTrialStatus?: PlatformTrialStatusResolvers<ContextType>;
   ProductRelease?: ProductReleaseResolvers<ContextType>;
+  ProductReleaseConnection?: ProductReleaseConnectionResolvers<ContextType>;
+  ProductReleaseEdge?: ProductReleaseEdgeResolvers<ContextType>;
   ProductReleaseSection?: ProductReleaseSectionResolvers<ContextType>;
+  ProductReleaseTeamsChannel?: ProductReleaseTeamsChannelResolvers<ContextType>;
   ProvisionedNewsFeedItem?: ProvisionedNewsFeedItemResolvers<ContextType>;
   PublicDocumentSlugInfo?: PublicDocumentSlugInfoResolvers<ContextType>;
   Query?: QueryResolvers<ContextType>;

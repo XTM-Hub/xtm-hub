@@ -69,6 +69,13 @@ export const EpicApp = {
   countEpicsPerTimeline: async (): Promise<EpicCountPerTimeline[]> => {
     return EpicDomain.countEpicsPerTimeline();
   },
+  finishEpics: async (epics: readonly Epic[]): Promise<void> => {
+    const updaterId = requestContext.requireUser().id;
+    await EpicDomain.finishEpics(
+      epics.map(({ id }) => id),
+      updaterId
+    );
+  },
   loadActiveUnfinishedEpics: (product: FiligranProduct): Promise<Epic[]> =>
     EpicDomain.loadActiveUnfinishedEpics(product),
   countValidProductReleaseSectionEpics: (
@@ -183,5 +190,18 @@ export const EpicApp = {
       template: 'public_roadmap_monthly_reminder',
       params: { roadmapLink },
     });
+  },
+
+  loadRoadmapLink: async (): Promise<string | undefined> => {
+    const serviceInstance = await ServiceInstanceDomain.loadServiceInstanceBy({
+      slug: PLATFORM_ROADMAP_SLUG,
+    });
+    return serviceInstance
+      ? buildServiceLink({
+          serviceDefinitionIdentifier:
+            ServiceDefinitionIdentifier.XtmPlatformRoadmap,
+          serviceInstanceId: serviceInstance.id,
+        })
+      : undefined;
   },
 };

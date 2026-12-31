@@ -22,6 +22,8 @@ import { getErrorMessage } from '../../../utils/error/error-guard.util';
 import { requestContext } from '../../../context/request.context';
 import { UserTransferRequestId } from '../../../model/kanel/public/UserTransferRequest';
 import { PortalContext } from '../../../model/portal-context';
+import { ROLE_REQUIREMENTS_NOT_MET_MESSAGE } from '../../../security/directive-graphql/directive.model';
+import { isAuthenticated } from '../../../security/directive-graphql/validator/auth.validator';
 import { securityGuard } from '../../../security/guard';
 import { Guarded, Public } from '../../../security/guarded/guarded.decorator';
 import {
@@ -31,10 +33,7 @@ import {
 import { allOf } from '../../../security/guarded/guards/combinators';
 import { sessionOrPlatformCallerGuard } from '../../../security/guarded/guards/custom/session-or-platform.guard';
 import { orgGuard } from '../../../security/guarded/guards/organization.guard';
-import {
-  bypassOnlyGuard,
-  loggedInGuard,
-} from '../../../security/guarded/guards/portal.guard';
+import { bypassOnlyGuard } from '../../../security/guarded/guards/portal.guard';
 import { belongTo } from '../../../security/guarded/ownership';
 import { fromArg } from '../../../security/guarded/sources';
 import { ErrorCode, UnknownErrorCode } from '../../../utils/error/error.code';
@@ -58,9 +57,33 @@ import { userProfileApp } from './user-profile/user.profile.app';
 import { UserAuthApp } from './user.auth.app';
 import { UserHelper } from './user.helper';
 import {
+  canReadGuardedUserFields,
   manageOrganizationUsers,
   recipientOfTransferRequest,
 } from './user.security';
+
+const guardedUserField =
+  <Value>(read: (user: User) => Value, { self }: { self: boolean }) =>
+  async (
+    user: User,
+    _args: unknown,
+    context: PortalContext
+  ): Promise<Awaited<Value>> => {
+    const caller = context.user;
+    if (!caller || !isAuthenticated(caller)) {
+      throw UnauthenticatedAccess('Not authorized: You are not authenticated');
+    }
+    if (self && user.id === caller.id) {
+      return await read(user);
+    }
+    if (!caller.capabilities) {
+      caller.capabilities = await UserDomain.getCapabilities(caller.id);
+    }
+    if (await canReadGuardedUserFields(caller, user.id as UserId)) {
+      return await read(user);
+    }
+    throw ForbiddenAccess(ROLE_REQUIREMENTS_NOT_MET_MESSAGE);
+  };
 
 const assertCanListenOrganizationUsers = (organizationId: string) =>
   securityGuard.assertUserIsAllowedOnOrganization(
@@ -101,7 +124,7 @@ class UserQueries {
       capabilities: input.capabilities,
     });
 
-  @Guarded(loggedInGuard())
+  @Guarded(manageOrganizationUsers())
   static readonly users: NonNullable<QueryResolvers['users']> = async (
     _,
     { first, after, orderMode, orderBy, searchTerm, filters }
@@ -493,9 +516,46 @@ const resolvers: Resolvers = {
   UserId: createRelayIdScalar<UserId>('User'),
   User: {
     // For the caller of a request authenticated by an API token, the readers keep only what the token reaches
-    organizations: ({ id }, _) => UserDomain.getOrganizations(id),
-    capabilities: ({ id }, _) => UserDomain.getCapabilities(id),
-    roles_portal: ({ id }, _) => UserDomain.getRolesPortal(id),
+    organizations: guardedUserField(
+      ({ id }) => UserDomain.getOrganizations(id),
+      { self: true }
+    ),
+    capabilities: guardedUserField(({ id }) => UserDomain.getCapabilities(id), {
+      self: true,
+    }),
+    roles_portal: guardedUserField(({ id }) => UserDomain.getRolesPortal(id), {
+      self: true,
+    }),
+    organization_capabilities: guardedUserField(
+      ({ organization_capabilities }) => organization_capabilities,
+      { self: true }
+    ),
+    selected_org_capabilities: guardedUserField(
+      ({ selected_org_capabilities }) => selected_org_capabilities,
+      { self: true }
+    ),
+    country: guardedUserField(({ country }) => country, { self: true }),
+    disabled: guardedUserField(({ disabled }) => disabled, { self: false }),
+    last_login: guardedUserField(({ last_login }) => last_login, {
+      self: false,
+    }),
+    status: guardedUserField(({ status }) => status, { self: false }),
+    invitation_date: guardedUserField(
+      ({ invitation_date }) => invitation_date,
+      { self: false }
+    ),
+    selected_organization_id: guardedUserField(
+      ({ selected_organization_id }) => selected_organization_id,
+      { self: true }
+    ),
+    pending_organization_id: guardedUserField(
+      ({ pending_organization_id }) => pending_organization_id,
+      { self: true }
+    ),
+    has_replied_satisfaction: guardedUserField(
+      ({ has_replied_satisfaction }) => has_replied_satisfaction,
+      { self: true }
+    ),
   },
   Query: { ...UserQueries },
   Mutation: { ...UserMutations },

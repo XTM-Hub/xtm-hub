@@ -2,6 +2,8 @@ export const PUBLIC_CYBERSECURITY_SOLUTIONS_PATH = 'cybersecurity-solutions';
 
 export const XTM_PLATFORM_ROADMAP_SLUG = 'xtm-platform-roadmap';
 
+export const XTM_PLATFORM_RELEASES_SLUG = 'xtm-platform-releases';
+
 export const XTM_PLATFORM_TRIAL_SLUG = 'xtm-platform-trial';
 
 export const FEATURE_VOTING_SEGMENT = 'feature-voting';

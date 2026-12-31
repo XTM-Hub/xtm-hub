@@ -2,7 +2,6 @@ import DataLoader from 'dataloader';
 import { toGlobalId } from 'graphql-relay/node/node.js';
 import {
   IntegrationType,
-  Organization,
   SolutionCategory,
 } from '../../__generated__/resolvers-types';
 import { OrganizationId } from '../../model/kanel/public/Organization';
@@ -22,7 +21,11 @@ import { solutionCategoryDomain } from '../solution-category/solution-category.d
 import { SubscriptionDomain } from '../subscription/subscription.domain';
 import { useCaseDomain } from '../use-case/use-case.domain';
 import { Document, WithDocumentId, WithParentId } from './document.helper';
-import { DOCUMENT_IMAGE_METADATA_KEYS } from './document.model';
+import {
+  DOCUMENT_IMAGE_METADATA_KEYS,
+  DocumentUploaderModel,
+  DocumentUploaderOrganizationModel,
+} from './document.model';
 import { DocumentChildrenDomain } from './domain/document.children.domain';
 import { DocumentDomain } from './domain/document.domain';
 import { DocumentMetadataDomain } from './domain/document.metadata.domain';
@@ -44,8 +47,11 @@ export const subscriptionByServiceInstanceLoaderKey =
 export interface DocumentDataLoaders {
   documentByIdLoader: DataLoader<string, Document | null>;
   userLoader: DataLoader<string, User | null>;
-  uploaderLoader: DataLoader<string, User | null>;
-  uploaderOrganizationLoader: DataLoader<string, Organization | null>;
+  uploaderLoader: DataLoader<string, DocumentUploaderModel | null>;
+  uploaderOrganizationLoader: DataLoader<
+    string,
+    DocumentUploaderOrganizationModel | null
+  >;
   childrenDocumentsLoader: DataLoader<string, Document[]>;
   imagesByDocumentIdLoader: DataLoader<string, Document[]>;
   useCasesByDocumentIdLoader: DataLoader<string, UseCase[]>;
@@ -78,11 +84,11 @@ export const DocumentDataLoader = {
 
   batchLoadUploaders: async (
     ids: readonly string[]
-  ): Promise<(User | null)[]> => {
-    const rows: WithDocumentId<User>[] =
+  ): Promise<(DocumentUploaderModel | null)[]> => {
+    const rows: DocumentUploaderModel[] =
       await DocumentDomain.buildUploaderQuery(ids);
 
-    const map = new Map<string, User>(
+    const map = new Map<string, DocumentUploaderModel>(
       rows.map((row) => [row._document_id, row])
     );
     return ids.map((id) => map.get(id) ?? null);
@@ -90,11 +96,11 @@ export const DocumentDataLoader = {
 
   batchLoadUploaderOrganizations: async (
     ids: readonly string[]
-  ): Promise<(Organization | null)[]> => {
-    const rows: WithDocumentId<Organization>[] =
+  ): Promise<(DocumentUploaderOrganizationModel | null)[]> => {
+    const rows: DocumentUploaderOrganizationModel[] =
       await DocumentDomain.buildUploaderOrganizationQuery(ids);
 
-    const map = new Map<string, Organization>(
+    const map = new Map<string, DocumentUploaderOrganizationModel>(
       rows.map((row) => [row._document_id, row])
     );
     return ids.map((id) => map.get(id) ?? null);
