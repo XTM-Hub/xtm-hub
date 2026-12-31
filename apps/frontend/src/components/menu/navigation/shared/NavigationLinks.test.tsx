@@ -227,7 +227,27 @@ describe('NavigationHighlightLink', () => {
     );
   });
 
-  it('should name a highlighted external link after its text when the navbar is collapsed, where only its icon shows', () => {
+  // jsdom leaves the aria-label of a nested button out of the link name, which
+  // browsers include: the collapsed tests read the name on the button, in the link.
+  it('should keep its name without any text in its button when the navbar is collapsed', () => {
+    // When
+    renderInNavbar(
+      <NavigationHighlightLink
+        href={LINK_HREF}
+        icon={TestIcon}
+        label={LABEL}
+        analyticsId={ANALYTICS_ID}
+      />,
+      true
+    );
+
+    // Then
+    const button = screen.getByRole('button', { name: LABEL });
+    expect(button.closest('a')).toHaveAttribute('href', LINK_HREF);
+    expect(button).toHaveTextContent(/^$/);
+  });
+
+  it('should announce the new tab of a highlighted external link when the navbar is collapsed', () => {
     // When
     renderInNavbar(
       <NavigationHighlightLink
@@ -241,11 +261,12 @@ describe('NavigationHighlightLink', () => {
     );
 
     // Then
-    expect(
-      screen.getByRole('link', {
-        name: `${LABEL} Accessibility.OpensInNewTab`,
-      })
-    ).toBeInTheDocument();
+    const link = screen.getByRole('link', {
+      name: 'Accessibility.OpensInNewTab',
+    });
+    expect(link).toContainElement(
+      screen.getByRole('button', { name: LABEL })
+    );
   });
 });
 

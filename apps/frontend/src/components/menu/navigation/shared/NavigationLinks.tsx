@@ -114,20 +114,19 @@ export const NavigationHighlightLink = ({
           variant="highlight"
           priority="secondary"
           tabIndex={-1}
+          // Collapsed, only the hidden icon shows. No sr-only text here: the
+          // gradient label wrapper of the button would paint its glyphs.
+          aria-label={collapsed ? label : undefined}
           className={cn(
             'overflow-hidden',
             collapsed ? 'w-9 px-0' : 'w-full px-2'
           )}>
           {collapsed ? (
-            <>
-              <HighlightIcon
-                aria-hidden={true}
-                focusable={false}
-                className="h-4 w-4 text-filigran-brand-primary"
-              />
-              {/* The icon is hidden from screen readers: the text names the link. */}
-              <span className="sr-only">{label}</span>
-            </>
+            <HighlightIcon
+              aria-hidden={true}
+              focusable={false}
+              className="h-4 w-4 text-filigran-brand-primary"
+            />
           ) : (
             label
           )}
