@@ -24,7 +24,7 @@ export interface SelectFieldOption {
 
 interface SelectFieldBaseProps extends Pick<
   SelectProps,
-  'value' | 'defaultValue' | 'onValueChange' | 'disabled'
+  'name' | 'value' | 'defaultValue' | 'onValueChange' | 'disabled'
 > {
   label: string;
   required?: boolean;

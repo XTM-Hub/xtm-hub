@@ -7,7 +7,7 @@ Connect your XTM One product to link it to your organization in XTM Hub and open
 - You must be an administrator of your XTM One product.
 - In your XTM Hub organization, you need the permission to connect products or to administrate the organization. If you
   do not have it, the connection window lists the administrators you can contact.
-- Your XTM One product must run at least the minimum version shown in the connection window.
+- Your XTM One product must run at least the minimum version shown in the connection window once you select "XTM One".
 - An XTM One product with a trial license cannot be connected this way: the products of an
   [XTM Platform Trial](xtm-platform-trial.md) are connected automatically.
 

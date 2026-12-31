@@ -1,3 +1,4 @@
+import { CONNECTABLE_PRODUCTS } from '@/components/registration/registerFromHub/ConnectFromHubForm';
 import ConnectProductFromHubModal, {
   ConnectProductOrigin,
 } from '@/components/registration/registerFromHub/ConnectProductFromHubModal';
@@ -8,17 +9,17 @@ import { OrganizationCapability } from '@graphql/generated';
 import en from '@messages/en.json';
 import fr from '@messages/fr.json';
 import ja from '@messages/ja.json';
-import { screen } from '@testing-library/react';
+import { fireEvent, screen } from '@testing-library/react';
 import { NextIntlClientProvider } from 'next-intl';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-// The global mock returns the message key: only the real messages show the versions.
+// The global mock returns the message key: only the real messages show the version.
 vi.unmock('next-intl');
 
-const LOCALES: [string, typeof en][] = [
-  ['en', en],
-  ['fr', fr],
-  ['ja', ja],
+const EXPECTED_TEXTS: [string, typeof en, string][] = [
+  ['en', en, 'Minimum version required: 1.261228.0'],
+  ['fr', fr, 'Version minimale requise : 1.261228.0'],
+  ['ja', ja, '必要な最低バージョン：1.261228.0'],
 ];
 
 describe('ConnectProductFromHubModal minimum versions', () => {
@@ -31,10 +32,10 @@ describe('ConnectProductFromHubModal minimum versions', () => {
     );
   });
 
-  it.each(LOCALES)(
-    'should show the minimum version of every product when the locale is %s',
-    (locale, messages) => {
-      // Given / When
+  it.each(EXPECTED_TEXTS)(
+    'should show the minimum version of the selected product when the locale is %s',
+    (locale, messages, expectedText) => {
+      // Given
       testRender(
         <NextIntlClientProvider
           locale={locale}
@@ -53,12 +54,13 @@ describe('ConnectProductFromHubModal minimum versions', () => {
         }
       );
 
+      // When
+      fireEvent.change(document.querySelector('select[name="product"]')!, {
+        target: { value: CONNECTABLE_PRODUCTS.XtmOne },
+      });
+
       // Then
-      expect(
-        screen.getByText(
-          /OpenCTI\s?[:：]\s?7\.260728\.0\s+OpenAEV\s?[:：]\s?3\.260729\.0\s+XTM One\s?[:：]\s?1\.261228\.0/
-        )
-      ).toBeInTheDocument();
+      expect(screen.getByText(expectedText)).toBeInTheDocument();
     }
   );
 });
