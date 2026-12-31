@@ -1,0 +1,10 @@
+{{- if include "gatewayApi.enabled" $ }}
+{{- range .Values.gatewayApi.extraObjects }}
+---
+{{- if typeIs "string" . }}
+{{ tpl . $ }}
+{{- else }}
+{{ tpl (toYaml .) $ }}
+{{- end }}
+{{- end }}
+{{- end }}

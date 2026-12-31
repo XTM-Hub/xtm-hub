@@ -1,0 +1,76 @@
+# gatewayApi.probe: the Probe of the hub host, at the URL the Blackbox probe of its Ingress uses.
+suite: gateway API probe
+templates:
+  - templates/gateway-probe.yaml
+release:
+  name: rel
+  namespace: ns
+capabilities:
+  apiVersions:
+    - monitoring.coreos.com/v1/Probe
+set:
+  xtmhub.host: hub.example.io
+  gatewayApi.enabled: true
+  gatewayApi.parentRef.name: gw
+  gatewayApi.parentRef.namespace: gw-ns
+  gatewayApi.probe.enabled: true
+  gatewayApi.probe.proberUrl: blackbox:9115
+tests:
+  - it: renders nothing without gatewayApi.probe.enabled
+    set:
+      gatewayApi.probe.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders nothing while gatewayApi is disabled
+    set:
+      gatewayApi.enabled: false
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: probes the hub host through the Blackbox exporter
+    set:
+      gatewayApi.probe.jobName: blackbox
+      gatewayApi.labels:
+        team: hub
+    asserts:
+      - hasDocuments:
+          count: 1
+      - equal:
+          path: metadata.name
+          value: ns-rel-probe
+      - equal:
+          path: metadata.labels
+          value:
+            team: hub
+            prometheus.io/probe: "true"
+      - equal:
+          path: spec.jobName
+          value: blackbox
+      - equal:
+          path: spec.module
+          value: http_2xx
+      - equal:
+          path: spec.prober
+          value:
+            url: blackbox:9115
+            path: /probe
+      - equal:
+          path: spec.targets.staticConfig.static
+          value: [https://hub.example.io/]
+
+  - it: does not probe the management hosts
+    set:
+      gatewayApi.management: true
+    asserts:
+      - hasDocuments:
+          count: 1
+
+  - it: requires the prober URL
+    set:
+      gatewayApi.probe.proberUrl: ""
+    asserts:
+      - failedTemplate:
+          errorMessage: gatewayApi.probe.proberUrl is required with gatewayApi.probe.enabled

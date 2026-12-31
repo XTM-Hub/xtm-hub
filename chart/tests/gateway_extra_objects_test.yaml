@@ -1,0 +1,46 @@
+# gatewayApi.extraObjects: the manifests rendered with the routes, e.g. the policies of the implementation.
+suite: gateway API extra objects
+templates:
+  - templates/gateway-extra-objects.yaml
+release:
+  name: rel
+  namespace: ns
+set:
+  gatewayApi.extraObjects:
+    - apiVersion: gateway.example.io/v1
+      kind: Policy
+      metadata:
+        name: "{{ .Release.Namespace }}-{{ .Release.Name }}-policy"
+      spec:
+        targetRefs:
+          - kind: HTTPRoute
+            name: "{{ .Release.Namespace }}-{{ .Release.Name }}-route"
+    - |
+      apiVersion: gateway.example.io/v1
+      kind: Policy
+      metadata:
+        name: {{ .Release.Name }}-string
+tests:
+  - it: renders nothing while gatewayApi is disabled
+    asserts:
+      - hasDocuments:
+          count: 0
+
+  - it: renders each object through tpl, as a map or a string
+    set:
+      gatewayApi.enabled: true
+    asserts:
+      - hasDocuments:
+          count: 2
+      - equal:
+          path: metadata.name
+          value: ns-rel-policy
+        documentIndex: 0
+      - equal:
+          path: spec.targetRefs[0].name
+          value: ns-rel-route
+        documentIndex: 0
+      - equal:
+          path: metadata.name
+          value: rel-string
+        documentIndex: 1

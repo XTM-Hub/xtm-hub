@@ -1,0 +1,45 @@
+{{- if include "gatewayApi.managementEnabled" $ }}
+{{- include "gatewayApi.validate" $ }}
+{{- $host := tpl .Values.xtmhub.host . }}
+{{- $listenerSetName := printf "%s-%s-management-listeners" .Release.Namespace .Release.Name }}
+{{- /* the issuer of the kibana Ingress, which its annotations can override */ -}}
+{{- $kibanaIssuer := index (.Values.kibana.ingress.annotations | default dict) "cert-manager.io/cluster-issuer" | default .Values.tls_issuer }}
+{{- /* the TTL of the minio and pgadmin Ingresses; the kibana one sets none */ -}}
+{{- $managementTTL := dict "external-dns.alpha.kubernetes.io/ttl" "120" }}
+{{- /* The elasticsearch Ingress is not routed: its backend is HTTPS and its annotations carry the mTLS settings. */ -}}
+{{- $services := list
+      (dict "key" "minio"   "enabled" true "host" (printf "s3.%s" $host)      "secret" "xtmhub-cert-minio"   "issuer" .Values.tls_issuer "backend" "minio"                                  "port" 80   "annotations" $managementTTL)
+      (dict "key" "pgadmin" "enabled" true "host" (printf "pgadmin.%s" $host) "secret" "xtmhub-cert-pgadmin" "issuer" .Values.tls_issuer "backend" (printf "%s-pgadmin" .Release.Name) "port" 80   "annotations" $managementTTL)
+      (dict "key" "kibana"  "enabled" (and .Values.kibana.enabled .Values.kibana.ingress.enabled) "host" (printf "kibana.%s" $host) "secret" "xtmhub-cert-kibana" "issuer" $kibanaIssuer "backend" "kibana-kb-http" "port" 5601 "annotations" dict) }}
+{{- $hostnames := list }}
+{{- if .Values.gatewayApi.listenerSets.enabled }}
+{{ include "gatewayApi.listenerSet" (dict "root" $ "name" $listenerSetName) }}
+    {{- range $svc := $services }}
+    {{- if $svc.enabled }}
+    {{- include "gatewayApi.listener" (dict "root" $ "name" $svc.key "hostname" $svc.host "secretName" $svc.secret) | nindent 4 }}
+    {{- end }}
+    {{- end }}
+---
+{{- end }}
+{{- range $svc := $services }}
+{{- if $svc.enabled }}
+{{- $hostnames = append $hostnames $svc.host }}
+{{- if not (include "gatewayApi.managementIngressEnabled" $) }}
+{{ include "gatewayApi.certificate" (dict "root" $ "name" $svc.secret "issuer" $svc.issuer "dnsNames" (list $svc.host)) }}
+---
+{{- end }}
+{{ include "gatewayApi.route" (dict
+      "root" $
+      "name" (printf "%s-%s-%s-route" $.Release.Namespace $.Release.Name $svc.key)
+      "hostname" $svc.host
+      "parentRef" (include "gatewayApi.httpsParentRef" (dict "root" $ "listenerSet" $listenerSetName "section" $svc.key))
+      "annotations" $svc.annotations
+      "backend" $svc.backend
+      "port" $svc.port) }}
+---
+{{- end }}
+{{- end }}
+{{- if .Values.gatewayApi.parentRef.httpSectionName }}
+{{ include "gatewayApi.redirectRoute" (dict "root" $ "name" (printf "%s-%s-management-redirect" .Release.Namespace .Release.Name) "hostnames" $hostnames) }}
+{{- end }}
+{{- end }}
