@@ -1,4 +1,4 @@
-import { AddRolePortalInput, AddSsoGroupRolePortalInput, AddServiceInput, AddSolutionCategoryInput, AddSubscriptionCapabilityInput, AddUseCaseInput, AddUserInput, AddUsersToBundleGroupsInput, AdminAddUserInput, AdminEditUserInput, AdminRegisteredPlatform, AdminRegisteredPlatformConnection, AdminRegisteredPlatformEdge, AdminRegisteredPlatformOrganization, AdminRegisteredPlatformRegisterer, AdminRegisteredPlatformsFilter, ApiToken, AutoRegisterPlatformInput, BulkPendingUserFromOrganizationInput, BundleUserRoleAssignmentInput, BundleUserServiceGroup, CanUnregisterPlatformInput, CanUnregisterResponse, Capability, Competitor, CompetitorConnection, CompetitorEdge, Connector, ConsumeProvisionedNewsFeedItemsResponse, ContentTranslationEntry, ContentTranslationValueInput, CreateApiTokenInput, CreateCompetitorInput, CreateDeploymentRequestInput, CreateDocumentInput, CreateEpicInput, CreateSubscriptionsInput, CreateVotableFeatureInput, CreateVotingRoundInput, CreatedApiToken, CsvFeed, CurrentApiToken, CustomDashboard, CustomView, DefaultDocument, DeleteSsoGroupRolePortalInput, DeployedResource, DeploymentAvailability, DeploymentRequest, DeploymentRequestConnection, DeploymentRequestEdge, DeploymentRequestFilter, Document, DocumentConnection, DocumentEdge, DocumentMetadata, EditMeUserInput, EditSeoServiceInstanceInput, EditSolutionCategoryInput, EditUseCaseInput, EditUserCapabilitiesInput, EnrollPlatformKeyInput, EnrollPlatformKeyResponse, EnrollPlatformKeyTenantInput, Epic, EpicConnection, EpicCountPerTimeline, EpicEdge, Facet, FacetBucket, Filter, GenericServiceCapability, GiveDeploymentFeedbackInput, Integration, IntegrationHack, IsPlatformRegisteredInput, IsPlatformRegisteredOrganization, IsPlatformRegisteredResponse, LastDeployedOverview, LoadDocumentFacetInput, LogicalFilterInput, ManifestFragmentInput, MeUserSubscription, MergeEvent, Mutation, NewsFeedItem, NewsFeedItemConnection, NewsFeedItemEdge, NewsFeedItemMetadata, NewsFeedRedirectInput, Node, OneClickDeployInput, OpenAevScenario, OpenCtiPlatformRegistrationStatusInput, OpenCtiPlatformRegistrationStatusResponse, OpenCtiPlaybook, Organization, OrganizationCapabilities, OrganizationCapabilitiesInput, OrganizationConnection, OrganizationEdge, OrganizationInput, OrganizationMember, OrganizationMemberConnection, OrganizationMemberContact, OrganizationMemberEdge, OrganizationRef, PageInfo, PlatformDeploymentRequest, PlatformDeploymentRequestConnection, PlatformDeploymentRequestEdge, PlatformInput, PlatformProvider, PlatformPublicKeyInput, PlatformTrialStatus, ProductRelease, ProductReleaseSection, ProductUseCaseInput, ProvisionedNewsFeedItem, PublicDocumentSlugInfo, Query, RefreshPlatformRegistrationConnectivityStatusAllTenantsInput, RefreshPlatformRegistrationConnectivityStatusAllTenantsResponse, RefreshPlatformRegistrationConnectivityStatusInput, RefreshPlatformRegistrationConnectivityStatusResponse, RefreshPlatformRegistrationConnectivityStatusSingleTenantInput, RefreshUserPlatformTokenResponse, RegisterPlatformInput, RegisteredPlatform, RegisteredPlatformByPlatformIdInput, RegisteredPlatformCredential, RegisteredPlatformInput, RegisteredPlatformsInput, RegisteredProductVersion, RegisteredSaasPlatformDataInput, RegistrationResponse, ReorderDeploymentRequestInQueueInput, RolePortal, RssFeed, SsoGroupRolePortal, SaasManagerInstanceFacets, SaasManagerInstanceIndexInput, SaasManagerInstanceInput, SaasManagerSyncResult, SaasPlatform, SaasPlatformConnection, SaasPlatformContractEndRangeInput, SaasPlatformDailySla, SaasPlatformData, SaasPlatformEdge, SaasPlatformMetadata, SaasPlatformMetricPoint, SaasPlatformMetricSeries, SaasPlatformMetrics, SaasPlatformMonthlySla, SaasPlatformSla, SaasPlatformStorage, SaasPlatformStorageUsage, SendTelemetryMutation, SeoServiceInstance, SeoServiceInstanceMetadata, ServiceCapability, ServiceConnection, ServiceDefinition, ServiceGroup, ServiceInstance, ServiceInstanceEdge, ServiceInstanceFilter, ServiceLink, Settings, ShareableResource, SolutionCategory, SolutionCategoryConnection, SolutionCategoryEdge, Stream, SubscribedServiceInstanceConfiguration, Subscription, SubscriptionCapability, SubscriptionConnection, SubscriptionEdge, SubscriptionFilter, SubscriptionModel, Success, TaxiiFeed, TelemetryResponse, TenantDetails, TenantKeyEnrollment, TenantStatus, ThirdPartyIntegration, UnregisterPlatformInput, UpdateBundleUserGroupsInput, UpdateBundleUserGroupsRoleInput, UpdateCompetitorInput, UpdateDeploymentQuotaCapacityInput, UpdateDeploymentRequestInput, UpdateDocumentInput, UpdateEpicInput, UpdatePlatformServiceMetadataInput, UpdateRolePortalInput, UpdateSsoGroupRolePortalInput, UpdateServiceGroupsInput, UpdateServiceGroupsInputGroup, UpdateSubscriptionInput, UpdateVotableFeatureInput, UpdateVotingRoundInput, UpsertContentTranslationInput, UseCase, UseCaseConnection, UseCaseEdge, User, UserConnection, UserEdge, UserPendingSubscription, UserPlatformGroup, UserService, UserServiceAddInput, UserServiceAddYourselfInput, UserServiceCapabilitiesResponse, UserServiceCapability, UserServiceConnection, UserServiceDeleted, UserServiceEdge, UserServiceEditInput, UserServicesAddCapabilitiesInput, UserServicesDeleteInput, UserSubscription, UsersWithCapabilitiesInOrganizationInput, VotableFeature, VotableFeatureResult, VotingRound, VotingRoundResults, XtmoneIntegrationStatus, XtmoneIntegrationStatusEntry, AdminRegisteredPlatformOrdering, ApiTokenScope, CommercialModel, CompetitorOrdering, CompetitorTier, DeploymentRequestActivitySector, DeploymentRequestDeploymentType, DeploymentRequestFilterKey, DeploymentRequestHubStatus, DeploymentRequestJobTitle, DeploymentRequestOrdering, DeploymentRequestPlatformRegion, DeploymentRequestPlatformState, DeploymentRequestSource, DeploymentRequestUseCase, DocumentImageType, DocumentMetadataKeyCode, DocumentOrdering, DocumentSourceType, DocumentStatus, EditionType, EpicOrdering, EpicType, FeatureFlag, FiligranProduct, FilterKey, HasRepliedSatisfaction, IntegrationType, LicenseType, Locale, LogicalOperator, ManifestType, MetricType, NewsFeedItemMetadataKey, NewsFeedItemType, NewsFeedUtmContent, NewsFeedUtmMedium, OrderingMode, OrganizationCapability, OrganizationOrdering, PlatformConfigurationStatus, PlatformContract, PlatformIdentifier, PlatformKeyEnrollmentStatus, PlatformRegistrationConnectivityStatus, PlatformRegistrationStatus, PortalCapability, ProductReleaseStatus, RegisteredPlatformCredentialKind, ReorderDeploymentRequestInQueueDirection, SaasPlatformContractEnd, SaasPlatformContractStatus, SaasPlatformHealth, SaasPlatformHealthIssue, SaasPlatformHubConnection, SaasPlatformMetricsPeriod, SaasPlatformOrdering, SaasPlatformPlan, SaasPlatformQuickFilter, SaasPlatformResolution, SaasProduct, ServiceDefinitionIdentifier, ServiceGroupName, ServiceInstanceCreationStatus, ServiceInstanceFilterKey, ServiceInstanceOrdering, ServiceInstanceTag, ServiceRestriction, SettingsCapability, SolutionCategoryOrdering, SubscriptionFilterKey, SubscriptionOrdering, Timeline, UseCaseOrdering, UserAccountStatus, UserOrdering, UserServiceOrdering, VotingRoundStatus, VotingRoundTheme } from './generated';
+import { AddRolePortalInput, AddSsoGroupRolePortalInput, AddServiceInput, AddSolutionCategoryInput, AddSubscriptionCapabilityInput, AddUseCaseInput, AddUserInput, AddUsersToBundleGroupsInput, AdminAddUserInput, AdminEditUserInput, AdminRegisteredPlatform, AdminRegisteredPlatformConnection, AdminRegisteredPlatformEdge, AdminRegisteredPlatformOrganization, AdminRegisteredPlatformRegisterer, AdminRegisteredPlatformsFilter, ApiToken, AutoRegisterPlatformInput, BulkPendingUserFromOrganizationInput, BundleUserRoleAssignmentInput, BundleUserServiceGroup, CanUnregisterPlatformInput, CanUnregisterResponse, Capability, Competitor, CompetitorConnection, CompetitorEdge, Connector, ConsumeProvisionedNewsFeedItemsResponse, ContentTranslationEntry, ContentTranslationValueInput, CreateApiTokenInput, CreateCompetitorInput, CreateDeploymentRequestInput, CreateDocumentInput, CreateEpicInput, CreateSubscriptionsInput, CreateVotableFeatureInput, CreateVotingRoundInput, CreatedApiToken, CsvFeed, CurrentApiToken, CustomDashboard, CustomView, DefaultDocument, DeleteSsoGroupRolePortalInput, DeployedResource, DeploymentAvailability, DeploymentRequest, DeploymentRequestConnection, DeploymentRequestEdge, DeploymentRequestFilter, Document, DocumentConnection, DocumentEdge, DocumentMetadata, DocumentUploader, DocumentUploaderOrganization, EditMeUserInput, EditSeoServiceInstanceInput, EditSolutionCategoryInput, EditUseCaseInput, EditUserCapabilitiesInput, EnrollPlatformKeyInput, EnrollPlatformKeyResponse, EnrollPlatformKeyTenantInput, Epic, EpicConnection, EpicCountPerTimeline, EpicEdge, Facet, FacetBucket, Filter, GenericServiceCapability, GiveDeploymentFeedbackInput, Integration, IntegrationHack, IsPlatformRegisteredInput, IsPlatformRegisteredOrganization, IsPlatformRegisteredResponse, LastDeployedOverview, LoadDocumentFacetInput, LogicalFilterInput, ManifestFragmentInput, MeUserSubscription, MergeEvent, Mutation, NewsFeedItem, NewsFeedItemConnection, NewsFeedItemEdge, NewsFeedItemMetadata, NewsFeedRedirectInput, Node, OneClickDeployInput, OpenAevScenario, OpenCtiPlatformRegistrationStatusInput, OpenCtiPlatformRegistrationStatusResponse, OpenCtiPlaybook, Organization, OrganizationCapabilities, OrganizationCapabilitiesInput, OrganizationConnection, OrganizationEdge, OrganizationInput, OrganizationMember, OrganizationMemberConnection, OrganizationMemberContact, OrganizationMemberEdge, OrganizationRef, PageInfo, PlatformDeploymentRequest, PlatformDeploymentRequestConnection, PlatformDeploymentRequestEdge, PlatformInput, PlatformProvider, PlatformPublicKeyInput, PlatformTrialStatus, ProductRelease, ProductReleaseConnection, ProductReleaseEdge, ProductReleaseSection, ProductReleaseTeamsChannel, ProductUseCaseInput, ProvisionedNewsFeedItem, PublicDocumentSlugInfo, Query, RefreshPlatformRegistrationConnectivityStatusAllTenantsInput, RefreshPlatformRegistrationConnectivityStatusAllTenantsResponse, RefreshPlatformRegistrationConnectivityStatusInput, RefreshPlatformRegistrationConnectivityStatusResponse, RefreshPlatformRegistrationConnectivityStatusSingleTenantInput, RefreshUserPlatformTokenResponse, RegisterPlatformInput, RegisteredPlatform, RegisteredPlatformByPlatformIdInput, RegisteredPlatformCredential, RegisteredPlatformInput, RegisteredPlatformsInput, RegisteredProductVersion, RegisteredSaasPlatformDataInput, RegistrationResponse, ReorderDeploymentRequestInQueueInput, RolePortal, RssFeed, SsoGroupRolePortal, SaasManagerInstanceFacets, SaasManagerInstanceIndexInput, SaasManagerInstanceInput, SaasManagerSyncResult, SaasPlatform, SaasPlatformConnection, SaasPlatformContractEndRangeInput, SaasPlatformDailySla, SaasPlatformData, SaasPlatformEdge, SaasPlatformMetadata, SaasPlatformMetricPoint, SaasPlatformMetricSeries, SaasPlatformMetrics, SaasPlatformMonthlySla, SaasPlatformSla, SaasPlatformStorage, SaasPlatformStorageUsage, SendTelemetryMutation, SeoServiceInstance, SeoServiceInstanceMetadata, ServiceCapability, ServiceConnection, ServiceDefinition, ServiceGroup, ServiceInstance, ServiceInstanceEdge, ServiceInstanceFilter, ServiceLink, Settings, ShareableResource, SolutionCategory, SolutionCategoryConnection, SolutionCategoryEdge, Stream, SubscribedServiceInstanceConfiguration, Subscription, SubscriptionCapability, SubscriptionConnection, SubscriptionEdge, SubscriptionFilter, SubscriptionModel, Success, TaxiiFeed, TelemetryResponse, TenantDetails, TenantKeyEnrollment, TenantStatus, ThirdPartyIntegration, UnregisterPlatformInput, UpdateBundleUserGroupsInput, UpdateBundleUserGroupsRoleInput, UpdateCompetitorInput, UpdateDeploymentQuotaCapacityInput, UpdateDeploymentRequestInput, UpdateDocumentInput, UpdateEpicInput, UpdatePlatformServiceMetadataInput, UpdateRolePortalInput, UpdateSsoGroupRolePortalInput, UpdateServiceGroupsInput, UpdateServiceGroupsInputGroup, UpdateSubscriptionInput, UpdateVotableFeatureInput, UpdateVotingRoundInput, UpsertContentTranslationInput, UseCase, UseCaseConnection, UseCaseEdge, User, UserConnection, UserEdge, UserPendingSubscription, UserPlatformGroup, UserService, UserServiceAddInput, UserServiceAddYourselfInput, UserServiceCapabilitiesResponse, UserServiceCapability, UserServiceConnection, UserServiceDeleted, UserServiceEdge, UserServiceEditInput, UserServicesAddCapabilitiesInput, UserServicesDeleteInput, UserSubscription, UsersWithCapabilitiesInOrganizationInput, VotableFeature, VotableFeatureResult, VotingRound, VotingRoundResults, XtmoneIntegrationStatus, XtmoneIntegrationStatusEntry, AdminRegisteredPlatformOrdering, ApiTokenScope, CommercialModel, CompetitorOrdering, CompetitorTier, DeploymentRequestActivitySector, DeploymentRequestDeploymentType, DeploymentRequestFilterKey, DeploymentRequestHubStatus, DeploymentRequestJobTitle, DeploymentRequestOrdering, DeploymentRequestPlatformRegion, DeploymentRequestPlatformState, DeploymentRequestSource, DeploymentRequestUseCase, DocumentImageType, DocumentMetadataKeyCode, DocumentOrdering, DocumentSourceType, DocumentStatus, EditionType, EpicOrdering, EpicType, FeatureFlag, FiligranProduct, FilterKey, HasRepliedSatisfaction, IntegrationType, LicenseType, Locale, LogicalOperator, ManifestType, MetricType, NewsFeedItemMetadataKey, NewsFeedItemType, NewsFeedUtmContent, NewsFeedUtmMedium, OrderingMode, OrganizationCapability, OrganizationOrdering, PlatformConfigurationStatus, PlatformContract, PlatformIdentifier, PlatformKeyEnrollmentStatus, PlatformRegistrationConnectivityStatus, PlatformRegistrationStatus, PortalCapability, ProductReleaseStatus, RegisteredPlatformCredentialKind, ReorderDeploymentRequestInQueueDirection, SaasPlatformContractEnd, SaasPlatformContractStatus, SaasPlatformHealth, SaasPlatformHealthIssue, SaasPlatformHubConnection, SaasPlatformMetricsPeriod, SaasPlatformOrdering, SaasPlatformPlan, SaasPlatformQuickFilter, SaasPlatformResolution, SaasProduct, ServiceDefinitionIdentifier, ServiceGroupName, ServiceInstanceCreationStatus, ServiceInstanceFilterKey, ServiceInstanceOrdering, ServiceInstanceTag, ServiceRestriction, SettingsCapability, SolutionCategoryOrdering, SubscriptionFilterKey, SubscriptionOrdering, Timeline, UseCaseOrdering, UserAccountStatus, UserOrdering, UserServiceOrdering, VotingRoundStatus, VotingRoundTheme } from './generated';
 
 export const mockAddRolePortalInput = (overrides?: Partial<AddRolePortalInput>, _relationshipsToOmit: Set<string> = new Set()): AddRolePortalInput => {
     const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
@@ -343,8 +343,8 @@ export const mockConnector = (overrides?: Partial<Connector>, _relationshipsToOm
         type: overrides && overrides.hasOwnProperty('type') ? overrides.type! : 'abduco',
         updated_at: overrides && overrides.hasOwnProperty('updated_at') ? overrides.updated_at! : '2021-06-27T11:11:29.899Z',
         updater_id: overrides && overrides.hasOwnProperty('updater_id') ? overrides.updater_id! : 'excepturi',
-        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('User') ? {} as User : mockUser({}, relationshipsToOmit),
-        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('Organization') ? {} as Organization : mockOrganization({}, relationshipsToOmit),
+        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('DocumentUploader') ? {} as DocumentUploader : mockDocumentUploader({}, relationshipsToOmit),
+        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('DocumentUploaderOrganization') ? {} as DocumentUploaderOrganization : mockDocumentUploaderOrganization({}, relationshipsToOmit),
         use_cases: overrides && overrides.hasOwnProperty('use_cases') ? overrides.use_cases! : [relationshipsToOmit.has('UseCase') ? {} as UseCase : mockUseCase({}, relationshipsToOmit)],
         verified: overrides && overrides.hasOwnProperty('verified') ? overrides.verified! : true,
     };
@@ -532,8 +532,8 @@ export const mockCsvFeed = (overrides?: Partial<CsvFeed>, _relationshipsToOmit: 
         type: overrides && overrides.hasOwnProperty('type') ? overrides.type! : 'depulso',
         updated_at: overrides && overrides.hasOwnProperty('updated_at') ? overrides.updated_at! : '2021-11-19T00:40:26.710Z',
         updater_id: overrides && overrides.hasOwnProperty('updater_id') ? overrides.updater_id! : 'conicio',
-        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('User') ? {} as User : mockUser({}, relationshipsToOmit),
-        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('Organization') ? {} as Organization : mockOrganization({}, relationshipsToOmit),
+        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('DocumentUploader') ? {} as DocumentUploader : mockDocumentUploader({}, relationshipsToOmit),
+        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('DocumentUploaderOrganization') ? {} as DocumentUploaderOrganization : mockDocumentUploaderOrganization({}, relationshipsToOmit),
         use_cases: overrides && overrides.hasOwnProperty('use_cases') ? overrides.use_cases! : [relationshipsToOmit.has('UseCase') ? {} as UseCase : mockUseCase({}, relationshipsToOmit)],
     };
 };
@@ -577,8 +577,8 @@ export const mockCustomDashboard = (overrides?: Partial<CustomDashboard>, _relat
         type: overrides && overrides.hasOwnProperty('type') ? overrides.type! : 'ducimus',
         updated_at: overrides && overrides.hasOwnProperty('updated_at') ? overrides.updated_at! : '2021-06-23T14:50:59.069Z',
         updater_id: overrides && overrides.hasOwnProperty('updater_id') ? overrides.updater_id! : 'modi',
-        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('User') ? {} as User : mockUser({}, relationshipsToOmit),
-        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('Organization') ? {} as Organization : mockOrganization({}, relationshipsToOmit),
+        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('DocumentUploader') ? {} as DocumentUploader : mockDocumentUploader({}, relationshipsToOmit),
+        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('DocumentUploaderOrganization') ? {} as DocumentUploaderOrganization : mockDocumentUploaderOrganization({}, relationshipsToOmit),
         use_cases: overrides && overrides.hasOwnProperty('use_cases') ? overrides.use_cases! : [relationshipsToOmit.has('UseCase') ? {} as UseCase : mockUseCase({}, relationshipsToOmit)],
     };
 };
@@ -608,8 +608,8 @@ export const mockCustomView = (overrides?: Partial<CustomView>, _relationshipsTo
         type: overrides && overrides.hasOwnProperty('type') ? overrides.type! : 'debitis',
         updated_at: overrides && overrides.hasOwnProperty('updated_at') ? overrides.updated_at! : '2021-01-07T20:08:32.912Z',
         updater_id: overrides && overrides.hasOwnProperty('updater_id') ? overrides.updater_id! : 'adsuesco',
-        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('User') ? {} as User : mockUser({}, relationshipsToOmit),
-        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('Organization') ? {} as Organization : mockOrganization({}, relationshipsToOmit),
+        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('DocumentUploader') ? {} as DocumentUploader : mockDocumentUploader({}, relationshipsToOmit),
+        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('DocumentUploaderOrganization') ? {} as DocumentUploaderOrganization : mockDocumentUploaderOrganization({}, relationshipsToOmit),
         use_cases: overrides && overrides.hasOwnProperty('use_cases') ? overrides.use_cases! : [relationshipsToOmit.has('UseCase') ? {} as UseCase : mockUseCase({}, relationshipsToOmit)],
     };
 };
@@ -637,8 +637,8 @@ export const mockDefaultDocument = (overrides?: Partial<DefaultDocument>, _relat
         type: overrides && overrides.hasOwnProperty('type') ? overrides.type! : 'cribro',
         updated_at: overrides && overrides.hasOwnProperty('updated_at') ? overrides.updated_at! : '2021-04-20T22:05:16.944Z',
         updater_id: overrides && overrides.hasOwnProperty('updater_id') ? overrides.updater_id! : 'ars',
-        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('User') ? {} as User : mockUser({}, relationshipsToOmit),
-        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('Organization') ? {} as Organization : mockOrganization({}, relationshipsToOmit),
+        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('DocumentUploader') ? {} as DocumentUploader : mockDocumentUploader({}, relationshipsToOmit),
+        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('DocumentUploaderOrganization') ? {} as DocumentUploaderOrganization : mockDocumentUploaderOrganization({}, relationshipsToOmit),
         use_cases: overrides && overrides.hasOwnProperty('use_cases') ? overrides.use_cases! : [relationshipsToOmit.has('UseCase') ? {} as UseCase : mockUseCase({}, relationshipsToOmit)],
     };
 };
@@ -763,8 +763,8 @@ export const mockDocument = (overrides?: Partial<Document>, _relationshipsToOmit
         type: overrides && overrides.hasOwnProperty('type') ? overrides.type! : 'bellum',
         updated_at: overrides && overrides.hasOwnProperty('updated_at') ? overrides.updated_at! : '2021-01-22T20:50:56.924Z',
         updater_id: overrides && overrides.hasOwnProperty('updater_id') ? overrides.updater_id! : 'adulatio',
-        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('User') ? {} as User : mockUser({}, relationshipsToOmit),
-        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('Organization') ? {} as Organization : mockOrganization({}, relationshipsToOmit),
+        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('DocumentUploader') ? {} as DocumentUploader : mockDocumentUploader({}, relationshipsToOmit),
+        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('DocumentUploaderOrganization') ? {} as DocumentUploaderOrganization : mockDocumentUploaderOrganization({}, relationshipsToOmit),
         use_cases: overrides && overrides.hasOwnProperty('use_cases') ? overrides.use_cases! : [relationshipsToOmit.has('UseCase') ? {} as UseCase : mockUseCase({}, relationshipsToOmit)],
     };
 };
@@ -796,6 +796,30 @@ export const mockDocumentMetadata = (overrides?: Partial<DocumentMetadata>, _rel
     return {
         key: overrides && overrides.hasOwnProperty('key') ? overrides.key! : DocumentMetadataKeyCode.AdditionalProperties,
         value: overrides && overrides.hasOwnProperty('value') ? overrides.value! : 'ascit',
+    };
+};
+
+export const mockDocumentUploader = (overrides?: Partial<DocumentUploader>, _relationshipsToOmit: Set<string> = new Set()): { __typename: 'DocumentUploader' } & DocumentUploader => {
+    const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
+    relationshipsToOmit.add('DocumentUploader');
+    return {
+        __typename: 'DocumentUploader',
+        email: overrides && overrides.hasOwnProperty('email') ? overrides.email! : 'canis',
+        first_name: overrides && overrides.hasOwnProperty('first_name') ? overrides.first_name! : 'annus',
+        id: overrides && overrides.hasOwnProperty('id') ? overrides.id! : 'ffa3d5e3-b8ad-4788-814f-e062f90f0720',
+        last_name: overrides && overrides.hasOwnProperty('last_name') ? overrides.last_name! : 'possimus',
+        picture: overrides && overrides.hasOwnProperty('picture') ? overrides.picture! : 'ambitus',
+    };
+};
+
+export const mockDocumentUploaderOrganization = (overrides?: Partial<DocumentUploaderOrganization>, _relationshipsToOmit: Set<string> = new Set()): { __typename: 'DocumentUploaderOrganization' } & DocumentUploaderOrganization => {
+    const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
+    relationshipsToOmit.add('DocumentUploaderOrganization');
+    return {
+        __typename: 'DocumentUploaderOrganization',
+        id: overrides && overrides.hasOwnProperty('id') ? overrides.id! : '6e014a1b-3c5e-48df-b93f-1c47ae0666b6',
+        name: overrides && overrides.hasOwnProperty('name') ? overrides.name! : 'cruciamentum',
+        personal_space: overrides && overrides.hasOwnProperty('personal_space') ? overrides.personal_space! : true,
     };
 };
 
@@ -1016,8 +1040,8 @@ export const mockIntegration = (overrides?: Partial<Integration>, _relationships
         type: overrides && overrides.hasOwnProperty('type') ? overrides.type! : 'spero',
         updated_at: overrides && overrides.hasOwnProperty('updated_at') ? overrides.updated_at! : '2021-06-27T03:44:35.685Z',
         updater_id: overrides && overrides.hasOwnProperty('updater_id') ? overrides.updater_id! : 'deinde',
-        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('User') ? {} as User : mockUser({}, relationshipsToOmit),
-        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('Organization') ? {} as Organization : mockOrganization({}, relationshipsToOmit),
+        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('DocumentUploader') ? {} as DocumentUploader : mockDocumentUploader({}, relationshipsToOmit),
+        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('DocumentUploaderOrganization') ? {} as DocumentUploaderOrganization : mockDocumentUploaderOrganization({}, relationshipsToOmit),
         use_cases: overrides && overrides.hasOwnProperty('use_cases') ? overrides.use_cases! : [relationshipsToOmit.has('UseCase') ? {} as UseCase : mockUseCase({}, relationshipsToOmit)],
     };
 };
@@ -1052,8 +1076,8 @@ export const mockIntegrationHack = (overrides?: Partial<IntegrationHack>, _relat
         type: overrides && overrides.hasOwnProperty('type') ? overrides.type! : 'cogito',
         updated_at: overrides && overrides.hasOwnProperty('updated_at') ? overrides.updated_at! : '2021-03-04T01:06:54.275Z',
         updater_id: overrides && overrides.hasOwnProperty('updater_id') ? overrides.updater_id! : 'statim',
-        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('User') ? {} as User : mockUser({}, relationshipsToOmit),
-        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('Organization') ? {} as Organization : mockOrganization({}, relationshipsToOmit),
+        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('DocumentUploader') ? {} as DocumentUploader : mockDocumentUploader({}, relationshipsToOmit),
+        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('DocumentUploaderOrganization') ? {} as DocumentUploaderOrganization : mockDocumentUploaderOrganization({}, relationshipsToOmit),
         use_cases: overrides && overrides.hasOwnProperty('use_cases') ? overrides.use_cases! : [relationshipsToOmit.has('UseCase') ? {} as UseCase : mockUseCase({}, relationshipsToOmit)],
     };
 };
@@ -1238,6 +1262,7 @@ export const mockMutation = (overrides?: Partial<Mutation>, _relationshipsToOmit
         logout: overrides && overrides.hasOwnProperty('logout') ? overrides.logout! : 'c0bb04f3-5940-42c4-b3b3-6d3927041bab',
         newProductVersion: overrides && overrides.hasOwnProperty('newProductVersion') ? overrides.newProductVersion! : relationshipsToOmit.has('Success') ? {} as Success : mockSuccess({}, relationshipsToOmit),
         publishContentTranslationDrafts: overrides && overrides.hasOwnProperty('publishContentTranslationDrafts') ? overrides.publishContentTranslationDrafts! : [relationshipsToOmit.has('ContentTranslationEntry') ? {} as ContentTranslationEntry : mockContentTranslationEntry({}, relationshipsToOmit)],
+        publishProductRelease: overrides && overrides.hasOwnProperty('publishProductRelease') ? overrides.publishProductRelease! : relationshipsToOmit.has('ProductRelease') ? {} as ProductRelease : mockProductRelease({}, relationshipsToOmit),
         purgeSaasManagerInstances: overrides && overrides.hasOwnProperty('purgeSaasManagerInstances') ? overrides.purgeSaasManagerInstances! : relationshipsToOmit.has('SaasManagerSyncResult') ? {} as SaasManagerSyncResult : mockSaasManagerSyncResult({}, relationshipsToOmit),
         refreshPlatformRegistrationConnectivityStatus: overrides && overrides.hasOwnProperty('refreshPlatformRegistrationConnectivityStatus') ? overrides.refreshPlatformRegistrationConnectivityStatus! : relationshipsToOmit.has('RefreshPlatformRegistrationConnectivityStatusResponse') ? {} as RefreshPlatformRegistrationConnectivityStatusResponse : mockRefreshPlatformRegistrationConnectivityStatusResponse({}, relationshipsToOmit),
         refreshPlatformRegistrationConnectivityStatusAllTenants: overrides && overrides.hasOwnProperty('refreshPlatformRegistrationConnectivityStatusAllTenants') ? overrides.refreshPlatformRegistrationConnectivityStatusAllTenants! : relationshipsToOmit.has('RefreshPlatformRegistrationConnectivityStatusAllTenantsResponse') ? {} as RefreshPlatformRegistrationConnectivityStatusAllTenantsResponse : mockRefreshPlatformRegistrationConnectivityStatusAllTenantsResponse({}, relationshipsToOmit),
@@ -1254,6 +1279,7 @@ export const mockMutation = (overrides?: Partial<Mutation>, _relationshipsToOmit
         saveContentTranslationDraft: overrides && overrides.hasOwnProperty('saveContentTranslationDraft') ? overrides.saveContentTranslationDraft! : [relationshipsToOmit.has('ContentTranslationEntry') ? {} as ContentTranslationEntry : mockContentTranslationEntry({}, relationshipsToOmit)],
         sendTelemetryEvent: overrides && overrides.hasOwnProperty('sendTelemetryEvent') ? overrides.sendTelemetryEvent! : relationshipsToOmit.has('SendTelemetryMutation') ? {} as SendTelemetryMutation : mockSendTelemetryMutation({}, relationshipsToOmit),
         setVotingRoundStatus: overrides && overrides.hasOwnProperty('setVotingRoundStatus') ? overrides.setVotingRoundStatus! : [relationshipsToOmit.has('VotingRound') ? {} as VotingRound : mockVotingRound({}, relationshipsToOmit)],
+        shareProductReleaseSection: overrides && overrides.hasOwnProperty('shareProductReleaseSection') ? overrides.shareProductReleaseSection! : relationshipsToOmit.has('ProductReleaseSection') ? {} as ProductReleaseSection : mockProductReleaseSection({}, relationshipsToOmit),
         transferPersonalSpace: overrides && overrides.hasOwnProperty('transferPersonalSpace') ? overrides.transferPersonalSpace! : relationshipsToOmit.has('Success') ? {} as Success : mockSuccess({}, relationshipsToOmit),
         unregisterPlatform: overrides && overrides.hasOwnProperty('unregisterPlatform') ? overrides.unregisterPlatform! : relationshipsToOmit.has('Success') ? {} as Success : mockSuccess({}, relationshipsToOmit),
         updateBundleUserGroups: overrides && overrides.hasOwnProperty('updateBundleUserGroups') ? overrides.updateBundleUserGroups! : [relationshipsToOmit.has('BundleUserServiceGroup') ? {} as BundleUserServiceGroup : mockBundleUserServiceGroup({}, relationshipsToOmit)],
@@ -1263,6 +1289,7 @@ export const mockMutation = (overrides?: Partial<Mutation>, _relationshipsToOmit
         updateDocument: overrides && overrides.hasOwnProperty('updateDocument') ? overrides.updateDocument! : relationshipsToOmit.has('Document') ? {} as Document : mockDocument({}, relationshipsToOmit),
         updateEpic: overrides && overrides.hasOwnProperty('updateEpic') ? overrides.updateEpic! : relationshipsToOmit.has('Epic') ? {} as Epic : mockEpic({}, relationshipsToOmit),
         updatePlatformServiceMetadata: overrides && overrides.hasOwnProperty('updatePlatformServiceMetadata') ? overrides.updatePlatformServiceMetadata! : relationshipsToOmit.has('RegisteredPlatform') ? {} as RegisteredPlatform : mockRegisteredPlatform({}, relationshipsToOmit),
+        updateProductReleaseMarketing: overrides && overrides.hasOwnProperty('updateProductReleaseMarketing') ? overrides.updateProductReleaseMarketing! : relationshipsToOmit.has('ProductRelease') ? {} as ProductRelease : mockProductRelease({}, relationshipsToOmit),
         updateProductReleaseSection: overrides && overrides.hasOwnProperty('updateProductReleaseSection') ? overrides.updateProductReleaseSection! : relationshipsToOmit.has('ProductReleaseSection') ? {} as ProductReleaseSection : mockProductReleaseSection({}, relationshipsToOmit),
         updateRolePortal: overrides && overrides.hasOwnProperty('updateRolePortal') ? overrides.updateRolePortal! : relationshipsToOmit.has('RolePortal') ? {} as RolePortal : mockRolePortal({}, relationshipsToOmit),
         updateSSOGroupRolePortal: overrides && overrides.hasOwnProperty('updateSSOGroupRolePortal') ? overrides.updateSSOGroupRolePortal! : relationshipsToOmit.has('SsoGroupRolePortal') ? {} as SsoGroupRolePortal : mockSsoGroupRolePortal({}, relationshipsToOmit),
@@ -1270,6 +1297,8 @@ export const mockMutation = (overrides?: Partial<Mutation>, _relationshipsToOmit
         updateSubscription: overrides && overrides.hasOwnProperty('updateSubscription') ? overrides.updateSubscription! : relationshipsToOmit.has('SubscriptionModel') ? {} as SubscriptionModel : mockSubscriptionModel({}, relationshipsToOmit),
         updateVotableFeature: overrides && overrides.hasOwnProperty('updateVotableFeature') ? overrides.updateVotableFeature! : relationshipsToOmit.has('VotableFeature') ? {} as VotableFeature : mockVotableFeature({}, relationshipsToOmit),
         updateVotingRound: overrides && overrides.hasOwnProperty('updateVotingRound') ? overrides.updateVotingRound! : relationshipsToOmit.has('VotingRound') ? {} as VotingRound : mockVotingRound({}, relationshipsToOmit),
+        uploadProductReleaseMarketingImage: overrides && overrides.hasOwnProperty('uploadProductReleaseMarketingImage') ? overrides.uploadProductReleaseMarketingImage! : 'confugo',
+        uploadProductReleaseSectionImage: overrides && overrides.hasOwnProperty('uploadProductReleaseSectionImage') ? overrides.uploadProductReleaseSectionImage! : 'alius',
         uploadUserPicture: overrides && overrides.hasOwnProperty('uploadUserPicture') ? overrides.uploadUserPicture! : relationshipsToOmit.has('User') ? {} as User : mockUser({}, relationshipsToOmit),
         upsertSaasManagerInstances: overrides && overrides.hasOwnProperty('upsertSaasManagerInstances') ? overrides.upsertSaasManagerInstances! : relationshipsToOmit.has('SaasManagerSyncResult') ? {} as SaasManagerSyncResult : mockSaasManagerSyncResult({}, relationshipsToOmit),
         voteForFeature: overrides && overrides.hasOwnProperty('voteForFeature') ? overrides.voteForFeature! : [relationshipsToOmit.has('VotableFeature') ? {} as VotableFeature : mockVotableFeature({}, relationshipsToOmit)],
@@ -1379,8 +1408,8 @@ export const mockOpenAevScenario = (overrides?: Partial<OpenAevScenario>, _relat
         type: overrides && overrides.hasOwnProperty('type') ? overrides.type! : 'cultellus',
         updated_at: overrides && overrides.hasOwnProperty('updated_at') ? overrides.updated_at! : '2021-01-11T02:27:18.904Z',
         updater_id: overrides && overrides.hasOwnProperty('updater_id') ? overrides.updater_id! : 'cognatus',
-        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('User') ? {} as User : mockUser({}, relationshipsToOmit),
-        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('Organization') ? {} as Organization : mockOrganization({}, relationshipsToOmit),
+        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('DocumentUploader') ? {} as DocumentUploader : mockDocumentUploader({}, relationshipsToOmit),
+        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('DocumentUploaderOrganization') ? {} as DocumentUploaderOrganization : mockDocumentUploaderOrganization({}, relationshipsToOmit),
         use_cases: overrides && overrides.hasOwnProperty('use_cases') ? overrides.use_cases! : [relationshipsToOmit.has('UseCase') ? {} as UseCase : mockUseCase({}, relationshipsToOmit)],
     };
 };
@@ -1427,8 +1456,8 @@ export const mockOpenCtiPlaybook = (overrides?: Partial<OpenCtiPlaybook>, _relat
         type: overrides && overrides.hasOwnProperty('type') ? overrides.type! : 'adnuo',
         updated_at: overrides && overrides.hasOwnProperty('updated_at') ? overrides.updated_at! : '2021-06-05T00:45:02.372Z',
         updater_id: overrides && overrides.hasOwnProperty('updater_id') ? overrides.updater_id! : 'communis',
-        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('User') ? {} as User : mockUser({}, relationshipsToOmit),
-        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('Organization') ? {} as Organization : mockOrganization({}, relationshipsToOmit),
+        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('DocumentUploader') ? {} as DocumentUploader : mockDocumentUploader({}, relationshipsToOmit),
+        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('DocumentUploaderOrganization') ? {} as DocumentUploaderOrganization : mockDocumentUploaderOrganization({}, relationshipsToOmit),
         use_cases: overrides && overrides.hasOwnProperty('use_cases') ? overrides.use_cases! : [relationshipsToOmit.has('UseCase') ? {} as UseCase : mockUseCase({}, relationshipsToOmit)],
     };
 };
@@ -1508,6 +1537,7 @@ export const mockOrganizationMember = (overrides?: Partial<OrganizationMember>, 
         first_name: overrides && overrides.hasOwnProperty('first_name') ? overrides.first_name! : 'tametsi',
         id: overrides && overrides.hasOwnProperty('id') ? overrides.id! : 'pax',
         last_name: overrides && overrides.hasOwnProperty('last_name') ? overrides.last_name! : 'bellum',
+        status: overrides && overrides.hasOwnProperty('status') ? overrides.status! : UserAccountStatus.Expired,
     };
 };
 
@@ -1681,6 +1711,27 @@ export const mockProductRelease = (overrides?: Partial<ProductRelease>, _relatio
     };
 };
 
+export const mockProductReleaseConnection = (overrides?: Partial<ProductReleaseConnection>, _relationshipsToOmit: Set<string> = new Set()): { __typename: 'ProductReleaseConnection' } & ProductReleaseConnection => {
+    const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
+    relationshipsToOmit.add('ProductReleaseConnection');
+    return {
+        __typename: 'ProductReleaseConnection',
+        edges: overrides && overrides.hasOwnProperty('edges') ? overrides.edges! : [relationshipsToOmit.has('ProductReleaseEdge') ? {} as ProductReleaseEdge : mockProductReleaseEdge({}, relationshipsToOmit)],
+        pageInfo: overrides && overrides.hasOwnProperty('pageInfo') ? overrides.pageInfo! : relationshipsToOmit.has('PageInfo') ? {} as PageInfo : mockPageInfo({}, relationshipsToOmit),
+        totalCount: overrides && overrides.hasOwnProperty('totalCount') ? overrides.totalCount! : 389,
+    };
+};
+
+export const mockProductReleaseEdge = (overrides?: Partial<ProductReleaseEdge>, _relationshipsToOmit: Set<string> = new Set()): { __typename: 'ProductReleaseEdge' } & ProductReleaseEdge => {
+    const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
+    relationshipsToOmit.add('ProductReleaseEdge');
+    return {
+        __typename: 'ProductReleaseEdge',
+        cursor: overrides && overrides.hasOwnProperty('cursor') ? overrides.cursor! : 'iure',
+        node: overrides && overrides.hasOwnProperty('node') ? overrides.node! : relationshipsToOmit.has('ProductRelease') ? {} as ProductRelease : mockProductRelease({}, relationshipsToOmit),
+    };
+};
+
 export const mockProductReleaseSection = (overrides?: Partial<ProductReleaseSection>, _relationshipsToOmit: Set<string> = new Set()): { __typename: 'ProductReleaseSection' } & ProductReleaseSection => {
     const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
     relationshipsToOmit.add('ProductReleaseSection');
@@ -1689,8 +1740,19 @@ export const mockProductReleaseSection = (overrides?: Partial<ProductReleaseSect
         description: overrides && overrides.hasOwnProperty('description') ? overrides.description! : 'aliqua',
         epics: overrides && overrides.hasOwnProperty('epics') ? overrides.epics! : [relationshipsToOmit.has('Epic') ? {} as Epic : mockEpic({}, relationshipsToOmit)],
         id: overrides && overrides.hasOwnProperty('id') ? overrides.id! : 'c6e93af0-4fd1-4fbd-a5c2-cf1308b70d16',
+        latestVersion: overrides && overrides.hasOwnProperty('latestVersion') ? overrides.latestVersion! : 'suscipio',
         product: overrides && overrides.hasOwnProperty('product') ? overrides.product! : FiligranProduct.Openaev,
         shared_at: overrides && overrides.hasOwnProperty('shared_at') ? overrides.shared_at! : '2021-08-20T06:05:21.856Z',
+    };
+};
+
+export const mockProductReleaseTeamsChannel = (overrides?: Partial<ProductReleaseTeamsChannel>, _relationshipsToOmit: Set<string> = new Set()): { __typename: 'ProductReleaseTeamsChannel' } & ProductReleaseTeamsChannel => {
+    const relationshipsToOmit: Set<string> = new Set(_relationshipsToOmit);
+    relationshipsToOmit.add('ProductReleaseTeamsChannel');
+    return {
+        __typename: 'ProductReleaseTeamsChannel',
+        product: overrides && overrides.hasOwnProperty('product') ? overrides.product! : FiligranProduct.Openaev,
+        url: overrides && overrides.hasOwnProperty('url') ? overrides.url! : 'cenaculum',
     };
 };
 
@@ -1768,6 +1830,8 @@ export const mockQuery = (overrides?: Partial<Query>, _relationshipsToOmit: Set<
         pendingUsers: overrides && overrides.hasOwnProperty('pendingUsers') ? overrides.pendingUsers! : relationshipsToOmit.has('UserConnection') ? {} as UserConnection : mockUserConnection({}, relationshipsToOmit),
         platformAssociatedOrganization: overrides && overrides.hasOwnProperty('platformAssociatedOrganization') ? overrides.platformAssociatedOrganization! : relationshipsToOmit.has('Organization') ? {} as Organization : mockOrganization({}, relationshipsToOmit),
         platformTrialStatus: overrides && overrides.hasOwnProperty('platformTrialStatus') ? overrides.platformTrialStatus! : relationshipsToOmit.has('PlatformTrialStatus') ? {} as PlatformTrialStatus : mockPlatformTrialStatus({}, relationshipsToOmit),
+        productReleaseTeamsChannels: overrides && overrides.hasOwnProperty('productReleaseTeamsChannels') ? overrides.productReleaseTeamsChannels! : [relationshipsToOmit.has('ProductReleaseTeamsChannel') ? {} as ProductReleaseTeamsChannel : mockProductReleaseTeamsChannel({}, relationshipsToOmit)],
+        productReleases: overrides && overrides.hasOwnProperty('productReleases') ? overrides.productReleases! : relationshipsToOmit.has('ProductReleaseConnection') ? {} as ProductReleaseConnection : mockProductReleaseConnection({}, relationshipsToOmit),
         publicDocumentBySlug: overrides && overrides.hasOwnProperty('publicDocumentBySlug') ? overrides.publicDocumentBySlug! : relationshipsToOmit.has('Document') ? {} as Document : mockDocument({}, relationshipsToOmit),
         publicDocumentSlugsByServiceSlug: overrides && overrides.hasOwnProperty('publicDocumentSlugsByServiceSlug') ? overrides.publicDocumentSlugsByServiceSlug! : [relationshipsToOmit.has('PublicDocumentSlugInfo') ? {} as PublicDocumentSlugInfo : mockPublicDocumentSlugInfo({}, relationshipsToOmit)],
         publicDocuments: overrides && overrides.hasOwnProperty('publicDocuments') ? overrides.publicDocuments! : relationshipsToOmit.has('DocumentConnection') ? {} as DocumentConnection : mockDocumentConnection({}, relationshipsToOmit),
@@ -2032,8 +2096,8 @@ export const mockRssFeed = (overrides?: Partial<RssFeed>, _relationshipsToOmit: 
         type: overrides && overrides.hasOwnProperty('type') ? overrides.type! : 'bis',
         updated_at: overrides && overrides.hasOwnProperty('updated_at') ? overrides.updated_at! : '2021-08-19T10:57:26.490Z',
         updater_id: overrides && overrides.hasOwnProperty('updater_id') ? overrides.updater_id! : 'delectatio',
-        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('User') ? {} as User : mockUser({}, relationshipsToOmit),
-        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('Organization') ? {} as Organization : mockOrganization({}, relationshipsToOmit),
+        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('DocumentUploader') ? {} as DocumentUploader : mockDocumentUploader({}, relationshipsToOmit),
+        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('DocumentUploaderOrganization') ? {} as DocumentUploaderOrganization : mockDocumentUploaderOrganization({}, relationshipsToOmit),
         use_cases: overrides && overrides.hasOwnProperty('use_cases') ? overrides.use_cases! : [relationshipsToOmit.has('UseCase') ? {} as UseCase : mockUseCase({}, relationshipsToOmit)],
     };
 };
@@ -2489,8 +2553,8 @@ export const mockStream = (overrides?: Partial<Stream>, _relationshipsToOmit: Se
         type: overrides && overrides.hasOwnProperty('type') ? overrides.type! : 'curia',
         updated_at: overrides && overrides.hasOwnProperty('updated_at') ? overrides.updated_at! : '2021-04-28T20:02:03.270Z',
         updater_id: overrides && overrides.hasOwnProperty('updater_id') ? overrides.updater_id! : 'comedo',
-        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('User') ? {} as User : mockUser({}, relationshipsToOmit),
-        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('Organization') ? {} as Organization : mockOrganization({}, relationshipsToOmit),
+        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('DocumentUploader') ? {} as DocumentUploader : mockDocumentUploader({}, relationshipsToOmit),
+        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('DocumentUploaderOrganization') ? {} as DocumentUploaderOrganization : mockDocumentUploaderOrganization({}, relationshipsToOmit),
         use_cases: overrides && overrides.hasOwnProperty('use_cases') ? overrides.use_cases! : [relationshipsToOmit.has('UseCase') ? {} as UseCase : mockUseCase({}, relationshipsToOmit)],
     };
 };
@@ -2618,8 +2682,8 @@ export const mockTaxiiFeed = (overrides?: Partial<TaxiiFeed>, _relationshipsToOm
         type: overrides && overrides.hasOwnProperty('type') ? overrides.type! : 'aurum',
         updated_at: overrides && overrides.hasOwnProperty('updated_at') ? overrides.updated_at! : '2021-12-09T06:29:05.997Z',
         updater_id: overrides && overrides.hasOwnProperty('updater_id') ? overrides.updater_id! : 'vergo',
-        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('User') ? {} as User : mockUser({}, relationshipsToOmit),
-        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('Organization') ? {} as Organization : mockOrganization({}, relationshipsToOmit),
+        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('DocumentUploader') ? {} as DocumentUploader : mockDocumentUploader({}, relationshipsToOmit),
+        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('DocumentUploaderOrganization') ? {} as DocumentUploaderOrganization : mockDocumentUploaderOrganization({}, relationshipsToOmit),
         use_cases: overrides && overrides.hasOwnProperty('use_cases') ? overrides.use_cases! : [relationshipsToOmit.has('UseCase') ? {} as UseCase : mockUseCase({}, relationshipsToOmit)],
     };
 };
@@ -2699,8 +2763,8 @@ export const mockThirdPartyIntegration = (overrides?: Partial<ThirdPartyIntegrat
         type: overrides && overrides.hasOwnProperty('type') ? overrides.type! : 'congregatio',
         updated_at: overrides && overrides.hasOwnProperty('updated_at') ? overrides.updated_at! : '2021-10-25T15:55:58.117Z',
         updater_id: overrides && overrides.hasOwnProperty('updater_id') ? overrides.updater_id! : 'ulciscor',
-        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('User') ? {} as User : mockUser({}, relationshipsToOmit),
-        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('Organization') ? {} as Organization : mockOrganization({}, relationshipsToOmit),
+        uploader: overrides && overrides.hasOwnProperty('uploader') ? overrides.uploader! : relationshipsToOmit.has('DocumentUploader') ? {} as DocumentUploader : mockDocumentUploader({}, relationshipsToOmit),
+        uploader_organization: overrides && overrides.hasOwnProperty('uploader_organization') ? overrides.uploader_organization! : relationshipsToOmit.has('DocumentUploaderOrganization') ? {} as DocumentUploaderOrganization : mockDocumentUploaderOrganization({}, relationshipsToOmit),
         use_cases: overrides && overrides.hasOwnProperty('use_cases') ? overrides.use_cases! : [relationshipsToOmit.has('UseCase') ? {} as UseCase : mockUseCase({}, relationshipsToOmit)],
         vendor_url: overrides && overrides.hasOwnProperty('vendor_url') ? overrides.vendor_url! : 'temporibus',
     };

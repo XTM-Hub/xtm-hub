@@ -13,7 +13,9 @@ vi.mock('@graphql/generated', async (importOriginal) => {
   const { mockGeneratedQueryHooks } =
     await import('@/utils/test/mock-generated-query');
   return mockGeneratedQueryHooks(importOriginal, {
-    useUsersQuery: () => ({ data: { users: { edges: [] } } }),
+    useOrganizationMembersForPickerQuery: () => ({
+      data: { organizationMembers: { edges: [] } },
+    }),
     useServiceGroupsQuery: mocks.useServiceGroupsQuery,
   });
 });

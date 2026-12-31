@@ -9,6 +9,7 @@ import {
 import { withTransaction } from '../../context/database.context';
 import { requestContext } from '../../context/request.context';
 import { GenericServiceCapabilityId } from '../../model/kanel/public/GenericServiceCapability';
+import { ServiceInstanceId } from '../../model/kanel/public/ServiceInstance';
 import DBSubscriptionModel, {
   SubscriptionId,
 } from '../../model/kanel/public/Subscription';
@@ -42,6 +43,44 @@ import { ServiceInstanceDomain } from '../service/instance/service-instance.doma
 import { SubscriptionDomain } from '../subscription/subscription.domain';
 
 export const UserServiceDomain = {
+  // Only the members still in the organization of their subscription: the access row stays when a member leaves
+  loadUserEmailsByServiceCapabilities: async (
+    serviceInstanceId: ServiceInstanceId,
+    capabilities: readonly ServiceRestriction[]
+  ): Promise<string[]> => {
+    const rows = await db('User_Service')
+      .join('User', 'User.id', 'User_Service.user_id')
+      .join('Subscription', 'Subscription.id', 'User_Service.subscription_id')
+      .join('User_Organization', (membership) =>
+        membership
+          .on('User_Organization.user_id', 'User_Service.user_id')
+          .andOn(
+            'User_Organization.organization_id',
+            'Subscription.organization_id'
+          )
+      )
+      .join(
+        'UserService_Capability',
+        'UserService_Capability.user_service_id',
+        'User_Service.id'
+      )
+      .join(
+        'Subscription_Capability',
+        'Subscription_Capability.id',
+        'UserService_Capability.subscription_capability_id'
+      )
+      .join(
+        'Service_Capability',
+        'Service_Capability.id',
+        'Subscription_Capability.service_capability_id'
+      )
+      .where('Subscription.service_instance_id', serviceInstanceId)
+      .whereIn('Service_Capability.name', [...capabilities])
+      .distinct<{ email: string }[]>('User.email')
+      .orderBy('User.email', 'asc');
+    return rows.map(({ email }) => email);
+  },
+
   addServiceToUsers: async (
     subscription: DBSubscriptionModel,
     emails: string[],

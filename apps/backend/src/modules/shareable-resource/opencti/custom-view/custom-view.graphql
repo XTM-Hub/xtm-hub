@@ -1,8 +1,8 @@
 type CustomView implements Document & Node {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String

@@ -1,12 +1,18 @@
+import {
+  buildProductReleasesVariables,
+  editableProductsOf,
+  GITHUB_RELEASES_PRODUCT_ORDER,
+  isProductReleasesNotFound,
+  PRODUCT_RELEASES_PAGE_SIZE,
+  sanitizeSectionDescription,
+} from '@/components/product-release/product-release.utils';
 import { FiligranProduct, ServiceRestriction } from '@graphql/generated';
 import { describe, expect, it } from 'vitest';
-import {
-  editableProductsOf,
-  sanitizeSectionDescription,
-} from './product-release.utils';
 
 const OWN_ORIGIN = 'https://hub.filigran.io';
 const OWN_IMAGE_PATH = '/document/images/service-1/document-1';
+const RELEASE_IMAGE_PATH =
+  '/productRelease/images/RG9jdW1lbnQ6N2IyZTNjNGQtNWU2Zi00YTcwLThjOGQtOWUwZjFhMmIzYzRk';
 
 describe('editableProductsOf', () => {
   it('should return the products of the sections whose manage capability the user holds when the user holds some of them', () => {
@@ -58,6 +64,16 @@ describe('sanitizeSectionDescription', () => {
     {
       content: 'a foreign image',
       html: '<p>Text<img src="https://evil.example/image.png"></p>',
+      expected: '<p>Text</p>',
+    },
+    {
+      content: 'an image of the release route that is not a document id',
+      html: '<p>Text<img src="/productRelease/images/not-a-uuid"></p>',
+      expected: '<p>Text</p>',
+    },
+    {
+      content: 'an image of the release route on a foreign origin',
+      html: `<p>Text<img src="https://evil.example${RELEASE_IMAGE_PATH}"></p>`,
       expected: '<p>Text</p>',
     },
     {
@@ -123,6 +139,14 @@ describe('sanitizeSectionDescription', () => {
       html: `<p><img src="${OWN_IMAGE_PATH}" alt="Screenshot" title="Tip" width="120" height="80"></p>`,
     },
     {
+      content: 'a relative image from the release image route',
+      html: `<p><img src="${RELEASE_IMAGE_PATH}" alt="Screenshot"></p>`,
+    },
+    {
+      content: 'an image from the release image route on our origin',
+      html: `<p><img src="${OWN_ORIGIN}${RELEASE_IMAGE_PATH}" alt="Screenshot"></p>`,
+    },
+    {
       content: 'an image from our image route on our origin',
       html: `<p><img src="${OWN_ORIGIN}${OWN_IMAGE_PATH}" alt="Screenshot"></p>`,
     },
@@ -170,6 +194,64 @@ describe('sanitizeSectionDescription', () => {
 
       // Then
       expect(sanitized).toBe(expected);
+    }
+  );
+});
+
+describe('buildProductReleasesVariables', () => {
+  it('should request pages of 10 releases', () => {
+    // When
+    const variables = buildProductReleasesVariables();
+
+    // Then
+    expect(variables.first).toBe(PRODUCT_RELEASES_PAGE_SIZE);
+    expect(PRODUCT_RELEASES_PAGE_SIZE).toBe(10);
+  });
+
+  it.each([undefined, ''])(
+    'should send the search %j as null',
+    (searchTerm) => {
+      // When
+      const variables = buildProductReleasesVariables(searchTerm);
+
+      // Then
+      expect(variables.searchTerm).toBeNull();
+    }
+  );
+
+  it('should send a typed search as is', () => {
+    // When
+    const variables = buildProductReleasesVariables('zero day');
+
+    // Then
+    expect(variables.searchTerm).toBe('zero day');
+  });
+});
+
+describe('GITHUB_RELEASES_PRODUCT_ORDER', () => {
+  it('should list the products in the order of the GitHub releases', () => {
+    // When / Then
+    expect(GITHUB_RELEASES_PRODUCT_ORDER).toEqual([
+      FiligranProduct.Opencti,
+      FiligranProduct.Openaev,
+      FiligranProduct.Opencrq,
+      FiligranProduct.Xtmone,
+      FiligranProduct.Xtmhub,
+    ]);
+  });
+});
+
+describe('isProductReleasesNotFound', () => {
+  it('should recognise the not found answer of the API', () => {
+    // When / Then
+    expect(isProductReleasesNotFound(new Error('NOT_FOUND'))).toBe(true);
+  });
+
+  it.each([new Error('Boom'), 'NOT_FOUND', null])(
+    'should not take %s for a not found answer',
+    (error) => {
+      // When / Then
+      expect(isProductReleasesNotFound(error)).toBe(false);
     }
   );
 });

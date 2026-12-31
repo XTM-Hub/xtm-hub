@@ -11,7 +11,6 @@ import {
   PlatformConfigurationStatus,
   PlatformContract,
   PlatformIdentifier,
-  PortalCapability,
   ServiceDefinitionIdentifier,
   ServiceInstanceCreationStatus,
 } from '../../__generated__/resolvers-types';
@@ -29,6 +28,7 @@ import Subscription, {
   SubscriptionId,
 } from '../../model/kanel/public/Subscription';
 import { UserId } from '../../model/kanel/public/User';
+import { isRequesterAllowedToReadAllPlatforms } from '../../security/access';
 import { securityGuard } from '../../security/guard';
 import {
   AlreadyExistsErrorCode,
@@ -37,7 +37,6 @@ import {
 import { escapeLikePattern } from '../../utils/format';
 import { OrganizationDomain } from '../organization-management/organization/organization.domain';
 import { selectOrganizationIdsWithCapabilityUserEmailLike } from '../organization-management/user/user-domain/user.domain';
-import { AuthHelper } from '../security-management/capability/auth.helper';
 import { ServiceInstanceDomain } from '../service/instance/service-instance.domain';
 import { SubscriptionDomain } from '../subscription/subscription.domain';
 import {
@@ -351,12 +350,9 @@ export const RegistrationDomain = {
   },
 
   loadRegisteredPlatform: async (
-    serviceInstanceId: ServiceInstanceId
+    serviceInstanceId: ServiceInstanceId,
+    { skipOrganizationFilter = false } = {}
   ): Promise<DomainRegisteredPlatform[]> => {
-    const skipOrganizationFilter = AuthHelper.userHasPortalCapability(
-      requestContext.requireUser(),
-      [PortalCapability.Bypass, PortalCapability.ReadSaasMetrics]
-    );
     return getRegisteredPlatformsDataQuery({ skipOrganizationFilter }).where(
       'ServiceInstance.id',
       '=',
@@ -414,11 +410,9 @@ export const RegistrationDomain = {
     if (platformIds.length === 0) {
       return [];
     }
-    const skipOrganizationFilter = AuthHelper.userHasPortalCapability(
-      requestContext.requireUser(),
-      [PortalCapability.Bypass, PortalCapability.ReadSaasMetrics]
-    );
-    return getRegisteredPlatformsDataQuery({ skipOrganizationFilter })
+    return getRegisteredPlatformsDataQuery({
+      skipOrganizationFilter: isRequesterAllowedToReadAllPlatforms(),
+    })
       .whereIn('PlatformConfiguration.platform_id', [...platformIds])
       .where(
         'PlatformConfiguration.status',

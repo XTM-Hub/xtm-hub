@@ -108,6 +108,7 @@ export const NewsFeedItemTypeToTelemetryNewsFeedItemType = new Map<
 >([
   [NewsFeedItemType.BlogPost, TelemetryNewsFeedItemType.BLOG_POST],
   [NewsFeedItemType.GithubRelease, TelemetryNewsFeedItemType.GITHUB_RELEASE],
+  [NewsFeedItemType.ProductRelease, TelemetryNewsFeedItemType.PRODUCT_RELEASE],
 ]);
 
 export const TelemetryTargetProductMappedByPlatformIdentifier = new Map<

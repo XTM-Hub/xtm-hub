@@ -16,7 +16,7 @@ services:
         condition: service_healthy
       opencti-rabbitmq:
         condition: service_healthy
-      portal-minio:
+      portal-rustfs:
         condition: service_healthy
       frontend:
         condition: service_healthy
@@ -32,7 +32,7 @@ services:
       - REDIS__HOSTNAME=opencti-redis
       - REDIS__PORT=6379
       - ELASTICSEARCH__URL=http://opencti-elasticsearch:9200
-      - MINIO__ENDPOINT=portal-minio
+      - MINIO__ENDPOINT=portal-rustfs
       - MINIO__PORT=9000
       - MINIO__USE_SSL=false
       - MINIO__ACCESS_KEY=portal

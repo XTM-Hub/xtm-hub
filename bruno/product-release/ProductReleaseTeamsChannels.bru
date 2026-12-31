@@ -1,0 +1,36 @@
+meta {
+  name: ProductReleaseTeamsChannels
+  type: graphql
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/graphql-api
+  body: graphql
+  auth: inherit
+}
+
+headers {
+  cookie: {{cookie}}
+}
+
+body:graphql {
+  query ProductReleaseTeamsChannels {
+    productReleaseTeamsChannels {
+      product
+      url
+    }
+  }
+}
+
+settings {
+  encodeUrl: true
+  timeout: 0
+}
+
+docs {
+  Ensure cookie is defined in environment.
+  Requires the PRODUCT_RELEASE feature flag, and a platform admin or a member holding MANAGE_OPENCTI, MANAGE_OPENAEV,
+  MANAGE_XTMHUB, MANAGE_XTMONE or MANAGE_MARKETING on the XTM Platform Releases service.
+  One entry per product; url is null when the channel of the product is not configured.
+}

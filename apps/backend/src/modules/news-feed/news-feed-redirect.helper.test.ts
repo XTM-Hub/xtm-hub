@@ -33,6 +33,8 @@ const OPENCTI_RELEASES_URL =
 const OPENAEV_RELEASES_URL =
   'https://github.com/OpenAEV-Platform/openaev/releases/tag';
 
+const PRODUCT_RELEASE_ID = '5c1f7a2e-9d34-4b8a-a1f0-6e2d9c4b7a13';
+
 const UNSAFE_SEGMENTS: [string, string][] = [
   ['a slash', 'a/b'],
   ['a leading slash', '/a'],
@@ -306,6 +308,44 @@ describe('news-feed-redirect.helper', () => {
       expect(destination).toBeUndefined();
     });
 
+    it('should build the Hub releases page destination from the product_release_id metadata, keeping the id when utm parameters are forwarded', () => {
+      // When
+      const destination = buildNewsFeedDestination(
+        NewsFeedItemType.ProductRelease,
+        { [NewsFeedItemMetadataKey.ProductReleaseId]: PRODUCT_RELEASE_ID },
+        PlatformIdentifier.Opencti
+      );
+
+      // Then
+      const releaseUrl = `${config.get<string>('base_url_front')}/cybersecurity-solutions/xtm-platform-releases?releaseId=${PRODUCT_RELEASE_ID}`;
+      expect(destination).toEqual({
+        url: releaseUrl,
+        host: new URL(config.get<string>('base_url_front')).hostname,
+        forwardUtmParams: true,
+      });
+      expect(
+        NewsFeedRedirectHelper.appendUtmParams(destination!.url, {
+          utm_source: 'opencti',
+        })
+      ).toBe(`${releaseUrl}&utm_source=opencti`);
+    });
+
+    it.each([
+      [
+        'an invalid product_release_id',
+        { [NewsFeedItemMetadataKey.ProductReleaseId]: 'not-a-uuid&a=1' },
+      ],
+      ['no product_release_id', {}],
+    ])('should refuse a product release with %s', (_description, metadata) => {
+      expect(
+        buildNewsFeedDestination(
+          NewsFeedItemType.ProductRelease,
+          metadata,
+          PlatformIdentifier.Opencti
+        )
+      ).toBeUndefined();
+    });
+
     it.each([
       NewsFeedItemType.ResourceCustomDashboard,
       NewsFeedItemType.ResourceCustomView,
@@ -326,10 +366,11 @@ describe('news-feed-redirect.helper', () => {
   });
 
   describe('newsFeedDestinationRegistry', () => {
-    it('should only register the blog post and GitHub release types', () => {
+    it('should only register the blog post, GitHub release and product release types', () => {
       expect(Object.keys(NewsFeedDestinationRegistry)).toEqual([
         NewsFeedItemType.BlogPost,
         NewsFeedItemType.GithubRelease,
+        NewsFeedItemType.ProductRelease,
       ]);
     });
   });

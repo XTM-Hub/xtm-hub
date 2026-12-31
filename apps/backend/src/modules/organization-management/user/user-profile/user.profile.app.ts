@@ -69,12 +69,11 @@ export const userProfileApp = {
     return UserHelper.updateAndDispatchUser(meUser.id);
   },
   uploadUserPicture: async (meUser: UserLoadUserBy, document: Upload) => {
-    await DocumentUploadsHelper.waitForUploads(document);
+    // Waits for the upload, then refuses a file that is not a picture of its declared type. Only its leading bytes are
+    // read: a file the storage refuses later (too large) fails at the store below
+    await DocumentUploadsHelper.assertPictureUploads(document);
 
-    if (meUser.picture_minio) {
-      await deletePicture(meUser.picture_minio);
-    }
-
+    // The previous picture is deleted last: while the new one is not stored and saved, the user keeps the old one
     const minioName = await uploadPictureToMinIO(meUser.id, document.file);
     const pictureUrl = buildPictureUrl(meUser.id);
 
@@ -82,6 +81,10 @@ export const userProfileApp = {
       picture: pictureUrl,
       picture_minio: minioName,
     });
+
+    if (meUser.picture_minio && meUser.picture_minio !== minioName) {
+      await deletePicture(meUser.picture_minio);
+    }
 
     return UserHelper.updateAndDispatchUser(meUser.id);
   },

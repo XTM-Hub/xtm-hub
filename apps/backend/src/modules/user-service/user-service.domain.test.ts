@@ -25,6 +25,7 @@ import UserService, {
 import UserServiceCapability, {
   UserServiceCapabilityId,
 } from '../../model/kanel/public/UserServiceCapability';
+import { XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID } from '../../portal.const';
 import * as mailService from '../../server/mail-service';
 import { ForbiddenErrorCode } from '../../utils/error/error.code';
 import { UserDomain } from '../organization-management/user/user-domain/user.domain';
@@ -753,6 +754,91 @@ describe('userServiceDomain', () => {
       await TestHelper.subscription.delete({ id: otherSubscriptionId });
 
       expect(result).toBe(false);
+    });
+  });
+
+  describe('loadUserEmailsByServiceCapabilities', () => {
+    const cleanups: (() => Promise<void>)[] = [];
+
+    afterEach(async () => {
+      for (const cleanup of cleanups.splice(0).reverse()) {
+        await cleanup();
+      }
+    });
+
+    it('should answer the emails of the members holding the capability on the service instance only', async () => {
+      // Given
+      const scene = await TestHelper.releasesScene.create();
+      cleanups.push(scene.cleanup);
+      const firstHolder = await TestHelper.releasesScene.createMember(
+        scene,
+        ServiceRestriction.ManageMarketing
+      );
+      const secondHolder = await TestHelper.releasesScene.createMember(
+        scene,
+        ServiceRestriction.ManageMarketing
+      );
+      await TestHelper.releasesScene.createMember(
+        scene,
+        ServiceRestriction.ManageOpencti
+      );
+      const formerMember = await TestHelper.releasesScene.createMember(
+        scene,
+        ServiceRestriction.ManageMarketing
+      );
+      await TestHelper.user_Organization.delete({ user_id: formerMember });
+      const expected = (
+        await Promise.all(
+          [firstHolder, secondHolder].map((id) => TestHelper.user.load({ id }))
+        )
+      )
+        .map(({ email }) => email)
+        .sort();
+
+      // When
+      const emails =
+        await UserServiceDomain.loadUserEmailsByServiceCapabilities(
+          XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID,
+          [ServiceRestriction.ManageMarketing]
+        );
+
+      // Then
+      expect([...emails].sort()).toEqual(expected);
+    });
+
+    it('should answer the emails of the members holding any of the capabilities', async () => {
+      // Given
+      const scene = await TestHelper.releasesScene.create();
+      cleanups.push(scene.cleanup);
+      const marketing = await TestHelper.releasesScene.createMember(
+        scene,
+        ServiceRestriction.ManageMarketing
+      );
+      const opencti = await TestHelper.releasesScene.createMember(
+        scene,
+        ServiceRestriction.ManageOpencti
+      );
+      await TestHelper.releasesScene.createMember(
+        scene,
+        ServiceRestriction.ManageOpenaev
+      );
+      const expected = (
+        await Promise.all(
+          [marketing, opencti].map((id) => TestHelper.user.load({ id }))
+        )
+      )
+        .map(({ email }) => email)
+        .sort();
+
+      // When
+      const emails =
+        await UserServiceDomain.loadUserEmailsByServiceCapabilities(
+          XTM_PLATFORM_RELEASES_SERVICE_INSTANCE_ID,
+          [ServiceRestriction.ManageMarketing, ServiceRestriction.ManageOpencti]
+        );
+
+      // Then
+      expect([...emails].sort()).toEqual(expected);
     });
   });
 });

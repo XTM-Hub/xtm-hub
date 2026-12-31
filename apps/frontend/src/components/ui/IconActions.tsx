@@ -33,6 +33,7 @@ interface IconActionsProps {
   analyticsId: AnalyticsElementId;
   size?: IconButtonProps['size'];
   className?: string;
+  contentClassName?: string;
 }
 
 interface IconActionContextProps {
@@ -56,6 +57,7 @@ export const IconActions = ({
   analyticsId: elementId,
   size,
   className,
+  contentClassName,
 }: IconActionsProps) => {
   const [menuOpen, setMenuOpen] = useState(false);
 
@@ -75,7 +77,7 @@ export const IconActions = ({
       </MenuTrigger>
       <MenuContent
         align="end"
-        className="layer-1">
+        className={cn('layer-1', contentClassName)}>
         <IconActionContext.Provider value={{ setMenuOpen }}>
           {children}
         </IconActionContext.Provider>

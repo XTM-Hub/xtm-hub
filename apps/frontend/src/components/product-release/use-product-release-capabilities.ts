@@ -10,6 +10,7 @@ import { useMemo } from 'react';
 interface ProductReleaseCapabilities {
   manageCapabilities: ReadonlySet<ServiceRestriction>;
   isProductManager: boolean;
+  managesMarketing: boolean;
   canReadReleases: boolean;
 }
 
@@ -52,6 +53,7 @@ export const useProductReleaseCapabilities = (
     return {
       manageCapabilities,
       isProductManager,
+      managesMarketing,
       canReadReleases: isProductManager || managesMarketing,
     };
   }, [

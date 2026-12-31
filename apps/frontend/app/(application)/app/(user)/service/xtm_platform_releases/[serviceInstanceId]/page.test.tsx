@@ -23,6 +23,27 @@ vi.mock('@graphql/generated', async (importOriginal) => ({
   useServiceUserCapabilitiesQuery: vi.fn(),
 }));
 
+vi.mock('@/components/product-release/ProductReleaseLibrary', () => ({
+  ProductReleaseLibrary: ({
+    showDraft,
+    onUpdateDraft,
+  }: {
+    showDraft: boolean;
+    onUpdateDraft?: () => void;
+  }) => (
+    <div data-testid="release-library">
+      {String(showDraft)}
+      {onUpdateDraft && (
+        <button
+          type="button"
+          onClick={onUpdateDraft}>
+          update-draft
+        </button>
+      )}
+    </div>
+  ),
+}));
+
 type UserServiceCapability = NonNullable<
   ServiceUserCapabilitiesQuery['userServiceCapabilities']
 >['userServiceCapabilities'][number];
@@ -191,6 +212,14 @@ describe('XTM platform releases page', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('should render the release library', async () => {
+    // When
+    await renderPage();
+
+    // Then
+    expect(screen.getByTestId('release-library')).toBeInTheDocument();
+  });
+
   it('should offer the release creation when the user opens the releases page', async () => {
     // When
     await renderPage();
@@ -199,5 +228,61 @@ describe('XTM platform releases page', () => {
     expect(
       screen.getByRole('button', { name: CREATE_RELEASE })
     ).toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      role: 'is a platform admin',
+      me: { capabilities: [{ id: 'bypass', name: PortalCapability.Bypass }] },
+      capabilities: [],
+      expected: 'true',
+    },
+    {
+      role: 'holds a release role on the service',
+      me: {},
+      capabilities: [RELEASE_ROLE_CAPABILITY],
+      expected: 'true',
+    },
+    {
+      role: 'holds no release role on the service',
+      me: {},
+      capabilities: [MANAGE_ACCESS_CAPABILITY],
+      expected: 'false',
+    },
+  ])(
+    'should pass the draft visibility to the library when the user $role',
+    async ({ me, capabilities, expected }) => {
+      // Given
+      givenCapabilities(capabilities);
+
+      // When
+      await renderPage({ me });
+
+      // Then
+      expect(screen.getByTestId('release-library')).toHaveTextContent(expected);
+    }
+  );
+
+  it('should let a product manager update the draft from the library', async () => {
+    // Given
+    givenCapabilities([RELEASE_ROLE_CAPABILITY]);
+
+    // When
+    await renderPage();
+
+    // Then
+    expect(
+      screen.getByRole('button', { name: 'update-draft' })
+    ).toBeInTheDocument();
+  });
+
+  it('should not let a user without a product role update the draft', async () => {
+    // When
+    await renderPage();
+
+    // Then
+    expect(
+      screen.queryByRole('button', { name: 'update-draft' })
+    ).not.toBeInTheDocument();
   });
 });

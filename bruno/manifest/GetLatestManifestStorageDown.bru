@@ -16,11 +16,12 @@ assert {
 }
 
 docs {
-  Storage failure case. Requires a manifest row in database and the Silo (S3) container stopped:
+  Storage failure case. Requires a manifest row in database and the RustFS (S3) container of the `portal-rustfs`
+  service stopped (`xtm-hub-dev-portal-rustfs-1` with Docker Compose):
 
     podman ps --format '{{Names}}'
-    podman stop <minio-container>
+    podman stop <rustfs-container>
 
   The endpoint answers 503 instead of 404: the manifest exists, the storage
   cannot serve it. Note the response carries no Cache-Control header, so the
-  failure is never cached. Restart with podman start <minio-container>.
+  failure is never cached. Restart with podman start <rustfs-container>.

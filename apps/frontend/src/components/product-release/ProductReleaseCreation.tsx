@@ -21,14 +21,20 @@ import { useState } from 'react';
 
 interface ProductReleaseCreationProps {
   serviceInstance: ServiceInstanceItemFragment;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 export const ProductReleaseCreation = ({
   serviceInstance,
+  open: controlledOpen,
+  onOpenChange: onControlledOpenChange,
 }: ProductReleaseCreationProps) => {
   const t = useTranslate();
   const queryClient = useQueryClient();
-  const [open, setOpen] = useState(false);
+  const [internalOpen, setInternalOpen] = useState(false);
+  const open = controlledOpen ?? internalOpen;
+  const setOpen = onControlledOpenChange ?? setInternalOpen;
   const [isDirty, setIsDirty] = useState(false);
   const [isCloseConfirmOpen, setIsCloseConfirmOpen] = useState(false);
 
@@ -39,8 +45,12 @@ export const ProductReleaseCreation = ({
     }
     setOpen(nextOpen);
   };
-  const { manageCapabilities, isProductManager, canReadReleases } =
-    useProductReleaseCapabilities(serviceInstance);
+  const {
+    manageCapabilities,
+    isProductManager,
+    managesMarketing,
+    canReadReleases,
+  } = useProductReleaseCapabilities(serviceInstance);
 
   const { data, isLoading } = useDraftProductReleaseQuery(
     portalGraphqlClient,
@@ -99,7 +109,9 @@ export const ProductReleaseCreation = ({
               draft.sections,
               manageCapabilities
             )}
+            managesMarketing={managesMarketing}
             onDirtyChange={setIsDirty}
+            onPublished={() => setOpen(false)}
           />
         </Drawer>
       )}

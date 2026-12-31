@@ -8,9 +8,13 @@ import {
   it,
   vi,
 } from 'vitest';
+import { FiligranProduct } from '../../__generated__/resolvers-types';
 import portalConfig from '../../config';
 import { logApp } from '../../utils/app-logger.util';
-import type { TeamsNotificationPayloadMap } from '../pgboss/teams-notification.jobs';
+import type {
+  TeamsNotificationEvent,
+  TeamsNotificationPayloadMap,
+} from '../pgboss/teams-notification.jobs';
 import { teamsNotificationSend } from './teams-notification';
 
 vi.mock('config', async (importOriginal) => {
@@ -148,6 +152,57 @@ describe('teamsNotificationSend', () => {
       ...PAYLOAD,
     });
   });
+
+  it.each([
+    {
+      event: 'product_release_product_shared',
+      payload: {
+        product: FiligranProduct.Opencti,
+        release_title: 'Release 7.1',
+        author_email: 'pm@filigran.io',
+        description: '<p>What is new</p>',
+        images: ['https://hub.example.com/productRelease/images/abc'],
+        latest_version: {
+          version: '7.1.0',
+          created_at: '2026-12-07T10:00:00.000Z',
+        },
+        release_link:
+          'https://hub.example.com/app/service/xtm_platform_releases/abc',
+      },
+    },
+    {
+      event: 'product_release_ready_for_marketing',
+      payload: {
+        release_link:
+          'https://hub.example.com/app/service/xtm_platform_releases/abc',
+        emails: ['pmm@filigran.io'],
+      },
+    },
+  ] satisfies {
+    [Event in TeamsNotificationEvent]: {
+      event: Event;
+      payload: TeamsNotificationPayloadMap[Event];
+    };
+  }[TeamsNotificationEvent][])(
+    'should post the $event event with its payload',
+    async ({ event, payload }) => {
+      // Given
+      mockWebhookUrl(WEBHOOK_URL);
+      const fetchSpy = vi
+        .spyOn(global, 'fetch')
+        .mockResolvedValue({ ok: true } as Response);
+
+      // When
+      await teamsNotificationSend(event, payload);
+
+      // Then
+      expect(JSON.parse(fetchSpy.mock.calls[0][1]?.body as string)).toEqual({
+        event,
+        environment: portalConfig.environment,
+        ...payload,
+      });
+    }
+  );
 
   it('should cancel the unused response body once the webhook answers', async () => {
     // Given

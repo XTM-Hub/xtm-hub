@@ -67,6 +67,7 @@ export enum ForbiddenErrorCode {
 export enum BadRequestErrorCode {
   InvalidApiToken = 'INVALID_API_TOKEN',
   InvalidImageUrl = 'INVALID_IMAGE_URL',
+  InvalidImageFile = 'INVALID_IMAGE_FILE',
   InvalidPlatformConfiguration = 'INVALID_PLATFORM_CONFIGURATION',
   PlatformNotRegistered = 'PLATFORM_NOT_REGISTERED',
   InvalidPlatformIdentifier = 'INVALID_PLATFORM_IDENTIFIER',
@@ -122,6 +123,13 @@ export enum BadRequestErrorCode {
   ProductReleaseSectionShared = 'PRODUCT_RELEASE_SECTION_SHARED',
   ProductReleaseSectionDescriptionTooLong = 'PRODUCT_RELEASE_SECTION_DESCRIPTION_TOO_LONG',
   InvalidProductReleaseEpic = 'INVALID_PRODUCT_RELEASE_EPIC',
+  ProductReleasePublished = 'PRODUCT_RELEASE_PUBLISHED',
+  ProductReleaseSectionsNotShared = 'PRODUCT_RELEASE_SECTIONS_NOT_SHARED',
+  ProductReleaseTitleTooLong = 'PRODUCT_RELEASE_TITLE_TOO_LONG',
+  ProductReleaseDescriptionTooLong = 'PRODUCT_RELEASE_DESCRIPTION_TOO_LONG',
+  ProductReleaseMarketingIncomplete = 'PRODUCT_RELEASE_MARKETING_INCOMPLETE',
+  ProductReleaseSectionDescriptionRequired = 'PRODUCT_RELEASE_SECTION_DESCRIPTION_REQUIRED',
+  ProductReleaseSectionEpicRequired = 'PRODUCT_RELEASE_SECTION_EPIC_REQUIRED',
 }
 
 export enum UnknownErrorCode {
@@ -167,6 +175,7 @@ export enum UnknownErrorCode {
   VotingRoundMutationError = 'VOTING_ROUND_MUTATION_ERROR',
   VotableFeatureMutationError = 'VOTABLE_FEATURE_MUTATION_ERROR',
   ListFacetError = 'LIST_FACET_ERROR',
+  ProductReleaseFirstShareBaselineMissing = 'PRODUCT_RELEASE_FIRST_SHARE_BASELINE_MISSING',
 }
 
 export enum AlreadyExistsErrorCode {

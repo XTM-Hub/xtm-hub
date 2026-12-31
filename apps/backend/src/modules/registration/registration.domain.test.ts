@@ -421,31 +421,20 @@ describe('registration domain', () => {
       expect(platforms).toHaveLength(0);
     });
 
-    it.each([
-      ['READ_SAAS_METRICS', CAPABILITY_READ_SAAS_METRICS],
-      ['BYPASS', CAPABILITY_BYPASS],
-    ])(
-      'should return a platform of another organization when the user has %s',
-      async (_, capability) => {
-        // Given
-        requestContext.set({
-          ...requestContextSimpleUserFiligran2,
-          user: {
-            ...requestContextSimpleUserFiligran2.user,
-            capabilities: [capability],
-          },
-        });
+    it('should return a platform of another organization when the organization filter is skipped', async () => {
+      // Given
+      requestContext.set(requestContextSimpleUserFiligran2);
 
-        // When
-        const platforms = await RegistrationDomain.loadRegisteredPlatform(
-          openCTIServiceInstanceId
-        );
+      // When
+      const platforms = await RegistrationDomain.loadRegisteredPlatform(
+        openCTIServiceInstanceId,
+        { skipOrganizationFilter: true }
+      );
 
-        // Then
-        expect(platforms).toHaveLength(1);
-        expect(platforms[0]?.platform_id).toBe(platformId);
-      }
-    );
+      // Then
+      expect(platforms).toHaveLength(1);
+      expect(platforms[0]?.platform_id).toBe(platformId);
+    });
   });
 
   describe('loadRegisteredPlatformByPlatformId', () => {

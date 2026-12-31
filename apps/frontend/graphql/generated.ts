@@ -335,8 +335,8 @@ export type Connector = Document & Integration & Node & {
   type: Scalars['String']['output'];
   updated_at: Maybe<Scalars['Date']['output']>;
   updater_id: Maybe<Scalars['String']['output']>;
-  uploader: Maybe<User>;
-  uploader_organization: Maybe<Organization>;
+  uploader: Maybe<DocumentUploader>;
+  uploader_organization: Maybe<DocumentUploaderOrganization>;
   use_cases: Maybe<Array<UseCase>>;
   verified: Scalars['Boolean']['output'];
 };
@@ -473,8 +473,8 @@ export type CsvFeed = Document & Integration & Node & {
   type: Scalars['String']['output'];
   updated_at: Maybe<Scalars['Date']['output']>;
   updater_id: Maybe<Scalars['String']['output']>;
-  uploader: Maybe<User>;
-  uploader_organization: Maybe<Organization>;
+  uploader: Maybe<DocumentUploader>;
+  uploader_organization: Maybe<DocumentUploaderOrganization>;
   use_cases: Maybe<Array<UseCase>>;
 };
 
@@ -511,8 +511,8 @@ export type CustomDashboard = Document & Node & {
   type: Scalars['String']['output'];
   updated_at: Maybe<Scalars['Date']['output']>;
   updater_id: Maybe<Scalars['String']['output']>;
-  uploader: Maybe<User>;
-  uploader_organization: Maybe<Organization>;
+  uploader: Maybe<DocumentUploader>;
+  uploader_organization: Maybe<DocumentUploaderOrganization>;
   use_cases: Maybe<Array<UseCase>>;
 };
 
@@ -538,8 +538,8 @@ export type CustomView = Document & Node & {
   type: Scalars['String']['output'];
   updated_at: Maybe<Scalars['Date']['output']>;
   updater_id: Maybe<Scalars['String']['output']>;
-  uploader: Maybe<User>;
-  uploader_organization: Maybe<Organization>;
+  uploader: Maybe<DocumentUploader>;
+  uploader_organization: Maybe<DocumentUploaderOrganization>;
   use_cases: Maybe<Array<UseCase>>;
 };
 
@@ -567,8 +567,8 @@ export type DefaultDocument = Document & Node & {
   type: Scalars['String']['output'];
   updated_at: Maybe<Scalars['Date']['output']>;
   updater_id: Maybe<Scalars['String']['output']>;
-  uploader: Maybe<User>;
-  uploader_organization: Maybe<Organization>;
+  uploader: Maybe<DocumentUploader>;
+  uploader_organization: Maybe<DocumentUploaderOrganization>;
   use_cases: Maybe<Array<UseCase>>;
 };
 
@@ -801,8 +801,8 @@ export type Document = {
   type: Scalars['String']['output'];
   updated_at: Maybe<Scalars['Date']['output']>;
   updater_id: Maybe<Scalars['String']['output']>;
-  uploader: Maybe<User>;
-  uploader_organization: Maybe<Organization>;
+  uploader: Maybe<DocumentUploader>;
+  uploader_organization: Maybe<DocumentUploaderOrganization>;
   use_cases: Maybe<Array<UseCase>>;
 };
 
@@ -877,6 +877,25 @@ export enum DocumentStatus {
   InValidation = 'in_validation',
   Published = 'published'
 }
+
+/** The publisher of a document, with the details the catalog displays. */
+export type DocumentUploader = Node & {
+  __typename?: 'DocumentUploader';
+  /** Label of the author selector: set for a caller who can edit the document, null otherwise. */
+  email: Maybe<Scalars['String']['output']>;
+  first_name: Maybe<Scalars['String']['output']>;
+  id: Scalars['ID']['output'];
+  last_name: Maybe<Scalars['String']['output']>;
+  picture: Maybe<Scalars['String']['output']>;
+};
+
+/** The organization that publishes a document, with the details the catalog displays. */
+export type DocumentUploaderOrganization = Node & {
+  __typename?: 'DocumentUploaderOrganization';
+  id: Scalars['ID']['output'];
+  name: Scalars['String']['output'];
+  personal_space: Scalars['Boolean']['output'];
+};
 
 export type EditMeUserInput = {
   country: InputMaybe<Scalars['String']['input']>;
@@ -1083,8 +1102,8 @@ export type Integration = {
   type: Scalars['String']['output'];
   updated_at: Maybe<Scalars['Date']['output']>;
   updater_id: Maybe<Scalars['String']['output']>;
-  uploader: Maybe<User>;
-  uploader_organization: Maybe<Organization>;
+  uploader: Maybe<DocumentUploader>;
+  uploader_organization: Maybe<DocumentUploaderOrganization>;
   use_cases: Maybe<Array<UseCase>>;
 };
 
@@ -1115,8 +1134,8 @@ export type IntegrationHack = Document & Integration & Node & {
   type: Scalars['String']['output'];
   updated_at: Maybe<Scalars['Date']['output']>;
   updater_id: Maybe<Scalars['String']['output']>;
-  uploader: Maybe<User>;
-  uploader_organization: Maybe<Organization>;
+  uploader: Maybe<DocumentUploader>;
+  uploader_organization: Maybe<DocumentUploaderOrganization>;
   use_cases: Maybe<Array<UseCase>>;
 };
 
@@ -1300,6 +1319,7 @@ export type Mutation = {
   logout: Scalars['ID']['output'];
   newProductVersion: Success;
   publishContentTranslationDrafts: Array<ContentTranslationEntry>;
+  publishProductRelease: ProductRelease;
   purgeSaasManagerInstances: SaasManagerSyncResult;
   refreshPlatformRegistrationConnectivityStatus: RefreshPlatformRegistrationConnectivityStatusResponse;
   refreshPlatformRegistrationConnectivityStatusAllTenants: RefreshPlatformRegistrationConnectivityStatusAllTenantsResponse;
@@ -1317,6 +1337,7 @@ export type Mutation = {
   saveContentTranslationDraft: Array<ContentTranslationEntry>;
   sendTelemetryEvent: Maybe<SendTelemetryMutation>;
   setVotingRoundStatus: Array<VotingRound>;
+  shareProductReleaseSection: ProductReleaseSection;
   transferPersonalSpace: Success;
   unregisterPlatform: Success;
   updateBundleUserGroups: Array<BundleUserServiceGroup>;
@@ -1326,6 +1347,7 @@ export type Mutation = {
   updateDocument: Document;
   updateEpic: Epic;
   updatePlatformServiceMetadata: Maybe<RegisteredPlatform>;
+  updateProductReleaseMarketing: ProductRelease;
   updateProductReleaseSection: ProductReleaseSection;
   updateRolePortal: RolePortal;
   updateSSOGroupRolePortal: SsoGroupRolePortal;
@@ -1333,6 +1355,8 @@ export type Mutation = {
   updateSubscription: Maybe<SubscriptionModel>;
   updateVotableFeature: VotableFeature;
   updateVotingRound: VotingRound;
+  uploadProductReleaseMarketingImage: Scalars['String']['output'];
+  uploadProductReleaseSectionImage: Scalars['String']['output'];
   uploadUserPicture: User;
   upsertSaasManagerInstances: SaasManagerSyncResult;
   voteForFeature: Array<VotableFeature>;
@@ -1668,6 +1692,13 @@ export type MutationNewProductVersionArgs = {
 };
 
 
+export type MutationPublishProductReleaseArgs = {
+  description: Scalars['String']['input'];
+  id: Scalars['ID']['input'];
+  title: Scalars['String']['input'];
+};
+
+
 export type MutationPurgeSaasManagerInstancesArgs = {
   before: Scalars['Date']['input'];
 };
@@ -1737,6 +1768,11 @@ export type MutationSetVotingRoundStatusArgs = {
 };
 
 
+export type MutationShareProductReleaseSectionArgs = {
+  id: Scalars['ID']['input'];
+};
+
+
 export type MutationTransferPersonalSpaceArgs = {
   requestId: Scalars['ID']['input'];
 };
@@ -1791,6 +1827,13 @@ export type MutationUpdatePlatformServiceMetadataArgs = {
 };
 
 
+export type MutationUpdateProductReleaseMarketingArgs = {
+  description: Scalars['String']['input'];
+  id: Scalars['ID']['input'];
+  title: Scalars['String']['input'];
+};
+
+
 export type MutationUpdateProductReleaseSectionArgs = {
   description: Scalars['String']['input'];
   epicIds: Array<Scalars['ID']['input']>;
@@ -1832,6 +1875,18 @@ export type MutationUpdateVotableFeatureArgs = {
 export type MutationUpdateVotingRoundArgs = {
   id: Scalars['VotingRoundId']['input'];
   input: UpdateVotingRoundInput;
+};
+
+
+export type MutationUploadProductReleaseMarketingImageArgs = {
+  document: Scalars['Upload']['input'];
+  id: Scalars['ID']['input'];
+};
+
+
+export type MutationUploadProductReleaseSectionImageArgs = {
+  document: Scalars['Upload']['input'];
+  id: Scalars['ID']['input'];
 };
 
 
@@ -1887,7 +1942,9 @@ export enum NewsFeedItemMetadataKey {
   DocumentId = 'document_id',
   ImageAlt = 'image_alt',
   ImageUrl = 'image_url',
+  ProductReleaseId = 'product_release_id',
   ProductVersion = 'product_version',
+  ProductVersions = 'product_versions',
   ReadMinutes = 'read_minutes',
   UrlPath = 'url_path'
 }
@@ -1895,6 +1952,7 @@ export enum NewsFeedItemMetadataKey {
 export enum NewsFeedItemType {
   BlogPost = 'BLOG_POST',
   GithubRelease = 'GITHUB_RELEASE',
+  ProductRelease = 'PRODUCT_RELEASE',
   ResourceCustomDashboard = 'RESOURCE_CUSTOM_DASHBOARD',
   ResourceCustomView = 'RESOURCE_CUSTOM_VIEW',
   ResourceIntegration = 'RESOURCE_INTEGRATION',
@@ -1917,6 +1975,7 @@ export enum NewsFeedUtmContent {
   Integration = 'integration',
   Other = 'other',
   Playbook = 'playbook',
+  ProductRelease = 'product_release',
   Scenario = 'scenario'
 }
 
@@ -1932,7 +1991,8 @@ export type OneClickDeployInput = {
   platform_identifier: PlatformIdentifier;
   platform_service_instance_id: Scalars['ID']['input'];
   resource_id: Scalars['DocumentId']['input'];
-  resource_title: Scalars['String']['input'];
+  /** @deprecated Ignored: the title is read from the document */
+  resource_title: InputMaybe<Scalars['String']['input']>;
   service_instance_id: Scalars['ServiceInstanceId']['input'];
 };
 
@@ -1957,8 +2017,8 @@ export type OpenAevScenario = Document & Node & {
   type: Scalars['String']['output'];
   updated_at: Maybe<Scalars['Date']['output']>;
   updater_id: Maybe<Scalars['String']['output']>;
-  uploader: Maybe<User>;
-  uploader_organization: Maybe<Organization>;
+  uploader: Maybe<DocumentUploader>;
+  uploader_organization: Maybe<DocumentUploaderOrganization>;
   use_cases: Maybe<Array<UseCase>>;
 };
 
@@ -1993,8 +2053,8 @@ export type OpenCtiPlaybook = Document & Node & {
   type: Scalars['String']['output'];
   updated_at: Maybe<Scalars['Date']['output']>;
   updater_id: Maybe<Scalars['String']['output']>;
-  uploader: Maybe<User>;
-  uploader_organization: Maybe<Organization>;
+  uploader: Maybe<DocumentUploader>;
+  uploader_organization: Maybe<DocumentUploaderOrganization>;
   use_cases: Maybe<Array<UseCase>>;
 };
 
@@ -2063,6 +2123,11 @@ export type OrganizationMember = {
   first_name: Maybe<Scalars['String']['output']>;
   id: Scalars['UserId']['output'];
   last_name: Maybe<Scalars['String']['output']>;
+  /**
+   * Requires ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS or MANAGE_PLATFORM_REGISTRATION on the listed organization, or
+   * BYPASS. A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+   */
+  status: Maybe<UserAccountStatus>;
 };
 
 export type OrganizationMemberConnection = {
@@ -2231,6 +2296,7 @@ export enum PortalCapability {
   ModifyTrials = 'MODIFY_TRIALS',
   ModifyTrialsQuota = 'MODIFY_TRIALS_QUOTA',
   ReadOrganizationMembers = 'READ_ORGANIZATION_MEMBERS',
+  ReadProductReleaseImages = 'READ_PRODUCT_RELEASE_IMAGES',
   ReadSaasMetrics = 'READ_SAAS_METRICS',
   ReadTrials = 'READ_TRIALS'
 }
@@ -2244,11 +2310,25 @@ export type ProductRelease = Node & {
   title: Maybe<Scalars['String']['output']>;
 };
 
+export type ProductReleaseConnection = {
+  __typename?: 'ProductReleaseConnection';
+  edges: Array<ProductReleaseEdge>;
+  pageInfo: PageInfo;
+  totalCount: Scalars['Int']['output'];
+};
+
+export type ProductReleaseEdge = {
+  __typename?: 'ProductReleaseEdge';
+  cursor: Scalars['String']['output'];
+  node: ProductRelease;
+};
+
 export type ProductReleaseSection = Node & {
   __typename?: 'ProductReleaseSection';
   description: Scalars['String']['output'];
   epics: Array<Epic>;
   id: Scalars['ID']['output'];
+  latestVersion: Maybe<Scalars['String']['output']>;
   product: FiligranProduct;
   shared_at: Maybe<Scalars['Date']['output']>;
 };
@@ -2257,6 +2337,12 @@ export enum ProductReleaseStatus {
   Draft = 'draft',
   Published = 'published'
 }
+
+export type ProductReleaseTeamsChannel = {
+  __typename?: 'ProductReleaseTeamsChannel';
+  product: FiligranProduct;
+  url: Maybe<Scalars['String']['output']>;
+};
 
 export type ProductUseCaseInput = {
   platform_identifier: PlatformIdentifier;
@@ -2330,6 +2416,8 @@ export type Query = {
   pendingUsers: UserConnection;
   platformAssociatedOrganization: Maybe<Organization>;
   platformTrialStatus: PlatformTrialStatus;
+  productReleaseTeamsChannels: Array<ProductReleaseTeamsChannel>;
+  productReleases: ProductReleaseConnection;
   publicDocumentBySlug: Maybe<Document>;
   publicDocumentSlugsByServiceSlug: Array<PublicDocumentSlugInfo>;
   publicDocuments: DocumentConnection;
@@ -2365,6 +2453,10 @@ export type Query = {
   userOrganizations: Array<Organization>;
   userServiceCapabilities: UserServiceCapabilitiesResponse;
   userServiceFromSubscription: Maybe<UserServiceConnection>;
+  /**
+   * The users of the selected organization, of every organization for the platform administrator role. Requires
+   * ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the selected organization, or BYPASS.
+   */
   users: UserConnection;
   usersWithCapabilitiesInOrganization: Array<OrganizationMemberContact>;
   votingRound: Maybe<VotingRound>;
@@ -2553,6 +2645,13 @@ export type QueryPlatformAssociatedOrganizationArgs = {
 
 export type QueryPlatformTrialStatusArgs = {
   organizationId: Scalars['OrganizationId']['input'];
+};
+
+
+export type QueryProductReleasesArgs = {
+  after: InputMaybe<Scalars['ID']['input']>;
+  first: Scalars['Int']['input'];
+  searchTerm: InputMaybe<Scalars['String']['input']>;
 };
 
 
@@ -2939,8 +3038,8 @@ export type RssFeed = Document & Integration & Node & {
   type: Scalars['String']['output'];
   updated_at: Maybe<Scalars['Date']['output']>;
   updater_id: Maybe<Scalars['String']['output']>;
-  uploader: Maybe<User>;
-  uploader_organization: Maybe<Organization>;
+  uploader: Maybe<DocumentUploader>;
+  uploader_organization: Maybe<DocumentUploaderOrganization>;
   use_cases: Maybe<Array<UseCase>>;
 };
 
@@ -3412,8 +3511,8 @@ export type Stream = Document & Integration & Node & {
   type: Scalars['String']['output'];
   updated_at: Maybe<Scalars['Date']['output']>;
   updater_id: Maybe<Scalars['String']['output']>;
-  uploader: Maybe<User>;
-  uploader_organization: Maybe<Organization>;
+  uploader: Maybe<DocumentUploader>;
+  uploader_organization: Maybe<DocumentUploaderOrganization>;
   use_cases: Maybe<Array<UseCase>>;
 };
 
@@ -3530,8 +3629,8 @@ export type TaxiiFeed = Document & Integration & Node & {
   type: Scalars['String']['output'];
   updated_at: Maybe<Scalars['Date']['output']>;
   updater_id: Maybe<Scalars['String']['output']>;
-  uploader: Maybe<User>;
-  uploader_organization: Maybe<Organization>;
+  uploader: Maybe<DocumentUploader>;
+  uploader_organization: Maybe<DocumentUploaderOrganization>;
   use_cases: Maybe<Array<UseCase>>;
 };
 
@@ -3591,8 +3690,8 @@ export type ThirdPartyIntegration = Document & Integration & Node & {
   type: Scalars['String']['output'];
   updated_at: Maybe<Scalars['Date']['output']>;
   updater_id: Maybe<Scalars['String']['output']>;
-  uploader: Maybe<User>;
-  uploader_organization: Maybe<Organization>;
+  uploader: Maybe<DocumentUploader>;
+  uploader_organization: Maybe<DocumentUploaderOrganization>;
   use_cases: Maybe<Array<UseCase>>;
   vendor_url: Scalars['String']['output'];
 };
@@ -3753,24 +3852,41 @@ export enum UseCaseOrdering {
 
 export type User = Node & {
   __typename?: 'User';
+  /** Same access rule as User.country. */
   capabilities: Maybe<Array<Capability>>;
+  /**
+   * Visible to the user themselves, to a reader with BYPASS, or to one with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS
+   * on their selected organization when the user is a member of it.
+   * A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+   */
   country: Maybe<Scalars['String']['output']>;
+  /** Same access rule as User.country, except that reading one's own account gives no access by itself. */
   disabled: Maybe<Scalars['Boolean']['output']>;
   email: Scalars['String']['output'];
   first_name: Maybe<Scalars['String']['output']>;
+  /** Same access rule as User.country. */
   has_replied_satisfaction: Maybe<HasRepliedSatisfaction>;
   id: Scalars['ID']['output'];
+  /** Same access rule as User.disabled. */
   invitation_date: Maybe<Scalars['Date']['output']>;
+  /** Same access rule as User.disabled. */
   last_login: Maybe<Scalars['Date']['output']>;
   last_name: Maybe<Scalars['String']['output']>;
+  /** Same access rule as User.country. */
   organization_capabilities: Maybe<Array<OrganizationCapabilities>>;
+  /** Same access rule as User.country. */
   organizations: Maybe<Array<Organization>>;
+  /** Same access rule as User.country. */
   pending_organization_id: Maybe<Scalars['OrganizationId']['output']>;
   picture: Maybe<Scalars['String']['output']>;
+  /** Same access rule as User.country. */
   roles_portal: Maybe<Array<RolePortal>>;
   selected_language: Maybe<Scalars['String']['output']>;
+  /** Same access rule as User.country. */
   selected_org_capabilities: Maybe<Array<OrganizationCapability>>;
+  /** Same access rule as User.country. */
   selected_organization_id: Maybe<Scalars['OrganizationId']['output']>;
+  /** Same access rule as User.disabled. */
   status: Maybe<UserAccountStatus>;
 };
 
@@ -4209,18 +4325,18 @@ export type DocumentCreateMutationVariables = Exact<{
 
 
 export type DocumentCreateMutation = { createDocument:
-    | { __typename: 'Connector', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'CsvFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'CustomDashboard', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'DefaultDocument', id: string, type: string, file_name: string | null, created_at: any, name: string | null, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'IntegrationHack', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'OpenAEVScenario', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'OpenCTIPlaybook', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'RssFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'Stream', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'TaxiiFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'ThirdPartyIntegration', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'Connector', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'CsvFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'CustomDashboard', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'DefaultDocument', id: string, type: string, file_name: string | null, created_at: any, name: string | null, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'IntegrationHack', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'OpenAEVScenario', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'OpenCTIPlaybook', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'RssFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'Stream', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'TaxiiFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'ThirdPartyIntegration', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
    };
 
 export type DocumentUpdateMutationVariables = Exact<{
@@ -4236,18 +4352,18 @@ export type DocumentUpdateMutationVariables = Exact<{
 
 
 export type DocumentUpdateMutation = { updateDocument:
-    | { __typename: 'Connector', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'CsvFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'CustomDashboard', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'DefaultDocument', id: string, type: string, file_name: string | null, created_at: any, name: string | null, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'IntegrationHack', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'OpenAEVScenario', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'OpenCTIPlaybook', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'RssFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'Stream', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'TaxiiFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'ThirdPartyIntegration', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'Connector', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'CsvFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'CustomDashboard', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'DefaultDocument', id: string, type: string, file_name: string | null, created_at: any, name: string | null, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'IntegrationHack', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'OpenAEVScenario', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'OpenCTIPlaybook', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'RssFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'Stream', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'TaxiiFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'ThirdPartyIntegration', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
    };
 
 export type DocumentDeleteMutationVariables = Exact<{
@@ -4265,29 +4381,29 @@ export type OneClickDeployMutationVariables = Exact<{
 
 export type OneClickDeployMutation = { sendTelemetryEvent: { oneClickDeploy: { result: boolean, message: string | null } | null } | null };
 
-type DocumentItem_Connector_Fragment = { __typename: 'Connector', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
+type DocumentItem_Connector_Fragment = { __typename: 'Connector', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_CsvFeed_Fragment = { __typename: 'CsvFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
+type DocumentItem_CsvFeed_Fragment = { __typename: 'CsvFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_CustomDashboard_Fragment = { __typename: 'CustomDashboard', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
+type DocumentItem_CustomDashboard_Fragment = { __typename: 'CustomDashboard', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_CustomView_Fragment = { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
+type DocumentItem_CustomView_Fragment = { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_DefaultDocument_Fragment = { __typename: 'DefaultDocument', id: string, type: string, file_name: string | null, created_at: any, name: string | null, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
+type DocumentItem_DefaultDocument_Fragment = { __typename: 'DefaultDocument', id: string, type: string, file_name: string | null, created_at: any, name: string | null, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_IntegrationHack_Fragment = { __typename: 'IntegrationHack', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
+type DocumentItem_IntegrationHack_Fragment = { __typename: 'IntegrationHack', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_OpenAevScenario_Fragment = { __typename: 'OpenAEVScenario', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
+type DocumentItem_OpenAevScenario_Fragment = { __typename: 'OpenAEVScenario', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_OpenCtiPlaybook_Fragment = { __typename: 'OpenCTIPlaybook', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
+type DocumentItem_OpenCtiPlaybook_Fragment = { __typename: 'OpenCTIPlaybook', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_RssFeed_Fragment = { __typename: 'RssFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
+type DocumentItem_RssFeed_Fragment = { __typename: 'RssFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_Stream_Fragment = { __typename: 'Stream', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
+type DocumentItem_Stream_Fragment = { __typename: 'Stream', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_TaxiiFeed_Fragment = { __typename: 'TaxiiFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
+type DocumentItem_TaxiiFeed_Fragment = { __typename: 'TaxiiFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
-type DocumentItem_ThirdPartyIntegration_Fragment = { __typename: 'ThirdPartyIntegration', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
+type DocumentItem_ThirdPartyIntegration_Fragment = { __typename: 'ThirdPartyIntegration', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null };
 
 export type DocumentItemFragment =
   | DocumentItem_Connector_Fragment
@@ -4449,18 +4565,18 @@ export type DocumentsListQueryVariables = Exact<{
 
 
 export type DocumentsListQuery = { documents: { totalCount: number, edges: Array<{ node:
-        | { __typename: 'Connector', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-        | { __typename: 'CsvFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-        | { __typename: 'CustomDashboard', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-        | { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-        | { __typename: 'DefaultDocument', id: string, type: string, file_name: string | null, created_at: any, name: string | null, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-        | { __typename: 'IntegrationHack', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-        | { __typename: 'OpenAEVScenario', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-        | { __typename: 'OpenCTIPlaybook', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-        | { __typename: 'RssFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-        | { __typename: 'Stream', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-        | { __typename: 'TaxiiFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-        | { __typename: 'ThirdPartyIntegration', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'Connector', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'CsvFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'CustomDashboard', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'DefaultDocument', id: string, type: string, file_name: string | null, created_at: any, name: string | null, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'IntegrationHack', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'OpenAEVScenario', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'OpenCTIPlaybook', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'RssFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'Stream', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'TaxiiFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+        | { __typename: 'ThirdPartyIntegration', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
        }> } };
 
 export type DocumentDetailQueryVariables = Exact<{
@@ -4470,18 +4586,18 @@ export type DocumentDetailQueryVariables = Exact<{
 
 
 export type DocumentDetailQuery = { document:
-    | { __typename: 'Connector', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'CsvFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'CustomDashboard', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'DefaultDocument', id: string, type: string, file_name: string | null, created_at: any, name: string | null, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'IntegrationHack', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'OpenAEVScenario', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'OpenCTIPlaybook', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'RssFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'Stream', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'TaxiiFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
-    | { __typename: 'ThirdPartyIntegration', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'Connector', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, container_image: string | null, verified: boolean, source_code: string | null, subscription_link: string | null, manager_supported: boolean, playbook_supported: boolean, minimum_deployable_version: string | null, contact: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'CsvFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'CustomDashboard', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'CustomView', product_version: string | null, entity_types: Array<string> | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'DefaultDocument', id: string, type: string, file_name: string | null, created_at: any, name: string | null, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'IntegrationHack', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'OpenAEVScenario', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'OpenCTIPlaybook', product_version: string | null, id: string, type: string, file_name: string, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'RssFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'Stream', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'TaxiiFeed', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, feed_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
+    | { __typename: 'ThirdPartyIntegration', integration_type: Types.IntegrationType, datasheet_url: string | null, blogpost_url: string | null, demo_url: string | null, license_type: Types.LicenseType | null, product_version: string | null, vendor_url: string, github_url: string | null, id: string, type: string, file_name: string | null, created_at: any, name: string, short_description: string | null, meta_description: string | null, description: string | null, download_number: number | null, share_number: number | null, status: Types.DocumentStatus, updated_at: any, slug: string, solution_categories: Array<{ id: string, name: string }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { id: string, email: string | null, first_name: string | null, last_name: string | null, picture: string | null } | null, uploader_organization: { id: string, name: string, personal_space: boolean } | null, children_documents: Array<{ id: string, file_name: string, created_at: any, name: string | null, description: string | null, download_number: number | null, status: Types.DocumentStatus, source_type: Types.DocumentSourceType, image_type: Types.DocumentImageType | null }> | null, service_instance: { id: string, slug: string | null } | null, subscription: { id: string } | null }
    | null };
 
 type PublicDocumentListItem_Connector_Fragment = { __typename: 'Connector', integration_type: Types.IntegrationType, product_version: string | null, verified: boolean, manager_supported: boolean, id: string, name: string, short_description: string | null, slug: string, status: Types.DocumentStatus, type: string, children_documents: Array<{ id: string, image_type: Types.DocumentImageType | null }> | null, use_cases: Array<{ id: string, name: string, color: string }> | null, uploader: { first_name: string | null, last_name: string | null, picture: string | null } | null };
@@ -4862,6 +4978,25 @@ export type OrganizationMembersQueryVariables = Exact<{
 
 export type OrganizationMembersQuery = { organizationMembers: { totalCount: number, edges: Array<{ node: { id: any, email: string, first_name: string | null, last_name: string | null, capabilities: Array<Types.OrganizationCapability> } }> } };
 
+export type OrganizationMembersForPickerQueryVariables = Exact<{
+  organizationId: any;
+  first: number;
+  searchTerm: string | null | undefined;
+}>;
+
+
+export type OrganizationMembersForPickerQuery = { organizationMembers: { edges: Array<{ node: { id: any, email: string } }> } };
+
+export type OrganizationMembersForTrialPickerQueryVariables = Exact<{
+  organizationId: any;
+  first: number;
+  searchTerm: string | null | undefined;
+  withStatus: boolean;
+}>;
+
+
+export type OrganizationMembersForTrialPickerQuery = { organizationMembers: { edges: Array<{ node: { id: any, email: string, status?: Types.UserAccountStatus | null } }> } };
+
 export type RegisteredSaasPlatformDataQueryVariables = Exact<{
   input: Types.RegisteredSaasPlatformDataInput;
 }>;
@@ -4872,7 +5007,7 @@ export type RegisteredSaasPlatformDataQuery = { registeredSaasPlatformData: { me
 export type CreateProductReleaseMutationVariables = Exact<{ [key: string]: never; }>;
 
 
-export type CreateProductReleaseMutation = { createProductRelease: { id: string, sections: Array<{ id: string, product: Types.FiligranProduct, description: string, shared_at: any, epics: Array<{ id: string, title: string }> }> } };
+export type CreateProductReleaseMutation = { createProductRelease: { id: string, title: string | null, description: string | null, date: any, sections: Array<{ id: string, product: Types.FiligranProduct, description: string, shared_at: any, latestVersion: string | null, epics: Array<{ id: string, title: string }> }> } };
 
 export type UpdateProductReleaseSectionMutationVariables = Exact<{
   id: string;
@@ -4881,18 +5016,70 @@ export type UpdateProductReleaseSectionMutationVariables = Exact<{
 }>;
 
 
-export type UpdateProductReleaseSectionMutation = { updateProductReleaseSection: { id: string, product: Types.FiligranProduct, description: string, shared_at: any, epics: Array<{ id: string, title: string }> } };
+export type UpdateProductReleaseSectionMutation = { updateProductReleaseSection: { id: string, product: Types.FiligranProduct, description: string, shared_at: any, latestVersion: string | null, epics: Array<{ id: string, title: string }> } };
+
+export type UpdateProductReleaseMarketingMutationVariables = Exact<{
+  id: string;
+  title: string;
+  description: string;
+}>;
+
+
+export type UpdateProductReleaseMarketingMutation = { updateProductReleaseMarketing: { id: string, title: string | null, description: string | null } };
+
+export type PublishProductReleaseMutationVariables = Exact<{
+  id: string;
+  title: string;
+  description: string;
+}>;
+
+
+export type PublishProductReleaseMutation = { publishProductRelease: { id: string, title: string | null, description: string | null } };
+
+export type UploadProductReleaseSectionImageMutationVariables = Exact<{
+  id: string;
+  document: any;
+}>;
+
+
+export type UploadProductReleaseSectionImageMutation = { uploadProductReleaseSectionImage: string };
+
+export type UploadProductReleaseMarketingImageMutationVariables = Exact<{
+  id: string;
+  document: any;
+}>;
+
+
+export type UploadProductReleaseMarketingImageMutation = { uploadProductReleaseMarketingImage: string };
+
+export type ShareProductReleaseSectionMutationVariables = Exact<{
+  id: string;
+}>;
+
+
+export type ShareProductReleaseSectionMutation = { shareProductReleaseSection: { id: string, product: Types.FiligranProduct, description: string, shared_at: any, latestVersion: string | null, epics: Array<{ id: string, title: string }> } };
 
 export type ProductReleaseEpicFieldsFragment = { id: string, title: string };
 
-export type ProductReleaseSectionFieldsFragment = { id: string, product: Types.FiligranProduct, description: string, shared_at: any, epics: Array<{ id: string, title: string }> };
+export type ProductReleaseSectionFieldsFragment = { id: string, product: Types.FiligranProduct, description: string, shared_at: any, latestVersion: string | null, epics: Array<{ id: string, title: string }> };
 
-export type ProductReleaseFieldsFragment = { id: string, sections: Array<{ id: string, product: Types.FiligranProduct, description: string, shared_at: any, epics: Array<{ id: string, title: string }> }> };
+export type ProductReleaseFieldsFragment = { id: string, title: string | null, description: string | null, date: any, sections: Array<{ id: string, product: Types.FiligranProduct, description: string, shared_at: any, latestVersion: string | null, epics: Array<{ id: string, title: string }> }> };
+
+export type ProductReleaseListFieldsFragment = { id: string, title: string | null, description: string | null, date: any, sections: Array<{ id: string, product: Types.FiligranProduct, shared_at: any, latestVersion: string | null }> };
 
 export type DraftProductReleaseQueryVariables = Exact<{ [key: string]: never; }>;
 
 
-export type DraftProductReleaseQuery = { draftProductRelease: { id: string, sections: Array<{ id: string, product: Types.FiligranProduct, description: string, shared_at: any, epics: Array<{ id: string, title: string }> }> } | null };
+export type DraftProductReleaseQuery = { draftProductRelease: { id: string, title: string | null, description: string | null, date: any, sections: Array<{ id: string, product: Types.FiligranProduct, description: string, shared_at: any, latestVersion: string | null, epics: Array<{ id: string, title: string }> }> } | null };
+
+export type ProductReleasesQueryVariables = Exact<{
+  first: number;
+  after: string | null | undefined;
+  searchTerm: string | null | undefined;
+}>;
+
+
+export type ProductReleasesQuery = { productReleases: { totalCount: number, edges: Array<{ cursor: string, node: { id: string, title: string | null, description: string | null, date: any, sections: Array<{ id: string, product: Types.FiligranProduct, shared_at: any, latestVersion: string | null }> } }>, pageInfo: { endCursor: string | null, hasNextPage: boolean } } };
 
 export type ActiveUnfinishedEpicsQueryVariables = Exact<{
   product: Types.FiligranProduct;
@@ -4900,6 +5087,11 @@ export type ActiveUnfinishedEpicsQueryVariables = Exact<{
 
 
 export type ActiveUnfinishedEpicsQuery = { activeUnfinishedEpics: Array<{ id: string, title: string }> };
+
+export type ProductReleaseTeamsChannelsQueryVariables = Exact<{ [key: string]: never; }>;
+
+
+export type ProductReleaseTeamsChannelsQuery = { productReleaseTeamsChannels: Array<{ product: Types.FiligranProduct, url: string | null }> };
 
 export type RegisteredPlatformsListQueryVariables = Exact<{
   input: Types.RegisteredPlatformsInput;
@@ -5552,16 +5744,13 @@ export type UsersWithCapabilitiesInOrganizationQueryVariables = Exact<{
 
 export type UsersWithCapabilitiesInOrganizationQuery = { usersWithCapabilitiesInOrganization: Array<{ id: string, email: string, first_name: string | null, last_name: string | null }> };
 
-export type UsersQueryVariables = Exact<{
+export type UsersForPickerQueryVariables = Exact<{
   first: number;
-  orderBy: Types.UserOrdering;
-  orderMode: Types.OrderingMode;
-  filters: Array<Types.Filter> | Types.Filter | null | undefined;
   searchTerm: string | null | undefined;
 }>;
 
 
-export type UsersQuery = { users: { edges: Array<{ node: { id: string, email: string, status: Types.UserAccountStatus | null } }> } };
+export type UsersForPickerQuery = { users: { edges: Array<{ node: { id: string, email: string } }> } };
 
 export type PendingUsersQueryVariables = Exact<{
   first: number;
@@ -6272,6 +6461,7 @@ export const ProductReleaseSectionFieldsFragmentDoc = new TypedDocumentString(`
   product
   description
   shared_at
+  latestVersion
   epics {
     ...ProductReleaseEpicFields
   }
@@ -6283,6 +6473,9 @@ export const ProductReleaseSectionFieldsFragmentDoc = new TypedDocumentString(`
 export const ProductReleaseFieldsFragmentDoc = new TypedDocumentString(`
     fragment ProductReleaseFields on ProductRelease {
   id
+  title
+  description
+  date
   sections {
     ...ProductReleaseSectionFields
   }
@@ -6296,10 +6489,25 @@ fragment ProductReleaseSectionFields on ProductReleaseSection {
   product
   description
   shared_at
+  latestVersion
   epics {
     ...ProductReleaseEpicFields
   }
 }`, {"fragmentName":"ProductReleaseFields"});
+export const ProductReleaseListFieldsFragmentDoc = new TypedDocumentString(`
+    fragment ProductReleaseListFields on ProductRelease {
+  id
+  title
+  description
+  date
+  sections {
+    id
+    product
+    shared_at
+    latestVersion
+  }
+}
+    `, {"fragmentName":"ProductReleaseListFields"});
 export const RegisteredPlatformDetailsFragmentDoc = new TypedDocumentString(`
     fragment RegisteredPlatformDetails on RegisteredPlatform {
   id
@@ -10755,6 +10963,131 @@ useInfiniteOrganizationMembersQuery.getKey = (variables: OrganizationMembersQuer
 useInfiniteOrganizationMembersQuery.getRootKey = () => ['OrganizationMembers.infinite'] as const;
 useOrganizationMembersQuery.fetcher = (client: GraphQLClient, variables: OrganizationMembersQueryVariables, headers?: RequestInit['headers']) => fetcher<OrganizationMembersQuery, OrganizationMembersQueryVariables>(client, OrganizationMembersDocument, variables, headers);
 
+export const OrganizationMembersForPickerDocument = new TypedDocumentString(`
+    query OrganizationMembersForPicker($organizationId: OrganizationId!, $first: Int!, $searchTerm: String) {
+  organizationMembers(
+    organizationId: $organizationId
+    first: $first
+    searchTerm: $searchTerm
+  ) {
+    edges {
+      node {
+        id
+        email
+      }
+    }
+  }
+}
+    `);
+
+export const useOrganizationMembersForPickerQuery = <
+      TData = OrganizationMembersForPickerQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: OrganizationMembersForPickerQueryVariables,
+      options?: Omit<UseQueryOptions<OrganizationMembersForPickerQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<OrganizationMembersForPickerQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<OrganizationMembersForPickerQuery, TError, TData>(
+      {
+    queryKey: ['OrganizationMembersForPicker', variables],
+    queryFn: fetcher<OrganizationMembersForPickerQuery, OrganizationMembersForPickerQueryVariables>(client, OrganizationMembersForPickerDocument, variables, headers),
+    ...options
+  }
+    )};
+
+useOrganizationMembersForPickerQuery.getKey = (variables: OrganizationMembersForPickerQueryVariables) => ['OrganizationMembersForPicker', variables];
+useOrganizationMembersForPickerQuery.getRootKey = () => ['OrganizationMembersForPicker'] as const;
+export const useInfiniteOrganizationMembersForPickerQuery = <
+      TData = InfiniteData<OrganizationMembersForPickerQuery>,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: OrganizationMembersForPickerQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<OrganizationMembersForPickerQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<OrganizationMembersForPickerQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useInfiniteQuery<OrganizationMembersForPickerQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? ['OrganizationMembersForPicker.infinite', variables],
+      queryFn: (metaData) => fetcher<OrganizationMembersForPickerQuery, OrganizationMembersForPickerQueryVariables>(client, OrganizationMembersForPickerDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteOrganizationMembersForPickerQuery.getKey = (variables: OrganizationMembersForPickerQueryVariables) => ['OrganizationMembersForPicker.infinite', variables];
+useInfiniteOrganizationMembersForPickerQuery.getRootKey = () => ['OrganizationMembersForPicker.infinite'] as const;
+useOrganizationMembersForPickerQuery.fetcher = (client: GraphQLClient, variables: OrganizationMembersForPickerQueryVariables, headers?: RequestInit['headers']) => fetcher<OrganizationMembersForPickerQuery, OrganizationMembersForPickerQueryVariables>(client, OrganizationMembersForPickerDocument, variables, headers);
+
+export const OrganizationMembersForTrialPickerDocument = new TypedDocumentString(`
+    query OrganizationMembersForTrialPicker($organizationId: OrganizationId!, $first: Int!, $searchTerm: String, $withStatus: Boolean!) {
+  organizationMembers(
+    organizationId: $organizationId
+    first: $first
+    searchTerm: $searchTerm
+  ) {
+    edges {
+      node {
+        id
+        email
+        status @include(if: $withStatus)
+      }
+    }
+  }
+}
+    `);
+
+export const useOrganizationMembersForTrialPickerQuery = <
+      TData = OrganizationMembersForTrialPickerQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: OrganizationMembersForTrialPickerQueryVariables,
+      options?: Omit<UseQueryOptions<OrganizationMembersForTrialPickerQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<OrganizationMembersForTrialPickerQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<OrganizationMembersForTrialPickerQuery, TError, TData>(
+      {
+    queryKey: ['OrganizationMembersForTrialPicker', variables],
+    queryFn: fetcher<OrganizationMembersForTrialPickerQuery, OrganizationMembersForTrialPickerQueryVariables>(client, OrganizationMembersForTrialPickerDocument, variables, headers),
+    ...options
+  }
+    )};
+
+useOrganizationMembersForTrialPickerQuery.getKey = (variables: OrganizationMembersForTrialPickerQueryVariables) => ['OrganizationMembersForTrialPicker', variables];
+useOrganizationMembersForTrialPickerQuery.getRootKey = () => ['OrganizationMembersForTrialPicker'] as const;
+export const useInfiniteOrganizationMembersForTrialPickerQuery = <
+      TData = InfiniteData<OrganizationMembersForTrialPickerQuery>,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: OrganizationMembersForTrialPickerQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<OrganizationMembersForTrialPickerQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<OrganizationMembersForTrialPickerQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useInfiniteQuery<OrganizationMembersForTrialPickerQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? ['OrganizationMembersForTrialPicker.infinite', variables],
+      queryFn: (metaData) => fetcher<OrganizationMembersForTrialPickerQuery, OrganizationMembersForTrialPickerQueryVariables>(client, OrganizationMembersForTrialPickerDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteOrganizationMembersForTrialPickerQuery.getKey = (variables: OrganizationMembersForTrialPickerQueryVariables) => ['OrganizationMembersForTrialPicker.infinite', variables];
+useInfiniteOrganizationMembersForTrialPickerQuery.getRootKey = () => ['OrganizationMembersForTrialPicker.infinite'] as const;
+useOrganizationMembersForTrialPickerQuery.fetcher = (client: GraphQLClient, variables: OrganizationMembersForTrialPickerQueryVariables, headers?: RequestInit['headers']) => fetcher<OrganizationMembersForTrialPickerQuery, OrganizationMembersForTrialPickerQueryVariables>(client, OrganizationMembersForTrialPickerDocument, variables, headers);
+
 export const RegisteredSaasPlatformDataDocument = new TypedDocumentString(`
     query RegisteredSaasPlatformData($input: RegisteredSaasPlatformDataInput!) {
   registeredSaasPlatformData(input: $input) {
@@ -10869,12 +11202,16 @@ fragment ProductReleaseSectionFields on ProductReleaseSection {
   product
   description
   shared_at
+  latestVersion
   epics {
     ...ProductReleaseEpicFields
   }
 }
 fragment ProductReleaseFields on ProductRelease {
   id
+  title
+  description
+  date
   sections {
     ...ProductReleaseSectionFields
   }
@@ -10920,6 +11257,7 @@ fragment ProductReleaseSectionFields on ProductReleaseSection {
   product
   description
   shared_at
+  latestVersion
   epics {
     ...ProductReleaseEpicFields
   }
@@ -10946,6 +11284,164 @@ useUpdateProductReleaseSectionMutation.getKey = () => ['UpdateProductReleaseSect
 useUpdateProductReleaseSectionMutation.getRootKey = () => ['UpdateProductReleaseSection'] as const;
 useUpdateProductReleaseSectionMutation.fetcher = (client: GraphQLClient, variables: UpdateProductReleaseSectionMutationVariables, headers?: RequestInit['headers']) => fetcher<UpdateProductReleaseSectionMutation, UpdateProductReleaseSectionMutationVariables>(client, UpdateProductReleaseSectionDocument, variables, headers);
 
+export const UpdateProductReleaseMarketingDocument = new TypedDocumentString(`
+    mutation UpdateProductReleaseMarketing($id: ID!, $title: String!, $description: String!) {
+  updateProductReleaseMarketing(id: $id, title: $title, description: $description) {
+    id
+    title
+    description
+  }
+}
+    `);
+
+export const useUpdateProductReleaseMarketingMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<UpdateProductReleaseMarketingMutation, TError, UpdateProductReleaseMarketingMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<UpdateProductReleaseMarketingMutation, TError, UpdateProductReleaseMarketingMutationVariables, TContext>(
+      {
+    mutationKey: ['UpdateProductReleaseMarketing'],
+    mutationFn: (variables?: UpdateProductReleaseMarketingMutationVariables) => fetcher<UpdateProductReleaseMarketingMutation, UpdateProductReleaseMarketingMutationVariables>(client, UpdateProductReleaseMarketingDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+useUpdateProductReleaseMarketingMutation.getKey = () => ['UpdateProductReleaseMarketing'];
+useUpdateProductReleaseMarketingMutation.getRootKey = () => ['UpdateProductReleaseMarketing'] as const;
+useUpdateProductReleaseMarketingMutation.fetcher = (client: GraphQLClient, variables: UpdateProductReleaseMarketingMutationVariables, headers?: RequestInit['headers']) => fetcher<UpdateProductReleaseMarketingMutation, UpdateProductReleaseMarketingMutationVariables>(client, UpdateProductReleaseMarketingDocument, variables, headers);
+
+export const PublishProductReleaseDocument = new TypedDocumentString(`
+    mutation PublishProductRelease($id: ID!, $title: String!, $description: String!) {
+  publishProductRelease(id: $id, title: $title, description: $description) {
+    id
+    title
+    description
+  }
+}
+    `);
+
+export const usePublishProductReleaseMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<PublishProductReleaseMutation, TError, PublishProductReleaseMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<PublishProductReleaseMutation, TError, PublishProductReleaseMutationVariables, TContext>(
+      {
+    mutationKey: ['PublishProductRelease'],
+    mutationFn: (variables?: PublishProductReleaseMutationVariables) => fetcher<PublishProductReleaseMutation, PublishProductReleaseMutationVariables>(client, PublishProductReleaseDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+usePublishProductReleaseMutation.getKey = () => ['PublishProductRelease'];
+usePublishProductReleaseMutation.getRootKey = () => ['PublishProductRelease'] as const;
+usePublishProductReleaseMutation.fetcher = (client: GraphQLClient, variables: PublishProductReleaseMutationVariables, headers?: RequestInit['headers']) => fetcher<PublishProductReleaseMutation, PublishProductReleaseMutationVariables>(client, PublishProductReleaseDocument, variables, headers);
+
+export const UploadProductReleaseSectionImageDocument = new TypedDocumentString(`
+    mutation UploadProductReleaseSectionImage($id: ID!, $document: Upload!) {
+  uploadProductReleaseSectionImage(id: $id, document: $document)
+}
+    `);
+
+export const useUploadProductReleaseSectionImageMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<UploadProductReleaseSectionImageMutation, TError, UploadProductReleaseSectionImageMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<UploadProductReleaseSectionImageMutation, TError, UploadProductReleaseSectionImageMutationVariables, TContext>(
+      {
+    mutationKey: ['UploadProductReleaseSectionImage'],
+    mutationFn: (variables?: UploadProductReleaseSectionImageMutationVariables) => fetcher<UploadProductReleaseSectionImageMutation, UploadProductReleaseSectionImageMutationVariables>(client, UploadProductReleaseSectionImageDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+useUploadProductReleaseSectionImageMutation.getKey = () => ['UploadProductReleaseSectionImage'];
+useUploadProductReleaseSectionImageMutation.getRootKey = () => ['UploadProductReleaseSectionImage'] as const;
+useUploadProductReleaseSectionImageMutation.fetcher = (client: GraphQLClient, variables: UploadProductReleaseSectionImageMutationVariables, headers?: RequestInit['headers']) => fetcher<UploadProductReleaseSectionImageMutation, UploadProductReleaseSectionImageMutationVariables>(client, UploadProductReleaseSectionImageDocument, variables, headers);
+
+export const UploadProductReleaseMarketingImageDocument = new TypedDocumentString(`
+    mutation UploadProductReleaseMarketingImage($id: ID!, $document: Upload!) {
+  uploadProductReleaseMarketingImage(id: $id, document: $document)
+}
+    `);
+
+export const useUploadProductReleaseMarketingImageMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<UploadProductReleaseMarketingImageMutation, TError, UploadProductReleaseMarketingImageMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<UploadProductReleaseMarketingImageMutation, TError, UploadProductReleaseMarketingImageMutationVariables, TContext>(
+      {
+    mutationKey: ['UploadProductReleaseMarketingImage'],
+    mutationFn: (variables?: UploadProductReleaseMarketingImageMutationVariables) => fetcher<UploadProductReleaseMarketingImageMutation, UploadProductReleaseMarketingImageMutationVariables>(client, UploadProductReleaseMarketingImageDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+useUploadProductReleaseMarketingImageMutation.getKey = () => ['UploadProductReleaseMarketingImage'];
+useUploadProductReleaseMarketingImageMutation.getRootKey = () => ['UploadProductReleaseMarketingImage'] as const;
+useUploadProductReleaseMarketingImageMutation.fetcher = (client: GraphQLClient, variables: UploadProductReleaseMarketingImageMutationVariables, headers?: RequestInit['headers']) => fetcher<UploadProductReleaseMarketingImageMutation, UploadProductReleaseMarketingImageMutationVariables>(client, UploadProductReleaseMarketingImageDocument, variables, headers);
+
+export const ShareProductReleaseSectionDocument = new TypedDocumentString(`
+    mutation ShareProductReleaseSection($id: ID!) {
+  shareProductReleaseSection(id: $id) {
+    ...ProductReleaseSectionFields
+  }
+}
+    fragment ProductReleaseEpicFields on Epic {
+  id
+  title
+}
+fragment ProductReleaseSectionFields on ProductReleaseSection {
+  id
+  product
+  description
+  shared_at
+  latestVersion
+  epics {
+    ...ProductReleaseEpicFields
+  }
+}`);
+
+export const useShareProductReleaseSectionMutation = <
+      TError = unknown,
+      TContext = unknown
+    >(
+      client: GraphQLClient,
+      options?: UseMutationOptions<ShareProductReleaseSectionMutation, TError, ShareProductReleaseSectionMutationVariables, TContext>,
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useMutation<ShareProductReleaseSectionMutation, TError, ShareProductReleaseSectionMutationVariables, TContext>(
+      {
+    mutationKey: ['ShareProductReleaseSection'],
+    mutationFn: (variables?: ShareProductReleaseSectionMutationVariables) => fetcher<ShareProductReleaseSectionMutation, ShareProductReleaseSectionMutationVariables>(client, ShareProductReleaseSectionDocument, variables, headers)(),
+    ...options
+  }
+    )};
+
+useShareProductReleaseSectionMutation.getKey = () => ['ShareProductReleaseSection'];
+useShareProductReleaseSectionMutation.getRootKey = () => ['ShareProductReleaseSection'] as const;
+useShareProductReleaseSectionMutation.fetcher = (client: GraphQLClient, variables: ShareProductReleaseSectionMutationVariables, headers?: RequestInit['headers']) => fetcher<ShareProductReleaseSectionMutation, ShareProductReleaseSectionMutationVariables>(client, ShareProductReleaseSectionDocument, variables, headers);
+
 export const DraftProductReleaseDocument = new TypedDocumentString(`
     query DraftProductRelease {
   draftProductRelease {
@@ -10961,12 +11457,16 @@ fragment ProductReleaseSectionFields on ProductReleaseSection {
   product
   description
   shared_at
+  latestVersion
   epics {
     ...ProductReleaseEpicFields
   }
 }
 fragment ProductReleaseFields on ProductRelease {
   id
+  title
+  description
+  date
   sections {
     ...ProductReleaseSectionFields
   }
@@ -11016,6 +11516,80 @@ export const useInfiniteDraftProductReleaseQuery = <
 useInfiniteDraftProductReleaseQuery.getKey = (variables?: DraftProductReleaseQueryVariables) => variables === undefined ? ['DraftProductRelease.infinite'] : ['DraftProductRelease.infinite', variables];
 useInfiniteDraftProductReleaseQuery.getRootKey = () => ['DraftProductRelease.infinite'] as const;
 useDraftProductReleaseQuery.fetcher = (client: GraphQLClient, variables?: DraftProductReleaseQueryVariables, headers?: RequestInit['headers']) => fetcher<DraftProductReleaseQuery, DraftProductReleaseQueryVariables>(client, DraftProductReleaseDocument, variables, headers);
+
+export const ProductReleasesDocument = new TypedDocumentString(`
+    query ProductReleases($first: Int!, $after: ID, $searchTerm: String) {
+  productReleases(first: $first, after: $after, searchTerm: $searchTerm) {
+    totalCount
+    edges {
+      cursor
+      node {
+        ...ProductReleaseListFields
+      }
+    }
+    pageInfo {
+      endCursor
+      hasNextPage
+    }
+  }
+}
+    fragment ProductReleaseListFields on ProductRelease {
+  id
+  title
+  description
+  date
+  sections {
+    id
+    product
+    shared_at
+    latestVersion
+  }
+}`);
+
+export const useProductReleasesQuery = <
+      TData = ProductReleasesQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: ProductReleasesQueryVariables,
+      options?: Omit<UseQueryOptions<ProductReleasesQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<ProductReleasesQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<ProductReleasesQuery, TError, TData>(
+      {
+    queryKey: ['ProductReleases', variables],
+    queryFn: fetcher<ProductReleasesQuery, ProductReleasesQueryVariables>(client, ProductReleasesDocument, variables, headers),
+    ...options
+  }
+    )};
+
+useProductReleasesQuery.getKey = (variables: ProductReleasesQueryVariables) => ['ProductReleases', variables];
+useProductReleasesQuery.getRootKey = () => ['ProductReleases'] as const;
+export const useInfiniteProductReleasesQuery = <
+      TData = InfiniteData<ProductReleasesQuery>,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: ProductReleasesQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<ProductReleasesQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<ProductReleasesQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useInfiniteQuery<ProductReleasesQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? ['ProductReleases.infinite', variables],
+      queryFn: (metaData) => fetcher<ProductReleasesQuery, ProductReleasesQueryVariables>(client, ProductReleasesDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteProductReleasesQuery.getKey = (variables: ProductReleasesQueryVariables) => ['ProductReleases.infinite', variables];
+useInfiniteProductReleasesQuery.getRootKey = () => ['ProductReleases.infinite'] as const;
+useProductReleasesQuery.fetcher = (client: GraphQLClient, variables: ProductReleasesQueryVariables, headers?: RequestInit['headers']) => fetcher<ProductReleasesQuery, ProductReleasesQueryVariables>(client, ProductReleasesDocument, variables, headers);
 
 export const ActiveUnfinishedEpicsDocument = new TypedDocumentString(`
     query ActiveUnfinishedEpics($product: FiligranProduct!) {
@@ -11072,6 +11646,60 @@ export const useInfiniteActiveUnfinishedEpicsQuery = <
 useInfiniteActiveUnfinishedEpicsQuery.getKey = (variables: ActiveUnfinishedEpicsQueryVariables) => ['ActiveUnfinishedEpics.infinite', variables];
 useInfiniteActiveUnfinishedEpicsQuery.getRootKey = () => ['ActiveUnfinishedEpics.infinite'] as const;
 useActiveUnfinishedEpicsQuery.fetcher = (client: GraphQLClient, variables: ActiveUnfinishedEpicsQueryVariables, headers?: RequestInit['headers']) => fetcher<ActiveUnfinishedEpicsQuery, ActiveUnfinishedEpicsQueryVariables>(client, ActiveUnfinishedEpicsDocument, variables, headers);
+
+export const ProductReleaseTeamsChannelsDocument = new TypedDocumentString(`
+    query ProductReleaseTeamsChannels {
+  productReleaseTeamsChannels {
+    product
+    url
+  }
+}
+    `);
+
+export const useProductReleaseTeamsChannelsQuery = <
+      TData = ProductReleaseTeamsChannelsQuery,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables?: ProductReleaseTeamsChannelsQueryVariables,
+      options?: Omit<UseQueryOptions<ProductReleaseTeamsChannelsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<ProductReleaseTeamsChannelsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useQuery<ProductReleaseTeamsChannelsQuery, TError, TData>(
+      {
+    queryKey: variables === undefined ? ['ProductReleaseTeamsChannels'] : ['ProductReleaseTeamsChannels', variables],
+    queryFn: fetcher<ProductReleaseTeamsChannelsQuery, ProductReleaseTeamsChannelsQueryVariables>(client, ProductReleaseTeamsChannelsDocument, variables, headers),
+    ...options
+  }
+    )};
+
+useProductReleaseTeamsChannelsQuery.getKey = (variables?: ProductReleaseTeamsChannelsQueryVariables) => variables === undefined ? ['ProductReleaseTeamsChannels'] : ['ProductReleaseTeamsChannels', variables];
+useProductReleaseTeamsChannelsQuery.getRootKey = () => ['ProductReleaseTeamsChannels'] as const;
+export const useInfiniteProductReleaseTeamsChannelsQuery = <
+      TData = InfiniteData<ProductReleaseTeamsChannelsQuery>,
+      TError = unknown
+    >(
+      client: GraphQLClient,
+      variables: ProductReleaseTeamsChannelsQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<ProductReleaseTeamsChannelsQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<ProductReleaseTeamsChannelsQuery, TError, TData>['queryKey'] },
+      headers?: RequestInit['headers']
+    ) => {
+    
+    return useInfiniteQuery<ProductReleaseTeamsChannelsQuery, TError, TData>(
+      (() => {
+    const { queryKey: optionsQueryKey, ...restOptions } = options;
+    return {
+      queryKey: optionsQueryKey ?? variables === undefined ? ['ProductReleaseTeamsChannels.infinite'] : ['ProductReleaseTeamsChannels.infinite', variables],
+      queryFn: (metaData) => fetcher<ProductReleaseTeamsChannelsQuery, ProductReleaseTeamsChannelsQueryVariables>(client, ProductReleaseTeamsChannelsDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      ...restOptions
+    }
+  })()
+    )};
+
+useInfiniteProductReleaseTeamsChannelsQuery.getKey = (variables?: ProductReleaseTeamsChannelsQueryVariables) => variables === undefined ? ['ProductReleaseTeamsChannels.infinite'] : ['ProductReleaseTeamsChannels.infinite', variables];
+useInfiniteProductReleaseTeamsChannelsQuery.getRootKey = () => ['ProductReleaseTeamsChannels.infinite'] as const;
+useProductReleaseTeamsChannelsQuery.fetcher = (client: GraphQLClient, variables?: ProductReleaseTeamsChannelsQueryVariables, headers?: RequestInit['headers']) => fetcher<ProductReleaseTeamsChannelsQuery, ProductReleaseTeamsChannelsQueryVariables>(client, ProductReleaseTeamsChannelsDocument, variables, headers);
 
 export const RegisteredPlatformsListDocument = new TypedDocumentString(`
     query RegisteredPlatformsList($input: RegisteredPlatformsInput!) {
@@ -14714,70 +15342,63 @@ useInfiniteUsersWithCapabilitiesInOrganizationQuery.getKey = (variables: UsersWi
 useInfiniteUsersWithCapabilitiesInOrganizationQuery.getRootKey = () => ['UsersWithCapabilitiesInOrganization.infinite'] as const;
 useUsersWithCapabilitiesInOrganizationQuery.fetcher = (client: GraphQLClient, variables: UsersWithCapabilitiesInOrganizationQueryVariables, headers?: RequestInit['headers']) => fetcher<UsersWithCapabilitiesInOrganizationQuery, UsersWithCapabilitiesInOrganizationQueryVariables>(client, UsersWithCapabilitiesInOrganizationDocument, variables, headers);
 
-export const UsersDocument = new TypedDocumentString(`
-    query Users($first: Int!, $orderBy: UserOrdering!, $orderMode: OrderingMode!, $filters: [Filter!], $searchTerm: String) {
-  users(
-    first: $first
-    orderBy: $orderBy
-    orderMode: $orderMode
-    filters: $filters
-    searchTerm: $searchTerm
-  ) {
+export const UsersForPickerDocument = new TypedDocumentString(`
+    query UsersForPicker($first: Int!, $searchTerm: String) {
+  users(first: $first, orderBy: email, orderMode: asc, searchTerm: $searchTerm) {
     edges {
       node {
         id
         email
-        status
       }
     }
   }
 }
     `);
 
-export const useUsersQuery = <
-      TData = UsersQuery,
+export const useUsersForPickerQuery = <
+      TData = UsersForPickerQuery,
       TError = unknown
     >(
       client: GraphQLClient,
-      variables: UsersQueryVariables,
-      options?: Omit<UseQueryOptions<UsersQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<UsersQuery, TError, TData>['queryKey'] },
+      variables: UsersForPickerQueryVariables,
+      options?: Omit<UseQueryOptions<UsersForPickerQuery, TError, TData>, 'queryKey'> & { queryKey?: UseQueryOptions<UsersForPickerQuery, TError, TData>['queryKey'] },
       headers?: RequestInit['headers']
     ) => {
     
-    return useQuery<UsersQuery, TError, TData>(
+    return useQuery<UsersForPickerQuery, TError, TData>(
       {
-    queryKey: ['Users', variables],
-    queryFn: fetcher<UsersQuery, UsersQueryVariables>(client, UsersDocument, variables, headers),
+    queryKey: ['UsersForPicker', variables],
+    queryFn: fetcher<UsersForPickerQuery, UsersForPickerQueryVariables>(client, UsersForPickerDocument, variables, headers),
     ...options
   }
     )};
 
-useUsersQuery.getKey = (variables: UsersQueryVariables) => ['Users', variables];
-useUsersQuery.getRootKey = () => ['Users'] as const;
-export const useInfiniteUsersQuery = <
-      TData = InfiniteData<UsersQuery>,
+useUsersForPickerQuery.getKey = (variables: UsersForPickerQueryVariables) => ['UsersForPicker', variables];
+useUsersForPickerQuery.getRootKey = () => ['UsersForPicker'] as const;
+export const useInfiniteUsersForPickerQuery = <
+      TData = InfiniteData<UsersForPickerQuery>,
       TError = unknown
     >(
       client: GraphQLClient,
-      variables: UsersQueryVariables,
-      options: Omit<UseInfiniteQueryOptions<UsersQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<UsersQuery, TError, TData>['queryKey'] },
+      variables: UsersForPickerQueryVariables,
+      options: Omit<UseInfiniteQueryOptions<UsersForPickerQuery, TError, TData>, 'queryKey'> & { queryKey?: UseInfiniteQueryOptions<UsersForPickerQuery, TError, TData>['queryKey'] },
       headers?: RequestInit['headers']
     ) => {
     
-    return useInfiniteQuery<UsersQuery, TError, TData>(
+    return useInfiniteQuery<UsersForPickerQuery, TError, TData>(
       (() => {
     const { queryKey: optionsQueryKey, ...restOptions } = options;
     return {
-      queryKey: optionsQueryKey ?? ['Users.infinite', variables],
-      queryFn: (metaData) => fetcher<UsersQuery, UsersQueryVariables>(client, UsersDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
+      queryKey: optionsQueryKey ?? ['UsersForPicker.infinite', variables],
+      queryFn: (metaData) => fetcher<UsersForPickerQuery, UsersForPickerQueryVariables>(client, UsersForPickerDocument, {...variables, ...(metaData.pageParam ?? {})}, headers)(),
       ...restOptions
     }
   })()
     )};
 
-useInfiniteUsersQuery.getKey = (variables: UsersQueryVariables) => ['Users.infinite', variables];
-useInfiniteUsersQuery.getRootKey = () => ['Users.infinite'] as const;
-useUsersQuery.fetcher = (client: GraphQLClient, variables: UsersQueryVariables, headers?: RequestInit['headers']) => fetcher<UsersQuery, UsersQueryVariables>(client, UsersDocument, variables, headers);
+useInfiniteUsersForPickerQuery.getKey = (variables: UsersForPickerQueryVariables) => ['UsersForPicker.infinite', variables];
+useInfiniteUsersForPickerQuery.getRootKey = () => ['UsersForPicker.infinite'] as const;
+useUsersForPickerQuery.fetcher = (client: GraphQLClient, variables: UsersForPickerQueryVariables, headers?: RequestInit['headers']) => fetcher<UsersForPickerQuery, UsersForPickerQueryVariables>(client, UsersForPickerDocument, variables, headers);
 
 export const PendingUsersDocument = new TypedDocumentString(`
     query PendingUsers($first: Int!, $after: ID, $orderBy: UserOrdering!, $orderMode: OrderingMode!, $filters: [Filter!], $searchTerm: String) {

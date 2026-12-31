@@ -132,11 +132,18 @@ type Query {
   ): OrganizationMemberConnection!
   me: User
   usersWithCapabilitiesInOrganization(input: UsersWithCapabilitiesInOrganizationInput!): [OrganizationMemberContact!]!
+
+  """
+  The users of the selected organization, of every organization for the platform administrator role. Requires
+  ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS on the selected organization, or BYPASS.
+  """
   users(first: Int!, after: ID, orderBy: UserOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [Filter!]): UserConnection!
   pendingUsers(first: Int!, after: ID, orderBy: UserOrdering!, orderMode: OrderingMode!, searchTerm: String, filters: [Filter!]): UserConnection!
   registeredSaasPlatformData(input: RegisteredSaasPlatformDataInput!): SaasPlatformData
   saasManagerPlatforms(first: Int!, after: ID, orderBy: SaasPlatformOrdering!, orderMode: OrderingMode!, searchTerm: String, products: [SaasProduct!], plans: [SaasPlatformPlan!], contractEnds: [SaasPlatformContractEnd!], contractEndRange: SaasPlatformContractEndRangeInput, hubConnections: [SaasPlatformHubConnection!], health: [SaasPlatformHealth!], quickFilter: SaasPlatformQuickFilter): SaasPlatformConnection!
   draftProductRelease: ProductRelease
+  productReleaseTeamsChannels: [ProductReleaseTeamsChannel!]!
+  productReleases(first: Int!, after: ID, searchTerm: String): ProductReleaseConnection!
   openCTIPlatformRegistrationStatus(input: OpenCTIPlatformRegistrationStatusInput!): OpenCTIPlatformRegistrationStatusResponse! @deprecated(reason: "Use `refreshPlatformRegistrationConnectivityStatus` instead. This field is no longer used in the OpenCTI platform due to refactoring and the addition of a version value in the endpoint.")
   isPlatformRegistered(input: IsPlatformRegisteredInput!): IsPlatformRegisteredResponse!
   canUnregisterPlatform(input: CanUnregisterPlatformInput!): CanUnregisterResponse!
@@ -253,6 +260,11 @@ type Mutation {
   contactUs(message: String, platformId: ID, platformIdentifier: PlatformIdentifier, deploymentRequestType: DeploymentRequestDeploymentType): Success!
   createProductRelease: ProductRelease!
   updateProductReleaseSection(id: ID!, description: String!, epicIds: [ID!]!): ProductReleaseSection!
+  uploadProductReleaseSectionImage(id: ID!, document: Upload!): String!
+  uploadProductReleaseMarketingImage(id: ID!, document: Upload!): String!
+  updateProductReleaseMarketing(id: ID!, title: String!, description: String!): ProductRelease!
+  publishProductRelease(id: ID!, title: String!, description: String!): ProductRelease!
+  shareProductReleaseSection(id: ID!): ProductReleaseSection!
   registerPlatform(input: RegisterPlatformInput!): RegistrationResponse!
   unregisterPlatform(input: UnregisterPlatformInput!): Success!
 
@@ -873,6 +885,28 @@ type PublicDocumentSlugInfo {
   updated_at: Date
 }
 
+"""The publisher of a document, with the details the catalog displays."""
+type DocumentUploader implements Node {
+  id: ID!
+  first_name: String
+  last_name: String
+  picture: String
+
+  """
+  Label of the author selector: set for a caller who can edit the document, null otherwise.
+  """
+  email: String
+}
+
+"""
+The organization that publishes a document, with the details the catalog displays.
+"""
+type DocumentUploaderOrganization implements Node {
+  id: ID!
+  name: String!
+  personal_space: Boolean!
+}
+
 """
 /!\ WARNING Do not use this type.
 It exists only to cover cases where we failed to map to a specific Document.
@@ -880,8 +914,8 @@ It exists only to cover cases where we failed to map to a specific Document.
 type DefaultDocument implements Node & Document {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String
   short_description: String
   meta_description: String
@@ -904,8 +938,8 @@ type DefaultDocument implements Node & Document {
 interface Document implements Node {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String
   short_description: String
   meta_description: String
@@ -1122,6 +1156,7 @@ enum NewsFeedItemType {
   RESOURCE_SCENARIO
   BLOG_POST
   GITHUB_RELEASE
+  PRODUCT_RELEASE
 }
 
 enum NewsFeedUtmMedium {
@@ -1134,6 +1169,7 @@ enum NewsFeedUtmContent {
   custom_view
   integration
   playbook
+  product_release
   scenario
   other
 }
@@ -1148,6 +1184,8 @@ enum NewsFeedItemMetadataKey {
   author_names
   read_minutes
   product_version
+  product_versions
+  product_release_id
 }
 
 type NewsFeedItemMetadata {
@@ -1239,6 +1277,12 @@ type OrganizationMember {
   first_name: String
   last_name: String
   capabilities: [OrganizationCapability!]!
+
+  """
+  Requires ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS or MANAGE_PLATFORM_REGISTRATION on the listed organization, or
+  BYPASS. A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+  """
+  status: UserAccountStatus
 }
 
 type OrganizationMemberEdge {
@@ -1299,19 +1343,51 @@ type User implements Node {
   first_name: String
   last_name: String
   picture: String
+
+  """
+  Visible to the user themselves, to a reader with BYPASS, or to one with ADMINISTRATE_ORGANIZATION or MANAGE_ACCESS
+  on their selected organization when the user is a member of it.
+  A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+  """
   country: String
   selected_language: String
+
+  """
+  Same access rule as User.country, except that reading one's own account gives no access by itself.
+  """
   disabled: Boolean
+
+  """Same access rule as User.country."""
   selected_organization_id: OrganizationId
+
+  """Same access rule as User.country."""
   organizations: [Organization!]
+
+  """Same access rule as User.country."""
   organization_capabilities: [OrganizationCapabilities!]
+
+  """Same access rule as User.country."""
   capabilities: [Capability!]
+
+  """Same access rule as User.country."""
   roles_portal: [RolePortal!]
+
+  """Same access rule as User.country."""
   selected_org_capabilities: [OrganizationCapability!]
+
+  """Same access rule as User.disabled."""
   last_login: Date
+
+  """Same access rule as User.country."""
   pending_organization_id: OrganizationId
+
+  """Same access rule as User.disabled."""
   status: UserAccountStatus
+
+  """Same access rule as User.disabled."""
   invitation_date: Date
+
+  """Same access rule as User.country."""
   has_replied_satisfaction: HasRepliedSatisfaction
 }
 
@@ -1600,7 +1676,24 @@ type ProductReleaseSection implements Node {
   product: FiligranProduct!
   description: String!
   shared_at: Date
+  latestVersion: String
   epics: [Epic!]!
+}
+
+type ProductReleaseTeamsChannel {
+  product: FiligranProduct!
+  url: String
+}
+
+type ProductReleaseEdge {
+  cursor: String!
+  node: ProductRelease!
+}
+
+type ProductReleaseConnection {
+  totalCount: Int!
+  edges: [ProductReleaseEdge!]!
+  pageInfo: PageInfo!
 }
 
 enum PlatformConfigurationStatus {
@@ -2274,8 +2367,8 @@ enum ManifestType {
 type OpenAEVScenario implements Document & Node {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2299,8 +2392,8 @@ type OpenAEVScenario implements Document & Node {
 type CustomDashboard implements Document & Node {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2324,8 +2417,8 @@ type CustomDashboard implements Document & Node {
 type CustomView implements Document & Node {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2359,8 +2452,8 @@ enum IntegrationType {
 interface Integration implements Node & Document {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2390,8 +2483,8 @@ interface Integration implements Node & Document {
 type IntegrationHack implements Node & Document & Integration {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2421,8 +2514,8 @@ type IntegrationHack implements Node & Document & Integration {
 type CsvFeed implements Node & Document & Integration {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2453,8 +2546,8 @@ type CsvFeed implements Node & Document & Integration {
 type Connector implements Node & Document & Integration {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2493,8 +2586,8 @@ type Connector implements Node & Document & Integration {
 type TaxiiFeed implements Node & Document & Integration {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2525,8 +2618,8 @@ type TaxiiFeed implements Node & Document & Integration {
 type RssFeed implements Node & Document & Integration {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2557,8 +2650,8 @@ type RssFeed implements Node & Document & Integration {
 type Stream implements Node & Document & Integration {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2589,8 +2682,8 @@ type Stream implements Node & Document & Integration {
 type ThirdPartyIntegration implements Node & Document & Integration {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2623,8 +2716,8 @@ type ThirdPartyIntegration implements Node & Document & Integration {
 type OpenCTIPlaybook implements Document & Node {
   id: ID!
   type: String!
-  uploader: User
-  uploader_organization: Organization
+  uploader: DocumentUploader
+  uploader_organization: DocumentUploaderOrganization
   name: String!
   short_description: String
   meta_description: String
@@ -2752,7 +2845,7 @@ input OneClickDeployInput {
   platform_identifier: PlatformIdentifier!
   service_instance_id: ServiceInstanceId!
   resource_id: DocumentId!
-  resource_title: String!
+  resource_title: String @deprecated(reason: "Ignored: the title is read from the document")
   platform_service_instance_id: ID!
 }
 
@@ -2965,6 +3058,7 @@ enum PortalCapability {
   MANAGE_SAAS_MANAGER_INSTANCES
   READ_SAAS_METRICS
   READ_ORGANIZATION_MEMBERS
+  READ_PRODUCT_RELEASE_IMAGES
 }
 
 enum OrganizationCapability {

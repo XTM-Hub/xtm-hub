@@ -50,6 +50,17 @@ export const blogpostProductMapping: Record<
   [FiligranProduct.Openaev]: PlatformIdentifier.Openaev,
 };
 
+export type ProductReleaseNewsFeedProduct =
+  FiligranProduct.Opencti | FiligranProduct.Openaev;
+
+export const productReleaseNewsFeedProductMapping: Record<
+  ProductReleaseNewsFeedProduct,
+  PlatformIdentifier
+> = {
+  [FiligranProduct.Opencti]: PlatformIdentifier.Opencti,
+  [FiligranProduct.Openaev]: PlatformIdentifier.Openaev,
+};
+
 // GitHub repository (owner/name) of the releases of each product that gets a GITHUB_RELEASE item
 export const githubReleaseRepositoryMapping: Partial<
   Record<PlatformIdentifier, string>
@@ -63,18 +74,21 @@ export const githubReleaseRepositoryMapping: Partial<
 export const NEWS_FEED_INTERNAL_METADATA_KEYS: NewsFeedItemMetadataKey[] = [
   NewsFeedItemMetadataKey.DocumentId,
   NewsFeedItemMetadataKey.BlogPostSlug,
+  NewsFeedItemMetadataKey.ProductReleaseId,
 ];
 
 export const NEWS_FEED_UTM_MEDIUM = NewsFeedUtmMedium.Newsfeed;
 export const NEWS_FEED_UTM_CAMPAIGN_FALLBACK = 'hub_resources';
 export const NEWS_FEED_UTM_CAMPAIGN_BLOG_POST = 'blog_posts';
+export const NEWS_FEED_UTM_CAMPAIGN_PRODUCT_RELEASE = 'product_releases';
 export const NEWS_FEED_UTM_CONTENT_FALLBACK = NewsFeedUtmContent.Other;
 
-// The Hub resource types fall back to hub_resources: a blog post is not a Hub resource
+// The Hub resource types fall back to hub_resources: blog posts and product releases are not Hub resources
 export const newsFeedUtmCampaignMapping: Partial<
   Record<NewsFeedItemType, string>
 > = {
   [NewsFeedItemType.BlogPost]: NEWS_FEED_UTM_CAMPAIGN_BLOG_POST,
+  [NewsFeedItemType.ProductRelease]: NEWS_FEED_UTM_CAMPAIGN_PRODUCT_RELEASE,
 };
 
 // Typed with the GraphQL NewsFeedUtmContent enum: a value the schema does not know is a compile error, instead of a
@@ -83,6 +97,7 @@ export const newsFeedUtmContentMapping: Partial<
   Record<NewsFeedItemType, NewsFeedUtmContent>
 > = {
   [NewsFeedItemType.BlogPost]: NewsFeedUtmContent.BlogPosts,
+  [NewsFeedItemType.ProductRelease]: NewsFeedUtmContent.ProductRelease,
   [NewsFeedItemType.ResourceCustomDashboard]:
     NewsFeedUtmContent.CustomDashboard,
   [NewsFeedItemType.ResourceCustomView]: NewsFeedUtmContent.CustomView,

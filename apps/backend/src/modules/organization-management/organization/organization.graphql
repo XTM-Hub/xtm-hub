@@ -43,6 +43,11 @@ type OrganizationMember {
   first_name: String
   last_name: String
   capabilities: [OrganizationCapability!]!
+  """
+  Requires ADMINISTRATE_ORGANIZATION, MANAGE_ACCESS or MANAGE_PLATFORM_REGISTRATION on the listed organization, or
+  BYPASS. A refused read answers null and adds a ForbiddenAccess error, without failing the whole query.
+  """
+  status: UserAccountStatus
 }
 
 type OrganizationMemberEdge {

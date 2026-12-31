@@ -5,7 +5,7 @@ paths:
 
 # Backend Instructions (`apps/backend`)
 
-Express 5 + Apollo Server + GraphQL + Knex + PostgreSQL + Elasticsearch + Silo (S3). Dev port **4002**.
+Express 5 + Apollo Server + GraphQL + Knex + PostgreSQL + Elasticsearch + RustFS (S3). Dev port **4002**.
 
 ## Commands
 
@@ -24,7 +24,7 @@ Run from `apps/backend` (or `yarn workspace @xtm-hub/backend <script>`).
 
 Prefer the narrowest command that covers your change. Use `yarn test:ci` before opening a pull request.
 
-Tests need PostgreSQL and Silo (S3) running (`docker compose -f xtm-hub-dev/docker-compose.yml up`). Vitest runs with
+Tests need PostgreSQL and RustFS (S3) running (`docker compose -f xtm-hub-dev/docker-compose.yml up`). Vitest runs with
 `fileParallelism: false` and hits a real `test_database` when `VITEST_MODE=true`.
 
 ## Layout
@@ -56,6 +56,10 @@ Module domains: `organization-management`, `service`, `service-link`, `deploymen
 Each module directory holds `<name>.graphql` (schema), `<name>.resolver.ts` (resolvers), `<name>.app.ts`
 (orchestration / business rules) and `<name>.domain.ts` (Knex data access). Keep resolvers thin — they validate and
 delegate to the app layer; keep the app layer free of raw Knex queries — it delegates those to the domain layer.
+In new domain code, return plain rows (the Kanel types, plus the columns the query adds) and take plain arguments: the
+GraphQL-facing shapes (`__typename` models, Connection and Edge types, generated argument types) are declared in the
+app layer: models as in `feature-voting.app.ts`, Connection types as in `product-release.app.ts`. Importing a
+generated enum stays fine.
 Optional siblings as needed: `<name>.dataloader.ts`, `<name>.helper.ts`, `<name>.security.ts`.
 
 Adding a module:
@@ -115,11 +119,14 @@ A new key in a GraphQL filter enum changes nothing on its own, except for the en
 ### Ordering
 
 `paginate` never uses the `orderBy` of a request as a column name either. `ORDER_ALLOW_LISTS` in `knexfile.ts` lists, per
-table, the value of its GraphQL ordering enum mapped to the column it sorts, qualified with the table (or the alias the
-query gives a join). `paginate` takes the **enum value** as `orderBy`, not a column — a caller does not map or prefix it —
-and refuses any other value with `INVALID_ORDER_BY` (a client error) before the query is built; a table with no list
-refuses every `orderBy`. **A new ordering value is not usable until it is added to the list of its table**, and its column
-must exist in the query (add the join in the domain). The two queries backed by `User` sort on the same columns, so they share one list.
+table, the value of its GraphQL ordering enum (or, for a query with no ordering argument, a constant exported from
+`knexfile.ts`, as `PRODUCT_RELEASE_PUBLICATION_ORDERING`) mapped to the column it sorts, qualified with the table (or the
+alias the query gives a join). `paginate` takes that **key** as `orderBy`, not a column — a caller does not map or prefix
+it — and refuses any other value with `INVALID_ORDER_BY` (a client error) before the query is built; a table with no
+list refuses every `orderBy`. **A new ordering value is not usable until it is added to the list of its table**, and its
+column must exist in the query (add the join in the domain). The two queries backed by `User` sort on the same columns, so they
+share one list. An entry may carry `tieBreak` columns, sorted in the same direction after it, for a list paged by offset
+whose sorted value can repeat.
 A query that orders without `paginate` (the SaaS manager instances query) is outside this list: never feed it a request value as a column.
 
 ### Free-text search
@@ -157,9 +164,15 @@ real server.
 `node-config` reads `config/*.json` (`default`, `development`, `production`, `staging`, `local`). Environment
 variables map through `config/custom-environment-variables.json`:
 `DATABASE_HOST`, `DATABASE_PORT`, `DATABASE_USER`, `DATABASE_PASSWORD`, `DATABASE_BASE`, `ADMIN_EMAIL`,
-`ADMIN_PASSWORD`, `MINIO_ENDPOINT`, `MINIO_PORT`, `MINIO_ACCESS_KEY`, `MINIO_SECRET_KEY`, `MINIO_BUCKET_NAME`,
-`MINIO_USE_SSL`, `ELASTIC_HOST`, `ELASTIC_PORT`, `ELASTIC_INDEX_PREFIX`, `ELASTIC_ENGINE_CLIENT`,
+`ADMIN_PASSWORD`, `S3_ENDPOINT`, `S3_PORT`, `S3_ACCESS_KEY`, `S3_SECRET_KEY`, `S3_BUCKET_NAME`, `S3_REGION`,
+`S3_USE_SSL`, `ELASTIC_HOST`, `ELASTIC_PORT`, `ELASTIC_INDEX_PREFIX`, `ELASTIC_ENGINE_CLIENT`,
 `ELASTIC_REQUEST_TIMEOUT`, `NODE_ENV`, `VITEST_MODE`, `DATA_SEEDING`, `SESSION_STORE_TYPE`, `BASE_URL_FRONT`.
+
+The object storage settings (`s3` section) also accept their former `minio` names and `MINIO_*` variables: read them
+with `getStorageConfig` from `src/thirdparty/minio/storage-config.ts`, never `config.get('s3.…')`. A new S3 client takes
+its options from `getS3ClientConfig` in the same file (endpoint, SSL and credentials), as `client.ts` and the clean-up
+script do, instead of rebuilding them. Knex migrations are plain JS outside the bundle and cannot import it: a migration
+that reads them resolves both names with the same rule itself (see `20260119162707_add-integration-feed-url.js`).
 
 Never read `process.env` directly in application code — go through `src/config.ts`.
 
