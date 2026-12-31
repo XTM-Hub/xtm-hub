@@ -1,152 +1,97 @@
-import { NavigationLinkMenu } from '@/components/menu/navigation/shared/NavigationLinks';
 import {
-  ClosedSection,
-  LinkedSection,
-  OpenedSection,
-} from '@/components/menu/navigation/shared/NavigationSections';
-import { findActiveSectionKey } from '@/components/menu/navigation/shared/navigation-path.utils';
+  NavigationHighlightLink,
+  NavigationLink,
+} from '@/components/menu/navigation/shared/NavigationLinks';
+import { renderSection } from '@/components/menu/navigation/shared/NavigationSections';
+import {
+  findActiveSectionKey,
+  isNavigationPathActive,
+} from '@/components/menu/navigation/shared/navigation-path.utils';
 import {
   BottomLink,
   SectionConfig,
 } from '@/components/menu/navigation/shared/navigation.type';
 import { useActiveAccordionItem } from '@/components/menu/navigation/shared/use-active-accordion-item';
-import { Accordion } from '@/components/ui/accordion';
-import { Separator } from '@/components/ui/separator';
-import { useTranslate } from '@/hooks/use-translate';
-import { cn } from '@/lib/utils';
+import { NavbarSeparator, useNavbarCollapsed } from '@filigran/design-system';
 import { usePathname } from 'next/navigation';
 
 interface SharedNavigationProps {
-  open: boolean;
   sections: SectionConfig[];
   bottomLinks: BottomLink[];
   footerSections?: SectionConfig[];
 }
 
+// Only the rows: the landmark is the one of the `Navbar`, or of the `nav` of a mobile sheet.
 export const SharedNavigation = ({
-  open,
   sections,
   bottomLinks,
   footerSections = [],
 }: SharedNavigationProps) => {
-  const t = useTranslate();
   const currentPath = usePathname();
+  const collapsed = useNavbarCollapsed();
+  // One open section per list: opening a section closes the others.
   const [openSection, setOpenSection] = useActiveAccordionItem(
-    findActiveSectionKey(sections, currentPath)
+    findActiveSectionKey(sections, currentPath),
+    collapsed
   );
   const [openFooterSection, setOpenFooterSection] = useActiveAccordionItem(
-    findActiveSectionKey(footerSections, currentPath)
+    findActiveSectionKey(footerSections, currentPath),
+    collapsed
   );
 
+  const renderSections = (
+    list: SectionConfig[],
+    openKey: string,
+    setOpenKey: (update: (previousKey: string) => string) => void
+  ) =>
+    list.map((section) =>
+      renderSection(section, {
+        currentPath,
+        open: openKey === section.key,
+        // A late close of a flyout must not close the one that opened since.
+        onOpenChange: (open) =>
+          setOpenKey((previousKey) =>
+            open ? section.key : previousKey === section.key ? '' : previousKey
+          ),
+      })
+    );
+
   return (
-    <nav
-      aria-label={t('Menu.MainNavigation')}
-      className="flex-1 min-h-0 overflow-y-auto">
-      {open ? (
-        <Accordion
-          type="single"
-          collapsible
-          value={openSection}
-          onValueChange={setOpenSection}
-          className="w-full">
-          {sections.map((section) =>
-            section.href ? (
-              <LinkedSection
-                key={section.key}
-                section={section}
-                open={true}
-              />
-            ) : (
-              <OpenedSection
-                key={section.key}
-                section={section}
-              />
-            )
-          )}
-        </Accordion>
-      ) : (
-        <ul>
-          {sections.map((section) => (
-            <li key={section.key}>
-              {section.href ? (
-                <LinkedSection
-                  section={section}
-                  open={false}
-                />
-              ) : (
-                <ClosedSection section={section} />
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
-
-      <Separator className="my-2" />
-      <ul className="space-y-2 pb-2">
-        {bottomLinks.map((link) => (
-          <li
+    <>
+      {renderSections(sections, openSection, setOpenSection)}
+      <NavbarSeparator />
+      {bottomLinks.map((link) =>
+        link.highlight ? (
+          <NavigationHighlightLink
             key={link.key}
-            className={
-              link.highlight
-                ? cn('pt-2', open ? 'px-4' : 'flex justify-center')
-                : undefined
-            }>
-            <NavigationLinkMenu
-              open={open}
-              href={link.href}
-              icon={link.icon}
-              text={link.label}
-              external={link.external}
-              highlight={link.highlight}
-              analyticsId={link.analyticsId}
-            />
-          </li>
-        ))}
-      </ul>
-
+            href={link.href}
+            icon={link.icon}
+            label={link.label}
+            external={link.external}
+            analyticsId={link.analyticsId}
+          />
+        ) : (
+          <NavigationLink
+            key={link.key}
+            href={link.href}
+            icon={link.icon}
+            label={link.label}
+            external={link.external}
+            active={isNavigationPathActive(currentPath, link.href)}
+            analyticsId={link.analyticsId}
+          />
+        )
+      )}
       {footerSections.length > 0 && (
         <>
-          <Separator className="my-2" />
-          {open ? (
-            <Accordion
-              type="single"
-              collapsible
-              value={openFooterSection}
-              onValueChange={setOpenFooterSection}
-              className="w-full">
-              {footerSections.map((section) =>
-                section.href ? (
-                  <LinkedSection
-                    key={section.key}
-                    section={section}
-                    open={true}
-                  />
-                ) : (
-                  <OpenedSection
-                    key={section.key}
-                    section={section}
-                  />
-                )
-              )}
-            </Accordion>
-          ) : (
-            <ul>
-              {footerSections.map((section) => (
-                <li key={section.key}>
-                  {section.href ? (
-                    <LinkedSection
-                      section={section}
-                      open={false}
-                    />
-                  ) : (
-                    <ClosedSection section={section} />
-                  )}
-                </li>
-              ))}
-            </ul>
+          <NavbarSeparator />
+          {renderSections(
+            footerSections,
+            openFooterSection,
+            setOpenFooterSection
           )}
         </>
       )}
-    </nav>
+    </>
   );
 };

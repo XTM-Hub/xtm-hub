@@ -14,6 +14,7 @@ vi.mock('@/components/menu/navigation/public/PublicNavigation', () => ({
   default: () => (
     <div data-testid="public-navigation">
       <Link href="/en/some-page">Some page</Link>
+      <a aria-disabled="true">Disabled page</a>
     </div>
   ),
 }));
@@ -133,5 +134,39 @@ describe('PublicMobileMenuButton', () => {
     await waitFor(() => {
       expect(screen.queryByTestId('public-navigation')).not.toBeInTheDocument();
     });
+  });
+
+  it('keeps the sheet open when a disabled row without destination is clicked', async () => {
+    const user = userEvent.setup();
+    testRender(<PublicMobileMenuButton visibleServiceSlugs={[]} />);
+
+    await user.click(
+      screen.getByText('Header.OpenMenu').closest('button') ??
+        screen.getByText('Header.OpenMenu')
+    );
+
+    await waitFor(() => {
+      expect(screen.getByTestId('public-navigation')).toBeInTheDocument();
+    });
+
+    await user.click(screen.getByText('Disabled page'));
+
+    expect(screen.getByTestId('public-navigation')).toBeInTheDocument();
+  });
+
+  it('names the navigation landmark of the sheet', async () => {
+    const user = userEvent.setup();
+    testRender(<PublicMobileMenuButton visibleServiceSlugs={[]} />);
+
+    await user.click(
+      screen.getByText('Header.OpenMenu').closest('button') ??
+        screen.getByText('Header.OpenMenu')
+    );
+
+    expect(
+      within(
+        await screen.findByRole('navigation', { name: 'Menu.MainNavigation' })
+      ).getByTestId('public-navigation')
+    ).toBeInTheDocument();
   });
 });

@@ -1,14 +1,14 @@
 import { Page } from '@playwright/test';
 import { expect } from '../fixtures/baseFixtures';
+import NavigationMenu from './navigation-menu.pageModel';
 
 export default class UserPage {
   constructor(private page: Page) {}
 
   async navigateToUserListAdmin() {
-    await this.page
-      .getByRole('button', { name: 'Settings', exact: true })
-      .click();
-    await this.page.getByRole('link', { name: 'Security' }).first().click();
+    await (
+      await new NavigationMenu(this.page).getSettingsLink('Access', 'Security')
+    ).click();
 
     await expect(
       this.page.getByRole('heading', { level: 1 }).locator(':scope.sr-only')

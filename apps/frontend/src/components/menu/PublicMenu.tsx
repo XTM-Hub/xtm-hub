@@ -1,10 +1,8 @@
 'use client';
-import { MenuFooter } from '@/components/menu/MenuFooter';
-import { MenuLogo } from '@/components/menu/MenuLogo';
+
+import { MenuNavbar } from '@/components/menu/MenuNavbar';
 import PublicNavigation from '@/components/menu/navigation/public/PublicNavigation';
-import { cn } from '@/lib/utils';
 import { useLocale } from 'next-intl';
-import { useCallback } from 'react';
 import { useLocalStorage } from 'usehooks-ts';
 
 interface PublicMenuProps {
@@ -18,26 +16,14 @@ const PublicMenu = ({ visibleServiceSlugs }: PublicMenuProps) => {
     true,
     { initializeWithValue: false }
   );
-  const handleOpenMenu = useCallback(() => setOpen((prev) => !prev), [setOpen]);
 
   return (
-    <aside
-      className={cn(
-        'max-sm:hidden z-20 sticky shrink-0 top-0 left-0 flex h-full flex-col overflow-y-auto overflow-x-hidden bg-gradient-default duration-300 ease-in-out',
-        open ? 'w-48' : 'w-14'
-      )}>
-      <MenuLogo href={`/${locale}`} />
-      <div className="flex flex-col flex-1 justify-between min-h-0">
-        <PublicNavigation
-          open={open}
-          visibleServiceSlugs={visibleServiceSlugs}
-        />
-        <MenuFooter
-          open={open}
-          handleOpenMenu={handleOpenMenu}
-        />
-      </div>
-    </aside>
+    <MenuNavbar
+      open={open}
+      onOpenChange={setOpen}
+      logoHref={`/${locale}`}>
+      <PublicNavigation visibleServiceSlugs={visibleServiceSlugs} />
+    </MenuNavbar>
   );
 };
 

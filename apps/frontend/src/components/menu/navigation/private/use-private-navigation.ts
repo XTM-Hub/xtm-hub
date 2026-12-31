@@ -13,6 +13,7 @@ import {
   NavigationConfig,
   SectionConfig,
   SectionLink,
+  SectionLinkGroup,
   SectionSubLink,
 } from '@/components/menu/navigation/shared/navigation.type';
 import { useTranslate } from '@/hooks/use-translate';
@@ -108,81 +109,90 @@ export const usePrivateNavigation = (): NavigationConfig => {
   const selectedOrganizationId = me?.selected_organization_id;
   const canShowUsersEntry = !isPersonalSpace;
   const isBypass = hasCapability?.(PortalCapability.Bypass) ?? false;
-  const accessGroupLabel = tMenuLinks('SettingsAccess');
-  const communityGroupLabel = tMenuLinks('SettingsCommunity');
-  const managementGroupLabel = tMenuLinks('SettingsManagement');
+  const accessGroup: SectionLinkGroup = {
+    label: tMenuLinks('SettingsAccess'),
+    analyticsId: 'nav_settings_access_toggle',
+  };
+  const communityGroup: SectionLinkGroup = {
+    label: tMenuLinks('SettingsCommunity'),
+    analyticsId: 'nav_settings_community_toggle',
+  };
+  const managementGroup: SectionLinkGroup = {
+    label: tMenuLinks('SettingsManagement'),
+    analyticsId: 'nav_settings_management_toggle',
+  };
   const settingsLinksConfig: SettingsLinkConfig[] = [
     {
       href: `/${APP_PATH}/admin/organizations`,
       analyticsId: 'nav_admin_organizations_open',
       label: tMenuLinks('Organization'),
-      group: accessGroupLabel,
+      group: accessGroup,
       restriction: [PortalCapability.ReadOrganizationMembers],
     },
     {
       href: `/${APP_PATH}/admin/parameters`,
       analyticsId: 'nav_admin_parameters_open',
       label: tMenuLinks('Parameters'),
-      group: accessGroupLabel,
+      group: accessGroup,
     },
     {
       href: `/${APP_PATH}/admin/roles`,
       analyticsId: 'nav_admin_roles_open',
       label: tMenuLinks('Roles'),
-      group: accessGroupLabel,
+      group: accessGroup,
       restriction: [PortalCapability.Bypass],
     },
     {
       href: `/${APP_PATH}/admin/user`,
       analyticsId: 'nav_admin_users_open',
       label: tMenuLinks('Security'),
-      group: accessGroupLabel,
+      group: accessGroup,
     },
     {
       href: `/${APP_PATH}/admin/voting-rounds`,
       analyticsId: 'nav_admin_voting_rounds_open',
       label: tMenuLinks('VotingRound'),
-      group: communityGroupLabel,
+      group: communityGroup,
     },
     {
       href: `/${APP_PATH}/admin/news-feed`,
       analyticsId: 'nav_admin_news_feed_open',
       label: tMenuLinks('NewsFeed'),
-      group: communityGroupLabel,
+      group: communityGroup,
       restriction: [PortalCapability.Bypass],
     },
     {
       href: `/${APP_PATH}/admin/competitors`,
       analyticsId: 'nav_admin_competitors_open',
       label: tMenuLinks('Competitors'),
-      group: managementGroupLabel,
+      group: managementGroup,
       restriction: [PortalCapability.ModifyCompetitors],
     },
     {
       href: `/${APP_PATH}/admin/csm-board`,
       analyticsId: 'nav_admin_csm_board_open',
       label: tMenuLinks('CSMBoard'),
-      group: managementGroupLabel,
+      group: managementGroup,
       restriction: [PortalCapability.ReadSaasMetrics],
     },
     {
       href: `/${APP_PATH}/admin/registered-platforms`,
       analyticsId: 'nav_admin_registered_platforms_open',
       label: tMenuLinks('RegisteredPlatforms'),
-      group: managementGroupLabel,
+      group: managementGroup,
       restriction: [PortalCapability.Bypass],
     },
     {
       href: ADMIN_SERVICE_CATALOG_PATH,
       analyticsId: 'nav_admin_services_open',
       label: tMenuLinks('ServiceCatalog'),
-      group: managementGroupLabel,
+      group: managementGroup,
     },
     {
       href: `/${APP_PATH}/admin/manage-trials`,
       analyticsId: 'nav_admin_trials_open',
       label: tMenuLinks('Trials'),
-      group: managementGroupLabel,
+      group: managementGroup,
       restriction: [PortalCapability.ReadTrials],
     },
   ];
@@ -315,7 +325,6 @@ export const usePrivateNavigation = (): NavigationConfig => {
           {
             label: getMyProductLabel(openctiRegisteredPlatforms.length),
             analyticsId: 'nav_my_products_section_toggle',
-            badge: `${openctiRegisteredPlatforms.length}`,
             subLinks: openctiRegisteredPlatforms.map((platform) => ({
               label: platform.title,
               href: `/${APP_PATH}/service/opencti_registration/${platform.serviceInstanceId}`,
@@ -331,7 +340,6 @@ export const usePrivateNavigation = (): NavigationConfig => {
           {
             label: getMyProductLabel(openaevRegisteredPlatforms.length),
             analyticsId: 'nav_my_products_section_toggle',
-            badge: `${openaevRegisteredPlatforms.length}`,
             subLinks: openaevRegisteredPlatforms.map((platform) => ({
               label: platform.title,
               href: `/${APP_PATH}/service/openaev_registration/${platform.serviceInstanceId}`,
@@ -347,7 +355,6 @@ export const usePrivateNavigation = (): NavigationConfig => {
           {
             label: getMyProductLabel(xtmoneRegisteredPlatforms.length),
             analyticsId: 'nav_my_products_section_toggle',
-            badge: `${xtmoneRegisteredPlatforms.length}`,
             subLinks: xtmoneRegisteredPlatforms.map((platform) => ({
               label: platform.title,
               href: `/${APP_PATH}/service/xtmone_registration/${platform.serviceInstanceId}`,
@@ -459,7 +466,7 @@ export const usePrivateNavigation = (): NavigationConfig => {
           external: true,
           analyticsId: 'nav_product_about_open',
         },
-        { label: tMenu('AICatalog'), badge: tMenu('ComingSoon') },
+        { label: tMenu('AICatalog') },
       ],
     },
     {
@@ -474,7 +481,6 @@ export const usePrivateNavigation = (): NavigationConfig => {
           label: tMenu('About'),
           external: true,
           analyticsId: 'nav_product_about_open',
-          badge: tMenu('ComingSoon'),
         },
       ],
     },

@@ -4,20 +4,15 @@ import { SharedNavigation } from '@/components/menu/navigation/shared/SharedNavi
 import { usePublicNavigation } from './use-public-navigation';
 
 interface PublicNavigationProps {
-  open: boolean;
   visibleServiceSlugs: string[];
 }
 
-const PublicNavigation = ({
-  open,
-  visibleServiceSlugs,
-}: PublicNavigationProps) => {
+const PublicNavigation = ({ visibleServiceSlugs }: PublicNavigationProps) => {
   const { sections, bottomLinks, footerSections } =
     usePublicNavigation(visibleServiceSlugs);
 
   return (
     <SharedNavigation
-      open={open}
       sections={sections}
       bottomLinks={bottomLinks}
       footerSections={footerSections}

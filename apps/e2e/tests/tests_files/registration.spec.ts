@@ -74,10 +74,11 @@ test.describe('Registration', () => {
 
       await homePage.navigateTo();
       await waitForReactIdle(page);
-      await page.getByRole('button', { name: 'OpenAEV' }).click();
-      await page.getByRole('button', { name: 'My product' }).click();
       await expect(
-        page.getByRole('link', { name: 'Open AEV Instance', exact: true })
+        await new NavigationMenu(page).getMyProductLink(
+          'OpenAEV',
+          'Open AEV Instance'
+        )
       ).toBeVisible();
     });
   });
@@ -117,10 +118,11 @@ test.describe('Registration', () => {
 
       await homePage.navigateTo();
       await waitForReactIdle(page);
-      await page.getByRole('button', { name: 'OpenCTI' }).click();
-      await page.getByRole('button', { name: 'My product' }).click();
       await expect(
-        page.getByRole('link', { name: 'Open CTI Instance', exact: true })
+        await new NavigationMenu(page).getMyProductLink(
+          'OpenCTI',
+          'Open CTI Instance'
+        )
       ).toBeVisible();
     });
   });

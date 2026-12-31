@@ -2848,9 +2848,9 @@ __metadata:
   languageName: node
   linkType: hard
 
-"@filigran/design-system@npm:1.16.0":
-  version: 1.16.0
-  resolution: "@filigran/design-system@npm:1.16.0"
+"@filigran/design-system@npm:1.18.0":
+  version: 1.18.0
+  resolution: "@filigran/design-system@npm:1.18.0"
   dependencies:
     "@dnd-kit/core": "npm:^6.3.1"
     "@dnd-kit/sortable": "npm:^10.0.0"
@@ -2891,7 +2891,7 @@ __metadata:
     react-dom: ^19.0.0
   bin:
     filigran-design-system: bin/install-skills.mjs
-  checksum: 10/29938e838039767d277adbaa6df41e8252e3759622dfdff1794c025b41ff6ee7d56439e158328c65a8e1350565b3ec452c0f66ca75afb1481e2dc83ad6c3c1c8
+  checksum: 10/592680692fcb21f052bd6e45861b7bb36d6512de98d19627b5b8a336cc2a099115858572b9dec807cca86f425ac6fdc35897715e89986403cb46fb0f75a98d6a
   languageName: node
   linkType: hard
 
@@ -9758,7 +9758,7 @@ __metadata:
     "@dnd-kit/modifiers": "npm:9.0.0"
     "@dnd-kit/sortable": "npm:10.0.0"
     "@dnd-kit/utilities": "npm:3.2.2"
-    "@filigran/design-system": "npm:1.16.0"
+    "@filigran/design-system": "npm:1.18.0"
     "@filigran/icon": "npm:0.24.3"
     "@graphql-codegen/cli": "catalog:"
     "@graphql-codegen/typescript": "catalog:"

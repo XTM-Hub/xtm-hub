@@ -75,6 +75,12 @@ it lacks a component, is in [`design-system.md`](design-system.md).
   `handleCloseSheet` from `useDialogContext`, never through a direct `setOpen(false)`. The exception is a wrapper that
   renders the form itself, so it cannot call `useDialogContext` (`PlatformUpdateSheet`): its Cancel is `disabled` while
   the save is pending.
+- Left menu: the design system `Navbar`, `NavbarLogo`, `NavbarItem` and `NavbarSubmenu` (`src/components/menu/`). A
+  top-level link is `NavbarItem asChild` around a next `Link`, and an internal row of a submenu uses `to` with
+  `linkComponent={NavigationNextLink}` (the Next link adapter), never a bare `to`, which reloads the page. Rows and
+  nested submenus are built by render functions (`renderSection`, `renderSubLink`), not wrapper components: the
+  collapsed flyout recognises `NavbarSubmenu` children by type. "Coming soon" is not rendered, and a link-less entry is
+  a `disabled` row.
 - Styling: TailwindCSS 4, themed by `@filigran/design-system/tokens/theme.css`, imported in `styles/globals.css`
 - Forms: `react-hook-form` + `zod` (v4)
 - Markdown: form fields use the design system `MarkdownField` with `MarkdownRenderer` as `renderPreview`; the parser stays `@uiw/react-md-editor`

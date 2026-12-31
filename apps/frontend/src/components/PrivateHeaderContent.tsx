@@ -146,7 +146,11 @@ export const PrivateHeaderContent = ({
               </SheetHeader>
               <div className="flex flex-col h-full">
                 <div>
-                  <PrivateNavigation open={true} />
+                  <nav
+                    aria-label={t('Menu.MainNavigation')}
+                    className="flex flex-col">
+                    <PrivateNavigation />
+                  </nav>
                   <Separator className="my-2" />
                   <div className="flex flex-col gap-3 pl-5">
                     <HeaderOrganizationSwitcher fitContainer />
