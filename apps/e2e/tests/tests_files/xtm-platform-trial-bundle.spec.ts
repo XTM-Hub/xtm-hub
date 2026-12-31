@@ -1,3 +1,4 @@
+import type { Locator } from '@playwright/test';
 import { expect, test } from '../fixtures/baseFixtures';
 import { ADMIN_USER, PLATFORM_ORGANIZATION_UUID } from '../db-utils/const';
 import {
@@ -133,6 +134,72 @@ test.describe('XTM Platform bundle trial', () => {
       await expect(
         page.getByRole('link', { name: 'Manage users' })
       ).toBeVisible();
+    });
+
+    await test.step('The product role reminder opens from the page and above the add trial user dialog', async () => {
+      await page.getByRole('link', { name: 'Manage users' }).click();
+      await expect(
+        page.getByRole('heading', {
+          name: 'Manage your team on XTM Platform trial',
+        })
+      ).toBeVisible();
+
+      const pageTrigger = page.getByRole('button', { name: 'See roles' });
+      const roleDrawer = page.getByRole('dialog', {
+        name: 'Product role reminder',
+      });
+      // The design system moves focus onto the drawer panel once Radix has
+      // mounted it as the top layer. A key or a click sent before that would
+      // dismiss the dialog behind it too, or be ignored, so every open waits
+      // for the focus before acting on the drawer
+      const openRoleDrawer = async (trigger: Locator) => {
+        await trigger.click();
+        await expect(roleDrawer).toBeFocused();
+      };
+      await openRoleDrawer(pageTrigger);
+      await expect(roleDrawer.getByText('OpenCTI roles')).toBeVisible();
+      await expect(roleDrawer.getByText('OpenAEV roles')).toBeVisible();
+      await expect(roleDrawer.getByText('XTM One roles')).toBeVisible();
+
+      // Escape closes the drawer and focus returns to its trigger
+      await page.keyboard.press('Escape');
+      await expect(roleDrawer).toBeHidden();
+      await expect(pageTrigger).toBeFocused();
+
+      await page.getByRole('button', { name: 'Add trial user' }).click();
+      const addDialog = page.getByRole('dialog', { name: 'Add trial user' });
+      await expect(addDialog).toBeVisible();
+      const email = addDialog.getByRole('combobox', { name: 'Add email' });
+      await email.fill('role.reminder@filigran.io');
+
+      const dialogTrigger = addDialog.getByRole('button', {
+        name: 'See roles',
+      });
+      await openRoleDrawer(dialogTrigger);
+      // The drawer sits above the dialog: its own controls are clickable
+      await roleDrawer.getByRole('button', { name: 'Close' }).click();
+      await expect(roleDrawer).toBeHidden();
+      await expect(addDialog).toBeVisible();
+      await expect(dialogTrigger).toBeFocused();
+
+      // Escape closes the drawer only, the form keeps what was typed
+      await openRoleDrawer(dialogTrigger);
+      await page.keyboard.press('Escape');
+      await expect(roleDrawer).toBeHidden();
+      await expect(addDialog).toBeVisible();
+      await expect(email).toHaveValue('role.reminder@filigran.io');
+
+      // A click on the overlay closes the drawer only
+      await openRoleDrawer(dialogTrigger);
+      await page
+        .locator('.fds-drawer-overlay-motion')
+        .click({ position: { x: 5, y: 5 } });
+      await expect(roleDrawer).toBeHidden();
+      await expect(addDialog).toBeVisible();
+      await expect(email).toHaveValue('role.reminder@filigran.io');
+
+      await addDialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(addDialog).toBeHidden();
     });
 
     await test.step('Once the trial is over, the user gets the expired panel', async () => {

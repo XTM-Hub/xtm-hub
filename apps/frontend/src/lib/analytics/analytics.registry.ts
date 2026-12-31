@@ -389,6 +389,9 @@ export const ANALYTICS_ELEMENT_IDS = {
   organization_workspaces_open: { action: 'Show workspace choices' },
 
   platform_admin_contact: { action: 'Ask admin to connect a platform' },
+  platform_connected_product_open: {
+    action: 'Open connected product actions',
+  },
   platform_connected_products_open: { action: 'Open connected products menu' },
   platform_connection_confirm: { action: 'Confirm platform connection' },
   platform_connection_delete: { action: 'Disconnect platform' },
@@ -578,6 +581,7 @@ export const ANALYTICS_ELEMENT_IDS = {
   trial_role_descriptions_toggle: {
     action: 'Show or hide trial role descriptions',
   },
+  trial_role_reminder_open: { action: 'Open product role reminder' },
   trial_sales_contact: { action: 'Contact sales from trial' },
   trial_sales_request_cancel: { action: 'Cancel message to sales' },
   trial_sales_request_submit: { action: 'Send message to sales' },
@@ -586,6 +590,9 @@ export const ANALYTICS_ELEMENT_IDS = {
   trial_user_delete: { action: 'Delete trial user' },
   trial_user_form_cancel: { action: 'Cancel trial user form' },
   trial_user_removal_confirm: { action: 'Confirm removing user from trial' },
+  trial_user_role_reminder_open: {
+    action: 'Open product role reminder from trial user form',
+  },
   trial_user_roles_confirm: { action: 'Save trial user roles' },
   trial_user_roles_open: { action: 'Show trial user role choices' },
   trial_users_cancel: { action: 'Cancel trial users changes' },

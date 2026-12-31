@@ -577,8 +577,9 @@
     "OpenMenu": "メニューを開く",
     "ConnectedProducts": {
       "Count": "{count, plural, =0 {接続された製品はありません} one {# 件の接続された製品} other {# 件の接続された製品}}",
-      "GoToPlatform": "{title} に移動",
-      "Details": "詳細",
+      "MonitoringPage": "モニタリングページ",
+      "GoToApp": "アプリに移動",
+      "DisabledReason": "このプラットフォームには、まだモニタリングページもアプリへのリンクもありません。",
       "Documentation": "ドキュメント",
       "ConnectProduct": "製品を接続",
       "Trial": "トライアル",
@@ -1178,7 +1179,7 @@
       "ReachAdmin": "管理者にお問い合わせください",
       "ConnectProduct": "製品を接続する",
       "RedirectionMessage": "XTM Hub との接続を承認するため、新しいタブで製品ページにリダイレクトされます。",
-      "MinimumVersionRequired": "必要な最低バージョン：\nOpenCTI：{openctiVersion} \nOpenAEV：{openaevVersion}"
+      "MinimumVersionRequired": "必要な最低バージョン：{version}"
     },
     "Back": "{platformIdentifier} に戻る",
     "Confirm": "接続する",
@@ -2262,8 +2263,10 @@
         "Title": "XTM Platform トライアルでチームを管理",
         "Eyebrow": "XTM Platform 無料トライアル",
         "Description": "XTM Platform のトライアル期間中、チームを簡単に管理し、共同作業を行いましょう。メンバーを招待し、役割と権限を割り当てて、全員がプラットフォームに適切なレベルでアクセスできるようにします。",
-        "BackButton": "XTM Platform トライアルに戻る",
-        "BackToDashboardButton": "戻る",
+        "RoleReminder": {
+          "Button": "ロールを見る",
+          "Title": "製品ロールのリマインダー"
+        },
         "GroupAction": "グループアクション",
         "GroupActionDisabledTooltip": "グループアクションを適用するには、リストからユーザーを選択する必要があります",
         "BulkDeleteTooltip": "選択したユーザーを削除できます",

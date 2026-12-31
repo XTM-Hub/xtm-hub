@@ -5,13 +5,23 @@ import {
   PlatformMetadataMapping,
   ServiceDefinitionIdentifierToPlatformIdentifier,
 } from '@/components/registration/PlatformIdentifierMapping';
+import { DisabledActionTooltip } from '@/components/ui/DisabledActionTooltip';
+import { NewTabHint } from '@/components/ui/NewTabHint';
 import { UseTranslationsProps } from '@/i18n/config';
 import { analyticsProduct } from '@/lib/analytics/analytics.context';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { registeredPlatformDetailPath } from '@/utils/path/registered-platform-detail-path';
-import { Chip, IconButton } from '@filigran/design-system';
-import { LinkIcon, TextSnippetIcon } from '@filigran/icon';
+import {
+  Chip,
+  Icon,
+  MenuItem,
+  MenuSeparator,
+  MenuSub,
+  MenuSubContent,
+  MenuSubTrigger,
+} from '@filigran/design-system';
 import { PlatformContract } from '@graphql/generated';
+import Image from 'next/image';
 import Link from 'next/link';
 
 interface ConnectedProductItemProps {
@@ -33,62 +43,102 @@ export const ConnectedProductItem = ({
     deploymentRequest: platform.deployment_request,
     serviceInstanceId: platform.subscription?.service_instance?.id,
   });
+  const isDisabled = !detailPath && !platform.url;
+  const title = platform.title ?? platformMeta?.name ?? platform.identifier;
 
-  return (
-    <div
-      {...(platformIdentifier && analyticsProduct(platformIdentifier))}
-      className="hover:cursor-default flex min-h-12 w-full items-center gap-3">
-      <div className="flex min-w-0 flex-1 items-center gap-2">
-        {platformMeta?.Icon && (
-          <platformMeta.Icon className="h-6 w-6 shrink-0" />
-        )}
-        <span className="content-base">
-          {platform.title ?? platformMeta?.name ?? platform.identifier}
+  const item = (
+    <MenuSub>
+      <MenuSubTrigger
+        {...analyticsId('platform_connected_product_open')}
+        {...(platformIdentifier && analyticsProduct(platformIdentifier))}
+        className="py-2"
+        // The edition chip and the logo come first in the row, so the text
+        // content no longer starts with the title Radix typeahead searches.
+        textValue={title}
+        disabled={isDisabled}>
+        <span className="flex min-w-0 flex-col gap-1">
+          <span className="flex items-center gap-2">
+            {platformMeta && (
+              <>
+                <Image
+                  src={platformMeta.darkTextLogo}
+                  alt={platformMeta.name}
+                  className="hidden h-4 w-auto shrink-0 dark:block"
+                />
+                <Image
+                  src={platformMeta.lightTextLogo}
+                  alt={platformMeta.name}
+                  className="block h-4 w-auto shrink-0 dark:hidden"
+                />
+              </>
+            )}
+            {platform.contract === PlatformContract.Trial && (
+              <Chip
+                label={t('Header.ConnectedProducts.Trial')}
+                disabled={isDisabled}
+              />
+            )}
+            {platform.contract === PlatformContract.Ee && (
+              <Chip
+                label={t('Header.ConnectedProducts.EE')}
+                severity="ee"
+                size="sm"
+                disabled={isDisabled}
+              />
+            )}
+          </span>
+          <span className={isDisabled ? undefined : 'text-input-placeholder'}>
+            {title}
+          </span>
         </span>
-      </div>
-      {platform.contract === PlatformContract.Trial && (
-        <Chip label={t('Header.ConnectedProducts.Trial')} />
-      )}
-      {platform.contract === PlatformContract.Ee && (
-        <Chip
-          label={t('Header.ConnectedProducts.EE')}
-          severity="ee"
-        />
-      )}
-      <div className="flex w-16 items-center justify-end gap-1">
+      </MenuSubTrigger>
+      <MenuSubContent className="layer-1">
         {detailPath && (
-          <IconButton
-            priority="tertiary"
-            className="h-7 w-7 text-default-primary"
-            aria-label={t('Header.ConnectedProducts.Details')}
-            icon={<TextSnippetIcon className="h-4 w-4 shrink-0" />}
-            asChild>
+          <MenuItem
+            asChild
+            startIcon={
+              <Icon
+                name="file-text"
+                size={16}
+              />
+            }>
             <Link
               {...analyticsId('platform_details_open')}
-              href={detailPath}
-            />
-          </IconButton>
+              href={detailPath}>
+              {t('Header.ConnectedProducts.MonitoringPage')}
+            </Link>
+          </MenuItem>
         )}
+        {detailPath && platform.url && <MenuSeparator />}
         {platform.url && (
-          <IconButton
-            priority="tertiary"
-            className="h-7 w-7 text-default-primary"
-            aria-label={`${t('Header.ConnectedProducts.GoToPlatform', {
-              title:
-                platform.title ?? platformMeta?.name ?? platform.identifier,
-            })} ${t('Accessibility.OpensInNewTab')}`}
-            icon={<LinkIcon className="h-4 w-4 shrink-0" />}
-            asChild>
-            <Link
+          <MenuItem
+            asChild
+            startIcon={
+              <Icon
+                name="external-link"
+                size={16}
+              />
+            }>
+            <a
               {...analyticsId('platform_instance_open')}
               href={platform.url}
-              // eslint-disable-next-line xtm-hub-a11y-rules/new-tab-link-needs-hint -- the IconButton aria-label carries the new-tab warning
               target="_blank"
-              rel="noopener noreferrer"
-            />
-          </IconButton>
+              rel="noopener noreferrer">
+              {t('Header.ConnectedProducts.GoToApp')}
+              <NewTabHint />
+            </a>
+          </MenuItem>
         )}
-      </div>
-    </div>
+      </MenuSubContent>
+    </MenuSub>
+  );
+
+  return isDisabled ? (
+    <DisabledActionTooltip
+      reason={t('Header.ConnectedProducts.DisabledReason')}>
+      {item}
+    </DisabledActionTooltip>
+  ) : (
+    item
   );
 };

@@ -577,8 +577,9 @@
     "OpenMenu": "Open Menu",
     "ConnectedProducts": {
       "Count": "{count, plural, =0 {No connected product} one {# connected product} other {# connected products}}",
-      "GoToPlatform": "Go to {title}",
-      "Details": "Details",
+      "MonitoringPage": "Monitoring page",
+      "GoToApp": "Go to app",
+      "DisabledReason": "This platform has no monitoring page or app link yet.",
       "Documentation": "Documentation",
       "ConnectProduct": "Connect product",
       "Trial": "Trial",
@@ -1178,7 +1179,7 @@
       "ReachAdmin": "Reach out to your admin",
       "ConnectProduct": "Connect your product",
       "RedirectionMessage": "You will be redirected to your product in a new tab to authorize the connection with XTM Hub.",
-      "MinimumVersionRequired": "Minimum versions required: \nOpenCTI: {openctiVersion} \nOpenAEV: {openaevVersion}"
+      "MinimumVersionRequired": "Minimum version required: {version}"
     },
     "Back": "Back to {platformIdentifier}",
     "Confirm": "Connect",
@@ -2262,8 +2263,10 @@
         "Title": "Manage your team on XTM Platform trial",
         "Eyebrow": "XTM Platform free trial",
         "Description": "Easily manage your team and collaborate throughout your XTM Platform trial. Invite team members, assign roles and permissions, and ensure everyone has the right level of access to the platform.",
-        "BackButton": "Back to XTM Platform Trial",
-        "BackToDashboardButton": "Back",
+        "RoleReminder": {
+          "Button": "See roles",
+          "Title": "Product role reminder"
+        },
         "GroupAction": "Group action",
         "GroupActionDisabledTooltip": "You need to select users in the list to apply group action",
         "BulkDeleteTooltip": "You can delete selected users",

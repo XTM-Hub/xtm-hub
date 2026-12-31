@@ -106,8 +106,8 @@ describe('ConnectProductFromHubModal', () => {
       })
     ).not.toBeInTheDocument();
     expect(
-      screen.getByText('Register.ConnectFromHub.MinimumVersionRequired')
-    ).toBeInTheDocument();
+      screen.queryByText('Register.ConnectFromHub.MinimumVersionRequired')
+    ).not.toBeInTheDocument();
   });
 
   it('submits form and opens redirect URL when user can manage organization', async () => {

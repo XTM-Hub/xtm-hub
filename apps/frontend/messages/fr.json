@@ -577,8 +577,9 @@
     "OpenMenu": "Ouvrir le menu",
     "ConnectedProducts": {
       "Count": "{count, plural, =0 {Aucun produit connecté} one {# produit connecté} other {# produits connectés}}",
-      "GoToPlatform": "Accéder à {title}",
-      "Details": "Détails",
+      "MonitoringPage": "Page de monitoring",
+      "GoToApp": "Aller à l'application",
+      "DisabledReason": "Cette plateforme n'a pas encore de page de monitoring ni de lien vers l'application.",
       "Documentation": "Documentation",
       "ConnectProduct": "Connecter un produit",
       "Trial": "Essai",
@@ -1178,7 +1179,7 @@
       "ReachAdmin": "Contactez votre administrateur",
       "ConnectProduct": "Connectez votre produit",
       "RedirectionMessage": "Vous serez redirigé vers votre produit dans un nouvel onglet afin d'autoriser la connexion avec XTM Hub.",
-      "MinimumVersionRequired": "Versions minimales requises : \nOpenCTI : {openctiVersion} \nOpenAEV : {openaevVersion}"
+      "MinimumVersionRequired": "Version minimale requise : {version}"
     },
     "Back": "Retour à {platformIdentifier}",
     "Confirm": "Connecter",
@@ -2262,8 +2263,10 @@
         "Title": "Gérez votre équipe sur l'essai XTM Platform",
         "Eyebrow": "Essai gratuit XTM Platform",
         "Description": "Gérez facilement votre équipe et collaborez tout au long de votre essai XTM Platform. Invitez des membres, attribuez des rôles et des permissions, et assurez à chacun le bon niveau d'accès à la plateforme.",
-        "BackButton": "Retour à l'essai XTM Platform",
-        "BackToDashboardButton": "Retour",
+        "RoleReminder": {
+          "Button": "Voir les rôles",
+          "Title": "Rappel des rôles produit"
+        },
         "GroupAction": "Action groupée",
         "GroupActionDisabledTooltip": "Vous devez sélectionner des utilisateurs dans la liste pour appliquer une action groupée",
         "BulkDeleteTooltip": "Vous pouvez supprimer les utilisateurs sélectionnés",
