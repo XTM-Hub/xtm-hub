@@ -8,18 +8,15 @@ import {
 } from '@/components/ui/accordion';
 import { useTranslate } from '@/hooks/use-translate';
 import { analyticsId } from '@/lib/analytics/analytics.ids';
-import { cn } from '@/lib/utils';
 import { InfoIcon } from '@filigran/icon';
 import { PlatformIdentifier } from '@graphql/generated';
 import { getBundleRolePanels } from './manage-trial.const';
 
 interface ManageTrialRoleDescriptionsProps {
-  stacked?: boolean;
   products: PlatformIdentifier[];
 }
 
 export const ManageTrialRoleDescriptions = ({
-  stacked = false,
   products,
 }: ManageTrialRoleDescriptionsProps) => {
   const t = useTranslate();
@@ -29,7 +26,7 @@ export const ManageTrialRoleDescriptions = ({
     <Accordion
       type="single"
       collapsible
-      className={cn('flex flex-col gap-4', !stacked && 'md:flex-row')}>
+      className="flex flex-col gap-4 md:flex-row">
       {bundleRolePanels.map(({ platform, roles, defaultRole }) => {
         const namespace = `Service.Bundle.ManageTrial.Roles.${platform}`;
 
@@ -37,27 +34,16 @@ export const ManageTrialRoleDescriptions = ({
           <AccordionItem
             key={platform}
             value={platform}
-            className={cn(
-              !stacked && 'md:flex-1',
-              stacked &&
-                'border-b border-[var(--border-elevation-default-layer-3)]'
-            )}>
+            className="md:flex-1">
             <AccordionTrigger
               {...analyticsId('trial_role_descriptions_toggle')}
-              className={cn(
-                'pr-0 cursor-pointer data-[state=open]:border-b-0',
-                !stacked && 'border-b border-elevation-default'
-              )}>
+              className="pr-0 cursor-pointer data-[state=open]:border-b-0 border-b border-elevation-default">
               <span className="flex items-center gap-1 text-title-xs">
                 <InfoIcon className="h-4 w-4 shrink-0" />
                 {t(`${namespace}.Title`, { count: roles.length })}
               </span>
             </AccordionTrigger>
-            <AccordionContent
-              className={cn(
-                'flex flex-col gap-2',
-                !stacked && 'border-b border-elevation-default'
-              )}>
+            <AccordionContent className="flex flex-col gap-2 border-b border-elevation-default">
               {roles.map((role) => (
                 <p
                   key={role}

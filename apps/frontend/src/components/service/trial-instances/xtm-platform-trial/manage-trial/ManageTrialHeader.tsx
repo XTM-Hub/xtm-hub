@@ -4,12 +4,8 @@ import { ConfirmDialog } from '@/components/ui/ConfirmDialog';
 import { DisabledActionTooltip } from '@/components/ui/DisabledActionTooltip';
 import { showSnackbar } from '@/components/ui/snackbar/snackbar-store';
 import { useTranslate } from '@/hooks/use-translate';
-import {
-  analyticsId,
-  type AnalyticsElementId,
-} from '@/lib/analytics/analytics.ids';
+import { analyticsId } from '@/lib/analytics/analytics.ids';
 import { portalGraphqlClient } from '@/lib/graphql-client';
-import { XTM_PLATFORM_TRIAL_PATH } from '@/utils/path/constant';
 import {
   Button,
   IconButton,
@@ -18,7 +14,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@filigran/design-system';
-import { ArrowUpwardIcon, DeleteIcon } from '@filigran/icon';
+import { DeleteIcon } from '@filigran/icon';
 import {
   BundleUserServiceGroupsQuery,
   PlatformIdentifier,
@@ -26,8 +22,8 @@ import {
 } from '@graphql/generated';
 import { bundleUserServiceGroupsKeys } from '@graphql/service-group/service-group.keys';
 import { useQueryClient } from '@tanstack/react-query';
-import Link from 'next/link';
 import { useState } from 'react';
+import { ProductRoleReminderDrawer } from './ProductRoleReminderDrawer';
 import { TrialUserDialog } from './TrialUserDialog';
 import {
   formatEmailList,
@@ -44,9 +40,6 @@ interface ManageTrialHeaderProps {
   products: PlatformIdentifier[];
   selectedUsers: ManageTrialHeaderUser[];
   onUsersRemoved: () => void;
-  backHref?: string;
-  backLabelKey?: string;
-  backAnalyticsId?: AnalyticsElementId;
 }
 
 export const ManageTrialHeader = ({
@@ -54,9 +47,6 @@ export const ManageTrialHeader = ({
   products,
   selectedUsers,
   onUsersRemoved,
-  backHref = XTM_PLATFORM_TRIAL_PATH,
-  backLabelKey = 'Service.Bundle.ManageTrial.BackButton',
-  backAnalyticsId = 'trial_overview_open',
 }: ManageTrialHeaderProps) => {
   const t = useTranslate();
   const queryClient = useQueryClient();
@@ -104,19 +94,12 @@ export const ManageTrialHeader = ({
           {t('Service.Bundle.ManageTrial.Description')}
         </p>
       </div>
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <Button
-          priority="secondary"
-          className="gap-2"
-          asChild>
-          <Link
-            {...analyticsId(backAnalyticsId)}
-            href={backHref}>
-            <ArrowUpwardIcon className="h-3 w-3 -rotate-90" />
-            {t(backLabelKey)}
-          </Link>
-        </Button>
+      <div className="flex flex-wrap items-center justify-end gap-3">
         <div className="flex flex-wrap items-center gap-2">
+          <ProductRoleReminderDrawer
+            products={products}
+            triggerAnalyticsId="trial_role_reminder_open"
+          />
           {selectedUsers.length > 0 && (
             <TooltipProvider>
               <Tooltip>
