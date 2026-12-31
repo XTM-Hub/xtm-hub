@@ -30,6 +30,12 @@ export default class NavigationMenu {
     return section.getByRole('link', { name: productTitle, exact: true });
   }
 
+  // The "My product" menu of a section, shown only while a product of that section is registered.
+  async getMyProductToggle(sectionName: string) {
+    const section = await this.expandSection(sectionName);
+    return section.getByRole('button', { name: 'My product' });
+  }
+
   async openMyProduct(sectionName: string, productTitle: string) {
     await (await this.getMyProductLink(sectionName, productTitle)).click();
   }

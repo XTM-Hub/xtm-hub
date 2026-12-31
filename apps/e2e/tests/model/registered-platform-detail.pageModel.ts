@@ -15,6 +15,18 @@ export default class RegisteredPlatformDetailPage {
     return this.page.getByRole('link', { name: `Access ${platformName}` });
   }
 
+  // Disconnects the platform from XTM Hub, which then leaves for its home page.
+  async disconnect() {
+    await this.page
+      .getByRole('button', { name: 'Disconnect', exact: true })
+      .click();
+    await this.page
+      .getByRole('alertdialog')
+      .getByRole('button', { name: 'Continue', exact: true })
+      .click();
+    await expect(this.page).toHaveURL(/\/app$/);
+  }
+
   getXtmSectionTitle() {
     return this.page.getByRole('heading', {
       level: 2,
