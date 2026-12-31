@@ -264,9 +264,7 @@ describe('NavigationHighlightLink', () => {
     const link = screen.getByRole('link', {
       name: 'Accessibility.OpensInNewTab',
     });
-    expect(link).toContainElement(
-      screen.getByRole('button', { name: LABEL })
-    );
+    expect(link).toContainElement(screen.getByRole('button', { name: LABEL }));
   });
 });
 
