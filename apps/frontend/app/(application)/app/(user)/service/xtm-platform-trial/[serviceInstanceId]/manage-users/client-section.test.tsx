@@ -1,24 +1,17 @@
 import testRender from '@/utils/test/test-render';
 import ClientSection from '@app/(application)/app/(user)/service/xtm-platform-trial/[serviceInstanceId]/manage-users/client-section';
 import { screen } from '@testing-library/react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 vi.mock('react', async (importOriginal) => ({
   ...(await importOriginal<typeof import('react')>()),
   use: <T,>(value: T) => value,
 }));
 
-const manageTrialHeaderProps = vi.hoisted(() => vi.fn());
 vi.mock(
   '@/components/service/trial-instances/xtm-platform-trial/manage-trial/ManageTrialHeader',
   () => ({
-    ManageTrialHeader: (props: {
-      backHref?: string;
-      backLabelKey?: string;
-    }) => {
-      manageTrialHeaderProps(props);
-      return <div data-testid="manage-trial-header" />;
-    },
+    ManageTrialHeader: () => <div data-testid="manage-trial-header" />,
   })
 );
 
@@ -60,27 +53,21 @@ const renderClientSection = (fromDashboard: boolean) =>
   );
 
 describe('manage-users ClientSection', () => {
-  beforeEach(() => {
-    manageTrialHeaderProps.mockReset();
-  });
-
-  it('overrides the back link when opened from the admin dashboard', () => {
+  it('renders Settings, a link to the trials dashboard and Manage users when opened from the dashboard', () => {
     renderClientSection(true);
 
-    expect(manageTrialHeaderProps).toHaveBeenCalledWith(
-      expect.objectContaining({
-        backHref: '/app/admin/manage-trials',
-        backLabelKey: 'Service.Bundle.ManageTrial.BackToDashboardButton',
+    expect(screen.getByText('MenuLinks.Settings')).not.toHaveAttribute('href');
+    expect(
+      screen.getByRole('link', { name: 'MenuLinks.Trials' })
+    ).toHaveAttribute('href', '/app/admin/manage-trials');
+    expect(
+      screen.getByText('Service.Bundle.ManageTrial.Breadcrumb.ManageUsers')
+    ).toHaveAttribute('aria-current', 'page');
+    expect(
+      screen.queryByRole('link', {
+        name: 'Service.Bundle.ManageTrial.Breadcrumb.BundleName',
       })
-    );
-  });
-
-  it('keeps the default back link for the standard trial flow', () => {
-    renderClientSection(false);
-
-    const props = manageTrialHeaderProps.mock.calls[0][0];
-    expect(props).not.toHaveProperty('backHref');
-    expect(props).not.toHaveProperty('backLabelKey');
+    ).not.toBeInTheDocument();
   });
 
   it('links the trial breadcrumb item to the welcome page', () => {

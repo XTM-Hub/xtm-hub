@@ -69,19 +69,23 @@ const ClientSection = ({ params, fromDashboard }: ClientSectionProps) => {
     }));
   }, [queryData, selection]);
 
-  const breadcrumbs = [
-    {
-      label: 'MenuLinks.Home',
-      href: `/${APP_PATH}`,
-    },
-    {
-      label: 'Service.Bundle.ManageTrial.Breadcrumb.BundleName',
-      href: XTM_PLATFORM_TRIAL_PATH,
-    },
-    {
-      label: 'Service.Bundle.ManageTrial.Breadcrumb.ManageUsers',
-    },
-  ];
+  const manageUsersBreadcrumb = {
+    label: 'Service.Bundle.ManageTrial.Breadcrumb.ManageUsers',
+  };
+  const breadcrumbs = fromDashboard
+    ? [
+        { label: 'MenuLinks.Settings' },
+        { label: 'MenuLinks.Trials', href: ADMIN_MANAGE_TRIALS_PATH },
+        manageUsersBreadcrumb,
+      ]
+    : [
+        { label: 'MenuLinks.Home', href: `/${APP_PATH}` },
+        {
+          label: 'Service.Bundle.ManageTrial.Breadcrumb.BundleName',
+          href: XTM_PLATFORM_TRIAL_PATH,
+        },
+        manageUsersBreadcrumb,
+      ];
 
   if (isProductsLoading) {
     return <Loader />;
@@ -109,11 +113,6 @@ const ClientSection = ({ params, fromDashboard }: ClientSectionProps) => {
           products={products}
           selectedUsers={selectedUsers}
           onUsersRemoved={() => setSelection(emptySelection())}
-          {...(fromDashboard && {
-            backHref: ADMIN_MANAGE_TRIALS_PATH,
-            backLabelKey: 'Service.Bundle.ManageTrial.BackToDashboardButton',
-            backAnalyticsId: 'admin_trial_dashboard_open',
-          })}
         />
         <ManageTrialRoleDescriptions products={products} />
         <ManageTrialTable
