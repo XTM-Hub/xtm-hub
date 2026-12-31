@@ -380,6 +380,9 @@ export const ANALYTICS_ELEMENT_IDS = {
   organization_workspaces_open: { action: 'Show workspace choices' },
 
   platform_admin_contact: { action: 'Ask admin to connect a platform' },
+  platform_connected_product_open: {
+    action: 'Open connected product actions',
+  },
   platform_connected_products_open: { action: 'Open connected products menu' },
   platform_connection_confirm: { action: 'Confirm platform connection' },
   platform_connection_delete: { action: 'Disconnect platform' },
