@@ -1179,7 +1179,7 @@
       "ReachAdmin": "Reach out to your admin",
       "ConnectProduct": "Connect your product",
       "RedirectionMessage": "You will be redirected to your product in a new tab to authorize the connection with XTM Hub.",
-      "MinimumVersionRequired": "Minimum versions required: \nOpenCTI: {openctiVersion} \nOpenAEV: {openaevVersion}"
+      "MinimumVersionRequired": "Minimum version required: {version}"
     },
     "Back": "Back to {platformIdentifier}",
     "Confirm": "Connect",

@@ -124,6 +124,8 @@ nav:
         - News Feed: user/openaev-news-feed.md
         - Connection: user/openaev-connection.md
         - Scenarios library: libraries/openaev-scenarios.md
+      - XTM One:
+        - Connection: user/xtmone-connection.md
   - Developer Guide:
       - Getting started: getting-started.md
   - Reference:
